@@ -1,7 +1,8 @@
 import 'package:go_router/go_router.dart';
 import 'package:app/core/router/app_router.dart';
-import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/estimates/shared/domain/entities/estimate_route_payloads.dart';
+import 'package:app/features/estimates/shared/domain/entities/window_estimate_draft.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -52,7 +53,7 @@ class _FabricatorWindowEstimateDetailsPageState
   bool _didInitializeFromArgs = false;
   bool _isHydratingDraft = false;
   String _selectedMaterial = 'UPVC';
-  late List<_WindowEstimateDraft> _windowDrafts;
+  late List<WindowEstimateDraft> _windowDrafts;
 
   static const _frameWidths = ['60mm', '70mm', '80mm'];
   static const _glassTypes = _kWindowGlassTypes;
@@ -75,40 +76,25 @@ class _FabricatorWindowEstimateDetailsPageState
   }
 
   void _initializeWindowDrafts() {
-    final rawArgs = ModalRoute.of(context)?.settings.arguments;
-    int requestedCount = 3;
-    int selectedIndex = 0;
-    List<Map<String, dynamic>>? incomingEstimates;
-    if (rawArgs is int) {
-      requestedCount = rawArgs;
-    } else {
-      final args = RouteArgs.fromObject(rawArgs);
-      final fromMap = RouteArgs.intValue(args, 'windowCount');
-      if (fromMap != null) requestedCount = fromMap;
-      final fromSelected = RouteArgs.intValue(args, 'selectedWindowIndex');
-      if (fromSelected != null) selectedIndex = fromSelected;
-      final fromEstimates = RouteArgs.list(args, 'windowEstimates');
-      if (fromEstimates != null) {
-        incomingEstimates = fromEstimates
-            .whereType<Map<String, dynamic>>()
-            .map((item) => Map<String, dynamic>.from(item))
-            .toList();
-      }
-      final fromMaterial = RouteArgs.string(args, 'materialType');
-      if (fromMaterial != null && fromMaterial.trim().isNotEmpty) {
-        _selectedMaterial = fromMaterial.trim();
-      }
+    final payload = WindowEstimateDetailsRoutePayload.fromObject(
+      ModalRoute.of(context)?.settings.arguments,
+    );
+    var requestedCount = payload.windowCount == 0 ? 3 : payload.windowCount;
+    final selectedIndex = payload.selectedWindowIndex;
+    final incomingEstimates = payload.windowDrafts;
+    if ((payload.materialType ?? '').trim().isNotEmpty) {
+      _selectedMaterial = payload.materialType!.trim();
     }
-    final listCount = incomingEstimates?.length ?? 0;
+    final listCount = incomingEstimates.length;
     final safeRequestedCount = requestedCount < 1 ? 1 : requestedCount;
     final windowCount = safeRequestedCount > listCount
         ? safeRequestedCount
         : listCount;
     _windowDrafts = List.generate(windowCount, (index) {
-      if (incomingEstimates != null && index < incomingEstimates.length) {
-        return _WindowEstimateDraft.fromJson(incomingEstimates[index], index);
+      if (index < incomingEstimates.length) {
+        return incomingEstimates[index];
       }
-      return _WindowEstimateDraft.defaults(index);
+      return WindowEstimateDraft.defaults();
     });
     _selectedWindowIndex = selectedIndex
         .clamp(0, _windowDrafts.length - 1)
@@ -116,7 +102,7 @@ class _FabricatorWindowEstimateDetailsPageState
     _loadDraftToInputs(_windowDrafts[_selectedWindowIndex]);
   }
 
-  void _loadDraftToInputs(_WindowEstimateDraft draft) {
+  void _loadDraftToInputs(WindowEstimateDraft draft) {
     _isHydratingDraft = true;
     _windowNameController.text = draft.windowName;
     _widthController.text = draft.width;
@@ -136,20 +122,22 @@ class _FabricatorWindowEstimateDetailsPageState
 
   void _persistActiveDraftFromInputs() {
     if (_isHydratingDraft || !_didInitializeFromArgs) return;
-    final active = _windowDrafts[_selectedWindowIndex];
-    active
-      ..windowName = _windowNameController.text
-      ..width = _widthController.text
-      ..height = _heightController.text
-      ..glazingIndex = _selectedGlazingIndex
-      ..isGeorgianBarEnabled = _isGeorgianBarEnabled
-      ..georgianBarDesignIndex = _selectedGeorgianBarDesignIndex
-      ..frameColorIndex = _selectedFrameColorIndex
-      ..glassColorIndex = _selectedGlassColorIndex
-      ..frameWidth = _selectedFrameWidth
-      ..glassType = _selectedGlassType
-      ..glassThickness = _selectedGlassThickness
-      ..gauge = _selectedGauge;
+    _windowDrafts = List<WindowEstimateDraft>.from(_windowDrafts);
+    _windowDrafts[_selectedWindowIndex] = _windowDrafts[_selectedWindowIndex]
+        .copyWith(
+          windowName: _windowNameController.text,
+          width: _widthController.text,
+          height: _heightController.text,
+          glazingIndex: _selectedGlazingIndex,
+          isGeorgianBarEnabled: _isGeorgianBarEnabled,
+          georgianBarDesignIndex: _selectedGeorgianBarDesignIndex,
+          frameColorIndex: _selectedFrameColorIndex,
+          glassColorIndex: _selectedGlassColorIndex,
+          frameWidth: _selectedFrameWidth,
+          glassType: _selectedGlassType,
+          glassThickness: _selectedGlassThickness,
+          gauge: _selectedGauge,
+        );
   }
 
   List<String> get _aluminumGaugeOptionsForSelectedGlaze {
@@ -190,7 +178,8 @@ class _FabricatorWindowEstimateDetailsPageState
     _persistActiveDraftFromInputs();
     setState(() {
       final newIndex = _windowDrafts.length;
-      _windowDrafts.add(_WindowEstimateDraft.defaults(newIndex));
+      _windowDrafts = List<WindowEstimateDraft>.from(_windowDrafts)
+        ..add(WindowEstimateDraft.defaults());
       _selectedWindowIndex = newIndex;
       _loadDraftToInputs(_windowDrafts[newIndex]);
     });
@@ -332,8 +321,7 @@ class _FabricatorWindowEstimateDetailsPageState
     required int index,
     required bool selected,
   }) {
-    final draftName = _windowDrafts[index].windowName.trim();
-    final tabLabel = draftName.isEmpty ? 'Window ${index + 1}' : draftName;
+    final tabLabel = _windowDrafts[index].displayLabel(index);
     return SizedBox(
       width: data.sx(95.33).clamp(92.0, 102.0),
       child: InkWell(
@@ -751,12 +739,10 @@ class _FabricatorWindowEstimateDetailsPageState
                   _persistActiveDraftFromInputs();
                   context.pushNamed(
                     AppRouter.fabricatorWindowEstimateType,
-                    extra: {
-                      'windowEstimates': _windowDrafts
-                          .map((draft) => draft.toJson())
-                          .toList(),
-                      'materialType': _selectedMaterial,
-                    },
+                    extra: WindowEstimateTypeRoutePayload(
+                      windowDrafts: _windowDrafts,
+                      materialType: _selectedMaterial,
+                    ),
                   );
                 },
                 child: Center(
@@ -848,7 +834,9 @@ class _FabricatorWindowEstimateDetailsPageState
     final isDark = AppColors.isDark(context);
     final dropdownTheme = Theme.of(context).copyWith(
       canvasColor: isDark ? AppColors.darkSurfaceElevated : Colors.white,
-      highlightColor: isDark ? const Color(0x332A3932) : const Color(0xFFEFF4F1),
+      highlightColor: isDark
+          ? const Color(0x332A3932)
+          : const Color(0xFFEFF4F1),
       splashColor: Colors.transparent,
       hoverColor: isDark ? const Color(0x221D2823) : const Color(0xFFF5F7F6),
       focusColor: isDark ? const Color(0x332A3932) : const Color(0xFFEFF4F1),
@@ -921,7 +909,9 @@ class _FabricatorWindowEstimateDetailsPageState
               : AppColors.surfaceFor(context),
           borderRadius: BorderRadius.circular(data.sr(12)),
           border: Border.all(
-            color: selected ? const Color(0xFF4C8F70) : AppColors.borderFor(context),
+            color: selected
+                ? const Color(0xFF4C8F70)
+                : AppColors.borderFor(context),
           ),
         ),
         child: Column(
@@ -961,101 +951,6 @@ class _FabricatorWindowEstimateDetailsPageState
         ),
       ),
     );
-  }
-}
-
-class _WindowEstimateDraft {
-  _WindowEstimateDraft({
-    required this.windowName,
-    required this.width,
-    required this.height,
-    required this.glazingIndex,
-    required this.isGeorgianBarEnabled,
-    required this.georgianBarDesignIndex,
-    required this.frameWidth,
-    required this.frameColorIndex,
-    required this.glassType,
-    required this.glassColorIndex,
-    required this.glassThickness,
-    required this.gauge,
-  });
-
-  factory _WindowEstimateDraft.defaults(int index) {
-    return _WindowEstimateDraft(
-      windowName: '',
-      width: '0ft',
-      height: '0ft',
-      glazingIndex: 0,
-      isGeorgianBarEnabled: true,
-      georgianBarDesignIndex: null,
-      frameWidth: '60mm',
-      frameColorIndex: 0,
-      glassType: 'Non Tampered',
-      glassColorIndex: 0,
-      glassThickness: '60mm',
-      gauge: '2.5mm',
-    );
-  }
-
-  factory _WindowEstimateDraft.fromJson(Map<String, dynamic> json, int index) {
-    final defaults = _WindowEstimateDraft.defaults(index);
-    return _WindowEstimateDraft(
-      windowName: (json['window_name'] ?? defaults.windowName).toString(),
-      width: (json['width'] ?? defaults.width).toString(),
-      height: (json['height'] ?? defaults.height).toString(),
-      glazingIndex: (json['glazing_index'] is int)
-          ? json['glazing_index'] as int
-          : defaults.glazingIndex,
-      isGeorgianBarEnabled: (json['is_georgian_bar_enabled'] is bool)
-          ? json['is_georgian_bar_enabled'] as bool
-          : defaults.isGeorgianBarEnabled,
-      georgianBarDesignIndex: (json['georgian_bar_design_index'] is int)
-          ? json['georgian_bar_design_index'] as int
-          : null,
-      frameWidth: (json['frame_width'] ?? defaults.frameWidth).toString(),
-      frameColorIndex: (json['frame_color_index'] is int)
-          ? json['frame_color_index'] as int
-          : defaults.frameColorIndex,
-      glassType: _normalizeWindowGlassType(
-        (json['glass_type'] ?? defaults.glassType).toString(),
-      ),
-      glassColorIndex: (json['glass_color_index'] is int)
-          ? json['glass_color_index'] as int
-          : defaults.glassColorIndex,
-      glassThickness: (json['glass_thickness'] ?? defaults.glassThickness)
-          .toString(),
-      gauge: (json['gauge'] ?? defaults.gauge).toString(),
-    );
-  }
-
-  String windowName;
-  String width;
-  String height;
-  int glazingIndex;
-  bool isGeorgianBarEnabled;
-  int? georgianBarDesignIndex;
-  String frameWidth;
-  int frameColorIndex;
-  String glassType;
-  int glassColorIndex;
-  String glassThickness;
-  String gauge;
-
-  Map<String, dynamic> toJson() {
-    return {
-      'window_name': windowName,
-      'width': width,
-      'height': height,
-      'glazing_index': glazingIndex,
-      'is_georgian_bar_enabled': isGeorgianBarEnabled,
-      'georgian_bar_design_index': georgianBarDesignIndex,
-      'frame_width': frameWidth,
-      'frame_color_index': frameColorIndex,
-      'glass_type': glassType,
-      'glass_color_index': glassColorIndex,
-      'glass_thickness': glassThickness,
-      'gauge': gauge,
-    };
   }
 }
 
@@ -1264,6 +1159,3 @@ class _ProgressStepper extends StatelessWidget {
     );
   }
 }
-
-
-

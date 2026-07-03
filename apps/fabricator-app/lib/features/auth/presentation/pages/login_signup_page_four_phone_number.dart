@@ -1,9 +1,9 @@
 import 'dart:async' show unawaited;
 
 import 'package:app/core/di/injector.dart';
-import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/auth/application/usecases/resolve_phone_entry_route_context_usecase.dart';
 import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
 import 'package:app/features/auth/presentation/cubit/phone_entry_cubit.dart';
 import 'package:app/shared/widgets/phone_verification_status_dialog.dart';
@@ -26,6 +26,8 @@ class _LoginSignupPageFourPhoneNumberState
     with WidgetsBindingObserver {
   late final LoadAuthSignUpDraftUseCase _loadDraft =
       getIt<LoadAuthSignUpDraftUseCase>();
+  late final ResolvePhoneEntryRouteContextUseCase _resolveRouteContext =
+      getIt<ResolvePhoneEntryRouteContextUseCase>();
   late final PhoneEntryCubit _phoneEntryCubit = getIt<PhoneEntryCubit>();
   final TextEditingController _phoneController = TextEditingController();
   final _phoneFormatter = _PakistanPhoneFormatter();
@@ -52,18 +54,13 @@ class _LoginSignupPageFourPhoneNumberState
     super.didChangeDependencies();
     if (_routeArgsRead) return;
     _routeArgsRead = true;
-    final args = RouteArgs.fromContext(context);
-    if (args.isNotEmpty) {
-      final flow = RouteArgs.string(args, 'flow')?.trim();
-      if (flow != null && flow.isNotEmpty) {
-        _flowKind = flow;
-      }
-      _restoredPendingPhoneAuth =
-          RouteArgs.boolValue(args, 'restoredPhoneAuth') == true;
-      final phoneNumber = RouteArgs.string(args, 'phoneNumber');
-      if (_restoredPendingPhoneAuth && phoneNumber != null) {
-        _prefillPhoneNumber(phoneNumber);
-      }
+    final routeContext = _resolveRouteContext(
+      ModalRoute.of(context)?.settings.arguments,
+    );
+    _flowKind = routeContext.flowKind;
+    _restoredPendingPhoneAuth = routeContext.restoredPendingPhoneAuth;
+    if (_restoredPendingPhoneAuth && routeContext.phoneNumber.isNotEmpty) {
+      _prefillPhoneNumber(routeContext.phoneNumber);
     }
     _phoneEntryCubit.initialize(
       flowKind: _flowKind,

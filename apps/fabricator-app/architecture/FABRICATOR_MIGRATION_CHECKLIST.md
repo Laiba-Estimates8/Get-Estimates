@@ -115,18 +115,19 @@ What is already in place:
 
 Remaining debt:
 
-- still tied to old access/navigation helpers in some surfaces
-- still imports `core/fabricator/fabricator_access.dart`
-- some UI still opens bid chat through the old navigation helper path
+- bid chat presentation navigation still resolves vendor identity with `FirebaseAuth.instance`
+- repository implementation still keeps a static singleton escape hatch and heavy raw Firestore shaping
+- route payload cleanup is incomplete in bid-project-adjacent flows
 
 Primary hotspots:
 
 - `lib/features/bid_projects/presentation/pages/fabricator_project_bids_page.dart`
+- `lib/features/bid_projects/presentation/navigation/open_bid_chat.dart`
 - `lib/features/bid_projects/data/repositories/firestore_bid_projects_repository.dart`
 
 ### Messaging
 
-Status: `partial-to-strong`
+Status: `strong for current slice`
 
 What is already in place:
 
@@ -135,8 +136,8 @@ What is already in place:
 
 Remaining debt:
 
-- help screen still needs full review against the same architecture pattern
-- leftover helper retirement may still be needed if another feature references old message-adjacent helpers
+- help screen still uses raw route extras for the live-chat handoff
+- route payload typing can still be tightened, but the main inbox and live support flows are already feature-owned
 
 Primary hotspots:
 
@@ -153,6 +154,7 @@ What is already in place:
 Rule:
 
 - keep `profile` out of active work unless it blocks another lane
+- minor singleton cleanup still exists around `AppThemeController.instance`, but do not assign profile as an active lane unless it becomes a blocker
 
 ### Shell
 
@@ -164,8 +166,9 @@ What is already in place:
 
 Remaining debt:
 
-- dashboard shell presentation still owns too much orchestration and legacy helper usage
-- shell project surfaces still depend on old project-feed/bid helper ownership
+- dashboard shell presentation still owns too much lifecycle and orchestration behavior
+- shell pages still pass raw route-extra maps instead of consistently using typed payloads
+- shell project surfaces are feature-owned now, but the top-level page remains too stateful
 
 Primary hotspots:
 
@@ -184,8 +187,8 @@ What is already in place:
 
 Remaining debt:
 
-- final page integration cleanup still needed
-- shell unread badge and notifications page behavior still need a single consistent owner
+- shell unread badge and notifications page behavior still need a single consistent typed-navigation owner
+- notification back-navigation still depends on `RouteArgs`
 
 Primary hotspots:
 
@@ -203,8 +206,9 @@ What is already in place:
 
 Remaining debt:
 
-- pages still depend on legacy wishlist/query/helper ownership
-- page-level orchestration is still too heavy
+- gallery and details still lean on raw route-argument maps instead of fully typed payloads
+- product details page still owns too much initialization, image warming, and page orchestration
+- gallery page still initializes feature state from `RouteArgs` in the view layer
 
 Primary hotspots:
 
@@ -222,14 +226,17 @@ What is already in place:
 
 Remaining debt:
 
-- many estimate pages still call old stores or mix old/new ownership
-- some pages still need full cutover to shared estimate state and publish side effects
+- many estimate pages still keep raw `Map<String, dynamic>` draft state in presentation
+- several estimate pages call feature Cubits directly from the page through `getIt` instead of scoping state ownership more cleanly
+- raw route-extra maps still drive window, grills, and preview flows
+- save and publish flows are partly migrated, but page orchestration is still too heavy
 
 Primary hotspots:
 
 - `lib/features/estimates/saved_estimates/presentation/pages/fabricator_estimates_page.dart`
 - `lib/features/estimates/main_gate/presentation/pages/fabricator_main_gate_estimate_page.dart`
 - `lib/features/estimates/safety_grills/presentation/pages/fabricator_safety_grills_estimate_page.dart`
+- `lib/features/estimates/windows/presentation/pages/fabricator_window_estimate_details_page.dart`
 - `lib/features/estimates/windows/presentation/pages/fabricator_window_estimate_summary_page.dart`
 - `lib/features/estimates/aluminum_panels/presentation/pages/fabricator_aluminum_panels_summary_page.dart`
 - `lib/features/estimates/preview/presentation/pages/fabricator_estimate_preview_page.dart`
@@ -238,24 +245,8 @@ Primary hotspots:
 
 ### Remaining `core/fabricator` dependencies still referenced by active features
 
-- `fabricator_access.dart`
-  - referenced by `features/bid_projects/data/repositories/firestore_bid_projects_repository.dart`
-
-- `fabricator_bid_chat_navigation.dart`
-  - referenced by:
-    - `features/bid_projects/presentation/pages/fabricator_project_bids_page.dart`
-    - `features/shell/presentation/pages/fabricator_interface_page.dart`
-    - `features/shell/presentation/pages/fabricator_projects_page.dart`
-
-- `fabricator_bid_projects_repository.dart`
-  - referenced by:
-    - `features/shell/presentation/pages/fabricator_interface_page.dart`
-    - `features/shell/presentation/pages/fabricator_projects_page.dart`
-
-- `fabricator_project_feed.dart`
-  - referenced by:
-    - `features/shell/presentation/pages/fabricator_interface_page.dart`
-    - `features/shell/presentation/pages/fabricator_projects_page.dart`
+- Current scan result: no active `core/fabricator` imports remain under `lib/features/**`
+- This is progress, not completion; the remaining debt has shifted from old helper imports to route-map, presentation-orchestration, and raw-model ownership issues
 
 ### Legacy helpers already retired from active work
 
@@ -263,9 +254,13 @@ Primary hotspots:
 
 ### Legacy patterns still present outside `core/fabricator`
 
-- auth presentation still uses auth-specific error helpers and page-owned flow orchestration
-- inspiration pages still own too much query/wishlist/product-detail orchestration
-- estimate pages still need full cutover to shared estimate repositories/use cases/Cubits
+- auth presentation still uses `RouteArgs`, widget lifecycle hooks, and page-owned verification dialog orchestration
+- bid-project presentation still contains a direct Firebase auth read in `presentation/navigation/open_bid_chat.dart`
+- shell and notifications still pass raw `extra: {}` maps in several routes
+- messaging help still uses a raw route-extra handoff to live chat
+- inspiration pages still own too much route parsing and detail-page image orchestration
+- estimate pages still keep raw draft maps and route-map mutation in presentation
+- profile keeps minor theme-controller singleton usage, but the feature is otherwise migrated for the current slice
 
 ## Independent Workstreams
 
@@ -313,8 +308,9 @@ Must not own:
 Goals:
 
 - one agent owns all shell surfaces, unread badge behavior, shell project pages, and notifications together
-- remove dashboard listener/orchestration debt
-- remove project-feed overlap between shell and notifications lanes by keeping them in one lane
+- remove dashboard lifecycle/orchestration debt
+- replace remaining raw route-extra map usage in shell and notifications where practical
+- keep shell projects and unread-badge ownership in one lane so navigation and badge work do not collide
 
 ### Workstream 3: Inspiration Gallery
 
@@ -359,7 +355,7 @@ Goals:
 - finish page cutover to the already-built `features/estimates/shared` stack
 - remove remaining old store usage and presentation-owned side effects
 
-### Workstream 5: Bid Projects Core Helper Retirement
+### Workstream 5: Bid Projects Navigation + Repository Cleanup
 
 Owns:
 
@@ -377,8 +373,9 @@ Must not own:
 
 Goals:
 
-- retire remaining `core/fabricator` helper dependencies from bid projects
-- replace old bid-chat navigation helper usage with typed router payload flow where owned
+- remove the presentation-level Firebase auth lookup from bid chat navigation
+- continue typed router payload cleanup for bid-project surfaces
+- reduce repository singleton and raw Firestore-shaping debt without crossing into shell-owned pages
 
 ## Per-Agent Safety Rules
 
@@ -432,6 +429,7 @@ Expected direction:
 
 - the touched feature’s `presentation/` files should no longer appear in the Firebase/local-storage results
 - the touched feature should stop appearing in `core/fabricator` import results
+- the touched feature should reduce or remove raw `RouteArgs` and `extra: {}` usage where a typed payload already exists or can be safely introduced
 
 ## Next Recommended Slice
 

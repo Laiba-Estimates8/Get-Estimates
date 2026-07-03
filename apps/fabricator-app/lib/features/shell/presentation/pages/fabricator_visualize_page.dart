@@ -1,5 +1,6 @@
 import 'package:go_router/go_router.dart';
 import 'package:app/core/router/app_router.dart';
+import 'package:app/core/router/route_payloads.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_back_title_header_row.dart';
 import 'package:app/shared/widgets/estimate_folder_icon_anchor_menu.dart';
@@ -435,16 +436,18 @@ class _FabricatorWindowEstimatePageState
                 onTap: () {
                   context.pushNamed(
                     AppRouter.fabricatorWindowEstimateDetails,
-                    extra: {
-                      'windowCount': _windowCount,
-                      'materialType': _selectedMaterial,
-                      if (_selectedMaterial == 'Aluminum')
-                        'company': _selectedCompany,
-                      if (_selectedMaterial == 'UPVC')
-                        'materialOrigin': _selectedOrigin,
-                      'estimateName': _estimateNameController.text.trim(),
-                      'folderIconId': _selectedFolderIconId,
-                    },
+                    extra: WindowEstimateDetailsRoutePayload(
+                      windowCount: _windowCount,
+                      materialType: _selectedMaterial,
+                      company: _selectedMaterial == 'Aluminum'
+                          ? _selectedCompany
+                          : null,
+                      materialOrigin: _selectedMaterial == 'UPVC'
+                          ? _selectedOrigin
+                          : null,
+                      estimateName: _estimateNameController.text.trim(),
+                      folderIconId: _selectedFolderIconId,
+                    ),
                   );
                 },
                 child: Center(
@@ -647,7 +650,3 @@ class _ProgressStepper extends StatelessWidget {
     );
   }
 }
-
-
-
-

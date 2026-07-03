@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app/core/router/route_payloads.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/build_inspiration_product_details_usecase.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/build_inspiration_product_selection_action_usecase.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/toggle_inspiration_wishlist_usecase.dart';
@@ -46,12 +47,12 @@ class InspirationProductDetailsCubit
 
   StreamSubscription<InspirationWishlistState>? _wishlistSubscription;
 
-  Future<void> initialize(Map<String, dynamic> args) async {
+  Future<void> initialize(InspirationProductDetailsRoutePayload payload) async {
     await _wishlistSubscription?.cancel();
     _wishlistSubscription = _watchWishlist().listen((wishlist) {
       emit(state.copyWith(wishlist: wishlist));
     });
-    emit(state.copyWith(details: _buildDetails(args)));
+    emit(state.copyWith(details: _buildDetails(payload)));
   }
 
   Future<void> toggleWishlist() async {

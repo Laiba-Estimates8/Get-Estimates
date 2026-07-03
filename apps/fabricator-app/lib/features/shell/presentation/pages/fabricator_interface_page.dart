@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:app/core/di/injector.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:app/core/router/app_router.dart';
+import 'package:app/core/router/route_payloads.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/load_inspiration_preview_slides_usecase.dart';
@@ -681,10 +682,9 @@ class _HeroTopIconsWithScrollState extends State<_HeroTopIconsWithScroll> {
                   alpha: 1.0,
                   onOpenProfile: () => context.pushNamed(
                     AppRouter.fabricatorProfile,
-                    extra: {
-                      AppRouter.fabricatorProfilePopRouteKey:
-                          AppRouter.fabricatorInterface,
-                    },
+                    extra: const ProfileRoutePayload(
+                      popRoute: AppRouter.fabricatorInterface,
+                    ),
                   ),
                 ),
                 SizedBox(width: gap),
@@ -757,7 +757,7 @@ class _HeroHeaderSearchStripState extends State<_HeroHeaderSearchStrip> {
     if (!mounted) return;
     context.pushNamed(
       AppRouter.fabricatorInspirationGallery,
-      extra: q.isEmpty ? null : <String, dynamic>{'searchQuery': q},
+      extra: q.isEmpty ? null : InspirationGalleryRoutePayload(searchQuery: q),
     );
   }
 
@@ -1801,9 +1801,9 @@ class _HeaderIcons extends StatelessWidget {
         InkWell(
           onTap: () => context.pushNamed(
             AppRouter.fabricatorLiveChat,
-            extra: {
-              AppRouter.fabricatorPopRouteKey: AppRouter.fabricatorInterface,
-            },
+            extra: const FabricatorOriginRoutePayload(
+              popRoute: AppRouter.fabricatorInterface,
+            ),
           ),
           borderRadius: BorderRadius.circular(data.sr(24)),
           child: Container(
@@ -1824,9 +1824,9 @@ class _HeaderIcons extends StatelessWidget {
         InkWell(
           onTap: () => context.pushNamed(
             AppRouter.fabricatorNotification,
-            extra: {
-              AppRouter.fabricatorPopRouteKey: AppRouter.fabricatorInterface,
-            },
+            extra: const FabricatorOriginRoutePayload(
+              popRoute: AppRouter.fabricatorInterface,
+            ),
           ),
           borderRadius: BorderRadius.circular(data.sr(24)),
           child: Container(

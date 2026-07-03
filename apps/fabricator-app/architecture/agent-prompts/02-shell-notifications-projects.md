@@ -42,19 +42,21 @@ Keep route behavior and visible UI stable.
 - `apps/fabricator-app/lib/features/shell/presentation/widgets/fabricator_my_project_card.dart`
 - `apps/fabricator-app/lib/features/shell/presentation/widgets/fabricator_bottom_nav.dart`
 - `apps/fabricator-app/lib/features/notifications/presentation/pages/fabricator_notification_page.dart`
+- `apps/fabricator-app/lib/features/shell/presentation/pages/fabricator_visualize_page.dart`
+- `apps/fabricator-app/lib/features/shell/presentation/pages/fabricator_space_designer_page.dart`
 
-Current legacy dependencies in owned paths:
+Current debt in owned paths:
 
-- `core/fabricator/fabricator_bid_chat_navigation.dart`
-- `core/fabricator/fabricator_bid_projects_repository.dart`
-- `core/fabricator/fabricator_project_feed.dart`
+- `fabricator_interface_page.dart` still owns substantial lifecycle and orchestration behavior
+- shell and notification routes still pass raw `extra: {}` maps in several places
+- notification back navigation still reads `RouteArgs` directly in the page
 
 ## Required End State
 
-- shell/dashboard presentation no longer owns excessive listener/orchestration behavior
-- shell project pages stop relying on old project-feed and singleton-style helper ownership
+- shell/dashboard presentation no longer owns excessive lifecycle/orchestration behavior
+- shell project pages stay feature-owned and reduce page-level navigation plumbing
 - unread badge state and notifications page behavior come from feature state, not ad hoc presentation logic
-- touched shell/notification pages no longer import old `core/fabricator` project helpers
+- touched shell/notification pages reduce raw route-map usage where typed payloads already exist or can be added safely
 
 ## Allowed Shared Files
 

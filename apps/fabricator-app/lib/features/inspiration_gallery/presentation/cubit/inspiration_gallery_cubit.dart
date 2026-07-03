@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:app/core/errors/failures.dart';
+import 'package:app/core/router/route_payloads.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/build_inspiration_gallery_route_context_usecase.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/build_inspiration_gallery_view_usecase.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/build_inspiration_product_details_route_args_usecase.dart';
@@ -24,7 +25,7 @@ class InspirationGalleryState {
     required this.filters,
     required this.wishlist,
     required this.routeContext,
-    required this.routeArguments,
+    required this.routePayload,
     required this.visibleItems,
     required this.displayFilters,
     required this.isDirectFromHomeGallery,
@@ -38,7 +39,7 @@ class InspirationGalleryState {
       filters = const InspirationGalleryFilters(),
       wishlist = const InspirationWishlistState(),
       routeContext = const InspirationGalleryRouteContext(),
-      routeArguments = const <String, dynamic>{},
+      routePayload = const InspirationGalleryRoutePayload(),
       visibleItems = const <InspirationGalleryItem>[],
       displayFilters = const <String>['All'],
       isDirectFromHomeGallery = true;
@@ -50,7 +51,7 @@ class InspirationGalleryState {
   final InspirationGalleryFilters filters;
   final InspirationWishlistState wishlist;
   final InspirationGalleryRouteContext routeContext;
-  final Map<String, dynamic> routeArguments;
+  final InspirationGalleryRoutePayload routePayload;
   final List<InspirationGalleryItem> visibleItems;
   final List<String> displayFilters;
   final bool isDirectFromHomeGallery;
@@ -63,7 +64,7 @@ class InspirationGalleryState {
     InspirationGalleryFilters? filters,
     InspirationWishlistState? wishlist,
     InspirationGalleryRouteContext? routeContext,
-    Map<String, dynamic>? routeArguments,
+    InspirationGalleryRoutePayload? routePayload,
     List<InspirationGalleryItem>? visibleItems,
     List<String>? displayFilters,
     bool? isDirectFromHomeGallery,
@@ -76,7 +77,7 @@ class InspirationGalleryState {
       filters: filters ?? this.filters,
       wishlist: wishlist ?? this.wishlist,
       routeContext: routeContext ?? this.routeContext,
-      routeArguments: routeArguments ?? this.routeArguments,
+      routePayload: routePayload ?? this.routePayload,
       visibleItems: visibleItems ?? this.visibleItems,
       displayFilters: displayFilters ?? this.displayFilters,
       isDirectFromHomeGallery:
@@ -104,8 +105,8 @@ class InspirationGalleryCubit extends Cubit<InspirationGalleryState> {
 
   StreamSubscription<InspirationWishlistState>? _wishlistSubscription;
 
-  Future<void> initialize(Map<String, dynamic> routeArguments) async {
-    final routeContext = _buildRouteContext(routeArguments);
+  Future<void> initialize(InspirationGalleryRoutePayload routePayload) async {
+    final routeContext = _buildRouteContext(routePayload);
     await _wishlistSubscription?.cancel();
     _wishlistSubscription = _watchWishlist().listen((wishlist) {
       emit(state.copyWith(wishlist: wishlist));
@@ -115,7 +116,7 @@ class InspirationGalleryCubit extends Cubit<InspirationGalleryState> {
         loading: true,
         error: '',
         routeContext: routeContext,
-        routeArguments: Map<String, dynamic>.unmodifiable(routeArguments),
+        routePayload: routePayload,
       ),
     );
     final result = await _loadGallery();
@@ -207,10 +208,12 @@ class InspirationGalleryCubit extends Cubit<InspirationGalleryState> {
     );
   }
 
-  Map<String, dynamic> buildProductRouteArguments(InspirationGalleryItem item) {
+  InspirationProductDetailsRoutePayload buildProductRouteArguments(
+    InspirationGalleryItem item,
+  ) {
     return _buildProductRouteArgs(
       item: item,
-      routeArguments: state.routeArguments,
+      routePayload: state.routePayload,
       routeContext: state.routeContext,
     );
   }

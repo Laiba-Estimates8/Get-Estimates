@@ -2,7 +2,6 @@ import 'package:go_router/go_router.dart';
 
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/images/firestore_preview_aspect_ratio.dart';
-import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_filters.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_item.dart';
@@ -48,7 +47,6 @@ class _FabricatorInspirationGalleryPageState
   static const _kLegacyRailingsHubCategoryId = 'railings_and_grills';
 
   final TextEditingController _searchController = TextEditingController();
-  bool _routeArgsRead = false;
 
   InspirationGalleryCubit get _galleryCubit =>
       context.read<InspirationGalleryCubit>();
@@ -89,14 +87,6 @@ class _FabricatorInspirationGalleryPageState
       chips.addAll(tags);
     }
     return chips;
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_routeArgsRead) return;
-    _routeArgsRead = true;
-    _galleryCubit.initialize(RouteArgs.fromContext(context));
   }
 
   List<_FilterOption> get _categoryOptions => const [

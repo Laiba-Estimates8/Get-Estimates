@@ -1,12 +1,10 @@
 import 'dart:async' show unawaited;
 
 import 'package:app/core/di/injector.dart';
-import 'package:app/core/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/core/utils/app_debug_log.dart';
-import 'package:app/features/auth/domain/entities/startup_target.dart';
-import 'package:app/features/auth/domain/usecases/resolve_startup_target_usecase.dart';
+import 'package:app/features/auth/presentation/cubit/splash_cubit.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:go_router/go_router.dart';
@@ -28,12 +26,10 @@ class _SplashPageState extends State<SplashPage>
   static const _typingFraction = 1000.0 / 1600.0;
   static const _holdFraction = 1400.0 / 1600.0;
 
-  late final Future<StartupTarget> _targetRoute;
+  late final SplashCubit _splashCubit = getIt<SplashCubit>();
   late final AnimationController _textController;
   late final Animation<double> _typingAnim;
   late final Animation<double> _textFadeAnim;
-
-  bool _textVisible = false;
 
   @override
   void initState() {
@@ -58,49 +54,35 @@ class _SplashPageState extends State<SplashPage>
       }
     });
 
-    _targetRoute = _resolveTargetRoute();
-
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       FlutterNativeSplash.remove();
-      unawaited(_startRouting());
+      unawaited(_splashCubit.initialize());
     });
   }
 
   @override
   void dispose() {
+    _splashCubit.close();
     _textController.dispose();
     super.dispose();
   }
 
-  Future<StartupTarget> _resolveTargetRoute() async {
-    try {
-      final target = await getIt<ResolveStartupTargetUseCase>().call();
-      appDebugLog('[STARTUP_FLOW] Fabricator Splash route=${target.route}');
-      return target;
-    } catch (e, st) {
-      appDebugLog('[STARTUP_FLOW] Fabricator Splash failed: $e');
-      appDebugStack(stackTrace: st);
-      return const StartupTarget(route: AppRouter.onboardingTwo);
-    }
-  }
-
-  Future<void> _startRouting() async {
-    final target = await _targetRoute;
-    if (!mounted) return;
-    if (target.isPhoneAuthRestore) {
-      context.goNamed(target.route, extra: target.arguments);
+  void _handleState(BuildContext context, SplashState state) {
+    if (state.status != SplashStatus.ready) return;
+    if (!state.showIntro) {
+      context.goNamed(state.target.route, extra: state.target.arguments);
       return;
     }
-
-    setState(() => _textVisible = true);
-    _textController.forward();
+    if (!_textController.isAnimating && _textController.value == 0) {
+      _textController.forward();
+    }
   }
 
-  Future<void> _onIntroEnd() async {
-    final target = await _targetRoute;
-    if (!mounted) return;
-    context.goNamed(target.route, extra: target.arguments);
+  void _onIntroEnd() {
+    final state = _splashCubit.state;
+    if (!mounted || state.status != SplashStatus.ready) return;
+    context.goNamed(state.target.route, extra: state.target.arguments);
   }
 
   @override
@@ -121,13 +103,24 @@ class _SplashPageState extends State<SplashPage>
       child: Scaffold(
         backgroundColor: isDark ? AppColors.darkBackground : Colors.white,
         extendBodyBehindAppBar: true,
-        body: SizedBox.expand(
-          child: !_textVisible
-              ? const SizedBox.shrink()
-              : AnimatedBuilder(
-                  animation: _textController,
-                  builder: (context, _) => _buildTextPhase(isDark),
-                ),
+        body: BlocProvider.value(
+          value: _splashCubit,
+          child: BlocListener<SplashCubit, SplashState>(
+            listener: _handleState,
+            child: SizedBox.expand(
+              child: BlocBuilder<SplashCubit, SplashState>(
+                builder: (context, state) {
+                  if (!state.showIntro) {
+                    return const SizedBox.shrink();
+                  }
+                  return AnimatedBuilder(
+                    animation: _textController,
+                    builder: (context, _) => _buildTextPhase(isDark),
+                  );
+                },
+              ),
+            ),
+          ),
         ),
       ),
     );

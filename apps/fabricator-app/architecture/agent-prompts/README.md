@@ -16,6 +16,7 @@ Use these files together with:
 - Owned paths are exclusive.
 - Blocked paths are strict.
 - Shared files may be edited only in the narrowest way needed for the lane.
+- The latest code scan shows shell is cleaner than the previous checklist, while bid chat navigation, typed payload cleanup, and estimate presentation state remain active debt.
 
 ## Files
 

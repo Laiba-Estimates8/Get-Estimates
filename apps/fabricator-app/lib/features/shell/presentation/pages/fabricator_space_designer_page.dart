@@ -1,5 +1,6 @@
 import 'package:go_router/go_router.dart';
 import 'package:app/core/router/app_router.dart';
+import 'package:app/core/router/route_payloads.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
@@ -147,10 +148,10 @@ class _FabricatorSpaceDesignerPageState
                       setState(() => _selectedIndex = index);
                       context.pushNamed(
                         AppRouter.fabricatorInspirationGallery,
-                        extra: {
-                          'flowKind': 'spaceDesigner',
-                          'flowLabel': item.label,
-                        },
+                        extra: InspirationGalleryRoutePayload(
+                          flowKind: 'spaceDesigner',
+                          flowLabel: item.label,
+                        ),
                       );
                     },
                   );
@@ -283,7 +284,3 @@ class _RoomItem {
   final Color iconColor;
   final Color iconBg;
 }
-
-
-
-

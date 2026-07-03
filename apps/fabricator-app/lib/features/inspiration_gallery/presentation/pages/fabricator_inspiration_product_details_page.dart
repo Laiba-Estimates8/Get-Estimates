@@ -19,12 +19,7 @@ const double _kInspProductDetailsDesignH = 812.0;
 const int _kPrecacheAllSlidesLimit = 999;
 
 class FabricatorInspirationProductDetailsPage extends StatefulWidget {
-  const FabricatorInspirationProductDetailsPage({
-    super.key,
-    required this.routeArguments,
-  });
-
-  final Map<String, dynamic> routeArguments;
+  const FabricatorInspirationProductDetailsPage({super.key});
 
   @override
   State<FabricatorInspirationProductDetailsPage> createState() =>
@@ -42,6 +37,7 @@ class _FabricatorInspirationProductDetailsPageState
   final ScrollController _pageScrollController = ScrollController();
   int _activeImageIndex = 0;
   double _heroPreviewAspectRatio = kLandscapePreviewAspectRatio;
+  String _initializedDesignId = '';
 
   List<String> get _galleryImages {
     if (w.galleryImageUrls.isNotEmpty) {
@@ -113,19 +109,6 @@ class _FabricatorInspirationProductDetailsPageState
     });
   }
 
-  void _parseRouteArguments() {
-    if (!mounted) return;
-    context.read<InspirationProductDetailsCubit>().initialize(
-      widget.routeArguments,
-    );
-    _heroPreviewAspectRatio = kLandscapePreviewAspectRatio;
-    _syncHeroPreviewAspectRatio();
-    _precacheAroundActiveImage();
-    if (_galleryImages.isNotEmpty) {
-      unawaited(_precacheGalleryImagesNow(_galleryImages.take(3)));
-    }
-  }
-
   Future<void> _syncHeroPreviewAspectRatio([int? index]) async {
     if (!mounted || _galleryImages.isEmpty) return;
     final targetIndex = (index ?? _activeImageIndex).clamp(
@@ -146,7 +129,6 @@ class _FabricatorInspirationProductDetailsPageState
   @override
   void initState() {
     super.initState();
-    Future.microtask(_parseRouteArguments);
   }
 
   @override
@@ -166,135 +148,166 @@ class _FabricatorInspirationProductDetailsPageState
     );
   }
 
+  void _primeDetailPresentation() {
+    final details = _details;
+    if (details == null || !mounted) return;
+    if (_initializedDesignId == details.designId) return;
+    _initializedDesignId = details.designId;
+    final maxIndex = _galleryImages.isEmpty ? 0 : _galleryImages.length - 1;
+    final initialIndex = details.selectedWindowIndexForGallery.clamp(
+      0,
+      maxIndex,
+    );
+    _activeImageIndex = initialIndex;
+    _heroPreviewAspectRatio = kLandscapePreviewAspectRatio;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_imagePageController.hasClients) {
+        _imagePageController.jumpToPage(initialIndex);
+      }
+      unawaited(_syncHeroPreviewAspectRatio(initialIndex));
+      _precacheAroundActiveImage(centerIndex: initialIndex);
+      if (_galleryImages.isNotEmpty) {
+        unawaited(_precacheGalleryImagesNow(_galleryImages.take(3)));
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    return ResponsivePage(
-      designWidth: _kInspProductDetailsDesignW,
-      designHeight: _kInspProductDetailsDesignH,
-      backgroundColor: const Color(0xFFF0F5F3),
-      statusBarForegroundColor: Colors.white,
-      builder: (context, data) {
-        final detailsState = context
-            .watch<InspirationProductDetailsCubit>()
-            .state;
-        if (detailsState.details == null) {
-          return const Scaffold(
-            backgroundColor: Color(0xFFF0F5F3),
-            body: Center(
-              child: CircularProgressIndicator(color: Color(0xFF4B8F6F)),
-            ),
+    return BlocListener<InspirationProductDetailsCubit, InspirationProductDetailsState>(
+      listenWhen: (previous, current) =>
+          previous.details?.designId != current.details?.designId &&
+          current.details != null,
+      listener: (context, state) => _primeDetailPresentation(),
+      child: ResponsivePage(
+        designWidth: _kInspProductDetailsDesignW,
+        designHeight: _kInspProductDetailsDesignH,
+        backgroundColor: const Color(0xFFF0F5F3),
+        statusBarForegroundColor: Colors.white,
+        builder: (context, data) {
+          final detailsState = context
+              .watch<InspirationProductDetailsCubit>()
+              .state;
+          if (detailsState.details == null) {
+            return const Scaffold(
+              backgroundColor: Color(0xFFF0F5F3),
+              body: Center(
+                child: CircularProgressIndicator(color: Color(0xFF4B8F6F)),
+              ),
+            );
+          }
+
+          final showActionSection = !w.hideActionButtons;
+          final bottomNavHeight = data.fabricatorBottomNavOuterHeight;
+          final stickyActionFloaterReserve = showActionSection
+              ? data.sy(170).clamp(150.0, 190.0)
+              : 0.0;
+          final gapBetweenContainers = data.sy(24);
+          final responsiveNavSpacer = _isReadMoreExpanded
+              ? data.sy(8)
+              : data.height * 0.2;
+          final stackedBottomInset = bottomNavHeight + data.sy(8);
+          final heroHeightForLayout = _heroCarouselLogicalHeight(data);
+          final viewportBottomFence =
+              stackedBottomInset +
+              stickyActionFloaterReserve +
+              gapBetweenContainers;
+          final chromeAboveDesc = _chromeAboveDescription(
+            data,
+            showTagsBeforeDescription: _visibleDisplayTags.isNotEmpty,
           );
-        }
+          final chromeBelowDesc = data.sy(4) + data.sy(22) + data.sy(16);
+          final descViewportTopOffset =
+              heroHeightForLayout + data.sy(16) + chromeAboveDesc;
+          final rawExpandedDescViewport =
+              data.height -
+              descViewportTopOffset -
+              viewportBottomFence -
+              chromeBelowDesc;
+          const expandedDescHardCapDp = 200.0;
+          final expandedHardCapPx = data
+              .sy(expandedDescHardCapDp)
+              .clamp(136.0, 248.0);
+          final expandedDescViewportHeight = math.min(
+            math.max(120.0, rawExpandedDescViewport),
+            expandedHardCapPx,
+          );
 
-        final showActionSection = !w.hideActionButtons;
-        final bottomNavHeight = data.fabricatorBottomNavOuterHeight;
-        final stickyActionFloaterReserve = showActionSection
-            ? data.sy(170).clamp(150.0, 190.0)
-            : 0.0;
-        final gapBetweenContainers = data.sy(24);
-        final responsiveNavSpacer = _isReadMoreExpanded
-            ? data.sy(8)
-            : data.height * 0.2;
-        final stackedBottomInset = bottomNavHeight + data.sy(8);
-        final heroHeightForLayout = _heroCarouselLogicalHeight(data);
-        final viewportBottomFence =
-            stackedBottomInset +
-            stickyActionFloaterReserve +
-            gapBetweenContainers;
-        final chromeAboveDesc = _chromeAboveDescription(
-          data,
-          showTagsBeforeDescription: _visibleDisplayTags.isNotEmpty,
-        );
-        final chromeBelowDesc = data.sy(4) + data.sy(22) + data.sy(16);
-        final descViewportTopOffset =
-            heroHeightForLayout + data.sy(16) + chromeAboveDesc;
-        final rawExpandedDescViewport =
-            data.height -
-            descViewportTopOffset -
-            viewportBottomFence -
-            chromeBelowDesc;
-        const expandedDescHardCapDp = 200.0;
-        final expandedHardCapPx = data
-            .sy(expandedDescHardCapDp)
-            .clamp(136.0, 248.0);
-        final expandedDescViewportHeight = math.min(
-          math.max(120.0, rawExpandedDescViewport),
-          expandedHardCapPx,
-        );
-
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            SingleChildScrollView(
-              controller: _pageScrollController,
-              physics: const NeverScrollableScrollPhysics(),
-              padding: EdgeInsets.only(
-                bottom:
-                    stackedBottomInset +
-                    stickyActionFloaterReserve +
-                    gapBetweenContainers +
-                    responsiveNavSpacer,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _buildHero(context, data),
-                  _buildDetailsCard(
-                    context,
-                    data,
-                    expandedDescriptionViewportHeight:
-                        expandedDescViewportHeight,
-                  ),
-                  SizedBox(height: responsiveNavSpacer),
-                ],
-              ),
-            ),
-            if (showActionSection)
-              Positioned(
-                left: data.sx(8),
-                right: data.sx(8),
-                bottom: stackedBottomInset,
-                child: Material(
-                  color: Colors.transparent,
-                  child: Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: data.sx(12),
-                      vertical: data.sy(10),
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              SingleChildScrollView(
+                controller: _pageScrollController,
+                physics: const NeverScrollableScrollPhysics(),
+                padding: EdgeInsets.only(
+                  bottom:
+                      stackedBottomInset +
+                      stickyActionFloaterReserve +
+                      gapBetweenContainers +
+                      responsiveNavSpacer,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _buildHero(context, data),
+                    _buildDetailsCard(
+                      context,
+                      data,
+                      expandedDescriptionViewportHeight:
+                          expandedDescViewportHeight,
                     ),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(data.sr(16)),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x14000000),
-                          blurRadius: 24,
-                          offset: Offset(0, 10),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      children: [
-                        _buildStoreSection(data),
-                        SizedBox(height: data.sy(12)),
-                        _buildActionButtons(context, data),
-                      ],
+                    SizedBox(height: responsiveNavSpacer),
+                  ],
+                ),
+              ),
+              if (showActionSection)
+                Positioned(
+                  left: data.sx(8),
+                  right: data.sx(8),
+                  bottom: stackedBottomInset,
+                  child: Material(
+                    color: Colors.transparent,
+                    child: Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: data.sx(12),
+                        vertical: data.sy(10),
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(data.sr(16)),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x14000000),
+                            blurRadius: 24,
+                            offset: Offset(0, 10),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        children: [
+                          _buildStoreSection(data),
+                          SizedBox(height: data.sy(12)),
+                          _buildActionButtons(context, data),
+                        ],
+                      ),
                     ),
                   ),
                 ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: FabricatorBottomNav(
+                  data: data,
+                  activeTab: FabricatorNavTab.home,
+                  disableActiveState: true,
+                ),
               ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: FabricatorBottomNav(
-                data: data,
-                activeTab: FabricatorNavTab.home,
-                disableActiveState: true,
-              ),
-            ),
-          ],
-        );
-      },
+            ],
+          );
+        },
+      ),
     );
   }
 

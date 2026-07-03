@@ -39,12 +39,21 @@ Keep visible UI and route behavior stable.
 
 - `apps/fabricator-app/lib/features/inspiration_gallery/presentation/pages/fabricator_inspiration_gallery_page.dart`
 - `apps/fabricator-app/lib/features/inspiration_gallery/presentation/pages/fabricator_inspiration_product_details_page.dart`
+- `apps/fabricator-app/lib/features/inspiration_gallery/presentation/cubit/inspiration_gallery_cubit.dart`
+- `apps/fabricator-app/lib/features/inspiration_gallery/presentation/cubit/inspiration_product_details_cubit.dart`
+
+Current debt in owned paths:
+
+- gallery page initializes feature state from `RouteArgs` in the view layer
+- product details still uses `Map<String, dynamic>` route arguments
+- product details page still owns too much image warming and initialization orchestration
+- typed payload cleanup is incomplete even though feature structure already exists
 
 ## Required End State
 
-- touched gallery pages stop depending on legacy wishlist/query helper ownership
+- touched gallery pages stop acting as the source of truth for filter/detail route context
 - page-level orchestration is pushed into existing feature Cubits/use cases
-- touched presentation stops acting as the source of truth for wishlist/filter/detail behavior
+- touched presentation reduces raw route-map usage and detail-page initialization work
 - no new feature business logic is added to `core/` or `shared/`
 
 ## Allowed Shared Files

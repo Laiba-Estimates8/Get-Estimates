@@ -4,6 +4,7 @@ import 'package:app/features/auth/presentation/cubit/auth_sign_in_cubit.dart';
 import 'package:app/features/auth/presentation/cubit/fabricator_verification_cubit.dart';
 import 'package:app/features/auth/presentation/cubit/otp_verification_cubit.dart';
 import 'package:app/features/auth/presentation/cubit/phone_entry_cubit.dart';
+import 'package:app/features/auth/presentation/cubit/splash_cubit.dart';
 import 'package:app/features/bid_projects/presentation/cubit/bid_chat_cubit.dart';
 import 'package:app/features/bid_projects/presentation/cubit/fabricator_bid_feed_cubit.dart';
 import 'package:app/features/estimates/shared/presentation/cubit/saved_estimates_cubit.dart';
@@ -35,6 +36,7 @@ void main() {
       expect(getIt.isRegistered<PhoneEntryCubit>(), isTrue);
       expect(getIt.isRegistered<OtpVerificationCubit>(), isTrue);
       expect(getIt.isRegistered<FabricatorVerificationCubit>(), isTrue);
+      expect(getIt.isRegistered<SplashCubit>(), isTrue);
       expect(getIt.isRegistered<FabricatorBidFeedCubit>(), isTrue);
       expect(getIt.isRegistered<BidChatCubit>(), isTrue);
       expect(getIt.isRegistered<MessagesCubit>(), isTrue);

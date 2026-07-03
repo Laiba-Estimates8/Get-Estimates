@@ -41,13 +41,21 @@ Keep all current routes, route payload meaning, and visible UI behavior stable.
 - `apps/fabricator-app/lib/features/auth/presentation/pages/login_signup_page_five_otp_verification.dart`
 - `apps/fabricator-app/lib/features/auth/presentation/pages/login_signup_page_six_sign_in.dart`
 - `apps/fabricator-app/lib/features/auth/presentation/pages/fabricator_verification_page.dart`
-- `apps/fabricator-app/lib/features/auth/presentation/bloc/phone_auth_error_messages.dart`
+- `apps/fabricator-app/lib/features/auth/presentation/pages/splash_page.dart`
+
+Current debt in owned paths:
+
+- page-owned OTP and sign-in orchestration still remains in the flow pages
+- `RouteArgs` parsing and restore logic still runs in presentation
+- verification dialog restore/visibility behavior is still heavily page-owned
+- startup and post-auth navigation cleanup is not fully finished
 
 ## Required End State
 
 - add or finish auth Cubits/Blocs for phone entry, OTP verification, sign-in, and verification submission
 - move remaining page-owned OTP/sign-in flow behavior behind feature state + use cases
 - reduce direct auth exception handling in pages
+- reduce `RouteArgs`, raw route-map, and widget lifecycle ownership where practical
 - keep Firebase/Auth access out of touched presentation code
 - keep auth work inside `lib/features/auth/`
 

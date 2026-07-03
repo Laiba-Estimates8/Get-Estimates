@@ -1,26 +1,23 @@
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
-import 'package:app/core/navigation/route_args.dart';
+import 'package:app/core/router/route_payloads.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_filters.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_item.dart';
 
 class BuildInspirationProductDetailsRouteArgsUseCase {
   const BuildInspirationProductDetailsRouteArgsUseCase();
 
-  Map<String, dynamic> call({
+  InspirationProductDetailsRoutePayload call({
     required InspirationGalleryItem item,
-    required Map<String, dynamic> routeArguments,
+    required InspirationGalleryRoutePayload routePayload,
     required InspirationGalleryRouteContext routeContext,
   }) {
-    final windowEstimates = routeArguments['windowEstimates'];
-    final flowKind = RouteArgs.string(routeArguments, 'flowKind');
-    final flowLabel = RouteArgs.string(routeArguments, 'flowLabel') ?? '';
-    final materialType = RouteArgs.string(routeArguments, 'materialType') ?? '';
-    final homeownerEstimateName = RouteArgs.string(
-      routeArguments,
-      'estimateName',
-    );
+    final windowEstimates = routePayload.windowEstimates;
+    final flowKind = routePayload.flowKind;
+    final flowLabel = routePayload.flowLabel ?? '';
+    final materialType = routePayload.materialType;
+    final homeownerEstimateName = routePayload.estimateName;
     final folderIconId = EstimateFolderIcons.resolvedIdFromArgumentsMap(
-      routeArguments,
+      routePayload.toArgumentsMap(),
     );
     final hideProductActions =
         (flowKind == null &&
@@ -36,46 +33,45 @@ class BuildInspirationProductDetailsRouteArgsUseCase {
         flowKind == 'clothingWardrobe' ||
         flowKind == 'spaceDesigner';
 
-    return <String, dynamic>{
-      'designId': item.id,
-      'productId': item.productId,
-      'title': item.title,
-      'previewImageUrl': item.imageUrl,
-      'fallbackImageUrl': item.fallbackImageUrl,
-      'galleryImageUrls': item.galleryImageUrls,
-      'description': item.description,
-      'displayTags': item.displayTags,
-      'windowEstimates': windowEstimates,
-      'materialType': materialType,
-      'isSafetyGrillsFlow': flowKind == 'safetyGrills',
-      'isMainGateFlow': flowKind == 'mainGate',
-      'flowKind': flowKind,
-      'flowLabel': flowLabel,
-      'railingsGrillsLine': RouteArgs.string(
-        routeArguments,
-        'railingsGrillsLine',
-      ),
-      'spaceRoomId': routeContext.spaceRoomId,
-      'exteriorPlotId': routeContext.exteriorPlotId,
-      'ceilingRoomId': routeContext.ceilingRoomId,
-      'wardrobeSubCategoryId': routeContext.wardrobeSubCategoryId,
-      'windowTypeId': routeContext.windowTypeId,
-      'windowPanelCount': routeContext.windowPanelCount,
-      'hideProductActions': hideProductActions,
-      if (homeownerEstimateName != null &&
-          homeownerEstimateName.trim().isNotEmpty)
-        'homeownerEstimateName': homeownerEstimateName.trim(),
-      'folderIconId': folderIconId,
-      'selectedWindowIndex':
-          RouteArgs.intValue(routeArguments, 'selectedWindowIndex') ?? 0,
-      if (flowKind == 'aluminumPanel') ...{
-        'panelCount': RouteArgs.intValue(routeArguments, 'panelCount') ?? 1,
-        'selectedPanelIndex':
-            RouteArgs.intValue(routeArguments, 'selectedPanelIndex') ?? 0,
-        'panelDrafts': routeArguments['panelDrafts'],
-        'length': RouteArgs.string(routeArguments, 'length') ?? '',
-        'height': RouteArgs.string(routeArguments, 'height') ?? '',
-      },
-    };
+    return InspirationProductDetailsRoutePayload(
+      designId: item.id,
+      productId: item.productId,
+      title: item.title,
+      previewImageUrl: item.imageUrl,
+      fallbackImageUrl: item.fallbackImageUrl,
+      galleryImageUrls: item.galleryImageUrls,
+      description: item.description,
+      displayTags: item.displayTags,
+      windowEstimates: windowEstimates,
+      materialType: materialType,
+      isSafetyGrillsFlow: flowKind == 'safetyGrills',
+      isMainGateFlow: flowKind == 'mainGate',
+      flowKind: flowKind,
+      flowLabel: flowLabel,
+      railingsGrillsLine: routePayload.railingsGrillsLine,
+      spaceRoomId: routeContext.spaceRoomId,
+      exteriorPlotId: routeContext.exteriorPlotId,
+      ceilingRoomId: routeContext.ceilingRoomId,
+      wardrobeSubCategoryId: routeContext.wardrobeSubCategoryId,
+      windowTypeId: routeContext.windowTypeId,
+      windowPanelCount: routeContext.windowPanelCount,
+      hideProductActions: hideProductActions,
+      homeownerEstimateName: homeownerEstimateName?.trim().isEmpty ?? true
+          ? null
+          : homeownerEstimateName!.trim(),
+      folderIconId: folderIconId,
+      selectedWindowIndex: routePayload.selectedWindowIndex,
+      panelCount: flowKind == 'aluminumPanel'
+          ? (routePayload.panelCount ?? 1)
+          : null,
+      selectedPanelIndex: flowKind == 'aluminumPanel'
+          ? (routePayload.selectedPanelIndex ?? 0)
+          : null,
+      panelDrafts: flowKind == 'aluminumPanel'
+          ? routePayload.panelDrafts
+          : const <Map<String, dynamic>>[],
+      length: flowKind == 'aluminumPanel' ? (routePayload.length ?? '') : null,
+      height: flowKind == 'aluminumPanel' ? (routePayload.height ?? '') : null,
+    );
   }
 }

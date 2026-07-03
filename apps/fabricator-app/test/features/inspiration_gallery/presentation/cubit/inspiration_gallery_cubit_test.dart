@@ -1,3 +1,4 @@
+import 'package:app/core/router/route_payloads.dart';
 import 'package:app/core/result/result.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/build_inspiration_gallery_route_context_usecase.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/build_inspiration_gallery_view_usecase.dart';
@@ -77,11 +78,13 @@ void main() {
       toggleWishlist,
     );
 
-    await cubit.initialize(const {
-      'flowKind': 'windowEstimate',
-      'materialType': 'UPVC',
-      'windowTypeId': 'sliding_window',
-    });
+    await cubit.initialize(
+      const InspirationGalleryRoutePayload(
+        flowKind: 'windowEstimate',
+        materialType: 'UPVC',
+        windowTypeId: 'sliding_window',
+      ),
+    );
     await Future<void>.delayed(Duration.zero);
 
     expect(cubit.state.loading, isFalse);
