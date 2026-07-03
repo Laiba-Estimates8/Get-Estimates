@@ -3,6 +3,7 @@ import 'package:app/core/router/app_router.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/auth/application/usecases/complete_guest_fabricator_profile_usecase.dart';
+import 'package:app/features/auth/domain/entities/fabricator_auth_access_state.dart';
 import 'package:app/features/auth/domain/entities/fabricator_guest_profile_input.dart';
 import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
 import 'package:app/features/auth/domain/usecases/load_pending_phone_verification_usecase.dart';
@@ -10,7 +11,6 @@ import 'package:app/features/auth/domain/usecases/save_auth_sign_up_draft_usecas
 import 'package:app/features/auth/presentation/cubit/otp_verification_cubit.dart';
 import 'package:app/features/auth/presentation/cubit/phone_entry_cubit.dart';
 import 'package:app/features/auth/presentation/widgets/fabricator_auth_gate.dart';
-import 'package:app/features/auth/presentation/widgets/pakistan_phone_formatter.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/shared/widgets/phone_verification_status_dialog.dart';
 import 'package:flutter/gestures.dart';
@@ -66,8 +66,8 @@ class FabricatorGuestPhoneAuthSheet extends StatefulWidget {
 class _FabricatorGuestPhoneAuthSheetState
     extends State<FabricatorGuestPhoneAuthSheet>
     with WidgetsBindingObserver {
-  static const String _kVerifyingMessage =
-      'Please wait while we verify this app installation.';
+  static const String _kInitialVerificationMessage =
+      'Please wait while we confirm this app installation. A secure verification window may open if Google needs an extra check.';
   static const Duration _kSuccessDelay = Duration(milliseconds: 900);
 
   late final PhoneEntryCubit _phoneCubit = getIt<PhoneEntryCubit>();
@@ -87,7 +87,6 @@ class _FabricatorGuestPhoneAuthSheetState
   final FocusNode _otpFocusNode = FocusNode();
   final PhoneVerificationDialogController _verificationDialog =
       PhoneVerificationDialogController();
-  final PakistanPhoneFormatter _phoneFormatter = PakistanPhoneFormatter();
 
   FabricatorGuestAuthSheetStep _step = FabricatorGuestAuthSheetStep.phone;
   bool _hasAcceptedTerms = true;
@@ -195,7 +194,7 @@ class _FabricatorGuestPhoneAuthSheetState
       case PhoneEntryStatus.restoringPending:
         await _verificationDialog.showVerifying(
           context,
-          message: _kVerifyingMessage,
+          message: _kInitialVerificationMessage,
         );
         break;
       case PhoneEntryStatus.codeSent:
@@ -242,7 +241,7 @@ class _FabricatorGuestPhoneAuthSheetState
       case OtpVerificationStatus.resendInProgress:
         await _verificationDialog.showVerifying(
           context,
-          message: _kVerifyingMessage,
+          message: _kInitialVerificationMessage,
         );
         return;
       case OtpVerificationStatus.resendSuccess:
@@ -293,6 +292,8 @@ class _FabricatorGuestPhoneAuthSheetState
       return;
     }
 
+    final accessState = await FabricatorAuthGate.currentAccessState();
+    if (!mounted) return;
     await _verificationDialog.showSuccess(context, message: successMessage);
     await Future<void>.delayed(_kSuccessDelay);
     if (!mounted) return;
@@ -303,13 +304,28 @@ class _FabricatorGuestPhoneAuthSheetState
       return;
     }
 
-    if (navigation.routeName == AppRouter.fabricatorVerification ||
-        navigation.routeName == AppRouter.fabricatorApprovalPending) {
-      await LocalStorageService.instance.clearPendingFabricatorAuthIntent();
+    if (accessState == FabricatorAuthAccessState.verificationRequired) {
       if (!widget.hostContext.mounted) return;
       widget.hostContext.goNamed(
-        navigation.routeName,
-        extra: navigation.arguments,
+        AppRouter.fabricatorInterface,
+        extra: const <String, dynamic>{'showVerificationRequiredSheet': true},
+      );
+      return;
+    }
+
+    if (accessState == FabricatorAuthAccessState.approvalPending) {
+      if (!widget.hostContext.mounted) return;
+      widget.hostContext.goNamed(
+        AppRouter.fabricatorInterface,
+        extra: const <String, dynamic>{'showApprovalPendingSheet': true},
+      );
+      return;
+    }
+    if (accessState == FabricatorAuthAccessState.approvalRejected) {
+      if (!widget.hostContext.mounted) return;
+      widget.hostContext.goNamed(
+        AppRouter.fabricatorInterface,
+        extra: const <String, dynamic>{'showApprovalRejectedSheet': true},
       );
       return;
     }
@@ -355,13 +371,16 @@ class _FabricatorGuestPhoneAuthSheetState
       if (!mounted) return;
       await _verificationDialog.showSuccess(
         context,
-        message: 'Your fabricator account is ready for verification.',
+        message: 'Your fabricator account is ready. Complete verification to unlock protected actions.',
       );
       await Future<void>.delayed(_kSuccessDelay);
       if (!mounted) return;
       Navigator.of(context).pop(true);
       if (!widget.hostContext.mounted) return;
-      widget.hostContext.goNamed(AppRouter.fabricatorVerification);
+      widget.hostContext.goNamed(
+        AppRouter.fabricatorInterface,
+        extra: const <String, dynamic>{'showVerificationRequiredSheet': true},
+      );
       return;
     } catch (error) {
       if (!mounted) return;
@@ -389,14 +408,12 @@ class _FabricatorGuestPhoneAuthSheetState
   InputDecoration _inputDecoration({
     required BuildContext context,
     required String label,
-    Widget? prefixIcon,
     String? errorText,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return InputDecoration(
       labelText: label,
       errorText: errorText,
-      prefixIcon: prefixIcon,
       filled: true,
       fillColor: isDark ? AppColors.darkSurface : const Color(0xFFF8FBF9),
       border: OutlineInputBorder(
@@ -565,7 +582,7 @@ class _FabricatorGuestPhoneAuthSheetState
               child: SafeArea(
                 top: false,
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -597,12 +614,12 @@ class _FabricatorGuestPhoneAuthSheetState
                           ),
                         ],
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 10),
                       Row(
                         children: [
                           Container(
-                            width: 44,
-                            height: 44,
+                            width: 40,
+                            height: 40,
                             decoration: BoxDecoration(
                               gradient: const LinearGradient(
                                 begin: Alignment.centerLeft,
@@ -654,10 +671,10 @@ class _FabricatorGuestPhoneAuthSheetState
                           height: 1.3,
                         ),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 14),
                       Container(
                         width: double.infinity,
-                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
                         decoration: BoxDecoration(
                           color: isDark ? AppColors.darkSurface : Colors.white,
                           borderRadius: BorderRadius.circular(24),
@@ -694,29 +711,29 @@ class _FabricatorGuestPhoneAuthSheetState
                                       TextField(
                                         controller: _phoneController,
                                         keyboardType: TextInputType.phone,
-                                        inputFormatters: <TextInputFormatter>[
-                                          _phoneFormatter,
+                                        inputFormatters: <
+                                          TextInputFormatter
+                                        >[
+                                          FilteringTextInputFormatter.digitsOnly,
+                                          LengthLimitingTextInputFormatter(10),
                                         ],
                                         onChanged: _phoneCubit.updatePhoneInput,
                                         decoration: _inputDecoration(
                                           context: context,
                                           label: 'Phone number',
-                                          prefixIcon: const Padding(
-                                            padding: EdgeInsetsDirectional.only(
-                                              start: 16,
-                                              end: 10,
-                                            ),
-                                            child: Center(
-                                              widthFactor: 1,
-                                              child: Text(
-                                                '+92',
-                                                style: TextStyle(
-                                                  fontWeight: FontWeight.w600,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
                                         ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        'Pakistan mobile number only. Example: 3001234567',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.copyWith(
+                                              color: isDark
+                                                  ? AppColors.darkMutedText
+                                                  : const Color(0xFF6B7280),
+                                            ),
                                       ),
                                       const SizedBox(height: 12),
                                       _buildTermsRow(),
@@ -768,6 +785,19 @@ class _FabricatorGuestPhoneAuthSheetState
                                           label: 'Enter OTP',
                                           errorText: state.errorMessage,
                                         ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        'If Google opens a secure verification window during resend, complete it and come back here. We will keep your place.',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.copyWith(
+                                              color: isDark
+                                                  ? AppColors.darkMutedText
+                                                  : const Color(0xFF6B7280),
+                                              height: 1.35,
+                                            ),
                                       ),
                                       const SizedBox(height: 12),
                                       _buildPrimaryButton(
@@ -848,7 +878,7 @@ class _FabricatorGuestPhoneAuthSheetState
                                   ],
                                   const SizedBox(height: 16),
                                   _buildTermsRow(),
-                                  const SizedBox(height: 20),
+                                  const SizedBox(height: 16),
                                   _buildPrimaryButton(
                                     label: 'Create account',
                                     enabled:

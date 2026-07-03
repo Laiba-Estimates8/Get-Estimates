@@ -4,8 +4,8 @@
 
 | Contract Area | Version | Notes |
 | --- | --- | --- |
-| `schema_version` | `2026.07.03.2` | Adds documented fabricator bid-listing visibility and legacy notification ownership compatibility |
-| `firestore_rules_version` | `2026.07.03.2` | Matches the current root `firestore.rules` baseline after the fabricator access fix |
+| `schema_version` | `2026.07.03.3` | Adds documented compatibility for fabricator response existence reads and verification-prompt shell behavior |
+| `firestore_rules_version` | `2026.07.03.3` | Matches the current root `firestore.rules` baseline after the bid-response existence-read fix |
 | `firestore_indexes_version` | `2026.07.03.1` | Matches current root `firestore.indexes.json` baseline |
 | `storage_policy_version` | `2026.07.03.1` | Matches current root `storage.rules` baseline |
 

@@ -50,3 +50,24 @@ Why:
 Related migration record:
 
 - [2026-07-03-002-fabricator-access-compatibility-fix.md](./migrations/2026-07-03-002-fabricator-access-compatibility-fix.md)
+
+## 2026-07-03 - Fabricator Verification Prompt And Response Read Compatibility
+
+- `schema_version`: `2026.07.03.3`
+- `firestore_rules_version`: `2026.07.03.3`
+- `firestore_indexes_version`: `2026.07.03.1`
+- `storage_policy_version`: `2026.07.03.1`
+
+What changed:
+
+- fabricator response reads under `bid_projects/{projectId}/responses/{responseId}` now allow the signed-in fabricator to perform direct existence reads against their own response doc path when the app checks `responses/{uid}` first
+- fabricator auth and shell flows now treat `verification required` as a signed-in but limited access state rather than a forced immediate route push, with the app prompting for verification from the shell instead
+
+Why:
+
+- the fabricator app was still logging `PERMISSION_DENIED` on direct bid-response document lookups used to detect whether the signed-in vendor had already submitted a bid
+- non-verified fabricators needed to remain signed in and able to browse the shell while being prompted to complete verification only when they choose or when they attempt protected actions
+
+Related migration record:
+
+- [2026-07-03-003-fabricator-verification-prompt-and-response-read-fix.md](./migrations/2026-07-03-003-fabricator-verification-prompt-and-response-read-fix.md)
