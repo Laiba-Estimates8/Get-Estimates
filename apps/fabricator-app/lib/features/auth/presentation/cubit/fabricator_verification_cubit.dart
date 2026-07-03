@@ -3,6 +3,7 @@ import 'package:app/core/result/result.dart';
 import 'package:app/features/auth/application/models/selected_verification_license.dart';
 import 'package:app/features/auth/application/usecases/validate_verification_license_usecase.dart';
 import 'package:app/features/auth/domain/entities/fabricator_verification_submission.dart';
+import 'package:app/features/auth/domain/usecases/clear_fabricator_verification_draft_usecase.dart';
 import 'package:app/features/auth/domain/usecases/submit_fabricator_verification_usecase.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -61,13 +62,16 @@ class FabricatorVerificationCubit extends Cubit<FabricatorVerificationState> {
   FabricatorVerificationCubit(
     this._submitVerification,
     this._validateVerificationLicense, {
+    required ClearFabricatorVerificationDraftUseCase clearDraft,
     ImagePicker? imagePicker,
   }) : _imagePicker = imagePicker ?? ImagePicker(),
+       _clearDraft = clearDraft,
        super(const FabricatorVerificationState.initial());
 
   final SubmitFabricatorVerificationUseCase _submitVerification;
   final ValidateVerificationLicenseUseCase _validateVerificationLicense;
   final ImagePicker _imagePicker;
+  final ClearFabricatorVerificationDraftUseCase _clearDraft;
 
   Future<void> pickCompanyLicense() async {
     if (state.isPickingLicense || state.isSubmitting) return;
@@ -124,23 +128,22 @@ class FabricatorVerificationCubit extends Cubit<FabricatorVerificationState> {
       ),
     );
     final result = await _runSubmission(submission);
-    result.when(
-      success: (_) {
-        emit(
-          state.copyWith(
-            status: FabricatorVerificationStatus.success,
-            clearError: true,
-          ),
-        );
-      },
-      failure: (failure) {
-        emit(
-          state.copyWith(
-            status: FabricatorVerificationStatus.failure,
-            errorMessage: failure.message,
-          ),
-        );
-      },
+    if (result is Success<void>) {
+      await _clearDraft();
+      emit(
+        state.copyWith(
+          status: FabricatorVerificationStatus.success,
+          clearError: true,
+        ),
+      );
+      return;
+    }
+    final failure = (result as ResultFailure<void>).error;
+    emit(
+      state.copyWith(
+        status: FabricatorVerificationStatus.failure,
+        errorMessage: failure.message,
+      ),
     );
   }
 
@@ -161,6 +164,17 @@ class FabricatorVerificationCubit extends Cubit<FabricatorVerificationState> {
     emit(
       state.copyWith(
         status: FabricatorVerificationStatus.idle,
+        clearError: true,
+      ),
+    );
+  }
+
+  void restoreSelectedLicense(SelectedVerificationLicense? license) {
+    emit(
+      state.copyWith(
+        selectedLicense: license,
+        clearSelectedLicense: license == null,
+        licenseLabel: license?.fileName ?? 'JPG, PNG (Max 5MB)',
         clearError: true,
       ),
     );
