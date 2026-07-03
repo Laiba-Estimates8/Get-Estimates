@@ -494,7 +494,7 @@ class _BiddableEstimateCard extends StatelessWidget {
                       openBidProjectChat(
                         context,
                         bidProjectId: listing.bidProjectId,
-                        vendorId: '',
+                        vendorId: listing.vendorId,
                         peerTitle: listing.customerName,
                       );
                     },

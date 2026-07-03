@@ -1,4 +1,4 @@
-# Agent Prompt 05: Bid Projects Core Helper Retirement
+# Agent Prompt 05: Bid Projects Navigation + Repository Cleanup
 
 You are working in `E:\Get-Estimates` on `apps/fabricator-app`.
 
@@ -31,25 +31,27 @@ You are working in `E:\Get-Estimates` on `apps/fabricator-app`.
 
 ## Goal
 
-Retire the remaining `core/fabricator` helper ownership from bid projects without touching shell-owned project pages.
+Remove the remaining bid-project presentation and repository debt without touching shell-owned project pages.
 
 Keep route behavior and visible bid flows stable.
 
 ## Current Legacy Hotspots
 
 - `apps/fabricator-app/lib/features/bid_projects/presentation/pages/fabricator_project_bids_page.dart`
+- `apps/fabricator-app/lib/features/bid_projects/presentation/navigation/open_bid_chat.dart`
 - `apps/fabricator-app/lib/features/bid_projects/data/repositories/firestore_bid_projects_repository.dart`
 
-Current legacy dependencies:
+Current debt in owned paths:
 
-- `core/fabricator/fabricator_bid_chat_navigation.dart`
-- `core/fabricator/fabricator_access.dart`
+- `open_bid_chat.dart` reads `FirebaseAuth.instance` directly in presentation
+- bid-project repository still exposes a static singleton escape hatch
+- repository implementation still does heavy raw Firestore shaping that should keep moving toward typed models/mappers where practical in this lane
 
 ## Required End State
 
-- touched bid-project files stop depending on old core helper ownership
+- touched bid-project presentation stops doing direct Firebase auth reads
 - bid chat opens through typed router payload flow from owned files
-- access/helper behavior needed by bid projects is moved behind the feature or another allowed neutral location
+- repository singleton and raw-shaping debt is reduced without crossing into shell-owned project pages
 - do not change shell pages from this lane
 
 ## Allowed Shared Files
@@ -64,7 +66,7 @@ Current legacy dependencies:
 - do not touch shell pages even if they use similar helpers
 - do not touch auth, notifications, inspiration_gallery, estimates, profile, or messaging
 - do not refactor unrelated router/DI files
-- if shell still depends on a helper you are retiring, only remove it from the bid-project lane and report the remaining shell blocker
+- do not make broad repository rewrites outside the owned bid-project lane
 
 ## Required Tests
 

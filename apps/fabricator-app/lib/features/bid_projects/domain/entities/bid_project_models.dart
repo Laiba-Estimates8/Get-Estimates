@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 class FabricatorBidProjectListing {
   const FabricatorBidProjectListing({
     required this.bidProjectId,
+    required this.vendorId,
     required this.title,
     required this.customerName,
     required this.daysLeftText,
@@ -15,6 +16,7 @@ class FabricatorBidProjectListing {
   });
 
   final String bidProjectId;
+  final String vendorId;
   final String title;
   final String customerName;
   final String daysLeftText;

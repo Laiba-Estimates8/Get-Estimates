@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:app/features/bid_projects/data/mappers/bid_project_listing_mapper.dart';
+import 'package:app/features/bid_projects/data/models/bid_project_listing_record.dart';
 import 'package:app/features/bid_projects/domain/policies/bid_project_access_policy.dart';
 import 'package:app/features/bid_projects/domain/entities/bid_project_models.dart';
 import 'package:app/features/bid_projects/domain/repositories/bid_projects_repository.dart';
@@ -72,6 +74,9 @@ class FirestoreFabricatorBidProjectsRepository
   }) : _firestore = firestore ?? FirebaseFirestore.instance,
        _auth = auth ?? FirebaseAuth.instance;
 
+  @Deprecated(
+    'Use dependency injection instead of the static repository instance.',
+  )
   static final FirestoreFabricatorBidProjectsRepository instance =
       FirestoreFabricatorBidProjectsRepository();
 
@@ -130,6 +135,39 @@ class FirestoreFabricatorBidProjectsRepository
         ?.toString()
         .trim();
     return material == null || material.isEmpty ? const [] : [material];
+  }
+
+  BidProjectListingRecord _mapListingRecord({
+    required String projectId,
+    required String vendorId,
+    required Map<String, dynamic> projectData,
+  }) {
+    final scope = (projectData['scope'] ?? '').toString().trim();
+    final payload = Map<String, dynamic>.from(
+      (projectData['estimatePayload'] as Map?)?.cast<String, dynamic>() ??
+          const {},
+    );
+    final title =
+        ((projectData['projectTitle'] ?? '').toString().trim()).isNotEmpty
+        ? (projectData['projectTitle'] ?? '').toString().trim()
+        : (scope.isNotEmpty ? scope : 'Marketplace project');
+    final budget = fabricatorProjectCustomerBudget(projectData);
+
+    return BidProjectListingRecord(
+      projectId: projectId,
+      vendorId: vendorId,
+      title: title,
+      customerName: (projectData['homeownerName'] ?? 'Customer')
+          .toString()
+          .trim(),
+      daysLeftText: _daysLeftText(projectData['expiresAt']),
+      windowsText: _windowsLine(scope, payload),
+      sizeText: _sizeLine(payload),
+      tags: <String>[if (scope.isNotEmpty) scope, ..._extraTags(payload)],
+      budgetText: budget > 0 ? _formatPkr(budget) : 'PKR —',
+      customerBudgetPkr: budget,
+      postedAgoText: _postedAgo(bidProjectsDateTime(projectData['createdAt'])),
+    );
   }
 
   Future<Map<String, dynamic>> _projectData(String projectId) async {
@@ -347,36 +385,12 @@ class FirestoreFabricatorBidProjectsRepository
                   null) {
                 continue;
               }
-              final scope = (data['scope'] ?? '').toString().trim();
-              final payload = Map<String, dynamic>.from(
-                (data['estimatePayload'] as Map?)?.cast<String, dynamic>() ??
-                    const {},
-              );
-              final title =
-                  ((data['projectTitle'] ?? '').toString().trim()).isNotEmpty
-                  ? (data['projectTitle'] ?? '').toString().trim()
-                  : (scope.isNotEmpty ? scope : 'Marketplace project');
-              final budget = fabricatorProjectCustomerBudget(data);
               listings.add(
-                FabricatorBidProjectListing(
-                  bidProjectId: doc.id,
-                  title: title,
-                  customerName: (data['homeownerName'] ?? 'Customer')
-                      .toString()
-                      .trim(),
-                  daysLeftText: _daysLeftText(data['expiresAt']),
-                  windowsText: _windowsLine(scope, payload),
-                  sizeText: _sizeLine(payload),
-                  tags: <String>[
-                    if (scope.isNotEmpty) scope,
-                    ..._extraTags(payload),
-                  ],
-                  budgetText: budget > 0 ? _formatPkr(budget) : 'PKR —',
-                  customerBudgetPkr: budget,
-                  postedAgoText: _postedAgo(
-                    bidProjectsDateTime(data['createdAt']),
-                  ),
-                ),
+                _mapListingRecord(
+                  projectId: doc.id,
+                  vendorId: user.uid,
+                  projectData: data,
+                ).toDomain(),
               );
             }
             return listings;

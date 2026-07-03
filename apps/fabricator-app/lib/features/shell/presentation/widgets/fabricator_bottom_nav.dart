@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:app/core/di/injector.dart';
 import 'package:app/core/router/app_router.dart';
+import 'package:app/core/router/route_payloads.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/estimates/shared/presentation/cubit/saved_estimates_cubit.dart';
 import 'package:app/features/estimates/shared/presentation/cubit/saved_projects_cubit.dart';
@@ -237,10 +238,7 @@ class FabricatorBottomNav extends StatelessWidget {
                                   : AppRouter.fabricatorInterface;
                               context.goNamed(
                                 AppRouter.fabricatorProfile,
-                                extra: {
-                                  AppRouter.fabricatorProfilePopRouteKey:
-                                      returnTo,
-                                },
+                                extra: ProfileRoutePayload(popRoute: returnTo),
                               );
                             },
                             data: data,

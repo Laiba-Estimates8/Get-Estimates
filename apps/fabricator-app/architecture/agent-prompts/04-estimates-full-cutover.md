@@ -43,9 +43,10 @@ This lane owns:
 ## Current Legacy Hotspots
 
 - `apps/fabricator-app/lib/features/estimates/saved_estimates/presentation/pages/fabricator_estimates_page.dart`
+- `apps/fabricator-app/lib/features/estimates/windows/presentation/pages/fabricator_window_estimate_details_page.dart`
+- `apps/fabricator-app/lib/features/estimates/windows/presentation/pages/fabricator_window_estimate_summary_page.dart`
 - `apps/fabricator-app/lib/features/estimates/main_gate/presentation/pages/fabricator_main_gate_estimate_page.dart`
 - `apps/fabricator-app/lib/features/estimates/safety_grills/presentation/pages/fabricator_safety_grills_estimate_page.dart`
-- `apps/fabricator-app/lib/features/estimates/windows/presentation/pages/fabricator_window_estimate_summary_page.dart`
 - `apps/fabricator-app/lib/features/estimates/aluminum_panels/presentation/pages/fabricator_aluminum_panels_summary_page.dart`
 - `apps/fabricator-app/lib/features/estimates/preview/presentation/pages/fabricator_estimate_preview_page.dart`
 
@@ -54,10 +55,16 @@ Current advantage:
 - `features/estimates/shared` already contains repositories, local data sources, publish side-effect data source, use cases, and Cubits
 - `shared/config/fabricator_category_map.dart` is already the current category path where applicable
 
+Current debt in owned paths:
+
+- many pages still keep raw `Map<String, dynamic>` window or calculator draft state in the view
+- several pages call Cubits directly via `getIt` from page methods instead of narrowing state ownership
+- route handoff between estimate pages still uses raw `extra: {}` maps in several flows
+
 ## Required End State
 
 - touched estimate pages use the existing shared estimate stack as their owner
-- touched estimate pages stop calling old stores or mixing save/publish logic inline
+- touched estimate pages stop keeping avoidable raw draft maps or mixing save/publish logic inline
 - touched presentation stops owning publish side effects
 - touched estimate pages remain visually and navigationally stable
 

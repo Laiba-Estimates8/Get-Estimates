@@ -8,12 +8,12 @@ import 'package:go_router/go_router.dart';
 class _OpenBidChatButton extends StatelessWidget {
   const _OpenBidChatButton({
     required this.bidProjectId,
-    this.vendorId,
+    required this.vendorId,
     required this.peerTitle,
   });
 
   final String bidProjectId;
-  final String? vendorId;
+  final String vendorId;
   final String peerTitle;
 
   @override

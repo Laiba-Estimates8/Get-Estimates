@@ -1,5 +1,7 @@
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/features/auth/application/usecases/resend_phone_otp_usecase.dart';
+import 'package:app/features/auth/application/usecases/resolve_otp_verification_route_context_usecase.dart';
+import 'package:app/features/auth/application/usecases/resolve_phone_entry_route_context_usecase.dart';
 import 'package:app/features/auth/application/usecases/restore_pending_phone_auth_usecase.dart';
 import 'package:app/features/auth/application/usecases/start_phone_verification_usecase.dart';
 import 'package:app/features/auth/application/usecases/submit_otp_verification_usecase.dart';
@@ -32,6 +34,7 @@ import 'package:app/features/auth/presentation/cubit/auth_sign_in_cubit.dart';
 import 'package:app/features/auth/presentation/cubit/fabricator_verification_cubit.dart';
 import 'package:app/features/auth/presentation/cubit/otp_verification_cubit.dart';
 import 'package:app/features/auth/presentation/cubit/phone_entry_cubit.dart';
+import 'package:app/features/auth/presentation/cubit/splash_cubit.dart';
 import 'package:get_it/get_it.dart';
 
 void registerAuthDependencies(GetIt getIt) {
@@ -150,6 +153,16 @@ void registerAuthDependencies(GetIt getIt) {
       ValidateVerificationLicenseUseCase.new,
     );
   }
+  if (!getIt.isRegistered<ResolvePhoneEntryRouteContextUseCase>()) {
+    getIt.registerLazySingleton<ResolvePhoneEntryRouteContextUseCase>(
+      ResolvePhoneEntryRouteContextUseCase.new,
+    );
+  }
+  if (!getIt.isRegistered<ResolveOtpVerificationRouteContextUseCase>()) {
+    getIt.registerLazySingleton<ResolveOtpVerificationRouteContextUseCase>(
+      ResolveOtpVerificationRouteContextUseCase.new,
+    );
+  }
   if (!getIt.isRegistered<StartPhoneVerificationUseCase>()) {
     getIt.registerLazySingleton<StartPhoneVerificationUseCase>(
       () => StartPhoneVerificationUseCase(
@@ -224,6 +237,11 @@ void registerAuthDependencies(GetIt getIt) {
         getIt<SubmitFabricatorVerificationUseCase>(),
         getIt<ValidateVerificationLicenseUseCase>(),
       ),
+    );
+  }
+  if (!getIt.isRegistered<SplashCubit>()) {
+    getIt.registerFactory<SplashCubit>(
+      () => SplashCubit(getIt<ResolveStartupTargetUseCase>()),
     );
   }
 }

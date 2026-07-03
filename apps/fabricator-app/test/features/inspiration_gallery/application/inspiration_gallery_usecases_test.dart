@@ -1,4 +1,5 @@
 import 'package:app/core/router/app_router.dart';
+import 'package:app/core/router/route_payloads.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/build_inspiration_gallery_view_usecase.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/build_inspiration_product_details_route_args_usecase.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/build_inspiration_product_selection_action_usecase.dart';
@@ -76,29 +77,29 @@ void main() {
 
       final result = useCase(
         item: item,
-        routeArguments: const {
-          'flowKind': 'aluminumPanel',
-          'flowLabel': 'Panels',
-          'panelCount': 3,
-          'selectedPanelIndex': 1,
-          'panelDrafts': [
+        routePayload: const InspirationGalleryRoutePayload(
+          flowKind: 'aluminumPanel',
+          flowLabel: 'Panels',
+          panelCount: 3,
+          selectedPanelIndex: 1,
+          panelDrafts: [
             {'length': '8'}
           ],
-          'length': '10',
-          'height': '7',
-        },
+          length: '10',
+          height: '7',
+        ),
         routeContext: const InspirationGalleryRouteContext(
           flowKind: 'aluminumPanel',
           wardrobeSubCategoryId: 'aluminum_panel',
         ),
       );
 
-      expect(result['flowKind'], 'aluminumPanel');
-      expect(result['hideProductActions'], isFalse);
-      expect(result['panelCount'], 3);
-      expect(result['selectedPanelIndex'], 1);
-      expect(result['length'], '10');
-      expect(result['height'], '7');
+      expect(result.flowKind, 'aluminumPanel');
+      expect(result.hideProductActions, isFalse);
+      expect(result.panelCount, 3);
+      expect(result.selectedPanelIndex, 1);
+      expect(result.length, '10');
+      expect(result.height, '7');
     });
   });
 
