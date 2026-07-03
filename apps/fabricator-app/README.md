@@ -84,6 +84,22 @@ This repository contains the Flutter frontend for the APP project, including onb
 - Before any GitHub commit, update `README.md` with the relevant latest changes first.
 - Commit only after README is updated.
 
+## Shared Firebase Backend
+
+This app uses the shared GetEstimates Firebase backend.
+
+- App-local Firebase bootstrap files may stay in this app for platform setup.
+- Shared collections, Firestore schema, rules, indexes, Storage rules, and cross-app backend contracts are managed from the repo root.
+- When changing backend-facing behavior here, also review the root shared Firebase files:
+  - `E:\Get-Estimates\firebase.json`
+  - `E:\Get-Estimates\.firebaserc`
+  - `E:\Get-Estimates\firestore.rules`
+  - `E:\Get-Estimates\firestore.indexes.json`
+  - `E:\Get-Estimates\storage.rules`
+  - `E:\Get-Estimates\storage.cors.json`
+
+Follow the clean Flutter architecture standard from `agent-rules-skills/architecture/ARCHITECTURE.md` when restructuring or migrating Flutter code in this app.
+
 ## Latest Cleanup And Stability Update
 
 ### Safe Code Cleanup

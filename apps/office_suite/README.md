@@ -1,0 +1,37 @@
+# Office Suite
+
+Internal GetEstimates office operations app.
+
+## Purpose
+
+This app supports back-office workflows such as leads, attendance, reports, tickets, vendors, KPI tracking, and related internal operations.
+
+## Architecture
+
+When Flutter work is added or migrated here, follow:
+
+- `E:\Get-Estimates\agent-rules-skills\architecture\ARCHITECTURE.md`
+- `E:\Get-Estimates\agent-rules-skills\getestimates-master-rules\references\flutter-architecture-rules.md`
+
+Target direction:
+
+- feature-first folders
+- clean architecture
+- MVVM with `Bloc` or `Cubit`
+- use cases
+- repository contracts plus repository implementations
+- data sources, models, mappers, and domain entities
+
+## Shared Firebase Backend
+
+This app uses the shared GetEstimates Firebase backend.
+
+- App-local Firebase bootstrap and platform setup may stay inside this app.
+- Shared collections, Firestore schema, rules, indexes, Storage rules, and cross-app backend contracts are managed from the repo root.
+- Review the root shared Firebase files before changing backend-facing behavior:
+  - `E:\Get-Estimates\firebase.json`
+  - `E:\Get-Estimates\.firebaserc`
+  - `E:\Get-Estimates\firestore.rules`
+  - `E:\Get-Estimates\firestore.indexes.json`
+  - `E:\Get-Estimates\storage.rules`
+  - `E:\Get-Estimates\storage.cors.json`
