@@ -19,9 +19,8 @@ This applies to:
 2. Identify every affected app and collection or path.
 3. Update the root deploy file first.
 4. Update the corresponding `backend/firebase/` documentation in the same slice.
-5. Sync every app mirror of the same artifact type.
-6. Update repo-wide and affected app changelogs.
-7. Verify no unrelated app behavior was changed accidentally.
+5. Update repo-wide and affected app changelogs.
+6. Verify no unrelated app behavior was changed accidentally.
 
 ## Forward-Only Rule
 
@@ -60,12 +59,11 @@ Use this sequence when a shared contract changes:
 - do not narrow shared rules without checking all app consumers
 - do not add app-private fields to shared collections without documenting ownership and compatibility
 - do not deploy shared rules or indexes from an app folder
-- do not leave app mirrors out of sync with root
+- do not recreate app-level shared rule, index, or storage mirrors unless the governance docs are updated in the same slice
 
 ## Verification Checklist
 
 - root docs and root deploy files agree
-- app mirrors match root where they exist
 - affected queries still have documented indexes
 - affected rules still have documented access ownership
 - changelog entry exists

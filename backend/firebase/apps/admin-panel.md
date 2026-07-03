@@ -50,8 +50,7 @@
 1. Read `backend/firebase/README.md` and the relevant contract docs.
 2. Update the root deploy file first if the backend contract changes.
 3. Update the matching backend docs in `backend/firebase/`.
-4. No app mirror sync is needed unless mirrors are added later.
-5. Update `changelogs/adminpanel/YYYY-MM-DD.md` and `changelogs/YYYY-MM-DD.md` when shared governance changed.
+4. Update `changelogs/adminpanel/YYYY-MM-DD.md` and `changelogs/YYYY-MM-DD.md` when shared governance changed.
 
 ## Cautions
 

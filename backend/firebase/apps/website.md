@@ -63,10 +63,9 @@ These files are website deployment/bootstrap helpers only. They do not own share
 
 1. Read `backend/firebase/README.md` and the relevant contract docs.
 2. Update the root deploy file first if the backend contract changes.
-3. Check whether another app already carries a mirrored rules, indexes, or storage artifact for the same contract and keep those mirrors aligned.
-4. Update the matching backend docs in `backend/firebase/`.
-5. Keep `apps/website/firebase.json` and `apps/website/.firebaserc` scoped to website hosting/bootstrap concerns only.
-6. Update `changelogs/website/YYYY-MM-DD.md` and `changelogs/YYYY-MM-DD.md` when shared governance changed.
+3. Update the matching backend docs in `backend/firebase/`.
+4. Keep `apps/website/firebase.json` and `apps/website/.firebaserc` scoped to website hosting/bootstrap concerns only.
+5. Update `changelogs/website/YYYY-MM-DD.md` and `changelogs/YYYY-MM-DD.md` when shared governance changed.
 
 ## Cautions
 

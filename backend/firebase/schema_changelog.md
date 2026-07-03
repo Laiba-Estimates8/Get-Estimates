@@ -71,3 +71,25 @@ Why:
 Related migration record:
 
 - [2026-07-03-003-fabricator-verification-prompt-and-response-read-fix.md](./migrations/2026-07-03-003-fabricator-verification-prompt-and-response-read-fix.md)
+
+## 2026-07-03 - Root-Only Shared Firebase Artifact Governance
+
+- `schema_version`: `2026.07.03.3`
+- `firestore_rules_version`: `2026.07.03.3`
+- `firestore_indexes_version`: `2026.07.03.1`
+- `storage_policy_version`: `2026.07.03.1`
+
+What changed:
+
+- retired the app-level mirrored shared `firestore.rules`, `firestore.indexes.json`, and `storage.rules` files under app folders
+- updated shared Firebase governance so shared rules, indexes, and storage policy are managed only from the repo root
+- updated app-facing migration docs and READMEs to treat app-local Firebase files as bootstrap or deployment helpers only
+
+Why:
+
+- mirrored shared backend artifacts were adding avoidable drift risk and duplicated update work
+- the repo now uses one explicit root-only operational authority for shared Firebase deployment behavior
+
+Related migration record:
+
+- [2026-07-03-004-root-only-shared-firebase-artifacts.md](./migrations/2026-07-03-004-root-only-shared-firebase-artifacts.md)

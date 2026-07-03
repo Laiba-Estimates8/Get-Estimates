@@ -44,7 +44,7 @@ This app uses the shared GetEstimates Firebase backend.
   - `E:\Get-Estimates\backend\firebase\apps\admin-panel.md`
 - App-local Firebase web bootstrap and environment setup stay in this app.
 - Shared collections, schema, rules, indexes, storage policy, and cross-app backend contracts are governed from the repo root first.
-- This app does not currently carry mirrored shared rule or index files.
+- Shared Firestore rules, shared Firestore indexes, and shared Storage rules are managed only at the repo root.
 - If backend contract changes are needed from this app, go back to the repo root and edit the authoritative shared file there first:
   - `E:\Get-Estimates\firebase.json`
   - `E:\Get-Estimates\.firebaserc`
