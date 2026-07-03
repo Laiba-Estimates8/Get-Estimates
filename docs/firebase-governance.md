@@ -2,6 +2,10 @@
 
 Use this document as the shared Firebase ownership map for the whole repo.
 
+For the full schema, security, versioning, and migration contract, use:
+
+- [backend/firebase/README.md](/E:/Get-Estimates/backend/firebase/README.md)
+
 ## Rule
 
 GetEstimates uses one interconnected Firebase backend.
@@ -65,3 +69,4 @@ These may differ by app and are not required to match root:
 - App-specific Firebase config is allowed.
 - Shared backend contract drift is not allowed.
 - If a new app needs mirrored backend files, add it to this matrix when the files are created.
+- This file is the mirror and ownership matrix only; the full contract lives under `backend/firebase/`.

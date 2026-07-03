@@ -26,6 +26,9 @@ Target direction:
 
 This app uses the shared GetEstimates Firebase backend.
 
+- Shared schema, security model, index catalog, compatibility tracking, and backend migration rules are documented at:
+  - `E:\Get-Estimates\backend\firebase\README.md`
+  - `E:\Get-Estimates\backend\firebase\apps\office_suite.md`
 - App-local Firebase bootstrap and platform setup may stay inside this app.
 - This app also carries mirrored backend files for some shared Firebase artifacts.
 - Shared collections, Firestore schema, rules, indexes, Storage rules, and cross-app backend contracts are governed from the repo root first.

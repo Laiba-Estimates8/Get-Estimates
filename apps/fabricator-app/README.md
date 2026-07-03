@@ -88,6 +88,9 @@ This repository contains the Flutter frontend for the APP project, including onb
 
 This app uses the shared GetEstimates Firebase backend.
 
+- Shared schema, security model, index catalog, compatibility tracking, and backend migration rules are documented at:
+  - `E:\Get-Estimates\backend\firebase\README.md`
+  - `E:\Get-Estimates\backend\firebase\apps\fabricator-app.md`
 - App-local Firebase bootstrap files may stay in this app for platform setup.
 - This app also carries mirrored backend files for some shared Firebase artifacts.
 - Shared collections, Firestore schema, rules, indexes, Storage rules, and cross-app backend contracts are governed from the repo root first.

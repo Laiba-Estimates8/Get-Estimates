@@ -143,6 +143,7 @@ Use this as the authoritative target for new Flutter work and for touched legacy
   then update the root shared Firebase source of truth first, sync every mirrored app copy of the same artifact type, and update the shared backend documentation in the same slice.
 - Do not let one app silently invent a Firebase schema other apps cannot discover.
 - Shared backend knowledge must live at repo root so homeowner, fabricator, admin-panel, office-suite, and website all inherit the same contract.
+- The readable shared backend contract, schema versioning, migration records, and per-app backend rules should live under `backend/firebase/`, while the root deploy files remain the operational Firebase authority.
 - When editing root backend contracts from one app lane, make only the minimal shared change needed and do not mix in unrelated rule behavior for other apps unless the contract truly requires it.
 - If mirrored app copies exist, verify they stay aligned before closing the slice.
 
