@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:app/core/services/window_mesh_api_config.dart';
+import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 
 /// POST /v1/windows/generate — returns CDN/API URL or path for GLB.
@@ -36,7 +36,8 @@ class WindowMeshApiClient {
     required String styleId,
   }) async {
     final uri = WindowMeshApiConfig.uri('/v1/windows/generate');
-    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final user = HomeownerAuthSessionUseCase.instance.authenticatedUser;
+    final uid = user?.uid ?? '';
     final body = jsonEncode({
       'width': widthM,
       'height': heightM,
@@ -44,7 +45,7 @@ class WindowMeshApiClient {
       'user_id': uid,
     });
 
-    final token = await FirebaseAuth.instance.currentUser?.getIdToken();
+    final token = await user?.getIdToken();
     final headers = <String, String>{
       'Content-Type': 'application/json',
       if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',

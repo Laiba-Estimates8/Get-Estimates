@@ -1,4 +1,4 @@
-import 'package:app/app/router/app_router.dart';
+import 'package:app/core/router/app_router.dart';
 
 const String kFabricatorRole = 'fabricator';
 
@@ -11,7 +11,10 @@ String normalizedFabricatorAccountStatus(Map<String, dynamic>? userData) {
 }
 
 String normalizedFabricatorVerificationStatus(Map<String, dynamic>? userData) {
-  return (userData?['verificationStatus'] ?? '').toString().trim().toLowerCase();
+  return (userData?['verificationStatus'] ?? '')
+      .toString()
+      .trim()
+      .toLowerCase();
 }
 
 bool isFabricatorRoleAllowed(Map<String, dynamic>? userData) {
@@ -63,3 +66,4 @@ String routeForFabricatorUserState(Map<String, dynamic>? userData) {
   }
   return AppRouter.fabricatorVerification;
 }
+

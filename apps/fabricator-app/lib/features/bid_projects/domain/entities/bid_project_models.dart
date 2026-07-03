@@ -150,6 +150,26 @@ class FabricatorBidThreadSummary {
   final String lastSenderId;
 }
 
+enum BidChatAvailability { available, requiresSignIn, invalidRoute, forbidden }
+
+class FabricatorBidChatAccess {
+  const FabricatorBidChatAccess({
+    required this.availability,
+    required this.currentUserId,
+    required this.bidProjectId,
+    required this.vendorId,
+    required this.peerTitle,
+  });
+
+  final BidChatAvailability availability;
+  final String currentUserId;
+  final String bidProjectId;
+  final String vendorId;
+  final String peerTitle;
+
+  bool get isAvailable => availability == BidChatAvailability.available;
+}
+
 class BidChatMessage {
   const BidChatMessage({
     required this.id,

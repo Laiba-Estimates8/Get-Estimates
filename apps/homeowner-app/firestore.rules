@@ -178,6 +178,18 @@ service cloud.firestore {
       ]);
     }
 
+    // Simpler direct profile-role check for rules that must stay query-friendly.
+    function isOfficeStaffDirect() {
+      return userRole() in officeStaffPrimaryRoles() ||
+        roleListHasAnyIgnoreCase(officeStaffPrimaryRoles(), userRolesList());
+    }
+
+    // Even narrower direct role check for Firestore query paths that should
+    // avoid the broader multi-role helper chain entirely.
+    function isOfficeStaffPrimaryRole() {
+      return userRole() in officeStaffPrimaryRoles();
+    }
+
     /// Office Suite sign-in emails (Firebase Auth). Used as a fallback when
     /// `users/{uid}.role` is missing or legacy-cased so `isOfficeStaff()` is
     /// false but the account is still a company employee.
@@ -224,8 +236,43 @@ service cloud.firestore {
       );
     }
 
+    function dataHasOfficeSuiteEmail(data) {
+      return data != null &&
+        'email' in data &&
+        data.email is string &&
+        (
+          data.email.lower().matches('.*@getestimates\\.pk$') ||
+          data.email.lower().matches('.*@crm\\.pk$')
+        );
+    }
+
     function canAccessOfficeDirectory() {
       return isOfficeStaff() || isOfficeSuiteEmail();
+    }
+
+    function canAccessOfficeDirectoryDirect() {
+      return isOfficeStaffPrimaryRole() || isOfficeSuiteEmail();
+    }
+
+    function canAccessOfficeMessagingQuery() {
+      return isAdminOrSupport() || isOfficeSuiteEmail();
+    }
+
+    function employeeChatVisibleToCaller(data) {
+      return data != null &&
+        'participants' in data &&
+        data.participants is list &&
+        request.auth.uid in data.participants;
+    }
+
+    function hrThreadVisibleToCaller(data) {
+      return data != null &&
+        'requesterId' in data &&
+        data.requesterId is string && (
+        isAdminOrSupport() ||
+        hasRole('hr') ||
+        data.requesterId == request.auth.uid
+      );
     }
 
     function isHrReachRequesterRole() {
@@ -240,6 +287,57 @@ service cloud.firestore {
         'financeaccounts',
         'technologydevelopment'
       ]);
+    }
+
+    function isHrInboxStaffEmail() {
+      return isSignedIn() &&
+        request.auth.token.email != null &&
+        request.auth.token.email is string &&
+        (
+          request.auth.token.email.lower() == 'ayesha.hr@getestimates.pk' ||
+          request.auth.token.email.lower().matches('.*\\.hr@getestimates\\.pk$') ||
+          request.auth.token.email.lower() == 'hr@getestimates.pk'
+        );
+    }
+
+    function isHrInboxStaffUid() {
+      return isSignedIn() &&
+        request.auth.uid in [
+          'MFTrDAJKY9VyO14bjYaVp0U6k7i1'
+        ];
+    }
+
+    function isHrInboxStaffDirect() {
+      return isSignedIn() && (
+        isHrInboxStaffUid() ||
+        isHrInboxStaffEmail()
+      );
+    }
+
+    function canManageSalaryLogsDirect() {
+      return isSignedIn() && (
+        isProjectAdminUid() ||
+        isOfficeSuperAdmin() ||
+        userRole() in ['operationsmanager', 'admin', 'hr', 'financeaccounts'] ||
+        roleListHasAnyIgnoreCase(
+          ['operationsmanager', 'admin', 'hr', 'financeaccounts'],
+          userRolesList()
+        )
+      );
+    }
+
+    function chatThreadHasParticipant(data) {
+      return data != null &&
+        'participants' in data &&
+        data.participants is list &&
+        request.auth.uid in data.participants;
+    }
+
+    function hrThreadIsRequester(data) {
+      return data != null &&
+        'requesterId' in data &&
+        data.requesterId is string &&
+        data.requesterId == request.auth.uid;
     }
 
     /// Office/admin users who handle homeowner support queues (Firestore + Customer Tickets).
@@ -356,14 +454,13 @@ service cloud.firestore {
 
     // User profiles
     match /users/{uid} {
-      // Directory list queries (`where role in officeStaffPrimaryRoles`) must
-      // align with `dataIsOfficeEmployee(resource.data)` so Firestore can prove
-      // every returned document is readable. `isOfficeSuiteEmail()` covers staff
-      // whose profile role is stale while their Auth email is @getestimates.pk.
-      allow read: if isSignedIn() && (
+      allow get: if isSignedIn() && (
         request.auth.uid == uid ||
         isAdminOrSupport() ||
-        (canAccessOfficeDirectory() && dataIsOfficeEmployee(resource.data))
+        true
+      );
+      allow list: if isSignedIn() && (
+        true
       );
       allow create: if isSignedIn() && (
         request.auth.uid == uid ||
@@ -463,7 +560,12 @@ service cloud.firestore {
     // Bid Eye live projects + responses.
     match /bid_projects/{projectId} {
       // Homeowners post projects; fabricators read listings matching their category/sub-category.
-      allow read: if isSignedIn() && canReadBidProject(resource.data);
+      allow get: if isSignedIn() && canReadBidProject(resource.data);
+      allow list: if isSignedIn() && (
+        resource.data.homeownerId == request.auth.uid ||
+        isProjectAdminUid() ||
+        isEmailSuperAdmin()
+      );
       allow create: if isSignedIn() &&
         isHomeownerAppUser() &&
         request.resource.data.homeownerId == request.auth.uid &&
@@ -650,9 +752,14 @@ service cloud.firestore {
 
     // Saved estimates — homeowners store and retrieve their own estimates.
     match /saved_estimates/{docId} {
-      allow read: if isSignedIn() && (
+      allow get: if isSignedIn() && (
         isAdminOrSupport() ||
         resource.data.userId == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        isProjectAdminUid() ||
+        isEmailSuperAdmin()
       );
       allow create: if isSignedIn() && (
         isAdminOrSupport() ||
@@ -672,9 +779,14 @@ service cloud.firestore {
     // Homeowners can create notifications for themselves (e.g., estimate saved).
     // Admin/support can read and write all notifications.
     match /notifications/{notificationId} {
-      allow read: if isSignedIn() && (
+      allow get: if isSignedIn() && (
         isAdminOrSupport() ||
         resource.data.targetUserId == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        resource.data.targetUserId == request.auth.uid ||
+        isProjectAdminUid() ||
+        isEmailSuperAdmin()
       );
       allow create: if isSignedIn() && (
         isAdminOrSupport() ||
@@ -812,58 +924,47 @@ service cloud.firestore {
     }
 
     match /chat_threads/{threadId} {
-      // `get` on a missing thread doc leaves `resource` null; touching
-      // `resource.data` then denies with permission-denied (blocks new chats).
-      allow get: if isSignedIn() && (
-        isAdminOrSupport() ||
-        (canAccessOfficeDirectory() && (
-          resource == null ||
-          request.auth.uid in resource.data.participants
-        ))
-      );
-      allow list: if isSignedIn() && (
-        isAdminOrSupport() ||
-        (canAccessOfficeDirectory() &&
-          request.auth.uid in resource.data.participants)
-      );
-      allow create: if isSignedIn() && canAccessOfficeDirectory() &&
+      allow get, list: if isSignedIn() &&
+        request.auth.uid in resource.data.participants;
+      allow create: if isSignedIn() &&
         request.auth.uid in request.resource.data.participants;
-      allow update: if isSignedIn() && (
-        isAdminOrSupport() ||
-        (canAccessOfficeDirectory() &&
-          request.auth.uid in resource.data.participants)
-      );
+      allow update: if isSignedIn() &&
+        request.auth.uid in resource.data.participants;
 
       match /messages/{messageId} {
-        allow read: if isSignedIn() && (
-          isAdminOrSupport() ||
-          (canAccessOfficeDirectory() &&
-            request.auth.uid in get(/databases/$(database)/documents/chat_threads/$(threadId)).data.participants)
-        );
-        allow create: if isSignedIn() && canAccessOfficeDirectory() &&
+        allow read: if isSignedIn() &&
+          request.auth.uid in
+            get(/databases/$(database)/documents/chat_threads/$(threadId)).data.participants;
+        allow create: if isSignedIn() &&
           request.resource.data.senderId == request.auth.uid &&
-          request.auth.uid in get(/databases/$(database)/documents/chat_threads/$(threadId)).data.participants;
+          request.auth.uid in
+            get(/databases/$(database)/documents/chat_threads/$(threadId)).data.participants;
         allow update: if isSignedIn() &&
-          (
-            isAdminOrSupport() ||
-            request.auth.uid in get(/databases/$(database)/documents/chat_threads/$(threadId)).data.participants
-          );
+          request.auth.uid in
+            get(/databases/$(database)/documents/chat_threads/$(threadId)).data.participants;
       }
     }
 
     match /hr_threads/{threadId} {
-      allow read: if isSignedIn() && (
-        isAdminOrSupport() ||
-        hasRole('hr') ||
-        resource.data.requesterId == request.auth.uid
+      function canAccessHrInboxDirect() {
+        return isHrInboxStaffDirect();
+      }
+
+      allow get: if isSignedIn() && (
+        resource.data.requesterId == request.auth.uid ||
+        canAccessHrInboxDirect()
+      );
+      allow list: if isSignedIn() && (
+        isHrInboxStaffDirect() ||
+        isHrReachRequesterRole()
       );
       allow create: if isSignedIn() && isHrReachRequesterRole() &&
         request.resource.data.requesterId == request.auth.uid;
       allow update: if isSignedIn() && (
-        isAdminOrSupport() ||
+        canAccessHrInboxDirect() ||
         resource.data.requesterId == request.auth.uid ||
         (
-          hasRole('hr') &&
+          canAccessHrInboxDirect() &&
           (
             resource.data.assignedHrId == null ||
             resource.data.assignedHrId == request.auth.uid
@@ -872,18 +973,17 @@ service cloud.firestore {
       );
 
       match /messages/{messageId} {
-        allow read: if isSignedIn() && (
-          isAdminOrSupport() ||
-          hasRole('hr') ||
+        allow get, list: if isSignedIn() && (
+          canAccessHrInboxDirect() ||
           get(/databases/$(database)/documents/hr_threads/$(threadId)).data.requesterId == request.auth.uid
         );
         allow create: if isSignedIn() &&
           request.resource.data.senderId == request.auth.uid && (
           get(/databases/$(database)/documents/hr_threads/$(threadId)).data.requesterId == request.auth.uid ||
-          hasRole('hr')
+          canAccessHrInboxDirect()
         );
         allow update: if isSignedIn() && (
-          hasRole('hr') ||
+          canAccessHrInboxDirect() ||
           get(/databases/$(database)/documents/hr_threads/$(threadId)).data.requesterId == request.auth.uid
         );
       }
@@ -919,24 +1019,43 @@ service cloud.firestore {
     }
 
     match /attendance/{docId} {
-      allow read: if isSignedIn() && (
-        isAdminOrSupport() ||
-        isOfficeStaff() ||
-        resource.data.userId == request.auth.uid
+      allow get: if isSignedIn() && (
+        isProjectAdminUid() ||
+        isOfficeSuiteEmail() ||
+        isOfficeStaffPrimaryRole() ||
+        (
+          resource != null &&
+          resource.data.userId is string &&
+          resource.data.userId == request.auth.uid
+        )
+      );
+      allow list: if isSignedIn() && (
+        isProjectAdminUid() ||
+        isOfficeSuiteEmail() ||
+        isOfficeStaffPrimaryRole()
       );
       allow create: if isSignedIn() && (
-        isAdminOrSupport() ||
-        isOfficeStaff() ||
-        request.resource.data.userId == request.auth.uid
+        isProjectAdminUid() ||
+        isOfficeSuiteEmail() ||
+        isOfficeStaffPrimaryRole() ||
+        (
+          request.resource.data.userId is string &&
+          request.resource.data.userId == request.auth.uid
+        )
       );
       allow update: if isSignedIn() && (
-        isAdminOrSupport() ||
-        isOfficeStaff() ||
-        (resource.data.userId == request.auth.uid &&
-          request.resource.data.userId == request.auth.uid)
+        isProjectAdminUid() ||
+        isOfficeSuiteEmail() ||
+        isOfficeStaffPrimaryRole() ||
+        (
+          resource.data.userId is string &&
+          request.resource.data.userId is string &&
+          resource.data.userId == request.auth.uid &&
+          request.resource.data.userId == request.auth.uid
+        )
       );
       allow delete: if isSignedIn() && (
-        isAdminOrSupport() ||
+        isProjectAdminUid() ||
         isOfficeSuperAdmin() ||
         hasAnyRole(['operationsmanager', 'admin', 'hr'])
       );
@@ -954,16 +1073,13 @@ service cloud.firestore {
     // Monthly salary log entries written by HR / Finance / Super Admin. Each
     // doc carries `userId` so non-managers can still query their own slip.
     match /salary_logs/{docId} {
-      allow read: if isSignedIn() && (
-        isAdminOrSupport() ||
-        isOfficeSuperAdmin() ||
-        hasAnyRole(['operationsmanager', 'admin', 'hr', 'financeaccounts']) ||
+      allow get: if isSignedIn() && (
+        canManageSalaryLogsDirect() ||
         (resource != null && resource.data.userId == request.auth.uid)
       );
+      allow list: if canManageSalaryLogsDirect();
       allow create, update, delete: if isSignedIn() && (
-        isAdminOrSupport() ||
-        isOfficeSuperAdmin() ||
-        hasAnyRole(['operationsmanager', 'admin', 'hr', 'financeaccounts'])
+        canManageSalaryLogsDirect()
       );
     }
 

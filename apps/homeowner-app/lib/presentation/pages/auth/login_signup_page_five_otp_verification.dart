@@ -1,6 +1,10 @@
 import 'dart:async';
 
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/auth/homeowner_otp_auth_flow.dart';
+import 'package:app/core/auth/homeowner_auth_gate.dart';
+import 'package:app/core/auth/otp_auth_resolution.dart';
+import 'package:app/core/auth/otp_auth_resolution_messages.dart';
 import 'package:app/core/auth/phone_auth_error_messages.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/storage/local_storage_service.dart';
@@ -8,8 +12,12 @@ import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/data/repositories/authentication_repository.dart';
+import 'package:app/features/auth/presentation/widgets/homeowner_guest_phone_auth_sheet.dart';
+import 'package:app/features/auth/presentation/widgets/homeowner_guest_profile_completion_sheet.dart';
+import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/phone_verification_status_dialog.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -26,6 +34,15 @@ class LoginSignupPageFiveOtpVerification extends StatefulWidget {
 class _LoginSignupPageFiveOtpVerificationState
     extends State<LoginSignupPageFiveOtpVerification>
     with WidgetsBindingObserver {
+  static const String _kInitialVerificationMessage =
+      'Please wait while we confirm this app installation. '
+      'A secure verification window may open if Google needs an extra check.';
+  static const String _kExternalVerificationMessage =
+      'Complete the secure verification window, then return here. '
+      'We will send the next OTP as soon as Google responds.';
+  static const String _kReturnedVerificationMessage =
+      'Welcome back. We are still waiting for Google to finish the secure app check.';
+
   final AuthenticationRepository _authRepository =
       AuthenticationRepository.instance;
   final PhoneVerificationDialogController _verificationDialog =
@@ -46,10 +63,11 @@ class _LoginSignupPageFiveOtpVerificationState
 
   String? _verificationId;
   String _phoneNumber = '';
-  bool _isResetFlow = false;
-  bool _isSocialSignupFlow = false;
+  HomeownerOtpAuthFlow _flow = HomeownerOtpAuthFlow.signup;
   bool _routeArgsRead = false;
   String _routeFullName = '';
+  String _routeCity = '';
+  bool _allowProfileCompletion = false;
 
   @override
   void initState() {
@@ -66,22 +84,32 @@ class _LoginSignupPageFiveOtpVerificationState
     if (args is Map) {
       _verificationId = args['verificationId'] as String?;
       _phoneNumber = (args['phoneNumber'] as String?) ?? '';
-      final flow = (args['flow'] as String?) ?? '';
-      _isResetFlow = flow == 'reset-password';
-      _isSocialSignupFlow = flow == 'social-signup';
+      _flow = parseHomeownerOtpAuthFlow(args['flow'] as String?);
+      _allowProfileCompletion = args['allowProfileCompletion'] == true;
       final fn = args['fullName'];
       if (fn is String) {
         _routeFullName = fn.trim();
+      }
+      final city = args['city'];
+      if (city is String) {
+        _routeCity = city.trim();
       }
     } else {
       final pending = LocalStorageService.instance.getPendingPhoneAuth();
       if (pending?.hasVerificationId ?? false) {
         _verificationId = pending!.verificationId;
         _phoneNumber = pending.phoneNumber;
-        _isResetFlow = pending.flow == 'reset-password';
-        _isSocialSignupFlow = pending.flow == 'social-signup';
+        _flow = parseHomeownerOtpAuthFlow(pending.flow);
         _routeFullName = pending.fullName.trim();
+        _routeCity = pending.city.trim();
+        _allowProfileCompletion = pending.allowProfileCompletion;
       }
+    }
+    if (_routeFullName.isNotEmpty) {
+      SignUpFlow.instance.setFullName(_routeFullName);
+    }
+    if (_routeCity.isNotEmpty) {
+      SignUpFlow.instance.setCity(_routeCity);
     }
     _startResendTimer();
     _otpController.addListener(_onOtpTextChanged);
@@ -102,16 +130,47 @@ class _LoginSignupPageFiveOtpVerificationState
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!mounted) return;
+    if (_verificationDialog.isVerifying) {
+      if (state == AppLifecycleState.inactive ||
+          state == AppLifecycleState.paused) {
+        appDebugLog(
+          '[PhoneAuth] login_signup_five lifecycle=$state while resend verification in progress.',
+        );
+        _verificationDialog.updateVerifyingMessage(
+          message: _kExternalVerificationMessage,
+        );
+      } else if (state == AppLifecycleState.resumed) {
+        appDebugLog(
+          '[PhoneAuth] login_signup_five resumed while resend verification in progress.',
+        );
+        _verificationDialog.updateVerifyingMessage(
+          message: _kReturnedVerificationMessage,
+        );
+      }
+    }
     if (state == AppLifecycleState.resumed &&
-        mounted &&
         _verificationDialog.needsRestore) {
       unawaited(_verificationDialog.ensureVisible(context));
     }
   }
 
+  Future<void> _showVerifyingDialog() {
+    return _verificationDialog.showVerifying(
+      context,
+      title: 'Checking your app…',
+      message: _kInitialVerificationMessage,
+    );
+  }
+
   String _resolvedSignupFullName() {
     if (_routeFullName.isNotEmpty) return _routeFullName;
     return SignUpFlow.instance.fullName?.trim() ?? '';
+  }
+
+  String _resolvedSignupCity() {
+    if (_routeCity.isNotEmpty) return _routeCity;
+    return SignUpFlow.instance.city?.trim() ?? '';
   }
 
   void _startResendTimer() {
@@ -159,15 +218,140 @@ class _LoginSignupPageFiveOtpVerificationState
     }
   }
 
-  Future<void> _applyPhoneCredential(PhoneAuthCredential credential) async {
-    final signupName = _resolvedSignupFullName();
-    final nameArg = signupName.isNotEmpty ? signupName : null;
-    await _authRepository.completePhoneVerification(
-      credential: credential,
-      phoneNumber: _phoneNumber,
-      fullNameFromSignup: nameArg,
-      linkCurrentUser: _isSocialSignupFlow,
+  OtpAuthFinalizeRequest _buildFinalizeRequest() {
+    final fullName = _resolvedSignupFullName();
+    final city = _resolvedSignupCity();
+    return OtpAuthFinalizeRequest(
+      flow: _flow,
+      phoneE164: _phoneNumber,
+      signupDraft: _flow == HomeownerOtpAuthFlow.signup
+          ? OtpSignupDraft(fullName: fullName, city: city)
+          : null,
+      allowProfileCompletion:
+          _flow == HomeownerOtpAuthFlow.signin && _allowProfileCompletion,
     );
+  }
+
+  Future<void> _handleSuccessfulResolution(OtpAuthResolution resolution) async {
+    await LocalStorageService.instance.clearPendingPhoneAuth();
+    await LocalStorageService.instance.setIsLoggedIn(true);
+    if (!mounted) return;
+    unawaited(FirestoreImagePrecache.warmGalleryForSignedInUser());
+    final successMessage =
+        resolution.status == OtpAuthResolutionStatus.legacyMigrationCompleted
+        ? 'We found your existing account and signed you in.'
+        : (_flow == HomeownerOtpAuthFlow.signup
+              ? 'Your account has been created successfully.'
+              : 'Your sign-in was successful.');
+    await _showVerificationSuccess(message: successMessage);
+    if (!mounted) return;
+    await HomeownerAuthGate.completeAuthAndResume(context);
+  }
+
+  Future<void> _handleSignupPhoneExists(OtpAuthResolution resolution) async {
+    await AppMessagePopup.show(
+      context,
+      message: friendlyOtpResolutionMessage(resolution),
+      isError: true,
+    );
+    if (!mounted) return;
+    Navigator.of(context).pushReplacementNamed(
+      AppRouter.loginSignupSixSignIn,
+      arguments: {'phoneNumber': _phoneNumber},
+    );
+  }
+
+  Future<void> _handleSigninNoAccount(OtpAuthResolution resolution) async {
+    if (!_allowProfileCompletion) {
+      await AppMessagePopup.show(
+        context,
+        message: friendlyOtpResolutionMessage(resolution),
+        isError: true,
+      );
+      if (!mounted) return;
+      SignUpFlow.instance.setPhone(_phoneNumber);
+      Navigator.of(context).pushReplacementNamed(
+        AppRouter.loginSignupThreeSignUpForm,
+        arguments: {'phoneNumber': _phoneNumber},
+      );
+      return;
+    }
+
+    await LocalStorageService.instance.clearPendingPhoneAuth();
+    if (!mounted) return;
+    final draft = await HomeownerGuestProfileCompletionSheet.show(
+      context,
+      phoneNumber: _phoneNumber,
+    );
+    if (draft == null) {
+      await _authRepository.discardCurrentPhoneAuthSession();
+      await LocalStorageService.instance.setIsLoggedIn(false);
+      if (!mounted) return;
+      Navigator.of(
+        context,
+      ).pushNamedAndRemoveUntil(AppRouter.homeOwnerInterface, (route) => false);
+      return;
+    }
+
+    final signupResolution = await _authRepository.finalizeOtpAuth(
+      OtpAuthFinalizeRequest(
+        flow: HomeownerOtpAuthFlow.signup,
+        phoneE164: _phoneNumber,
+        signupDraft: draft,
+      ),
+    );
+    if (!mounted) return;
+    switch (signupResolution.status) {
+      case OtpAuthResolutionStatus.signupCreated:
+      case OtpAuthResolutionStatus.signinSuccess:
+      case OtpAuthResolutionStatus.legacyMigrationCompleted:
+        await _handleSuccessfulResolution(signupResolution);
+        return;
+      case OtpAuthResolutionStatus.signupPhoneExists:
+      case OtpAuthResolutionStatus.signinNoAccount:
+      case OtpAuthResolutionStatus.phoneConflict:
+      case OtpAuthResolutionStatus.legacyMigrationRequired:
+        await _authRepository.discardCurrentPhoneAuthSession();
+        await LocalStorageService.instance.setIsLoggedIn(false);
+        if (!mounted) return;
+        await AppMessagePopup.show(
+          context,
+          message: friendlyOtpResolutionMessage(signupResolution),
+          isError: true,
+        );
+        return;
+    }
+  }
+
+  Future<void> _finalizeVerifiedPhoneSession() async {
+    appDebugLog(
+      '[PhoneAuth][login_signup_five_finalize] '
+      'flow=${_flow.value} phone=${_phoneNumber.isEmpty ? "empty" : "${_phoneNumber.substring(0, 4)}***"} '
+      'allowProfileCompletion=$_allowProfileCompletion',
+    );
+    final resolution = await _authRepository.finalizeOtpAuth(
+      _buildFinalizeRequest(),
+    );
+    if (!mounted) return;
+    switch (resolution.status) {
+      case OtpAuthResolutionStatus.signupCreated:
+      case OtpAuthResolutionStatus.signinSuccess:
+      case OtpAuthResolutionStatus.legacyMigrationCompleted:
+        await _handleSuccessfulResolution(resolution);
+        return;
+      case OtpAuthResolutionStatus.signupPhoneExists:
+        await _handleSignupPhoneExists(resolution);
+        return;
+      case OtpAuthResolutionStatus.signinNoAccount:
+        await _handleSigninNoAccount(resolution);
+        return;
+      case OtpAuthResolutionStatus.phoneConflict:
+      case OtpAuthResolutionStatus.legacyMigrationRequired:
+        throw FirebaseAuthException(
+          code: 'operation-not-allowed',
+          message: friendlyOtpResolutionMessage(resolution),
+        );
+    }
   }
 
   Future<void> _verifyOtp() async {
@@ -188,26 +372,19 @@ class _LoginSignupPageFiveOtpVerificationState
     });
 
     try {
+      appDebugLog(
+        '[PhoneAuth][login_signup_five_verify_otp] submitting '
+        'flow=${_flow.value} verificationIdLen=${verificationId.length} otpLen=${otp.length}',
+      );
       final credential = _authRepository.createPhoneCredential(
         verificationId: verificationId,
         smsCode: otp,
       );
-      await _applyPhoneCredential(credential);
-      await LocalStorageService.instance.clearPendingPhoneAuth();
+      await _authRepository.signInWithPhoneCredential(credential);
+      await _finalizeVerifiedPhoneSession();
 
       if (!mounted) return;
       setState(() => _isLoading = false);
-
-      if (_isResetFlow) {
-        Navigator.of(context).pushReplacementNamed(AppRouter.changePassword);
-      } else {
-        await LocalStorageService.instance.setIsLoggedIn(true);
-        if (!mounted) return;
-        unawaited(FirestoreImagePrecache.warmGalleryForSignedInUser());
-        Navigator.of(
-          context,
-        ).pushReplacementNamed(AppRouter.homeOwnerInterface);
-      }
     } on FirebaseAuthException catch (e, st) {
       if (!mounted) return;
       logPhoneAuthException('verifyOtp(submitSmsCode)', e, stackTrace: st);
@@ -216,10 +393,26 @@ class _LoginSignupPageFiveOtpVerificationState
         _isLoading = false;
         _errorMessage = friendlyPhoneOtpSubmitMessage(e);
       });
+    } on FirebaseFunctionsException catch (e, st) {
+      if (!mounted) return;
+      logPhoneAuthFunctionsException(
+        'verifyOtp(finalizeOtpAuth)',
+        e,
+        stackTrace: st,
+      );
+      setState(() {
+        _isLoading = false;
+        _errorMessage = e.message?.trim().isNotEmpty == true
+            ? e.message!.trim()
+            : 'Account resolution failed after OTP verification.';
+      });
     } catch (e, st) {
       if (!mounted) return;
-      appDebugLog('[PhoneAuth] verifyOtp(non-Firebase): $e');
-      appDebugStack(stackTrace: st);
+      logPhoneAuthUnexpectedError(
+        'verifyOtp(non-Firebase)',
+        e,
+        stackTrace: st,
+      );
       setState(() {
         _isLoading = false;
         _errorMessage = 'Verification failed. Please try again.';
@@ -238,13 +431,13 @@ class _LoginSignupPageFiveOtpVerificationState
     });
     await LocalStorageService.instance.savePendingPhoneAuth(
       phoneNumber: phone,
-      flow: _isResetFlow
-          ? 'reset-password'
-          : (_isSocialSignupFlow ? 'social-signup' : ''),
+      flow: _flow.value,
       fullName: _resolvedSignupFullName(),
+      city: _resolvedSignupCity(),
+      allowProfileCompletion: _allowProfileCompletion,
     );
     if (!mounted) return;
-    await _verificationDialog.showVerifying(context);
+    await _showVerifyingDialog();
 
     try {
       final stopwatch = Stopwatch()..start();
@@ -252,9 +445,7 @@ class _LoginSignupPageFiveOtpVerificationState
       logPhoneAuthAttemptContext(
         phase: 'login_signup_five_resend',
         phoneNumber: phone,
-        flow: _isResetFlow
-            ? 'reset-password'
-            : (_isSocialSignupFlow ? 'social-signup' : 'phone-signup'),
+        flow: _flow.value,
         currentUser: _authRepository.currentUser,
       );
       await _authRepository.verifyPhoneNumber(
@@ -267,26 +458,10 @@ class _LoginSignupPageFiveOtpVerificationState
           );
           if (!mounted) return;
           try {
-            await _applyPhoneCredential(credential);
-            await LocalStorageService.instance.clearPendingPhoneAuth();
+            await _authRepository.signInWithPhoneCredential(credential);
+            await _finalizeVerifiedPhoneSession();
             if (!mounted) return;
             setState(() => _isLoading = false);
-            await _showVerificationSuccess(
-              message: 'Your app has been verified successfully.',
-            );
-            if (!mounted) return;
-            if (_isResetFlow) {
-              Navigator.of(
-                context,
-              ).pushReplacementNamed(AppRouter.changePassword);
-            } else {
-              await LocalStorageService.instance.setIsLoggedIn(true);
-              if (!mounted) return;
-              unawaited(FirestoreImagePrecache.warmGalleryForSignedInUser());
-              Navigator.of(
-                context,
-              ).pushReplacementNamed(AppRouter.homeOwnerInterface);
-            }
           } on FirebaseAuthException catch (e, st) {
             if (!mounted) return;
             logPhoneAuthException(
@@ -296,10 +471,22 @@ class _LoginSignupPageFiveOtpVerificationState
             );
             setState(() => _isLoading = false);
             await _showVerificationFailure(error: e);
+          } on FirebaseFunctionsException catch (e, st) {
+            if (!mounted) return;
+            logPhoneAuthFunctionsException(
+              'resend.verifyPhoneNumber(verificationCompleted)',
+              e,
+              stackTrace: st,
+            );
+            setState(() => _isLoading = false);
+            await _showVerificationFailure();
           } catch (e, st) {
             if (!mounted) return;
-            appDebugLog('[PhoneAuth] resend verificationCompleted: $e');
-            appDebugStack(stackTrace: st);
+            logPhoneAuthUnexpectedError(
+              'resend.verifyPhoneNumber(verificationCompleted)',
+              e,
+              stackTrace: st,
+            );
             setState(() => _isLoading = false);
             await _showVerificationFailure();
           }
@@ -312,7 +499,7 @@ class _LoginSignupPageFiveOtpVerificationState
           if (e.code == 'missing-recaptcha-token') {
             appDebugLog(
               '[PhoneAuth] resend missing-recaptcha-token diagnostics: '
-              'debugMode=$kDebugMode resetFlow=$_isResetFlow socialSignup=$_isSocialSignupFlow '
+              'debugMode=$kDebugMode flow=${_flow.value} '
               'currentUserPresent=${_authRepository.currentUser != null}',
             );
           }
@@ -361,8 +548,19 @@ class _LoginSignupPageFiveOtpVerificationState
     } catch (e, st) {
       if (!mounted) return;
       await LocalStorageService.instance.clearPendingPhoneAuth();
-      appDebugLog('[PhoneAuth] resend verifyPhoneNumber outer catch: $e');
-      appDebugStack(stackTrace: st);
+      if (e is FirebaseFunctionsException) {
+        logPhoneAuthFunctionsException(
+          'resend.verifyPhoneNumber(outerCatch)',
+          e,
+          stackTrace: st,
+        );
+      } else {
+        logPhoneAuthUnexpectedError(
+          'resend.verifyPhoneNumber(outerCatch)',
+          e,
+          stackTrace: st,
+        );
+      }
       setState(() => _isLoading = false);
       await _showVerificationFailure(
         error: e is FirebaseAuthException ? e : null,
@@ -389,6 +587,7 @@ class _LoginSignupPageFiveOtpVerificationState
           ? null
           : () async {
               if (!mounted) return;
+              appDebugLog('[PhoneAuth][login_signup_five_show_failure] retry');
               await _resendOtp();
             },
     );
@@ -396,7 +595,26 @@ class _LoginSignupPageFiveOtpVerificationState
 
   @override
   Widget build(BuildContext context) {
+    if (_allowProfileCompletion) {
+      return Scaffold(
+        backgroundColor: Colors.transparent,
+        body: Align(
+          alignment: Alignment.bottomCenter,
+          child: HomeownerGuestPhoneAuthSheet(
+            hostContext: context,
+            title: 'Verify your OTP',
+            message:
+                'Enter the 6-digit code sent to your phone to continue securely.',
+            initialStep: HomeownerGuestAuthSheetStep.otp,
+            initialPhoneNumber: _phoneNumber,
+            initialVerificationId: _verificationId,
+          ),
+        ),
+      );
+    }
+
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isSigninFlow = _flow == HomeownerOtpAuthFlow.signin;
     final maskedPhone = _phoneNumber.length > 5
         ? '${_phoneNumber.substring(0, _phoneNumber.length - 4)}****'
         : _phoneNumber;
@@ -528,7 +746,20 @@ class _LoginSignupPageFiveOtpVerificationState
                                     nav.pop();
                                   } else {
                                     nav.pushReplacementNamed(
-                                      AppRouter.loginSignupFourPhoneNumber,
+                                      isSigninFlow
+                                          ? AppRouter.loginSignupSixSignIn
+                                          : AppRouter
+                                                .loginSignupFourPhoneNumber,
+                                      arguments: {
+                                        'phoneNumber': _phoneNumber,
+                                        'flow': _flow.value,
+                                        if (_allowProfileCompletion)
+                                          'allowProfileCompletion': true,
+                                        if (_routeFullName.isNotEmpty)
+                                          'fullName': _routeFullName,
+                                        if (_routeCity.isNotEmpty)
+                                          'city': _routeCity,
+                                      },
                                     );
                                   }
                                 },
@@ -537,7 +768,9 @@ class _LoginSignupPageFiveOtpVerificationState
                           ),
                           SizedBox(height: data.sy(20)),
                           Text(
-                            'Verify Your OTP',
+                            isSigninFlow
+                                ? 'Verify your sign-in OTP'
+                                : 'Verify your sign-up OTP',
                             style: TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.w600,
@@ -547,13 +780,37 @@ class _LoginSignupPageFiveOtpVerificationState
                           SizedBox(height: data.sy(6)),
                           Text(
                             maskedPhone.isNotEmpty
-                                ? 'Enter the 6-digit code sent to $maskedPhone'
-                                : 'Enter the 6-digit code sent to your phone',
+                                ? 'Enter the 6-digit code sent to $maskedPhone to continue ${isSigninFlow ? 'signing in' : 'creating your account'}.'
+                                : 'Enter the 6-digit code sent to your phone.',
                             style: TextStyle(
                               color: const Color(0xFFF4F6F5),
                               fontWeight: FontWeight.w400,
                               fontSize: data.sp(12).clamp(10.0, 12.0),
                               height: 1.3,
+                            ),
+                          ),
+                          SizedBox(height: data.sy(12)),
+                          Container(
+                            width: double.infinity,
+                            padding: EdgeInsets.symmetric(
+                              horizontal: data.sx(12),
+                              vertical: data.sy(10),
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(data.sr(10)),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.16),
+                              ),
+                            ),
+                            child: Text(
+                              'If Google opens a secure verification window during resend, complete it and come back here. We will keep your place and continue automatically.',
+                              style: TextStyle(
+                                color: const Color(0xFFF4F6F5),
+                                fontWeight: FontWeight.w500,
+                                fontSize: data.sp(11.5).clamp(10.0, 11.5),
+                                height: 1.35,
+                              ),
                             ),
                           ),
                           SizedBox(height: data.sy(24)),

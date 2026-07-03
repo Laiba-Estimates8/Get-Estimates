@@ -1,10 +1,13 @@
 import 'dart:async' show unawaited;
 
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/auth/homeowner_auth_access.dart';
+import 'package:app/core/auth/homeowner_auth_gate.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/data/services/firebase_initializer.dart';
+import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -92,7 +95,9 @@ class _SplashPageState extends State<SplashPage>
                   arguments: pendingPhoneAuth.toRouteArguments(),
                 )
               : _StartupTarget(
-                  route: AppRouter.loginSignupFourPhoneNumber,
+                  route: pendingPhoneAuth.flow == 'signin'
+                      ? AppRouter.loginSignupSixSignIn
+                      : AppRouter.loginSignupFourPhoneNumber,
                   arguments: pendingPhoneAuth.toRouteArguments(),
                 );
         }
@@ -110,17 +115,31 @@ class _SplashPageState extends State<SplashPage>
       if (!mounted) return target;
 
       final firebaseUser = FirebaseAuth.instance.currentUser;
+      await HomeownerAuthSessionUseCase.instance.synchronizeWithCurrentUser();
+      final accessState = HomeownerAuthGate.currentAccessState(
+        pendingPhoneAuth: storage.getPendingPhoneAuth(),
+        currentUser: firebaseUser,
+      );
 
       if (!seenOnboarding) {
-        await storage.setIsLoggedIn(firebaseUser != null);
+        await storage.setIsLoggedIn(
+          HomeownerAuthSessionUseCase.instance.isAuthenticated,
+        );
         target = const _StartupTarget(route: AppRouter.onboardingTwo);
-      } else if (firebaseUser == null) {
-        await storage.setIsLoggedIn(false);
-        target = const _StartupTarget(route: AppRouter.loginSignupOne);
       } else {
-        await storage.clearPendingPhoneAuth();
-        await storage.setIsLoggedIn(true);
-        target = const _StartupTarget(route: AppRouter.homeOwnerInterface);
+        switch (accessState) {
+          case HomeownerAuthAccessState.guest:
+            await storage.setIsLoggedIn(false);
+            target = const _StartupTarget(route: AppRouter.homeOwnerInterface);
+            break;
+          case HomeownerAuthAccessState.pendingOtp:
+            break;
+          case HomeownerAuthAccessState.authenticated:
+            await storage.clearPendingPhoneAuth();
+            await HomeownerAuthSessionUseCase.instance.markResolverAuthenticated();
+            target = const _StartupTarget(route: AppRouter.homeOwnerInterface);
+            break;
+        }
       }
 
       final route = target.route;
@@ -128,11 +147,13 @@ class _SplashPageState extends State<SplashPage>
           ? 'home'
           : route == AppRouter.loginSignupFiveOtpVerification
           ? 'phone-auth-otp'
+          : route == AppRouter.loginSignupSixSignIn
+          ? 'phone-auth-signin'
           : route == AppRouter.loginSignupFourPhoneNumber
           ? 'phone-auth-resume'
           : route == AppRouter.onboardingTwo
           ? 'onboarding'
-          : 'login';
+          : 'guest-home';
       appDebugLog(
         '[STARTUP_FLOW] SplashPage: hasSeenOnboarding=$seenOnboarding '
         'firebaseUser=${firebaseUser != null} -> $targetLabel',
@@ -262,5 +283,6 @@ class _StartupTarget {
 
   bool get isPhoneAuthRestore =>
       route == AppRouter.loginSignupFiveOtpVerification ||
-      route == AppRouter.loginSignupFourPhoneNumber;
+      route == AppRouter.loginSignupFourPhoneNumber ||
+      route == AppRouter.loginSignupSixSignIn;
 }

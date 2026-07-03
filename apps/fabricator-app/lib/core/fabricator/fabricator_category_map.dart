@@ -265,10 +265,7 @@ class FabricatorCategoryMap {
           },
         },
       },
-      'safety_grills': {
-        'frontElevation': <String>[],
-        'style': <String>[],
-      },
+      'safety_grills': {'frontElevation': <String>[], 'style': <String>[]},
       'main_gate': {
         'entryUnder': 'Doors & Gate',
         'frontElevation': <String>[],
@@ -309,14 +306,8 @@ class FabricatorCategoryMap {
             'gauge': ['0.9mm', '1.2mm', '1.6mm', '2.0mm'],
           },
         },
-        'safetyGrills': {
-          'frontElevation': <String>[],
-          'style': <String>[],
-        },
-        'mainGate': {
-          'frontElevation': <String>[],
-          'style': <String>[],
-        },
+        'safetyGrills': {'frontElevation': <String>[], 'style': <String>[]},
+        'mainGate': {'frontElevation': <String>[], 'style': <String>[]},
         'wardrobePanels': {
           'subCategories': wardrobePanelsSubCategories
               .map((e) => e.label)

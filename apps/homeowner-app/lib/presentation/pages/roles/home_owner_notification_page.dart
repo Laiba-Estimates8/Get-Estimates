@@ -2,6 +2,7 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
 import 'package:app/core/services/notification_service.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
@@ -197,11 +198,16 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
               // security rules deny.
               Positioned.fill(
                 child: StreamBuilder<User?>(
-                  stream: FirebaseAuth.instance.authStateChanges(),
-                  initialData: FirebaseAuth.instance.currentUser,
+                  stream: HomeownerAuthSessionUseCase
+                      .instance
+                      .authenticatedUserChanges,
+                  initialData: HomeownerAuthSessionUseCase
+                      .instance
+                      .authenticatedUser,
                   builder: (context, authSnap) {
                     final syncedUser =
-                        authSnap.data ?? FirebaseAuth.instance.currentUser;
+                        authSnap.data ??
+                        HomeownerAuthSessionUseCase.instance.authenticatedUser;
                     // Only block on auth when we truly don't have a user yet.
                     // [initialData] + [currentUser] avoids a one-frame spinner for
                     // the common signed-in path.

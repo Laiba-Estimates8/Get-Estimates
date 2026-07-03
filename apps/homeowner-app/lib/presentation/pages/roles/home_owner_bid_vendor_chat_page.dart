@@ -8,6 +8,7 @@ import 'package:app/core/home_owner/homeowner_messaging_center.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/services/app_error_monitoring.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/features/bid_projects/data/repositories/firestore_bid_projects_repository.dart';
 import 'package:app/features/bid_projects/domain/entities/bid_project_models.dart';
 import 'package:app/presentation/widgets/home_owner_marketplace_estimate_price_card.dart'
@@ -91,7 +92,8 @@ class _HomeOwnerBidVendorChatPageState
             _syncAckReadThrough();
             return;
           }
-          final myUid = FirebaseAuth.instance.currentUser?.uid;
+          final myUid =
+              HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid;
           for (final message in messages.skip(_messages.length)) {
             final sender = message.senderId;
             if (sender == _vendorId &&
@@ -124,7 +126,7 @@ class _HomeOwnerBidVendorChatPageState
 
   Future<void> _send() async {
     final text = _controller.text.trim();
-    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final uid = HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid;
     if (text.isEmpty || uid == null || uid.isEmpty) return;
     if (_bidProjectId.isEmpty || _vendorId.isEmpty) return;
     _controller.clear();
@@ -163,7 +165,7 @@ class _HomeOwnerBidVendorChatPageState
   Future<void> _pickAndSendPhoto() async {
     if (_busyImage) return;
     if (_bidProjectId.isEmpty || _vendorId.isEmpty) return;
-    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final uid = HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid;
     if (uid == null || uid.isEmpty) return;
 
     final x = await ImagePicker().pickImage(

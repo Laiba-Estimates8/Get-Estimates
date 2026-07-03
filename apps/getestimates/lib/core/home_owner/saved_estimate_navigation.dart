@@ -1,0 +1,105 @@
+import 'package:app/app/router/app_router.dart';
+import 'package:app/core/home_owner/estimate_folder_icons.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+/// Route name for opening a saved estimate detail screen (matches Estimates tab).
+String savedEstimateDetailRoute(Map<String, dynamic> doc) {
+  final type = (doc['type'] ?? '').toString().toLowerCase();
+  if (type.contains('main gate') || type.contains('main-gate')) {
+    return AppRouter.homeOwnerMainGateEstimate;
+  }
+  if (type.contains('safety') || type.contains('grills')) {
+    return AppRouter.homeOwnerSafetyGrillsEstimate;
+  }
+  if (type.contains('aluminum') ||
+      type.contains('aluminium') ||
+      type.contains('panel')) {
+    return AppRouter.homeOwnerAluminumPanelsSummary;
+  }
+  return AppRouter.homeOwnerWindowEstimateSummary;
+}
+
+/// `Navigator.pushNamed` arguments for [savedEstimateDetailRoute].
+Map<String, dynamic> savedEstimateDetailArguments(Map<String, dynamic> doc) {
+  final type = (doc['type'] ?? '').toString().toLowerCase();
+  if (type.contains('main gate') || type.contains('main-gate')) {
+    final preview = (doc['previewImageAsset'] ?? '').toString().trim();
+    final pid = (doc['productId'] ?? '').toString().trim();
+    return {
+      'estimateName': doc['title'] ?? 'Main Gate',
+      'length': doc['lengthText'] ?? '0',
+      'height': doc['heightText'] ?? '0',
+      'flowLabel': doc['type'],
+      'pillarOption': doc['pillarOption'] ?? 'Without MS Pillar',
+      if (doc['designId'] != null) 'estimateDesignId': doc['designId'],
+      'folderIconId': EstimateFolderIcons.resolvedIdFromFirestoreMap(
+        Map<String, dynamic>.from(doc),
+      ),
+      if (preview.isNotEmpty) 'previewImageAsset': preview,
+      if (doc['previewImageAssets'] is List) 'previewImageAssets': doc['previewImageAssets'],
+      if (pid.isNotEmpty) 'productId': pid,
+      if (doc['materialPricePerSqft'] != null)
+        'materialPricePerSqft': doc['materialPricePerSqft'],
+    };
+  }
+  if (type.contains('safety') || type.contains('grills')) {
+    final preview = (doc['previewImageAsset'] ?? '').toString().trim();
+    final pid = (doc['productId'] ?? '').toString().trim();
+    return {
+      'estimateName': doc['title'] ?? 'Railings & Grills',
+      'length': doc['lengthText'] ?? '0',
+      'height': doc['heightText'] ?? '0',
+      'flowLabel': doc['type'],
+      if (doc['designId'] != null) 'estimateDesignId': doc['designId'],
+      'folderIconId': EstimateFolderIcons.resolvedIdFromFirestoreMap(
+        Map<String, dynamic>.from(doc),
+      ),
+      if (preview.isNotEmpty) 'previewImageAsset': preview,
+      if (doc['previewImageAssets'] is List) 'previewImageAssets': doc['previewImageAssets'],
+      if (pid.isNotEmpty) 'productId': pid,
+      if (doc['materialPricePerSqft'] != null)
+        'materialPricePerSqft': doc['materialPricePerSqft'],
+    };
+  }
+  if (type.contains('aluminum') ||
+      type.contains('aluminium') ||
+      type.contains('panel')) {
+    return {
+      'designId': doc['designId'] ?? 'aluminum-panel-design',
+      'title': doc['title'] ?? 'Aluminum Panel Design',
+      'flowLabel': doc['type'] ?? 'Aluminum Panels',
+      'length': doc['lengthText'] ?? '0',
+      'height': doc['heightText'] ?? '0',
+      'panelCount': doc['panelCount'] ?? 1,
+      'panelDrafts': doc['panelDrafts'] ?? [],
+      'folderIconId': EstimateFolderIcons.resolvedIdFromFirestoreMap(
+        Map<String, dynamic>.from(doc),
+      ),
+      if ((doc['previewImageUrl'] ?? '').toString().trim().isNotEmpty)
+        'previewImageUrl': doc['previewImageUrl'].toString().trim(),
+      if ((doc['previewImageAsset'] ?? '').toString().trim().isNotEmpty)
+        'previewImageAsset': doc['previewImageAsset'].toString().trim(),
+      if (doc['previewImageAssets'] is List) 'previewImageAssets': doc['previewImageAssets'],
+    };
+  }
+  return {
+    'designId': doc['designId'] ?? 'window-design',
+    'title': doc['title'] ?? 'Window Estimate',
+    'materialType': doc['materialType'] ?? 'UPVC',
+    'windowEstimates': doc['windowEstimates'] ?? [],
+    'folderIconId': EstimateFolderIcons.resolvedIdFromFirestoreMap(
+      Map<String, dynamic>.from(doc),
+    ),
+  };
+}
+
+/// Formats Firestore [updatedAt] for estimate list rows.
+String formatSavedEstimateListDate(Timestamp? updatedAt) {
+  if (updatedAt == null) return '';
+  final date = updatedAt.toDate();
+  const months = <String>[
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+  return '${months[date.month - 1]} ${date.day.toString().padLeft(2, '0')}, ${date.year}';
+}

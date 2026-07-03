@@ -17,6 +17,7 @@ import 'package:app/core/home_owner/saved_estimate_navigation.dart';
 import 'package:app/core/home_owner/user_purchased_assets_store.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
+import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/presentation/widgets/home_owner_dashboard_shell_host.dart';
 import 'package:app/presentation/widgets/home_owner_nav_bar_metrics.dart';
 import 'package:app/presentation/widgets/home_owner_saved_preview_grid.dart';
@@ -330,7 +331,8 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
       parent: _heavyFadeController,
       curve: Curves.easeOut,
     );
-    _authSub = FirebaseAuth.instance.authStateChanges().listen(_onAuthChanged);
+    _authSub = HomeownerAuthSessionUseCase.instance.authenticatedUserChanges
+        .listen(_onAuthChanged);
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _mountHeavyBodyAfterEntryTransition(),
     );
@@ -611,7 +613,8 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
     if (_uid == null) return 'User';
     final fromDoc = _userDocDisplayName;
     if (fromDoc != null && fromDoc.isNotEmpty) return fromDoc;
-    final dn = FirebaseAuth.instance.currentUser?.displayName;
+    final dn = HomeownerAuthSessionUseCase.instance.authenticatedUser
+        ?.displayName;
     if (dn != null && dn.trim().isNotEmpty) return dn.trim();
     return 'User';
   }
@@ -3732,8 +3735,9 @@ class _EstimatorCardState extends State<_EstimatorCard>
                             itemCount: _virtualItemCount,
                             // One card per page; keep builder light for scroll and timer updates.
                             itemBuilder: (context, index) {
-                              if (_slides.isEmpty)
+                              if (_slides.isEmpty) {
                                 return const SizedBox.shrink();
+                              }
                               return RepaintBoundary(
                                 child: _buildCarouselCard(
                                   data,

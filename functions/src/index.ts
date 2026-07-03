@@ -12,9 +12,10 @@ import {onRequest} from "firebase-functions/v2/https";
 admin.initializeApp();
 
 import {enrichBidProjectTaxonomyOnWrite, backfillAllBidProjectTaxonomy} from "./bid_project_taxonomy_enrich";
+import {resolveOtpAuthResult} from "./otp_auth";
 import {onThumbnailCreated} from "./thumbnail_url_stamp";
 
-export {enrichBidProjectTaxonomyOnWrite, onThumbnailCreated};
+export {enrichBidProjectTaxonomyOnWrite, onThumbnailCreated, resolveOtpAuthResult};
 
 const groqApiKey = defineSecret("GROQ_API_KEY");
 const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";

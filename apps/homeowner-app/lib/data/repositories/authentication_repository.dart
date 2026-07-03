@@ -1,18 +1,9 @@
-import 'package:app/core/auth/phone_signup_profile_sync.dart';
-import 'package:app/core/auth/synthetic_auth_email.dart';
+import 'package:app/core/auth/homeowner_otp_auth_flow.dart';
+import 'package:app/core/auth/otp_auth_resolution.dart';
+import 'package:app/core/storage/local_storage_service.dart';
+import 'package:app/core/utils/app_debug_log.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/services.dart';
-import 'package:google_sign_in/google_sign_in.dart';
-import 'package:sign_in_with_apple/sign_in_with_apple.dart';
-
-enum SocialAuthProvider { google, apple }
-
-class SocialAuthResult {
-  const SocialAuthResult({required this.user, required this.isNewUser});
-
-  final User user;
-  final bool isNewUser;
-}
+import 'package:cloud_functions/cloud_functions.dart';
 
 class AuthenticationRepository {
   AuthenticationRepository({FirebaseAuth? auth})
@@ -22,97 +13,9 @@ class AuthenticationRepository {
 
   final FirebaseAuth _auth;
 
-  static bool _googleInitialized = false;
-
   Stream<User?> get authStateChanges => _auth.authStateChanges();
 
   User? get currentUser => _auth.currentUser;
-
-  Future<UserCredential> signInWithPhonePassword({
-    required String tenDigitLocalPhone,
-    required String password,
-  }) {
-    final email = syntheticEmailFromTenDigits(tenDigitLocalPhone);
-    if (email.isEmpty) {
-      throw FirebaseAuthException(
-        code: 'invalid-phone-number',
-        message: 'Invalid phone number format.',
-      );
-    }
-    return _auth.signInWithEmailAndPassword(email: email, password: password);
-  }
-
-  Future<void> _ensureGoogleInitialized() async {
-    if (_googleInitialized) return;
-    await GoogleSignIn.instance.initialize();
-    _googleInitialized = true;
-  }
-
-  Future<SocialAuthResult?> signInWithGoogle() async {
-    try {
-      await _ensureGoogleInitialized();
-
-      final GoogleSignInAccount googleUser =
-          await GoogleSignIn.instance.authenticate();
-      final GoogleSignInAuthentication googleAuth = googleUser.authentication;
-
-      final credential = GoogleAuthProvider.credential(
-        idToken: googleAuth.idToken,
-      );
-      final result = await _auth.signInWithCredential(credential);
-      final user = result.user;
-      if (user == null) {
-        throw FirebaseAuthException(
-          code: 'user-not-found',
-          message: 'Could not complete Google sign in.',
-        );
-      }
-
-      return SocialAuthResult(
-        user: user,
-        isNewUser: result.additionalUserInfo?.isNewUser ?? false,
-      );
-    } on PlatformException catch (error) {
-      final details = '${error.code} ${error.message ?? ''}'.toLowerCase();
-      if (details.contains('developer_error') || details.contains('apiexception: 10')) {
-        throw FirebaseAuthException(
-          code: 'google-sign-in-misconfigured',
-          message: 'Google Sign-In is not configured for this build or emulator. '
-              'Add the active SHA fingerprints in Firebase, refresh google-services.json, '
-              'and test on a Google Play-enabled device or emulator.',
-        );
-      }
-      rethrow;
-    }
-  }
-
-  Future<SocialAuthResult?> signInWithApple() async {
-    final appleCredential = await SignInWithApple.getAppleIDCredential(
-      scopes: [
-        AppleIDAuthorizationScopes.email,
-        AppleIDAuthorizationScopes.fullName,
-      ],
-    );
-
-    final oauthCredential = OAuthProvider('apple.com').credential(
-      idToken: appleCredential.identityToken,
-      accessToken: appleCredential.authorizationCode,
-    );
-
-    final result = await _auth.signInWithCredential(oauthCredential);
-    final user = result.user;
-    if (user == null) {
-      throw FirebaseAuthException(
-        code: 'user-not-found',
-        message: 'Could not complete Apple sign in.',
-      );
-    }
-
-    return SocialAuthResult(
-      user: user,
-      isNewUser: result.additionalUserInfo?.isNewUser ?? false,
-    );
-  }
 
   Future<void> verifyPhoneNumber({
     required String phoneNumber,
@@ -144,48 +47,148 @@ class AuthenticationRepository {
     );
   }
 
-  Future<User> completePhoneVerification({
-    required PhoneAuthCredential credential,
-    required String phoneNumber,
-    String? fullNameFromSignup,
-    bool linkCurrentUser = false,
-    bool fallbackToSignInIfCurrentUserMissing = false,
-  }) async {
-    User? user = currentUser;
-    if (linkCurrentUser) {
-      if (user != null) {
-        await user.linkWithCredential(credential);
-        user = currentUser ?? user;
-      } else if (fallbackToSignInIfCurrentUserMissing) {
-        final result = await _auth.signInWithCredential(credential);
-        user = result.user;
-      } else {
-        throw FirebaseAuthException(
-          code: 'no-current-user',
-          message: 'Session expired.',
-        );
-      }
-    } else {
-      final result = await _auth.signInWithCredential(credential);
-      user = result.user;
-    }
-
+  Future<User> signInWithPhoneCredential(PhoneAuthCredential credential) async {
+    appDebugLog(
+      '[PhoneAuth][signInWithPhoneCredential] start '
+      'verificationIdLen=${credential.verificationId?.length ?? 0} '
+      'smsCodeLen=${credential.smsCode?.length ?? 0}',
+    );
+    final result = await _auth.signInWithCredential(credential);
+    final user = result.user ?? currentUser;
     if (user == null) {
       throw FirebaseAuthException(
         code: 'user-not-found',
         message: 'Could not complete authentication.',
       );
     }
-
-    await mergeUserDocAfterPhoneSignIn(
-      user: user,
-      phoneNumber: phoneNumber,
-      fullNameFromSignup: fullNameFromSignup,
+    appDebugLog(
+      '[PhoneAuth][signInWithPhoneCredential] success '
+      'uid=${user.uid} providers=${user.providerData.map((p) => p.providerId).join(",")}',
     );
-    return currentUser ?? user;
+    return user;
+  }
+
+  Future<OtpAuthResolution> finalizeOtpAuth(
+    OtpAuthFinalizeRequest request,
+  ) async {
+    appDebugLog(
+      '[PhoneAuth][finalizeOtpAuth] request '
+      'flow=${request.flow.value} '
+      'phone=${_redactPhone(request.phoneE164)} '
+      'allowProfileCompletion=${request.allowProfileCompletion} '
+      'hasSignupDraft=${request.signupDraft != null} '
+      'currentUid=${currentUser?.uid ?? "null"}',
+    );
+    final callable = FirebaseFunctions.instance.httpsCallable(
+      'resolveOtpAuthResult',
+    );
+    late final HttpsCallableResult<Map<String, dynamic>> response;
+    try {
+      response = await callable.call<Map<String, dynamic>>(request.toMap());
+    } on FirebaseFunctionsException catch (error, stackTrace) {
+      appDebugLog(
+        '[PhoneAuth][finalizeOtpAuth] FirebaseFunctionsException '
+        'code=${error.code} message=${error.message ?? "null"} details=${error.details}',
+      );
+      appDebugStack(
+        label: '[PhoneAuth][finalizeOtpAuth] FirebaseFunctionsException',
+        stackTrace: stackTrace,
+        maxFrames: 12,
+      );
+      rethrow;
+    } catch (error, stackTrace) {
+      appDebugLog(
+        '[PhoneAuth][finalizeOtpAuth] unexpected error '
+        'type=${error.runtimeType} error=$error',
+      );
+      appDebugStack(
+        label: '[PhoneAuth][finalizeOtpAuth] unexpected error',
+        stackTrace: stackTrace,
+        maxFrames: 12,
+      );
+      rethrow;
+    }
+    final data = Map<String, dynamic>.from(response.data);
+    appDebugLog(
+      '[PhoneAuth][finalizeOtpAuth] response '
+      'status=${data['status']} uid=${data['uid']} '
+      'hasCustomToken=${(data['customToken'] as String?)?.isNotEmpty == true} '
+      'message=${data['message']}',
+    );
+    final resolution = OtpAuthResolution(
+      status: parseOtpAuthResolutionStatus((data['status'] as String?) ?? ''),
+      phoneE164: (data['phoneE164'] as String?) ?? request.phoneE164,
+      uid: data['uid'] as String?,
+      customToken: data['customToken'] as String?,
+      message: data['message'] as String?,
+    );
+
+    if (resolution.requiresCustomToken) {
+      appDebugLog(
+        '[PhoneAuth][finalizeOtpAuth] signing in with custom token '
+        'targetUid=${resolution.uid ?? "unknown"}',
+      );
+      await _auth.signInWithCustomToken(resolution.customToken!);
+    }
+
+    final shouldPreserveVerifiedPhoneSession =
+        resolution.status == OtpAuthResolutionStatus.signinNoAccount &&
+        request.allowProfileCompletion;
+    if (!resolution.isSuccess && !shouldPreserveVerifiedPhoneSession) {
+      await _cleanupOtpOnlySessionIfNeeded();
+    }
+
+    final resolvedUser = currentUser;
+    if (resolution.isSuccess && resolvedUser == null) {
+      throw FirebaseAuthException(
+        code: 'user-not-found',
+        message: 'Could not restore the authenticated account.',
+      );
+    }
+    appDebugLog(
+      '[PhoneAuth][finalizeOtpAuth] completed '
+      'status=${resolution.status.name} resolvedUid=${resolvedUser?.uid ?? "null"}',
+    );
+    return resolution;
+  }
+
+  Future<void> _cleanupOtpOnlySessionIfNeeded() async {
+    await LocalStorageService.instance.setHasCompletedHomeownerAuthSession(
+      false,
+    );
+    await LocalStorageService.instance.setIsLoggedIn(false);
+    final user = currentUser;
+    if (user == null) return;
+    try {
+      await user.reload();
+    } catch (_) {}
+    try {
+      await user.delete();
+    } catch (_) {}
+    try {
+      await _auth.signOut();
+    } catch (_) {}
+  }
+
+  Future<void> discardCurrentPhoneAuthSession() {
+    return _cleanupOtpOnlySessionIfNeeded();
   }
 
   Future<void> signOut() {
-    return _auth.signOut();
+    return _signOutAndClearSession();
+  }
+
+  String _redactPhone(String phone) {
+    final trimmed = phone.trim();
+    if (trimmed.length <= 6) return trimmed;
+    return '${trimmed.substring(0, 4)}***${trimmed.substring(trimmed.length - 2)}';
+  }
+
+  Future<void> _signOutAndClearSession() async {
+    await LocalStorageService.instance.setHasCompletedHomeownerAuthSession(
+      false,
+    );
+    await LocalStorageService.instance.setIsLoggedIn(false);
+    await _auth.signOut();
   }
 }

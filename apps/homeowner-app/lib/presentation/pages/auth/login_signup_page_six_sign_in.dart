@@ -1,20 +1,30 @@
+import 'dart:async' show unawaited;
 import 'dart:math' as math;
 
-import 'dart:async' show unawaited;
-
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/auth/homeowner_auth_gate.dart';
+import 'package:app/core/auth/homeowner_otp_auth_flow.dart';
+import 'package:app/core/auth/otp_auth_resolution.dart';
+import 'package:app/core/auth/otp_auth_resolution_messages.dart';
+import 'package:app/core/auth/phone_auth_error_messages.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/data/repositories/authentication_repository.dart';
+import 'package:app/features/auth/presentation/widgets/homeowner_guest_profile_completion_sheet.dart';
+import 'package:app/features/auth/presentation/widgets/pakistan_phone_formatter.dart';
+import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/legal_dialog.dart';
+import 'package:app/presentation/widgets/phone_verification_status_dialog.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 class LoginSignupPageSixSignIn extends StatefulWidget {
   const LoginSignupPageSixSignIn({super.key});
@@ -24,106 +34,456 @@ class LoginSignupPageSixSignIn extends StatefulWidget {
       _LoginSignupPageSixSignInState();
 }
 
-class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
-  final AuthenticationRepository _authRepository =
-      AuthenticationRepository.instance;
+class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
+    with WidgetsBindingObserver {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
+  static const String _kInitialVerificationMessage =
+      'Please wait while we confirm this app installation. '
+      'A secure verification window may open if Google needs an extra check.';
+  static const String _kExternalVerificationMessage =
+      'Complete the secure verification window, then return here. '
+      'We will continue automatically as soon as Google responds.';
+  static const String _kReturnedVerificationMessage =
+      'Welcome back. We are still waiting for Google to finish the secure app check.';
 
+  final AuthenticationRepository _authRepository =
+      AuthenticationRepository.instance;
   final TextEditingController _phoneController = TextEditingController();
-  final TextEditingController _passwordController = TextEditingController();
-  final _phoneFormatter = _PakistanPhoneFormatter();
-  bool _obscurePassword = true;
+  final _phoneFormatter = PakistanPhoneFormatter();
+  final PhoneVerificationDialogController _verificationDialog =
+      PhoneVerificationDialogController();
+
   bool _hasAcceptedTerms = true;
   bool _isLoading = false;
-  bool _hasSubmitted = false;
-  /// Set when Firebase sign-in fails; cleared when user edits fields or retries.
-  String? _signInAuthError;
+  bool _routeArgsRead = false;
+  bool _restoredPendingPhoneAuth = false;
+  bool _allowProfileCompletion = false;
+  String _signInError = '';
+  final HomeownerOtpAuthFlow _flow = HomeownerOtpAuthFlow.signin;
 
   String get _rawPhone =>
       _phoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
-  bool get _phoneHasError => _hasSubmitted && _rawPhone.length < 10;
-  bool get _passwordHasError =>
-      _hasSubmitted && _passwordController.text.isEmpty;
+  bool get _canSend =>
+      _rawPhone.length == 10 && _hasAcceptedTerms && !_isLoading;
 
-  void _showLegalDialog(String title) => showLegalDialog(context, title);
-
-  Future<void> _doSignIn() async {
-    FocusScope.of(context).unfocus();
-    setState(() {
-      _hasSubmitted = true;
-      _signInAuthError = null;
-    });
-
-    if (_rawPhone.length < 10 || _passwordController.text.isEmpty) return;
-    if (!_hasAcceptedTerms) return;
-
-    setState(() => _isLoading = true);
-    try {
-      await _authRepository.signInWithPhonePassword(
-        tenDigitLocalPhone: _rawPhone,
-        password: _passwordController.text,
-      );
-      if (!mounted) return;
-      await LocalStorageService.instance.setIsLoggedIn(true);
-      if (!mounted) return;
-      unawaited(FirestoreImagePrecache.warmGalleryForSignedInUser());
-      Navigator.of(context).pushReplacementNamed(_routeForSelectedRole());
-    } on FirebaseAuthException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _signInAuthError = _messageForFirebaseAuthCode(e.code);
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _signInAuthError = 'Something went wrong. Please try again.';
-      });
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
   }
 
-  String _messageForFirebaseAuthCode(String code) {
-    switch (code) {
-      case 'user-not-found':
-        return 'No account found for this phone number.';
-      case 'wrong-password':
-        return 'Incorrect password. Please try again.';
-      case 'invalid-credential':
-        return 'Invalid phone number or password.';
-      case 'invalid-email':
-        return 'Invalid phone number format.';
-      case 'too-many-requests':
-        return 'Too many attempts. Please try again later.';
-      case 'network-request-failed':
-        return 'No internet connection. Please check your network.';
-      default:
-        return 'Sign in failed. Please try again.';
-    }
-  }
-
-  String _routeForSelectedRole() {
-    switch (SignUpFlow.instance.selectedRole) {
-      case UserRole.fabricator:
-        return AppRouter.fabricatorInterface;
-      case UserRole.architect:
-      case UserRole.homeOwner:
-      case null:
-        return AppRouter.homeOwnerInterface;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_routeArgsRead) return;
+    _routeArgsRead = true;
+    final args = ModalRoute.of(context)?.settings.arguments;
+    if (args is Map) {
+      _restoredPendingPhoneAuth = args['restoredPhoneAuth'] == true;
+      _allowProfileCompletion = args['allowProfileCompletion'] == true;
+      final phoneNumber = args['phoneNumber'] as String?;
+      if (phoneNumber != null && phoneNumber.isNotEmpty) {
+        _prefillPhoneNumber(phoneNumber);
+      }
+      if (_restoredPendingPhoneAuth && phoneNumber != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          unawaited(_restorePendingPhoneAuthIfReady());
+        });
+      }
+    } else {
+      final pending = LocalStorageService.instance.getPendingPhoneAuth();
+      if (pending != null) {
+        _allowProfileCompletion = pending.allowProfileCompletion;
+      }
     }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _phoneController.dispose();
-    _passwordController.dispose();
+    _verificationDialog.disposeController();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!mounted) return;
+    if (_verificationDialog.isVerifying) {
+      if (state == AppLifecycleState.inactive ||
+          state == AppLifecycleState.paused) {
+        appDebugLog(
+          '[PhoneAuth] login_signup_six lifecycle=$state while verification in progress.',
+        );
+        _verificationDialog.updateVerifyingMessage(
+          message: _kExternalVerificationMessage,
+        );
+      } else if (state == AppLifecycleState.resumed) {
+        appDebugLog(
+          '[PhoneAuth] login_signup_six resumed while verification in progress.',
+        );
+        _verificationDialog.updateVerifyingMessage(
+          message: _kReturnedVerificationMessage,
+        );
+      }
+    }
+    if (state == AppLifecycleState.resumed &&
+        _verificationDialog.needsRestore) {
+      unawaited(_verificationDialog.ensureVisible(context));
+    }
+  }
+
+  void _prefillPhoneNumber(String phoneNumber) {
+    final digits = phoneNumber.replaceAll(RegExp(r'\D'), '');
+    final localDigits = digits.startsWith('92') && digits.length >= 12
+        ? digits.substring(2)
+        : digits;
+    _phoneController.text = localDigits.length > 10
+        ? localDigits.substring(localDigits.length - 10)
+        : localDigits;
+    _hasAcceptedTerms = true;
+  }
+
+  Future<void> _showVerifyingDialog() {
+    return _verificationDialog.showVerifying(
+      context,
+      title: 'Checking your app…',
+      message: _kInitialVerificationMessage,
+    );
+  }
+
+  Future<void> _sendOtp() async {
+    if (!_canSend) return;
+
+    final phoneNumber = '+92$_rawPhone';
+    setState(() {
+      _isLoading = true;
+      _signInError = '';
+    });
+    FocusScope.of(context).unfocus();
+
+    await LocalStorageService.instance.savePendingPhoneAuth(
+      phoneNumber: phoneNumber,
+      flow: _flow.value,
+      fullName: '',
+      city: '',
+      allowProfileCompletion: _allowProfileCompletion,
+    );
+    if (!mounted) return;
+    await _showVerifyingDialog();
+
+    try {
+      final stopwatch = Stopwatch()..start();
+      logVerifyPhoneNumberRequest('login_signup_six_get_otp', phoneNumber);
+      logPhoneAuthAttemptContext(
+        phase: 'login_signup_six_get_otp',
+        phoneNumber: phoneNumber,
+        flow: _flow.value,
+        currentUser: _authRepository.currentUser,
+      );
+      await _authRepository.verifyPhoneNumber(
+        phoneNumber: phoneNumber,
+        timeout: const Duration(seconds: 60),
+        verificationCompleted: (PhoneAuthCredential credential) async {
+          logPhoneAuthCallback(
+            'login_signup_six.verifyPhoneNumber(verificationCompleted)',
+            elapsedMs: stopwatch.elapsedMilliseconds,
+          );
+          if (!mounted) return;
+          try {
+            await _authRepository.signInWithPhoneCredential(credential);
+            setState(() => _isLoading = false);
+            await _finalizeVerifiedSession();
+          } catch (e, st) {
+            if (!mounted) return;
+            if (e is FirebaseFunctionsException) {
+              logPhoneAuthFunctionsException(
+                'login_signup_six.verifyPhoneNumber(verificationCompleted)',
+                e,
+                stackTrace: st,
+              );
+            } else {
+              logPhoneAuthUnexpectedError(
+                'login_signup_six.verifyPhoneNumber(verificationCompleted)',
+                e,
+                stackTrace: st,
+              );
+            }
+            setState(() => _isLoading = false);
+            await _showVerificationFailure();
+          }
+        },
+        verificationFailed: (FirebaseAuthException e) async {
+          logPhoneAuthCallback(
+            'login_signup_six.verifyPhoneNumber(verificationFailed)',
+            elapsedMs: stopwatch.elapsedMilliseconds,
+          );
+          if (e.code == 'missing-recaptcha-token') {
+            appDebugLog(
+              '[PhoneAuth] login_signup_six missing-recaptcha-token diagnostics: '
+              'debugMode=$kDebugMode currentUserPresent=${_authRepository.currentUser != null}',
+            );
+          }
+          if (!mounted) return;
+          await LocalStorageService.instance.clearPendingPhoneAuth();
+          logPhoneAuthException(
+            'login_signup_six.verifyPhoneNumber(verificationFailed)',
+            e,
+            stackTrace: StackTrace.current,
+          );
+          setState(() => _isLoading = false);
+          await _showVerificationFailure(error: e);
+        },
+        codeSent: (String verificationId, int? resendToken) async {
+          await LocalStorageService.instance
+              .updatePendingPhoneAuthVerificationId(verificationId);
+          logPhoneAuthCallback(
+            'login_signup_six.verifyPhoneNumber(codeSent)',
+            elapsedMs: stopwatch.elapsedMilliseconds,
+            verificationId: verificationId,
+            resendToken: resendToken,
+          );
+          if (!mounted) return;
+          setState(() => _isLoading = false);
+          await _showVerificationSuccess(
+            message: 'We sent an OTP to your phone number.',
+          );
+          await _navigateToOtpVerification(
+            phoneNumber: phoneNumber,
+            verificationId: verificationId,
+          );
+        },
+        codeAutoRetrievalTimeout: (_) async {
+          logPhoneAuthCallback(
+            'login_signup_six.verifyPhoneNumber(codeAutoRetrievalTimeout)',
+            elapsedMs: stopwatch.elapsedMilliseconds,
+          );
+          if (!mounted) return;
+          setState(() => _isLoading = false);
+          if (_verificationDialog.state == PhoneVerificationUiState.verifying) {
+            await _showVerificationFailure();
+          }
+        },
+      );
+    } catch (e, st) {
+      if (!mounted) return;
+      await LocalStorageService.instance.clearPendingPhoneAuth();
+      if (e is FirebaseFunctionsException) {
+        logPhoneAuthFunctionsException(
+          'login_signup_six.verifyPhoneNumber(outerCatch)',
+          e,
+          stackTrace: st,
+        );
+      } else {
+        logPhoneAuthUnexpectedError(
+          'login_signup_six.verifyPhoneNumber(outerCatch)',
+          e,
+          stackTrace: st,
+        );
+      }
+      setState(() => _isLoading = false);
+      await _showVerificationFailure(
+        error: e is FirebaseAuthException ? e : null,
+      );
+    }
+  }
+
+  Future<void> _navigateToOtpVerification({
+    required String phoneNumber,
+    String? verificationId,
+  }) async {
+    if (!mounted) return;
+    Navigator.of(context).pushReplacementNamed(
+      AppRouter.loginSignupFiveOtpVerification,
+      arguments: {
+        'verificationId': verificationId,
+        'phoneNumber': phoneNumber,
+        'flow': _flow.value,
+        if (_allowProfileCompletion) 'allowProfileCompletion': true,
+      },
+    );
+  }
+
+  Future<void> _restorePendingPhoneAuthIfReady() async {
+    setState(() => _isLoading = true);
+    await _showVerifyingDialog();
+    for (final delay in const [
+      Duration(milliseconds: 400),
+      Duration(milliseconds: 1200),
+      Duration(milliseconds: 2400),
+    ]) {
+      await Future<void>.delayed(delay);
+      if (!mounted) return;
+      final pending = LocalStorageService.instance.getPendingPhoneAuth();
+      if (pending?.hasVerificationId ?? false) {
+        setState(() => _isLoading = false);
+        await _showVerificationSuccess(
+          message: 'Continue with the OTP we sent to your phone.',
+        );
+        if (!mounted) return;
+        await _navigateToOtpVerification(
+          phoneNumber: pending!.phoneNumber,
+          verificationId: pending.verificationId,
+        );
+        return;
+      }
+    }
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+    if (_verificationDialog.state == PhoneVerificationUiState.verifying) {
+      await _showVerificationFailure();
+    }
+  }
+
+  Future<void> _showVerificationSuccess({required String message}) async {
+    if (!mounted) return;
+    await _verificationDialog.showSuccess(context, message: message);
+    await Future<void>.delayed(const Duration(milliseconds: 1200));
+  }
+
+  Future<void> _showVerificationFailure({FirebaseAuthException? error}) async {
+    if (!mounted) return;
+    await _verificationDialog.showFailure(
+      context,
+      title: 'Verification failed',
+      message: error == null
+          ? 'We could not verify this app installation. Please try again.'
+          : friendlyPhoneAuthVerificationMessage(error),
+      onRetry: () async {
+        if (!mounted) return;
+        await _sendOtp();
+      },
+    );
+  }
+
+  Future<void> _finalizeVerifiedSession() async {
+    appDebugLog(
+      '[PhoneAuth][login_signup_six_finalize] '
+      'flow=${_flow.value} phone=+92${_rawPhone.isEmpty ? "empty" : "***"} '
+      'allowProfileCompletion=$_allowProfileCompletion',
+    );
+    final resolution = await _authRepository.finalizeOtpAuth(
+      OtpAuthFinalizeRequest(
+        flow: _flow,
+        phoneE164: '+92$_rawPhone',
+        allowProfileCompletion: _allowProfileCompletion,
+      ),
+    );
+    if (!mounted) return;
+    appDebugLog(
+      '[PhoneAuth][login_signup_six_finalize] '
+      'status=${resolution.status.name} uid=${resolution.uid ?? "null"} '
+      'message=${resolution.message ?? "null"}',
+    );
+    switch (resolution.status) {
+      case OtpAuthResolutionStatus.signinSuccess:
+      case OtpAuthResolutionStatus.legacyMigrationCompleted:
+      case OtpAuthResolutionStatus.signupCreated:
+        await LocalStorageService.instance.clearPendingPhoneAuth();
+        await LocalStorageService.instance.setIsLoggedIn(true);
+        if (!mounted) return;
+        unawaited(FirestoreImagePrecache.warmGalleryForSignedInUser());
+        await _showVerificationSuccess(
+          message:
+              resolution.status ==
+                  OtpAuthResolutionStatus.legacyMigrationCompleted
+              ? 'We found your existing account and signed you in.'
+              : 'Your sign-in was successful.',
+        );
+        if (!mounted) return;
+        await HomeownerAuthGate.completeAuthAndResume(context);
+        return;
+      case OtpAuthResolutionStatus.signinNoAccount:
+        await _handleSigninNoAccount('+92$_rawPhone');
+        return;
+      case OtpAuthResolutionStatus.signupPhoneExists:
+      case OtpAuthResolutionStatus.phoneConflict:
+      case OtpAuthResolutionStatus.legacyMigrationRequired:
+        throw FirebaseAuthException(
+          code: 'operation-not-allowed',
+          message: friendlyOtpResolutionMessage(resolution),
+        );
+    }
+  }
+
+  void _showLegalDialog(String title) => showLegalDialog(context, title);
+
+  Future<void> _handleSigninNoAccount(String phoneNumber) async {
+    if (!_allowProfileCompletion) {
+      await LocalStorageService.instance.clearPendingPhoneAuth();
+      if (!mounted) return;
+      await AppMessagePopup.show(
+        context,
+        message: 'No account exists for this phone number yet.',
+        isError: true,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pushReplacementNamed(
+        AppRouter.loginSignupThreeSignUpForm,
+        arguments: {'phoneNumber': phoneNumber},
+      );
+      return;
+    }
+
+    await LocalStorageService.instance.clearPendingPhoneAuth();
+    if (!mounted) return;
+    final draft = await HomeownerGuestProfileCompletionSheet.show(
+      context,
+      phoneNumber: phoneNumber,
+    );
+    if (draft == null) {
+      await _authRepository.discardCurrentPhoneAuthSession();
+      await LocalStorageService.instance.setIsLoggedIn(false);
+      if (!mounted) return;
+      Navigator.of(
+        context,
+      ).pushNamedAndRemoveUntil(AppRouter.homeOwnerInterface, (route) => false);
+      return;
+    }
+
+    final resolution = await _authRepository.finalizeOtpAuth(
+      OtpAuthFinalizeRequest(
+        flow: HomeownerOtpAuthFlow.signup,
+        phoneE164: phoneNumber,
+        signupDraft: draft,
+      ),
+    );
+    if (!mounted) return;
+    switch (resolution.status) {
+      case OtpAuthResolutionStatus.signupCreated:
+      case OtpAuthResolutionStatus.signinSuccess:
+      case OtpAuthResolutionStatus.legacyMigrationCompleted:
+        await LocalStorageService.instance.setIsLoggedIn(true);
+        if (!mounted) return;
+        unawaited(FirestoreImagePrecache.warmGalleryForSignedInUser());
+        await _showVerificationSuccess(
+          message: 'Your account has been created successfully.',
+        );
+        if (!mounted) return;
+        await HomeownerAuthGate.completeAuthAndResume(context);
+        return;
+      case OtpAuthResolutionStatus.signupPhoneExists:
+      case OtpAuthResolutionStatus.signinNoAccount:
+      case OtpAuthResolutionStatus.phoneConflict:
+      case OtpAuthResolutionStatus.legacyMigrationRequired:
+        await _authRepository.discardCurrentPhoneAuthSession();
+        await LocalStorageService.instance.setIsLoggedIn(false);
+        if (!mounted) return;
+        await AppMessagePopup.show(
+          context,
+          message: friendlyOtpResolutionMessage(resolution),
+          isError: true,
+        );
+        return;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final canSubmit = _canSend;
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
@@ -139,7 +499,6 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
               ),
       ),
       builder: (context, data) {
-        final canLogin = _hasAcceptedTerms && !_isLoading;
         final navBarHeight = MediaQuery.viewPaddingOf(context).bottom;
         final headerWidth = (data.width * 0.8).clamp(280.0, 460.0);
         final headerLeft = (data.width - headerWidth) / 2;
@@ -151,23 +510,19 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
           maxWidth: 520.0,
         );
         final cardLeft = (data.width - cardWidth) / 2;
-        final keyboardShift = 0.0;
-        final topBlockTop = (data.sy(89) - (keyboardShift * 0.55)).clamp(
-          8.0,
-          98.0,
-        );
+        final topBlockTop = data.sy(89).clamp(8.0, 98.0);
         final topBlockHeight = data.sy(190).clamp(150.0, 190.0);
-        final desiredCardHeight = data.sy(380).clamp(325.0, 420.0);
+        final desiredCardHeight = data.sy(360).clamp(310.0, 390.0);
         final cardTopMin = topBlockTop + topBlockHeight + data.sy(16);
         final cardBottomGap = math.max(navBarHeight + 16.0, 28.0);
         final cardHeight = data.fitHeight(
           preferredHeight: desiredCardHeight,
           top: cardTopMin,
-          minHeight: 260.0,
+          minHeight: 250.0,
           bottomSpacing: cardBottomGap,
         );
         final cardTop = data.fitTop(
-          preferredTop: data.sy(498) - keyboardShift,
+          preferredTop: data.sy(498),
           childHeight: cardHeight,
           minTop: cardTopMin,
           bottomSpacing: cardBottomGap,
@@ -225,9 +580,9 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                     child: ColoredBox(color: Color(0x42000000)),
                   ),
                 ),
-              // Back button — top left (icon only, no border / background)
               Positioned(
-                top: MediaQuery.viewPaddingOf(context).top +
+                top:
+                    MediaQuery.viewPaddingOf(context).top +
                     data.sy(54).clamp(44.0, 60.0),
                 left: data.sx(20),
                 child: IconButton(
@@ -266,7 +621,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                               ),
                               alignment: Alignment.center,
                               child: Icon(
-                                Icons.shield_rounded,
+                                Icons.phonelink_lock_rounded,
                                 color: Colors.white,
                                 size: data.sr(30).clamp(22.0, 30.0),
                               ),
@@ -276,7 +631,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                       ),
                       SizedBox(height: data.sy(15)),
                       Text(
-                        'Login to Estimates',
+                        'Sign in with OTP',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: Colors.white,
@@ -287,7 +642,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                       ),
                       SizedBox(height: data.sy(3)),
                       Text(
-                        'Please enter your details to Log in and\naccess to your dashboard.',
+                        'Enter your phone number and we will send you a one-time verification code.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: const Color(0xFFE6E6E6),
@@ -382,107 +737,69 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                                   SizedBox(
                                     height: data.sy(16).clamp(12.0, 20.0),
                                   ),
-                                  _SignInInputField(
+                                  _SignInPhoneField(
                                     data: data,
-                                    label: 'Phone Number',
-                                    hint: '300-0000-000',
                                     controller: _phoneController,
-                                    prefixText: '+92',
-                                    prefixIcon: null,
-                                    keyboardType: TextInputType.phone,
-                                    isError:
-                                        _phoneHasError || _signInAuthError != null,
-                                    inputFormatters: <TextInputFormatter>[
-                                      FilteringTextInputFormatter.digitsOnly,
-                                      _phoneFormatter,
-                                    ],
-                                    onChanged: (_) => setState(() {
-                                      _signInAuthError = null;
-                                    }),
-                                  ),
-                                  if (_phoneHasError) ...[
-                                    SizedBox(
-                                      height: data.sy(4).clamp(3.0, 5.0),
-                                    ),
-                                    Padding(
-                                      padding: EdgeInsets.only(
-                                        left: data.sx(2),
-                                      ),
-                                      child: Text(
-                                        'Please enter a valid phone number.',
-                                        style: TextStyle(
-                                          color: const Color(0xFFD13E3E),
-                                          fontSize: data
-                                              .sy(11)
-                                              .clamp(9.0, 11.0),
-                                          fontWeight: FontWeight.w400,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                  SizedBox(
-                                    height: data.sy(16).clamp(12.0, 20.0),
-                                  ),
-                                  _SignInInputField(
-                                    data: data,
-                                    label: 'Password',
-                                    hint: 'Password',
-                                    controller: _passwordController,
-                                    prefixIcon: null,
-                                    prefixSvg: _SignInInputField.passwordSvg,
-                                    obscureText: _obscurePassword,
-                                    isError: _passwordHasError ||
-                                        _signInAuthError != null,
-                                    obscuringCharacter: '*',
-                                    suffixIcon: _obscurePassword
-                                        ? Icons.visibility_outlined
-                                        : Icons.visibility_off_outlined,
-                                    onSuffixTap: () {
-                                      setState(() {
-                                        _obscurePassword = !_obscurePassword;
-                                      });
+                                    formatter: _phoneFormatter,
+                                    isError: _signInError.isNotEmpty,
+                                    onChanged: (_) {
+                                      if (_signInError.isNotEmpty) {
+                                        setState(() => _signInError = '');
+                                      } else {
+                                        setState(() {});
+                                      }
                                     },
-                                    onChanged: (_) => setState(() {
-                                      _signInAuthError = null;
-                                    }),
                                   ),
-                                  if (_passwordHasError) ...[
+                                  SizedBox(
+                                    height: data.sy(14).clamp(10.0, 16.0),
+                                  ),
+                                  Container(
+                                    width: double.infinity,
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: data.sx(12),
+                                      vertical: data.sy(10),
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: isDark
+                                          ? Colors.white.withValues(alpha: 0.06)
+                                          : const Color(0xFFF7FAF8),
+                                      borderRadius: BorderRadius.circular(
+                                        data.sy(12),
+                                      ),
+                                      border: Border.all(
+                                        color: isDark
+                                            ? Colors.white.withValues(
+                                                alpha: 0.08,
+                                              )
+                                            : const Color(0xFFE2E8E4),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      _restoredPendingPhoneAuth
+                                          ? 'Continue your sign-in from where you left off. If a secure Google window opens, come back here when it finishes.'
+                                          : 'We only use OTP-based sign-in now. If this phone number does not have an account yet, we will guide you to sign up after verification.',
+                                      style: TextStyle(
+                                        color: isDark
+                                            ? AppColors.darkMutedText
+                                            : const Color(0xFF66707A),
+                                        fontWeight: FontWeight.w500,
+                                        fontSize: data
+                                            .sy(11.5)
+                                            .clamp(10.0, 11.5),
+                                        height: 1.35,
+                                      ),
+                                    ),
+                                  ),
+                                  if (_signInError.isNotEmpty) ...[
                                     SizedBox(
-                                      height: data.sy(4).clamp(3.0, 5.0),
+                                      height: data.sy(10).clamp(8.0, 12.0),
                                     ),
-                                    Padding(
-                                      padding: EdgeInsets.only(
-                                        left: data.sx(2),
-                                      ),
-                                      child: Text(
-                                        'Password is required.',
-                                        style: TextStyle(
-                                          color: const Color(0xFFD13E3E),
-                                          fontSize: data
-                                              .sy(11)
-                                              .clamp(9.0, 11.0),
-                                          fontWeight: FontWeight.w400,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                  if (_signInAuthError != null) ...[
-                                    SizedBox(
-                                      height: data.sy(6).clamp(4.0, 8.0),
-                                    ),
-                                    Padding(
-                                      padding: EdgeInsets.only(
-                                        left: data.sx(2),
-                                      ),
-                                      child: Text(
-                                        _signInAuthError!,
-                                        style: TextStyle(
-                                          color: const Color(0xFFD13E3E),
-                                          fontSize: data
-                                              .sy(11)
-                                              .clamp(9.0, 11.0),
-                                          fontWeight: FontWeight.w400,
-                                        ),
+                                    Text(
+                                      _signInError,
+                                      style: TextStyle(
+                                        color: const Color(0xFFD13E3E),
+                                        fontWeight: FontWeight.w500,
+                                        fontSize: data.sy(11).clamp(9.0, 11.0),
                                       ),
                                     ),
                                   ],
@@ -519,7 +836,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                                             children: [
                                               const TextSpan(
                                                 text:
-                                                    'By continuing, you agree to our ',
+                                                    'By continuing with phone OTP, you agree to our ',
                                               ),
                                               TextSpan(
                                                 text: 'Terms Conditions',
@@ -565,7 +882,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                                 gradient: LinearGradient(
                                   begin: Alignment.centerLeft,
                                   end: Alignment.centerRight,
-                                  colors: canLogin
+                                  colors: canSubmit
                                       ? const [
                                           Color(0xFF4C8F70),
                                           Color(0xFF3A7057),
@@ -585,7 +902,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                                   borderRadius: BorderRadius.circular(
                                     data.sy(14),
                                   ),
-                                  onTap: canLogin ? _doSignIn : null,
+                                  onTap: canSubmit ? _sendOtp : null,
                                   child: Center(
                                     child: _isLoading
                                         ? const SizedBox(
@@ -597,9 +914,9 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                                             ),
                                           )
                                         : Text(
-                                            'Log in',
+                                            'Continue with OTP',
                                             style: TextStyle(
-                                              color: canLogin
+                                              color: canSubmit
                                                   ? const Color(0xFFF0F5F3)
                                                   : const Color(0xFFDCE5E1),
                                               fontWeight: FontWeight.w600,
@@ -613,25 +930,6 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                               ),
                             ),
                           ),
-                          SizedBox(height: data.sy(16).clamp(10.0, 16.0)),
-                          GestureDetector(
-                            onTap: () {
-                              Navigator.of(
-                                context,
-                              ).pushNamed(AppRouter.resetPassword);
-                            },
-                            child: Text(
-                              'Forgot password?',
-                              style: TextStyle(
-                                color: const Color(0xFF2F7C5C),
-                                fontWeight: FontWeight.w600,
-                                fontSize: data.sy(12).clamp(10.0, 12.0),
-                                height: 16 / 12,
-                                decoration: TextDecoration.underline,
-                                decorationColor: const Color(0xFF2F7C5C),
-                              ),
-                            ),
-                          ),
                         ],
                       );
                     },
@@ -639,8 +937,8 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                 ),
               ),
             ],
-          ), // Stack
-        ); // PopScope
+          ),
+        );
       },
     );
   }
@@ -692,143 +990,107 @@ class _MiniToggle extends StatelessWidget {
   }
 }
 
-class _SignInInputField extends StatelessWidget {
-  const _SignInInputField({
+class _SignInPhoneField extends StatelessWidget {
+  const _SignInPhoneField({
     required this.data,
-    required this.label,
-    required this.hint,
     required this.controller,
-    this.prefixText,
-    this.prefixSvg,
-    this.prefixIcon,
-    this.suffixIcon,
-    this.onSuffixTap,
-    this.keyboardType,
-    this.inputFormatters,
-    this.obscureText = false,
-    this.obscuringCharacter = '•',
-    this.isError = false,
+    required this.formatter,
+    required this.isError,
     this.onChanged,
   });
 
   final ResponsivePageData data;
-  final String label;
-  final String hint;
   final TextEditingController controller;
-  final IconData? prefixIcon;
-  final String? prefixText;
-  final String? prefixSvg;
-  final IconData? suffixIcon;
-  final VoidCallback? onSuffixTap;
-  final TextInputType? keyboardType;
-  final List<TextInputFormatter>? inputFormatters;
-  final bool obscureText;
-  final String obscuringCharacter;
+  final TextInputFormatter formatter;
   final bool isError;
   final ValueChanged<String>? onChanged;
-
-  static const passwordSvg =
-      '''<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 24 24"><path fill="#979797" d="m10.758 11.828l7.849-7.849l1.414 1.414l-1.414 1.414l2.474 2.475l-1.414 1.415l-2.475-2.475l-1.414 1.414l2.121 2.121l-1.414 1.414l-2.121-2.12l-2.192 2.191a5.002 5.002 0 0 1-7.708 6.293a5 5 0 0 1 6.294-7.707Zm-.637 6.293A3 3 0 1 0 5.88 13.88a3 3 0 0 0 4.242 4.242Z"/></svg>''';
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final borderColor = isError
-        ? const Color(0xFFD13E3E)
-        : isDark
-        ? AppColors.darkBorder
-        : const Color(0xFFD7D7D7);
-    return SizedBox(
-      width: double.infinity,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              color: isError
-                  ? const Color(0xFFD13E3E)
-                  : isDark
-                  ? AppColors.darkText
-                  : const Color(0xFF1F1F39),
-              fontWeight: FontWeight.w600,
-              fontSize: data.sy(12).clamp(10.0, 12.0),
-              height: 16 / 12,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Phone Number',
+          style: TextStyle(
+            color: isDark ? AppColors.darkText : const Color(0xFF252233),
+            fontWeight: FontWeight.w600,
+            fontSize: data.sy(12).clamp(10.0, 12.0),
+          ),
+        ),
+        SizedBox(height: data.sy(8)),
+        Container(
+          padding: EdgeInsets.only(bottom: data.sy(5)),
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(
+                color: isError
+                    ? const Color(0xFFD13E3E)
+                    : isDark
+                    ? AppColors.darkBorder
+                    : const Color(0xFFD7D7D7),
+              ),
             ),
           ),
-          SizedBox(height: data.sy(8)),
-          Row(
+          child: Row(
             children: [
-              if (prefixText != null) ...[
-                Text(
-                  prefixText!,
-                  style: TextStyle(
-                    color: isDark
-                        ? AppColors.darkText
-                        : const Color(0xFF646464),
-                    fontWeight: FontWeight.w500,
-                    fontSize: data.sy(14).clamp(12.0, 14.0),
-                    height: 24 / 14,
-                  ),
-                ),
-                SizedBox(width: data.sx(8)),
-                Icon(
-                  Icons.keyboard_arrow_down,
-                    color: isDark
-                        ? AppColors.darkMutedText
-                        : const Color(0xFF8C93A1),
-                  size: data.sy(16).clamp(12.0, 16.0),
-                ),
-                SizedBox(width: data.sx(8)),
-                Container(
-                  width: 1,
-                  height: data.sy(18),
-                  color: const Color(0xFFD7D7D7),
-                ),
-              ] else if (prefixSvg != null)
-                SizedBox(
-                  width: data.sy(16).clamp(12.0, 16.0),
-                  height: data.sy(16).clamp(12.0, 16.0),
-                  child: SvgPicture.string(prefixSvg!, fit: BoxFit.contain),
-                )
-              else if (prefixIcon != null)
-                Icon(
-                  prefixIcon,
-                  size: data.sy(16).clamp(12.0, 16.0),
-                  color: isDark
-                      ? AppColors.darkMutedText
-                      : const Color(0xFFA2A8B7),
-                ),
+              Icon(
+                Icons.phone_iphone_outlined,
+                color: isDark
+                    ? AppColors.darkMutedText
+                    : const Color(0xFFA2A8B7),
+                size: data.sy(16).clamp(12.0, 16.0),
+              ),
               SizedBox(width: data.sx(10)),
+              Text(
+                '+92',
+                style: TextStyle(
+                  color: isDark ? AppColors.darkText : const Color(0xFF646464),
+                  fontWeight: FontWeight.w500,
+                  fontSize: data.sy(14).clamp(12.0, 14.0),
+                ),
+              ),
+              SizedBox(width: data.sx(8)),
+              Icon(
+                Icons.keyboard_arrow_down,
+                color: isDark
+                    ? AppColors.darkMutedText
+                    : const Color(0xFF8C93A1),
+                size: data.sy(16).clamp(12.0, 16.0),
+              ),
+              SizedBox(width: data.sx(8)),
+              Container(
+                width: 1,
+                height: data.sy(18),
+                color: isDark ? AppColors.darkBorder : const Color(0xFFE4E7EC),
+              ),
+              SizedBox(width: data.sx(8)),
               Expanded(
                 child: TextField(
                   controller: controller,
-                  keyboardType: keyboardType,
-                  inputFormatters: inputFormatters,
-                  obscureText: obscureText,
-                  obscuringCharacter: obscuringCharacter,
+                  keyboardType: TextInputType.phone,
                   onChanged: onChanged,
+                  inputFormatters: <TextInputFormatter>[
+                    FilteringTextInputFormatter.digitsOnly,
+                    formatter,
+                  ],
                   style: TextStyle(
                     color: isDark
                         ? AppColors.darkText
-                        : const Color(0xFF646464),
+                        : const Color(0xFF6B6B6B),
                     fontWeight: FontWeight.w400,
                     fontSize: data.sy(14).clamp(12.0, 14.0),
-                    height: 24 / 14,
                   ),
                   decoration: InputDecoration(
                     isDense: true,
-                    hintText: hint.isEmpty ? null : hint,
+                    hintText: '300-0000-000',
                     hintStyle: TextStyle(
-                      color: isError
-                          ? const Color(0xFFD13E3E).withValues(alpha: 0.85)
-                          : isDark
+                      color: isDark
                           ? AppColors.darkMutedText
-                          : const Color(0xFF646464),
+                          : const Color(0xFF6B6B6B),
                       fontWeight: FontWeight.w400,
                       fontSize: data.sy(14).clamp(12.0, 14.0),
-                      height: 24 / 14,
                     ),
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
@@ -837,55 +1099,10 @@ class _SignInInputField extends StatelessWidget {
                   ),
                 ),
               ),
-              if (suffixIcon != null && onSuffixTap != null)
-                IconButton(
-                  onPressed: onSuffixTap,
-                  style: IconButton.styleFrom(
-                    padding: EdgeInsets.all(data.sx(8)),
-                    minimumSize: const Size(44, 44),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  icon: Icon(
-                    suffixIcon,
-                    color: isDark
-                        ? AppColors.darkMutedText
-                        : const Color(0xFFA2A8B7),
-                    size: data.sy(22).clamp(18.0, 22.0),
-                  ),
-                ),
             ],
           ),
-          SizedBox(height: data.sy(6)),
-          Divider(height: 1, thickness: 1, color: borderColor),
-        ],
-      ),
+        ),
+      ],
     );
-  }
-}
-
-class _PakistanPhoneFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    final digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
-    final limited = digits.length > 10 ? digits.substring(0, 10) : digits;
-    final formatted = _format(limited);
-
-    return TextEditingValue(
-      text: formatted,
-      selection: TextSelection.collapsed(offset: formatted.length),
-      composing: TextRange.empty,
-    );
-  }
-
-  String _format(String digits) {
-    if (digits.isEmpty) return '';
-    if (digits.length <= 3) return digits;
-    if (digits.length <= 7) {
-      return '${digits.substring(0, 3)}-${digits.substring(3)}';
-    }
-    return '${digits.substring(0, 3)}-${digits.substring(3, 7)}-${digits.substring(7)}';
   }
 }

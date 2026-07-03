@@ -9,6 +9,7 @@ All Flutter work in GetEstimates should move toward:
 - Explicit use cases
 - Repository contracts plus repository implementations
 - Offline-first repositories and data sources
+- Exact shared/core split where `core/` is technical infrastructure only and top-level `shared/` owns reusable UI, value objects, validators, enums, and app-level presentation helpers
 
 Use these rules for every app under `apps/`, including homeowner, fabricator, admin-panel, and future shared Flutter surfaces.
 
@@ -16,14 +17,37 @@ Use these rules for every app under `apps/`, including homeowner, fabricator, ad
 
 ```text
 lib/
+├── main.dart
+├── app.dart
+├── bootstrap.dart
 ├── core/
+│   ├── config/
+│   ├── constants/
 │   ├── network/
-│   └── error/
+│   ├── database/
+│   ├── storage/
+│   ├── services/
+│   ├── sync/
+│   ├── errors/
+│   ├── result/
+│   ├── di/
+│   ├── router/
+│   ├── theme/
+│   ├── localization/
+│   └── utils/
+├── shared/
+│   ├── widgets/
+│   ├── validators/
+│   ├── value_objects/
+│   ├── enums/
+│   ├── models/
+│   └── presentation/
 ├── features/
 │   └── auth/
 │       ├── data/
 │       │   ├── datasources/
 │       │   ├── models/
+│       │   ├── mappers/
 │       │   └── repositories/
 │       ├── domain/
 │       │   ├── entities/
@@ -31,11 +55,11 @@ lib/
 │       │   └── usecases/
 │       └── presentation/
 │           ├── bloc/
-│           └── pages/
-└── main.dart
+│           ├── pages/
+│           └── widgets/
 ```
 
-Use this as the default target for new features and for touched legacy areas when migration is practical.
+Use this as the authoritative target for new Flutter work and for touched legacy areas when migration is practical.
 
 ## Layer Rules
 
@@ -46,6 +70,7 @@ Use this as the default target for new features and for touched legacy areas whe
 - Do not call Firebase, Firestore, Storage, REST clients, or shared preferences directly from widgets.
 - Do not place business rules inside button handlers beyond simple input collection and dispatch.
 - Keep presentation code inside `features/<feature>/presentation/`.
+- Pages may provide blocs/cubits and react to state changes, but they must not own repository access or persistence orchestration.
 
 ### BLoC As MVVM
 
@@ -61,6 +86,7 @@ Use this as the default target for new features and for touched legacy areas whe
 - Put business behavior in use cases with verb-based names such as `SubmitFabricatorVerificationUseCase`.
 - Define repository contracts in the domain layer.
 - Keep domain models framework-agnostic when possible.
+- Keep domain code pure Dart: no Flutter, Firebase, Firestore, Dio, database, or BLoC imports.
 - Do not import Firebase or UI packages into use cases.
 - Keep domain code inside `features/<feature>/domain/`.
 
@@ -72,6 +98,19 @@ Use this as the default target for new features and for touched legacy areas whe
 - Convert raw Firestore and API payloads into typed models before they reach view models.
 - Keep repository implementations under `features/<feature>/data/repositories/`.
 - Keep remote and local access in `features/<feature>/data/datasources/`.
+- Default repository strategy is offline-first where feasible: read local first, refresh remote into local, and expose domain entities upward.
+
+### Core
+
+- `core/` is for technical foundation only: config, router, DI, storage, services, sync, errors, network, theme, localization, and utilities.
+- `core/` must not contain feature business logic such as auth orchestration, bid flow rules, gallery queries, estimate state, or feature repositories.
+- If code names a business area such as auth, profile, bids, estimates, messaging, or notifications, it should live under `features/`, not `core/`.
+
+### Shared
+
+- `shared/` is for reusable app-level UI, validators, enums, value objects, pagination models, and app-level presentation helpers.
+- `shared/` may be used by multiple features but must not depend on any feature package.
+- Keep feature-specific widgets out of `shared/`; they belong in `features/<feature>/presentation/widgets/`.
 
 ## BLoC And MVVM Rules
 
@@ -104,9 +143,11 @@ Use this as the default target for new features and for touched legacy areas whe
   `lib/features/<feature>/presentation`
   `lib/features/<feature>/domain`
   `lib/features/<feature>/data`
-- Reserve `lib/core/` for cross-feature concerns only.
-- Keep `lib/app/` for bootstrap, routing, and composition-root concerns.
-- Existing legacy folders such as top-level `presentation/`, `data/`, and `core/` may remain temporarily, but touched code should move toward the target structure.
+- Reserve `lib/core/` for cross-feature technical concerns only.
+- Use top-level `lib/shared/` for reusable app-level widgets, value objects, and validators.
+- Keep `lib/app.dart`, `lib/main.dart`, and `lib/bootstrap.dart` as the app entry surface.
+- Top-level `lib/data/` and monolithic `lib/presentation/` are legacy and should be removed as touched code is migrated.
+- Existing legacy folders may remain temporarily, but touched code should move toward the target structure and not grow the legacy areas.
 
 ## Migration Rules
 
@@ -117,6 +158,8 @@ Use this as the default target for new features and for touched legacy areas whe
 - If practical, move the touched area under `lib/features/<feature>/...` instead of leaving new logic in legacy top-level folders.
 - Prefer BLoC migration for touched flows when the change is already substantial enough to justify it.
 - Add mappers and local persistence only as the feature path needs them; do not rewrite unrelated code.
+- For offline-first flows, prefer: local read -> UI render -> remote refresh -> local update -> UI refresh.
+- Temporary compatibility adapters are allowed only to keep the app runnable during migration and should be removed once the feature cutover completes.
 
 ## Definition Of Done For New Flutter Work
 
@@ -125,5 +168,6 @@ Use this as the default target for new features and for touched legacy areas whe
 3. Repository contract exists for non-trivial business data access.
 4. Repository implementation owns remote and local coordination.
 5. Offline, recovery, and pending-sync states are considered explicitly.
-6. The touched area moves toward `lib/features/<feature>/...` when practical.
-7. The daily changelog explains the end-user impact.
+6. Typed DTOs/models and mappers isolate raw remote/local payloads from presentation state.
+7. The touched area moves toward the exact `core/` + `shared/` + `features/` pattern when practical.
+8. The daily changelog explains the end-user impact.

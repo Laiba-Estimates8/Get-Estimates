@@ -1,15 +1,14 @@
 import 'dart:math';
 
+import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 class MarketplaceBidService {
   MarketplaceBidService({FirebaseFirestore? firestore, FirebaseAuth? auth})
-    : _db = firestore ?? FirebaseFirestore.instance,
-      _auth = auth ?? FirebaseAuth.instance;
+    : _db = firestore ?? FirebaseFirestore.instance;
 
   final FirebaseFirestore _db;
-  final FirebaseAuth _auth;
 
   Future<String> postBidProject({
     required String scope,
@@ -18,8 +17,15 @@ class MarketplaceBidService {
     required int estimatedAmountByApp,
     required Map<String, dynamic> estimatePayload,
   }) async {
-    final user = _auth.currentUser;
+    final user = HomeownerAuthSessionUseCase.instance.authenticatedUser;
     final uid = user?.uid ?? '';
+    if (uid.isEmpty) {
+      throw FirebaseAuthException(
+        code: 'login-required',
+        message:
+            'A verified homeowner account is required before posting a project.',
+      );
+    }
 
     String homeownerName = '';
     String homeownerPhone = '';
@@ -62,7 +68,9 @@ class MarketplaceBidService {
       'status': 'Live',
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
-      'expiresAt': Timestamp.fromDate(DateTime.now().add(const Duration(days: 7))),
+      'expiresAt': Timestamp.fromDate(
+        DateTime.now().add(const Duration(days: 7)),
+      ),
       'source': 'homeowner_app',
       'syntheticViewCap': syntheticViewCap,
     });
@@ -72,7 +80,7 @@ class MarketplaceBidService {
   /// True when this design already has a marketplace listing that is still open
   /// (before [expiresAt] and not manually closed).
   Future<bool> hasActiveListingForDesign(String designId) async {
-    final uid = _auth.currentUser?.uid;
+    final uid = HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid;
     if (uid == null || uid.isEmpty || designId.isEmpty) return false;
     try {
       final snap = await _db

@@ -5,6 +5,7 @@ class SignUpFlow {
 
   UserRole? selectedRole;
   String? fullName;
+  String? city;
   String? phone;
 
   void setRole(UserRole role) {
@@ -15,6 +16,10 @@ class SignUpFlow {
     fullName = name.trim();
   }
 
+  void setCity(String cityName) {
+    city = cityName.trim();
+  }
+
   void setPhone(String phoneNumber) {
     phone = phoneNumber.trim();
   }
@@ -22,6 +27,7 @@ class SignUpFlow {
   void clear() {
     selectedRole = null;
     fullName = null;
+    city = null;
     phone = null;
   }
 }

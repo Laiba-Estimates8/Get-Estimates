@@ -7,7 +7,6 @@ import 'package:app/presentation/widgets/legal_dialog.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 class LoginSignupPageThreeSignUpForm extends StatefulWidget {
   const LoginSignupPageThreeSignUpForm({super.key});
@@ -23,11 +22,6 @@ class _LoginSignupPageThreeSignUpFormState
   bool _attemptedSubmit = false;
   String? _selectedCity;
   final TextEditingController _fullNameController = TextEditingController();
-  final TextEditingController _passwordController = TextEditingController();
-  final TextEditingController _confirmPasswordController =
-      TextEditingController();
-  bool _obscurePassword = true;
-  bool _obscureConfirmPassword = true;
 
   static const List<String> _pakistanCities = [
     'Lahore',
@@ -37,9 +31,6 @@ class _LoginSignupPageThreeSignUpFormState
 
   static const _designWidth = 375.0;
   static const _designHeight = 962.0;
-
-  bool get _passwordsMatch =>
-      _passwordController.text == _confirmPasswordController.text;
 
   String? get _nameError {
     if (!_attemptedSubmit) return null;
@@ -58,25 +49,6 @@ class _LoginSignupPageThreeSignUpFormState
     return null;
   }
 
-  String? get _passwordError {
-    if (!_attemptedSubmit) return null;
-    if (_passwordController.text.isEmpty) {
-      return 'Please enter a password.';
-    }
-    return null;
-  }
-
-  String? get _confirmPasswordError {
-    if (!_attemptedSubmit) return null;
-    if (_confirmPasswordController.text.isEmpty) {
-      return 'Please confirm your password.';
-    }
-    if (!_passwordsMatch) {
-      return 'Passwords do not match.';
-    }
-    return null;
-  }
-
   void _onSignInTap() {
     Navigator.of(context).pushReplacementNamed(AppRouter.loginSignupSixSignIn);
   }
@@ -86,8 +58,6 @@ class _LoginSignupPageThreeSignUpFormState
   @override
   void dispose() {
     _fullNameController.dispose();
-    _passwordController.dispose();
-    _confirmPasswordController.dispose();
     super.dispose();
   }
 
@@ -199,7 +169,8 @@ class _LoginSignupPageThreeSignUpFormState
                 ),
               // Back button — top left (icon only, no border / background)
               Positioned(
-                top: MediaQuery.viewPaddingOf(context).top +
+                top:
+                    MediaQuery.viewPaddingOf(context).top +
                     data.sy(54).clamp(44.0, 60.0),
                 left: data.sx(20),
                 child: IconButton(
@@ -298,10 +269,10 @@ class _LoginSignupPageThreeSignUpFormState
                                         Text(
                                           'Already have an account? ',
                                           style: TextStyle(
-                                              color: isDark
-                                                  ? AppColors.darkMutedText
-                                                  : const Color(0xFF9C9C9C),
-                                              fontWeight: FontWeight.w400,
+                                            color: isDark
+                                                ? AppColors.darkMutedText
+                                                : const Color(0xFF9C9C9C),
+                                            fontWeight: FontWeight.w400,
                                             fontSize: data
                                                 .sy(11)
                                                 .clamp(10.0, 11.5),
@@ -344,45 +315,6 @@ class _LoginSignupPageThreeSignUpFormState
                                       setState(() {
                                         _selectedCity = value;
                                       });
-                                    },
-                                  ),
-                                  SizedBox(
-                                    height: data.sy(25).clamp(20.0, 28.0),
-                                  ),
-                                  _PasswordInputField(
-                                    data: data,
-                                    label: 'Password',
-                                    hintText: '***********',
-                                    controller: _passwordController,
-                                    obscureText: _obscurePassword,
-                                    errorText: _passwordError,
-                                    onToggleVisibility: () {
-                                      setState(() {
-                                        _obscurePassword = !_obscurePassword;
-                                      });
-                                    },
-                                    onChanged: (_) {
-                                      setState(() {});
-                                    },
-                                  ),
-                                  SizedBox(
-                                    height: data.sy(25).clamp(20.0, 28.0),
-                                  ),
-                                  _PasswordInputField(
-                                    data: data,
-                                    label: 'Confirm Password',
-                                    hintText: '***********',
-                                    controller: _confirmPasswordController,
-                                    obscureText: _obscureConfirmPassword,
-                                    errorText: _confirmPasswordError,
-                                    onToggleVisibility: () {
-                                      setState(() {
-                                        _obscureConfirmPassword =
-                                            !_obscureConfirmPassword;
-                                      });
-                                    },
-                                    onChanged: (_) {
-                                      setState(() {});
                                     },
                                   ),
                                   SizedBox(
@@ -487,20 +419,12 @@ class _LoginSignupPageThreeSignUpFormState
                                       ? () {
                                           final trimmedName =
                                               _fullNameController.text.trim();
-                                          final pass =
-                                              _passwordController.text;
-                                          final confirm =
-                                              _confirmPasswordController.text;
-                                          final city =
-                                              _selectedCity?.trim();
+                                          final city = _selectedCity?.trim();
 
                                           final fieldsOk =
                                               trimmedName.isNotEmpty &&
                                               city != null &&
-                                              city.isNotEmpty &&
-                                              pass.isNotEmpty &&
-                                              confirm.isNotEmpty &&
-                                              pass == confirm;
+                                              city.isNotEmpty;
 
                                           setState(() {
                                             _attemptedSubmit = true;
@@ -511,11 +435,13 @@ class _LoginSignupPageThreeSignUpFormState
                                           SignUpFlow.instance.setFullName(
                                             trimmedName,
                                           );
+                                          SignUpFlow.instance.setCity(city);
                                           Navigator.of(
                                             context,
                                           ).pushReplacementNamed(
                                             AppRouter
                                                 .loginSignupFourPhoneNumber,
+                                            arguments: const {'flow': 'signup'},
                                           );
                                         }
                                       : null,
@@ -545,124 +471,6 @@ class _LoginSignupPageThreeSignUpFormState
           ), // Stack
         ); // PopScope
       },
-    );
-  }
-}
-
-class _PasswordInputField extends StatelessWidget {
-  const _PasswordInputField({
-    required this.data,
-    required this.label,
-    required this.hintText,
-    required this.controller,
-    required this.obscureText,
-    required this.onToggleVisibility,
-    required this.onChanged,
-    this.errorText,
-  });
-
-  final ResponsivePageData data;
-  final String label;
-  final String hintText;
-  final TextEditingController controller;
-  final bool obscureText;
-  final VoidCallback onToggleVisibility;
-  final ValueChanged<String> onChanged;
-  final String? errorText;
-  static const String _passwordSvg =
-      '''<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 24 24"><path fill="#979797" d="m10.758 11.828l7.849-7.849l1.414 1.414l-1.414 1.414l2.474 2.475l-1.414 1.415l-2.475-2.475l-1.414 1.414l2.121 2.121l-1.414 1.414l-2.121-2.12l-2.192 2.191a5.002 5.002 0 0 1-7.708 6.293a5 5 0 0 1 6.294-7.707Zm-.637 6.293A3 3 0 1 0 5.88 13.88a3 3 0 0 0 4.242 4.242Z"/></svg>''';
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            color: isDark ? AppColors.darkText : const Color(0xFF252233),
-            fontWeight: FontWeight.w600,
-            fontSize: data.sy(11).clamp(10.0, 11.5),
-          ),
-        ),
-        SizedBox(height: data.sy(4)),
-        Container(
-          padding: EdgeInsets.only(bottom: data.sy(5)),
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(
-                color: isDark
-                    ? AppColors.darkBorder
-                    : const Color(0xFFD7D7D7),
-              ),
-            ),
-          ),
-          child: Row(
-            children: [
-              SizedBox(
-                width: data.sy(16).clamp(12.0, 16.0),
-                height: data.sy(16).clamp(12.0, 16.0),
-                child: SvgPicture.string(_passwordSvg, fit: BoxFit.contain),
-              ),
-              SizedBox(width: data.sx(10)),
-              Expanded(
-                child: TextField(
-                  controller: controller,
-                  obscureText: obscureText,
-                  obscuringCharacter: '*',
-                  onChanged: onChanged,
-                  style: TextStyle(
-                    color: isDark
-                        ? AppColors.darkText
-                        : const Color(0xFF6B6B6B),
-                    fontWeight: FontWeight.w400,
-                    fontSize: data.sy(12).clamp(11.0, 12.5),
-                  ),
-                  decoration: InputDecoration(
-                    isDense: true,
-                    hintText: hintText,
-                    hintStyle: TextStyle(
-                      color: isDark
-                          ? AppColors.darkMutedText
-                          : const Color(0xFF6B6B6B),
-                      fontWeight: FontWeight.w400,
-                      fontSize: data.sy(12).clamp(11.0, 12.5),
-                    ),
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    contentPadding: EdgeInsets.zero,
-                  ),
-                ),
-              ),
-              GestureDetector(
-                onTap: onToggleVisibility,
-                child: Icon(
-                  obscureText
-                      ? Icons.remove_red_eye_outlined
-                      : Icons.visibility_off_outlined,
-                  color: isDark
-                      ? AppColors.darkMutedText
-                      : const Color(0xFFA2A8B7),
-                  size: data.sy(16).clamp(12.0, 16.0),
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (errorText != null) ...[
-          SizedBox(height: data.sy(6).clamp(4.0, 7.0)),
-          Text(
-            errorText!,
-            style: TextStyle(
-              color: const Color(0xFFD13E3E),
-              fontWeight: FontWeight.w500,
-              fontSize: data.sy(11).clamp(9.0, 11.0),
-            ),
-          ),
-        ],
-      ],
     );
   }
 }
@@ -700,9 +508,7 @@ class _NameInputField extends StatelessWidget {
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(
-                color: isDark
-                    ? AppColors.darkBorder
-                    : const Color(0xFFD7D7D7),
+                color: isDark ? AppColors.darkBorder : const Color(0xFFD7D7D7),
               ),
             ),
           ),
@@ -862,9 +668,7 @@ class _CityDropdownField extends StatelessWidget {
           hint: Text(
             'Enter your city',
             style: TextStyle(
-              color: isDark
-                  ? AppColors.darkMutedText
-                  : const Color(0xFF9CA3AF),
+              color: isDark ? AppColors.darkMutedText : const Color(0xFF9CA3AF),
               fontWeight: FontWeight.w400,
               fontSize: data.sy(12).clamp(11.0, 12.5),
             ),
@@ -882,30 +686,22 @@ class _CityDropdownField extends StatelessWidget {
             ),
             prefixIcon: Icon(
               Icons.location_city_outlined,
-              color: isDark
-                  ? AppColors.darkMutedText
-                  : const Color(0xFFA2A8B7),
+              color: isDark ? AppColors.darkMutedText : const Color(0xFFA2A8B7),
               size: data.sy(16).clamp(12.0, 16.0),
             ),
             border: UnderlineInputBorder(
               borderSide: BorderSide(
-                color: isDark
-                    ? AppColors.darkBorder
-                    : const Color(0xFFD7D7D7),
+                color: isDark ? AppColors.darkBorder : const Color(0xFFD7D7D7),
               ),
             ),
             enabledBorder: UnderlineInputBorder(
               borderSide: BorderSide(
-                color: isDark
-                    ? AppColors.darkBorder
-                    : const Color(0xFFD7D7D7),
+                color: isDark ? AppColors.darkBorder : const Color(0xFFD7D7D7),
               ),
             ),
             focusedBorder: UnderlineInputBorder(
               borderSide: BorderSide(
-                color: isDark
-                    ? AppColors.darkBorder
-                    : const Color(0xFFD7D7D7),
+                color: isDark ? AppColors.darkBorder : const Color(0xFFD7D7D7),
               ),
             ),
           ),
@@ -913,15 +709,15 @@ class _CityDropdownField extends StatelessWidget {
               .map(
                 (city) => DropdownMenuItem<String>(
                   value: city,
-                    child: Text(
-                      city,
-                      style: TextStyle(
-                        color: isDark
-                            ? AppColors.darkText
-                            : const Color(0xFF6B6B6B),
-                        fontWeight: FontWeight.w400,
-                        fontSize: data.sy(12).clamp(11.0, 12.5),
-                      ),
+                  child: Text(
+                    city,
+                    style: TextStyle(
+                      color: isDark
+                          ? AppColors.darkText
+                          : const Color(0xFF6B6B6B),
+                      fontWeight: FontWeight.w400,
+                      fontSize: data.sy(12).clamp(11.0, 12.5),
+                    ),
                   ),
                 ),
               )
