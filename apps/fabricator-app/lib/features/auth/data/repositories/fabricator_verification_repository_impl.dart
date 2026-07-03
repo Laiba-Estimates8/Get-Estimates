@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:app/features/auth/domain/entities/fabricator_verification_submission.dart';
 import 'package:app/features/auth/domain/repositories/fabricator_verification_repository.dart';
+import 'package:app/shared/config/fabricator_category_map.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
@@ -19,19 +20,6 @@ class FabricatorVerificationRepositoryImpl
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
   final FirebaseStorage _storage;
-
-  String _fabricatorTypeFromFabricatedWorkCategory(String code) {
-    switch (code.trim()) {
-      case 'FWC-1':
-        return 'iron_steel';
-      case 'FWC-2':
-        return 'aluminum_upvc';
-      case 'FWC-3':
-        return 'ceilings';
-      default:
-        return '';
-    }
-  }
 
   Future<Map<String, String>> _uploadLicense({
     required String uid,
@@ -73,9 +61,14 @@ class FabricatorVerificationRepositoryImpl
     final normalizedPhone = submission.contactPersonMobileNumber.trim();
     final fabricatedWorkCategoryCode = submission.fabricatedWorkCategoryCode
         .trim();
-    final mappedFabricatorType = _fabricatorTypeFromFabricatedWorkCategory(
-      fabricatedWorkCategoryCode,
-    );
+    final fabricatedWorkCategoryLabel =
+        FabricatorCategoryMap.labelForWorkCategoryCode(
+          fabricatedWorkCategoryCode,
+        );
+    final mappedFabricatorType =
+        FabricatorCategoryMap.tradeTypeForWorkCategoryCode(
+          fabricatedWorkCategoryCode,
+        );
 
     final fabricatorPayload = <String, dynamic>{
       'uid': uid,
@@ -85,9 +78,9 @@ class FabricatorVerificationRepositoryImpl
       'companyPersonName': submission.companyPersonName.trim(),
       'ntnNumber': submission.ntnNumber.trim(),
       'fabricatedWorkCategoryCode': fabricatedWorkCategoryCode,
-      'fabricatedWorkCategoryLabel': fabricatedWorkCategoryCode,
+      'fabricatedWorkCategoryLabel': fabricatedWorkCategoryLabel,
       'workCategoryCode': fabricatedWorkCategoryCode,
-      'workCategoryLabel': fabricatedWorkCategoryCode,
+      'workCategoryLabel': fabricatedWorkCategoryLabel,
       if (mappedFabricatorType.isNotEmpty)
         'fabricatorType': mappedFabricatorType,
       'contactPersonName': submission.contactPersonName.trim(),
@@ -115,9 +108,9 @@ class FabricatorVerificationRepositoryImpl
       'companyPersonName': submission.companyPersonName.trim(),
       'ntnNumber': submission.ntnNumber.trim(),
       'fabricatedWorkCategoryCode': fabricatedWorkCategoryCode,
-      'fabricatedWorkCategoryLabel': fabricatedWorkCategoryCode,
+      'fabricatedWorkCategoryLabel': fabricatedWorkCategoryLabel,
       'workCategoryCode': fabricatedWorkCategoryCode,
-      'workCategoryLabel': fabricatedWorkCategoryCode,
+      'workCategoryLabel': fabricatedWorkCategoryLabel,
       if (mappedFabricatorType.isNotEmpty)
         'fabricatorType': mappedFabricatorType,
       'contactPersonName': submission.contactPersonName.trim(),
@@ -147,9 +140,9 @@ class FabricatorVerificationRepositoryImpl
       'accountStatus': 'verification_pending',
       'verificationStatus': 'pending',
       'fabricatedWorkCategoryCode': fabricatedWorkCategoryCode,
-      'fabricatedWorkCategoryLabel': fabricatedWorkCategoryCode,
+      'fabricatedWorkCategoryLabel': fabricatedWorkCategoryLabel,
       'workCategoryCode': fabricatedWorkCategoryCode,
-      'workCategoryLabel': fabricatedWorkCategoryCode,
+      'workCategoryLabel': fabricatedWorkCategoryLabel,
       if (mappedFabricatorType.isNotEmpty)
         'fabricatorType': mappedFabricatorType,
       'updatedAt': now,

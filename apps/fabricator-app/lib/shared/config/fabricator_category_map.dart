@@ -19,8 +19,68 @@ class FabricatorCategoryItem {
   final String? flowLabel;
 }
 
+class FabricatorWorkCategory {
+  const FabricatorWorkCategory({
+    required this.code,
+    required this.label,
+    required this.tradeType,
+    required this.supportedEstimateFamilies,
+  });
+
+  final String code;
+  final String label;
+  final String tradeType;
+  final List<String> supportedEstimateFamilies;
+}
+
 class FabricatorCategoryMap {
   const FabricatorCategoryMap._();
+
+  static const aluminumUpvcGlassWorkCategory = FabricatorWorkCategory(
+    code: 'FWC-1',
+    label: 'Aluminum, uPVC & Glass',
+    tradeType: 'aluminum_upvc',
+    supportedEstimateFamilies: <String>[
+      'windows',
+      'wardrobe_panels_aluminum',
+      'wardrobe_panels',
+      'aluminum_panel',
+    ],
+  );
+
+  static const steelAndIronWorkCategory = FabricatorWorkCategory(
+    code: 'FWC-2',
+    label: 'Steel & Iron',
+    tradeType: 'iron_steel',
+    supportedEstimateFamilies: <String>[
+      'railings_grills',
+      'safety_grills',
+      'railings',
+      'main_gate',
+      'doors_gate',
+    ],
+  );
+
+  static const woodWorkCategory = FabricatorWorkCategory(
+    code: 'FWC-3',
+    label: 'Wood',
+    tradeType: 'wood',
+    supportedEstimateFamilies: <String>['entrance_door', 'room_door'],
+  );
+
+  static const ceilingsWorkCategory = FabricatorWorkCategory(
+    code: 'FWC-4',
+    label: 'Ceilings',
+    tradeType: 'ceilings',
+    supportedEstimateFamilies: <String>['ceilings'],
+  );
+
+  static const workCategories = <FabricatorWorkCategory>[
+    aluminumUpvcGlassWorkCategory,
+    steelAndIronWorkCategory,
+    woodWorkCategory,
+    ceilingsWorkCategory,
+  ];
 
   static const doorsAndGateMain = FabricatorCategoryItem(
     id: 'doors_gate',
@@ -194,6 +254,106 @@ class FabricatorCategoryMap {
     FabricatorCategoryItem(id: 'space_designer', label: 'Space Designer'),
   ];
 
+  static FabricatorWorkCategory? workCategoryByCode(String? code) {
+    final normalized = code?.trim().toUpperCase() ?? '';
+    for (final category in workCategories) {
+      if (category.code == normalized) {
+        return category;
+      }
+    }
+    return null;
+  }
+
+  static String labelForWorkCategoryCode(String? code) =>
+      workCategoryByCode(code)?.label ?? (code?.trim() ?? '');
+
+  static String tradeTypeForWorkCategoryCode(String? code) =>
+      workCategoryByCode(code)?.tradeType ?? '';
+
+  static List<String> supportedEstimateFamiliesForWorkCategoryCode(
+    String? code,
+  ) {
+    final category = workCategoryByCode(code);
+    return category == null
+        ? const <String>[]
+        : List<String>.from(category.supportedEstimateFamilies);
+  }
+
+  static String? workCategoryCodeForEstimateContext({
+    String? scope,
+    String? flowLabel,
+    String? categoryId,
+  }) {
+    final normalizedScope = _normalizeCategoryToken(scope);
+    final normalizedCategoryId = _normalizeCategoryToken(categoryId);
+    final normalizedFlowLabel = _normalizeCategoryToken(flowLabel);
+
+    if (_matchesAny(
+      normalizedScope,
+      normalizedCategoryId,
+      values: aluminumUpvcGlassWorkCategory.supportedEstimateFamilies,
+    )) {
+      return aluminumUpvcGlassWorkCategory.code;
+    }
+    if (normalizedFlowLabel.contains('aluminum panel') ||
+        normalizedFlowLabel.contains('window')) {
+      return aluminumUpvcGlassWorkCategory.code;
+    }
+
+    if (_matchesAny(
+          normalizedScope,
+          normalizedCategoryId,
+          values: ceilingsWorkCategory.supportedEstimateFamilies,
+        ) ||
+        normalizedFlowLabel.contains('ceiling')) {
+      return ceilingsWorkCategory.code;
+    }
+
+    if (_matchesAny(
+          normalizedScope,
+          normalizedCategoryId,
+          values: woodWorkCategory.supportedEstimateFamilies,
+        ) ||
+        normalizedFlowLabel.contains('entrance door') ||
+        normalizedFlowLabel.contains('room door')) {
+      return woodWorkCategory.code;
+    }
+
+    if (_matchesAny(
+          normalizedScope,
+          normalizedCategoryId,
+          values: steelAndIronWorkCategory.supportedEstimateFamilies,
+        ) ||
+        normalizedFlowLabel.contains('main gate') ||
+        normalizedFlowLabel.contains('railing') ||
+        normalizedFlowLabel.contains('safety grill')) {
+      return steelAndIronWorkCategory.code;
+    }
+
+    return null;
+  }
+
+  static String _normalizeCategoryToken(String? value) {
+    return value
+            ?.trim()
+            .toLowerCase()
+            .replaceAll('&', 'and')
+            .replaceAll('_', ' ')
+            .replaceAll('-', ' ')
+            .replaceAll(RegExp(r'\s+'), ' ') ??
+        '';
+  }
+
+  static bool _matchesAny(
+    String first,
+    String second, {
+    required List<String> values,
+  }) {
+    final normalizedValues = values.map(_normalizeCategoryToken).toSet();
+    return normalizedValues.contains(first) ||
+        normalizedValues.contains(second);
+  }
+
   static Map<String, dynamic> toBackendDocument() {
     Map<String, dynamic> mapItem(FabricatorCategoryItem item) => {
       'id': item.id,
@@ -203,8 +363,18 @@ class FabricatorCategoryMap {
     };
 
     return {
-      'version': 3,
+      'version': 4,
       'mainCategories': mainCategories.map(mapItem).toList(),
+      'fabricatorWorkCategories': workCategories
+          .map(
+            (category) => {
+              'code': category.code,
+              'label': category.label,
+              'tradeType': category.tradeType,
+              'supportedEstimateFamilies': category.supportedEstimateFamilies,
+            },
+          )
+          .toList(),
       'subCategories': {
         'doors_gate': doorsAndGateSubCategories.map(mapItem).toList(),
         'windows': windowsSubCategories.map(mapItem).toList(),
