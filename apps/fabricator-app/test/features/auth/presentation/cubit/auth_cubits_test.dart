@@ -7,6 +7,7 @@ import 'package:app/features/auth/application/usecases/restore_pending_phone_aut
 import 'package:app/features/auth/application/usecases/start_phone_verification_usecase.dart';
 import 'package:app/features/auth/application/usecases/submit_otp_verification_usecase.dart';
 import 'package:app/features/auth/application/usecases/submit_sign_in_usecase.dart';
+import 'package:app/features/auth/application/usecases/validate_verification_license_usecase.dart';
 import 'package:app/features/auth/domain/entities/auth_sign_up_draft.dart';
 import 'package:app/features/auth/domain/entities/fabricator_verification_submission.dart';
 import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
@@ -70,7 +71,10 @@ void main() {
       );
 
       final cubit = AuthSignInCubit(useCase);
-      await cubit.signIn(tenDigitLocalPhone: '3001112233', password: 'secret');
+      cubit
+        ..updatePhoneInput('3001112233')
+        ..updatePassword('secret');
+      await cubit.signIn();
 
       expect(cubit.state.status, AuthSignInStatus.success);
       expect(cubit.state.navigation?.routeName, '/fabricator-home');
@@ -108,8 +112,11 @@ void main() {
         startPhoneVerification,
         restorePending,
       );
-      cubit.initialize(flowKind: 'phone-signup');
-      await cubit.sendOtp(phoneNumber: '+923001112233');
+      cubit
+        ..initialize(flowKind: 'phone-signup')
+        ..updatePhoneInput('3001112233')
+        ..setAgreed(true);
+      await cubit.sendOtp();
 
       expect(cubit.state.fullName, 'Ali Fabricator');
       expect(cubit.state.status, PhoneEntryStatus.codeSent);
@@ -142,12 +149,13 @@ void main() {
       );
 
       final cubit = OtpVerificationCubit(loadDraft, submitOtp, resendOtp);
-      await cubit.verifyOtp(
-        verificationId: 'verification-id',
-        smsCode: '123456',
-        phoneNumber: '+923001112233',
-        fullNameOverride: '',
-      );
+      cubit
+        ..initialize(
+          verificationId: 'verification-id',
+          phoneNumber: '+923001112233',
+        )
+        ..updateOtpCode('123456');
+      await cubit.verifyOtp();
 
       expect(cubit.state.status, OtpVerificationStatus.failure);
       expect(cubit.state.errorMessage, 'Incorrect OTP.');
@@ -160,7 +168,10 @@ void main() {
       final submitVerification = _MockSubmitFabricatorVerificationUseCase();
       when(() => submitVerification(any())).thenAnswer((_) async {});
 
-      final cubit = FabricatorVerificationCubit(submitVerification);
+      final cubit = FabricatorVerificationCubit(
+        submitVerification,
+        ValidateVerificationLicenseUseCase(),
+      );
       await cubit.submit(
         const FabricatorVerificationSubmission(
           companyName: 'Ali Metals',

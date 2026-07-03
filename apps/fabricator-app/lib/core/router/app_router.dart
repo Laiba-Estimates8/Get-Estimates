@@ -15,10 +15,12 @@ import 'package:app/features/auth/presentation/pages/login_signup_page_three_sig
 import 'package:app/features/auth/presentation/pages/reset_password_page.dart';
 import 'package:app/features/auth/presentation/pages/onboarding_page_two.dart';
 import 'package:app/features/auth/presentation/pages/splash_page.dart';
+import 'package:app/features/auth/presentation/widgets/fabricator_protected_route_gate.dart';
 import 'package:app/features/estimates/aluminum_panels/presentation/pages/fabricator_aluminum_panels_design_page.dart';
 import 'package:app/features/estimates/aluminum_panels/presentation/pages/fabricator_aluminum_panels_details_page.dart';
 import 'package:app/features/estimates/aluminum_panels/presentation/pages/fabricator_aluminum_panels_page.dart';
 import 'package:app/features/estimates/aluminum_panels/presentation/pages/fabricator_aluminum_panels_summary_page.dart';
+import 'package:app/features/estimates/shared/domain/entities/estimate_route_payloads.dart';
 import 'package:app/features/profile/presentation/pages/fabricator_edit_profile_page.dart';
 import 'package:app/features/estimates/preview/presentation/pages/fabricator_estimate_preview_page.dart';
 import 'package:app/features/estimates/saved_estimates/presentation/pages/fabricator_estimates_page.dart';
@@ -266,8 +268,11 @@ class AppRouter {
       ),
       _route(
         path: fabricatorInspirationGallery,
-        builder: (_) => BlocProvider<InspirationGalleryCubit>(
-          create: (_) => getIt<InspirationGalleryCubit>(),
+        builder: (state) => BlocProvider<InspirationGalleryCubit>(
+          create: (_) => getIt<InspirationGalleryCubit>()
+            ..initialize(
+              InspirationGalleryRoutePayload.fromObject(state.extra),
+            ),
           child: const FabricatorInspirationGalleryPage(),
         ),
       ),
@@ -278,10 +283,9 @@ class AppRouter {
             state.extra,
           );
           return BlocProvider<InspirationProductDetailsCubit>(
-            create: (_) => getIt<InspirationProductDetailsCubit>(),
-            child: FabricatorInspirationProductDetailsPage(
-              routeArguments: payload.toArgumentsMap(),
-            ),
+            create: (_) =>
+                getIt<InspirationProductDetailsCubit>()..initialize(payload),
+            child: const FabricatorInspirationProductDetailsPage(),
           );
         },
       ),
@@ -314,63 +318,105 @@ class AppRouter {
       _route(
         path: fabricatorEstimatePreview,
         builder: (state) {
-          final args = RoutePayloadArgs.fromExtra(state.extra);
+          final payload = EstimatePreviewRoutePayload.fromObject(state.extra);
           return FabricatorEstimatePreviewPage(
-            designId: RouteArgs.string(args, 'designId') ?? 'window-design',
-            title: RouteArgs.string(args, 'title') ?? 'Window Estimate',
-            previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
-            dateText: RouteArgs.string(args, 'dateText'),
+            designId: payload.designId,
+            title: payload.title,
+            previewImageAsset: payload.previewImageAsset,
+            dateText: payload.dateText,
           );
         },
       ),
       _route(
         path: fabricatorNotification,
-        builder: (_) => const FabricatorNotificationPage(),
+        builder: (state) => FabricatorProtectedRouteGate(
+          routeName: fabricatorNotification,
+          routeArguments: _args(state),
+          child: FabricatorNotificationPage(
+            payload: FabricatorOriginRoutePayload.fromObject(state.extra),
+          ),
+        ),
       ),
       _route(
         path: fabricatorMessages,
-        builder: (_) => const FabricatorMessagesPage(),
+        builder: (state) => FabricatorProtectedRouteGate(
+          routeName: fabricatorMessages,
+          routeArguments: _args(state),
+          child: const FabricatorMessagesPage(),
+        ),
       ),
       _route(
         path: fabricatorEstimates,
-        builder: (_) => const FabricatorEstimatesPage(),
+        builder: (state) => FabricatorProtectedRouteGate(
+          routeName: fabricatorEstimates,
+          routeArguments: _args(state),
+          child: const FabricatorEstimatesPage(),
+        ),
       ),
       _route(
         path: fabricatorProjects,
-        builder: (_) => const FabricatorProjectsPage(),
+        builder: (state) => FabricatorProtectedRouteGate(
+          routeName: fabricatorProjects,
+          routeArguments: _args(state),
+          child: const FabricatorProjectsPage(),
+        ),
       ),
       _route(
         path: fabricatorProfile,
-        builder: (_) => const FabricatorProfilePage(),
+        builder: (state) => FabricatorProtectedRouteGate(
+          routeName: fabricatorProfile,
+          routeArguments: _args(state),
+          child: const FabricatorProfilePage(),
+        ),
       ),
       _route(
         path: fabricatorEditProfile,
-        builder: (_) => const FabricatorEditProfilePage(),
+        builder: (state) => FabricatorProtectedRouteGate(
+          routeName: fabricatorEditProfile,
+          routeArguments: _args(state),
+          child: const FabricatorEditProfilePage(),
+        ),
       ),
       _route(path: fabricatorHelp, builder: (_) => const FabricatorHelpPage()),
       _route(
         path: fabricatorLiveChat,
-        builder: (_) => const FabricatorLiveChatPage(),
+        builder: (state) => FabricatorProtectedRouteGate(
+          routeName: fabricatorLiveChat,
+          routeArguments: _args(state),
+          child: const FabricatorLiveChatPage(),
+        ),
       ),
       _route(
         path: fabricatorBidChat,
-        builder: (state) => FabricatorBidChatPage(
-          payload: BidChatRoutePayload.fromObject(state.extra),
+        builder: (state) => FabricatorProtectedRouteGate(
+          routeName: fabricatorBidChat,
+          routeArguments: _args(state),
+          child: FabricatorBidChatPage(
+            payload: BidChatRoutePayload.fromObject(state.extra),
+          ),
         ),
       ),
       _route(
         path: fabricatorProjectBids,
-        builder: (_) => const FabricatorProjectBidsPage(),
+        builder: (state) => FabricatorProtectedRouteGate(
+          routeName: fabricatorProjectBids,
+          routeArguments: _args(state),
+          child: const FabricatorProjectBidsPage(),
+        ),
       ),
       _route(
         path: fabricatorSubmitBid,
         builder: (state) {
           final payload = SubmitBidRoutePayload.fromObject(state.extra);
-          return FabricatorSubmitBidPage(
-            projectId: payload.projectId,
-            customerBudget: payload.customerBudget,
-            projectTitle: payload.projectTitle,
-            readOnly: payload.readOnly,
+          return FabricatorProtectedRouteGate(
+            routeName: fabricatorSubmitBid,
+            routeArguments: payload.toArgumentsMap(),
+            child: FabricatorSubmitBidPage(
+              projectId: payload.projectId,
+              customerBudget: payload.customerBudget,
+              projectTitle: payload.projectTitle,
+              readOnly: payload.readOnly,
+            ),
           );
         },
       ),
@@ -381,11 +427,15 @@ class AppRouter {
             state.extra,
             readOnly: true,
           );
-          return FabricatorSubmitBidPage(
-            projectId: payload.projectId,
-            customerBudget: payload.customerBudget,
-            projectTitle: payload.projectTitle,
-            readOnly: true,
+          return FabricatorProtectedRouteGate(
+            routeName: fabricatorViewSubmittedBid,
+            routeArguments: payload.toArgumentsMap(),
+            child: FabricatorSubmitBidPage(
+              projectId: payload.projectId,
+              customerBudget: payload.customerBudget,
+              projectTitle: payload.projectTitle,
+              readOnly: true,
+            ),
           );
         },
       ),
@@ -410,7 +460,13 @@ class AppRouter {
       ),
       _route(
         path: fabricatorNotifications,
-        builder: (_) => const FabricatorNotificationPage(),
+        builder: (state) => FabricatorProtectedRouteGate(
+          routeName: fabricatorNotifications,
+          routeArguments: _args(state),
+          child: FabricatorNotificationPage(
+            payload: FabricatorOriginRoutePayload.fromObject(state.extra),
+          ),
+        ),
       ),
     ],
   );

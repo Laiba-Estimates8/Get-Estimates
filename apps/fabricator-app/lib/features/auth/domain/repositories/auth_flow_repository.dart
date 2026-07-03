@@ -12,6 +12,8 @@ abstract class AuthFlowRepository {
     required String phoneNumber,
     required String flow,
     required String fullName,
+    String city = '',
+    bool allowProfileCompletion = false,
   });
 
   PendingPhoneVerification? loadPendingPhoneVerification();

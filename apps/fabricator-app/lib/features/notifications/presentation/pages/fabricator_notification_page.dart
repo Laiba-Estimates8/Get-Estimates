@@ -1,5 +1,6 @@
 import 'package:app/core/di/injector.dart';
 import 'package:app/core/router/app_router.dart';
+import 'package:app/core/router/route_payloads.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/notifications/domain/entities/fabricator_notification_item.dart';
 import 'package:app/features/notifications/domain/entities/notifications_snapshot.dart';
@@ -12,10 +13,14 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 class FabricatorNotificationPage extends StatelessWidget {
-  const FabricatorNotificationPage({super.key});
+  const FabricatorNotificationPage({
+    super.key,
+    this.payload = const FabricatorOriginRoutePayload(),
+  });
 
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
+  final FabricatorOriginRoutePayload payload;
 
   @override
   Widget build(BuildContext context) {
@@ -44,11 +49,15 @@ class FabricatorNotificationPage extends StatelessWidget {
                       _buildTopBar(context, data),
                       SizedBox(height: data.sy(30)),
                       Expanded(
-                        child: BlocBuilder<NotificationsCubit, NotificationsState>(
-                          builder: (context, state) {
-                            return _NotificationBody(data: data, state: state);
-                          },
-                        ),
+                        child:
+                            BlocBuilder<NotificationsCubit, NotificationsState>(
+                              builder: (context, state) {
+                                return _NotificationBody(
+                                  data: data,
+                                  state: state,
+                                );
+                              },
+                            ),
                       ),
                     ],
                   ),
@@ -71,19 +80,11 @@ class FabricatorNotificationPage extends StatelessWidget {
       data: data,
       title: 'Notification',
       onBack: () {
-        final args = ModalRoute.of(context)?.settings.arguments;
-        String? popRoute;
-        if (args is Map) {
-          final route = args[AppRouter.fabricatorPopRouteKey];
-          if (route is String && route.isNotEmpty) {
-            popRoute = route;
-          }
-        }
         if (Navigator.of(context).canPop()) {
           Navigator.of(context).pop();
           return;
         }
-        context.goNamed(popRoute ?? AppRouter.fabricatorInterface);
+        context.goNamed(payload.popRoute ?? AppRouter.fabricatorInterface);
       },
     );
   }
@@ -175,7 +176,9 @@ class _NotificationCard extends StatelessWidget {
               shape: BoxShape.circle,
             ),
             child: Icon(
-              item.isRead ? Icons.notifications_none_rounded : Icons.notifications_active_rounded,
+              item.isRead
+                  ? Icons.notifications_none_rounded
+                  : Icons.notifications_active_rounded,
               color: iconColor,
               size: data.sr(34).clamp(26.0, 34.0),
             ),
@@ -310,4 +313,3 @@ String _formatTimeAgo(DateTime? value) {
   final days = diff.inDays;
   return '$days day${days == 1 ? '' : 's'} ago';
 }
-

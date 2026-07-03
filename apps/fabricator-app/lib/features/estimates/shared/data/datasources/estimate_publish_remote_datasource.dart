@@ -10,7 +10,10 @@ class EstimatePublishRemoteDataSource {
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
 
-  Future<void> saveEstimate(EstimateDraft draft, {required double total}) async {
+  Future<void> saveEstimate(
+    EstimateDraft draft, {
+    required double total,
+  }) async {
     final user = _auth.currentUser;
     if (user == null) {
       return;
@@ -26,11 +29,15 @@ class EstimatePublishRemoteDataSource {
       'total': total,
       'createdAt': FieldValue.serverTimestamp(),
     }..removeWhere((key, value) => value == null);
-    EstimateFolderIcons.putFolderIconId(payload, draft.folderIconId);
+    final folderIconId = draft.folderIconId;
+    if (folderIconId != null && folderIconId.isNotEmpty) {
+      EstimateFolderIcons.putFolderIconId(payload, folderIconId);
+    }
 
     await _firestore.collection('saved_estimates').add(payload);
     await _firestore.collection('notifications').add({
       'userId': user.uid,
+      'targetUserId': user.uid,
       'title': 'Estimate Saved',
       'body': 'Your estimate "${draft.title}" has been saved to My Estimates.',
       'createdAt': FieldValue.serverTimestamp(),
@@ -47,8 +54,10 @@ class EstimatePublishRemoteDataSource {
 
     await _firestore.collection('notifications').add({
       'userId': user.uid,
+      'targetUserId': user.uid,
       'title': 'Project Posted',
-      'body': 'Your project "${project.title}" has been posted to the Marketplace.',
+      'body':
+          'Your project "${project.title}" has been posted to the Marketplace.',
       'createdAt': FieldValue.serverTimestamp(),
       'read': false,
       'type': 'project_posted',

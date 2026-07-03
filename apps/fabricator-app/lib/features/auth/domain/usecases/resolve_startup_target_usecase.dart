@@ -1,6 +1,7 @@
 import 'package:app/core/services/firebase_app_bootstrap.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/storage/local_storage_service.dart';
+import 'package:app/features/auth/domain/entities/fabricator_auth_access_state.dart';
 import 'package:app/features/auth/domain/entities/startup_target.dart';
 import 'package:app/features/auth/domain/repositories/auth_route_repository.dart';
 import 'package:app/features/auth/domain/repositories/auth_session_repository.dart';
@@ -53,15 +54,32 @@ class ResolveStartupTargetUseCase {
       target = const StartupTarget(route: AppRouter.onboardingTwo);
     } else if (firebaseUser == null) {
       await _localStorageService.setIsLoggedIn(false);
-      target = const StartupTarget(route: AppRouter.loginSignupOne);
+      target = const StartupTarget(route: AppRouter.fabricatorInterface);
     } else {
       await _localStorageService.clearPendingPhoneAuth();
       await _localStorageService.setIsLoggedIn(true);
-      target = StartupTarget(
-        route: await _authRouteRepository.routeForCurrentUser(
-          uid: firebaseUser.uid,
-        ),
+      final accessState = await _authRouteRepository.accessStateForCurrentUser(
+        uid: firebaseUser.uid,
       );
+      target = switch (accessState) {
+        FabricatorAuthAccessState.guest ||
+        FabricatorAuthAccessState.pendingOtp ||
+        FabricatorAuthAccessState.verificationRequired => const StartupTarget(
+          route: AppRouter.fabricatorInterface,
+          arguments: <String, dynamic>{'showVerificationRequiredSheet': true},
+        ),
+        FabricatorAuthAccessState.approvalPending => const StartupTarget(
+          route: AppRouter.fabricatorInterface,
+          arguments: <String, dynamic>{'showApprovalPendingSheet': true},
+        ),
+        FabricatorAuthAccessState.approvalRejected => const StartupTarget(
+          route: AppRouter.fabricatorInterface,
+          arguments: <String, dynamic>{'showApprovalRejectedSheet': true},
+        ),
+        FabricatorAuthAccessState.approved => const StartupTarget(
+          route: AppRouter.fabricatorInterface,
+        ),
+      };
     }
 
     return target;

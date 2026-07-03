@@ -25,6 +25,7 @@ import 'package:app/features/estimates/shared/domain/repositories/estimate_draft
 import 'package:app/features/estimates/shared/domain/repositories/saved_estimates_repository.dart';
 import 'package:app/features/estimates/shared/domain/repositories/saved_projects_repository.dart';
 import 'package:app/features/estimates/shared/presentation/cubit/saved_estimates_cubit.dart';
+import 'package:app/features/estimates/shared/presentation/cubit/estimate_action_cubit.dart';
 import 'package:app/features/estimates/shared/presentation/cubit/saved_projects_cubit.dart';
 import 'package:get_it/get_it.dart';
 
@@ -172,6 +173,17 @@ void registerEstimateDependencies(GetIt getIt) {
         getIt<SaveSavedEstimateUseCase>(),
         getIt<DeleteSavedEstimateUseCase>(),
         getIt<ClearSavedEstimatesGlowUseCase>(),
+      ),
+      dispose: (instance) => instance.close(),
+    );
+  }
+
+  if (!getIt.isRegistered<EstimateActionCubit>()) {
+    getIt.registerLazySingleton<EstimateActionCubit>(
+      () => EstimateActionCubit(
+        getIt<SaveEstimateWithSideEffectsUseCase>(),
+        getIt<PublishSavedProjectUseCase>(),
+        getIt<DeleteSavedEstimateUseCase>(),
       ),
       dispose: (instance) => instance.close(),
     );

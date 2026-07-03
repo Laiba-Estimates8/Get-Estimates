@@ -1,9 +1,9 @@
 import 'dart:async' show unawaited;
 
 import 'package:app/core/di/injector.dart';
-import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/auth/application/usecases/resolve_phone_entry_route_context_usecase.dart';
 import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
 import 'package:app/features/auth/presentation/cubit/phone_entry_cubit.dart';
 import 'package:app/shared/widgets/phone_verification_status_dialog.dart';
@@ -26,6 +26,8 @@ class _LoginSignupPageFourPhoneNumberState
     with WidgetsBindingObserver {
   late final LoadAuthSignUpDraftUseCase _loadDraft =
       getIt<LoadAuthSignUpDraftUseCase>();
+  late final ResolvePhoneEntryRouteContextUseCase _resolveRouteContext =
+      getIt<ResolvePhoneEntryRouteContextUseCase>();
   late final PhoneEntryCubit _phoneEntryCubit = getIt<PhoneEntryCubit>();
   final TextEditingController _phoneController = TextEditingController();
   final _phoneFormatter = _PakistanPhoneFormatter();
@@ -52,22 +54,18 @@ class _LoginSignupPageFourPhoneNumberState
     super.didChangeDependencies();
     if (_routeArgsRead) return;
     _routeArgsRead = true;
-    final args = RouteArgs.fromContext(context);
-    if (args.isNotEmpty) {
-      final flow = RouteArgs.string(args, 'flow')?.trim();
-      if (flow != null && flow.isNotEmpty) {
-        _flowKind = flow;
-      }
-      _restoredPendingPhoneAuth =
-          RouteArgs.boolValue(args, 'restoredPhoneAuth') == true;
-      final phoneNumber = RouteArgs.string(args, 'phoneNumber');
-      if (_restoredPendingPhoneAuth && phoneNumber != null) {
-        _prefillPhoneNumber(phoneNumber);
-      }
+    final routeContext = _resolveRouteContext(
+      ModalRoute.of(context)?.settings.arguments,
+    );
+    _flowKind = routeContext.flowKind;
+    _restoredPendingPhoneAuth = routeContext.restoredPendingPhoneAuth;
+    if (_restoredPendingPhoneAuth && routeContext.phoneNumber.isNotEmpty) {
+      _prefillPhoneNumber(routeContext.phoneNumber);
     }
     _phoneEntryCubit.initialize(
       flowKind: _flowKind,
       restoredPendingPhoneAuth: _restoredPendingPhoneAuth,
+      initialPhoneNumber: _phoneController.text,
     );
   }
 
@@ -80,15 +78,6 @@ class _LoginSignupPageFourPhoneNumberState
     super.dispose();
   }
 
-  String get _rawDigits => _phoneController.text.replaceAll(RegExp(r'\D'), '');
-
-  bool get _canSend => _rawDigits.length == 10 && _agreed && !_isLoading;
-  bool get _isLoading {
-    final status = _phoneEntryCubit.state.status;
-    return status == PhoneEntryStatus.sendingOtp ||
-        status == PhoneEntryStatus.restoringPending;
-  }
-
   void _prefillPhoneNumber(String phoneNumber) {
     final digits = phoneNumber.replaceAll(RegExp(r'\D'), '');
     final localDigits = digits.startsWith('92') && digits.length >= 12
@@ -98,6 +87,8 @@ class _LoginSignupPageFourPhoneNumberState
         ? localDigits.substring(localDigits.length - 10)
         : localDigits;
     _agreed = true;
+    _phoneEntryCubit.updatePhoneInput(_phoneController.text);
+    _phoneEntryCubit.setAgreed(true);
   }
 
   @override
@@ -110,11 +101,8 @@ class _LoginSignupPageFourPhoneNumberState
   }
 
   Future<void> _sendOtp() async {
-    if (!_canSend) return;
-
     FocusScope.of(context).unfocus();
-    final phoneNumber = '+92$_rawDigits';
-    await _phoneEntryCubit.sendOtp(phoneNumber: phoneNumber);
+    await _phoneEntryCubit.sendOtp();
   }
 
   Future<void> _showVerificationSuccess({required String message}) async {
@@ -184,7 +172,7 @@ class _LoginSignupPageFourPhoneNumberState
           final isLoading =
               state.status == PhoneEntryStatus.sendingOtp ||
               state.status == PhoneEntryStatus.restoringPending;
-          final canSend = _rawDigits.length == 10 && _agreed && !isLoading;
+          final canSend = state.canSend;
 
           return ResponsivePage(
             designWidth: _designWidth,
@@ -339,7 +327,10 @@ class _LoginSignupPageFourPhoneNumberState
                                       FilteringTextInputFormatter.digitsOnly,
                                       _phoneFormatter,
                                     ],
-                                    onChanged: (_) => setState(() {}),
+                                    onChanged: (value) {
+                                      _phoneEntryCubit.updatePhoneInput(value);
+                                      setState(() {});
+                                    },
                                     cursorColor: AppColors.primaryGrStart,
                                     style: TextStyle(
                                       color: fieldColor,
@@ -379,7 +370,9 @@ class _LoginSignupPageFourPhoneNumberState
                                 child: Checkbox(
                                   value: _agreed,
                                   onChanged: (value) {
-                                    setState(() => _agreed = value ?? false);
+                                    final nextValue = value ?? false;
+                                    _phoneEntryCubit.setAgreed(nextValue);
+                                    setState(() => _agreed = nextValue);
                                   },
                                   activeColor: const Color(0xFF4C8F70),
                                   side: BorderSide(color: borderColor),
@@ -410,7 +403,7 @@ class _LoginSignupPageFourPhoneNumberState
                                 gradient: LinearGradient(
                                   begin: Alignment.centerLeft,
                                   end: Alignment.centerRight,
-                                  colors: _canSend
+                                  colors: canSend
                                       ? const [
                                           Color(0xFF4C8F70),
                                           Color(0xFF3A7057),

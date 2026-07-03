@@ -1,6 +1,8 @@
 import 'package:app/features/auth/data/datasources/phone_signup_profile_sync.dart';
 import 'package:app/features/auth/data/mappers/synthetic_auth_email.dart';
+import 'package:app/features/auth/domain/entities/phone_verification_completion.dart';
 import 'package:app/features/auth/domain/repositories/auth_session_repository.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 class AuthenticationRepository implements AuthSessionRepository {
@@ -94,10 +96,11 @@ class AuthenticationRepository implements AuthSessionRepository {
   }
 
   @override
-  Future<User> completePhoneVerification({
+  Future<PhoneVerificationCompletion> completePhoneVerification({
     required PhoneAuthCredential credential,
     required String phoneNumber,
     String? fullNameFromSignup,
+    String? cityFromSignup,
     String? signUpPassword,
     bool linkCurrentUser = false,
     bool fallbackToSignInIfCurrentUserMissing = false,
@@ -128,17 +131,27 @@ class AuthenticationRepository implements AuthSessionRepository {
       );
     }
 
+    final existingDoc = await _didExistingUserDocExist(user.uid);
     await mergeFabricatorUserDocAfterPhoneSignIn(
       user: user,
       phoneNumber: phoneNumber,
       fullNameFromSignup: fullNameFromSignup,
+      cityFromSignup: cityFromSignup,
     );
     await _ensurePasswordCredentialForPhone(
       user: currentUser ?? user,
       phoneNumber: phoneNumber,
       signUpPassword: signUpPassword,
     );
-    return currentUser ?? user;
+    return PhoneVerificationCompletion(hadExistingAccount: existingDoc);
+  }
+
+  Future<bool> _didExistingUserDocExist(String uid) async {
+    final snapshot = await FirebaseFirestore.instance
+        .collection('users')
+        .doc(uid)
+        .get();
+    return snapshot.exists;
   }
 
   @override

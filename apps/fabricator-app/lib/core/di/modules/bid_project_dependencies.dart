@@ -16,7 +16,7 @@ import 'package:get_it/get_it.dart';
 void registerBidProjectDependencies(GetIt getIt) {
   if (!getIt.isRegistered<FabricatorBidProjectsRepositoryContract>()) {
     getIt.registerLazySingleton<FabricatorBidProjectsRepositoryContract>(
-      () => FirestoreFabricatorBidProjectsRepository.instance,
+      () => FirestoreFabricatorBidProjectsRepository(),
     );
   }
   if (!getIt.isRegistered<WatchOpenBidListingsUseCase>()) {

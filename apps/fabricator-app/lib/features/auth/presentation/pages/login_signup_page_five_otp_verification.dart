@@ -2,10 +2,9 @@ import 'dart:async';
 
 import 'package:app/core/di/injector.dart';
 import 'package:app/core/router/app_router.dart';
-import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/auth/application/usecases/resolve_otp_verification_route_context_usecase.dart';
 import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
-import 'package:app/features/auth/domain/usecases/load_pending_phone_verification_usecase.dart';
 import 'package:app/features/auth/presentation/cubit/otp_verification_cubit.dart';
 import 'package:app/shared/widgets/phone_verification_status_dialog.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
@@ -27,8 +26,8 @@ class _LoginSignupPageFiveOtpVerificationState
     with WidgetsBindingObserver {
   late final LoadAuthSignUpDraftUseCase _loadDraft =
       getIt<LoadAuthSignUpDraftUseCase>();
-  late final LoadPendingPhoneVerificationUseCase _loadPendingPhoneVerification =
-      getIt<LoadPendingPhoneVerificationUseCase>();
+  late final ResolveOtpVerificationRouteContextUseCase _resolveRouteContext =
+      getIt<ResolveOtpVerificationRouteContextUseCase>();
   late final OtpVerificationCubit _otpVerificationCubit =
       getIt<OtpVerificationCubit>();
   final PhoneVerificationDialogController _verificationDialog =
@@ -36,14 +35,10 @@ class _LoginSignupPageFiveOtpVerificationState
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
   static const _otpLength = 6;
-  static const _initialResendSeconds = 60;
   static const _kVerificationSuccessDelay = Duration(milliseconds: 1200);
 
   final _otpController = TextEditingController();
   final _otpFocusNode = FocusNode();
-
-  int _secondsRemaining = _initialResendSeconds;
-  Timer? _resendTimer;
 
   String? _verificationId;
   String _phoneNumber = '';
@@ -62,29 +57,19 @@ class _LoginSignupPageFiveOtpVerificationState
     super.didChangeDependencies();
     if (_routeArgsRead) return;
     _routeArgsRead = true;
-    final args = RouteArgs.fromContext(context);
-    if (args.isNotEmpty) {
-      _verificationId = RouteArgs.string(args, 'verificationId');
-      _phoneNumber = RouteArgs.string(args, 'phoneNumber') ?? '';
-      final flow = RouteArgs.string(args, 'flow')?.trim();
-      if (flow != null && flow.isNotEmpty) {
-        _flow = flow;
-      }
-      final fn = RouteArgs.string(args, 'fullName');
-      if (fn != null) {
-        _routeFullName = fn.trim();
-      }
-    } else {
-      final pending = _loadPendingPhoneVerification();
-      if (pending?.hasVerificationId ?? false) {
-        _verificationId = pending!.verificationId;
-        _phoneNumber = pending.phoneNumber;
-        _flow = pending.flow.isEmpty ? 'phone-signup' : pending.flow;
-        _routeFullName = pending.fullName.trim();
-      }
-    }
-    _otpVerificationCubit.initialize(verificationId: _verificationId);
-    _startResendTimer();
+    final routeContext = _resolveRouteContext(
+      ModalRoute.of(context)?.settings.arguments,
+    );
+    _verificationId = routeContext.verificationId;
+    _phoneNumber = routeContext.phoneNumber;
+    _flow = routeContext.flow;
+    _routeFullName = routeContext.fullName;
+    _otpVerificationCubit.initialize(
+      verificationId: _verificationId,
+      phoneNumber: _phoneNumber,
+      flow: _flow,
+      fullNameOverride: _routeFullName,
+    );
     _otpController.addListener(_onOtpTextChanged);
     _otpFocusNode.addListener(_onOtpFocusChanged);
   }
@@ -92,7 +77,6 @@ class _LoginSignupPageFiveOtpVerificationState
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _resendTimer?.cancel();
     _otpController.removeListener(_onOtpTextChanged);
     _otpFocusNode.removeListener(_onOtpFocusChanged);
     _otpController.dispose();
@@ -116,22 +100,6 @@ class _LoginSignupPageFiveOtpVerificationState
     return _loadDraft().fullName.trim();
   }
 
-  void _startResendTimer() {
-    _resendTimer?.cancel();
-    setState(() => _secondsRemaining = _initialResendSeconds);
-    _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-      if (_secondsRemaining == 0) {
-        timer.cancel();
-        return;
-      }
-      setState(() => _secondsRemaining -= 1);
-    });
-  }
-
   void _onOtpTextChanged() {
     final raw = _otpController.text;
     final digits = raw.replaceAll(RegExp(r'\D'), '');
@@ -143,8 +111,8 @@ class _LoginSignupPageFiveOtpVerificationState
         text: limited,
         selection: TextSelection.collapsed(offset: limited.length),
       );
-      return;
     }
+    _otpVerificationCubit.updateOtpCode(_otpController.text);
   }
 
   void _onOtpFocusChanged() {
@@ -152,38 +120,23 @@ class _LoginSignupPageFiveOtpVerificationState
   }
 
   Future<void> _verifyOtp() async {
-    final verificationId = _verificationId;
-    if (verificationId == null || verificationId.isEmpty) {
-      await _showVerificationFailure(
-        message: 'Session expired. Please go back and resend.',
-      );
-      return;
-    }
-
-    final otp = _otpController.text;
-    if (otp.length != _otpLength) return;
-    await _otpVerificationCubit.verifyOtp(
-      verificationId: verificationId,
-      smsCode: otp,
-      phoneNumber: _phoneNumber,
-      fullNameOverride: _routeFullName,
-    );
+    await _otpVerificationCubit.verifyOtp();
   }
 
   Future<void> _resendOtp() async {
-    final phone = _phoneNumber.trim();
-    if (phone.isEmpty) return;
-
     _otpController.clear();
     if (!_otpFocusNode.hasFocus) {
       _otpFocusNode.requestFocus();
     }
     _otpVerificationCubit.clearTransientState();
-    await _otpVerificationCubit.resendOtp(
-      phoneNumber: phone,
+    _routeFullName = _resolvedSignupFullName();
+    _otpVerificationCubit.initialize(
+      verificationId: _verificationId,
+      phoneNumber: _phoneNumber,
       flow: _flow,
-      fullNameOverride: _resolvedSignupFullName(),
+      fullNameOverride: _routeFullName,
     );
+    await _otpVerificationCubit.resendOtp();
   }
 
   Future<void> _showVerificationSuccess({required String message}) async {
@@ -232,7 +185,6 @@ class _LoginSignupPageFiveOtpVerificationState
               final infoMessage = state.infoMessage;
               if (infoMessage != null) {
                 await _showVerificationSuccess(message: infoMessage);
-                _startResendTimer();
                 if (!context.mounted) return;
                 context.read<OtpVerificationCubit>().clearTransientState();
               }
@@ -256,13 +208,17 @@ class _LoginSignupPageFiveOtpVerificationState
           }
         },
         builder: (context, state) {
+          if (_otpController.text != state.otpCode) {
+            _otpController.value = TextEditingValue(
+              text: state.otpCode,
+              selection: TextSelection.collapsed(offset: state.otpCode.length),
+            );
+          }
           final isDark = Theme.of(context).brightness == Brightness.dark;
-          final maskedPhone = _phoneNumber.length > 5
-              ? '${_phoneNumber.substring(0, _phoneNumber.length - 4)}****'
-              : _phoneNumber;
-          final isLoading =
-              state.status == OtpVerificationStatus.submitting ||
-              state.status == OtpVerificationStatus.resendInProgress;
+          final maskedPhone = state.phoneNumber.length > 5
+              ? '${state.phoneNumber.substring(0, state.phoneNumber.length - 4)}****'
+              : state.phoneNumber;
+          final isLoading = state.isLoading;
           final errorMessage = state.errorMessage ?? '';
 
           return ResponsivePage(
@@ -289,7 +245,7 @@ class _LoginSignupPageFiveOtpVerificationState
                 listenable: _otpController,
                 builder: (context, _) {
                   final otp = _otpController.text;
-                  final canConfirm = otp.length == _otpLength && !isLoading;
+                  final canConfirm = state.canConfirm;
 
                   return GestureDetector(
                     onTap: () => FocusScope.of(context).unfocus(),
@@ -546,11 +502,11 @@ class _LoginSignupPageFiveOtpVerificationState
                                   ),
                                 Align(
                                   alignment: Alignment.centerRight,
-                                  child: isLoading && _secondsRemaining > 0
+                                  child: isLoading && state.secondsRemaining > 0
                                       ? const SizedBox.shrink()
-                                      : _secondsRemaining > 0
+                                      : state.secondsRemaining > 0
                                       ? Text(
-                                          'Resend in ${_secondsRemaining}s',
+                                          'Resend in ${state.secondsRemaining}s',
                                           style: TextStyle(
                                             color: const Color(0xFFE8ECEA),
                                             fontWeight: FontWeight.w400,

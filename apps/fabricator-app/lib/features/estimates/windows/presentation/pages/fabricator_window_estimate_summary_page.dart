@@ -3,10 +3,11 @@ import 'package:app/core/di/injector.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/estimates/shared/domain/entities/estimate_route_payloads.dart';
 import 'package:app/features/estimates/shared/domain/entities/estimate_draft.dart';
 import 'package:app/features/estimates/shared/domain/entities/saved_project.dart';
-import 'package:app/features/estimates/shared/presentation/cubit/saved_estimates_cubit.dart';
-import 'package:app/features/estimates/shared/presentation/cubit/saved_projects_cubit.dart';
+import 'package:app/features/estimates/shared/domain/entities/window_estimate_draft.dart';
+import 'package:app/features/estimates/shared/presentation/cubit/estimate_action_cubit.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/shared/widgets/app_success_feedback.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
@@ -41,6 +42,8 @@ class FabricatorWindowEstimateSummaryPage extends StatefulWidget {
 class _FabricatorWindowEstimateSummaryPageState
     extends State<FabricatorWindowEstimateSummaryPage>
     with SingleTickerProviderStateMixin {
+  final EstimateActionCubit _estimateActionCubit = getIt<EstimateActionCubit>();
+
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
 
@@ -51,7 +54,7 @@ class _FabricatorWindowEstimateSummaryPageState
   bool _didInit = false;
   bool _showMoreSummaryDetails = false;
   List<String> _windowNames = const ['Window 1', 'Window 2', 'Window 3'];
-  List<Map<String, dynamic>> _windowEstimatesData = const [];
+  List<WindowEstimateDraft> _windowEstimatesData = const [];
   late final AnimationController _estimatedBadgeController;
 
   @override
@@ -70,14 +73,14 @@ class _FabricatorWindowEstimateSummaryPageState
       _didInit = true;
       final estimates = widget.windowEstimates;
       if (estimates != null && estimates.isNotEmpty) {
-        final storedEstimates = <Map<String, dynamic>>[];
+        final storedEstimates = <WindowEstimateDraft>[];
         final labels = <String>[];
         for (int i = 0; i < estimates.length; i++) {
           final entry = estimates[i];
           if (entry is Map<String, dynamic>) {
-            storedEstimates.add(Map<String, dynamic>.from(entry));
-            final raw = (entry['window_name'] ?? '').toString().trim();
-            labels.add(raw.isEmpty ? 'Window ${i + 1}' : raw);
+            final draft = WindowEstimateDraft.fromJson(entry);
+            storedEstimates.add(draft);
+            labels.add(draft.displayLabel(i));
           }
         }
         if (labels.isNotEmpty) {
@@ -86,9 +89,9 @@ class _FabricatorWindowEstimateSummaryPageState
         }
       }
       if (_windowEstimatesData.length < _windowNames.length) {
-        final synced = List<Map<String, dynamic>>.from(_windowEstimatesData);
+        final synced = List<WindowEstimateDraft>.from(_windowEstimatesData);
         while (synced.length < _windowNames.length) {
-          synced.add(_emptyWindowEstimate());
+          synced.add(WindowEstimateDraft.defaults());
         }
         _windowEstimatesData = synced;
       }
@@ -341,27 +344,11 @@ class _FabricatorWindowEstimateSummaryPageState
       final nextIndex = _windowNames.length;
       _windowNames = List<String>.from(_windowNames)
         ..add('Window ${nextIndex + 1}');
-      _windowEstimatesData = List<Map<String, dynamic>>.from(
+      _windowEstimatesData = List<WindowEstimateDraft>.from(
         _windowEstimatesData,
-      )..add(_emptyWindowEstimate());
+      )..add(WindowEstimateDraft.defaults());
       _selectedWindowIndex = nextIndex;
     });
-  }
-
-  Map<String, dynamic> _emptyWindowEstimate() {
-    return {
-      'window_name': '',
-      'width': '0ft',
-      'height': '0ft',
-      'glazing_index': 0,
-      'is_georgian_bar_enabled': true,
-      'georgian_bar_design_index': null,
-      'frame_width': '60mm',
-      'frame_color_index': 0,
-      'glass_type': 'Tempered',
-      'glass_color_index': 0,
-      'glass_thickness': '60mm',
-    };
   }
 
   Widget _buildPreviewCard(ResponsivePageData data) {
@@ -984,8 +971,8 @@ class _FabricatorWindowEstimateSummaryPageState
     );
   }
 
-  void _saveEstimate() {
-    getIt<SavedEstimatesCubit>().saveEstimate(
+  Future<void> _saveEstimate() {
+    return _estimateActionCubit.saveEstimate(
       EstimateDraft(
         designId: widget.designId,
         title: widget.title,
@@ -993,28 +980,34 @@ class _FabricatorWindowEstimateSummaryPageState
         flowLabel: widget.materialType,
         previewImageAsset: widget.previewImageAsset,
         windowEstimates: _windowEstimatesData.isEmpty
-            ? List.generate(_windowNames.length, (_) => _emptyWindowEstimate())
-            : _windowEstimatesData,
+            ? List.generate(
+                _windowNames.length,
+                (_) => WindowEstimateDraft.defaults().toJson(),
+              )
+            : _windowEstimatesData.map((draft) => draft.toJson()).toList(),
       ),
+      total: 0,
     );
   }
 
-  void _postInMarketplace() {
-    getIt<SavedEstimatesCubit>().saveEstimate(
-      EstimateDraft(
-        designId: widget.designId,
-        title: widget.title,
-        folderIconId: widget.folderIconId,
-        flowLabel: widget.materialType,
-        previewImageAsset: widget.previewImageAsset,
-        windowEstimates: _windowEstimatesData.isEmpty
-            ? List.generate(_windowNames.length, (_) => _emptyWindowEstimate())
-            : _windowEstimatesData,
-      ),
-      triggerGlow: false,
+  Future<void> _postInMarketplace() {
+    final draft = EstimateDraft(
+      designId: widget.designId,
+      title: widget.title,
+      folderIconId: widget.folderIconId,
+      flowLabel: widget.materialType,
+      previewImageAsset: widget.previewImageAsset,
+      windowEstimates: _windowEstimatesData.isEmpty
+          ? List.generate(
+              _windowNames.length,
+              (_) => WindowEstimateDraft.defaults().toJson(),
+            )
+          : _windowEstimatesData.map((draft) => draft.toJson()).toList(),
     );
-    getIt<SavedProjectsCubit>().saveProject(
-      SavedProject(
+    return _estimateActionCubit.publishProject(
+      draft: draft,
+      total: 0,
+      project: SavedProject(
         designId: widget.designId,
         title: widget.title,
         status: 'Open',
@@ -1026,20 +1019,24 @@ class _FabricatorWindowEstimateSummaryPageState
   void _editEstimate() {
     context.pushNamed(
       AppRouter.fabricatorWindowEstimateDetails,
-      extra: {
-        'windowCount': _windowNames.length,
-        'windowEstimates': _windowEstimatesData.isEmpty
-            ? List.generate(_windowNames.length, (_) => _emptyWindowEstimate())
+      extra: WindowEstimateDetailsRoutePayload(
+        windowDrafts: _windowEstimatesData.isEmpty
+            ? List<WindowEstimateDraft>.generate(
+                _windowNames.length,
+                (_) => WindowEstimateDraft.defaults(),
+              )
             : _windowEstimatesData,
-        'selectedWindowIndex': _selectedWindowIndex,
-        'folderIconId': widget.folderIconId,
-      },
+        selectedWindowIndex: _selectedWindowIndex,
+        materialType: widget.materialType,
+        folderIconId: widget.folderIconId,
+      ),
     );
   }
 
   Future<void> _deleteEstimate() async {
-    final deleted = await getIt<SavedEstimatesCubit>().deleteEstimateByDesignId(
+    final deleted = await _estimateActionCubit.deleteEstimateByDesignId(
       widget.designId,
+      notFoundMessage: 'Estimate not found in saved list.',
     );
     if (!mounted) return;
     if (deleted) {

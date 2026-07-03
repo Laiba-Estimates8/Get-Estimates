@@ -5,6 +5,7 @@ Future<void> mergeFabricatorUserDocAfterPhoneSignIn({
   required User user,
   required String phoneNumber,
   String? fullNameFromSignup,
+  String? cityFromSignup,
 }) async {
   final ref = FirebaseFirestore.instance.collection('users').doc(user.uid);
   final existing = await ref.get();
@@ -25,6 +26,10 @@ Future<void> mergeFabricatorUserDocAfterPhoneSignIn({
   if (name.isNotEmpty) {
     payload['fullName'] = name;
     payload['name'] = name;
+  }
+  final city = (cityFromSignup ?? '').trim();
+  if (city.isNotEmpty) {
+    payload['city'] = city;
   }
 
   const desiredAccountStatus = 'verification_required';
@@ -66,4 +71,6 @@ Future<void> mergeFabricatorUserDocAfterPhoneSignIn({
       await user.updateDisplayName(name);
     } catch (_) {}
   }
+
+  return;
 }

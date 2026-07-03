@@ -1,0 +1,186 @@
+# Firestore Schema
+
+This document describes the current shared Firestore contract exposed by the root [firestore.rules](/E:/Get-Estimates/firestore.rules).
+
+## Coverage Notes
+
+- Source of truth for access is the root Firestore rules file.
+- This schema document is the readable contract layer above the rules.
+- Status meanings:
+  - `stable`: active shared contract expected to remain
+  - `legacy`: still live but should be treated carefully
+  - `transitional`: active during migration or dual-flow periods
+  - `app-private`: technically shared backend, but effectively owned by one app lane
+- Rule ownership meanings:
+  - `direct`: explicit `match` rule exists at this path
+  - `nested`: path is governed by a parent collection rule plus explicit nested path
+  - `fallback-deny`: only accessible if another explicit rule matches first
+
+## Identity And Access
+
+| Path | Business Area | Apps | Status | Rule Ownership | Indexed | Identity / Ownership |
+| --- | --- | --- | --- | --- | --- | --- |
+| `users/{uid}` | Identity, profile, role lookup | homeowner, fabricator, admin-panel, office_suite, website | stable | direct | no dedicated composite index | Firebase Auth `uid`; role and roles array drive shared authorization |
+| `app_config/{docId}` | Shared runtime configuration | admin-panel, office_suite, website, apps with remote config reads | stable | direct | no | Admin-managed config document ids |
+| `categories/{categoryId}` | Shared product/category taxonomy | homeowner, fabricator, admin-panel | stable | direct | no | Shared category id |
+| `products/{productId}` | Product catalog | homeowner, fabricator, admin-panel | stable | direct | no | Shared product id |
+| `product_drafts/{draftId}` | Admin-side product drafting | admin-panel | transitional | direct | no | Draft id; elevated roles only |
+
+Important fields:
+
+- `users`: `role`, `roles`, app-facing profile fields, admin flags
+- `app_config`: app-level config fragments
+- `categories` and `products`: catalog metadata consumed by estimate and gallery flows
+
+## Public Intake And Marketing
+
+| Path | Business Area | Apps | Status | Rule Ownership | Indexed | Identity / Ownership |
+| --- | --- | --- | --- | --- | --- | --- |
+| `contact_submissions/{submissionId}` | Public website/contact capture | website, admin-panel | stable | direct | no | Submission id |
+| `newsletter_subscribers/{subscriberId}` | Marketing subscriber capture | website, admin-panel | stable | direct | no | Subscriber id or email-derived id |
+
+Important fields:
+
+- `contact_submissions`: contact details, message body, acquisition source
+- `newsletter_subscribers`: subscription identity and timestamps
+
+## Inspiration, Design, And Catalog Discovery
+
+| Path | Business Area | Apps | Status | Rule Ownership | Indexed | Identity / Ownership |
+| --- | --- | --- | --- | --- | --- | --- |
+| `inspiration_gallery/{itemId}` | Shared gallery and inspiration catalog | homeowner, fabricator, admin-panel, website | stable | direct | yes | Gallery item id; public read, elevated write |
+
+Important fields:
+
+- visibility and target-app metadata
+- category and status
+- product/gallery media references
+- updated and created timestamps
+
+Required indexes:
+
+- `inspiration_gallery(category, createdAt desc)`
+- `inspiration_gallery(status, updatedAt desc)`
+
+## Bids, Projects, Responses, And Vendor Chat
+
+| Path | Business Area | Apps | Status | Rule Ownership | Indexed | Identity / Ownership |
+| --- | --- | --- | --- | --- | --- | --- |
+| `bids/{bidId}` | Legacy top-level bid records | homeowner, admin-panel | legacy | direct | yes | Bid id; customer/vendor-scoped access |
+| `bid_projects/{projectId}` | Shared bid opportunity/project | homeowner, fabricator, admin-panel | stable | direct | yes | Project id; homeowner-owned project with admin/owner visibility plus signed-in fabricator listing access |
+| `bid_projects/{projectId}/responses/{responseId}` | Fabricator responses to bid projects | fabricator, homeowner, admin-panel | stable | nested | yes | Response id; `vendorId` ownership |
+| `bid_projects/{projectId}/vendor_chats/{vendorId}` | Bid chat thread root | homeowner, fabricator, admin-panel | stable | nested | no direct composite index | Vendor id under project |
+| `bid_projects/{projectId}/vendor_chats/{vendorId}/messages/{messageId}` | Bid chat messages | homeowner, fabricator, admin-panel | stable | nested | no | Message id; sender-bound writes |
+
+Important fields:
+
+- `bids`: `customerId`, `vendorId`, `status`, `createdAt`
+- `bid_projects`: `homeownerId`, `designId`, category and project context
+- `responses`: `vendorId`, bid amount/state, timestamps
+- `messages`: `senderId`, `text`, `messageType`, optional image payload metadata
+
+Required indexes:
+
+- `bids(customerId, status, createdAt desc)`
+- `bids(vendorId, status, createdAt desc)`
+- `bid_projects(homeownerId, createdAt desc)`
+- `bid_projects(homeownerId, designId)`
+- `responses(vendorId, createdAt desc)` as collection group
+
+## Fabricator Account, Verification, And Projects
+
+| Path | Business Area | Apps | Status | Rule Ownership | Indexed | Identity / Ownership |
+| --- | --- | --- | --- | --- | --- | --- |
+| `vetting_requests/{requestId}` | Vetting intake | office_suite, admin-panel, fabricator | transitional | direct | no | Created by requester uid or elevated staff |
+| `fabricators/{fabricatorId}` | Fabricator account profile | fabricator, admin-panel, office_suite, homeowner indirect reads | stable | direct | no | Fabricator uid or canonical account id |
+| `fabricators_verification/{verificationId}` | Fabricator verification/KYC | fabricator, admin-panel, office_suite | stable | direct | no | Verification doc keyed to fabricator identity |
+| `fabricators/{fabricatorId}/projects/{projectId}` | Fabricator internal project records | fabricator, admin-panel, office_suite | transitional | direct | no | Fabricator-scoped project id |
+
+Important fields:
+
+- fabricator profile and directory fields
+- verification submission state and supporting metadata
+- internal fabricator project/KYC artifacts
+
+## Support, Messaging, And Notifications
+
+| Path | Business Area | Apps | Status | Rule Ownership | Indexed | Identity / Ownership |
+| --- | --- | --- | --- | --- | --- | --- |
+| `support_threads/{threadId}` | Cross-app support thread root | homeowner, fabricator, admin-panel, website | stable | direct | yes | Participant-scoped thread id |
+| `support_threads/{threadId}/messages/{messageId}` | Support thread messages | homeowner, fabricator, admin-panel, website | stable | nested | no | Message id, participant-bound sender |
+| `saved_estimates/{docId}` | User-saved estimate records | homeowner, fabricator | stable | direct | yes | User-owned saved estimate doc |
+| `notifications/{notificationId}` | Shared user notification feed | homeowner, fabricator, office_suite, admin-panel indirect ops | stable | direct | yes | Target-user notification doc with legacy `userId` compatibility |
+| `password_reset_sms_requests/{requestId}` | Password reset SMS workflow | homeowner, fabricator | app-private | direct | no | Request id tied to auth workflow |
+
+Important fields:
+
+- `support_threads`: `participants`, status, timestamps
+- `saved_estimates`: `userId`, estimate payload, update timestamps
+- `notifications`: `targetUserId`, read state, type, destination context
+
+Required indexes:
+
+- `support_threads(participants array-contains, updatedAt desc)`
+- `saved_estimates(userId, updatedAt desc)`
+- `notifications(targetUserId, isRead)`
+
+## QR, Social, And Operations Tracking
+
+| Path | Business Area | Apps | Status | Rule Ownership | Indexed | Identity / Ownership |
+| --- | --- | --- | --- | --- | --- | --- |
+| `social_media_tracking/{entryId}` | QR/social auth and scan tracking | website, admin-panel | app-private | direct | no | Event id |
+| `qr/{entryId}` | QR auth/event records | website, admin-panel | app-private | direct | no | Entry id |
+| `qr_portal/{entryId}` | QR portal records | website, admin-panel | app-private | direct | no | Portal event id |
+| `qr_users/{userId}` | QR user root | website, admin-panel | app-private | direct | no | User id |
+| `qr_users/{userId}/scans/{scanId}` | QR scan events | website, admin-panel | app-private | nested | no | User-scoped scan id |
+| `social_calendar_designs/{designId}` | Social calendar assets | admin-panel | app-private | direct | no | Design id |
+| `social_daily_platform_links/{dateKey}` | Legacy daily social link planner | admin-panel | legacy | direct | no | Day key |
+| `social_content_planner_days/{dateKey}` | Current social planner data | admin-panel | stable | direct | no | Day key |
+| `social_reporter_weekly/{uid}/weeks/{weekKey}` | Weekly reporter compliance | admin-panel, office_suite support | stable | nested | no | User and week key |
+| `social_reporter_monthly/{uid}/months/{monthKey}` | Monthly reporter compliance | admin-panel, office_suite support | stable | nested | no | User and month key |
+| `social_reporter_settings/{uid}` | Reporter settings | admin-panel | stable | direct | no | User id |
+| `system_settings/{docId}` | Shared system settings | admin-panel, office_suite | stable | direct | no | Settings doc id |
+| `api_integrations/{docId}` | Integration configuration | admin-panel, office_suite | stable | direct | no | Integration id |
+
+## Office Suite Operations
+
+| Path | Business Area | Apps | Status | Rule Ownership | Indexed | Identity / Ownership |
+| --- | --- | --- | --- | --- | --- | --- |
+| `chat_threads/{threadId}` | Office peer messaging | office_suite | stable | direct | yes | Participant thread id |
+| `chat_threads/{threadId}/messages/{messageId}` | Office peer messages | office_suite | stable | nested | no | Message id |
+| `hr_threads/{threadId}` | HR request threads | office_suite | stable | direct | no | Request thread id |
+| `hr_threads/{threadId}/messages/{messageId}` | HR thread messages | office_suite | stable | nested | no | Message id |
+| `leads/{leadId}` | Leads management | office_suite | stable | direct | no | Lead id |
+| `tasks/{taskId}` | Task management | office_suite | stable | direct | no | Task id |
+| `reports/{reportId}` | Reports | office_suite | stable | direct | no | Report id |
+| `tickets/{ticketId}` | Ticketing | office_suite | stable | direct | no | Ticket id |
+| `attendance/{docId}` | Attendance | office_suite | stable | direct | yes | Attendance id |
+| `payroll/{docId}` | Payroll documents | office_suite | stable | direct | no | Payroll doc id |
+| `salary_logs/{docId}` | Salary history | office_suite | stable | direct | yes | Salary log id |
+| `finance_transactions/{docId}` | Finance operations | office_suite | stable | direct | no | Transaction id |
+| `project_receipts/{docId}` | Receipt records | office_suite | stable | direct | no | Receipt id |
+| `receipt_email_queue/{docId}` | Receipt email queue | office_suite | stable | direct | no | Queue doc id |
+| `vetting_forms/{docId}` | Vetting form records | office_suite | stable | direct | no | Form id |
+| `api_connections/{docId}` | Office integration linkages | office_suite | stable | direct | no | Connection id |
+| `daily_tasks/{docId}` | Employee daily tasks | office_suite | stable | direct | no | User-owned task doc |
+| `office_timing/{docId}` | Office timing config | office_suite | stable | direct | no | Timing doc id |
+| `bug_reports/{docId}` | Bug intake | office_suite, admin-panel | stable | direct | no | Bug id |
+
+Required indexes:
+
+- `chat_threads(participants array-contains, threadKey)`
+- `attendance(userId, checkIn)`
+- `salary_logs(month, userId)`
+
+## Deny-By-Default Rule
+
+Any Firestore path not matched by an explicit rule is denied by:
+
+- `match /{document=**} { allow read, write: if false; }`
+
+That means undocumented new collections are not valid production backend contracts until:
+
+1. root rules are updated
+2. root indexes are reviewed
+3. this schema document is updated
+4. app compatibility is reviewed

@@ -5,6 +5,7 @@ import 'package:app/core/result/result.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/features/auth/application/models/auth_navigation_result.dart';
 import 'package:app/features/auth/application/models/phone_verification_flow_result.dart';
+import 'package:app/features/auth/application/support/phone_auth_error_messages.dart';
 import 'package:app/features/auth/domain/entities/auth_sign_up_draft.dart';
 import 'package:app/features/auth/domain/usecases/clear_pending_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/complete_phone_verification_usecase.dart';
@@ -14,7 +15,6 @@ import 'package:app/features/auth/domain/usecases/save_pending_phone_verificatio
 import 'package:app/features/auth/domain/usecases/set_auth_logged_in_usecase.dart';
 import 'package:app/features/auth/domain/usecases/update_pending_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/verify_phone_number_usecase.dart';
-import 'package:app/features/auth/presentation/bloc/phone_auth_error_messages.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 class StartPhoneVerificationUseCase {
@@ -42,12 +42,15 @@ class StartPhoneVerificationUseCase {
     required String phoneNumber,
     required String flow,
     required AuthSignUpDraft draft,
+    bool allowGuestProfileCompletion = false,
   }) async {
     await _saveDraft(draft.copyWith(phoneNumber: phoneNumber));
     await _savePendingPhoneVerification(
       phoneNumber: phoneNumber,
       flow: flow,
       fullName: draft.fullName,
+      city: draft.city,
+      allowProfileCompletion: allowGuestProfileCompletion,
     );
 
     final completer = Completer<Result<PhoneVerificationFlowResult>>();
@@ -67,22 +70,39 @@ class StartPhoneVerificationUseCase {
       verificationCompleted: (PhoneAuthCredential credential) async {
         try {
           final signupName = draft.fullName.trim();
-          await _completePhoneVerification(
+          final completion = await _completePhoneVerification(
             credential: credential,
             phoneNumber: phoneNumber,
             fullNameFromSignup: signupName.isEmpty ? null : signupName,
+            cityFromSignup: draft.city.trim().isEmpty ? null : draft.city.trim(),
             signUpPassword: draft.password,
             fallbackToSignInIfCurrentUserMissing: true,
           );
           await _clearPendingPhoneVerification();
           await _setAuthLoggedIn(true);
+          final isNewGuestAccount =
+              allowGuestProfileCompletion &&
+              !completion.hadExistingAccount;
           final route = await _resolvePostAuthRoute();
           if (!completer.isCompleted) {
             completer.complete(
               Success(
                 PhoneVerificationFlowResult(
-                  message: 'Your phone was verified successfully.',
-                  navigation: AuthNavigationResult(routeName: route),
+                  message: isNewGuestAccount
+                      ? 'Your phone was verified. Add your details to continue.'
+                      : 'Your phone was verified successfully.',
+                  navigation: AuthNavigationResult(
+                    routeName: isNewGuestAccount
+                        ? AppRouter.fabricatorVerification
+                        : route,
+                    requiresGuestProfileCompletion: isNewGuestAccount,
+                    arguments: <String, dynamic>{
+                      'phoneNumber': phoneNumber,
+                      if (draft.fullName.trim().isNotEmpty)
+                        'fullName': draft.fullName.trim(),
+                      if (draft.city.trim().isNotEmpty) 'city': draft.city.trim(),
+                    },
+                  ),
                 ),
               ),
             );
@@ -114,6 +134,8 @@ class StartPhoneVerificationUseCase {
                     'phoneNumber': phoneNumber,
                     'flow': flow,
                     'fullName': draft.fullName,
+                    'city': draft.city,
+                    'allowProfileCompletion': allowGuestProfileCompletion,
                   },
                 ),
               ),

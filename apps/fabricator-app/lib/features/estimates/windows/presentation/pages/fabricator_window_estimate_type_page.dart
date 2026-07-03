@@ -1,7 +1,8 @@
 import 'package:go_router/go_router.dart';
 import 'package:app/core/router/app_router.dart';
-import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/estimates/shared/domain/entities/estimate_route_payloads.dart';
+import 'package:app/features/estimates/shared/domain/entities/window_estimate_draft.dart';
 import 'package:app/shared/config/fabricator_category_map.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
@@ -41,7 +42,7 @@ class _FabricatorWindowEstimateTypePageState
   bool _didInit = false;
   String _materialType = 'UPVC';
   List<String> _windowNames = const ['Window 1', 'Window 2', 'Window 3'];
-  List<Map<String, dynamic>> _windowEstimatesForFlow = const [];
+  List<WindowEstimateDraft> _windowEstimatesForFlow = const [];
   int _selectedWindowIndex = 0;
   int? _selectedWindowTypeIndex;
   bool _hasMesh = true;
@@ -58,32 +59,21 @@ class _FabricatorWindowEstimateTypePageState
         precacheImage(AssetImage(imageAsset), context);
       }
     }
-    final args = RouteArgs.fromContext(context);
-    final fromMaterial = RouteArgs.string(args, 'materialType');
-    if (fromMaterial != null && fromMaterial.trim().isNotEmpty) {
-      _materialType = fromMaterial.trim();
-    }
-    final estimates = RouteArgs.list(args, 'windowEstimates');
-    if (estimates != null) {
-      final flowEstimates = <Map<String, dynamic>>[];
-      final labels = <String>[];
-      for (int i = 0; i < estimates.length; i++) {
-        final entry = estimates[i];
-        if (entry is Map<String, dynamic>) {
-          flowEstimates.add(Map<String, dynamic>.from(entry));
-          final raw = (entry['window_name'] ?? '').toString().trim();
-          labels.add(raw.isEmpty ? 'Window ${i + 1}' : raw);
-        }
-      }
-      if (labels.isNotEmpty) {
-        _windowNames = labels;
-        _windowEstimatesForFlow = flowEstimates;
-      }
+    final payload = WindowEstimateTypeRoutePayload.fromObject(
+      ModalRoute.of(context)?.settings.arguments,
+    );
+    _materialType = payload.materialType;
+    if (payload.windowDrafts.isNotEmpty) {
+      _windowEstimatesForFlow = payload.windowDrafts;
+      _windowNames = List<String>.generate(
+        payload.windowDrafts.length,
+        (index) => payload.windowDrafts[index].displayLabel(index),
+      );
     }
     if (_windowEstimatesForFlow.length < _windowNames.length) {
-      final synced = List<Map<String, dynamic>>.from(_windowEstimatesForFlow);
+      final synced = List<WindowEstimateDraft>.from(_windowEstimatesForFlow);
       while (synced.length < _windowNames.length) {
-        synced.add(_emptyWindowEstimate());
+        synced.add(WindowEstimateDraft.defaults());
       }
       _windowEstimatesForFlow = synced;
     }
@@ -310,27 +300,11 @@ class _FabricatorWindowEstimateTypePageState
       final nextIndex = _windowNames.length;
       _windowNames = List<String>.from(_windowNames)
         ..add('Window ${nextIndex + 1}');
-      _windowEstimatesForFlow = List<Map<String, dynamic>>.from(
+      _windowEstimatesForFlow = List<WindowEstimateDraft>.from(
         _windowEstimatesForFlow,
-      )..add(_emptyWindowEstimate());
+      )..add(WindowEstimateDraft.defaults());
       _selectedWindowIndex = nextIndex;
     });
-  }
-
-  Map<String, dynamic> _emptyWindowEstimate() {
-    return {
-      'window_name': '',
-      'width': '0ft',
-      'height': '0ft',
-      'glazing_index': 0,
-      'is_georgian_bar_enabled': true,
-      'georgian_bar_design_index': null,
-      'frame_width': '60mm',
-      'frame_color_index': 0,
-      'glass_type': 'Tempered',
-      'glass_color_index': 0,
-      'glass_thickness': '60mm',
-    };
   }
 
   Widget _buildWindowTypeCard(ResponsivePageData data) {
@@ -597,7 +571,9 @@ class _FabricatorWindowEstimateTypePageState
                     ? () => context.pushNamed(
                         AppRouter.fabricatorInspirationGallery,
                         extra: {
-                          'windowEstimates': _windowEstimatesForFlow,
+                          'windowEstimates': _windowEstimatesForFlow
+                              .map((draft) => draft.toJson())
+                              .toList(),
                           'materialType': _materialType,
                         },
                       )
@@ -984,6 +960,3 @@ class _AutoSlidingImageRowState extends State<_AutoSlidingImageRow>
     );
   }
 }
-
-
-

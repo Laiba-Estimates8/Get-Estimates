@@ -21,6 +21,9 @@ class PhoneEntryState {
     required this.status,
     required this.fullName,
     required this.flowKind,
+    required this.phoneDigits,
+    required this.agreed,
+    required this.allowGuestProfileCompletion,
     this.message,
     this.navigation,
   });
@@ -30,18 +33,33 @@ class PhoneEntryState {
         status: PhoneEntryStatus.idle,
         fullName: '',
         flowKind: 'phone-signup',
+        phoneDigits: '',
+        agreed: false,
+        allowGuestProfileCompletion: false,
       );
 
   final PhoneEntryStatus status;
   final String fullName;
   final String flowKind;
+  final String phoneDigits;
+  final bool agreed;
+  final bool allowGuestProfileCompletion;
   final String? message;
   final AuthNavigationResult? navigation;
+
+  bool get isBusy =>
+      status == PhoneEntryStatus.sendingOtp ||
+      status == PhoneEntryStatus.restoringPending;
+
+  bool get canSend => phoneDigits.length == 10 && agreed && !isBusy;
 
   PhoneEntryState copyWith({
     PhoneEntryStatus? status,
     String? fullName,
     String? flowKind,
+    String? phoneDigits,
+    bool? agreed,
+    bool? allowGuestProfileCompletion,
     String? message,
     bool clearMessage = false,
     AuthNavigationResult? navigation,
@@ -51,6 +69,10 @@ class PhoneEntryState {
       status: status ?? this.status,
       fullName: fullName ?? this.fullName,
       flowKind: flowKind ?? this.flowKind,
+      phoneDigits: phoneDigits ?? this.phoneDigits,
+      agreed: agreed ?? this.agreed,
+      allowGuestProfileCompletion:
+          allowGuestProfileCompletion ?? this.allowGuestProfileCompletion,
       message: clearMessage ? null : message ?? this.message,
       navigation: clearNavigation ? null : navigation ?? this.navigation,
     );
@@ -71,12 +93,18 @@ class PhoneEntryCubit extends Cubit<PhoneEntryState> {
   void initialize({
     String flowKind = 'phone-signup',
     bool restoredPendingPhoneAuth = false,
+    String initialPhoneNumber = '',
+    bool allowGuestProfileCompletion = false,
   }) {
     final draft = _loadDraft();
+    final normalizedDigits = _normalizePhoneDigits(initialPhoneNumber);
     emit(
       state.copyWith(
         fullName: draft.fullName.trim(),
         flowKind: flowKind,
+        phoneDigits: normalizedDigits,
+        agreed: normalizedDigits.isNotEmpty || state.agreed,
+        allowGuestProfileCompletion: allowGuestProfileCompletion,
         status: PhoneEntryStatus.idle,
         clearMessage: true,
         clearNavigation: true,
@@ -87,8 +115,18 @@ class PhoneEntryCubit extends Cubit<PhoneEntryState> {
     }
   }
 
-  Future<void> sendOtp({required String phoneNumber}) async {
+  void updatePhoneInput(String rawValue) {
+    emit(state.copyWith(phoneDigits: _normalizePhoneDigits(rawValue)));
+  }
+
+  void setAgreed(bool agreed) {
+    emit(state.copyWith(agreed: agreed));
+  }
+
+  Future<void> sendOtp() async {
+    if (!state.canSend) return;
     final draft = _loadDraft();
+    final phoneNumber = '+92${state.phoneDigits}';
     emit(
       state.copyWith(
         status: PhoneEntryStatus.sendingOtp,
@@ -100,6 +138,7 @@ class PhoneEntryCubit extends Cubit<PhoneEntryState> {
       phoneNumber: phoneNumber,
       flow: state.flowKind,
       draft: draft,
+      allowGuestProfileCompletion: state.allowGuestProfileCompletion,
     );
     result.when(
       success: (value) {
@@ -167,5 +206,15 @@ class PhoneEntryCubit extends Cubit<PhoneEntryState> {
         clearNavigation: true,
       ),
     );
+  }
+
+  String _normalizePhoneDigits(String value) {
+    final digits = value.replaceAll(RegExp(r'\D'), '');
+    final localDigits = digits.startsWith('92') && digits.length >= 12
+        ? digits.substring(2)
+        : digits;
+    return localDigits.length > 10
+        ? localDigits.substring(localDigits.length - 10)
+        : localDigits;
   }
 }

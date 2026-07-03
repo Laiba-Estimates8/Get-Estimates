@@ -1,3 +1,7 @@
+// Shared GetEstimates Firestore rules.
+// Root file is authoritative.
+// If an app keeps a mirrored copy, update root first and then sync every mirrored app copy in the same slice.
+// Do not change one app mirror without reconciling the root file and the other mirrors.
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -142,8 +146,45 @@ service cloud.firestore {
       return isProjectAdminUid() || isAdmin() || isSupport();
     }
 
+    function isSocialReporterProfile() {
+      return userDocExists() && (
+        (
+          'role' in userDoc().data &&
+          userDoc().data.role is string &&
+          userDoc().data.role.lower() in [
+            'social_reporter',
+            'socialreporter',
+            'social reporter',
+            'social-reporter'
+          ]
+        ) ||
+        (
+          'roles' in userDoc().data &&
+          userDoc().data.roles is list &&
+          roleListHasAnyIgnoreCase([
+            'social_reporter',
+            'socialreporter',
+            'social reporter',
+            'social-reporter'
+          ], userDoc().data.roles)
+        )
+      );
+    }
+
+    function isKnownSocialReporterAuth() {
+      return isSignedIn() && (
+        request.auth.uid == 'niCZUUKZkUbCvqQFTu4EjPdcFhR2' ||
+        (
+          request.auth.token.email != null &&
+          request.auth.token.email.lower() == '123@getestimates.pk'
+        )
+      );
+    }
+
     function isSocialReporter() {
-      return hasAnyRole(['social_reporter', 'socialreporter']);
+      return hasAnyRole(['social_reporter', 'socialreporter']) ||
+        isSocialReporterProfile() ||
+        isKnownSocialReporterAuth();
     }
 
     function isEmailSuperAdmin() {
@@ -564,7 +605,8 @@ service cloud.firestore {
       allow list: if isSignedIn() && (
         resource.data.homeownerId == request.auth.uid ||
         isProjectAdminUid() ||
-        isEmailSuperAdmin()
+        isEmailSuperAdmin() ||
+        isFabricatorAppUser()
       );
       allow create: if isSignedIn() &&
         isHomeownerAppUser() &&
@@ -599,10 +641,17 @@ service cloud.firestore {
 
       match /responses/{responseId} {
         allow read: if isSignedIn() && (
+          (
+            responseId == request.auth.uid &&
+            isFabricatorAppUser() &&
+            fabricatorCanAccessBidTaxonomy(
+              bidProjectDoc(projectId).data
+            )
+          ) ||
+          resource.data.vendorId == request.auth.uid ||
           isAdminOrSupport() ||
           isOfficeBidStaff() ||
           bidProjectDoc(projectId).data.homeownerId == request.auth.uid ||
-          resource.data.vendorId == request.auth.uid ||
           (
             isFabricatorAppUser() &&
             fabricatorCanAccessBidTaxonomy(
@@ -781,20 +830,24 @@ service cloud.firestore {
     match /notifications/{notificationId} {
       allow get: if isSignedIn() && (
         isAdminOrSupport() ||
-        resource.data.targetUserId == request.auth.uid
+        resource.data.targetUserId == request.auth.uid ||
+        resource.data.userId == request.auth.uid
       );
       allow list: if isSignedIn() && (
         resource.data.targetUserId == request.auth.uid ||
+        resource.data.userId == request.auth.uid ||
         isProjectAdminUid() ||
         isEmailSuperAdmin()
       );
       allow create: if isSignedIn() && (
         isAdminOrSupport() ||
-        request.resource.data.targetUserId == request.auth.uid
+        request.resource.data.targetUserId == request.auth.uid ||
+        request.resource.data.userId == request.auth.uid
       );
       allow update: if isSignedIn() && (
         isAdminOrSupport() ||
-        resource.data.targetUserId == request.auth.uid
+        resource.data.targetUserId == request.auth.uid ||
+        resource.data.userId == request.auth.uid
       );
       allow delete: if isAdminOrSupport();
     }
@@ -880,6 +933,11 @@ service cloud.firestore {
           )
         )
       );
+      allow delete: if isSignedIn() && isAdminOrSupport();
+    }
+
+    match /social_content_planner_days/{dateKey} {
+      allow read, create, update: if isSignedIn() && (isAdminOrSupport() || isSocialReporter());
       allow delete: if isSignedIn() && isAdminOrSupport();
     }
 

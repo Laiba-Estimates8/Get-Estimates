@@ -1,8 +1,8 @@
 import 'package:go_router/go_router.dart';
 import 'package:app/core/di/injector.dart';
 import 'package:app/core/router/route_payloads.dart';
-import 'package:app/core/fabricator/fabricator_bid_chat_navigation.dart';
 import 'package:app/features/bid_projects/domain/entities/bid_project_models.dart';
+import 'package:app/features/bid_projects/presentation/navigation/open_bid_chat.dart';
 import 'package:app/features/bid_projects/presentation/cubit/fabricator_bid_feed_cubit.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/router/app_router.dart';
@@ -491,9 +491,10 @@ class _BiddableEstimateCard extends StatelessWidget {
                   SizedBox(width: data.sx(12)),
                   InkWell(
                     onTap: () {
-                      openFabricatorBidVendorChat(
+                      openBidProjectChat(
                         context,
                         bidProjectId: listing.bidProjectId,
+                        vendorId: listing.vendorId,
                         peerTitle: listing.customerName,
                       );
                     },
@@ -561,5 +562,3 @@ class _TagChip extends StatelessWidget {
     );
   }
 }
-
-

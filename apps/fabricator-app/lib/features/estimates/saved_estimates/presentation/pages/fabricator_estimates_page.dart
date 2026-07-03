@@ -4,6 +4,7 @@ import 'package:app/core/router/app_router.dart';
 import 'package:app/core/di/injector.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/estimates/shared/domain/entities/estimate_route_payloads.dart';
 import 'package:app/features/estimates/shared/presentation/cubit/saved_estimates_cubit.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/watch_inspiration_wishlist_usecase.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_wishlist_state.dart';
@@ -22,6 +23,10 @@ class FabricatorEstimatesPage extends StatefulWidget {
 }
 
 class _FabricatorEstimatesPageState extends State<FabricatorEstimatesPage> {
+  final SavedEstimatesCubit _savedEstimatesCubit = getIt<SavedEstimatesCubit>();
+  final WatchInspirationWishlistUseCase _watchWishlistUseCase =
+      getIt<WatchInspirationWishlistUseCase>();
+
   bool _showDesigns = false;
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
@@ -88,13 +93,11 @@ class _FabricatorEstimatesPageState extends State<FabricatorEstimatesPage> {
   @override
   void initState() {
     super.initState();
-    _wishlistSubscription = getIt<WatchInspirationWishlistUseCase>()
-        .call()
-        .listen((state) {
-          _wishlistState = state;
-          _onWishlistChanged();
-        });
-    getIt<SavedEstimatesCubit>().clearGlow();
+    _wishlistSubscription = _watchWishlistUseCase.call().listen((state) {
+      _wishlistState = state;
+      _onWishlistChanged();
+    });
+    _savedEstimatesCubit.clearGlow();
   }
 
   @override
@@ -107,7 +110,7 @@ class _FabricatorEstimatesPageState extends State<FabricatorEstimatesPage> {
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<SavedEstimatesCubit, SavedEstimatesCubitState>(
-      bloc: getIt<SavedEstimatesCubit>(),
+      bloc: _savedEstimatesCubit,
       builder: (context, savedState) {
         final isDark = AppColors.isDark(context);
         return ResponsivePage(
@@ -330,17 +333,18 @@ class _FabricatorEstimatesPageState extends State<FabricatorEstimatesPage> {
                                             onView: () => context.pushNamed(
                                               AppRouter
                                                   .fabricatorEstimatePreview,
-                                              extra: {
-                                                'designId':
-                                                    filteredEstimates[index]
-                                                        .designId,
-                                                'title':
-                                                    filteredEstimates[index]
-                                                        .title,
-                                                'dateText':
-                                                    filteredEstimates[index]
-                                                        .dateText,
-                                              },
+                                              extra:
+                                                  EstimatePreviewRoutePayload(
+                                                    designId:
+                                                        filteredEstimates[index]
+                                                            .designId,
+                                                    title:
+                                                        filteredEstimates[index]
+                                                            .title,
+                                                    dateText:
+                                                        filteredEstimates[index]
+                                                            .dateText,
+                                                  ),
                                             ),
                                           ),
                                     )),

@@ -1,6 +1,6 @@
 {
-    "name": "app",
-    "short_name": "app",
+    "name": "Get Estimates +",
+    "short_name": "Get Estimates +",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

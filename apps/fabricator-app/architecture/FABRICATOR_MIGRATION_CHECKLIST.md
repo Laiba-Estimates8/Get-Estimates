@@ -1,6 +1,6 @@
-# Fabricator App Migration Checklist
+# Fabricator Migration Checklist
 
-Last updated: `2026-07-02`
+Last updated: `2026-07-03`
 App: `apps/fabricator-app`
 Standard: GetEstimates Flutter architecture rules + feature-first clean architecture + MVVM via `Cubit`/`Bloc`
 
@@ -8,21 +8,21 @@ Standard: GetEstimates Flutter architecture rules + feature-first clean architec
 
 Use this file as the active migration control document for the fabricator app.
 
-This file is the source of truth for:
+It is the source of truth for:
 
-- what has already been migrated
-- what is still legacy
-- what each agent can work on in parallel
-- what must be checked before a slice is considered complete
-- what notes must be recorded during every migration pass
+- current migration status by feature
+- the remaining legacy ownership still inside presentation
+- independent workstreams for non-communicating agents
+- definition of done for each migration slice
+- the minimum note-keeping and verification rules for every agent
 
-## Locked Target Architecture
+## Locked Architecture Path
 
-Every migrated fabricator slice must follow this path:
+Every migrated fabricator slice must follow:
 
-`page/widget -> Cubit/Bloc -> application use case -> domain repository contract -> data repository impl -> remote/local data source`
+`page/widget -> Cubit/Bloc -> application/usecase -> domain repository contract -> data repository impl -> remote/local data source`
 
-Every migrated feature should live under:
+Target feature layout:
 
 ```text
 lib/features/<feature>/
@@ -38,301 +38,385 @@ lib/features/<feature>/
   presentation/widgets/
 ```
 
-Shared code rules:
+Hard boundaries:
 
 - `lib/core/` is infra only
 - `lib/shared/` is reusable UI/value/helper territory only
-- no feature business logic belongs in `core/`
-- no page should call Firebase/Auth/Firestore/Storage/local persistence directly
+- feature business logic must not live in `core/`
+- pages must not call Firebase/Auth/Firestore/Storage/local persistence directly
+- touched legacy logic should move into the owning feature instead of extending `core/fabricator`
 
 ## Migration Rules
 
-Every agent must follow these rules:
+Every migration agent must follow these rules:
 
-- keep UI and route behavior stable unless explicitly approved
-- do not change route names or route meaning
-- move touched legacy logic into the owning feature instead of extending `core/fabricator`
-- prefer incremental cutovers over giant rewrites
+- keep UI, route names, route payload meaning, and visible flows stable unless explicitly approved
+- prefer incremental cutovers over broad rewrites
 - add or update tests for every real migration slice
 - run `flutter analyze`
 - run `flutter test`
-- update `changelogs/fabricator/2026-07-02.md`
-- update root changelog only if the slice is shared or repo-wide
+- update `changelogs/fabricator/2026-07-03.md`
+- update `changelogs/2026-07-03.md` only if the work is shared, repo-wide, or rules-related
+- if Firebase-backed flows change actual config/rules/indexes, review root Firebase files before finishing
 
 ## Definition Of Done Per Slice
 
-A slice is only complete when all items below are checked:
+A migration slice is only complete when all items below are true for the owned lane:
 
-- [ ] Page no longer imports Firebase/Auth/Firestore/Storage directly
-- [ ] Page no longer imports `core/fabricator/*` for feature behavior
-- [ ] Page only renders UI and dispatches actions
+- [ ] Touched presentation files no longer import Firebase/Auth/Firestore/Storage directly
+- [ ] Touched presentation files no longer import `core/fabricator/*` for feature behavior
+- [ ] Page code only renders and dispatches
 - [ ] State is owned by a feature `Cubit` or `Bloc`
-- [ ] Business actions are moved into `application/usecases/`
+- [ ] Business actions live in `application/usecases/`
 - [ ] Domain repository contracts exist in `domain/repositories/`
-- [ ] Concrete repository implementation exists in `data/repositories/`
-- [ ] Remote data source owns all Firebase/Firestore/Auth/Storage access
-- [ ] Local data source exists when caching, drafts, or offline reads are needed
+- [ ] Repository implementations exist in `data/repositories/`
+- [ ] Remote data source owns Firebase/Auth/Firestore/Storage access
+- [ ] Local data source exists where cache, drafts, restore, or offline-first reads matter
 - [ ] DTO/data models do not leak into presentation state
 - [ ] `GetIt` registrations exist for the new slice
 - [ ] Tests were added or updated
 - [ ] `flutter analyze` passed
 - [ ] `flutter test` passed
-- [ ] Changelog updated
+- [ ] App changelog updated
 
-## Current Status Snapshot
+## Current Status By Feature
 
-### Completed Or Mostly Completed
+### Auth
 
-- [x] App bootstrap / `MaterialApp.router` / modular `GetIt`
-- [x] Route names and typed payload helpers foundation
-- [x] Bid-projects base slice with feed, submit, and bid chat Cubits/use cases
-- [x] Auth draft and pending-phone local flow state moved behind feature layers
-- [x] Profile feature migrated to feature data/domain/application/presentation stack
-- [x] Messaging inbox and support live chat moved behind feature repositories, use cases, and Cubits
+Status: `partial`
 
-### Partially Migrated
+What is already in place:
 
-- [ ] `features/auth`
-  Notes:
-  - pages still own OTP orchestration and direct auth error handling
-  - startup/post-auth routing still depends on legacy user-state helpers
+- `application/data/domain/presentation` structure exists
+- auth draft and pending-phone flow state are behind feature layers
+- sign-in and OTP-related use cases already exist
 
-- [ ] `features/bid_projects`
-  Notes:
-  - still uses `core/fabricator/fabricator_access.dart`
-  - some UI still opens bid chat through old helper paths
+Remaining debt:
 
-- [ ] `features/messaging`
-  Notes:
-  - support chat and inbox are migrated
-  - help screen still needs review for full feature alignment
+- pages still own too much OTP and sign-in orchestration
+- presentation still has auth-specific exception mapping/helpers
+- startup/post-auth route resolution still depends on legacy user-state helpers
 
-### High-Priority Remaining Legacy Areas
+Primary hotspots:
 
-- [ ] `features/shell`
-  Legacy signs:
-  - `fabricator_interface_page.dart` still owns auth/profile/notification listeners
-  - still imports `core/fabricator` bid/project/inspiration helpers
+- `lib/features/auth/presentation/pages/login_signup_page_four_phone_number.dart`
+- `lib/features/auth/presentation/pages/login_signup_page_five_otp_verification.dart`
+- `lib/features/auth/presentation/pages/login_signup_page_six_sign_in.dart`
+- `lib/features/auth/presentation/pages/fabricator_verification_page.dart`
 
-- [ ] `features/notifications`
-  Legacy signs:
-  - notification page has not been moved behind repository + Cubit ownership
+### Bid Projects
 
-- [ ] `features/inspiration_gallery`
-  Legacy signs:
-  - still uses `DesignWishlist.instance`
-  - still uses `InspirationRepository`
-  - still uses `inspiration_gallery_active_query`
-  - still owns query/filter orchestration in pages
+Status: `partial`
 
-- [ ] `features/estimates`
-  Legacy signs:
-  - summary/save pages still use `SavedEstimatesStore.instance`
-  - project save pages still use `SavedProjectsStore.instance`
-  - some estimate pages still write Firestore notifications directly
-  - category pages still depend on `core/fabricator/fabricator_category_map.dart`
+What is already in place:
 
-- [ ] `features/shell/projects`
-  Legacy signs:
-  - still imports `fabricator_bid_projects_repository`
-  - still imports `fabricator_project_feed`
-  - still uses `SavedProjectsStore.instance`
+- feed, submit, and bid chat base architecture exists
+- Cubits/use cases/repository contract wiring already exists
 
-## Legacy Inventory To Retire
+Remaining debt:
 
-These are not all deleted yet, but each must be either migrated or removed:
+- bid chat presentation navigation still resolves vendor identity with `FirebaseAuth.instance`
+- repository implementation still keeps a static singleton escape hatch and heavy raw Firestore shaping
+- route payload cleanup is incomplete in bid-project-adjacent flows
 
-### `core/fabricator/`
+Primary hotspots:
 
-- [ ] `design_wishlist.dart`
-- [ ] `fabricator_access.dart`
-- [ ] `fabricator_account_state.dart`
-- [ ] `fabricator_bid_chat_navigation.dart`
-- [ ] `fabricator_bid_engagement_store.dart`
-- [ ] `fabricator_bid_projects_repository.dart`
-- [ ] `fabricator_category_map.dart`
-- [ ] `fabricator_project_feed.dart`
-- [ ] `fabricator_submitted_bids_store.dart`
-- [ ] `fabricator_user_state_repository.dart`
-- [ ] `inspiration_gallery_active_query.dart`
-- [ ] `inspiration_repository.dart`
-- [ ] `inspiration_user_visible_tags.dart`
-- [ ] `saved_estimates_store.dart`
-- [ ] `saved_projects_store.dart`
+- `lib/features/bid_projects/presentation/pages/fabricator_project_bids_page.dart`
+- `lib/features/bid_projects/presentation/navigation/open_bid_chat.dart`
+- `lib/features/bid_projects/data/repositories/firestore_bid_projects_repository.dart`
 
-Retired in this migration:
+### Messaging
 
-- [x] `fabricator_support_thread.dart`
+Status: `strong for current slice`
 
-## Parallel Workstreams
+What is already in place:
 
-Use these workstreams to split migration across multiple agents.
+- inbox and support live chat are behind repositories, use cases, and Cubits
+- local snapshot caching exists
 
-Each workstream is designed to reduce merge collisions.
+Remaining debt:
 
-### Workstream A: Auth Completion
+- help screen still uses raw route extras for the live-chat handoff
+- route payload typing can still be tightened, but the main inbox and live support flows are already feature-owned
 
-Owner files:
+Primary hotspots:
 
-- `lib/features/auth/`
-- related auth DI module
-- auth router guards only when needed
+- `lib/features/messaging/presentation/pages/fabricator_help_page.dart`
 
-Checklist:
+### Profile
 
-- [ ] Add auth flow Cubits/Blocs for sign-in, phone entry, OTP, verification submit
-- [ ] Remove page-owned OTP orchestration
-- [ ] Remove remaining direct auth exception handling from pages
-- [ ] Replace legacy user-state routing helper dependencies with feature-owned contracts
-- [ ] Add auth Cubit tests
+Status: `migrated for current slice`
 
-### Workstream B: Shell + Notifications
+What is already in place:
 
-Owner files:
+- profile load/edit/logout/delete-account flows are behind feature data/domain/application/presentation layers
 
-- `lib/features/shell/`
-- `lib/features/notifications/`
+Rule:
 
-Checklist:
+- keep `profile` out of active work unless it blocks another lane
+- minor singleton cleanup still exists around `AppThemeController.instance`, but do not assign profile as an active lane unless it becomes a blocker
 
-- [ ] Create shell entities, repositories, use cases, Cubit/Bloc
-- [ ] Move auth/profile/notification listeners out of `fabricator_interface_page.dart`
-- [ ] Add notifications repository + Cubit
-- [ ] Move unread badge ownership out of page layer
-- [ ] Remove `core/fabricator` dependencies from shell pages/widgets
+### Shell
 
-### Workstream C: Inspiration Gallery
+Status: `partial`
 
-Owner files:
+What is already in place:
 
-- `lib/features/inspiration_gallery/`
+- shell feature folders, repositories, use cases, and Cubits already exist
 
-Checklist:
+Remaining debt:
 
-- [ ] Add gallery/product/wishlist/filter entities
-- [ ] Add remote/local data sources
-- [ ] Add repository contracts + impls
-- [ ] Replace `DesignWishlist.instance`
-- [ ] Replace `InspirationRepository`
-- [ ] Replace active-query globals
-- [ ] Add gallery/detail Cubits
+- dashboard shell presentation still owns too much lifecycle and orchestration behavior
+- shell pages still pass raw route-extra maps instead of consistently using typed payloads
+- shell project surfaces are feature-owned now, but the top-level page remains too stateful
 
-### Workstream D: Estimates Shared Stores
+Primary hotspots:
 
-Owner files:
+- `lib/features/shell/presentation/pages/fabricator_interface_page.dart`
+- `lib/features/shell/presentation/pages/fabricator_projects_page.dart`
+- `lib/features/shell/presentation/widgets/fabricator_my_project_card.dart`
+- `lib/features/shell/presentation/widgets/fabricator_bottom_nav.dart`
 
-- `lib/features/estimates/`
-- estimate DI module
+### Notifications
 
-Checklist:
+Status: `partial`
 
-- [ ] Create shared estimate entities for drafts, saved estimates, saved projects
-- [ ] Add local data sources for saved estimates/projects
-- [ ] Add repository contracts + impls
-- [ ] Replace `SavedEstimatesStore.instance`
-- [ ] Replace `SavedProjectsStore.instance`
-- [ ] Replace page-owned save/delete operations with Cubits/use cases
+What is already in place:
 
-### Workstream E: Estimate Publish Side Effects
+- folders, repository layer, and `NotificationsCubit` already exist
 
-Owner files:
+Remaining debt:
 
-- `features/estimates/main_gate`
-- `features/estimates/safety_grills`
-- `features/estimates/windows`
-- `features/estimates/aluminum_panels`
-- `features/estimates/preview`
+- shell unread badge and notifications page behavior still need a single consistent typed-navigation owner
+- notification back-navigation still depends on `RouteArgs`
 
-Checklist:
+Primary hotspots:
 
-- [ ] Move Firestore notification writes into remote data sources
-- [ ] Add publish/save-project use cases
-- [ ] Remove direct Firebase user reads from estimate pages
-- [ ] Add Cubit coverage for save/publish flows
+- `lib/features/notifications/presentation/pages/fabricator_notification_page.dart`
+- shell badge surfaces under `features/shell`
 
-### Workstream F: Shell Projects / Saved Projects / Bid Feed Crossovers
+### Inspiration Gallery
 
-Owner files:
+Status: `partial`
 
-- `features/shell/presentation/pages/fabricator_projects_page.dart`
-- `features/shell/presentation/widgets/fabricator_my_project_card.dart`
-- related project entities/repositories
+What is already in place:
 
-Checklist:
+- application/data/domain/presentation structure exists
+- gallery/detail Cubits and repositories exist
 
-- [ ] Remove `fabricator_bid_projects_repository` singleton usage
-- [ ] Remove `fabricator_project_feed` usage from UI
-- [ ] Move saved-project list ownership behind feature repositories and Cubits
-- [ ] Replace old bid-chat navigation helper with typed route payload flow
+Remaining debt:
 
-## Recommended Execution Order
+- gallery and details still lean on raw route-argument maps instead of fully typed payloads
+- product details page still owns too much initialization, image warming, and page orchestration
+- gallery page still initializes feature state from `RouteArgs` in the view layer
 
-If only one agent is working:
+Primary hotspots:
 
-1. Auth completion
-2. Shell + notifications
-3. Inspiration gallery
-4. Estimates shared stores
-5. Estimate publish side effects
-6. Shell projects crossover cleanup
+- `lib/features/inspiration_gallery/presentation/pages/fabricator_inspiration_gallery_page.dart`
+- `lib/features/inspiration_gallery/presentation/pages/fabricator_inspiration_product_details_page.dart`
 
-If multiple agents are working:
+### Estimates
 
-1. Agent 1 -> Workstream A
-2. Agent 2 -> Workstream B
-3. Agent 3 -> Workstream C
-4. Agent 4 -> Workstream D
-5. Agent 5 -> Workstream E
-6. Agent 6 -> Workstream F
+Status: `partial`
 
-## Agent Handoff Template
+What is already in place:
 
-Copy this block into an agent task:
+- `features/estimates/shared` already contains repositories, data sources, use cases, and Cubits
+- `shared/config/fabricator_category_map.dart` is already the current category path where relevant
 
-```md
-Workstream:
-Files owned:
-Goal:
-Current legacy dependencies:
-Target end state:
-Tests required:
-Do not touch:
-Notes for changelog:
-```
+Remaining debt:
+
+- many estimate pages still keep raw `Map<String, dynamic>` draft state in presentation
+- several estimate pages call feature Cubits directly from the page through `getIt` instead of scoping state ownership more cleanly
+- raw route-extra maps still drive window, grills, and preview flows
+- save and publish flows are partly migrated, but page orchestration is still too heavy
+
+Primary hotspots:
+
+- `lib/features/estimates/saved_estimates/presentation/pages/fabricator_estimates_page.dart`
+- `lib/features/estimates/main_gate/presentation/pages/fabricator_main_gate_estimate_page.dart`
+- `lib/features/estimates/safety_grills/presentation/pages/fabricator_safety_grills_estimate_page.dart`
+- `lib/features/estimates/windows/presentation/pages/fabricator_window_estimate_details_page.dart`
+- `lib/features/estimates/windows/presentation/pages/fabricator_window_estimate_summary_page.dart`
+- `lib/features/estimates/aluminum_panels/presentation/pages/fabricator_aluminum_panels_summary_page.dart`
+- `lib/features/estimates/preview/presentation/pages/fabricator_estimate_preview_page.dart`
+
+## Active Legacy Inventory
+
+### Remaining `core/fabricator` dependencies still referenced by active features
+
+- Current scan result: no active `core/fabricator` imports remain under `lib/features/**`
+- This is progress, not completion; the remaining debt has shifted from old helper imports to route-map, presentation-orchestration, and raw-model ownership issues
+
+### Legacy helpers already retired from active work
+
+- `fabricator_support_thread.dart` is retired from the active checklist
+
+### Legacy patterns still present outside `core/fabricator`
+
+- auth presentation still uses `RouteArgs`, widget lifecycle hooks, and page-owned verification dialog orchestration
+- bid-project presentation still contains a direct Firebase auth read in `presentation/navigation/open_bid_chat.dart`
+- shell and notifications still pass raw `extra: {}` maps in several routes
+- messaging help still uses a raw route-extra handoff to live chat
+- inspiration pages still own too much route parsing and detail-page image orchestration
+- estimate pages still keep raw draft maps and route-map mutation in presentation
+- profile keeps minor theme-controller singleton usage, but the feature is otherwise migrated for the current slice
+
+## Independent Workstreams
+
+These workstreams are intentionally sized for agents that do **not** communicate with one another.
+
+### Workstream 1: Auth Completion
+
+Owns:
+
+- `lib/features/auth/**`
+- minimal auth-related DI/router edits only if required
+
+Must not own:
+
+- shell
+- notifications
+- inspiration gallery
+- estimates
+- profile
+- messaging
+- bid-project cleanup outside auth routing contracts
+
+Goals:
+
+- finish auth presentation ownership
+- move remaining OTP/sign-in/verification flow behavior out of pages
+- reduce page-level auth exception handling
+
+### Workstream 2: Shell + Notifications + Projects
+
+Owns:
+
+- `lib/features/shell/**`
+- `lib/features/notifications/**`
+
+Must not own:
+
+- auth
+- inspiration gallery
+- estimates
+- profile
+- messaging
+- bid_projects internals except route/contract usage from shell-owned pages
+
+Goals:
+
+- one agent owns all shell surfaces, unread badge behavior, shell project pages, and notifications together
+- remove dashboard lifecycle/orchestration debt
+- replace remaining raw route-extra map usage in shell and notifications where practical
+- keep shell projects and unread-badge ownership in one lane so navigation and badge work do not collide
+
+### Workstream 3: Inspiration Gallery
+
+Owns:
+
+- `lib/features/inspiration_gallery/**`
+
+Must not own:
+
+- auth
+- shell
+- notifications
+- estimates
+- profile
+- messaging
+- bid_projects
+
+Goals:
+
+- complete the gallery/detail page cutover to existing feature repositories/use cases/Cubits
+- retire remaining legacy wishlist/query/helper ownership from presentation
+
+### Workstream 4: Estimates Full Cutover
+
+Owns:
+
+- `lib/features/estimates/**`
+
+Must not own:
+
+- auth
+- shell
+- notifications
+- inspiration gallery
+- profile
+- messaging
+- bid_projects
+
+Goals:
+
+- keep estimate shared repos/stores and estimate pages in one lane
+- finish page cutover to the already-built `features/estimates/shared` stack
+- remove remaining old store usage and presentation-owned side effects
+
+### Workstream 5: Bid Projects Navigation + Repository Cleanup
+
+Owns:
+
+- `lib/features/bid_projects/**`
+
+Must not own:
+
+- auth
+- shell
+- notifications
+- inspiration gallery
+- estimates
+- profile
+- messaging
+
+Goals:
+
+- remove the presentation-level Firebase auth lookup from bid chat navigation
+- continue typed router payload cleanup for bid-project surfaces
+- reduce repository singleton and raw Firestore-shaping debt without crossing into shell-owned pages
 
 ## Per-Agent Safety Rules
 
-Each agent should lock to one workstream and avoid touching files owned by another agent unless required for DI registration or route wiring.
+Every agent must treat the other four workstreams as blocked.
 
-Allowed cross-cutting touch points:
+Rules:
+
+- do not touch another lane’s owned feature paths
+- do not refactor shared DI/router files beyond the registrations/routes required for your slice
+- do not migrate adjacent pages outside your owned lane
+- do not delete legacy helpers unless all references in your owned lane are removed
+- if a required dependency is owned by another lane, stop and report the blocker instead of crossing boundaries
+- if Firebase-backed flows are touched, do not edit root Firebase files unless the slice changes actual config/rules/indexes
+
+Allowed shared files for every agent:
 
 - `lib/core/di/modules/*.dart`
 - `lib/core/router/*.dart`
 - `test/app/di/injection_test.dart`
-- `changelogs/fabricator/2026-07-02.md`
+- `changelogs/fabricator/2026-07-03.md`
 
-When touching shared files:
+## Note-Keeping Template
 
-- [ ] add only the registrations/routes needed for your slice
-- [ ] do not refactor unrelated registrations
-- [ ] do not revert another agent’s unfinished work
+Every agent should append these notes to its handoff:
 
-## Ongoing Notekeeping Checklist
-
-Every agent should append these notes to their handoff or changelog draft:
-
-- Date and slice name
-- Files migrated
-- Legacy imports removed
-- Direct Firebase/local-storage calls removed from presentation
-- New repository/use-case/Cubit classes added
-- Tests added
-- Verification commands run
-- Remaining blockers
+```md
+Slice name:
+Owned paths:
+Files changed:
+Legacy imports removed:
+Direct Firebase/local-storage calls removed from presentation:
+New repositories/use cases/Cubits added:
+Tests added or updated:
+Verification commands run:
+Remaining blockers:
+Changelog entry summary:
+```
 
 ## Fast Acceptance Audit
 
-Run these checks before calling a slice done:
+Run these commands before calling a slice done:
 
 ```powershell
 rg -n "FirebaseAuth|FirebaseFirestore|FirebaseStorage|LocalStorageService" lib/features
@@ -345,15 +429,16 @@ Expected direction:
 
 - the touched feature’s `presentation/` files should no longer appear in the Firebase/local-storage results
 - the touched feature should stop appearing in `core/fabricator` import results
+- the touched feature should reduce or remove raw `RouteArgs` and `extra: {}` usage where a typed payload already exists or can be safely introduced
 
 ## Next Recommended Slice
 
-If continuing immediately after this document:
+If continuing immediately:
 
-- start with `Workstream B: Shell + Notifications`
+- start with `Workstream 2: Shell + Notifications + Projects`
 
 Reason:
 
-- it unlocks the biggest cluster of remaining cross-feature legacy listeners
-- it reduces direct Firebase usage in the app shell
-- it makes later inspiration and projects work much safer
+- it owns the densest remaining cluster of shell-level listener/orchestration debt
+- it removes the biggest overlap risk for non-communicating agents
+- it makes later inspiration and bid-project cleanup safer
