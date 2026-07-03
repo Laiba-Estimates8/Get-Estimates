@@ -75,7 +75,7 @@ Personal Information:
 • Full name and display name
 • Phone number (used as your account identifier)
 • City and location (Pakistan)
-• Password (stored securely via Firebase Authentication)
+• One-time verification data used to confirm your phone number during sign-in
 
 Usage Information:
 • Estimate requests and history
@@ -98,7 +98,7 @@ We use your information to:
 
 The App uses Google Firebase, which may collect certain data as part of its service delivery:
 
-• Firebase Authentication: Manages secure sign-in using your phone number and password, or via Google/Apple sign-in.
+• Firebase Authentication: Manages secure sign-in using your phone number and one-time OTP verification.
 • Cloud Firestore: Stores your profile, estimates, projects, and gallery data.
 • Firebase Storage: Stores images uploaded through the App.
 • Firebase Cloud Messaging (FCM): Delivers push notifications to your device.
@@ -123,7 +123,7 @@ We retain your personal data for as long as your account is active or as needed 
 We implement industry-standard security measures including:
 • Encrypted data transmission (TLS/HTTPS)
 • Firebase security rules for database access control
-• Secure password hashing via Firebase Authentication
+• Secure phone verification and account access controls via Firebase Authentication
 • Regular security reviews and updates
 
 While we take every precaution, no method of transmission over the internet is 100% secure. We cannot guarantee absolute security of your data.
@@ -210,11 +210,7 @@ void showLegalDialog(BuildContext context, String title) {
                     ),
                     IconButton(
                       onPressed: () => Navigator.of(context).pop(),
-                      icon: Icon(
-                        Icons.close,
-                        size: 20,
-                        color: iconColor,
-                      ),
+                      icon: Icon(Icons.close, size: 20, color: iconColor),
                       splashRadius: 18,
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(

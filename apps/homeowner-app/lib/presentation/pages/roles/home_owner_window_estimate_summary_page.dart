@@ -1,4 +1,6 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/auth/homeowner_auth_access.dart';
+import 'package:app/core/auth/homeowner_auth_gate.dart';
 import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
@@ -1471,7 +1473,43 @@ class _HomeOwnerWindowEstimateSummaryPageState
     }
   }
 
+  HomeownerAuthIntent _currentAuthIntent({String? message}) {
+    return HomeownerAuthIntent(
+      routeName: AppRouter.homeOwnerWindowEstimateSummary,
+      fallbackRouteName: AppRouter.homeOwnerInterface,
+      message: message,
+      routeArguments: {
+        'designId': widget.designId,
+        'title': widget.title,
+        'windowEstimates': _windowEstimatesData,
+        if (widget.previewImageAsset != null)
+          'previewImageAsset': widget.previewImageAsset,
+        if (widget.previewImageAssets != null)
+          'previewImageAssets': widget.previewImageAssets,
+        'materialType': widget.materialType,
+        'folderIconId': widget.folderIconId,
+        if (_selectedWindowIndex >= 0)
+          'selectedWindowIndex': _selectedWindowIndex,
+        if (widget.viewingSavedEstimate) 'viewingSavedEstimate': true,
+        if (widget.savedEstimateFirestoreDocId != null)
+          'savedEstimateFirestoreDocId': widget.savedEstimateFirestoreDocId,
+      },
+    );
+  }
+
   Future<void> _saveEstimate() async {
+    if (!HomeownerAuthGate.isAuthenticated) {
+      await HomeownerAuthGate.requireAuth(
+        context,
+        intent: _currentAuthIntent(
+          message:
+              'Enter your phone number to save estimates to your homeowner account.',
+        ),
+        message:
+            'Enter your phone number to save estimates to your homeowner account.',
+      );
+      return;
+    }
     await _saveToFirebaseAndLocal();
     if (!mounted) return;
     await AppSuccessFeedback.show(context, 'Estimate saved successfully.');
@@ -1524,6 +1562,18 @@ class _HomeOwnerWindowEstimateSummaryPageState
 
   Future<void> _postInMarketplace() async {
     if (_marketplacePosted) return;
+    if (!HomeownerAuthGate.isAuthenticated) {
+      await HomeownerAuthGate.requireAuth(
+        context,
+        intent: _currentAuthIntent(
+          message:
+              'Enter your phone number to post this estimate in the marketplace.',
+        ),
+        message:
+            'Enter your phone number to post this estimate in the marketplace.',
+      );
+      return;
+    }
     await _saveToFirebaseAndLocal(triggerGlow: false);
 
     try {

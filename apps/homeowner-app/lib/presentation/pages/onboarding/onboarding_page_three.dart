@@ -78,9 +78,7 @@ class _OnboardingPageThreeState extends State<OnboardingPageThree> {
             if (isDark)
               Positioned.fill(
                 child: IgnorePointer(
-                  child: ColoredBox(
-                    color: Color(0x42000000),
-                  ),
+                  child: ColoredBox(color: Color(0x42000000)),
                 ),
               ),
             Positioned(
@@ -192,15 +190,13 @@ class _OnboardingPageThreeState extends State<OnboardingPageThree> {
                   appDebugLog(
                     '[STARTUP_FLOW] OnboardingPageThree GetStarted -> '
                     'setHasSeenOnboarding(true) then '
-                    'pushReplacementNamed(${AppRouter.loginSignupOne})',
+                    'pushReplacementNamed(${AppRouter.homeOwnerInterface})',
                   );
-                  await LocalStorageService.instance.setHasSeenOnboarding(
-                    true,
-                  );
+                  await LocalStorageService.instance.setHasSeenOnboarding(true);
                   if (!context.mounted) return;
                   Navigator.of(
                     context,
-                  ).pushReplacementNamed(AppRouter.loginSignupOne);
+                  ).pushReplacementNamed(AppRouter.homeOwnerInterface);
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.white,

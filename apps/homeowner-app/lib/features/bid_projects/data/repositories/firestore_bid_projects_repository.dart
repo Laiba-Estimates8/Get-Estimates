@@ -2,24 +2,20 @@ import 'dart:async';
 
 import 'package:app/features/bid_projects/domain/entities/bid_project_models.dart';
 import 'package:app/features/bid_projects/domain/repositories/bid_projects_repository.dart';
+import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 class FirestoreHomeownerBidProjectsRepository
     implements HomeownerBidProjectsRepositoryContract {
-  FirestoreHomeownerBidProjectsRepository({
-    FirebaseFirestore? firestore,
-    FirebaseAuth? auth,
-  }) : _firestore = firestore ?? FirebaseFirestore.instance,
-       _auth = auth ?? FirebaseAuth.instance;
+  FirestoreHomeownerBidProjectsRepository({FirebaseFirestore? firestore})
+    : _firestore = firestore ?? FirebaseFirestore.instance;
 
   static final FirestoreHomeownerBidProjectsRepository instance =
       FirestoreHomeownerBidProjectsRepository();
 
   final FirebaseFirestore _firestore;
-  final FirebaseAuth _auth;
   static final NumberFormat _pkrFormat = NumberFormat('#,##0', 'en_PK');
 
   String _submittedLabel(DateTime? createdAt) {
@@ -378,7 +374,8 @@ class FirestoreHomeownerBidProjectsRepository
     String imageBase64 = '',
     String imageMime = '',
   }) async {
-    final uid = _auth.currentUser?.uid ?? '';
+    final uid =
+        HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid ?? '';
     if (uid.isEmpty) {
       throw StateError('Sign in to chat.');
     }

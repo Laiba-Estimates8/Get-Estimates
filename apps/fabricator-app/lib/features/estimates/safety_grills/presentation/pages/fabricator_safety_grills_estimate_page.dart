@@ -1,0 +1,724 @@
+import 'package:app/core/fabricator/saved_estimates_store.dart';
+import 'package:app/core/fabricator/saved_projects_store.dart';
+import 'package:app/core/home_owner/estimate_folder_icons.dart';
+import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
+import 'package:app/shared/widgets/app_success_feedback.dart';
+import 'package:app/shared/widgets/responsive_page.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:intl/intl.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
+
+class FabricatorSafetyGrillsEstimatePage extends StatefulWidget {
+  const FabricatorSafetyGrillsEstimatePage({
+    super.key,
+    this.estimateName = 'Railings & Grills',
+    this.lengthText = '0',
+    this.heightText = '0',
+    this.previewImageAsset,
+    this.flowLabel,
+    this.materialPricePerSqft,
+    this.productId,
+    this.estimateSessionId,
+    this.estimateDesignId,
+    this.folderIconId = EstimateFolderIcons.defaultId,
+  });
+
+  static const _designWidth = 375.0;
+  static const _designHeight = 812.0;
+
+  final String estimateName;
+  final String lengthText;
+  final String heightText;
+  final String? previewImageAsset;
+  final String? flowLabel;
+  final double? materialPricePerSqft;
+  final String? productId;
+  final int? estimateSessionId;
+  final String? estimateDesignId;
+  final String folderIconId;
+
+  @override
+  State<FabricatorSafetyGrillsEstimatePage> createState() =>
+      _FabricatorSafetyGrillsEstimatePageState();
+}
+
+class _FabricatorSafetyGrillsEstimatePageState
+    extends State<FabricatorSafetyGrillsEstimatePage> {
+  static const _fallbackPreviewImageAsset = 'assets/images/frame_12.png';
+  static const _defaultPricePerSqft = 15.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final length = _parseDimension(widget.lengthText);
+    final height = _parseDimension(widget.heightText);
+    final areaSqft = length * height;
+    final ratePerSqft = widget.materialPricePerSqft ?? _defaultPricePerSqft;
+    final total = (areaSqft * ratePerSqft);
+
+    return ResponsivePage(
+      designWidth: FabricatorSafetyGrillsEstimatePage._designWidth,
+      designHeight: FabricatorSafetyGrillsEstimatePage._designHeight,
+      backgroundColor: const Color(0xFFF5F5F5),
+      statusBarForegroundColor: Colors.white,
+      builder: (context, data) {
+        return FabricatorStackedRouteWithBottomChrome(
+          backdrop: const Color(0xFFF5F5F5),
+          main: Stack(
+            children: [
+              Positioned.fill(child: _buildHeroBackground(data)),
+              SingleChildScrollView(
+                padding:
+                    EdgeInsets.fromLTRB(
+                          data.sx(16),
+                          data.sy(59),
+                          data.sx(16),
+                          0,
+                        )
+                        .add(
+                          FabricatorStackedNavLayout.scrollBottomOnly(
+                            context,
+                            data,
+                          ),
+                        )
+                        .add(EdgeInsets.only(bottom: data.sy(20))),
+                child: Column(
+                  children: [
+                    _buildTopBar(data),
+                    SizedBox(height: data.sy(98)),
+                    _buildDesignPreviewCard(data),
+                    SizedBox(height: data.sy(18)),
+                    _buildPriceCard(data, areaSqft, total),
+                    SizedBox(height: data.sy(16)),
+                    _buildBottomActions(data),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          bottom: FabricatorBottomNav(
+            data: data,
+            activeTab: FabricatorNavTab.home,
+            useViewPaddingBottomInset: true,
+            disableActiveState: true,
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildHeroBackground(ResponsivePageData data) {
+    final heroImageHeight = data.sy(286).clamp(252.0, 298.0);
+    final bottomFadeHeight = data.sy(112).clamp(96.0, 118.0);
+    return Stack(
+      children: [
+        const Positioned.fill(child: ColoredBox(color: Color(0xFFF5F5F5))),
+        Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          height: heroImageHeight,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.asset(
+                'assets/images/fabricator_header_bg.png',
+                fit: BoxFit.cover,
+              ),
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.bottomCenter,
+                    end: Alignment.topCenter,
+                    colors: [Color(0xFF000000), Color(0x00000000)],
+                    stops: [0.0, 1.0],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          top: heroImageHeight - bottomFadeHeight,
+          height: bottomFadeHeight,
+          child: const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0x00F5F5F5), Color(0xFFF5F5F5)],
+                stops: [0.0, 0.55],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTopBar(ResponsivePageData data) {
+    final flowLabel = widget.flowLabel ?? 'Railings & Grills';
+    return SizedBox(
+      height: data.sy(32).clamp(30.0, 36.0),
+      child: Row(
+        children: [
+          InkWell(
+            onTap: () => Navigator.of(context).pop(),
+            borderRadius: BorderRadius.circular(data.sr(10)),
+            child: Container(
+              width: data.sr(27).clamp(24.0, 27.0),
+              height: data.sr(27).clamp(24.0, 27.0),
+              decoration: BoxDecoration(
+                border: Border.all(color: Colors.white),
+                borderRadius: BorderRadius.circular(data.sr(10)),
+              ),
+              child: Icon(
+                Icons.arrow_back_ios_new_rounded,
+                size: data.sr(13).clamp(11.0, 13.0),
+                color: Colors.white,
+              ),
+            ),
+          ),
+          SizedBox(width: data.sx(12)),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                '$flowLabel Estimate',
+                maxLines: 1,
+                softWrap: false,
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: data.sp(28).clamp(22.0, 28.0),
+                  fontWeight: FontWeight.w600,
+                  height: 24 / 28,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDesignPreviewCard(ResponsivePageData data) {
+    return Container(
+      width: double.infinity,
+      height: data.sy(180).clamp(160.0, 200.0),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0F5F3),
+        borderRadius: BorderRadius.circular(data.sr(25)),
+        border: Border.all(color: const Color(0xFF4C8F70)),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(data.sr(24)),
+        child:
+            widget.previewImageAsset != null &&
+                widget.previewImageAsset!.startsWith('http')
+            ? Image.network(
+                widget.previewImageAsset!,
+                fit: BoxFit.cover,
+                width: double.infinity,
+                height: double.infinity,
+                errorBuilder: (context, error, stackTrace) => Image.asset(
+                  _fallbackPreviewImageAsset,
+                  fit: BoxFit.cover,
+                  width: double.infinity,
+                  height: double.infinity,
+                ),
+              )
+            : Image.asset(
+                widget.previewImageAsset ?? _fallbackPreviewImageAsset,
+                fit: BoxFit.cover,
+                width: double.infinity,
+                height: double.infinity,
+              ),
+      ),
+    );
+  }
+
+  Widget _buildPriceCard(ResponsivePageData data, double area, double total) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(
+        data.sx(21),
+        data.sy(28),
+        data.sx(21),
+        data.sy(28),
+      ),
+      decoration: BoxDecoration(
+        gradient: AppColors.primaryGrGradient,
+        borderRadius: BorderRadius.circular(data.sr(25)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x1A000000),
+            blurRadius: 15,
+            offset: Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Text(
+                'Estimated Price',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: data.sp(16).clamp(14.0, 16.0),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const Spacer(),
+              Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: data.sx(12),
+                  vertical: data.sy(4),
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0x33FFFFFF),
+                  borderRadius: BorderRadius.circular(data.sr(8)),
+                ),
+                child: Text(
+                  'Estimated',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: data.sp(10).clamp(9.0, 10.0),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: data.sy(12)),
+          Container(
+            width: double.infinity,
+            padding: EdgeInsets.all(data.sx(16)),
+            decoration: BoxDecoration(
+              color: const Color(0x1AFFFFFF),
+              borderRadius: BorderRadius.circular(data.sr(16)),
+            ),
+            child: Column(
+              children: [
+                _priceRow(
+                  data,
+                  'Dimensions (${widget.lengthText} × ${widget.heightText})',
+                  '${area.toStringAsFixed(2)} sq. inches',
+                ),
+              ],
+            ),
+          ),
+          SizedBox(height: data.sy(14)),
+          const Divider(color: Color(0x4DFFFFFF), height: 1),
+          SizedBox(height: data.sy(14)),
+          Row(
+            children: [
+              Text(
+                'Total',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: data.sp(18).clamp(16.0, 18.0),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const Spacer(),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    'APPROX',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: data.sp(8).clamp(7.0, 8.0),
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  Text(
+                    'PKR. ${NumberFormat('#,##0.00').format(total)}',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: data.sp(24).clamp(20.0, 24.0),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          SizedBox(height: data.sy(12)),
+          Container(
+            width: double.infinity,
+            padding: EdgeInsets.symmetric(
+              horizontal: data.sx(12),
+              vertical: data.sy(8),
+            ),
+            decoration: BoxDecoration(
+              color: const Color(0x1AFFFFFF),
+              borderRadius: BorderRadius.circular(data.sr(12)),
+            ),
+            child: Text(
+              '* Final price may vary based on material selection and installation complexity',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: const Color(0xB3FFFFFF),
+                fontSize: data.sp(10).clamp(9.0, 10.0),
+                fontWeight: FontWeight.w400,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _priceRow(ResponsivePageData data, String label, String value) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: TextStyle(
+              color: const Color(0xCCFFFFFF),
+              fontSize: data.sp(12).clamp(11.0, 12.0),
+              fontWeight: FontWeight.w400,
+            ),
+          ),
+        ),
+        Text(
+          value,
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: data.sp(14).clamp(13.0, 14.0),
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildBottomActions(ResponsivePageData data) {
+    return Column(
+      children: [
+        Row(
+          children: [
+            _smallOutlineIconButton(
+              data,
+              icon: Icons.save_alt_rounded,
+              svgAsset: 'assets/images/Frame.svg',
+              label: 'Save',
+              onTap: _saveEstimate,
+            ),
+            SizedBox(width: data.sx(8)),
+            Expanded(
+              child: _outlineActionButton(
+                data,
+                icon: Icons.download_rounded,
+                svgAsset: 'assets/images/material-symbols_download.svg',
+                label: 'Download & Share',
+                onTap: _downloadAndShare,
+              ),
+            ),
+          ],
+        ),
+        SizedBox(height: data.sy(12)),
+        SizedBox(
+          width: double.infinity,
+          height: data.sy(46).clamp(42.0, 46.0),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: AppColors.primaryGrGradient,
+              borderRadius: BorderRadius.circular(data.sr(12)),
+            ),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(data.sr(12)),
+              onTap: _postInMarketplace,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.storefront_outlined,
+                    color: Colors.white,
+                    size: data.sr(18),
+                  ),
+                  SizedBox(width: data.sx(10)),
+                  Text(
+                    'Post in Marketplace',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: data.sp(14).clamp(12.0, 14.0),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _outlineActionButton(
+    ResponsivePageData data, {
+    required IconData icon,
+    String? svgAsset,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return SizedBox(
+      height: data.sy(46).clamp(42.0, 46.0),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(data.sr(12)),
+          border: Border.all(color: const Color(0xFF4C8F70)),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(data.sr(12)),
+          onTap: onTap,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (svgAsset != null)
+                SvgPicture.asset(
+                  svgAsset,
+                  width: data.sr(18),
+                  height: data.sr(18),
+                )
+              else
+                Icon(icon, color: const Color(0xFF4C8F70), size: data.sr(18)),
+              SizedBox(width: data.sx(10)),
+              Flexible(
+                child: Text(
+                  label,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: const Color(0xFF4C8F70),
+                    fontSize: data.sp(14).clamp(12.0, 14.0),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _smallOutlineIconButton(
+    ResponsivePageData data, {
+    required IconData icon,
+    String? svgAsset,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    final size = data.sy(46).clamp(42.0, 46.0);
+    return SizedBox(
+      width: data.sx(96).clamp(86.0, 102.0),
+      height: size,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(data.sr(12)),
+          border: Border.all(color: const Color(0xFF4C8F70)),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(data.sr(12)),
+          onTap: onTap,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (svgAsset != null)
+                SvgPicture.asset(
+                  svgAsset,
+                  width: data.sr(16),
+                  height: data.sr(16),
+                )
+              else
+                Icon(icon, color: const Color(0xFF4C8F70), size: data.sr(16)),
+              SizedBox(width: data.sx(6)),
+              Text(
+                label,
+                style: TextStyle(
+                  color: const Color(0xFF4C8F70),
+                  fontSize: data.sp(13).clamp(11.0, 13.0),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  double _parseDimension(String raw) {
+    final normalized = raw.replaceAll(RegExp(r'[^0-9.]'), '');
+    return double.tryParse(normalized) ?? 0;
+  }
+
+  Future<void> _saveEstimateToFirebaseAndLocal() async {
+    final flowLabel = widget.flowLabel ?? 'Railings & Grills';
+    final normalizedFlow = flowLabel.toLowerCase().replaceAll(' ', '-');
+    final title = widget.estimateName.trim().isEmpty
+        ? flowLabel
+        : widget.estimateName.trim();
+
+    SavedEstimatesStore.instance.saveEstimate(
+      designId: '$normalizedFlow-estimate',
+      title: title,
+      folderIconId: widget.folderIconId,
+      flowLabel: flowLabel,
+      lengthText: widget.lengthText,
+      heightText: widget.heightText,
+      previewImageAsset: widget.previewImageAsset?.trim().isNotEmpty == true
+          ? widget.previewImageAsset!.trim()
+          : null,
+      materialPricePerSqft: widget.materialPricePerSqft,
+    );
+
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      final length = _parseDimension(widget.lengthText);
+      final height = _parseDimension(widget.heightText);
+      final areaSqft = length * height;
+      final ratePerSqft = widget.materialPricePerSqft ?? _defaultPricePerSqft;
+      final total = areaSqft * ratePerSqft;
+
+      try {
+        final payload = <String, dynamic>{
+          'userId': user.uid,
+          'title': title,
+          'type': flowLabel,
+          'lengthText': widget.lengthText,
+          'heightText': widget.heightText,
+          'total': total,
+          'createdAt': FieldValue.serverTimestamp(),
+        };
+        EstimateFolderIcons.putFolderIconId(payload, widget.folderIconId);
+        await FirebaseFirestore.instance
+            .collection('saved_estimates')
+            .add(payload);
+
+        await FirebaseFirestore.instance.collection('notifications').add({
+          'userId': user.uid,
+          'title': 'Estimate Saved',
+          'body': 'Your estimate "$title" has been saved to My Estimates.',
+          'createdAt': FieldValue.serverTimestamp(),
+          'read': false,
+          'type': 'estimate_saved',
+        });
+      } catch (e) {
+        debugPrint('Firebase save error: $e');
+      }
+    }
+  }
+
+  Future<void> _saveEstimate() async {
+    await _saveEstimateToFirebaseAndLocal();
+    if (!mounted) return;
+    await AppSuccessFeedback.show(context, 'Estimate saved successfully.');
+  }
+
+  Future<void> _downloadAndShare() async {
+    await _saveEstimateToFirebaseAndLocal();
+    final flowLabel = widget.flowLabel ?? 'Railings & Grills';
+    final title = widget.estimateName.trim().isEmpty
+        ? flowLabel
+        : widget.estimateName.trim();
+    final length = _parseDimension(widget.lengthText);
+    final height = _parseDimension(widget.heightText);
+    final areaSqft = length * height;
+    final ratePerSqft = widget.materialPricePerSqft ?? _defaultPricePerSqft;
+    final total = areaSqft * ratePerSqft;
+
+    final doc = pw.Document();
+    doc.addPage(
+      pw.Page(
+        build: (pw.Context context) {
+          return pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Text(
+                'Estimate: $title',
+                style: pw.TextStyle(
+                  fontSize: 24,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+              ),
+              pw.SizedBox(height: 20),
+              pw.Text(
+                'Type: $flowLabel',
+                style: const pw.TextStyle(fontSize: 18),
+              ),
+              pw.SizedBox(height: 10),
+              pw.Text(
+                'Dimensions: ${widget.lengthText} x ${widget.heightText}',
+              ),
+              pw.Text('Area: ${areaSqft.toStringAsFixed(2)} sq. inches'),
+              pw.SizedBox(height: 20),
+              pw.Text(
+                'Total Price: PKR. ${NumberFormat('#,##0.00').format(total)}',
+                style: pw.TextStyle(
+                  fontSize: 20,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    await Printing.sharePdf(
+      bytes: await doc.save(),
+      filename: '${title.replaceAll(' ', '_')}_estimate.pdf',
+    );
+  }
+
+  Future<void> _postInMarketplace() async {
+    await _saveEstimateToFirebaseAndLocal();
+
+    final flowLabel = widget.flowLabel ?? 'Railings & Grills';
+    final normalizedFlow = flowLabel.toLowerCase().replaceAll(' ', '-');
+    final title = widget.estimateName.trim().isEmpty
+        ? flowLabel
+        : widget.estimateName.trim();
+    SavedProjectsStore.instance.saveProject(
+      designId: '$normalizedFlow-estimate',
+      title: title,
+    );
+
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      try {
+        await FirebaseFirestore.instance.collection('notifications').add({
+          'userId': user.uid,
+          'title': 'Project Posted',
+          'body': 'Your project "$title" has been posted to the Marketplace.',
+          'createdAt': FieldValue.serverTimestamp(),
+          'read': false,
+          'type': 'project_posted',
+        });
+      } catch (e) {
+        debugPrint('Firebase notification error: $e');
+      }
+    }
+
+    if (!mounted) return;
+    await AppSuccessFeedback.show(
+      context,
+      'Saved to your projects. Marketplace bid listings are posted from the homeowner app only.',
+    );
+  }
+}
+

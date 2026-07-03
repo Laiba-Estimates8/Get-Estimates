@@ -71,3 +71,7 @@ app.*.map.json
 /admin-panel/dist/
 /web-app/.env
 /admin-panel/.env
+
+# Firebase Functions (TypeScript)
+/apps/functions/node_modules/
+/apps/functions/lib/

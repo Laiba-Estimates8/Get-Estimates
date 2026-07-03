@@ -54,18 +54,13 @@ class FabricatorSubmitBidState {
 }
 
 class FabricatorSubmitBidCubit extends Cubit<FabricatorSubmitBidState> {
-  FabricatorSubmitBidCubit(
-    this._loadBidProjectContext,
-    this._submitBid,
-  ) : super(const FabricatorSubmitBidState.initial());
+  FabricatorSubmitBidCubit(this._loadBidProjectContext, this._submitBid)
+    : super(const FabricatorSubmitBidState.initial());
 
   final LoadBidProjectContextUseCase _loadBidProjectContext;
   final SubmitBidUseCase _submitBid;
 
-  Future<void> load({
-    required String projectId,
-    required bool readOnly,
-  }) async {
+  Future<void> load({required String projectId, required bool readOnly}) async {
     emit(
       state.copyWith(
         loading: true,
@@ -96,11 +91,7 @@ class FabricatorSubmitBidCubit extends Cubit<FabricatorSubmitBidState> {
     required String proposalText,
   }) async {
     emit(
-      state.copyWith(
-        submitting: true,
-        clearError: true,
-        clearSuccess: true,
-      ),
+      state.copyWith(submitting: true, clearError: true, clearSuccess: true),
     );
     try {
       await _submitBid(

@@ -2,13 +2,15 @@
   "name": "functions",
   "version": "1.0.0",
   "private": true,
+  "main": "lib/index.js",
   "engines": {
     "node": "18"
   },
   "scripts": {
     "build": "tsc",
-    "deploy": "firebase deploy --only functions:onThumbnailCreated",
-    "lint": "eslint --ext .ts src"
+    "deploy": "npm run build && firebase deploy --only functions:onThumbnailCreated,functions:resolveOtpAuthResult",
+    "lint": "eslint --ext .ts src",
+    "backfill:phone-index": "node tools/backfill_phone_account_index.js"
   },
   "dependencies": {
     "firebase-admin": "^11.10.0",

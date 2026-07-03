@@ -30,8 +30,10 @@ Future<double> resolveFirestorePreviewAspectRatio(
 
   final future = () async {
     try {
-      final resolved =
-          await _resolveIntrinsicAspectRatio(trimmed, fallbackUri: fallback);
+      final resolved = await _resolveIntrinsicAspectRatio(
+        trimmed,
+        fallbackUri: fallback,
+      );
       final ratio = _normalizedPreviewAspectRatio(
         resolved ?? kLandscapePreviewAspectRatio,
       );

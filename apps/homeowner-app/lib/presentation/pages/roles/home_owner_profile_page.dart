@@ -1,10 +1,12 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/app_footer_version_label.dart';
+import 'package:app/core/auth/homeowner_auth_gate.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_theme_controller.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/data/repositories/authentication_repository.dart';
+import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/presentation/widgets/home_owner_dashboard_shell_host.dart';
 import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
@@ -56,12 +58,9 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
     if (!mounted) return;
     appDebugLog(
       '[STARTUP_FLOW] Profile Logout -> '
-      'pushNamedAndRemoveUntil(${AppRouter.loginSignupOne})',
+      'pushNamedAndRemoveUntil(${AppRouter.homeOwnerInterface})',
     );
-    Navigator.of(context).pushNamedAndRemoveUntil(
-      AppRouter.loginSignupOne,
-      (route) => false,
-    );
+    await HomeownerAuthGate.goToGuestHome(context);
   }
 
   Future<void> _scheduleAccountDeletionAndSignOut() async {
@@ -70,14 +69,11 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
 
     final scheduledFor = DateTime.now().add(const Duration(days: 7));
     try {
-      await FirebaseFirestore.instance.collection('users').doc(user.uid).set(
-        {
-          'accountDeletionRequestedAt': FieldValue.serverTimestamp(),
-          'accountDeletionScheduledFor': Timestamp.fromDate(scheduledFor),
-          'accountStatus': 'pending_deletion',
-        },
-        SetOptions(merge: true),
-      );
+      await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
+        'accountDeletionRequestedAt': FieldValue.serverTimestamp(),
+        'accountDeletionScheduledFor': Timestamp.fromDate(scheduledFor),
+        'accountStatus': 'pending_deletion',
+      }, SetOptions(merge: true));
     } catch (e) {
       if (!mounted) return;
       await AppMessagePopup.show(
@@ -101,9 +97,7 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
     String? popRoute;
     if (args is Map) {
       final r = args[AppRouter.homeOwnerProfilePopRouteKey];
-      if (r is String &&
-          r.isNotEmpty &&
-          r != AppRouter.homeOwnerProfile) {
+      if (r is String && r.isNotEmpty && r != AppRouter.homeOwnerProfile) {
         popRoute = r;
       }
     }
@@ -249,45 +243,58 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
         : const Color.fromRGBO(255, 255, 255, 0.85);
     final textColor = isDark ? AppColors.darkText : Colors.black;
     return StreamBuilder<DocumentSnapshot>(
-      stream: FirebaseAuth.instance.currentUser != null
+      stream: HomeownerAuthSessionUseCase.instance.authenticatedUser != null
           ? FirebaseFirestore.instance
-              .collection('users')
-              .doc(FirebaseAuth.instance.currentUser!.uid)
-              .snapshots()
+                .collection('users')
+                .doc(HomeownerAuthSessionUseCase.instance.authenticatedUser!.uid)
+                .snapshots()
           : null,
       builder: (context, snapshot) {
         String name = 'User';
         String phoneNumber = '+00 000 0000000';
-        
+
         if (snapshot.hasData && snapshot.data!.exists) {
           final userData = snapshot.data!.data() as Map<String, dynamic>?;
           if (userData != null) {
-            final fn = userData['fullName'] ??
+            final fn =
+                userData['fullName'] ??
                 userData['name'] ??
                 userData['firstName'];
             name = fn?.toString().trim() ?? '';
-            phoneNumber = userData['phoneNumber'] ??
+            phoneNumber =
+                userData['phoneNumber'] ??
                 userData['phone'] ??
-                FirebaseAuth.instance.currentUser?.phoneNumber ??
+                HomeownerAuthSessionUseCase.instance.authenticatedUser?.phoneNumber ??
                 '+00 000 0000000';
           }
         }
         if (name.isEmpty) {
-          final dn = FirebaseAuth.instance.currentUser?.displayName?.trim();
+          final dn = HomeownerAuthSessionUseCase
+              .instance
+              .authenticatedUser
+              ?.displayName
+              ?.trim();
           if (dn != null && dn.isNotEmpty) name = dn;
         }
         if (name.isEmpty) name = 'User';
-        
-        if (phoneNumber == '+00 000 0000000' && FirebaseAuth.instance.currentUser?.phoneNumber != null) {
-            phoneNumber = FirebaseAuth.instance.currentUser!.phoneNumber!;
+
+        if (phoneNumber == '+00 000 0000000' &&
+            HomeownerAuthSessionUseCase.instance.authenticatedUser?.phoneNumber !=
+                null) {
+          phoneNumber =
+              HomeownerAuthSessionUseCase.instance.authenticatedUser!.phoneNumber!;
         }
 
         String initials = '';
         final parts = name.trim().split(RegExp(r'\s+'));
         if (parts.isNotEmpty) {
-          initials += parts.first.isNotEmpty ? parts.first[0].toUpperCase() : '';
+          initials += parts.first.isNotEmpty
+              ? parts.first[0].toUpperCase()
+              : '';
           if (parts.length > 1) {
-            initials += parts.last.isNotEmpty ? parts.last[0].toUpperCase() : '';
+            initials += parts.last.isNotEmpty
+                ? parts.last[0].toUpperCase()
+                : '';
           }
         }
         if (initials.isEmpty) initials = 'U';
@@ -474,10 +481,7 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
             onTap: () =>
                 Navigator.of(context).pushNamed(AppRouter.homeOwnerHelp),
           ),
-          Divider(
-            color: dividerColor,
-            height: data.sy(14),
-          ),
+          Divider(color: dividerColor, height: data.sy(14)),
           _rowItem(
             context: context,
             data: data,
@@ -546,7 +550,11 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
     );
   }
 
-  Widget _cardTitle(BuildContext context, ResponsivePageData data, String title) {
+  Widget _cardTitle(
+    BuildContext context,
+    ResponsivePageData data,
+    String title,
+  ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Text(
       title,
@@ -792,8 +800,8 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
                   color: isSelected
                       ? Colors.white.withValues(alpha: 0.84)
                       : (isDark
-                          ? AppColors.darkMutedText
-                          : const Color(0xFF6B7280)),
+                            ? AppColors.darkMutedText
+                            : const Color(0xFF6B7280)),
                   fontSize: data.sp(10).clamp(9.0, 10.5),
                   fontWeight: FontWeight.w500,
                 ),

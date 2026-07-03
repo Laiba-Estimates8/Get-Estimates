@@ -1,6 +1,7 @@
 import 'dart:developer' as developer;
 
 import 'package:app/core/utils/app_debug_log.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
@@ -120,6 +121,52 @@ void logPhoneAuthException(
   );
 }
 
+void logPhoneAuthFunctionsException(
+  String phase,
+  FirebaseFunctionsException e, {
+  StackTrace? stackTrace,
+}) {
+  final buf = StringBuffer()
+    ..writeln('[PhoneAuth][$phase] FirebaseFunctionsException')
+    ..writeln('  code: ${e.code}')
+    ..writeln('  message: ${e.message}')
+    ..writeln('  details: ${e.details}')
+    ..writeln('  toString: $e');
+
+  appDebugLog(buf.toString());
+
+  if (kDebugMode) {
+    developer.log(
+      buf.toString().trimRight(),
+      name: 'PhoneAuth',
+      error: e,
+      stackTrace: stackTrace ?? StackTrace.current,
+    );
+  }
+
+  appDebugStack(
+    label: '[PhoneAuth][$phase]',
+    stackTrace: stackTrace ?? StackTrace.current,
+    maxFrames: 25,
+  );
+}
+
+void logPhoneAuthUnexpectedError(
+  String phase,
+  Object error, {
+  StackTrace? stackTrace,
+}) {
+  appDebugLog(
+    '[PhoneAuth][$phase] unexpected error '
+    'type=${error.runtimeType} error=$error',
+  );
+  appDebugStack(
+    label: '[PhoneAuth][$phase]',
+    stackTrace: stackTrace ?? StackTrace.current,
+    maxFrames: 25,
+  );
+}
+
 /// User-facing copy for Firebase phone verification failures.
 String friendlyPhoneAuthVerificationMessage(FirebaseAuthException e) {
   return friendlyPhoneAuthMessage(e.code, e.message);
@@ -158,7 +205,7 @@ String friendlyPhoneOtpSubmitMessage(FirebaseAuthException e) {
     case 'too-many-requests':
       return 'Too many attempts. Please try again later.';
     case 'no-current-user':
-      return 'Session expired. Go back and sign in with Google or Apple again.';
+      return 'Session expired. Please restart the OTP flow and try again.';
     case 'credential-already-in-use':
       return 'This number is already on another account. Sign in with that account or use a different number.';
     case 'provider-already-linked':

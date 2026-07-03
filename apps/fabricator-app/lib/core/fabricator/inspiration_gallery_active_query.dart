@@ -44,9 +44,7 @@ void invalidateActiveInspirationGalleryDocumentCache() {
 }
 
 Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
-fetchActiveInspirationGalleryDocuments({
-  bool forceRefresh = false,
-}) async {
+fetchActiveInspirationGalleryDocuments({bool forceRefresh = false}) async {
   if (!forceRefresh &&
       _cachedGalleryDocs != null &&
       _cachedGalleryDocsAt != null &&
@@ -64,7 +62,8 @@ fetchActiveInspirationGalleryDocuments({
         _cachedGalleryDocsAt = DateTime.now();
         _galleryDocsInFlight = null;
         return docs;
-      }).catchError((Object e) {
+      })
+      .catchError((Object e) {
         _galleryDocsInFlight = null;
         throw e;
       });
@@ -74,7 +73,9 @@ fetchActiveInspirationGalleryDocuments({
 
 Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
 _fetchActiveInspirationGalleryDocuments() async {
-  final collection = FirebaseFirestore.instance.collection('inspiration_gallery');
+  final collection = FirebaseFirestore.instance.collection(
+    'inspiration_gallery',
+  );
   try {
     final snapshot = await collection
         .where('status', isEqualTo: 'active')
@@ -122,8 +123,9 @@ _fetchActiveInspirationGalleryDocuments() async {
         .get()
         .timeout(
           _firestoreGalleryFetchTimeout,
-          onTimeout: () =>
-              throw TimeoutException('Firestore gallery fallback fetch timed out'),
+          onTimeout: () => throw TimeoutException(
+            'Firestore gallery fallback fetch timed out',
+          ),
         );
     final docs = broad.docs.where((d) => _isActiveForGallery(d.data())).toList()
       ..sort(_cmpUpdatedAtNewestFirst);
@@ -135,9 +137,7 @@ _fetchActiveInspirationGalleryDocuments() async {
 }
 
 Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
-    fetchActiveInspirationProductDocuments({
-  bool forceRefresh = false,
-}) async {
+fetchActiveInspirationProductDocuments({bool forceRefresh = false}) async {
   if (!forceRefresh &&
       _cachedProductDocs != null &&
       _cachedProductDocsAt != null &&
@@ -155,7 +155,8 @@ Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
         _cachedProductDocsAt = DateTime.now();
         _productDocsInFlight = null;
         return docs;
-      }).catchError((Object e) {
+      })
+      .catchError((Object e) {
         _productDocsInFlight = null;
         throw e;
       });
@@ -164,7 +165,7 @@ Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
 }
 
 Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
-    _fetchActiveInspirationProductDocuments() async {
+_fetchActiveInspirationProductDocuments() async {
   final collection = FirebaseFirestore.instance.collection('products');
   try {
     final snapshot = await collection
@@ -211,8 +212,9 @@ Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
         .get()
         .timeout(
           _firestoreGalleryFetchTimeout,
-          onTimeout: () =>
-              throw TimeoutException('Firestore products fallback fetch timed out'),
+          onTimeout: () => throw TimeoutException(
+            'Firestore products fallback fetch timed out',
+          ),
         );
     final docs = broad.docs.where((d) => _isActiveForGallery(d.data())).toList()
       ..sort(_cmpUpdatedAtNewestFirst);
@@ -220,11 +222,10 @@ Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
   }
 }
 
-typedef ActiveInspirationFirestoreSources =
-    ({
-      List<QueryDocumentSnapshot<Map<String, dynamic>>> galleryDocs,
-      List<QueryDocumentSnapshot<Map<String, dynamic>>> productDocs,
-    });
+typedef ActiveInspirationFirestoreSources = ({
+  List<QueryDocumentSnapshot<Map<String, dynamic>>> galleryDocs,
+  List<QueryDocumentSnapshot<Map<String, dynamic>>> productDocs,
+});
 
 Future<ActiveInspirationFirestoreSources> fetchActiveInspirationSources({
   bool forceRefresh = false,
@@ -253,7 +254,9 @@ List<T> interleaveInspirationGalleryByCategory<T>(
   final buckets = <String, List<T>>{};
   for (final item in source) {
     final key = categoryKey(item).trim().toLowerCase();
-    buckets.putIfAbsent(key.isEmpty ? 'uncategorized' : key, () => []).add(item);
+    buckets
+        .putIfAbsent(key.isEmpty ? 'uncategorized' : key, () => [])
+        .add(item);
   }
 
   if (buckets.length <= 1) {

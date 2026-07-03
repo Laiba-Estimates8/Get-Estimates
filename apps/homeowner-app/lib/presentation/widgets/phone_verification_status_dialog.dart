@@ -25,6 +25,7 @@ class PhoneVerificationDialogController extends ChangeNotifier {
   String get title => _title;
   String get message => _message;
   bool get isActive => _state != PhoneVerificationUiState.idle;
+  bool get isVerifying => _state == PhoneVerificationUiState.verifying;
   bool get needsRestore => isActive && !_dialogMounted;
   bool get showRetryAction => _state == PhoneVerificationUiState.failed;
   bool get canDismissFromBackdrop =>
@@ -43,6 +44,15 @@ class PhoneVerificationDialogController extends ChangeNotifier {
     _onRetry = null;
     notifyListeners();
     await ensureVisible(context);
+  }
+
+  void updateVerifyingMessage({String? title, required String message}) {
+    if (_state != PhoneVerificationUiState.verifying) return;
+    if (title != null) {
+      _title = title;
+    }
+    _message = message;
+    notifyListeners();
   }
 
   Future<void> showSuccess(

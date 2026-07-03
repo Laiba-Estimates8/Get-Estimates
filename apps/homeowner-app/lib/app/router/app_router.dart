@@ -7,8 +7,6 @@ import 'package:app/presentation/pages/auth/login_signup_page_three_sign_up_form
 import 'package:app/presentation/pages/auth/login_signup_page_four_phone_number.dart';
 import 'package:app/presentation/pages/auth/login_signup_page_five_otp_verification.dart';
 import 'package:app/presentation/pages/auth/login_signup_page_six_sign_in.dart';
-import 'package:app/presentation/pages/auth/reset_password_page.dart';
-import 'package:app/presentation/pages/auth/change_password_page.dart';
 import 'package:app/presentation/pages/roles/fabricator_interface_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_lets_calculate_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_lets_calculate_doors_gate_page.dart';
@@ -50,6 +48,7 @@ import 'package:app/presentation/pages/roles/home_owner_checkout_payment_proof_p
 import 'package:app/presentation/pages/roles/home_owner_project_bids_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_bid_vendor_chat_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_fabricator_profile_page.dart';
+import 'package:app/presentation/widgets/homeowner_protected_route_gate.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
 import 'package:app/core/home_owner/home_owner_saved_tab.dart';
@@ -69,8 +68,6 @@ class AppRouter {
   static const loginSignupFiveOtpVerification =
       '/login-signup-5-otp-verification';
   static const loginSignupSixSignIn = '/login-signup-6-sign-in';
-  static const resetPassword = '/reset-password';
-  static const changePassword = '/change-password';
   static const homeOwnerInterface = '/role/home-owner';
   static const homeOwnerLetsCalculate = '/role/home-owner/page-2';
   static const homeOwnerLetsCalculateDoorsGate =
@@ -177,6 +174,22 @@ class AppRouter {
     );
   }
 
+  static Widget _protectedHomeownerRoute({
+    required Widget child,
+    required String routeName,
+    Object? arguments,
+    String fallbackRouteName = homeOwnerInterface,
+    String message = 'Enter your phone number to continue with OTP.',
+  }) {
+    return HomeownerProtectedRouteGate(
+      routeName: routeName,
+      routeArguments: RouteArgs.fromObject(arguments),
+      fallbackRouteName: fallbackRouteName,
+      message: message,
+      child: child,
+    );
+  }
+
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
     logOnGenerateRouteStart(settings.name);
     switch (settings.name) {
@@ -223,16 +236,6 @@ class AppRouter {
       case loginSignupSixSignIn:
         return _buildRoute(
           child: const LoginSignupPageSixSignIn(),
-          settings: settings,
-        );
-      case resetPassword:
-        return _buildRoute(
-          child: const ResetPasswordPage(),
-          settings: settings,
-        );
-      case changePassword:
-        return _buildRoute(
-          child: const ChangePasswordPage(),
           settings: settings,
         );
       case homeOwnerInterface:
@@ -525,37 +528,65 @@ class AppRouter {
         );
       case homeOwnerNotification:
         return _buildRoute(
-          child: const HomeOwnerNotificationPage(),
+          child: _protectedHomeownerRoute(
+            routeName: homeOwnerNotification,
+            arguments: settings.arguments,
+            message:
+                'Enter your phone number to view your homeowner notifications.',
+            child: const HomeOwnerNotificationPage(),
+          ),
           settings: settings,
         );
       case homeOwnerEstimates:
         final estArgs = RouteArgs.fromObject(settings.arguments);
         return _buildRoute(
-          child: HomeOwnerMainShell(
-            initialTabIndex: 1,
-            highlightEstimateId: RouteArgs.string(
-              estArgs,
-              kHomeOwnerEstimateHighlightIdArg,
-            ),
-            initialSavedTab: parseHomeOwnerSavedTab(
-              RouteArgs.string(estArgs, kHomeOwnerSavedTabArg),
+          child: _protectedHomeownerRoute(
+            routeName: homeOwnerEstimates,
+            arguments: settings.arguments,
+            message:
+                'Enter your phone number to open your saved estimates and synced items.',
+            child: HomeOwnerMainShell(
+              initialTabIndex: 1,
+              highlightEstimateId: RouteArgs.string(
+                estArgs,
+                kHomeOwnerEstimateHighlightIdArg,
+              ),
+              initialSavedTab: parseHomeOwnerSavedTab(
+                RouteArgs.string(estArgs, kHomeOwnerSavedTabArg),
+              ),
             ),
           ),
           settings: settings,
         );
       case homeOwnerProjects:
         return _buildRoute(
-          child: const HomeOwnerMainShell(initialTabIndex: 2),
+          child: _protectedHomeownerRoute(
+            routeName: homeOwnerProjects,
+            arguments: settings.arguments,
+            message:
+                'Enter your phone number to manage your homeowner projects.',
+            child: const HomeOwnerMainShell(initialTabIndex: 2),
+          ),
           settings: settings,
         );
       case homeOwnerProfile:
         return _buildRoute(
-          child: const HomeOwnerMainShell(initialTabIndex: 3),
+          child: _protectedHomeownerRoute(
+            routeName: homeOwnerProfile,
+            arguments: settings.arguments,
+            message:
+                'Enter your phone number to open profile, settings, and account tools.',
+            child: const HomeOwnerMainShell(initialTabIndex: 3),
+          ),
           settings: settings,
         );
       case homeOwnerEditProfile:
         return _buildRoute(
-          child: const HomeOwnerEditProfilePage(),
+          child: _protectedHomeownerRoute(
+            routeName: homeOwnerEditProfile,
+            arguments: settings.arguments,
+            child: const HomeOwnerEditProfilePage(),
+          ),
           settings: settings,
         );
       case homeOwnerHelp:
@@ -570,38 +601,77 @@ class AppRouter {
         );
       case homeOwnerLiveChat:
         return _buildRoute(
-          child: const HomeOwnerLiveChatPage(),
+          child: _protectedHomeownerRoute(
+            routeName: homeOwnerLiveChat,
+            arguments: settings.arguments,
+            message:
+                'Enter your phone number to chat with support from your account.',
+            child: const HomeOwnerLiveChatPage(),
+          ),
           settings: settings,
         );
       case homeOwnerChatThreads:
         return _buildRoute(
-          child: const HomeOwnerChatThreadsPage(),
+          child: _protectedHomeownerRoute(
+            routeName: homeOwnerChatThreads,
+            arguments: settings.arguments,
+            message:
+                'Enter your phone number to open your homeowner message threads.',
+            child: const HomeOwnerChatThreadsPage(),
+          ),
           settings: settings,
         );
       case homeOwnerProjectBids:
         return _buildRoute(
-          child: const HomeOwnerProjectBidsPage(),
+          child: _protectedHomeownerRoute(
+            routeName: homeOwnerProjectBids,
+            arguments: settings.arguments,
+            message:
+                'Enter your phone number to review bids and respond to vendors.',
+            child: const HomeOwnerProjectBidsPage(),
+          ),
           settings: settings,
         );
       case homeOwnerBidVendorChat:
         return _buildRoute(
-          child: const HomeOwnerBidVendorChatPage(),
+          child: _protectedHomeownerRoute(
+            routeName: homeOwnerBidVendorChat,
+            arguments: settings.arguments,
+            message:
+                'Enter your phone number to chat with a vendor about your bid.',
+            child: const HomeOwnerBidVendorChatPage(),
+          ),
           settings: settings,
         );
       case homeOwnerFabricatorProfile:
         return _buildRoute(
-          child: const HomeOwnerFabricatorProfilePage(),
+          child: _protectedHomeownerRoute(
+            routeName: homeOwnerFabricatorProfile,
+            arguments: settings.arguments,
+            child: const HomeOwnerFabricatorProfilePage(),
+          ),
           settings: settings,
         );
       case homeOwnerCheckout:
         return _buildRoute(
-          child: const HomeOwnerCheckoutPage(),
+          child: _protectedHomeownerRoute(
+            routeName: homeOwnerCheckout,
+            arguments: settings.arguments,
+            message: 'Enter your phone number to continue to checkout.',
+            child: const HomeOwnerCheckoutPage(),
+          ),
           settings: settings,
         );
       case homeOwnerCheckoutPaymentProof:
         final proofArgs = RouteArgs.fromObject(settings.arguments);
         return _buildRoute(
-          child: HomeOwnerCheckoutPaymentProofPage.fromRouteArgs(proofArgs),
+          child: _protectedHomeownerRoute(
+            routeName: homeOwnerCheckoutPaymentProof,
+            arguments: settings.arguments,
+            message:
+                'Enter your phone number to continue payment verification.',
+            child: HomeOwnerCheckoutPaymentProofPage.fromRouteArgs(proofArgs),
+          ),
           settings: settings,
         );
       case fabricatorInterface:

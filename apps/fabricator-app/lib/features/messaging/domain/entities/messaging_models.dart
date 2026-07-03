@@ -1,0 +1,69 @@
+enum MessagingAvailability { available, requiresSignIn, forbidden }
+
+enum MessagingThreadType { support, bid }
+
+class MessageInboxThread {
+  const MessageInboxThread({
+    required this.threadId,
+    required this.type,
+    required this.title,
+    required this.sender,
+    required this.preview,
+    required this.updatedAt,
+    required this.unread,
+    required this.unreadCount,
+    this.bidProjectId,
+    this.peerTitle,
+  });
+
+  final String threadId;
+  final MessagingThreadType type;
+  final String title;
+  final String sender;
+  final String preview;
+  final DateTime? updatedAt;
+  final bool unread;
+  final int unreadCount;
+  final String? bidProjectId;
+  final String? peerTitle;
+}
+
+class MessagesInboxSnapshot {
+  const MessagesInboxSnapshot({
+    required this.availability,
+    required this.currentUserId,
+    required this.threads,
+  });
+
+  final MessagingAvailability availability;
+  final String currentUserId;
+  final List<MessageInboxThread> threads;
+}
+
+class SupportChatMessage {
+  const SupportChatMessage({
+    required this.id,
+    required this.senderId,
+    required this.text,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String senderId;
+  final String text;
+  final DateTime? createdAt;
+}
+
+class SupportChatSnapshot {
+  const SupportChatSnapshot({
+    required this.availability,
+    required this.currentUserId,
+    required this.title,
+    required this.messages,
+  });
+
+  final MessagingAvailability availability;
+  final String currentUserId;
+  final String title;
+  final List<SupportChatMessage> messages;
+}

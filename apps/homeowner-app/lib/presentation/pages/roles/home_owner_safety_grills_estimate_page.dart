@@ -1,4 +1,6 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/auth/homeowner_auth_access.dart';
+import 'package:app/core/auth/homeowner_auth_gate.dart';
 import 'package:app/core/home_owner/home_owner_estimate_pdf_builder.dart';
 import 'package:app/core/home_owner/home_owner_estimate_pdf_share.dart';
 import 'package:app/core/home_owner/embedded_svg_picture.dart';
@@ -112,8 +114,9 @@ class _HomeOwnerSafetyGrillsEstimatePageState
   void initState() {
     super.initState();
     _designId = _computePersistedDesignId();
-    WidgetsBinding.instance
-        .addPostFrameCallback((_) => _refreshMarketplacePosted());
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _refreshMarketplacePosted(),
+    );
     final ex = widget.materialPricePerSqft;
     if (ex != null && ex > 0) {
       _ratePerSqft = ex;
@@ -137,8 +140,9 @@ class _HomeOwnerSafetyGrillsEstimatePageState
   }
 
   Future<void> _refreshMarketplacePosted() async {
-    final posted =
-        await MarketplaceBidService().hasActiveListingForDesign(_designId);
+    final posted = await MarketplaceBidService().hasActiveListingForDesign(
+      _designId,
+    );
     if (mounted) setState(() => _marketplacePosted = posted);
   }
 
@@ -157,8 +161,7 @@ class _HomeOwnerSafetyGrillsEstimatePageState
     if (_rateReady) return true;
     AppMessagePopup.show(
       context,
-      message:
-          'Resolving material price… please try again in a moment.',
+      message: 'Resolving material price… please try again in a moment.',
     );
     return false;
   }
@@ -769,8 +772,9 @@ class _HomeOwnerSafetyGrillsEstimatePageState
       flowLabel: flowLabel,
       lengthText: widget.lengthText,
       heightText: widget.heightText,
-      previewImageAsset:
-          (preview != null && preview.isNotEmpty) ? preview : null,
+      previewImageAsset: (preview != null && preview.isNotEmpty)
+          ? preview
+          : null,
       productId: widget.productId?.trim().isNotEmpty == true
           ? widget.productId!.trim()
           : null,
@@ -838,8 +842,54 @@ class _HomeOwnerSafetyGrillsEstimatePageState
     }
   }
 
+  HomeownerAuthIntent _currentAuthIntent({String? message}) {
+    return HomeownerAuthIntent(
+      routeName: AppRouter.homeOwnerSafetyGrillsEstimate,
+      fallbackRouteName: AppRouter.homeOwnerInterface,
+      message: message,
+      routeArguments: {
+        'estimateName': widget.estimateName,
+        'length': widget.lengthText,
+        'height': widget.heightText,
+        if (widget.previewImageAsset != null)
+          'previewImageAsset': widget.previewImageAsset,
+        if (widget.previewImageAssets != null)
+          'previewImageAssets': widget.previewImageAssets,
+        if (widget.flowKind != null) 'flowKind': widget.flowKind,
+        if (widget.flowLabel != null) 'flowLabel': widget.flowLabel,
+        if (widget.materialPricePerSqft != null)
+          'materialPricePerSqft': widget.materialPricePerSqft,
+        if (widget.productId != null) 'productId': widget.productId,
+        if (widget.inspirationDesignId != null)
+          'inspirationDesignId': widget.inspirationDesignId,
+        if (widget.productDescription != null)
+          'productDescription': widget.productDescription,
+        if (widget.estimateSessionId != null)
+          'estimateSessionId': widget.estimateSessionId,
+        if (widget.estimateDesignId != null)
+          'estimateDesignId': widget.estimateDesignId,
+        'folderIconId': widget.folderIconId,
+        if (widget.viewingSavedEstimate) 'viewingSavedEstimate': true,
+        if (widget.savedEstimateFirestoreDocId != null)
+          'savedEstimateFirestoreDocId': widget.savedEstimateFirestoreDocId,
+      },
+    );
+  }
+
   Future<void> _saveEstimate() async {
     if (!_ensureRateReadyForActions()) return;
+    if (!HomeownerAuthGate.isAuthenticated) {
+      await HomeownerAuthGate.requireAuth(
+        context,
+        intent: _currentAuthIntent(
+          message:
+              'Enter your phone number to save estimates to your homeowner account.',
+        ),
+        message:
+            'Enter your phone number to save estimates to your homeowner account.',
+      );
+      return;
+    }
     final cloudOk = await _saveEstimateToFirebaseAndLocal();
     if (!mounted) return;
     final user = FirebaseAuth.instance.currentUser;
@@ -850,10 +900,7 @@ class _HomeOwnerSafetyGrillsEstimatePageState
             'Estimate saved on this device. Sign in to sync to My Estimates in the cloud.',
       );
     } else if (cloudOk) {
-      await AppSuccessFeedback.show(
-        context,
-        'Estimate saved successfully.',
-      );
+      await AppSuccessFeedback.show(context, 'Estimate saved successfully.');
     } else {
       await AppMessagePopup.show(
         context,
@@ -914,6 +961,18 @@ class _HomeOwnerSafetyGrillsEstimatePageState
   Future<void> _postInMarketplace() async {
     if (_marketplacePosted) return;
     if (!_ensureRateReadyForActions()) return;
+    if (!HomeownerAuthGate.isAuthenticated) {
+      await HomeownerAuthGate.requireAuth(
+        context,
+        intent: _currentAuthIntent(
+          message:
+              'Enter your phone number to post this estimate in the marketplace.',
+        ),
+        message:
+            'Enter your phone number to post this estimate in the marketplace.',
+      );
+      return;
+    }
     await _saveEstimateToFirebaseAndLocal();
 
     final flowLabel = widget.flowLabel ?? 'Railings & Grills';
@@ -973,10 +1032,7 @@ class _HomeOwnerSafetyGrillsEstimatePageState
       }
       if (!mounted) return;
       setState(() => _marketplacePosted = true);
-      await AppSuccessFeedback.show(
-        context,
-        'Posted in marketplace.',
-      );
+      await AppSuccessFeedback.show(context, 'Posted in marketplace.');
     } catch (e) {
       if (!mounted) return;
       await AppMessagePopup.show(

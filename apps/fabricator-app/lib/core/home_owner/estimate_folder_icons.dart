@@ -89,7 +89,9 @@ abstract final class EstimateFolderIcons {
       final t = rawId.trim();
       if (t.isNotEmpty && iconsById.containsKey(t)) return t;
     }
-    final migrated = idFromLegacyCodePoint(_coerceInt(d['folderIconCodePoint']));
+    final migrated = idFromLegacyCodePoint(
+      _coerceInt(d['folderIconCodePoint']),
+    );
     return migrated ?? defaultId;
   }
 
@@ -102,7 +104,8 @@ abstract final class EstimateFolderIcons {
         if (t.isNotEmpty && iconsById.containsKey(t)) return t;
       }
     }
-    final cp = _coerceInt(args['folderIconCodePoint']) ??
+    final cp =
+        _coerceInt(args['folderIconCodePoint']) ??
         _coerceInt(args['prefillFolderIconCodePoint']);
     return idFromLegacyCodePoint(cp) ?? defaultId;
   }

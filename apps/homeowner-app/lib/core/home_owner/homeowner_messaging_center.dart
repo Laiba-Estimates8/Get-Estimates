@@ -6,6 +6,7 @@ import 'package:app/core/home_owner/bid_chat_incoming_feedback.dart';
 import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
 import 'package:app/core/services/notification_service.dart';
 import 'package:app/core/utils/app_debug_log.dart';
+import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -186,8 +187,10 @@ class HomeownerMessagingCenter extends ChangeNotifier {
   void ensureStarted() {
     if (_started) return;
     _started = true;
-    FirebaseAuth.instance.authStateChanges().listen(_onAuthChanged);
-    final cur = FirebaseAuth.instance.currentUser;
+    HomeownerAuthSessionUseCase.instance.authenticatedUserChanges.listen(
+      _onAuthChanged,
+    );
+    final cur = HomeownerAuthSessionUseCase.instance.authenticatedUser;
     if (cur != null) {
       unawaited(_bindUser(cur.uid));
     }
