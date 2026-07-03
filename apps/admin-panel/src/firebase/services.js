@@ -4761,3 +4761,214 @@ export async function getSocialDailyPlatformLinksForReporter(submittedByUid, max
     })
     .sort((a, b) => String(b.dateKey).localeCompare(String(a.dateKey)));
 }
+
+const SOCIAL_CONTENT_PLANNER_DAYS_COLLECTION = "social_content_planner_days";
+const SOCIAL_CONTENT_PLANNER_STORAGE_ROOT = "social_content_planner";
+const MAX_SOCIAL_CONTENT_IMAGE_BYTES = 10 * 1024 * 1024;
+
+export const SOCIAL_CONTENT_TYPES = [
+  { key: "videos", label: "Videos" },
+  { key: "reels", label: "Reels" },
+  { key: "statics", label: "Statics" },
+];
+
+const SOCIAL_CONTENT_TYPE_KEYS = new Set(SOCIAL_CONTENT_TYPES.map((x) => x.key));
+
+function assertSocialContentTypeKey(value) {
+  const key = String(value ?? "").trim();
+  if (!SOCIAL_CONTENT_TYPE_KEYS.has(key)) {
+    throw new Error("Invalid content type.");
+  }
+  return key;
+}
+
+function cleanPlannerActor(actor = {}) {
+  return {
+    uid: String(actor.uid ?? "").trim(),
+    name: String(actor.name ?? actor.fullName ?? actor.email ?? "Admin").trim().slice(0, 120) || "Admin",
+    role: String(actor.role ?? "").trim().slice(0, 80),
+  };
+}
+
+function normalizePlannerSection(section) {
+  const rawComments = Array.isArray(section?.comments) ? section.comments : [];
+  return {
+    imageUrl: typeof section?.imageUrl === "string" ? section.imageUrl : "",
+    imagePath: typeof section?.imagePath === "string" ? section.imagePath : "",
+    ideaText: typeof section?.ideaText === "string" ? section.ideaText : "",
+    finalCommentId: typeof section?.finalCommentId === "string" ? section.finalCommentId : "",
+    comments: rawComments
+      .filter((comment) => comment && typeof comment === "object")
+      .map((comment) => ({
+        id: String(comment.id ?? ""),
+        body: String(comment.body ?? ""),
+        authorUid: String(comment.authorUid ?? ""),
+        authorName: String(comment.authorName ?? "Admin"),
+        authorRole: String(comment.authorRole ?? ""),
+        createdAtIso: String(comment.createdAtIso ?? ""),
+      }))
+      .filter((comment) => comment.id && comment.body),
+  };
+}
+
+function emptyPlannerSections() {
+  return Object.fromEntries(SOCIAL_CONTENT_TYPES.map(({ key }) => [key, normalizePlannerSection(null)]));
+}
+
+function normalizePlannerDay(dateKey, data = {}) {
+  const sections = emptyPlannerSections();
+  const rawSections = data.sections && typeof data.sections === "object" ? data.sections : {};
+  for (const { key } of SOCIAL_CONTENT_TYPES) {
+    sections[key] = normalizePlannerSection(rawSections[key]);
+  }
+  const contentType = SOCIAL_CONTENT_TYPE_KEYS.has(String(data.contentType ?? ""))
+    ? String(data.contentType)
+    : "";
+  return {
+    dateKey,
+    contentType,
+    sections,
+    updatedAt: data.updatedAt ?? null,
+    updatedByUid: typeof data.updatedByUid === "string" ? data.updatedByUid : "",
+  };
+}
+
+export async function getSocialContentPlannerDay(dateKey) {
+  if (!dateKey || typeof dateKey !== "string") throw new Error("Invalid date key.");
+  const snap = await getDoc(doc(db, SOCIAL_CONTENT_PLANNER_DAYS_COLLECTION, dateKey));
+  return normalizePlannerDay(dateKey, snap.exists() ? snap.data() ?? {} : {});
+}
+
+export async function saveSocialContentPlannerDayType(dateKey, contentType, actor = {}) {
+  if (!dateKey || typeof dateKey !== "string") throw new Error("Invalid date key.");
+  const key = contentType ? assertSocialContentTypeKey(contentType) : "";
+  const cleanActor = cleanPlannerActor(actor);
+  await setDoc(
+    doc(db, SOCIAL_CONTENT_PLANNER_DAYS_COLLECTION, dateKey),
+    {
+      dateKey,
+      contentType: key,
+      updatedByUid: cleanActor.uid,
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true },
+  );
+}
+
+export async function saveSocialContentPlannerSectionIdea(dateKey, sectionKey, ideaText, actor = {}) {
+  if (!dateKey || typeof dateKey !== "string") throw new Error("Invalid date key.");
+  const key = assertSocialContentTypeKey(sectionKey);
+  const cleanActor = cleanPlannerActor(actor);
+  await setDoc(
+    doc(db, SOCIAL_CONTENT_PLANNER_DAYS_COLLECTION, dateKey),
+    {
+      dateKey,
+      sections: {
+        [key]: {
+          ideaText: String(ideaText ?? "").slice(0, 5000),
+          updatedByUid: cleanActor.uid,
+          updatedAt: serverTimestamp(),
+        },
+      },
+      updatedByUid: cleanActor.uid,
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true },
+  );
+}
+
+export async function uploadSocialContentPlannerSectionImage(dateKey, sectionKey, file, actor = {}) {
+  if (!dateKey || typeof dateKey !== "string") throw new Error("Invalid date key.");
+  const key = assertSocialContentTypeKey(sectionKey);
+  if (!file || !(file instanceof Blob)) throw new Error("Choose an image file.");
+  const mime = String(file.type ?? "");
+  if (!mime.startsWith("image/")) throw new Error("Please upload an image file.");
+  if (file.size > MAX_SOCIAL_CONTENT_IMAGE_BYTES) {
+    throw new Error("Image must be 10 MB or smaller.");
+  }
+  const cleanActor = cleanPlannerActor(actor);
+  const ext = String(file.name ?? "").split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+  const storagePath = `${SOCIAL_CONTENT_PLANNER_STORAGE_ROOT}/${dateKey}/${key}/picture_${Date.now()}.${ext}`;
+  const storageRef = ref(storage, storagePath);
+  await uploadBytes(storageRef, file, { contentType: mime || "image/jpeg" });
+  const imageUrl = await getDownloadURL(storageRef);
+  await setDoc(
+    doc(db, SOCIAL_CONTENT_PLANNER_DAYS_COLLECTION, dateKey),
+    {
+      dateKey,
+      sections: {
+        [key]: {
+          imageUrl,
+          imagePath: storagePath,
+          updatedByUid: cleanActor.uid,
+          updatedAt: serverTimestamp(),
+        },
+      },
+      updatedByUid: cleanActor.uid,
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true },
+  );
+  return { imageUrl, imagePath: storagePath };
+}
+
+export async function addSocialContentPlannerSectionComment(dateKey, sectionKey, body, actor = {}) {
+  if (!dateKey || typeof dateKey !== "string") throw new Error("Invalid date key.");
+  const key = assertSocialContentTypeKey(sectionKey);
+  const text = String(body ?? "").trim();
+  if (!text) throw new Error("Comment is required.");
+  const cleanActor = cleanPlannerActor(actor);
+  const current = await getSocialContentPlannerDay(dateKey);
+  const section = current.sections[key] ?? normalizePlannerSection(null);
+  const comment = {
+    id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+    body: text.slice(0, 2000),
+    authorUid: cleanActor.uid,
+    authorName: cleanActor.name,
+    authorRole: cleanActor.role,
+    createdAtIso: new Date().toISOString(),
+  };
+  await setDoc(
+    doc(db, SOCIAL_CONTENT_PLANNER_DAYS_COLLECTION, dateKey),
+    {
+      dateKey,
+      sections: {
+        [key]: {
+          comments: [...section.comments, comment],
+          updatedByUid: cleanActor.uid,
+          updatedAt: serverTimestamp(),
+        },
+      },
+      updatedByUid: cleanActor.uid,
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true },
+  );
+  return comment;
+}
+
+export async function markSocialContentPlannerFinalComment(dateKey, sectionKey, commentId, actor = {}) {
+  if (!dateKey || typeof dateKey !== "string") throw new Error("Invalid date key.");
+  const key = assertSocialContentTypeKey(sectionKey);
+  const id = String(commentId ?? "").trim();
+  if (!id) throw new Error("Comment is required.");
+  const cleanActor = cleanPlannerActor(actor);
+  await setDoc(
+    doc(db, SOCIAL_CONTENT_PLANNER_DAYS_COLLECTION, dateKey),
+    {
+      dateKey,
+      sections: {
+        [key]: {
+          finalCommentId: id,
+          finalMarkedByUid: cleanActor.uid,
+          finalMarkedAt: serverTimestamp(),
+          updatedByUid: cleanActor.uid,
+          updatedAt: serverTimestamp(),
+        },
+      },
+      updatedByUid: cleanActor.uid,
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true },
+  );
+}

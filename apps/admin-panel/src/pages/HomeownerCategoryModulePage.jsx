@@ -16,19 +16,19 @@ import CategoryCardPriceField from "../components/CategoryCardPriceField.jsx";
 import CategoryStylePictureUpload from "../components/CategoryStylePictureUpload.jsx";
 import ProductImagesField from "../components/ProductImagesField.jsx";
 import { toFriendlyError } from "../utils/format.js";
-import mainGateIconPng from "../../../../assets/images/home_owner_main_gate_icon.png";
-import entranceDoorIconSvg from "../../../../assets/images/home_owner_entrance_door_icon.svg?raw";
-import roomDoorIconSvg from "../../../../assets/images/home_owner_room_door_icon.svg?raw";
-import slidingWindowIconSvg from "../../../../assets/images/SlidingWindowIcon.svg?raw";
-import hingedWindowIconSvg from "../../../../assets/images/HingedWindowIcon.svg?raw";
-import fixedWindowIconSvg from "../../../../assets/images/FixedWindowIcon.svg?raw";
-import kitchenWardrobeIconSvg from "../../../../assets/images/home_owner_kitchen_wardrobe_icon.svg?raw";
-import aluminumPanelIconSvg from "../../../../assets/images/home_owner_aluminium_panel_icon.svg?raw";
-import wardrobePanelsIconSvg from "../../../../assets/images/home_owner_wardrobes_panels_icon.svg?raw";
-import clothingWardrobeTintedIconSvg from "../../../../assets/images/home_owner_clothing_wardrobe_icon_tinted.svg?raw";
-import railingsIconSvg from "../../../../assets/images/home_owner_safety_grills_icon.svg?raw";
-import safetyGrillsTileIconSvg from "../../../../assets/images/home_owner_safety_grills_tile_icon.svg?raw";
-import architecturePlotIconSvg from "../../../../assets/images/home_owner_architecture_plot_icon.svg?raw";
+import mainGateIconPng from "../../../../apps/homeowner-app/assets/images/home_owner_main_gate_icon.png";
+import entranceDoorIconSvg from "../../../../apps/homeowner-app/assets/images/home_owner_entrance_door_icon.svg?raw";
+import roomDoorIconSvg from "../../../../apps/homeowner-app/assets/images/home_owner_room_door_icon.svg?raw";
+import slidingWindowIconSvg from "../../../../apps/homeowner-app/assets/images/SlidingWindowIcon.svg?raw";
+import hingedWindowIconSvg from "../../../../apps/homeowner-app/assets/images/HingedWindowIcon.svg?raw";
+import fixedWindowIconSvg from "../../../../apps/homeowner-app/assets/images/FixedWindowIcon.svg?raw";
+import kitchenWardrobeIconSvg from "../../../../apps/homeowner-app/assets/images/home_owner_kitchen_wardrobe_icon.svg?raw";
+import aluminumPanelIconSvg from "../../../../apps/homeowner-app/assets/images/home_owner_aluminium_panel_icon.svg?raw";
+import wardrobePanelsIconSvg from "../../../../apps/homeowner-app/assets/images/home_owner_wardrobes_panels_icon.svg?raw";
+import clothingWardrobeTintedIconSvg from "../../../../apps/homeowner-app/assets/images/home_owner_clothing_wardrobe_icon.svg?raw";
+import railingsIconSvg from "../../../../apps/homeowner-app/assets/images/home_owner_safety_grills_icon.svg?raw";
+import safetyGrillsTileIconSvg from "../../../../apps/homeowner-app/assets/images/home_owner_safety_grills_tile_icon.svg?raw";
+import architecturePlotIconSvg from "../../../../apps/homeowner-app/assets/images/home_owner_architecture_plot_icon.svg?raw";
 import { DEFAULT_SPACE_DESIGNER_ROOM_ICON_SVG } from "../data/spaceDesignerRoomIconsFromApp.js";
 
 /** Aligns with homeowner app hub id (`railings_grills`). */
@@ -5190,7 +5190,5 @@ function HomeownerCategoryModulePage() {
 }
 
 export default HomeownerCategoryModulePage;
-
-
 
 
