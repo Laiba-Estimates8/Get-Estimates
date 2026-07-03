@@ -151,7 +151,7 @@ function App() {
         <Route
           index
           element={
-            userProfile?.role === "social_reporter" ? (
+            userHasAnyRole(userProfile, ["socialreporter"]) ? (
               <Navigate to="/social-media-tracking" replace />
             ) : (
               <DashboardPage />

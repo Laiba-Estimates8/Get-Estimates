@@ -139,6 +139,31 @@ service firebase.storage {
         isOfficeSuperAdminStorage();
     }
 
+    function isSocialReporterStorage() {
+      return userExists() && (
+        (
+          'role' in userDoc().data &&
+          userDoc().data.role is string &&
+          userDoc().data.role.lower() in [
+            'social_reporter',
+            'socialreporter',
+            'social reporter',
+            'social-reporter'
+          ]
+        ) ||
+        (
+          'roles' in userDoc().data &&
+          userDoc().data.roles is list &&
+          roleListHasAnyIgnoreCase([
+            'social_reporter',
+            'socialreporter',
+            'social reporter',
+            'social-reporter'
+          ], userDoc().data.roles)
+        )
+      );
+    }
+
     // Office Suite employee messaging attachments (`chat_media/...`).
     function isOfficeStaffStorage() {
       return isSignedIn() && hasAnyRole([
@@ -231,7 +256,11 @@ service firebase.storage {
     }
 
     match /social_content_planner/{allPaths=**} {
-      allow read, write: if isSignedIn() && (isAdminOrSupport() || hasAnyRole(['social_reporter', 'socialreporter']));
+      allow read, write: if isSignedIn() && (
+        isAdminOrSupport() ||
+        hasAnyRole(['social_reporter', 'socialreporter']) ||
+        isSocialReporterStorage()
+      );
       allow delete: if isSignedIn() && isAdminOrSupport();
     }
 

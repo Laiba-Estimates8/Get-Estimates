@@ -146,8 +146,33 @@ service cloud.firestore {
       return isProjectAdminUid() || isAdmin() || isSupport();
     }
 
+    function isSocialReporterProfile() {
+      return userDocExists() && (
+        (
+          'role' in userDoc().data &&
+          userDoc().data.role is string &&
+          userDoc().data.role.lower() in [
+            'social_reporter',
+            'socialreporter',
+            'social reporter',
+            'social-reporter'
+          ]
+        ) ||
+        (
+          'roles' in userDoc().data &&
+          userDoc().data.roles is list &&
+          roleListHasAnyIgnoreCase([
+            'social_reporter',
+            'socialreporter',
+            'social reporter',
+            'social-reporter'
+          ], userDoc().data.roles)
+        )
+      );
+    }
+
     function isSocialReporter() {
-      return hasAnyRole(['social_reporter', 'socialreporter']);
+      return hasAnyRole(['social_reporter', 'socialreporter']) || isSocialReporterProfile();
     }
 
     function isEmailSuperAdmin() {

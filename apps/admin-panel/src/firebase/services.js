@@ -3952,7 +3952,7 @@ export async function listAdminAccounts(maxItems = 500) {
         String(data.portal ?? "").trim().toLowerCase() === "admin_panel";
       const isProjectOwner = (data.uid ?? item.id) === PROJECT_OWNER_UID;
       const isLikelyAdminPanelAccount = !email.endsWith("@crm.pk");
-      const isReporter = role === "social_reporter" && hasAdminPanelScope;
+      const isReporter = normalizeRoleKey(role) === "socialreporter" && hasAdminPanelScope;
       const isAdminPanelAdmin =
         (isAdmin && (hasAdminPanelScope || isProjectOwner || isLikelyAdminPanelAccount)) || isReporter;
       return {
