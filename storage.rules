@@ -1,7 +1,6 @@
 // Shared GetEstimates Storage rules.
 // Root file is authoritative.
-// If an app keeps a mirrored copy, update root first and then sync every mirrored app copy in the same slice.
-// Do not change one app mirror without reconciling the root file and the other mirrors.
+// Shared Storage policy is managed only at the repo root.
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
@@ -211,7 +210,7 @@ service firebase.storage {
     function isAllowedFabricatorLicenseContentType() {
       return request.resource != null &&
         request.resource.contentType is string &&
-        request.resource.contentType in ['image/jpeg', 'image/png'];
+        request.resource.contentType.lower().matches('image/.*');
     }
 
     function isAllowedFabricatorLicenseSize() {
