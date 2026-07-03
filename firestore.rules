@@ -641,6 +641,13 @@ service cloud.firestore {
 
       match /responses/{responseId} {
         allow read: if isSignedIn() && (
+          (
+            responseId == request.auth.uid &&
+            isFabricatorAppUser() &&
+            fabricatorCanAccessBidTaxonomy(
+              bidProjectDoc(projectId).data
+            )
+          ) ||
           resource.data.vendorId == request.auth.uid ||
           isAdminOrSupport() ||
           isOfficeBidStaff() ||

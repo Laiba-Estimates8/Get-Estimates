@@ -146,8 +146,45 @@ service cloud.firestore {
       return isProjectAdminUid() || isAdmin() || isSupport();
     }
 
+    function isSocialReporterProfile() {
+      return userDocExists() && (
+        (
+          'role' in userDoc().data &&
+          userDoc().data.role is string &&
+          userDoc().data.role.lower() in [
+            'social_reporter',
+            'socialreporter',
+            'social reporter',
+            'social-reporter'
+          ]
+        ) ||
+        (
+          'roles' in userDoc().data &&
+          userDoc().data.roles is list &&
+          roleListHasAnyIgnoreCase([
+            'social_reporter',
+            'socialreporter',
+            'social reporter',
+            'social-reporter'
+          ], userDoc().data.roles)
+        )
+      );
+    }
+
+    function isKnownSocialReporterAuth() {
+      return isSignedIn() && (
+        request.auth.uid == 'niCZUUKZkUbCvqQFTu4EjPdcFhR2' ||
+        (
+          request.auth.token.email != null &&
+          request.auth.token.email.lower() == '123@getestimates.pk'
+        )
+      );
+    }
+
     function isSocialReporter() {
-      return hasAnyRole(['social_reporter', 'socialreporter']);
+      return hasAnyRole(['social_reporter', 'socialreporter']) ||
+        isSocialReporterProfile() ||
+        isKnownSocialReporterAuth();
     }
 
     function isEmailSuperAdmin() {
@@ -604,6 +641,13 @@ service cloud.firestore {
 
       match /responses/{responseId} {
         allow read: if isSignedIn() && (
+          (
+            responseId == request.auth.uid &&
+            isFabricatorAppUser() &&
+            fabricatorCanAccessBidTaxonomy(
+              bidProjectDoc(projectId).data
+            )
+          ) ||
           resource.data.vendorId == request.auth.uid ||
           isAdminOrSupport() ||
           isOfficeBidStaff() ||

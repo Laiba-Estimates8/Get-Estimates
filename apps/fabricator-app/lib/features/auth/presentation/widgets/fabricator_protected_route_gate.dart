@@ -31,11 +31,12 @@ class FabricatorProtectedRouteGate extends StatefulWidget {
 class _FabricatorProtectedRouteGateState
     extends State<FabricatorProtectedRouteGate> {
   bool _prompted = false;
+  bool _granted = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_prompted || FabricatorAuthGate.isAuthenticated) {
+    if (_prompted) {
       return;
     }
     _prompted = true;
@@ -55,6 +56,9 @@ class _FabricatorProtectedRouteGateState
       if (!mounted ||
           result == FabricatorAuthRequirementResult.granted ||
           result == FabricatorAuthRequirementResult.launchedAuth) {
+        if (mounted && result == FabricatorAuthRequirementResult.granted) {
+          setState(() => _granted = true);
+        }
         return;
       }
       context.goNamed(widget.fallbackRouteName);
@@ -63,7 +67,7 @@ class _FabricatorProtectedRouteGateState
 
   @override
   Widget build(BuildContext context) {
-    if (!FabricatorAuthGate.isAuthenticated) {
+    if (!_granted) {
       return const Scaffold(body: SizedBox.expand());
     }
     return widget.child;

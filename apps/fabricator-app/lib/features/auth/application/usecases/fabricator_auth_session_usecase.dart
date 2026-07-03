@@ -1,4 +1,3 @@
-import 'package:app/core/router/app_router.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/features/auth/domain/entities/fabricator_auth_access_state.dart';
 import 'package:app/features/auth/domain/repositories/auth_route_repository.dart';
@@ -37,13 +36,6 @@ class FabricatorAuthSessionUseCase {
       return FabricatorAuthAccessState.guest;
     }
 
-    final route = await _authRouteRepository.routeForCurrentUser(uid: user.uid);
-    if (route == AppRouter.fabricatorInterface) {
-      return FabricatorAuthAccessState.approved;
-    }
-    if (route == AppRouter.fabricatorApprovalPending) {
-      return FabricatorAuthAccessState.verificationPending;
-    }
-    return FabricatorAuthAccessState.verificationRequired;
+    return _authRouteRepository.accessStateForCurrentUser(uid: user.uid);
   }
 }

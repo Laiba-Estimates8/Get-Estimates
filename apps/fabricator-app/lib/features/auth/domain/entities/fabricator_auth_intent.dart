@@ -35,4 +35,9 @@ class FabricatorAuthIntent {
   }
 }
 
-enum FabricatorAuthRequirementResult { granted, launchedAuth, dismissed }
+enum FabricatorAuthRequirementResult {
+  granted,
+  launchedAuth,
+  blocked,
+  dismissed,
+}

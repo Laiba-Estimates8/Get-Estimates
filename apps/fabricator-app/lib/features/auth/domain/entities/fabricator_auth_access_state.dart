@@ -2,6 +2,7 @@ enum FabricatorAuthAccessState {
   guest,
   pendingOtp,
   verificationRequired,
-  verificationPending,
+  approvalPending,
+  approvalRejected,
   approved,
 }

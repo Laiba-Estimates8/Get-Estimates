@@ -5,10 +5,16 @@ import 'dart:ui' as ui;
 
 import 'package:app/core/di/injector.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:app/core/navigation/route_args_scope.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/router/route_payloads.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/auth/domain/entities/fabricator_auth_access_state.dart';
+import 'package:app/features/auth/presentation/widgets/fabricator_auth_gate.dart';
+import 'package:app/features/auth/presentation/widgets/fabricator_approval_pending_sheet.dart';
+import 'package:app/features/auth/presentation/widgets/fabricator_approval_rejected_sheet.dart';
+import 'package:app/features/auth/presentation/widgets/fabricator_verification_required_sheet.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/load_inspiration_preview_slides_usecase.dart';
 import 'package:app/features/notifications/presentation/cubit/notifications_cubit.dart';
 import 'package:app/features/shell/presentation/cubit/fabricator_projects_cubit.dart';
@@ -23,11 +29,61 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-class FabricatorInterfacePage extends StatelessWidget {
+class FabricatorInterfacePage extends StatefulWidget {
   const FabricatorInterfacePage({super.key});
 
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
+
+  @override
+  State<FabricatorInterfacePage> createState() => _FabricatorInterfacePageState();
+}
+
+class _FabricatorInterfacePageState extends State<FabricatorInterfacePage> {
+  bool _handledInitialSheet = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_handledInitialSheet) return;
+    _handledInitialSheet = true;
+    final args = RouteArgsScope.maybeOf(context) ?? const <String, dynamic>{};
+    final showVerification = args['showVerificationRequiredSheet'] == true;
+    final showPending = args['showApprovalPendingSheet'] == true;
+    final showRejected = args['showApprovalRejectedSheet'] == true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      if (showVerification) {
+        await FabricatorVerificationRequiredSheet.show(context);
+        return;
+      }
+      if (showRejected) {
+        await FabricatorApprovalRejectedSheet.show(context);
+        return;
+      }
+      if (showPending) {
+        await FabricatorApprovalPendingSheet.show(context);
+        return;
+      }
+      final accessState = await FabricatorAuthGate.currentAccessState();
+      if (!mounted) return;
+      switch (accessState) {
+        case FabricatorAuthAccessState.verificationRequired:
+          await FabricatorVerificationRequiredSheet.show(context);
+          return;
+        case FabricatorAuthAccessState.approvalPending:
+          await FabricatorApprovalPendingSheet.show(context);
+          return;
+        case FabricatorAuthAccessState.approvalRejected:
+          await FabricatorApprovalRejectedSheet.show(context);
+          return;
+        case FabricatorAuthAccessState.guest:
+        case FabricatorAuthAccessState.pendingOtp:
+        case FabricatorAuthAccessState.approved:
+          return;
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -38,8 +94,8 @@ class FabricatorInterfacePage extends StatelessWidget {
         BlocProvider(create: (_) => getIt<NotificationsCubit>()..start()),
       ],
       child: ResponsivePage(
-        designWidth: _designWidth,
-        designHeight: _designHeight,
+        designWidth: FabricatorInterfacePage._designWidth,
+        designHeight: FabricatorInterfacePage._designHeight,
         backgroundColor: AppColors.pageBackgroundAlt(context),
         statusBarForegroundColor: Colors.white,
         builder: (context, data) {

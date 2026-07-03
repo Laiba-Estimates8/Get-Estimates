@@ -102,13 +102,11 @@ class _FabricatorVerificationPageState
       child: BlocConsumer<FabricatorVerificationCubit, FabricatorVerificationState>(
         listener: (context, state) async {
           if (state.status == FabricatorVerificationStatus.success) {
-            await showDialog<void>(
-              context: context,
-              barrierDismissible: false,
-              builder: (context) => const _AdminApprovalDialog(),
-            );
             if (!context.mounted) return;
-            context.goNamed(AppRouter.fabricatorApprovalPending);
+            context.goNamed(
+              AppRouter.fabricatorInterface,
+              extra: const <String, dynamic>{'showApprovalPendingSheet': true},
+            );
             return;
           }
           final error = state.errorMessage;
@@ -627,76 +625,6 @@ class _VerificationField extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _AdminApprovalDialog extends StatelessWidget {
-  const _AdminApprovalDialog();
-
-  @override
-  Widget build(BuildContext context) {
-    return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 42),
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 54,
-              height: 54,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFFD6DADF), width: 2),
-              ),
-              child: const Icon(
-                Icons.schedule_rounded,
-                size: 30,
-                color: Color(0xFF9AA1AA),
-              ),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Waiting For Admin Confirmation',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Color(0xFF4A5565),
-                fontSize: 20,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 10),
-            const Text(
-              'Your request has been submitted successfully and is now waiting for admin approval.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Color(0xFF6A7282),
-                fontSize: 12,
-                fontWeight: FontWeight.w400,
-                height: 1.45,
-              ),
-            ),
-            const SizedBox(height: 18),
-            SizedBox(
-              width: double.infinity,
-              child: TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                style: TextButton.styleFrom(
-                  backgroundColor: const Color(0xFFF1F5F3),
-                  foregroundColor: const Color(0xFF3A7057),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child: const Text('OK'),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
