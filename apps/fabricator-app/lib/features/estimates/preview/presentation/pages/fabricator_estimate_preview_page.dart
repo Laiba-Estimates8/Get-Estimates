@@ -1,7 +1,8 @@
 import 'package:go_router/go_router.dart';
+import 'package:app/core/di/injector.dart';
 import 'package:app/core/router/app_router.dart';
-import 'package:app/core/fabricator/saved_estimates_store.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/estimates/shared/presentation/cubit/saved_estimates_cubit.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/shared/widgets/app_success_feedback.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
@@ -40,8 +41,31 @@ class _FabricatorEstimatePreviewPageState
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final previewAsset = widget.previewImageAsset ?? _fallbackPreviewAsset;
-    precacheImage(AssetImage(previewAsset), context);
+    final savedEstimate = getIt<SavedEstimatesCubit>().state.findByDesignId(
+      widget.designId,
+    );
+    final previewAsset =
+        widget.previewImageAsset ??
+        savedEstimate?.previewImageAsset ??
+        _fallbackPreviewAsset;
+    if (!previewAsset.startsWith('http')) {
+      precacheImage(AssetImage(previewAsset), context);
+    }
+    if (_windowEstimatesData.isEmpty && savedEstimate != null) {
+      _windowEstimatesData = List<Map<String, dynamic>>.from(
+        savedEstimate.windowEstimates,
+      );
+      if (_windowEstimatesData.isNotEmpty) {
+        _windowNames = List<String>.generate(_windowEstimatesData.length, (
+          index,
+        ) {
+          final name = (_windowEstimatesData[index]['window_name'] ?? '')
+              .toString()
+              .trim();
+          return name.isEmpty ? 'Window ${index + 1}' : name;
+        });
+      }
+    }
   }
 
   @override
@@ -197,7 +221,9 @@ class _FabricatorEstimatePreviewPageState
             ),
             boxShadow: [
               BoxShadow(
-                color: isDark ? const Color(0x14000000) : const Color(0x12000000),
+                color: isDark
+                    ? const Color(0x14000000)
+                    : const Color(0x12000000),
                 blurRadius: 4,
                 offset: Offset(0, 2),
               ),
@@ -249,7 +275,9 @@ class _FabricatorEstimatePreviewPageState
             border: Border.all(color: AppColors.borderFor(context)),
             boxShadow: [
               BoxShadow(
-                color: isDark ? const Color(0x14000000) : const Color(0x12000000),
+                color: isDark
+                    ? const Color(0x14000000)
+                    : const Color(0x12000000),
                 blurRadius: 4,
                 offset: Offset(0, 2),
               ),
@@ -288,7 +316,13 @@ class _FabricatorEstimatePreviewPageState
   }
 
   Widget _buildPreviewCard(ResponsivePageData data) {
-    final previewAsset = widget.previewImageAsset ?? _fallbackPreviewAsset;
+    final savedEstimate = getIt<SavedEstimatesCubit>().state.findByDesignId(
+      widget.designId,
+    );
+    final previewAsset =
+        widget.previewImageAsset ??
+        savedEstimate?.previewImageAsset ??
+        _fallbackPreviewAsset;
     final selectedWindowName = _windowNames[_selectedWindowIndex];
     return Container(
       width: double.infinity,
@@ -357,12 +391,19 @@ class _FabricatorEstimatePreviewPageState
             child: SizedBox(
               height: data.sy(105).clamp(92.0, 112.0),
               width: double.infinity,
-              child: Image.asset(
-                previewAsset,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) =>
-                    Image.asset(_fallbackPreviewAsset, fit: BoxFit.cover),
-              ),
+              child: previewAsset.startsWith('http')
+                  ? Image.network(
+                      previewAsset,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) =>
+                          Image.asset(_fallbackPreviewAsset, fit: BoxFit.cover),
+                    )
+                  : Image.asset(
+                      previewAsset,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) =>
+                          Image.asset(_fallbackPreviewAsset, fit: BoxFit.cover),
+                    ),
             ),
           ),
         ],
@@ -596,7 +637,7 @@ class _FabricatorEstimatePreviewPageState
   }
 
   Future<void> _onDeleteEstimate() async {
-    final deleted = SavedEstimatesStore.instance.deleteEstimateByDesignId(
+    final deleted = await getIt<SavedEstimatesCubit>().deleteEstimateByDesignId(
       widget.designId,
     );
     if (!mounted) return;
@@ -604,9 +645,7 @@ class _FabricatorEstimatePreviewPageState
       await AppSuccessFeedback.show(context, 'Estimate deleted.');
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Estimate not found in saved list.'),
-        ),
+        const SnackBar(content: Text('Estimate not found in saved list.')),
       );
     }
     if (!mounted) return;
@@ -629,6 +668,3 @@ class _FabricatorEstimatePreviewPageState
     };
   }
 }
-
-
-

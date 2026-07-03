@@ -1,4 +1,4 @@
-import 'package:app/core/fabricator/fabricator_category_map.dart';
+import 'package:app/shared/config/fabricator_category_map.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
 

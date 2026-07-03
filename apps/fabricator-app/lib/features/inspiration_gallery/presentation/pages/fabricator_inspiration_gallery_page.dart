@@ -1,22 +1,24 @@
 import 'package:go_router/go_router.dart';
 import 'dart:async' show unawaited;
 
+import 'package:app/core/di/injector.dart';
 import 'package:app/core/router/app_router.dart';
-import 'package:app/core/fabricator/design_wishlist.dart';
-import 'package:app/core/fabricator/inspiration_gallery_active_query.dart';
-import 'package:app/core/fabricator/inspiration_repository.dart';
-import 'package:app/core/fabricator/inspiration_user_visible_tags.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/images/firestore_preview_aspect_ratio.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/inspiration_gallery/application/usecases/load_inspiration_gallery_usecase.dart';
+import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_filters.dart';
+import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_item.dart';
+import 'package:app/features/inspiration_gallery/data/models/inspiration_gallery_item_model.dart';
+import 'package:app/features/inspiration_gallery/presentation/cubit/inspiration_gallery_cubit.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_back_title_header_row.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 
 class FabricatorInspirationGalleryPage extends StatefulWidget {
@@ -57,7 +59,6 @@ class _FabricatorInspirationGalleryPageState
   static const _kLegacyRailingsHubCategoryId = 'railings_and_grills';
 
   final TextEditingController _searchController = TextEditingController();
-  String _activeFilter = 'All';
   bool _loading = true;
   String _error = '';
   List<String> _filters = const ['All'];
@@ -76,9 +77,13 @@ class _FabricatorInspirationGalleryPageState
   bool _routeWindowEstimatesPresent = false;
   bool _routeArgsRead = false;
 
-  String _filterCategoryId = '';
-  String _filterSubCategoryId = '';
-  final Set<String> _filterSelectedTags = {};
+  InspirationGalleryCubit get _galleryCubit =>
+      context.read<InspirationGalleryCubit>();
+  InspirationGalleryFilters get _galleryFilters => _galleryCubit.state.filters;
+  String get _activeFilter => _galleryFilters.activeFilter;
+  String get _filterCategoryId => _galleryFilters.categoryId;
+  String get _filterSubCategoryId => _galleryFilters.subCategoryId;
+  Set<String> get _filterSelectedTags => _galleryFilters.selectedTags;
 
   int get _activeFilterCount =>
       (_filterCategoryId.isNotEmpty ? 1 : 0) +
@@ -105,8 +110,9 @@ class _FabricatorInspirationGalleryPageState
       chips.add(labelForSubCategory(_filterCategoryId, _filterSubCategoryId));
     }
     if (_filterSelectedTags.isNotEmpty) {
-      final tags = _filterSelectedTags.where(isInspirationUserVisibleTag).toList()
-        ..sort();
+      final tags =
+          _filterSelectedTags.where(isInspirationUserVisibleTag).toList()
+            ..sort();
       chips.addAll(tags);
     }
     return chips;
@@ -134,120 +140,29 @@ class _FabricatorInspirationGalleryPageState
     final windowEstimates = args['windowEstimates'];
     _routeWindowEstimatesPresent =
         windowEstimates is List && windowEstimates.isNotEmpty;
-    _initPresetFiltersFromRoute();
+    _galleryCubit.initialize(
+      InspirationGalleryRouteContext(
+        flowKind: _routeFlowKind,
+        flowLabel: _routeFlowLabel,
+        spaceRoomId: _routeSpaceRoomId,
+        exteriorPlotId: _routeExteriorPlotId,
+        ceilingRoomId: _routeCeilingRoomId,
+        wardrobeSubCategoryId: _routeWardrobeSubCategoryId,
+        railingsGrillsLine: _routeRailingsGrillsLine,
+        windowTypeId: _routeWindowTypeId,
+        windowMaterialType: _routeWindowMaterialType,
+        windowPanelCount: _routeWindowPanelCount,
+        windowEstimatesPresent: _routeWindowEstimatesPresent,
+      ),
+    );
     _loadGalleryItems();
   }
 
-  void _initPresetFiltersFromRoute() {
-    final materialFamily = _windowMaterialFamily(_routeWindowMaterialType);
-    if (_routeFlowKind == 'windowEstimate' || _routeWindowEstimatesPresent) {
-      _filterCategoryId = 'windows';
-      if (materialFamily == 'aluminum') {
-        _filterSelectedTags.add('Aluminum');
-      } else if (materialFamily == 'upvc') {
-        _filterSelectedTags.add('UPVC');
-      }
-    } else if (_routeFlowKind == 'safetyGrills') {
-      _filterCategoryId = _kRailingsHubCategoryId;
-      if (_routeRailingsGrillsLine.isNotEmpty) {
-        _filterSubCategoryId = _routeRailingsGrillsLine;
-      }
-    } else if (_routeFlowKind == 'mainGate' ||
-        _routeFlowKind == 'entranceDoor' ||
-        _routeFlowKind == 'roomDoor') {
-      _filterCategoryId = 'doors_gate';
-      final doorsSubCategory = _doorsGateSubCategoryForRoute(_routeFlowKind);
-      if (doorsSubCategory != null) {
-        _filterSubCategoryId = doorsSubCategory;
-      }
-    } else if (_routeFlowKind == 'aluminumPanel') {
-      _filterCategoryId = 'wardrobe_panels';
-    } else if (_routeFlowKind == 'kitchenWardrobe' ||
-        _routeFlowKind == 'clothingWardrobe') {
-      _filterCategoryId = 'wardrobe_panels';
-      if (_routeFlowLabel.isNotEmpty) {
-        _filterSelectedTags.add(_routeFlowLabel);
-      }
-    } else if (_routeFlowKind == 'spaceDesigner') {
-      _filterCategoryId = 'space_designer';
-      if (_routeFlowLabel.isNotEmpty) {
-        _filterSelectedTags.add(_routeFlowLabel);
-      }
-    }
-  }
-
-  List<String> _readStringList(dynamic value) {
-    if (value is! List) return const <String>[];
-    return value
-        .map((item) => item.toString().trim())
-        .where((item) => item.isNotEmpty)
-        .toList();
-  }
-
-  bool _isVisibleToFabricator(List<String> rawTargetApps) {
-    final targets = rawTargetApps
-        .map((item) => item.trim().toLowerCase())
-        .where((item) => item.isNotEmpty)
-        .toSet();
-    if (targets.isEmpty) return true;
-    return targets.contains('fabricator') || targets.contains('homeowner');
-  }
-
-  List<String> _collectAllTags(Map<String, dynamic> data) {
-    final fromList = _readStringList(data['tags']);
-    final singleTag = (data['tag'] ?? '').toString().trim();
-    final category = (data['category'] ?? '').toString().trim();
-    final sub = (data['subCategory'] ?? '').toString().trim();
-    final merged = <String>{
-      ...fromList,
-      if (singleTag.isNotEmpty) singleTag,
-      if (category.isNotEmpty) category,
-      if (sub.isNotEmpty) sub,
-    };
-    final categoryId = (data['categoryId'] ?? '').toString().trim();
-    final subCategoryId = (data['subCategoryId'] ?? '').toString().trim();
-    final materialId = (data['materialId'] ?? '').toString().trim();
-    if (materialId.isNotEmpty) {
-      merged.add(materialId);
-    }
-
-    final subLower = subCategoryId.toLowerCase();
-    final isKnownWindowSub = _kWindowGallerySubCategoryIds.contains(subLower);
-    final isWindowsCategory =
-        categoryId.toLowerCase() == 'windows' ||
-        categoryId.toLowerCase() == 'window' ||
-        category.toLowerCase() == 'windows' ||
-        category.toLowerCase() == 'window' ||
-        isKnownWindowSub;
-    if (isWindowsCategory && subCategoryId.isNotEmpty) {
-      merged.add('window_type:$subCategoryId');
-    }
-    if (categoryId == 'wardrobe_panels' && subCategoryId.isNotEmpty) {
-      merged.add('wardrobe_subcat:$subCategoryId');
-    }
-    if (categoryId == 'ceilings' && subCategoryId.isNotEmpty) {
-      merged.add('ceiling_room:$subCategoryId');
-    }
-    if (categoryId == 'space_designer' && subCategoryId.isNotEmpty) {
-      merged.add('space_room:$subCategoryId');
-    }
-    return merged.toList();
-  }
-
-  String _extractPrimaryTag(Map<String, dynamic> data, List<String> allTags) {
-    for (final tag in allTags) {
-      if (isInspirationUserVisibleTag(tag)) return tag;
-    }
-    final visible = inspirationUserVisibleTags(_readStringList(data['tags']));
-    if (visible.isNotEmpty) return visible.first;
-    final subCategory = (data['subCategory'] ?? '').toString().trim();
-    if (subCategory.isNotEmpty) return subCategory;
-    final category = (data['category'] ?? '').toString().trim();
-    if (category.isNotEmpty) return category;
-    return 'General';
-  }
-
-  bool _matchesSpaceSelection(_GalleryItemData item, String flowLabel, String roomId) {
+  bool _matchesSpaceSelection(
+    _GalleryItemData item,
+    String flowLabel,
+    String roomId,
+  ) {
     if (item.categoryId.isNotEmpty && item.categoryId != 'space_designer') {
       return false;
     }
@@ -263,7 +178,10 @@ class _FabricatorInspirationGalleryPageState
     return false;
   }
 
-  bool _matchesDoorsGateSubCategory(_GalleryItemData item, String subCategoryId) {
+  bool _matchesDoorsGateSubCategory(
+    _GalleryItemData item,
+    String subCategoryId,
+  ) {
     return item.categoryId == 'doors_gate' &&
         item.subCategoryId == subCategoryId;
   }
@@ -315,7 +233,9 @@ class _FabricatorInspirationGalleryPageState
   String? _windowMaterialFamily(String materialType) {
     final value = materialType.trim().toUpperCase();
     if (value.isEmpty) return null;
-    if (value.contains('UPVC') || value.contains('PVC-U') || value.contains('PVCU')) {
+    if (value.contains('UPVC') ||
+        value.contains('PVC-U') ||
+        value.contains('PVCU')) {
       return 'upvc';
     }
     if (value.contains('ALUM')) return 'aluminum';
@@ -452,7 +372,9 @@ class _FabricatorInspirationGalleryPageState
     return true;
   }
 
-  List<_GalleryItemData> _windowEstimateDisplayPool(List<_GalleryItemData> source) {
+  List<_GalleryItemData> _windowEstimateDisplayPool(
+    List<_GalleryItemData> source,
+  ) {
     final strict = source
         .where(
           (item) => _matchesWindowSelection(
@@ -531,344 +453,119 @@ class _FabricatorInspirationGalleryPageState
     };
   }
 
-  List<_GalleryItemData> _galleryItemsFromRepository() {
-    return InspirationRepository.all
+  List<_GalleryItemData> _mapLoadedItems(List<InspirationGalleryItem> items) {
+    return items
         .map(
-          (product) => _GalleryItemData(
-            id: product.id,
-            title: product.title,
-            tag: product.tag,
-            allTags: product.allTags,
-            displayTags: product.displayTags,
-            description: product.description,
-            imageUrl: product.imageUrl,
-            fallbackImageUrl: product.fallbackImageUrl,
-            galleryImageUrls: product.galleryImageUrls,
-            category: product.category,
-            categoryId: product.categoryId,
-            subCategory: product.subcategory,
-            subCategoryId: product.subCategoryId,
-            productId: product.productId,
-            initialAspectRatio: kPortraitPreviewAspectRatio,
-          ),
-        )
-        .toList();
-  }
-
-  List<_GalleryItemData> _buildRawGalleryItems(
-    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
-  ) {
-    return docs.map((doc) {
-      final data = doc.data();
-      final targetApps = _readStringList(data['targetApps']);
-      final visibleToFabricator = _isVisibleToFabricator(targetApps);
-      if (!visibleToFabricator) return null;
-
-      final title = (data['title'] ?? '').toString().trim();
-      final galleryImageUrls = collectFirestoreImageUris(data);
-      final hero = InspirationRepository.heroAndFallbackForGalleryTile(
-        data,
-        galleryImageUrls,
-      );
-      final imageUrl = hero.displayUri;
-      if (imageUrl.isEmpty) return null;
-      final allTags = _collectAllTags(data);
-      final rawTags = _readStringList(data['tags']);
-
-      return _GalleryItemData(
-        id: doc.id,
-        title: title.isEmpty ? 'Design ${doc.id.substring(0, 6)}' : title,
-        tag: _extractPrimaryTag(data, allTags),
-        allTags: allTags,
-        displayTags: inspirationUserVisibleTags(rawTags),
-        description: (data['description'] ?? '').toString().trim(),
-        imageUrl: imageUrl,
-        fallbackImageUrl: hero.fallbackUri,
-        galleryImageUrls: galleryImageUrls,
-        category: (data['category'] ?? '').toString().trim(),
-        categoryId: (data['categoryId'] ?? '').toString().trim(),
-        subCategory: (data['subCategory'] ?? '').toString().trim(),
-        subCategoryId: (data['subCategoryId'] ?? '').toString().trim(),
-        productId: (data['productId'] ?? '').toString().trim(),
-        initialAspectRatio: kPortraitPreviewAspectRatio,
-      );
-    }).whereType<_GalleryItemData>().where((item) {
-      return !inspirationRowIsArchitectureCategory(
-        category: item.category,
-        categoryId: item.categoryId,
-        subCategory: item.subCategory,
-        subCategoryId: item.subCategoryId,
-        allTags: item.allTags,
-      );
-    }).toList();
-  }
-
-  List<_GalleryItemData> _buildProductGalleryItems(
-    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
-  ) {
-    return docs
-        .map((doc) {
-          final data = doc.data();
-          final targetApps = _readStringList(data['targetApps']);
-          final visibleToFabricator = _isVisibleToFabricator(targetApps);
-          if (!visibleToFabricator) return null;
-
-          final title = (data['title'] ?? data['name'] ?? '').toString().trim();
-          final galleryImageUrls = collectFirestoreImageUris(data);
-          final hero = InspirationRepository.heroAndFallbackForGalleryTile(
-            data,
-            galleryImageUrls,
-          );
-          final imageUrl = hero.displayUri;
-          if (imageUrl.isEmpty) return null;
-
-          final allTags = _collectAllTags(data);
-          final category = (data['category'] ?? '').toString().trim();
-          final categoryId = (data['categoryId'] ?? '').toString().trim();
-          final subCategory = (data['subCategory'] ?? '').toString().trim();
-          final subCategoryId = (data['subCategoryId'] ?? '').toString().trim();
-          if (inspirationRowIsArchitectureCategory(
-            category: category,
-            categoryId: categoryId,
-            subCategory: subCategory,
-            subCategoryId: subCategoryId,
-            allTags: allTags,
-          )) {
-            return null;
-          }
-
-          final rawTags = _readStringList(data['tags']);
-          return _GalleryItemData(
-            id: 'product:${doc.id}',
-            title: title.isEmpty ? 'Product ${doc.id.substring(0, 6)}' : title,
-            tag: _extractPrimaryTag(data, allTags),
-            allTags: allTags,
-            displayTags: inspirationUserVisibleTags(rawTags),
-            description: (data['description'] ?? '').toString().trim(),
-            imageUrl: imageUrl,
-            fallbackImageUrl: hero.fallbackUri,
-            galleryImageUrls: galleryImageUrls,
-            category: category,
-            categoryId: categoryId,
-            subCategory: subCategory,
-            subCategoryId: subCategoryId,
-            productId: doc.id,
-            initialAspectRatio: kPortraitPreviewAspectRatio,
-          );
-        })
-        .whereType<_GalleryItemData>()
-        .toList();
-  }
-
-  void _applyLoadedItems(List<_GalleryItemData> mapped) {
-    if (!mounted) return;
-
-    final isSpaceDesigner = _routeFlowKind == 'spaceDesigner';
-    final isWardrobeFlow =
-        _routeFlowKind == 'kitchenWardrobe' ||
-        _routeFlowKind == 'clothingWardrobe';
-    final isSafetyGrillsRoute = _routeFlowKind == 'safetyGrills';
-    final doorsGateSubCategoryId = _doorsGateSubCategoryForRoute(_routeFlowKind);
-    final scopedWindow =
-        _routeFlowKind == 'windowEstimate' || _routeWindowEstimatesPresent;
-    final isAluminumPanelRoute = _routeFlowKind == 'aluminumPanel';
-
-    final scoped = isSpaceDesigner && _routeFlowLabel.isNotEmpty
-        ? mapped
-            .where(
-              (item) =>
-                  _matchesSpaceSelection(item, _routeFlowLabel, _routeSpaceRoomId),
-            )
-            .toList()
-        : isWardrobeFlow &&
-                (_routeFlowLabel.isNotEmpty ||
-                    _routeWardrobeSubCategoryId.isNotEmpty)
-            ? mapped
-                .where(
-                  (item) => _matchesWardrobeSelection(
-                    item,
-                    _routeFlowKind,
-                    _routeFlowLabel,
-                    _routeWardrobeSubCategoryId,
-                  ),
-                )
-                .toList()
-            : isSafetyGrillsRoute
-                ? mapped
-                    .where(
-                      (item) =>
-                          (item.categoryId == _kRailingsHubCategoryId ||
-                              item.categoryId == _kLegacyRailingsHubCategoryId) &&
-                          _matchesRailingsGrillsLine(item),
-                    )
-                    .toList()
-                : doorsGateSubCategoryId != null
-                    ? mapped
-                        .where(
-                          (item) => _matchesDoorsGateSubCategory(
-                            item,
-                            doorsGateSubCategoryId,
-                          ),
-                        )
-                        .toList()
-                    : scopedWindow
-                        ? _windowEstimateDisplayPool(mapped)
-                        : isAluminumPanelRoute
-                            ? mapped
-                                .where(
-                                  (item) => _matchesAluminumPanelSelection(
-                                    item,
-                                    _routeWardrobeSubCategoryId,
-                                  ),
-                                )
-                                .toList()
-                            : mapped;
-
-    final tagSet = <String>{};
-    for (final item in scoped) {
-      for (final tag in item.allTags) {
-        if (isInspirationUserVisibleTag(tag)) tagSet.add(tag);
-      }
-      if (isInspirationUserVisibleTag(item.tag)) tagSet.add(item.tag);
-    }
-    final availableTags = tagSet.toList()..sort();
-
-    InspirationRepository.replaceAll([
-      for (final item in mapped)
-        if (!inspirationRowIsArchitectureCategory(
-          category: item.category,
-          categoryId: item.categoryId,
-          subCategory: item.subCategory,
-          subCategoryId: item.subCategoryId,
-          allTags: item.allTags,
-        ))
-          InspirationProduct(
+          (item) => _GalleryItemData(
             id: item.id,
             title: item.title,
-            imageUrl: item.imageUrl ?? '',
-            category: item.category,
-            subcategory: item.subCategory,
-            categoryId: item.categoryId,
-            subCategoryId: item.subCategoryId,
-            allTags: item.allTags,
             tag: item.tag,
+            allTags: item.allTags,
             displayTags: item.displayTags,
             description: item.description,
+            imageUrl: item.imageUrl,
+            fallbackImageUrl: item.fallbackImageUrl,
             galleryImageUrls: item.galleryImageUrls,
+            category: item.category,
+            categoryId: item.categoryId,
+            subCategory: item.subCategory,
+            subCategoryId: item.subCategoryId,
             productId: item.productId,
-            fallbackImageUrl: item.fallbackImageUrl ?? '',
+            initialAspectRatio: item.initialAspectRatio,
           ),
-    ]);
-
-    if (_activeFilterCount == 0 && _filterCategoryId.isEmpty) {
-      if (_routeFlowKind == 'windowEstimate' || _routeWindowEstimatesPresent) {
-        _filterCategoryId = 'windows';
-      } else if (_routeFlowKind == 'safetyGrills') {
-        _filterCategoryId = _kRailingsHubCategoryId;
-      } else if (_routeFlowKind == 'kitchenWardrobe' ||
-          _routeFlowKind == 'clothingWardrobe' ||
-          _routeFlowKind == 'aluminumPanel') {
-        _filterCategoryId = 'wardrobe_panels';
-      } else if (_routeFlowKind == 'spaceDesigner') {
-        _filterCategoryId = 'space_designer';
-      }
-    }
-
-    setState(() {
-      _items = scoped;
-      _filters = ['All', ...availableTags];
-      if (_activeFilter != 'All' && !_filters.contains(_activeFilter)) {
-        _activeFilter = 'All';
-      }
-      _loading = false;
-    });
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final uris = scoped
-          .map((item) => item.imageUrl ?? '')
-          .where((uri) => uri.trim().isNotEmpty)
-          .toList(growable: false);
-      unawaited(FirestoreImagePrecache.warmUris(context, uris, limit: 30));
-    });
+        )
+        .toList(growable: false);
   }
 
   Future<void> _loadGalleryItems({bool forceRefresh = false}) async {
     if (!forceRefresh && _items.isNotEmpty) return;
-
-    if (!forceRefresh && InspirationRepository.hasFreshSessionCache) {
-      final cached = interleaveInspirationGalleryByCategory(
-        _galleryItemsFromRepository(),
-        (item) =>
-            item.categoryId.trim().isNotEmpty ? item.categoryId : item.category,
-      );
-      _applyLoadedItems(cached);
-      return;
-    }
-
     try {
       setState(() {
         _loading = true;
         _error = '';
       });
-      final sources = await fetchActiveInspirationSources();
-      final galleryItems = _buildRawGalleryItems(sources.galleryDocs);
-      final seenProductIds = galleryItems
-          .map((item) => item.productId.trim())
-          .where((id) => id.isNotEmpty)
-          .toSet();
-      final productItems = _buildProductGalleryItems(
-        sources.productDocs,
-      ).where((item) => !seenProductIds.contains(item.productId)).toList();
-      final rawMapped = interleaveInspirationGalleryByCategory(
-        <_GalleryItemData>[...galleryItems, ...productItems],
-        (item) =>
-            item.categoryId.trim().isNotEmpty ? item.categoryId : item.category,
+      final result = await getIt<LoadInspirationGalleryUseCase>().call(
+        forceRefresh: forceRefresh,
       );
-      _applyLoadedItems(rawMapped);
+      result.when(
+        success: (items) {
+          if (!mounted) return;
+          final mapped = _mapLoadedItems(items);
+          final tagSet = <String>{};
+          for (final item in mapped) {
+            for (final tag in item.allTags) {
+              if (isInspirationUserVisibleTag(tag)) {
+                tagSet.add(tag);
+              }
+            }
+            if (isInspirationUserVisibleTag(item.tag)) {
+              tagSet.add(item.tag);
+            }
+          }
+          final availableTags = tagSet.toList()..sort();
+          setState(() {
+            _items = mapped;
+            _filters = ['All', ...availableTags];
+            _loading = false;
+          });
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            final uris = mapped
+                .map((item) => item.imageUrl ?? '')
+                .where((uri) => uri.trim().isNotEmpty)
+                .toList(growable: false);
+            unawaited(
+              FirestoreImagePrecache.warmUris(context, uris, limit: 30),
+            );
+          });
+        },
+        failure: (failure) {
+          if (!mounted) return;
+          setState(() {
+            _loading = false;
+            _error = failure.message;
+          });
+        },
+      );
     } catch (e, st) {
       debugPrint('Inspiration gallery load failed: $e\n$st');
       if (!mounted) return;
       setState(() {
         _loading = false;
-        if (e is FirebaseException && e.code == 'failed-precondition') {
-          _error =
-              'Search index is still building. Try again in a few minutes.';
-        } else if (e is FirebaseException &&
-            (e.code == 'permission-denied' || e.code == 'unauthenticated')) {
-          _error = 'You do not have access to the inspiration gallery.';
-        } else {
-          _error = 'Failed to load inspiration gallery.';
-        }
+        _error = 'Failed to load inspiration gallery.';
       });
     }
   }
 
   void _removeAdvancedFilter(String label) {
-    setState(() {
-      if (_filterCategoryId.isNotEmpty) {
-        final option =
-            _categoryOptions.where((item) => item.id == _filterCategoryId).toList();
-        if ((option.isNotEmpty ? option.first.label : _filterCategoryId) == label) {
-          _filterCategoryId = '';
-          _filterSubCategoryId = '';
-          return;
-        }
+    var nextCategoryId = _filterCategoryId;
+    var nextSubCategoryId = _filterSubCategoryId;
+    final nextTags = Set<String>.from(_filterSelectedTags);
+    if (_filterCategoryId.isNotEmpty) {
+      final option = _categoryOptions
+          .where((item) => item.id == _filterCategoryId)
+          .toList();
+      if ((option.isNotEmpty ? option.first.label : _filterCategoryId) ==
+          label) {
+        nextCategoryId = '';
+        nextSubCategoryId = '';
       }
-      if (_filterSubCategoryId.isNotEmpty) {
-        final option = _subCategoryOptionsFor(_filterCategoryId)
-            .where((item) => item.id == _filterSubCategoryId)
-            .toList();
-        if ((option.isNotEmpty ? option.first.label : _filterSubCategoryId) ==
-            label) {
-          _filterSubCategoryId = '';
-          return;
-        }
+    }
+    if (_filterSubCategoryId.isNotEmpty) {
+      final option = _subCategoryOptionsFor(
+        _filterCategoryId,
+      ).where((item) => item.id == _filterSubCategoryId).toList();
+      if ((option.isNotEmpty ? option.first.label : _filterSubCategoryId) ==
+          label) {
+        nextSubCategoryId = '';
       }
-      if (_filterSelectedTags.contains(label)) {
-        _filterSelectedTags.remove(label);
-      }
-    });
+    }
+    nextTags.remove(label);
+    _galleryCubit.removeAdvancedFilter(
+      categoryId: nextCategoryId,
+      subCategoryId: nextSubCategoryId,
+      selectedTags: nextTags,
+    );
   }
 
   void _showFilterSheet(BuildContext context, ResponsivePageData data) {
@@ -954,8 +651,9 @@ class _FabricatorInspirationGalleryPageState
                   ),
                   Divider(
                     height: 1,
-                    color:
-                        isDark ? AppColors.darkBorder : const Color(0xFFE5E7EB),
+                    color: isDark
+                        ? AppColors.darkBorder
+                        : const Color(0xFFE5E7EB),
                   ),
                   Expanded(
                     child: ListView(
@@ -1001,8 +699,9 @@ class _FabricatorInspirationGalleryPageState
                                 selected: selected,
                                 data: data,
                                 onTap: () => setSheet(
-                                  () => tempSubCatId =
-                                      selected ? '' : subCategory.id,
+                                  () => tempSubCatId = selected
+                                      ? ''
+                                      : subCategory.id,
                                 ),
                               );
                             }).toList(),
@@ -1047,17 +746,11 @@ class _FabricatorInspirationGalleryPageState
                       width: double.infinity,
                       child: ElevatedButton(
                         onPressed: () {
-                          setState(() {
-                            _filterCategoryId = tempCatId;
-                            _filterSubCategoryId = tempSubCatId;
-                            _filterSelectedTags
-                              ..clear()
-                              ..addAll(tempTags);
-                            if (_activeFilter != 'All' &&
-                                !_filters.contains(_activeFilter)) {
-                              _activeFilter = 'All';
-                            }
-                          });
+                          _galleryCubit.applyAdvancedFilters(
+                            categoryId: tempCatId,
+                            subCategoryId: tempSubCatId,
+                            selectedTags: tempTags,
+                          );
                           Navigator.of(sheetContext).pop();
                         },
                         style: ElevatedButton.styleFrom(
@@ -1089,63 +782,62 @@ class _FabricatorInspirationGalleryPageState
   }
 
   Widget _filterLabel(String text, ResponsivePageData data) => Padding(
-        padding: EdgeInsets.only(bottom: data.sy(2)),
-        child: Text(
-          text,
-          style: TextStyle(
-            fontWeight: FontWeight.w600,
-            fontSize: data.sp(14).clamp(12.0, 14.0),
-            color: Theme.of(context).brightness == Brightness.dark
-                ? AppColors.darkText
-                : const Color(0xFF374151),
-          ),
-        ),
-      );
+    padding: EdgeInsets.only(bottom: data.sy(2)),
+    child: Text(
+      text,
+      style: TextStyle(
+        fontWeight: FontWeight.w600,
+        fontSize: data.sp(14).clamp(12.0, 14.0),
+        color: Theme.of(context).brightness == Brightness.dark
+            ? AppColors.darkText
+            : const Color(0xFF374151),
+      ),
+    ),
+  );
 
   Widget _filterChip({
     required String label,
     required bool selected,
     required ResponsivePageData data,
     required VoidCallback onTap,
-  }) =>
-      InkWell(
-        onTap: onTap,
+  }) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(data.sr(20)),
+    child: AnimatedContainer(
+      duration: const Duration(milliseconds: 150),
+      padding: EdgeInsets.symmetric(
+        horizontal: data.sx(14),
+        vertical: data.sy(7),
+      ),
+      decoration: BoxDecoration(
+        color: selected
+            ? const Color(0xFF4E8F70)
+            : (Theme.of(context).brightness == Brightness.dark
+                  ? AppColors.darkSurface
+                  : Colors.white),
         borderRadius: BorderRadius.circular(data.sr(20)),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          padding: EdgeInsets.symmetric(
-            horizontal: data.sx(14),
-            vertical: data.sy(7),
-          ),
-          decoration: BoxDecoration(
-            color: selected
-                ? const Color(0xFF4E8F70)
-                : (Theme.of(context).brightness == Brightness.dark
-                    ? AppColors.darkSurface
-                    : Colors.white),
-            borderRadius: BorderRadius.circular(data.sr(20)),
-            border: Border.all(
-              color: selected
-                  ? const Color(0xFF4E8F70)
-                  : (Theme.of(context).brightness == Brightness.dark
-                      ? AppColors.darkBorder
-                      : const Color(0xFFD1D5DB)),
-            ),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: selected
-                  ? Colors.white
-                  : (Theme.of(context).brightness == Brightness.dark
-                      ? AppColors.darkText
-                      : const Color(0xFF374151)),
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-              fontSize: data.sp(13).clamp(11.0, 13.0),
-            ),
-          ),
+        border: Border.all(
+          color: selected
+              ? const Color(0xFF4E8F70)
+              : (Theme.of(context).brightness == Brightness.dark
+                    ? AppColors.darkBorder
+                    : const Color(0xFFD1D5DB)),
         ),
-      );
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: selected
+              ? Colors.white
+              : (Theme.of(context).brightness == Brightness.dark
+                    ? AppColors.darkText
+                    : const Color(0xFF374151)),
+          fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+          fontSize: data.sp(13).clamp(11.0, 13.0),
+        ),
+      ),
+    ),
+  );
 
   void _onTapGalleryItem(_GalleryItemData item) {
     final args = RouteArgs.fromContext(context);
@@ -1198,7 +890,8 @@ class _FabricatorInspirationGalleryPageState
             homeownerEstimateName.trim().isNotEmpty)
           'homeownerEstimateName': homeownerEstimateName.trim(),
         'folderIconId': folderIconId,
-        'selectedWindowIndex': RouteArgs.intValue(args, 'selectedWindowIndex') ?? 0,
+        'selectedWindowIndex':
+            RouteArgs.intValue(args, 'selectedWindowIndex') ?? 0,
         if (flowKind == 'aluminumPanel') ...{
           'panelCount': RouteArgs.intValue(args, 'panelCount') ?? 1,
           'selectedPanelIndex':
@@ -1212,9 +905,7 @@ class _FabricatorInspirationGalleryPageState
   }
 
   void _onToggleLike(_GalleryItemData item) {
-    setState(() {
-      DesignWishlist.instance.toggle(designId: item.id, title: item.title);
-    });
+    _galleryCubit.toggleWishlist(designId: item.id, title: item.title);
   }
 
   @override
@@ -1225,6 +916,7 @@ class _FabricatorInspirationGalleryPageState
 
   @override
   Widget build(BuildContext context) {
+    final galleryState = context.watch<InspirationGalleryCubit>().state;
     final args = RouteArgs.fromContext(context);
     final windowEstimates = args['windowEstimates'];
     final flowKind = RouteArgs.string(args, 'flowKind');
@@ -1242,10 +934,11 @@ class _FabricatorInspirationGalleryPageState
         flowKind == 'kitchenWardrobe' || flowKind == 'clothingWardrobe';
     final isSafetyGrillsFlow = flowKind == 'safetyGrills';
     final isWindowEstimateFlow =
-        flowKind == 'windowEstimate' || (flowKind == null && windowEstimates != null);
+        flowKind == 'windowEstimate' ||
+        (flowKind == null && windowEstimates != null);
     final isAluminumPanelFlow = flowKind == 'aluminumPanel';
     final doorsGateSubCategoryId = _doorsGateSubCategoryForRoute(flowKind);
-    final query = _searchController.text.trim().toLowerCase();
+    final query = galleryState.filters.searchQuery.trim().toLowerCase();
 
     final displayFilters = isDirectFromHomeGallery
         ? _filters
@@ -1253,64 +946,68 @@ class _FabricatorInspirationGalleryPageState
 
     final baseItems = isSpaceDesignerFlow && _routeFlowLabel.isNotEmpty
         ? _items
-            .where(
-              (item) =>
-                  _matchesSpaceSelection(item, _routeFlowLabel, _routeSpaceRoomId),
-            )
-            .toList()
+              .where(
+                (item) => _matchesSpaceSelection(
+                  item,
+                  _routeFlowLabel,
+                  _routeSpaceRoomId,
+                ),
+              )
+              .toList()
         : isWardrobeFlow &&
-                (_routeFlowLabel.isNotEmpty ||
-                    _routeWardrobeSubCategoryId.isNotEmpty)
-            ? _items
-                .where(
-                  (item) => _matchesWardrobeSelection(
-                    item,
-                    flowKind ?? '',
-                    _routeFlowLabel,
-                    _routeWardrobeSubCategoryId,
-                  ),
-                )
-                .toList()
-            : isSafetyGrillsFlow
-                ? _items
-                    .where(
-                      (item) =>
-                          (item.categoryId == _kRailingsHubCategoryId ||
-                              item.categoryId == _kLegacyRailingsHubCategoryId) &&
-                          _matchesRailingsGrillsLine(item),
-                    )
-                    .toList()
-                : doorsGateSubCategoryId != null
-                    ? _items
-                        .where(
-                          (item) =>
-                              _matchesDoorsGateSubCategory(item, doorsGateSubCategoryId),
-                        )
-                        .toList()
-                    : isWindowEstimateFlow
-                        ? _windowEstimateDisplayPool(_items)
-                        : isAluminumPanelFlow
-                            ? _items
-                                .where(
-                                  (item) => _matchesAluminumPanelSelection(
-                                    item,
-                                    _routeWardrobeSubCategoryId,
-                                  ),
-                                )
-                                .toList()
-                            : _items;
+              (_routeFlowLabel.isNotEmpty ||
+                  _routeWardrobeSubCategoryId.isNotEmpty)
+        ? _items
+              .where(
+                (item) => _matchesWardrobeSelection(
+                  item,
+                  flowKind ?? '',
+                  _routeFlowLabel,
+                  _routeWardrobeSubCategoryId,
+                ),
+              )
+              .toList()
+        : isSafetyGrillsFlow
+        ? _items
+              .where(
+                (item) =>
+                    (item.categoryId == _kRailingsHubCategoryId ||
+                        item.categoryId == _kLegacyRailingsHubCategoryId) &&
+                    _matchesRailingsGrillsLine(item),
+              )
+              .toList()
+        : doorsGateSubCategoryId != null
+        ? _items
+              .where(
+                (item) =>
+                    _matchesDoorsGateSubCategory(item, doorsGateSubCategoryId),
+              )
+              .toList()
+        : isWindowEstimateFlow
+        ? _windowEstimateDisplayPool(_items)
+        : isAluminumPanelFlow
+        ? _items
+              .where(
+                (item) => _matchesAluminumPanelSelection(
+                  item,
+                  _routeWardrobeSubCategoryId,
+                ),
+              )
+              .toList()
+        : _items;
 
     final advancedItems = _activeFilterCount == 0
         ? baseItems
         : baseItems.where((item) {
             if (_filterCategoryId.isNotEmpty) {
               final wantWindows = _filterCategoryId == 'windows';
-              final wantRailingsHub = _filterCategoryId == _kRailingsHubCategoryId;
+              final wantRailingsHub =
+                  _filterCategoryId == _kRailingsHubCategoryId;
               final categoryOk = wantRailingsHub
                   ? item.categoryId == _kRailingsHubCategoryId ||
-                      item.categoryId == _kLegacyRailingsHubCategoryId
+                        item.categoryId == _kLegacyRailingsHubCategoryId
                   : (item.categoryId == _filterCategoryId ||
-                      (wantWindows && _isWindowsGalleryItem(item)));
+                        (wantWindows && _isWindowsGalleryItem(item)));
               if (!categoryOk) return false;
             }
             if (_filterSubCategoryId.isNotEmpty &&
@@ -1320,7 +1017,9 @@ class _FabricatorInspirationGalleryPageState
             if (_filterSelectedTags.isNotEmpty &&
                 !_filterSelectedTags.any(
                   (chip) =>
-                      item.allTags.any((tag) => _filterChipMatchesTag(tag, chip)) ||
+                      item.allTags.any(
+                        (tag) => _filterChipMatchesTag(tag, chip),
+                      ) ||
                       _filterChipMatchesTag(item.tag, chip),
                 )) {
               return false;
@@ -1329,10 +1028,12 @@ class _FabricatorInspirationGalleryPageState
           }).toList();
 
     final filteredItems = advancedItems.where((item) {
-      final matchesFilter = _activeFilter == 'All' ||
+      final matchesFilter =
+          _activeFilter == 'All' ||
           _filterChipMatchesTag(item.tag, _activeFilter) ||
           item.allTags.any((tag) => _filterChipMatchesTag(tag, _activeFilter));
-      final matchesSearch = query.isEmpty ||
+      final matchesSearch =
+          query.isEmpty ||
           item.title.toLowerCase().contains(query) ||
           item.category.toLowerCase().contains(query) ||
           item.subCategory.toLowerCase().contains(query) ||
@@ -1346,8 +1047,9 @@ class _FabricatorInspirationGalleryPageState
     final galleryShowsEmptyPlaceholder =
         !_loading && filteredItems.isEmpty && _error.isEmpty;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final pageBackground =
-        isDark ? AppColors.darkBackground : const Color(0xFFF0F5F3);
+    final pageBackground = isDark
+        ? AppColors.darkBackground
+        : const Color(0xFFF0F5F3);
 
     return ResponsivePage(
       designWidth: FabricatorInspirationGalleryPage._designWidth,
@@ -1358,199 +1060,205 @@ class _FabricatorInspirationGalleryPageState
         final navBottomPad = EdgeInsets.only(
           bottom: data.fabricatorBottomNavOuterHeight + data.sy(8),
         );
-        return ListenableBuilder(
-          listenable: DesignWishlist.instance.savedDesignsListenable,
-          builder: (context, _) {
-            return Stack(
-              fit: StackFit.expand,
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ColoredBox(
-                      color: isDark
-                          ? AppColors.darkSurface
-                          : const Color(0xFFF0F5F3),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          SizedBox(height: data.sy(59)),
-                          Padding(
-                            padding: EdgeInsets.symmetric(horizontal: data.sx(16)),
-                            child: _buildHeader(context, data),
+                ColoredBox(
+                  color: isDark
+                      ? AppColors.darkSurface
+                      : const Color(0xFFF0F5F3),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(height: data.sy(59)),
+                      Padding(
+                        padding: EdgeInsets.symmetric(horizontal: data.sx(16)),
+                        child: _buildHeader(context, data),
+                      ),
+                      SizedBox(height: data.sy(12)),
+                      Padding(
+                        padding: EdgeInsets.symmetric(horizontal: data.sx(8)),
+                        child: _buildSearchBar(context, data),
+                      ),
+                      if (_error.isNotEmpty)
+                        Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: data.sx(12),
+                            vertical: data.sy(4),
                           ),
-                          SizedBox(height: data.sy(12)),
-                          Padding(
-                            padding: EdgeInsets.symmetric(horizontal: data.sx(8)),
-                            child: _buildSearchBar(context, data),
-                          ),
-                          if (_error.isNotEmpty)
-                            Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: data.sx(12),
-                                vertical: data.sy(4),
-                              ),
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: Text(
-                                  _error,
-                                  style: TextStyle(
-                                    color: const Color(0xFFB91C1C),
-                                    fontSize: data.sp(12).clamp(10.0, 12.0),
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              _error,
+                              style: TextStyle(
+                                color: const Color(0xFFB91C1C),
+                                fontSize: data.sp(12).clamp(10.0, 12.0),
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
-                          if (displayFilters.isNotEmpty || _activeFilterCount > 0) ...[
-                            SizedBox(height: data.sy(4)),
-                            SizedBox(
-                              height: data.sy(38).clamp(34.0, 42.0),
-                              child: ListView(
-                                scrollDirection: Axis.horizontal,
-                                physics: const ClampingScrollPhysics(),
-                                padding: EdgeInsets.symmetric(horizontal: data.sx(8)),
+                          ),
+                        ),
+                      if (displayFilters.isNotEmpty ||
+                          _activeFilterCount > 0) ...[
+                        SizedBox(height: data.sy(4)),
+                        SizedBox(
+                          height: data.sy(38).clamp(34.0, 42.0),
+                          child: ListView(
+                            scrollDirection: Axis.horizontal,
+                            physics: const ClampingScrollPhysics(),
+                            padding: EdgeInsets.symmetric(
+                              horizontal: data.sx(8),
+                            ),
+                            children: [
+                              for (final label in _appliedAdvancedFilters)
+                                _topChip(
+                                  context,
+                                  data,
+                                  label: label,
+                                  selected: true,
+                                  onTap: () => _removeAdvancedFilter(label),
+                                ),
+                              if (_activeFilter != 'All' &&
+                                  !_appliedAdvancedFilters.contains(
+                                    _activeFilter,
+                                  ))
+                                _topChip(
+                                  context,
+                                  data,
+                                  label: _activeFilter,
+                                  selected: true,
+                                  onTap: _galleryCubit.clearQuickFilter,
+                                ),
+                              for (final filter in displayFilters)
+                                if (filter != 'All' &&
+                                    !_appliedAdvancedFilters.contains(filter) &&
+                                    filter != _activeFilter &&
+                                    isInspirationUserVisibleTag(filter))
+                                  _topChip(
+                                    context,
+                                    data,
+                                    label: filter,
+                                    selected: false,
+                                    onTap: () =>
+                                        _galleryCubit.selectQuickFilter(filter),
+                                  ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      SizedBox(height: data.sy(6)),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: ClipRect(
+                    child: galleryShowsEmptyPlaceholder
+                        ? Center(
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: data.sx(24),
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  for (final label in _appliedAdvancedFilters)
-                                    _topChip(
-                                      context,
-                                      data,
-                                      label: label,
-                                      selected: true,
-                                      onTap: () => _removeAdvancedFilter(label),
+                                  Icon(
+                                    Icons.image_search_rounded,
+                                    size: data.sr(52).clamp(44.0, 56.0),
+                                    color: const Color(0xFFD1D5DB),
+                                  ),
+                                  SizedBox(height: data.sy(14)),
+                                  Text(
+                                    'No designs found',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: data.sp(16).clamp(14.0, 16.0),
+                                      color: const Color(0xFF6B7280),
                                     ),
-                                  if (_activeFilter != 'All' &&
-                                      !_appliedAdvancedFilters.contains(_activeFilter))
-                                    _topChip(
-                                      context,
-                                      data,
-                                      label: _activeFilter,
-                                      selected: true,
-                                      onTap: () => setState(() => _activeFilter = 'All'),
+                                  ),
+                                  SizedBox(height: data.sy(6)),
+                                  Text(
+                                    'Images matching your selection will\nappear here once uploaded.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: data.sp(13).clamp(11.0, 13.0),
+                                      color: const Color(0xFF9CA3AF),
+                                      height: 1.5,
                                     ),
-                                  for (final filter in displayFilters)
-                                    if (filter != 'All' &&
-                                        !_appliedAdvancedFilters.contains(filter) &&
-                                        filter != _activeFilter &&
-                                        isInspirationUserVisibleTag(filter))
-                                      _topChip(
-                                        context,
-                                        data,
-                                        label: filter,
-                                        selected: false,
-                                        onTap: () =>
-                                            setState(() => _activeFilter = filter),
-                                      ),
+                                  ),
                                 ],
                               ),
                             ),
-                          ],
-                          SizedBox(height: data.sy(6)),
-                        ],
-                      ),
-                    ),
-                    Expanded(
-                      child: ClipRect(
-                        child: galleryShowsEmptyPlaceholder
-                            ? Center(
-                                child: Padding(
-                                  padding: EdgeInsets.symmetric(horizontal: data.sx(24)),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.image_search_rounded,
-                                        size: data.sr(52).clamp(44.0, 56.0),
-                                        color: const Color(0xFFD1D5DB),
-                                      ),
-                                      SizedBox(height: data.sy(14)),
-                                      Text(
-                                        'No designs found',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                          fontSize: data.sp(16).clamp(14.0, 16.0),
-                                          color: const Color(0xFF6B7280),
-                                        ),
-                                      ),
-                                      SizedBox(height: data.sy(6)),
-                                      Text(
-                                        'Images matching your selection will\nappear here once uploaded.',
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          fontSize: data.sp(13).clamp(11.0, 13.0),
-                                          color: const Color(0xFF9CA3AF),
-                                          height: 1.5,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              )
-                            : MasonryGridView.builder(
-                                physics: const ClampingScrollPhysics(),
-                                padding: navBottomPad.add(
-                                  EdgeInsets.only(
-                                    left: data.sx(8),
-                                    right: data.sx(8),
-                                  ),
-                                ),
-                                gridDelegate:
-                                    const SliverSimpleGridDelegateWithFixedCrossAxisCount(
+                          )
+                        : MasonryGridView.builder(
+                            physics: const ClampingScrollPhysics(),
+                            padding: navBottomPad.add(
+                              EdgeInsets.only(
+                                left: data.sx(8),
+                                right: data.sx(8),
+                              ),
+                            ),
+                            gridDelegate:
+                                const SliverSimpleGridDelegateWithFixedCrossAxisCount(
                                   crossAxisCount: 2,
                                 ),
-                                mainAxisSpacing: data.sy(12),
-                                crossAxisSpacing: data.sx(12),
-                                itemCount: filteredItems.length,
-                                itemBuilder: (context, index) {
-                                  final item = filteredItems[index];
-                                  final screenWidth = MediaQuery.sizeOf(context).width;
-                                  final totalHorizontalPadding =
-                                      data.sx(8) * 2 + data.sx(12);
-                                  final tileWidth =
-                                      ((screenWidth - totalHorizontalPadding) / 2)
-                                          .ceilToDouble();
-                                  return RepaintBoundary(
-                                    child: _GalleryCard(
-                                      data: data,
-                                      item: item,
-                                      tileWidth: tileWidth,
-                                      isLiked: DesignWishlist.instance.isSaved(item.id),
-                                      onTap: () => _onTapGalleryItem(item),
-                                      onToggleLike: () => _onToggleLike(item),
-                                    ),
-                                  );
-                                },
-                              ),
-                      ),
-                    ),
-                  ],
-                ),
-                if (_loading)
-                  Positioned.fill(
-                    child: ColoredBox(
-                      color: pageBackground.withValues(alpha: isDark ? 0.84 : 0.7),
-                      child: const Center(
-                        child: CircularProgressIndicator(
-                          color: Color(0xFF4E8F70),
-                          strokeWidth: 2.5,
-                        ),
-                      ),
-                    ),
-                  ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: FabricatorBottomNav(
-                    data: data,
-                    activeTab: FabricatorNavTab.home,
-                    disableActiveState: true,
+                            mainAxisSpacing: data.sy(12),
+                            crossAxisSpacing: data.sx(12),
+                            itemCount: filteredItems.length,
+                            itemBuilder: (context, index) {
+                              final item = filteredItems[index];
+                              final screenWidth = MediaQuery.sizeOf(
+                                context,
+                              ).width;
+                              final totalHorizontalPadding =
+                                  data.sx(8) * 2 + data.sx(12);
+                              final tileWidth =
+                                  ((screenWidth - totalHorizontalPadding) / 2)
+                                      .ceilToDouble();
+                              return RepaintBoundary(
+                                child: _GalleryCard(
+                                  data: data,
+                                  item: item,
+                                  tileWidth: tileWidth,
+                                  isLiked: galleryState.wishlist.isSaved(
+                                    item.id,
+                                  ),
+                                  onTap: () => _onTapGalleryItem(item),
+                                  onToggleLike: () => _onToggleLike(item),
+                                ),
+                              );
+                            },
+                          ),
                   ),
                 ),
               ],
-            );
-          },
+            ),
+            if (_loading)
+              Positioned.fill(
+                child: ColoredBox(
+                  color: pageBackground.withValues(alpha: isDark ? 0.84 : 0.7),
+                  child: const Center(
+                    child: CircularProgressIndicator(
+                      color: Color(0xFF4E8F70),
+                      strokeWidth: 2.5,
+                    ),
+                  ),
+                ),
+              ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: FabricatorBottomNav(
+                data: data,
+                activeTab: FabricatorNavTab.home,
+                disableActiveState: true,
+              ),
+            ),
+          ],
         );
       },
     );
@@ -1589,7 +1297,9 @@ class _FabricatorInspirationGalleryPageState
               style: TextStyle(
                 color: selected
                     ? Colors.white
-                    : (isDark ? AppColors.darkMutedText : const Color(0xFF646464)),
+                    : (isDark
+                          ? AppColors.darkMutedText
+                          : const Color(0xFF646464)),
                 fontWeight: FontWeight.w500,
                 fontSize: data.sp(13).clamp(11.0, 13.0),
               ),
@@ -1613,9 +1323,7 @@ class _FabricatorInspirationGalleryPageState
           Navigator.of(context).pop();
           return;
         }
-        context.goNamed(
-          AppRouter.fabricatorInterface,
-        );
+        context.goNamed(AppRouter.fabricatorInterface);
       },
     );
   }
@@ -1643,7 +1351,7 @@ class _FabricatorInspirationGalleryPageState
           Expanded(
             child: TextField(
               controller: _searchController,
-              onChanged: (_) => setState(() {}),
+              onChanged: _galleryCubit.updateSearchQuery,
               decoration: InputDecoration(
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
@@ -1653,7 +1361,9 @@ class _FabricatorInspirationGalleryPageState
                 focusedErrorBorder: InputBorder.none,
                 hintText: 'Search Designs...',
                 hintStyle: TextStyle(
-                  color: isDark ? AppColors.darkMutedText : const Color(0xFF9CA3AF),
+                  color: isDark
+                      ? AppColors.darkMutedText
+                      : const Color(0xFF9CA3AF),
                   fontSize: data.sp(14).clamp(12.0, 14.0),
                   fontWeight: FontWeight.w400,
                 ),
@@ -1757,7 +1467,8 @@ class _GalleryCard extends StatelessWidget {
           kPortraitPreviewAspectRatio,
           kSquarePreviewAspectRatio,
         );
-        final memPx = (tileWidth * MediaQuery.devicePixelRatioOf(context)).round();
+        final memPx = (tileWidth * MediaQuery.devicePixelRatioOf(context))
+            .round();
         final memCacheHeight = (memPx / ratio).round();
 
         return InkWell(
@@ -1815,7 +1526,9 @@ class _GalleryCard extends StatelessWidget {
                     child: InkWell(
                       onTap: onToggleLike,
                       child: Icon(
-                        isLiked ? Icons.favorite : Icons.favorite_border_rounded,
+                        isLiked
+                            ? Icons.favorite
+                            : Icons.favorite_border_rounded,
                         color: isLiked ? const Color(0xFFE74C5B) : Colors.white,
                         size: data.sr(24).clamp(20.0, 24.0),
                       ),
@@ -1873,6 +1586,3 @@ class _GalleryItemData {
   final String productId;
   final double initialAspectRatio;
 }
-
-
-

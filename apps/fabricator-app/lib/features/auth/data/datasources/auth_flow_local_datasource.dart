@@ -71,4 +71,3 @@ class AuthFlowLocalDataSource {
     return _localStorageService.setIsLoggedIn(value);
   }
 }
-

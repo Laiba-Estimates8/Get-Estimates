@@ -1,11 +1,7 @@
-import 'package:app/core/fabricator/inspiration_gallery_active_query.dart';
-import 'package:app/core/fabricator/inspiration_repository.dart';
 import 'package:app/core/images/firestore_data_uri_bytes_cache.dart';
 import 'package:app/core/images/firestore_image_uri_resolver.dart';
 import 'package:app/core/images/firestore_image_uris.dart';
-import 'package:app/core/services/firebase_app_bootstrap.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 
@@ -37,31 +33,6 @@ class FirestoreImagePrecache {
       addAt(centerIndex - offset);
     }
     return ordered;
-  }
-
-  static Future<void> warmGalleryForSignedInUser({int limit = 32}) async {
-    try {
-      await FirebaseAppBootstrap.firebaseReady.timeout(
-        const Duration(seconds: 5),
-        onTimeout: () {},
-      );
-      if (FirebaseAuth.instance.currentUser == null) return;
-      final docs = await fetchActiveInspirationGalleryDocuments();
-      final uris = <String>[];
-      for (final doc in docs) {
-        if (uris.length >= limit) break;
-        final data = doc.data();
-        final galleryUris = collectFirestoreImageUris(data);
-        final hero = InspirationRepository.heroAndFallbackForGalleryTile(
-          data,
-          galleryUris,
-        );
-        final uri = hero.displayUri;
-        if (uri.isEmpty) continue;
-        uris.add(uri);
-      }
-      await warmUris(null, uris, limit: limit);
-    } catch (_) {}
   }
 
   static Future<void> warmUris(

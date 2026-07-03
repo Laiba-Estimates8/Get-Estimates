@@ -829,5 +829,3 @@ class _CityDropdownField extends StatelessWidget {
     );
   }
 }
-
-

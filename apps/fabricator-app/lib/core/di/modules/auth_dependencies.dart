@@ -1,10 +1,18 @@
-import 'package:app/core/fabricator/fabricator_user_state_repository.dart';
 import 'package:app/core/storage/local_storage_service.dart';
+import 'package:app/features/auth/application/usecases/resend_phone_otp_usecase.dart';
+import 'package:app/features/auth/application/usecases/restore_pending_phone_auth_usecase.dart';
+import 'package:app/features/auth/application/usecases/start_phone_verification_usecase.dart';
+import 'package:app/features/auth/application/usecases/submit_otp_verification_usecase.dart';
+import 'package:app/features/auth/application/usecases/submit_sign_in_usecase.dart';
 import 'package:app/features/auth/data/datasources/auth_flow_local_datasource.dart';
 import 'package:app/features/auth/data/repositories/authentication_repository.dart';
 import 'package:app/features/auth/data/repositories/auth_flow_repository_impl.dart';
 import 'package:app/features/auth/data/repositories/fabricator_verification_repository_impl.dart';
+import 'package:app/features/auth/data/repositories/firestore_auth_route_repository.dart';
+import 'package:app/features/auth/domain/repositories/auth_route_repository.dart';
+import 'package:app/features/auth/domain/repositories/auth_session_repository.dart';
 import 'package:app/features/auth/domain/repositories/auth_flow_repository.dart';
+import 'package:app/features/auth/domain/repositories/fabricator_verification_repository.dart';
 import 'package:app/features/auth/domain/usecases/clear_pending_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/complete_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/create_phone_credential_usecase.dart';
@@ -19,6 +27,10 @@ import 'package:app/features/auth/domain/usecases/sign_in_with_phone_password_us
 import 'package:app/features/auth/domain/usecases/submit_fabricator_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/update_pending_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/verify_phone_number_usecase.dart';
+import 'package:app/features/auth/presentation/cubit/auth_sign_in_cubit.dart';
+import 'package:app/features/auth/presentation/cubit/fabricator_verification_cubit.dart';
+import 'package:app/features/auth/presentation/cubit/otp_verification_cubit.dart';
+import 'package:app/features/auth/presentation/cubit/phone_entry_cubit.dart';
 import 'package:get_it/get_it.dart';
 
 void registerAuthDependencies(GetIt getIt) {
@@ -32,18 +44,18 @@ void registerAuthDependencies(GetIt getIt) {
       () => AuthFlowRepositoryImpl(getIt<AuthFlowLocalDataSource>()),
     );
   }
-  if (!getIt.isRegistered<AuthenticationRepository>()) {
-    getIt.registerLazySingleton<AuthenticationRepository>(
+  if (!getIt.isRegistered<AuthSessionRepository>()) {
+    getIt.registerLazySingleton<AuthSessionRepository>(
       () => AuthenticationRepository.instance,
     );
   }
-  if (!getIt.isRegistered<FabricatorUserStateRepository>()) {
-    getIt.registerLazySingleton<FabricatorUserStateRepository>(
-      () => FabricatorUserStateRepository.instance,
+  if (!getIt.isRegistered<AuthRouteRepository>()) {
+    getIt.registerLazySingleton<AuthRouteRepository>(
+      FirestoreAuthRouteRepository.new,
     );
   }
-  if (!getIt.isRegistered<FabricatorVerificationRepositoryImpl>()) {
-    getIt.registerLazySingleton<FabricatorVerificationRepositoryImpl>(
+  if (!getIt.isRegistered<FabricatorVerificationRepository>()) {
+    getIt.registerLazySingleton<FabricatorVerificationRepository>(
       FabricatorVerificationRepositoryImpl.new,
     );
   }
@@ -51,8 +63,8 @@ void registerAuthDependencies(GetIt getIt) {
     getIt.registerLazySingleton<ResolveStartupTargetUseCase>(
       () => ResolveStartupTargetUseCase(
         localStorageService: getIt<LocalStorageService>(),
-        authenticationRepository: getIt<AuthenticationRepository>(),
-        fabricatorUserStateRepository: getIt<FabricatorUserStateRepository>(),
+        authenticationRepository: getIt<AuthSessionRepository>(),
+        authRouteRepository: getIt<AuthRouteRepository>(),
       ),
     );
   }
@@ -93,35 +105,118 @@ void registerAuthDependencies(GetIt getIt) {
   }
   if (!getIt.isRegistered<ResolvePostAuthRouteUseCase>()) {
     getIt.registerLazySingleton<ResolvePostAuthRouteUseCase>(
-      () => ResolvePostAuthRouteUseCase(getIt<FabricatorUserStateRepository>()),
+      () => ResolvePostAuthRouteUseCase(getIt<AuthRouteRepository>()),
     );
   }
   if (!getIt.isRegistered<SignInWithPhonePasswordUseCase>()) {
     getIt.registerLazySingleton<SignInWithPhonePasswordUseCase>(
-      () => SignInWithPhonePasswordUseCase(getIt<AuthenticationRepository>()),
+      () => SignInWithPhonePasswordUseCase(getIt<AuthSessionRepository>()),
     );
   }
   if (!getIt.isRegistered<VerifyPhoneNumberUseCase>()) {
     getIt.registerLazySingleton<VerifyPhoneNumberUseCase>(
-      () => VerifyPhoneNumberUseCase(getIt<AuthenticationRepository>()),
+      () => VerifyPhoneNumberUseCase(getIt<AuthSessionRepository>()),
     );
   }
   if (!getIt.isRegistered<CreatePhoneCredentialUseCase>()) {
     getIt.registerLazySingleton<CreatePhoneCredentialUseCase>(
-      () => CreatePhoneCredentialUseCase(getIt<AuthenticationRepository>()),
+      () => CreatePhoneCredentialUseCase(getIt<AuthSessionRepository>()),
     );
   }
   if (!getIt.isRegistered<CompletePhoneVerificationUseCase>()) {
     getIt.registerLazySingleton<CompletePhoneVerificationUseCase>(
-      () => CompletePhoneVerificationUseCase(getIt<AuthenticationRepository>()),
+      () => CompletePhoneVerificationUseCase(getIt<AuthSessionRepository>()),
     );
   }
   if (!getIt.isRegistered<SubmitFabricatorVerificationUseCase>()) {
     getIt.registerLazySingleton<SubmitFabricatorVerificationUseCase>(
       () => SubmitFabricatorVerificationUseCase(
-        getIt<FabricatorVerificationRepositoryImpl>(),
+        getIt<FabricatorVerificationRepository>(),
+      ),
+    );
+  }
+  if (!getIt.isRegistered<SubmitSignInUseCase>()) {
+    getIt.registerLazySingleton<SubmitSignInUseCase>(
+      () => SubmitSignInUseCase(
+        getIt<SignInWithPhonePasswordUseCase>(),
+        getIt<SetAuthLoggedInUseCase>(),
+        getIt<ResolvePostAuthRouteUseCase>(),
+      ),
+    );
+  }
+  if (!getIt.isRegistered<StartPhoneVerificationUseCase>()) {
+    getIt.registerLazySingleton<StartPhoneVerificationUseCase>(
+      () => StartPhoneVerificationUseCase(
+        getIt<SaveAuthSignUpDraftUseCase>(),
+        getIt<SavePendingPhoneVerificationUseCase>(),
+        getIt<VerifyPhoneNumberUseCase>(),
+        getIt<CompletePhoneVerificationUseCase>(),
+        getIt<ClearPendingPhoneVerificationUseCase>(),
+        getIt<SetAuthLoggedInUseCase>(),
+        getIt<ResolvePostAuthRouteUseCase>(),
+        getIt<UpdatePendingPhoneVerificationUseCase>(),
+      ),
+    );
+  }
+  if (!getIt.isRegistered<RestorePendingPhoneAuthUseCase>()) {
+    getIt.registerLazySingleton<RestorePendingPhoneAuthUseCase>(
+      () => RestorePendingPhoneAuthUseCase(
+        getIt<LoadPendingPhoneVerificationUseCase>(),
+      ),
+    );
+  }
+  if (!getIt.isRegistered<SubmitOtpVerificationUseCase>()) {
+    getIt.registerLazySingleton<SubmitOtpVerificationUseCase>(
+      () => SubmitOtpVerificationUseCase(
+        getIt<CreatePhoneCredentialUseCase>(),
+        getIt<CompletePhoneVerificationUseCase>(),
+        getIt<ClearPendingPhoneVerificationUseCase>(),
+        getIt<SetAuthLoggedInUseCase>(),
+        getIt<ResolvePostAuthRouteUseCase>(),
+      ),
+    );
+  }
+  if (!getIt.isRegistered<ResendPhoneOtpUseCase>()) {
+    getIt.registerLazySingleton<ResendPhoneOtpUseCase>(
+      () => ResendPhoneOtpUseCase(
+        getIt<SavePendingPhoneVerificationUseCase>(),
+        getIt<VerifyPhoneNumberUseCase>(),
+        getIt<CompletePhoneVerificationUseCase>(),
+        getIt<ClearPendingPhoneVerificationUseCase>(),
+        getIt<SetAuthLoggedInUseCase>(),
+        getIt<ResolvePostAuthRouteUseCase>(),
+        getIt<UpdatePendingPhoneVerificationUseCase>(),
+      ),
+    );
+  }
+  if (!getIt.isRegistered<PhoneEntryCubit>()) {
+    getIt.registerFactory<PhoneEntryCubit>(
+      () => PhoneEntryCubit(
+        getIt<LoadAuthSignUpDraftUseCase>(),
+        getIt<StartPhoneVerificationUseCase>(),
+        getIt<RestorePendingPhoneAuthUseCase>(),
+      ),
+    );
+  }
+  if (!getIt.isRegistered<OtpVerificationCubit>()) {
+    getIt.registerFactory<OtpVerificationCubit>(
+      () => OtpVerificationCubit(
+        getIt<LoadAuthSignUpDraftUseCase>(),
+        getIt<SubmitOtpVerificationUseCase>(),
+        getIt<ResendPhoneOtpUseCase>(),
+      ),
+    );
+  }
+  if (!getIt.isRegistered<AuthSignInCubit>()) {
+    getIt.registerFactory<AuthSignInCubit>(
+      () => AuthSignInCubit(getIt<SubmitSignInUseCase>()),
+    );
+  }
+  if (!getIt.isRegistered<FabricatorVerificationCubit>()) {
+    getIt.registerFactory<FabricatorVerificationCubit>(
+      () => FabricatorVerificationCubit(
+        getIt<SubmitFabricatorVerificationUseCase>(),
       ),
     );
   }
 }
-

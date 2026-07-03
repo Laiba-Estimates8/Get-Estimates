@@ -1,12 +1,13 @@
-import 'package:app/core/fabricator/saved_estimates_store.dart';
+import 'package:app/core/di/injector.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
-import 'package:app/core/fabricator/saved_projects_store.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/estimates/shared/application/usecases/publish_saved_project_usecase.dart';
+import 'package:app/features/estimates/shared/application/usecases/save_estimate_with_side_effects_usecase.dart';
+import 'package:app/features/estimates/shared/domain/entities/estimate_draft.dart';
+import 'package:app/features/estimates/shared/domain/entities/saved_project.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/shared/widgets/app_success_feedback.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
@@ -564,14 +565,12 @@ class _FabricatorMainGateEstimatePageState
     return double.tryParse(normalized) ?? 0;
   }
 
-  Future<void> _saveEstimateToFirebaseAndLocal() async {
-    final flowLabel = widget.flowLabel ?? 'Main Gate';
-    final normalizedFlow = flowLabel.toLowerCase().replaceAll(' ', '-');
-    final title = widget.estimateName.trim().isEmpty
-        ? flowLabel
-        : widget.estimateName.trim();
-
-    SavedEstimatesStore.instance.saveEstimate(
+  EstimateDraft _buildEstimateDraft({
+    required String flowLabel,
+    required String normalizedFlow,
+    required String title,
+  }) {
+    return EstimateDraft(
       designId: '$normalizedFlow-estimate',
       title: title,
       folderIconId: widget.folderIconId,
@@ -584,43 +583,30 @@ class _FabricatorMainGateEstimatePageState
           : null,
       materialPricePerSqft: widget.materialPricePerSqft,
     );
+  }
 
-    final user = FirebaseAuth.instance.currentUser;
-    if (user != null) {
-      final length = _parseDimension(widget.lengthText);
-      final height = _parseDimension(widget.heightText);
-      final areaSqft = length * height;
-      final ratePerSqft = widget.materialPricePerSqft ?? _defaultPricePerSqft;
-      final total = areaSqft * ratePerSqft;
+  double _estimateTotal() {
+    final length = _parseDimension(widget.lengthText);
+    final height = _parseDimension(widget.heightText);
+    final areaSqft = length * height;
+    final ratePerSqft = widget.materialPricePerSqft ?? _defaultPricePerSqft;
+    return areaSqft * ratePerSqft;
+  }
 
-      try {
-        final payload = <String, dynamic>{
-          'userId': user.uid,
-          'title': title,
-          'type': flowLabel,
-          'lengthText': widget.lengthText,
-          'heightText': widget.heightText,
-          'pillarOption': widget.pillarOption,
-          'total': total,
-          'createdAt': FieldValue.serverTimestamp(),
-        };
-        EstimateFolderIcons.putFolderIconId(payload, widget.folderIconId);
-        await FirebaseFirestore.instance
-            .collection('saved_estimates')
-            .add(payload);
-
-        await FirebaseFirestore.instance.collection('notifications').add({
-          'userId': user.uid,
-          'title': 'Estimate Saved',
-          'body': 'Your estimate "$title" has been saved to My Estimates.',
-          'createdAt': FieldValue.serverTimestamp(),
-          'read': false,
-          'type': 'estimate_saved',
-        });
-      } catch (e) {
-        debugPrint('Firebase save error: $e');
-      }
-    }
+  Future<void> _saveEstimateToFirebaseAndLocal() async {
+    final flowLabel = widget.flowLabel ?? 'Main Gate';
+    final normalizedFlow = flowLabel.toLowerCase().replaceAll(' ', '-');
+    final title = widget.estimateName.trim().isEmpty
+        ? flowLabel
+        : widget.estimateName.trim();
+    await getIt<SaveEstimateWithSideEffectsUseCase>()(
+      _buildEstimateDraft(
+        flowLabel: flowLabel,
+        normalizedFlow: normalizedFlow,
+        title: title,
+      ),
+      total: _estimateTotal(),
+    );
   }
 
   Future<void> _saveEstimate() async {
@@ -694,26 +680,14 @@ class _FabricatorMainGateEstimatePageState
     final title = widget.estimateName.trim().isEmpty
         ? flowLabel
         : widget.estimateName.trim();
-    SavedProjectsStore.instance.saveProject(
-      designId: '$normalizedFlow-estimate',
-      title: title,
+    await getIt<PublishSavedProjectUseCase>()(
+      SavedProject(
+        designId: '$normalizedFlow-estimate',
+        title: title,
+        status: 'Open',
+        windowsText: '2 windows',
+      ),
     );
-
-    final user = FirebaseAuth.instance.currentUser;
-    if (user != null) {
-      try {
-        await FirebaseFirestore.instance.collection('notifications').add({
-          'userId': user.uid,
-          'title': 'Project Posted',
-          'body': 'Your project "$title" has been posted to the Marketplace.',
-          'createdAt': FieldValue.serverTimestamp(),
-          'read': false,
-          'type': 'project_posted',
-        });
-      } catch (e) {
-        debugPrint('Firebase notification error: $e');
-      }
-    }
 
     if (!mounted) return;
     await AppSuccessFeedback.show(
@@ -722,4 +696,3 @@ class _FabricatorMainGateEstimatePageState
     );
   }
 }
-
