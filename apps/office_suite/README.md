@@ -27,11 +27,13 @@ Target direction:
 This app uses the shared GetEstimates Firebase backend.
 
 - App-local Firebase bootstrap and platform setup may stay inside this app.
-- Shared collections, Firestore schema, rules, indexes, Storage rules, and cross-app backend contracts are managed from the repo root.
-- Review the root shared Firebase files before changing backend-facing behavior:
+- Shared collections, Firestore schema, rules, indexes, Storage rules, and cross-app backend contracts are defined only at the repo root.
+- Do not define app-level schema truth, app-level rules truth, or app-level index truth here.
+- If backend contract changes are needed from this app, go back to the repo root and edit the shared source of truth there:
   - `E:\Get-Estimates\firebase.json`
   - `E:\Get-Estimates\.firebaserc`
   - `E:\Get-Estimates\firestore.rules`
   - `E:\Get-Estimates\firestore.indexes.json`
   - `E:\Get-Estimates\storage.rules`
   - `E:\Get-Estimates\storage.cors.json`
+- Keep the change scoped to the shared contract your slice actually needs and do not mix in unrelated rule behavior for other apps.

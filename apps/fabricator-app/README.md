@@ -89,14 +89,16 @@ This repository contains the Flutter frontend for the APP project, including onb
 This app uses the shared GetEstimates Firebase backend.
 
 - App-local Firebase bootstrap files may stay in this app for platform setup.
-- Shared collections, Firestore schema, rules, indexes, Storage rules, and cross-app backend contracts are managed from the repo root.
-- When changing backend-facing behavior here, also review the root shared Firebase files:
+- Shared collections, Firestore schema, rules, indexes, Storage rules, and cross-app backend contracts are defined only at the repo root.
+- Do not define app-level schema truth, app-level rules truth, or app-level index truth here.
+- If backend contract changes are needed from this app, go back to the repo root and edit the shared source of truth there:
   - `E:\Get-Estimates\firebase.json`
   - `E:\Get-Estimates\.firebaserc`
   - `E:\Get-Estimates\firestore.rules`
   - `E:\Get-Estimates\firestore.indexes.json`
   - `E:\Get-Estimates\storage.rules`
   - `E:\Get-Estimates\storage.cors.json`
+- Keep the change scoped to the shared contract your slice actually needs and do not mix in unrelated rule behavior for other apps.
 
 Follow the clean Flutter architecture standard from `agent-rules-skills/architecture/ARCHITECTURE.md` when restructuring or migrating Flutter code in this app.
 
