@@ -1563,7 +1563,7 @@ function SocialMediaTrackingPage() {
       const rows = await Promise.all(dayList.map((d) => getSocialContentPlannerDay(localIsoDate(d))));
       setPlannerDays(Object.fromEntries(rows.map((row) => [row.dateKey, row])));
     } catch (e) {
-      setPlannerError(toFriendlyError(e, "Failed to load content planner."));
+      setPlannerError(`Load planner days: ${toFriendlyError(e, "Failed to load content planner.")}`);
     } finally {
       setPlannerLoading(false);
     }
@@ -1652,7 +1652,7 @@ function SocialMediaTrackingPage() {
       const nextDay = await getSocialContentPlannerDay(dateKey);
       setPlannerDays((prev) => ({ ...prev, [dateKey]: nextDay }));
     } catch (e) {
-      setPlannerError(toFriendlyError(e, "Failed to save calendar type."));
+      setPlannerError(`Save calendar type (${dateKey}): ${toFriendlyError(e, "Failed to save calendar type.")}`);
     } finally {
       setSavingTypeKey("");
     }

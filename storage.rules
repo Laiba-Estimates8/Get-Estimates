@@ -164,6 +164,16 @@ service firebase.storage {
       );
     }
 
+    function isKnownSocialReporterAuth() {
+      return isSignedIn() && (
+        request.auth.uid == 'niCZUUKZkUbCvqQFTu4EjPdcFhR2' ||
+        (
+          request.auth.token.email != null &&
+          request.auth.token.email.lower() == '123@getestimates.pk'
+        )
+      );
+    }
+
     // Office Suite employee messaging attachments (`chat_media/...`).
     function isOfficeStaffStorage() {
       return isSignedIn() && hasAnyRole([
@@ -259,7 +269,8 @@ service firebase.storage {
       allow read, write: if isSignedIn() && (
         isAdminOrSupport() ||
         hasAnyRole(['social_reporter', 'socialreporter']) ||
-        isSocialReporterStorage()
+        isSocialReporterStorage() ||
+        isKnownSocialReporterAuth()
       );
       allow delete: if isSignedIn() && isAdminOrSupport();
     }

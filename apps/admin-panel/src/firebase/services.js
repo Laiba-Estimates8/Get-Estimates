@@ -3709,6 +3709,268 @@ export async function getSupportThreads(maxItems = 20) {
   return snapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
 }
 
+function dashboardTimestampMs(value) {
+  if (!value) return 0;
+  if (typeof value.toMillis === "function") return value.toMillis();
+  if (typeof value.toDate === "function") {
+    const date = value.toDate();
+    return date instanceof Date && !Number.isNaN(date.getTime()) ? date.getTime() : 0;
+  }
+  if (value instanceof Date && !Number.isNaN(value.getTime())) return value.getTime();
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string") {
+    const ms = Date.parse(value);
+    return Number.isFinite(ms) ? ms : 0;
+  }
+  return 0;
+}
+
+function dashboardFirstTimestamp(data, keys) {
+  for (const key of keys) {
+    const ms = dashboardTimestampMs(data?.[key]);
+    if (ms > 0) return ms;
+  }
+  return 0;
+}
+
+function dashboardNumber(data, keys) {
+  for (const key of keys) {
+    const value = data?.[key];
+    if (typeof value === "number" && Number.isFinite(value)) return value;
+    if (typeof value === "string" && value.trim() && Number.isFinite(Number(value))) {
+      return Number(value);
+    }
+  }
+  return 0;
+}
+
+function dashboardMonthKey(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function dashboardMonthStart(date, offset = 0) {
+  return new Date(date.getFullYear(), date.getMonth() + offset, 1, 0, 0, 0, 0);
+}
+
+function dashboardRoleKey(value) {
+  return String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[_\s-]/g, "");
+}
+
+function dashboardPercentDelta(current, previous) {
+  if (previous <= 0) return current > 0 ? 100 : 0;
+  return ((current - previous) / previous) * 100;
+}
+
+function dashboardSumByMonth(rows, valueGetter, monthKeys) {
+  const out = Object.fromEntries(monthKeys.map((key) => [key, 0]));
+  rows.forEach((row) => {
+    if (!row.createdAtMs) return;
+    const key = dashboardMonthKey(new Date(row.createdAtMs));
+    if (Object.prototype.hasOwnProperty.call(out, key)) {
+      out[key] += valueGetter(row);
+    }
+  });
+  return monthKeys.map((key) => out[key]);
+}
+
+function dashboardCountByMonth(rows, monthKeys) {
+  return dashboardSumByMonth(rows, () => 1, monthKeys);
+}
+
+function dashboardReadDocs(collectionName, maxItems, timestampKeys = ["createdAt", "updatedAt"]) {
+  const cap = Math.min(Math.max(1, maxItems), 500);
+  return (async () => {
+    let snapshot;
+    try {
+      snapshot = await getDocs(
+        query(collection(db, collectionName), orderBy(timestampKeys[0], "desc"), limit(cap)),
+      );
+    } catch {
+      snapshot = await getDocs(query(collection(db, collectionName), limit(cap)));
+    }
+    return snapshot.docs.map((item) => {
+      const data = item.data() ?? {};
+      return {
+        id: item.id,
+        ...data,
+        createdAtMs: dashboardFirstTimestamp(data, timestampKeys),
+      };
+    });
+  })();
+}
+
+function dashboardBidAmount(row) {
+  const direct = dashboardNumber(row, [
+    "acceptedQuotationAmount",
+    "acceptedAmount",
+    "acceptedBidAmount",
+    "estimatedAmountByApp",
+    "estimatedAmount",
+    "appEstimatedAmount",
+    "estimate",
+    "budget",
+    "budgetPkr",
+  ]);
+  if (direct > 0) return direct;
+  const payload = row.estimatePayload;
+  if (payload && typeof payload === "object") {
+    const payloadTotal = dashboardNumber(payload, ["budgetPkr", "totalBudget", "appBudgetPkr"]);
+    if (payloadTotal > 0) return payloadTotal;
+    if (Array.isArray(payload.windowEstimates)) {
+      return payload.windowEstimates.reduce((sum, item) => sum + dashboardNumber(item, ["total"]), 0);
+    }
+  }
+  return 0;
+}
+
+function dashboardStatusKey(value) {
+  return String(value ?? "open").trim().toLowerCase() || "open";
+}
+
+function dashboardLabelDate(monthKey) {
+  const [year, month] = monthKey.split("-").map(Number);
+  return new Date(year, month - 1, 1).toLocaleDateString("en-US", { month: "short" });
+}
+
+export async function getAdminDashboardMetrics() {
+  const now = new Date();
+  const currentMonthStart = dashboardMonthStart(now, 0).getTime();
+  const previousMonthStart = dashboardMonthStart(now, -1).getTime();
+  const nextMonthStart = dashboardMonthStart(now, 1).getTime();
+  const monthKeys = Array.from({ length: 6 }, (_, index) =>
+    dashboardMonthKey(dashboardMonthStart(now, index - 5)),
+  );
+
+  const [users, bidProjects, supportThreads, vettingRequests, qrUsers] = await Promise.all([
+    dashboardReadDocs("users", 500, ["createdAt", "signupDate", "updatedAt"]),
+    dashboardReadDocs("bid_projects", 500, ["createdAt", "postedAt", "updatedAt"]),
+    dashboardReadDocs("support_threads", 300, ["updatedAt", "createdAt"]),
+    dashboardReadDocs("vetting_requests", 300, ["createdAt", "submittedAt", "requestedAt", "updatedAt"]),
+    dashboardReadDocs("qr_users", 300, ["updatedAt", "createdAt"]),
+  ]);
+
+  const customerUsers = users.filter((user) => {
+    const role = dashboardRoleKey(user.role);
+    const email = String(user.email ?? "").trim().toLowerCase();
+    const employeeId = String(user.employeeId ?? "").trim();
+    const staffRoles = new Set([
+      "admin",
+      "superadmin",
+      "support",
+      "operationsmanager",
+      "mag",
+      "magmanager",
+      "salesmanager",
+      "fse",
+      "qc",
+      "vettingofficer",
+      "cx",
+      "hr",
+      "financeaccounts",
+      "technologydevelopment",
+      "socialreporter",
+    ]);
+    return !user.isAdmin && !employeeId && !email.endsWith("@crm.pk") && !staffRoles.has(role);
+  });
+
+  const currentCustomers = customerUsers.filter((row) => row.createdAtMs >= currentMonthStart && row.createdAtMs < nextMonthStart).length;
+  const previousCustomers = customerUsers.filter((row) => row.createdAtMs >= previousMonthStart && row.createdAtMs < currentMonthStart).length;
+
+  const currentBids = bidProjects.filter((row) => row.createdAtMs >= currentMonthStart && row.createdAtMs < nextMonthStart);
+  const previousBids = bidProjects.filter((row) => row.createdAtMs >= previousMonthStart && row.createdAtMs < currentMonthStart);
+  const liveBids = bidProjects.filter((row) => !["closed", "cancelled", "canceled", "resolved"].includes(dashboardStatusKey(row.status)));
+  const acceptedBids = bidProjects.filter((row) => dashboardBidAmount(row) > 0 && (
+    dashboardNumber(row, ["acceptedQuotationAmount", "acceptedAmount", "acceptedBidAmount"]) > 0 ||
+    dashboardStatusKey(row.status).includes("accept")
+  ));
+
+  const pipelineTotal = bidProjects.reduce((sum, row) => sum + dashboardBidAmount(row), 0);
+  const currentPipeline = currentBids.reduce((sum, row) => sum + dashboardBidAmount(row), 0);
+  const previousPipeline = previousBids.reduce((sum, row) => sum + dashboardBidAmount(row), 0);
+  const acceptedTotal = acceptedBids.reduce((sum, row) => sum + dashboardBidAmount(row), 0);
+
+  const openSupport = supportThreads.filter((row) => {
+    const status = dashboardStatusKey(row.status);
+    return !["resolved", "closed"].includes(status);
+  });
+  const openVetting = vettingRequests.filter((row) => {
+    const status = dashboardStatusKey(row.status);
+    return !["approved", "rejected", "closed", "completed"].includes(status);
+  });
+
+  const bidMonthCounts = dashboardCountByMonth(bidProjects, monthKeys);
+  const userMonthCounts = dashboardCountByMonth(customerUsers, monthKeys);
+  const pipelineByMonth = dashboardSumByMonth(bidProjects, dashboardBidAmount, monthKeys);
+  const supportByMonth = dashboardCountByMonth(supportThreads, monthKeys);
+  const vettingByMonth = dashboardCountByMonth(vettingRequests, monthKeys);
+
+  const statusBuckets = { open: 0, "in progress": 0, resolved: 0, closed: 0 };
+  supportThreads.forEach((thread) => {
+    const status = dashboardStatusKey(thread.status);
+    if (["resolved", "closed"].includes(status)) statusBuckets[status] += 1;
+    else if (["pending", "in_progress", "in progress", "progress"].includes(status)) statusBuckets["in progress"] += 1;
+    else statusBuckets.open += 1;
+  });
+
+  return {
+    generatedAtIso: now.toISOString(),
+    cards: {
+      totalCustomers: {
+        value: customerUsers.length,
+        delta: dashboardPercentDelta(currentCustomers, previousCustomers),
+        caption: `${currentCustomers} this month`,
+      },
+      newSignups: {
+        value: currentCustomers,
+        delta: dashboardPercentDelta(currentCustomers, previousCustomers),
+        caption: `${previousCustomers} previous month`,
+      },
+      liveBids: {
+        value: liveBids.length,
+        delta: dashboardPercentDelta(currentBids.length, previousBids.length),
+        caption: `${currentBids.length} posted this month`,
+      },
+      openSupport: {
+        value: openSupport.length,
+        delta: -dashboardPercentDelta(openSupport.length, Math.max(0, supportThreads.length - openSupport.length)),
+        caption: `${supportThreads.length} recent threads`,
+      },
+    },
+    totals: {
+      pipelineTotal,
+      currentPipeline,
+      previousPipeline,
+      acceptedTotal,
+      bidProjects: bidProjects.length,
+      supportThreads: supportThreads.length,
+      openSupport: openSupport.length,
+      vettingRequests: vettingRequests.length,
+      openVetting: openVetting.length,
+      qrUsers: qrUsers.length,
+    },
+    series: {
+      labels: monthKeys.map(dashboardLabelDate),
+      bidMonthCounts,
+      userMonthCounts,
+      pipelineByMonth,
+      supportByMonth,
+      vettingByMonth,
+    },
+    supportStatus: Object.entries(statusBuckets).map(([label, value]) => ({ label, value })),
+    recentBids: bidProjects.slice(0, 6).map((row) => ({
+      id: row.id,
+      title: String(row.projectTitle ?? row.projectName ?? row.title ?? row.name ?? "Untitled Project"),
+      homeowner: String(row.homeownerName ?? row.homeOwnerName ?? row.customerName ?? row.clientName ?? row.name ?? "Unknown"),
+      amount: dashboardBidAmount(row),
+      status: String(row.status ?? "Live"),
+      createdAtMs: row.createdAtMs,
+    })),
+  };
+}
+
 export async function updateSupportThreadStatus(threadId, status) {
   return updateDoc(doc(db, "support_threads", threadId), {
     status,
