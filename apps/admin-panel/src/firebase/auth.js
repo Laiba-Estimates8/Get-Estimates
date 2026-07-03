@@ -17,6 +17,13 @@ export const demoUser = {
   displayName: "Admin",
 };
 
+function normalizeRoleKey(value) {
+  return String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[_\s-]/g, "");
+}
+
 export function isDemoAdminUser(user) {
   return Boolean(user?.uid === DEMO_ADMIN_UID);
 }
@@ -62,13 +69,14 @@ export function watchAuth(handler) {
           const userRef = doc(db, "users", firebaseUser.uid);
           const snap = await getDoc(userRef);
           const role = snap.exists() ? snap.data()?.role : null;
+          const roleKey = normalizeRoleKey(role);
           const isValidAdminRole =
-            role === "admin" ||
-            role === "super_admin" ||
-            role === "superadmin" ||
-            role === "support" ||
-            role === "social_reporter" ||
-            role === "mag";
+            roleKey === "admin" ||
+            roleKey === "superadmin" ||
+            roleKey === "support" ||
+            roleKey === "socialreporter" ||
+            roleKey === "mag" ||
+            roleKey === "magmanager";
 
           if (role && !isValidAdminRole) {
             await signOut(auth);
@@ -124,13 +132,14 @@ export async function adminSignIn(identifier, password) {
     const userRef = doc(db, "users", credential.user.uid);
     const snap = await getDoc(userRef);
     const role = snap.exists() ? snap.data()?.role : null;
+    const roleKey = normalizeRoleKey(role);
     const isValidAdminRole =
-      role === "admin" ||
-      role === "super_admin" ||
-      role === "superadmin" ||
-      role === "support" ||
-      role === "social_reporter" ||
-      role === "mag";
+      roleKey === "admin" ||
+      roleKey === "superadmin" ||
+      roleKey === "support" ||
+      roleKey === "socialreporter" ||
+      roleKey === "mag" ||
+      roleKey === "magmanager";
 
     if (role && !isValidAdminRole) {
       await signOut(auth);

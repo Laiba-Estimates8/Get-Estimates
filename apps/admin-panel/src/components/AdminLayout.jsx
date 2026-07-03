@@ -483,7 +483,7 @@ function AdminLayout({ user, userProfile }) {
                 type="button"
                 onClick={() => navigate(userHasAnyRole(userProfile, ["socialreporter"]) ? "/social-media-tracking" : "/")}
                 aria-label={userHasAnyRole(userProfile, ["socialreporter"]) ? "Go to daily reports" : "Go to dashboard"}
-                title={userProfile?.role === "social_reporter" ? "Daily reports" : "Dashboard"}
+                title={userHasAnyRole(userProfile, ["socialreporter"]) ? "Daily reports" : "Dashboard"}
               >
                 <span
                   className={`${isCollapsed ? "hidden" : "block"} h-[46px] w-[170px]`}

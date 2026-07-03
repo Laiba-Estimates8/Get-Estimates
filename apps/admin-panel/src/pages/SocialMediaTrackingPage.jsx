@@ -29,6 +29,21 @@ const TAG_OPTIONS = [
   { value: "video_shoot", label: "Video Shoot" },
 ];
 
+function normalizeRoleKey(value) {
+  return String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[_\s-]/g, "");
+}
+
+function userHasAnyRole(userProfile, roleKeys) {
+  const wanted = new Set(roleKeys);
+  const primary = normalizeRoleKey(userProfile?.role);
+  if (wanted.has(primary)) return true;
+  const roles = Array.isArray(userProfile?.roles) ? userProfile.roles : [];
+  return roles.some((role) => wanted.has(normalizeRoleKey(role)));
+}
+
 function localIsoDate(d) {
   const y = d.getFullYear();
   const mo = String(d.getMonth() + 1).padStart(2, "0");
@@ -1521,7 +1536,7 @@ function SocialContentDayPlanner({
 }
 function SocialMediaTrackingPage() {
   const { user, userProfile } = useOutletContext() ?? {};
-  const isSocialReporter = userProfile?.role === "social_reporter";
+  const isSocialReporter = userHasAnyRole(userProfile, ["socialreporter"]);
 
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [plannerDays, setPlannerDays] = useState({});
