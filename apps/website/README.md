@@ -28,3 +28,17 @@ Output goes to `dist`, which is mapped to Firebase Hosting target `website` from
 - `src/firebase/services.js` - starter APIs for:
   - reading `inspiration_gallery`
   - creating `support_threads`
+
+## Shared Firebase Backend
+
+This app uses the shared GetEstimates Firebase backend.
+
+- App-local Firebase web bootstrap and environment setup stay in this app.
+- Shared collections, rules, indexes, storage policy, and cross-app backend contracts are managed from the repo root so website changes stay aligned with homeowner, fabricator, admin-panel, and office-suite consumers.
+- Review the root shared Firebase files before changing backend-facing behavior:
+  - `E:\Get-Estimates\firebase.json`
+  - `E:\Get-Estimates\.firebaserc`
+  - `E:\Get-Estimates\firestore.rules`
+  - `E:\Get-Estimates\firestore.indexes.json`
+  - `E:\Get-Estimates\storage.rules`
+  - `E:\Get-Estimates\storage.cors.json`

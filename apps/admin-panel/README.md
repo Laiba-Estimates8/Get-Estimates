@@ -34,3 +34,17 @@ Output goes to `dist`, which is mapped to Firebase Hosting target `admin` from r
 - `src/firebase/config.js` - app/auth/firestore/storage bootstrap.
 - `src/firebase/auth.js` - sign-in/sign-out + auth watcher helpers.
 - `src/firebase/services.js` - gallery upload, bids fetch, support threads fetch/update.
+
+## Shared Firebase Backend
+
+This app uses the shared GetEstimates Firebase backend.
+
+- App-local Firebase web bootstrap and environment setup stay in this app.
+- Shared collections, rules, indexes, storage policy, and cross-app backend contracts are managed from the repo root so admin changes stay aligned with homeowner, fabricator, office-suite, and website consumers.
+- Review the root shared Firebase files before changing backend-facing behavior:
+  - `E:\Get-Estimates\firebase.json`
+  - `E:\Get-Estimates\.firebaserc`
+  - `E:\Get-Estimates\firestore.rules`
+  - `E:\Get-Estimates\firestore.indexes.json`
+  - `E:\Get-Estimates\storage.rules`
+  - `E:\Get-Estimates\storage.cors.json`
