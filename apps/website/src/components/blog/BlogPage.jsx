@@ -390,9 +390,6 @@ export function BlogPage() {
                   <a href="/privacy-policy" className="blog-page__footer-link">
                     Privacy Policy
                   </a>
-                  <a href="/faqs" className="blog-page__footer-link">
-                    FAQs
-                  </a>
                   <a href="/terms-conditions" className="blog-page__footer-link">
                     Terms & Conditions
                   </a>

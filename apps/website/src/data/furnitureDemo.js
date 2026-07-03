@@ -8,6 +8,7 @@ export const FEATURED = {
   body:
     "Your living room is the centerpiece of your home—a space where you relax, entertain, and make lasting memories. At Murad Store, we understand the importance of combining comfort with style to create a living area that reflects your personality and meets your needs.",
   cta: "Shop now",
+  image: "/subcategories/living-room.jpg",
   tooltip: { name: "Monaco 3-Seater Sofa", price: "$495.99" },
 };
 

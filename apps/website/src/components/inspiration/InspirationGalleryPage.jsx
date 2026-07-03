@@ -125,7 +125,6 @@ function readGallerySubCategoryQuery(categoryId = "") {
 
 export function InspirationGalleryPage() {
   const [items, setItems] = useState([]);
-  const [source, setSource] = useState("fallback");
   const [loading, setLoading] = useState(true);
   const [activeFilter, setActiveFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState(() => readGallerySearchQuery());
@@ -219,11 +218,9 @@ export function InspirationGalleryPage() {
         const result = await fetchInspirationGallery();
         if (cancelled) return;
         setItems(result.items);
-        setSource(result.source);
       } catch {
         if (!cancelled) {
           setItems([]);
-          setSource("fallback");
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -374,7 +371,6 @@ export function InspirationGalleryPage() {
     });
   }, [activeFilter, filterCategoryId, filterSelectedTags, filterSubCategoryId, items, searchQuery]);
 
-  const activeFilterLabel = filters.find((filter) => filter.id === activeFilter)?.label ?? "All";
   const hasAppliedFilters =
     activeFilter !== "all" || Boolean(searchQuery.trim()) || advancedFilterCount > 0;
   const syncDraftFiltersFromApplied = () => {
