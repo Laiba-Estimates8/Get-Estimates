@@ -53,7 +53,7 @@ class ResolveStartupTargetUseCase {
       target = const StartupTarget(route: AppRouter.onboardingTwo);
     } else if (firebaseUser == null) {
       await _localStorageService.setIsLoggedIn(false);
-      target = const StartupTarget(route: AppRouter.loginSignupOne);
+      target = const StartupTarget(route: AppRouter.fabricatorInterface);
     } else {
       await _localStorageService.clearPendingPhoneAuth();
       await _localStorageService.setIsLoggedIn(true);

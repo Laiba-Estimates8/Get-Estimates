@@ -22,6 +22,9 @@ void main() {
         phoneNumber: any(named: 'phoneNumber'),
         flow: any(named: 'flow'),
         fullName: any(named: 'fullName'),
+        city: any(named: 'city'),
+        allowProfileCompletion:
+            any(named: 'allowProfileCompletion'),
       ),
     ).thenAnswer((_) async {});
     when(
@@ -57,7 +60,9 @@ void main() {
         phoneNumber: '+923001112233',
         flow: 'phone-signup',
         fullName: 'Ali Fabricator',
+        city: 'Lahore',
         startedAtMs: 123456,
+        allowProfileCompletion: false,
         verificationId: 'verification-1',
       ),
     );
@@ -68,6 +73,7 @@ void main() {
     expect(session!.phoneNumber, '+923001112233');
     expect(session.flow, 'phone-signup');
     expect(session.fullName, 'Ali Fabricator');
+    expect(session.city, 'Lahore');
     expect(session.verificationId, 'verification-1');
     expect(session.hasVerificationId, isTrue);
   });

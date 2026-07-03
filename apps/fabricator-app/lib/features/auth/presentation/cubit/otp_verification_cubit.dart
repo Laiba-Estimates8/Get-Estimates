@@ -30,6 +30,7 @@ class OtpVerificationState {
     this.phoneNumber = '',
     this.flow = 'phone-signup',
     this.fullNameOverride = '',
+    this.allowGuestProfileCompletion = false,
   });
 
   const OtpVerificationState.initial()
@@ -49,6 +50,7 @@ class OtpVerificationState {
   final String phoneNumber;
   final String flow;
   final String fullNameOverride;
+  final bool allowGuestProfileCompletion;
 
   bool get isLoading =>
       status == OtpVerificationStatus.submitting ||
@@ -74,6 +76,7 @@ class OtpVerificationState {
     String? phoneNumber,
     String? flow,
     String? fullNameOverride,
+    bool? allowGuestProfileCompletion,
   }) {
     return OtpVerificationState(
       status: status ?? this.status,
@@ -86,6 +89,8 @@ class OtpVerificationState {
       phoneNumber: phoneNumber ?? this.phoneNumber,
       flow: flow ?? this.flow,
       fullNameOverride: fullNameOverride ?? this.fullNameOverride,
+      allowGuestProfileCompletion:
+          allowGuestProfileCompletion ?? this.allowGuestProfileCompletion,
     );
   }
 }
@@ -107,6 +112,7 @@ class OtpVerificationCubit extends Cubit<OtpVerificationState> {
     String phoneNumber = '',
     String flow = 'phone-signup',
     String fullNameOverride = '',
+    bool allowGuestProfileCompletion = false,
   }) {
     _resendTimer?.cancel();
     emit(
@@ -116,6 +122,7 @@ class OtpVerificationCubit extends Cubit<OtpVerificationState> {
         phoneNumber: phoneNumber,
         flow: flow,
         fullNameOverride: fullNameOverride,
+        allowGuestProfileCompletion: allowGuestProfileCompletion,
         otpCode: '',
         secondsRemaining: 60,
         clearError: true,
@@ -164,6 +171,7 @@ class OtpVerificationCubit extends Cubit<OtpVerificationState> {
       phoneNumber: state.phoneNumber,
       draft: _loadDraft(),
       fullNameOverride: state.fullNameOverride,
+      allowGuestProfileCompletion: state.allowGuestProfileCompletion,
     );
     result.when(
       success: (navigation) {
@@ -203,6 +211,7 @@ class OtpVerificationCubit extends Cubit<OtpVerificationState> {
       flow: state.flow,
       draft: _loadDraft(),
       fullNameOverride: state.fullNameOverride,
+      allowGuestProfileCompletion: state.allowGuestProfileCompletion,
     );
     result.when(
       success: (value) {

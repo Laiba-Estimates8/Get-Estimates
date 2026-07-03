@@ -30,11 +30,15 @@ class AuthFlowRepositoryImpl implements AuthFlowRepository {
     required String phoneNumber,
     required String flow,
     required String fullName,
+    String city = '',
+    bool allowProfileCompletion = false,
   }) {
     return _localDataSource.savePendingPhoneVerification(
       phoneNumber: phoneNumber,
       flow: flow,
       fullName: fullName,
+      city: city,
+      allowProfileCompletion: allowProfileCompletion,
     );
   }
 

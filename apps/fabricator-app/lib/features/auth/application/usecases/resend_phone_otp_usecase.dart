@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:app/core/errors/failures.dart';
 import 'package:app/core/result/result.dart';
+import 'package:app/core/router/app_router.dart';
 import 'package:app/features/auth/application/models/auth_navigation_result.dart';
 import 'package:app/features/auth/application/models/phone_verification_flow_result.dart';
 import 'package:app/features/auth/application/support/phone_auth_error_messages.dart';
@@ -39,6 +40,7 @@ class ResendPhoneOtpUseCase {
     required String flow,
     required AuthSignUpDraft draft,
     String fullNameOverride = '',
+    bool allowGuestProfileCompletion = false,
   }) async {
     await _savePendingPhoneVerification(
       phoneNumber: phoneNumber,
@@ -46,6 +48,8 @@ class ResendPhoneOtpUseCase {
       fullName: fullNameOverride.trim().isNotEmpty
           ? fullNameOverride.trim()
           : draft.fullName,
+      city: draft.city,
+      allowProfileCompletion: allowGuestProfileCompletion,
     );
 
     final completer = Completer<Result<PhoneVerificationFlowResult>>();
@@ -67,21 +71,36 @@ class ResendPhoneOtpUseCase {
           final fullName = fullNameOverride.trim().isNotEmpty
               ? fullNameOverride.trim()
               : draft.fullName.trim();
-          await _completePhoneVerification(
+          final completion = await _completePhoneVerification(
             credential: credential,
             phoneNumber: phoneNumber,
             fullNameFromSignup: fullName.isEmpty ? null : fullName,
+            cityFromSignup: draft.city.trim().isEmpty ? null : draft.city.trim(),
             signUpPassword: draft.password,
           );
           await _clearPendingPhoneVerification();
           await _setAuthLoggedIn(true);
+          final isNewGuestAccount =
+              allowGuestProfileCompletion && !completion.hadExistingAccount;
           final route = await _resolvePostAuthRoute();
           if (!completer.isCompleted) {
             completer.complete(
               Success(
                 PhoneVerificationFlowResult(
-                  message: 'Your phone was verified successfully.',
-                  navigation: AuthNavigationResult(routeName: route),
+                  message: isNewGuestAccount
+                      ? 'Your phone was verified. Add your details to continue.'
+                      : 'Your phone was verified successfully.',
+                  navigation: AuthNavigationResult(
+                    routeName: isNewGuestAccount
+                        ? AppRouter.fabricatorVerification
+                        : route,
+                    requiresGuestProfileCompletion: isNewGuestAccount,
+                    arguments: <String, dynamic>{
+                      'phoneNumber': phoneNumber,
+                      if (fullName.isNotEmpty) 'fullName': fullName,
+                      if (draft.city.trim().isNotEmpty) 'city': draft.city.trim(),
+                    },
+                  ),
                 ),
               ),
             );

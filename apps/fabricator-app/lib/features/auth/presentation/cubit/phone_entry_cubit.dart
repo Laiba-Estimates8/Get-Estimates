@@ -23,6 +23,7 @@ class PhoneEntryState {
     required this.flowKind,
     required this.phoneDigits,
     required this.agreed,
+    required this.allowGuestProfileCompletion,
     this.message,
     this.navigation,
   });
@@ -34,6 +35,7 @@ class PhoneEntryState {
         flowKind: 'phone-signup',
         phoneDigits: '',
         agreed: false,
+        allowGuestProfileCompletion: false,
       );
 
   final PhoneEntryStatus status;
@@ -41,6 +43,7 @@ class PhoneEntryState {
   final String flowKind;
   final String phoneDigits;
   final bool agreed;
+  final bool allowGuestProfileCompletion;
   final String? message;
   final AuthNavigationResult? navigation;
 
@@ -56,6 +59,7 @@ class PhoneEntryState {
     String? flowKind,
     String? phoneDigits,
     bool? agreed,
+    bool? allowGuestProfileCompletion,
     String? message,
     bool clearMessage = false,
     AuthNavigationResult? navigation,
@@ -67,6 +71,8 @@ class PhoneEntryState {
       flowKind: flowKind ?? this.flowKind,
       phoneDigits: phoneDigits ?? this.phoneDigits,
       agreed: agreed ?? this.agreed,
+      allowGuestProfileCompletion:
+          allowGuestProfileCompletion ?? this.allowGuestProfileCompletion,
       message: clearMessage ? null : message ?? this.message,
       navigation: clearNavigation ? null : navigation ?? this.navigation,
     );
@@ -88,6 +94,7 @@ class PhoneEntryCubit extends Cubit<PhoneEntryState> {
     String flowKind = 'phone-signup',
     bool restoredPendingPhoneAuth = false,
     String initialPhoneNumber = '',
+    bool allowGuestProfileCompletion = false,
   }) {
     final draft = _loadDraft();
     final normalizedDigits = _normalizePhoneDigits(initialPhoneNumber);
@@ -97,6 +104,7 @@ class PhoneEntryCubit extends Cubit<PhoneEntryState> {
         flowKind: flowKind,
         phoneDigits: normalizedDigits,
         agreed: normalizedDigits.isNotEmpty || state.agreed,
+        allowGuestProfileCompletion: allowGuestProfileCompletion,
         status: PhoneEntryStatus.idle,
         clearMessage: true,
         clearNavigation: true,
@@ -130,6 +138,7 @@ class PhoneEntryCubit extends Cubit<PhoneEntryState> {
       phoneNumber: phoneNumber,
       flow: state.flowKind,
       draft: draft,
+      allowGuestProfileCompletion: state.allowGuestProfileCompletion,
     );
     result.when(
       success: (value) {

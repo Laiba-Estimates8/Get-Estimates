@@ -5,6 +5,8 @@ import 'package:app/core/di/injector.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/router/route_payloads.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/auth/domain/entities/fabricator_auth_intent.dart';
+import 'package:app/features/auth/presentation/widgets/fabricator_auth_gate.dart';
 import 'package:app/features/estimates/shared/presentation/cubit/saved_estimates_cubit.dart';
 import 'package:app/features/estimates/shared/presentation/cubit/saved_projects_cubit.dart';
 import 'package:app/shared/widgets/app_coming_soon_sheet.dart';
@@ -164,9 +166,23 @@ class FabricatorBottomNav extends StatelessWidget {
                             active:
                                 !disableActiveState &&
                                 activeTab == FabricatorNavTab.bids,
-                            onTap: () => context.goNamed(
-                              AppRouter.fabricatorProjectBids,
-                            ),
+                            onTap: () async {
+                              final result = await FabricatorAuthGate.requireAuth(
+                                context,
+                                intent: const FabricatorAuthIntent(
+                                  routeName: AppRouter.fabricatorProjectBids,
+                                ),
+                                title: 'Log in to view bids',
+                                message:
+                                    'Enter your phone number to open project bids and bid chat.',
+                              );
+                              if (!context.mounted ||
+                                  result !=
+                                      FabricatorAuthRequirementResult.granted) {
+                                return;
+                              }
+                              context.goNamed(AppRouter.fabricatorProjectBids);
+                            },
                             data: data,
                           ),
                         ),
@@ -195,6 +211,23 @@ class FabricatorBottomNav extends StatelessWidget {
                                         await getIt<SavedProjectsCubit>()
                                             .clearGlow();
                                         if (!context.mounted) return;
+                                        final result = await FabricatorAuthGate
+                                            .requireAuth(
+                                          context,
+                                          intent: const FabricatorAuthIntent(
+                                            routeName:
+                                                AppRouter.fabricatorProjects,
+                                          ),
+                                          title: 'Log in to view projects',
+                                          message:
+                                              'Enter your phone number to view saved and active projects.',
+                                        );
+                                        if (!context.mounted ||
+                                            result !=
+                                                FabricatorAuthRequirementResult
+                                                    .granted) {
+                                          return;
+                                        }
                                         context.goNamed(
                                           AppRouter.fabricatorProjects,
                                         );
@@ -210,7 +243,23 @@ class FabricatorBottomNav extends StatelessWidget {
                                   active:
                                       !disableActiveState &&
                                       activeTab == FabricatorNavTab.projects,
-                                  onTap: () {
+                                  onTap: () async {
+                                    final result =
+                                        await FabricatorAuthGate.requireAuth(
+                                      context,
+                                      intent: const FabricatorAuthIntent(
+                                        routeName: AppRouter.fabricatorProjects,
+                                      ),
+                                      title: 'Log in to view projects',
+                                      message:
+                                          'Enter your phone number to view saved and active projects.',
+                                    );
+                                    if (!context.mounted ||
+                                        result !=
+                                            FabricatorAuthRequirementResult
+                                                .granted) {
+                                      return;
+                                    }
                                     context.goNamed(
                                       AppRouter.fabricatorProjects,
                                     );
@@ -227,19 +276,45 @@ class FabricatorBottomNav extends StatelessWidget {
                                 !disableActiveState &&
                                 activeTab == FabricatorNavTab.profile,
                             onTap: () {
-                              final prev = ModalRoute.of(
+                              FabricatorAuthGate.requireAuth(
                                 context,
-                              )?.settings.name;
-                              final returnTo =
-                                  (prev != null &&
-                                      prev.isNotEmpty &&
-                                      prev != AppRouter.fabricatorProfile)
-                                  ? prev
-                                  : AppRouter.fabricatorInterface;
-                              context.goNamed(
-                                AppRouter.fabricatorProfile,
-                                extra: ProfileRoutePayload(popRoute: returnTo),
-                              );
+                                intent: FabricatorAuthIntent(
+                                  routeName: AppRouter.fabricatorProfile,
+                                  routeArguments: ProfileRoutePayload(
+                                    popRoute: ModalRoute.of(context)
+                                                ?.settings
+                                                .name !=
+                                            AppRouter.fabricatorProfile
+                                        ? ModalRoute.of(context)?.settings.name
+                                        : AppRouter.fabricatorInterface,
+                                  ).toArgumentsMap(),
+                                ),
+                                title: 'Log in to open your profile',
+                                message:
+                                    'Enter your phone number to open your fabricator profile and settings.',
+                              ).then((result) {
+                                if (!context.mounted ||
+                                    result !=
+                                        FabricatorAuthRequirementResult
+                                            .granted) {
+                                  return;
+                                }
+                                final prev = ModalRoute.of(
+                                  context,
+                                )?.settings.name;
+                                final returnTo =
+                                    (prev != null &&
+                                        prev.isNotEmpty &&
+                                        prev != AppRouter.fabricatorProfile)
+                                    ? prev
+                                    : AppRouter.fabricatorInterface;
+                                context.goNamed(
+                                  AppRouter.fabricatorProfile,
+                                  extra: ProfileRoutePayload(
+                                    popRoute: returnTo,
+                                  ),
+                                );
+                              });
                             },
                             data: data,
                           ),
