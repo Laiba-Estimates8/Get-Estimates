@@ -7,7 +7,6 @@ import 'package:app/features/auth/presentation/cubit/fabricator_verification_cub
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:go_router/go_router.dart';
 
 class FabricatorVerificationPage extends StatefulWidget {
@@ -39,15 +38,10 @@ class _FabricatorVerificationPageState
       TextEditingController();
   String? _selectedWorkCategory;
 
-  static const int _maxLicenseBytes = 5 * 1024 * 1024;
   late final LoadAuthSignUpDraftUseCase _loadDraft =
       getIt<LoadAuthSignUpDraftUseCase>();
   late final FabricatorVerificationCubit _verificationCubit =
       getIt<FabricatorVerificationCubit>();
-  final ImagePicker _imagePicker = ImagePicker();
-  String _companyLicenseLabel = 'JPG, PNG (Max 5MB)';
-  bool _isPickingLicense = false;
-  XFile? _selectedCompanyLicense;
 
   @override
   void initState() {
@@ -76,60 +70,14 @@ class _FabricatorVerificationPageState
       _contactNameController.text.trim().isNotEmpty &&
       _contactMobileController.text.trim().isNotEmpty &&
       _businessLocationController.text.trim().isNotEmpty &&
-      _selectedCompanyLicense != null;
-
-  Future<void> _pickCompanyLicense() async {
-    if (_isPickingLicense) return;
-    setState(() => _isPickingLicense = true);
-    try {
-      final picked = await _imagePicker.pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 100,
-      );
-      if (!mounted || picked == null) return;
-      final extension = picked.path.split('.').last.toLowerCase();
-      final isAllowed =
-          extension == 'jpg' || extension == 'jpeg' || extension == 'png';
-      if (!isAllowed) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Please select a JPG or PNG image.')),
-        );
-        return;
-      }
-      final bytes = await picked.length();
-      if (!mounted) return;
-      if (bytes > _maxLicenseBytes) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Company license must be 5 MB or smaller.'),
-          ),
-        );
-        return;
-      }
-      setState(() {
-        _selectedCompanyLicense = picked;
-        _companyLicenseLabel = picked.name;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not pick company license. Please try again.'),
-        ),
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _isPickingLicense = false);
-      }
-    }
-  }
+      _verificationCubit.state.hasSelectedLicense;
 
   bool get _isSubmitting =>
       _verificationCubit.state.status ==
       FabricatorVerificationStatus.submitting;
 
   Future<void> _submitVerification() async {
-    final selectedLicense = _selectedCompanyLicense;
+    final selectedLicense = _verificationCubit.state.selectedLicense;
     if (!_canSubmit || selectedLicense == null) return;
 
     await _verificationCubit.submit(
@@ -141,8 +89,8 @@ class _FabricatorVerificationPageState
         contactPersonName: _contactNameController.text.trim(),
         contactPersonMobileNumber: _contactMobileController.text.trim(),
         businessLocation: _businessLocationController.text.trim(),
-        licenseFilePath: selectedLicense.path,
-        licenseFileName: selectedLicense.name,
+        licenseFilePath: selectedLicense.filePath,
+        licenseFileName: selectedLicense.fileName,
       ),
     );
   }
@@ -164,9 +112,7 @@ class _FabricatorVerificationPageState
             return;
           }
           final error = state.errorMessage;
-          if (state.status == FabricatorVerificationStatus.failure &&
-              error != null &&
-              error.isNotEmpty) {
+          if (error != null && error.isNotEmpty) {
             ScaffoldMessenger.of(
               context,
             ).showSnackBar(SnackBar(content: Text(error)));
@@ -176,6 +122,7 @@ class _FabricatorVerificationPageState
         builder: (context, state) {
           final isSubmitting =
               state.status == FabricatorVerificationStatus.submitting;
+          final isPickingLicense = state.isPickingLicense;
           return ResponsivePage(
             designWidth: _designWidth,
             designHeight: _designHeight,
@@ -365,9 +312,9 @@ class _FabricatorVerificationPageState
                                 ),
                                 SizedBox(height: data.sy(6)),
                                 InkWell(
-                                  onTap: isSubmitting
+                                  onTap: isSubmitting || isPickingLicense
                                       ? null
-                                      : _pickCompanyLicense,
+                                      : _verificationCubit.pickCompanyLicense,
                                   borderRadius: BorderRadius.circular(
                                     data.sr(14),
                                   ),
@@ -386,7 +333,7 @@ class _FabricatorVerificationPageState
                                     ),
                                     child: Column(
                                       children: [
-                                        _isPickingLicense
+                                        isPickingLicense
                                             ? SizedBox(
                                                 width: data.sr(24),
                                                 height: data.sr(24),
@@ -398,7 +345,7 @@ class _FabricatorVerificationPageState
                                                     ),
                                               )
                                             : Icon(
-                                                _selectedCompanyLicense == null
+                                                state.selectedLicense == null
                                                     ? Icons.file_upload_outlined
                                                     : Icons.task_alt_rounded,
                                                 color: AppColors.primaryGrStart,
@@ -406,7 +353,7 @@ class _FabricatorVerificationPageState
                                               ),
                                         SizedBox(height: data.sy(8)),
                                         Text(
-                                          _selectedCompanyLicense == null
+                                          state.selectedLicense == null
                                               ? 'Click to upload'
                                               : 'License selected',
                                           style: TextStyle(
@@ -419,11 +366,10 @@ class _FabricatorVerificationPageState
                                         ),
                                         SizedBox(height: data.sy(4)),
                                         Text(
-                                          _companyLicenseLabel,
+                                          state.licenseLabel,
                                           textAlign: TextAlign.center,
                                           style: TextStyle(
-                                            color:
-                                                _selectedCompanyLicense == null
+                                            color: state.selectedLicense == null
                                                 ? secondaryColor
                                                 : AppColors.primaryGrStart,
                                             fontWeight: FontWeight.w400,

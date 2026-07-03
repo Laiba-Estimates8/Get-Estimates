@@ -3,8 +3,7 @@ import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/estimates/shared/domain/entities/estimate_draft.dart';
 import 'package:app/features/estimates/shared/domain/entities/saved_project.dart';
-import 'package:app/features/estimates/shared/presentation/cubit/saved_estimates_cubit.dart';
-import 'package:app/features/estimates/shared/presentation/cubit/saved_projects_cubit.dart';
+import 'package:app/features/estimates/shared/presentation/cubit/estimate_action_cubit.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
@@ -520,8 +519,8 @@ class _FabricatorAluminumPanelsSummaryPageState
     return double.tryParse(normalized) ?? 0;
   }
 
-  void _saveEstimate() {
-    getIt<SavedEstimatesCubit>().saveEstimate(
+  Future<void> _saveEstimate() {
+    return getIt<EstimateActionCubit>().saveEstimate(
       EstimateDraft(
         designId: widget.designId,
         title: widget.title,
@@ -533,26 +532,32 @@ class _FabricatorAluminumPanelsSummaryPageState
             ? widget.previewImageAsset!.trim()
             : null,
       ),
+      total:
+          _baseFee +
+          (_parseDimension(widget.lengthText) *
+              _parseDimension(widget.heightText) *
+              _pricePerSqUnit),
     );
   }
 
-  void _postInMarketplace() {
-    getIt<SavedEstimatesCubit>().saveEstimate(
-      EstimateDraft(
-        designId: widget.designId,
-        title: widget.title,
-        folderIconId: widget.folderIconId,
-        flowLabel: widget.flowLabel,
-        lengthText: widget.lengthText,
-        heightText: widget.heightText,
-        previewImageAsset: widget.previewImageAsset?.trim().isNotEmpty == true
-            ? widget.previewImageAsset!.trim()
-            : null,
-      ),
-      triggerGlow: false,
+  Future<void> _postInMarketplace() {
+    final draft = EstimateDraft(
+      designId: widget.designId,
+      title: widget.title,
+      folderIconId: widget.folderIconId,
+      flowLabel: widget.flowLabel,
+      lengthText: widget.lengthText,
+      heightText: widget.heightText,
+      previewImageAsset: widget.previewImageAsset?.trim().isNotEmpty == true
+          ? widget.previewImageAsset!.trim()
+          : null,
     );
-    getIt<SavedProjectsCubit>().saveProject(
-      SavedProject(
+    final area =
+        _parseDimension(widget.lengthText) * _parseDimension(widget.heightText);
+    return getIt<EstimateActionCubit>().publishProject(
+      draft: draft,
+      total: _baseFee + (area * _pricePerSqUnit),
+      project: SavedProject(
         designId: widget.designId,
         title: widget.title,
         status: 'Open',

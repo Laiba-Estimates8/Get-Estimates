@@ -1,14 +1,9 @@
 import 'package:go_router/go_router.dart';
-import 'dart:async' show unawaited;
 
-import 'package:app/core/di/injector.dart';
 import 'package:app/core/router/app_router.dart';
-import 'package:app/core/home_owner/estimate_folder_icons.dart';
-import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/images/firestore_preview_aspect_ratio.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/features/inspiration_gallery/application/usecases/load_inspiration_gallery_usecase.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_filters.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_item.dart';
 import 'package:app/features/inspiration_gallery/data/models/inspiration_gallery_item_model.dart';
@@ -34,12 +29,6 @@ class FabricatorInspirationGalleryPage extends StatefulWidget {
 
 class _FabricatorInspirationGalleryPageState
     extends State<FabricatorInspirationGalleryPage> {
-  static const _kWindowGallerySubCategoryIds = {
-    'sliding_window',
-    'open_hinged_window',
-    'fixed_window',
-  };
-
   static const _kRoomGallerySubCategoryOptions = <_FilterOption>[
     _FilterOption(id: 'kitchen', label: 'Kitchen'),
     _FilterOption(id: 'living_room', label: 'Living Room'),
@@ -59,22 +48,6 @@ class _FabricatorInspirationGalleryPageState
   static const _kLegacyRailingsHubCategoryId = 'railings_and_grills';
 
   final TextEditingController _searchController = TextEditingController();
-  bool _loading = true;
-  String _error = '';
-  List<String> _filters = const ['All'];
-  List<_GalleryItemData> _items = const [];
-
-  String _routeFlowKind = '';
-  String _routeFlowLabel = '';
-  String _routeSpaceRoomId = '';
-  String _routeExteriorPlotId = '';
-  String _routeCeilingRoomId = '';
-  String _routeWardrobeSubCategoryId = '';
-  String _routeRailingsGrillsLine = '';
-  String _routeWindowTypeId = '';
-  String _routeWindowMaterialType = '';
-  int _routeWindowPanelCount = 0;
-  bool _routeWindowEstimatesPresent = false;
   bool _routeArgsRead = false;
 
   InspirationGalleryCubit get _galleryCubit =>
@@ -123,272 +96,7 @@ class _FabricatorInspirationGalleryPageState
     super.didChangeDependencies();
     if (_routeArgsRead) return;
     _routeArgsRead = true;
-
-    final args = RouteArgs.fromContext(context);
-    _routeFlowKind = RouteArgs.string(args, 'flowKind') ?? '';
-    _routeFlowLabel = RouteArgs.string(args, 'flowLabel') ?? '';
-    _routeSpaceRoomId = RouteArgs.string(args, 'spaceRoomId') ?? '';
-    _routeExteriorPlotId = RouteArgs.string(args, 'exteriorPlotId') ?? '';
-    _routeCeilingRoomId = RouteArgs.string(args, 'ceilingRoomId') ?? '';
-    _routeWardrobeSubCategoryId =
-        RouteArgs.string(args, 'wardrobeSubCategoryId') ?? '';
-    _routeRailingsGrillsLine =
-        RouteArgs.string(args, 'railingsGrillsLine') ?? '';
-    _routeWindowTypeId = RouteArgs.string(args, 'windowTypeId') ?? '';
-    _routeWindowMaterialType = RouteArgs.string(args, 'materialType') ?? '';
-    _routeWindowPanelCount = RouteArgs.intValue(args, 'windowPanelCount') ?? 0;
-    final windowEstimates = args['windowEstimates'];
-    _routeWindowEstimatesPresent =
-        windowEstimates is List && windowEstimates.isNotEmpty;
-    _galleryCubit.initialize(
-      InspirationGalleryRouteContext(
-        flowKind: _routeFlowKind,
-        flowLabel: _routeFlowLabel,
-        spaceRoomId: _routeSpaceRoomId,
-        exteriorPlotId: _routeExteriorPlotId,
-        ceilingRoomId: _routeCeilingRoomId,
-        wardrobeSubCategoryId: _routeWardrobeSubCategoryId,
-        railingsGrillsLine: _routeRailingsGrillsLine,
-        windowTypeId: _routeWindowTypeId,
-        windowMaterialType: _routeWindowMaterialType,
-        windowPanelCount: _routeWindowPanelCount,
-        windowEstimatesPresent: _routeWindowEstimatesPresent,
-      ),
-    );
-    _loadGalleryItems();
-  }
-
-  bool _matchesSpaceSelection(
-    _GalleryItemData item,
-    String flowLabel,
-    String roomId,
-  ) {
-    if (item.categoryId.isNotEmpty && item.categoryId != 'space_designer') {
-      return false;
-    }
-    if (flowLabel.isNotEmpty) {
-      final lower = flowLabel.toLowerCase();
-      if (item.allTags.any((tag) => tag.toLowerCase() == lower)) return true;
-    }
-    if (roomId.isNotEmpty) {
-      final needle = 'space_room:$roomId'.toLowerCase();
-      if (item.allTags.any((tag) => tag.toLowerCase() == needle)) return true;
-      if (item.subCategoryId == roomId) return true;
-    }
-    return false;
-  }
-
-  bool _matchesDoorsGateSubCategory(
-    _GalleryItemData item,
-    String subCategoryId,
-  ) {
-    return item.categoryId == 'doors_gate' &&
-        item.subCategoryId == subCategoryId;
-  }
-
-  bool _matchesWardrobeSelection(
-    _GalleryItemData item,
-    String flowKind,
-    String flowLabel,
-    String wardrobeSubCategoryId,
-  ) {
-    if (flowLabel.isNotEmpty) {
-      final lower = flowLabel.toLowerCase();
-      if (item.allTags.any((tag) => tag.toLowerCase() == lower)) return true;
-    }
-    if (wardrobeSubCategoryId.isNotEmpty) {
-      final needle = 'wardrobe_subcat:$wardrobeSubCategoryId'.toLowerCase();
-      if (item.allTags.any((tag) => tag.toLowerCase() == needle)) return true;
-    }
-    if (flowKind == 'kitchenWardrobe' || flowKind == 'clothingWardrobe') {
-      final flowNeedle = 'wardrobe_flow:$flowKind'.toLowerCase();
-      if (item.allTags.any((tag) => tag.toLowerCase() == flowNeedle)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  bool _matchesAluminumPanelSelection(
-    _GalleryItemData item,
-    String wardrobeSubCategoryId,
-  ) {
-    final id = wardrobeSubCategoryId.trim().isEmpty
-        ? 'aluminum_panel'
-        : wardrobeSubCategoryId.trim();
-    final needle = 'wardrobe_subcat:$id'.toLowerCase();
-    return item.allTags.any((tag) => tag.toLowerCase() == needle);
-  }
-
-  bool _matchesRailingsGrillsLine(_GalleryItemData item) {
-    final line = _routeRailingsGrillsLine.trim().toLowerCase();
-    if (line.isEmpty) return true;
-    if (item.subCategoryId.trim().toLowerCase() == line) return true;
-    final needle = 'railings_line:$line';
-    if (item.allTags.any((tag) => tag.toLowerCase() == needle)) return true;
-    if (item.tag.trim().toLowerCase() == needle) return true;
-    return false;
-  }
-
-  String? _windowMaterialFamily(String materialType) {
-    final value = materialType.trim().toUpperCase();
-    if (value.isEmpty) return null;
-    if (value.contains('UPVC') ||
-        value.contains('PVC-U') ||
-        value.contains('PVCU')) {
-      return 'upvc';
-    }
-    if (value.contains('ALUM')) return 'aluminum';
-    return null;
-  }
-
-  bool _rawTextImpliesUpvc(String raw) {
-    final text = raw.toLowerCase().replaceAll(RegExp(r'[\s_-]'), '');
-    if (text.isEmpty) return false;
-    if (text == 'upvc' || text == 'pvcu') return true;
-    return text.contains('upvc');
-  }
-
-  bool _rawTextImpliesAluminum(String raw) {
-    final text = raw.toLowerCase();
-    return text.contains('aluminum') || text.contains('aluminium');
-  }
-
-  bool _itemHasWindowMaterial(_GalleryItemData item, String family) {
-    bool scan(String? value) {
-      if (value == null || value.isEmpty) return false;
-      return family == 'upvc'
-          ? _rawTextImpliesUpvc(value)
-          : _rawTextImpliesAluminum(value);
-    }
-
-    if (item.allTags.any((tag) => scan(tag))) return true;
-    if (scan(item.tag)) return true;
-    if (scan(item.category)) return true;
-    if (scan(item.subCategory)) return true;
-    return false;
-  }
-
-  bool _itemHasExplicitUpvcAnywhere(_GalleryItemData item) {
-    bool one(String? value) =>
-        value != null && value.isNotEmpty && _rawTextImpliesUpvc(value);
-    if (item.allTags.any(one)) return true;
-    return one(item.tag) ||
-        one(item.category) ||
-        one(item.subCategory) ||
-        one(item.title) ||
-        one(item.description);
-  }
-
-  bool _itemHasExplicitAluminumAnywhere(_GalleryItemData item) {
-    bool one(String? value) =>
-        value != null && value.isNotEmpty && _rawTextImpliesAluminum(value);
-    if (item.allTags.any(one)) return true;
-    return one(item.tag) ||
-        one(item.category) ||
-        one(item.subCategory) ||
-        one(item.title) ||
-        one(item.description);
-  }
-
-  bool _windowMaterialMatchesRoute(_GalleryItemData item, String materialType) {
-    final family = _windowMaterialFamily(materialType);
-    if (family == null) return true;
-    if (_itemHasWindowMaterial(item, family)) return true;
-    final hasUpvc = _itemHasExplicitUpvcAnywhere(item);
-    final hasAluminum = _itemHasExplicitAluminumAnywhere(item);
-    if (!hasUpvc && !hasAluminum) return true;
-    if (family == 'upvc') return !(hasAluminum && !hasUpvc);
-    if (family == 'aluminum') return !(hasUpvc && !hasAluminum);
-    return true;
-  }
-
-  bool _isWindowsGalleryItem(_GalleryItemData item) {
-    final subId = item.subCategoryId.toLowerCase().trim();
-    if (_kWindowGallerySubCategoryIds.contains(subId)) return true;
-    final categoryId = item.categoryId.toLowerCase().trim();
-    if (categoryId == 'windows' || categoryId == 'window') return true;
-    final category = item.category.toLowerCase();
-    if (category.contains('window')) return true;
-    final title = item.title.toLowerCase();
-    if (title.contains('window')) return true;
-    return item.allTags.any((tag) {
-      final value = tag.toLowerCase();
-      return value == 'windows' ||
-          value == 'window' ||
-          value.startsWith('window_type:') ||
-          value.startsWith('window_panels:') ||
-          value.contains('single glaze') ||
-          value.contains('double glaze');
-    });
-  }
-
-  bool _filterChipMatchesTag(String docTag, String chipLabel) {
-    if (docTag == chipLabel) return true;
-    if (docTag.toLowerCase() == chipLabel.toLowerCase()) return true;
-    final chip = chipLabel.trim();
-    final chipNorm = chip.toUpperCase().replaceAll(RegExp(r'[\s_-]'), '');
-    if (chipNorm.contains('UPVC') || _rawTextImpliesUpvc(chip)) {
-      return _rawTextImpliesUpvc(docTag);
-    }
-    if (chipNorm.contains('ALUM') || _rawTextImpliesAluminum(chip)) {
-      return _rawTextImpliesAluminum(docTag);
-    }
-    return false;
-  }
-
-  bool _matchesWindowSelection(
-    _GalleryItemData item,
-    String windowTypeId,
-    String materialType,
-    int panelCount,
-  ) {
-    if (!_isWindowsGalleryItem(item)) return false;
-    if (!_windowMaterialMatchesRoute(item, materialType)) return false;
-
-    if (windowTypeId.isNotEmpty) {
-      final needle = 'window_type:$windowTypeId'.toLowerCase();
-      final typeTags = item.allTags
-          .map((tag) => tag.toLowerCase())
-          .where((tag) => tag.startsWith('window_type:'))
-          .toList();
-      if (typeTags.isNotEmpty &&
-          !item.allTags.any((tag) => tag.toLowerCase() == needle)) {
-        return false;
-      }
-    }
-
-    if (panelCount >= 1) {
-      final hasPanelTag = item.allTags.any(
-        (tag) => tag.toLowerCase().startsWith('window_panels:'),
-      );
-      if (hasPanelTag) {
-        final needle = 'window_panels:$panelCount'.toLowerCase();
-        if (!item.allTags.any((tag) => tag.toLowerCase() == needle)) {
-          return false;
-        }
-      }
-    }
-    return true;
-  }
-
-  List<_GalleryItemData> _windowEstimateDisplayPool(
-    List<_GalleryItemData> source,
-  ) {
-    final strict = source
-        .where(
-          (item) => _matchesWindowSelection(
-            item,
-            _routeWindowTypeId,
-            _routeWindowMaterialType,
-            _routeWindowPanelCount,
-          ),
-        )
-        .toList();
-    if (strict.isNotEmpty) return strict;
-    final loose = source.where(_isWindowsGalleryItem).toList();
-    if (loose.isNotEmpty) return loose;
-    return List<_GalleryItemData>.from(source);
+    _galleryCubit.initialize(RouteArgs.fromContext(context));
   }
 
   List<_FilterOption> get _categoryOptions => const [
@@ -436,105 +144,12 @@ class _FabricatorInspirationGalleryPageState
 
   List<String> get _tagOptions {
     final seen = <String>{};
-    for (final item in _items) {
+    for (final item in _galleryCubit.state.items) {
       for (final tag in item.allTags) {
         if (isInspirationUserVisibleTag(tag)) seen.add(tag);
       }
     }
     return seen.toList()..sort();
-  }
-
-  String? _doorsGateSubCategoryForRoute(String? flowKind) {
-    return switch (flowKind) {
-      'mainGate' => 'main_gate',
-      'entranceDoor' => 'entrance_door',
-      'roomDoor' => 'room_door',
-      _ => null,
-    };
-  }
-
-  List<_GalleryItemData> _mapLoadedItems(List<InspirationGalleryItem> items) {
-    return items
-        .map(
-          (item) => _GalleryItemData(
-            id: item.id,
-            title: item.title,
-            tag: item.tag,
-            allTags: item.allTags,
-            displayTags: item.displayTags,
-            description: item.description,
-            imageUrl: item.imageUrl,
-            fallbackImageUrl: item.fallbackImageUrl,
-            galleryImageUrls: item.galleryImageUrls,
-            category: item.category,
-            categoryId: item.categoryId,
-            subCategory: item.subCategory,
-            subCategoryId: item.subCategoryId,
-            productId: item.productId,
-            initialAspectRatio: item.initialAspectRatio,
-          ),
-        )
-        .toList(growable: false);
-  }
-
-  Future<void> _loadGalleryItems({bool forceRefresh = false}) async {
-    if (!forceRefresh && _items.isNotEmpty) return;
-    try {
-      setState(() {
-        _loading = true;
-        _error = '';
-      });
-      final result = await getIt<LoadInspirationGalleryUseCase>().call(
-        forceRefresh: forceRefresh,
-      );
-      result.when(
-        success: (items) {
-          if (!mounted) return;
-          final mapped = _mapLoadedItems(items);
-          final tagSet = <String>{};
-          for (final item in mapped) {
-            for (final tag in item.allTags) {
-              if (isInspirationUserVisibleTag(tag)) {
-                tagSet.add(tag);
-              }
-            }
-            if (isInspirationUserVisibleTag(item.tag)) {
-              tagSet.add(item.tag);
-            }
-          }
-          final availableTags = tagSet.toList()..sort();
-          setState(() {
-            _items = mapped;
-            _filters = ['All', ...availableTags];
-            _loading = false;
-          });
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (!mounted) return;
-            final uris = mapped
-                .map((item) => item.imageUrl ?? '')
-                .where((uri) => uri.trim().isNotEmpty)
-                .toList(growable: false);
-            unawaited(
-              FirestoreImagePrecache.warmUris(context, uris, limit: 30),
-            );
-          });
-        },
-        failure: (failure) {
-          if (!mounted) return;
-          setState(() {
-            _loading = false;
-            _error = failure.message;
-          });
-        },
-      );
-    } catch (e, st) {
-      debugPrint('Inspiration gallery load failed: $e\n$st');
-      if (!mounted) return;
-      setState(() {
-        _loading = false;
-        _error = 'Failed to load inspiration gallery.';
-      });
-    }
   }
 
   void _removeAdvancedFilter(String label) {
@@ -839,72 +454,14 @@ class _FabricatorInspirationGalleryPageState
     ),
   );
 
-  void _onTapGalleryItem(_GalleryItemData item) {
-    final args = RouteArgs.fromContext(context);
-    final windowEstimates = args['windowEstimates'];
-    final flowKind = RouteArgs.string(args, 'flowKind');
-    final flowLabel = RouteArgs.string(args, 'flowLabel') ?? '';
-    final materialType = RouteArgs.string(args, 'materialType') ?? '';
-    final homeownerEstimateName = RouteArgs.string(args, 'estimateName');
-    final folderIconId = EstimateFolderIcons.resolvedIdFromArgumentsMap(args);
-    final hideProductActions =
-        (flowKind == null &&
-            windowEstimates == null &&
-            _routeWardrobeSubCategoryId.isEmpty &&
-            _routeSpaceRoomId.isEmpty &&
-            _routeExteriorPlotId.isEmpty &&
-            _routeCeilingRoomId.isEmpty &&
-            flowLabel.isEmpty) ||
-        flowKind == 'entranceDoor' ||
-        flowKind == 'roomDoor' ||
-        flowKind == 'kitchenWardrobe' ||
-        flowKind == 'clothingWardrobe' ||
-        flowKind == 'spaceDesigner';
-
+  void _onTapGalleryItem(InspirationGalleryItem item) {
     context.pushNamed(
       AppRouter.fabricatorInspirationProductDetails,
-      extra: {
-        'designId': item.id,
-        'productId': item.productId,
-        'title': item.title,
-        'previewImageUrl': item.imageUrl,
-        'fallbackImageUrl': item.fallbackImageUrl,
-        'galleryImageUrls': item.galleryImageUrls,
-        'description': item.description,
-        'displayTags': item.displayTags,
-        'windowEstimates': windowEstimates,
-        'materialType': materialType,
-        'isSafetyGrillsFlow': flowKind == 'safetyGrills',
-        'isMainGateFlow': flowKind == 'mainGate',
-        'flowKind': flowKind,
-        'flowLabel': flowLabel,
-        'railingsGrillsLine': RouteArgs.string(args, 'railingsGrillsLine'),
-        'spaceRoomId': _routeSpaceRoomId,
-        'exteriorPlotId': _routeExteriorPlotId,
-        'ceilingRoomId': _routeCeilingRoomId,
-        'wardrobeSubCategoryId': _routeWardrobeSubCategoryId,
-        'windowTypeId': _routeWindowTypeId,
-        'windowPanelCount': _routeWindowPanelCount,
-        'hideProductActions': hideProductActions,
-        if (homeownerEstimateName != null &&
-            homeownerEstimateName.trim().isNotEmpty)
-          'homeownerEstimateName': homeownerEstimateName.trim(),
-        'folderIconId': folderIconId,
-        'selectedWindowIndex':
-            RouteArgs.intValue(args, 'selectedWindowIndex') ?? 0,
-        if (flowKind == 'aluminumPanel') ...{
-          'panelCount': RouteArgs.intValue(args, 'panelCount') ?? 1,
-          'selectedPanelIndex':
-              RouteArgs.intValue(args, 'selectedPanelIndex') ?? 0,
-          'panelDrafts': args['panelDrafts'],
-          'length': RouteArgs.string(args, 'length') ?? '',
-          'height': RouteArgs.string(args, 'height') ?? '',
-        },
-      },
+      extra: _galleryCubit.buildProductRouteArguments(item),
     );
   }
 
-  void _onToggleLike(_GalleryItemData item) {
+  void _onToggleLike(InspirationGalleryItem item) {
     _galleryCubit.toggleWishlist(designId: item.id, title: item.title);
   }
 
@@ -917,135 +474,12 @@ class _FabricatorInspirationGalleryPageState
   @override
   Widget build(BuildContext context) {
     final galleryState = context.watch<InspirationGalleryCubit>().state;
-    final args = RouteArgs.fromContext(context);
-    final windowEstimates = args['windowEstimates'];
-    final flowKind = RouteArgs.string(args, 'flowKind');
-    final flowLabel = RouteArgs.string(args, 'flowLabel') ?? '';
-    final isDirectFromHomeGallery =
-        flowKind == null &&
-        windowEstimates == null &&
-        _routeWardrobeSubCategoryId.isEmpty &&
-        _routeSpaceRoomId.isEmpty &&
-        _routeExteriorPlotId.isEmpty &&
-        _routeCeilingRoomId.isEmpty &&
-        flowLabel.isEmpty;
-    final isSpaceDesignerFlow = flowKind == 'spaceDesigner';
-    final isWardrobeFlow =
-        flowKind == 'kitchenWardrobe' || flowKind == 'clothingWardrobe';
-    final isSafetyGrillsFlow = flowKind == 'safetyGrills';
-    final isWindowEstimateFlow =
-        flowKind == 'windowEstimate' ||
-        (flowKind == null && windowEstimates != null);
-    final isAluminumPanelFlow = flowKind == 'aluminumPanel';
-    final doorsGateSubCategoryId = _doorsGateSubCategoryForRoute(flowKind);
-    final query = galleryState.filters.searchQuery.trim().toLowerCase();
-
-    final displayFilters = isDirectFromHomeGallery
-        ? _filters
-        : _filters.where((filter) => filter.toLowerCase() != 'all').toList();
-
-    final baseItems = isSpaceDesignerFlow && _routeFlowLabel.isNotEmpty
-        ? _items
-              .where(
-                (item) => _matchesSpaceSelection(
-                  item,
-                  _routeFlowLabel,
-                  _routeSpaceRoomId,
-                ),
-              )
-              .toList()
-        : isWardrobeFlow &&
-              (_routeFlowLabel.isNotEmpty ||
-                  _routeWardrobeSubCategoryId.isNotEmpty)
-        ? _items
-              .where(
-                (item) => _matchesWardrobeSelection(
-                  item,
-                  flowKind ?? '',
-                  _routeFlowLabel,
-                  _routeWardrobeSubCategoryId,
-                ),
-              )
-              .toList()
-        : isSafetyGrillsFlow
-        ? _items
-              .where(
-                (item) =>
-                    (item.categoryId == _kRailingsHubCategoryId ||
-                        item.categoryId == _kLegacyRailingsHubCategoryId) &&
-                    _matchesRailingsGrillsLine(item),
-              )
-              .toList()
-        : doorsGateSubCategoryId != null
-        ? _items
-              .where(
-                (item) =>
-                    _matchesDoorsGateSubCategory(item, doorsGateSubCategoryId),
-              )
-              .toList()
-        : isWindowEstimateFlow
-        ? _windowEstimateDisplayPool(_items)
-        : isAluminumPanelFlow
-        ? _items
-              .where(
-                (item) => _matchesAluminumPanelSelection(
-                  item,
-                  _routeWardrobeSubCategoryId,
-                ),
-              )
-              .toList()
-        : _items;
-
-    final advancedItems = _activeFilterCount == 0
-        ? baseItems
-        : baseItems.where((item) {
-            if (_filterCategoryId.isNotEmpty) {
-              final wantWindows = _filterCategoryId == 'windows';
-              final wantRailingsHub =
-                  _filterCategoryId == _kRailingsHubCategoryId;
-              final categoryOk = wantRailingsHub
-                  ? item.categoryId == _kRailingsHubCategoryId ||
-                        item.categoryId == _kLegacyRailingsHubCategoryId
-                  : (item.categoryId == _filterCategoryId ||
-                        (wantWindows && _isWindowsGalleryItem(item)));
-              if (!categoryOk) return false;
-            }
-            if (_filterSubCategoryId.isNotEmpty &&
-                item.subCategoryId != _filterSubCategoryId) {
-              return false;
-            }
-            if (_filterSelectedTags.isNotEmpty &&
-                !_filterSelectedTags.any(
-                  (chip) =>
-                      item.allTags.any(
-                        (tag) => _filterChipMatchesTag(tag, chip),
-                      ) ||
-                      _filterChipMatchesTag(item.tag, chip),
-                )) {
-              return false;
-            }
-            return true;
-          }).toList();
-
-    final filteredItems = advancedItems.where((item) {
-      final matchesFilter =
-          _activeFilter == 'All' ||
-          _filterChipMatchesTag(item.tag, _activeFilter) ||
-          item.allTags.any((tag) => _filterChipMatchesTag(tag, _activeFilter));
-      final matchesSearch =
-          query.isEmpty ||
-          item.title.toLowerCase().contains(query) ||
-          item.category.toLowerCase().contains(query) ||
-          item.subCategory.toLowerCase().contains(query) ||
-          item.tag.toLowerCase().contains(query) ||
-          item.allTags.any((tag) => tag.toLowerCase().contains(query));
-      return matchesFilter &&
-          matchesSearch &&
-          (item.imageUrl ?? '').trim().isNotEmpty;
-    }).toList();
-
+    final filteredItems = galleryState.visibleItems;
+    final displayFilters = galleryState.displayFilters;
     final galleryShowsEmptyPlaceholder =
-        !_loading && filteredItems.isEmpty && _error.isEmpty;
+        !galleryState.loading &&
+        filteredItems.isEmpty &&
+        galleryState.error.isEmpty;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final pageBackground = isDark
         ? AppColors.darkBackground
@@ -1084,7 +518,7 @@ class _FabricatorInspirationGalleryPageState
                         padding: EdgeInsets.symmetric(horizontal: data.sx(8)),
                         child: _buildSearchBar(context, data),
                       ),
-                      if (_error.isNotEmpty)
+                      if (galleryState.error.isNotEmpty)
                         Padding(
                           padding: EdgeInsets.symmetric(
                             horizontal: data.sx(12),
@@ -1093,7 +527,7 @@ class _FabricatorInspirationGalleryPageState
                           child: Align(
                             alignment: Alignment.centerLeft,
                             child: Text(
-                              _error,
+                              galleryState.error,
                               style: TextStyle(
                                 color: const Color(0xFFB91C1C),
                                 fontSize: data.sp(12).clamp(10.0, 12.0),
@@ -1236,7 +670,7 @@ class _FabricatorInspirationGalleryPageState
                 ),
               ],
             ),
-            if (_loading)
+            if (galleryState.loading)
               Positioned.fill(
                 child: ColoredBox(
                   color: pageBackground.withValues(alpha: isDark ? 0.84 : 0.7),
@@ -1437,7 +871,7 @@ class _GalleryCard extends StatelessWidget {
   });
 
   final ResponsivePageData data;
-  final _GalleryItemData item;
+  final InspirationGalleryItem item;
   final double tileWidth;
   final bool isLiked;
   final VoidCallback onTap;
@@ -1449,12 +883,12 @@ class _GalleryCard extends StatelessWidget {
     final primaryGalleryUri = item.galleryImageUrls
         .map((uri) => uri.trim())
         .firstWhere((uri) => uri.isNotEmpty, orElse: () => '');
-    final fallbackUri = (item.fallbackImageUrl ?? '').trim();
+    final fallbackUri = item.fallbackImageUrl.trim();
     final preferredImageUri = primaryGalleryUri.isNotEmpty
         ? primaryGalleryUri
         : fallbackUri.isNotEmpty
         ? fallbackUri
-        : (item.imageUrl ?? '');
+        : item.imageUrl;
 
     return FutureBuilder<double>(
       future: resolveFirestorePreviewAspectRatio(
@@ -1549,40 +983,4 @@ class _FilterOption {
 
   final String id;
   final String label;
-}
-
-class _GalleryItemData {
-  const _GalleryItemData({
-    required this.id,
-    required this.title,
-    required this.tag,
-    required this.allTags,
-    required this.displayTags,
-    required this.description,
-    required this.category,
-    required this.categoryId,
-    required this.subCategory,
-    required this.subCategoryId,
-    this.imageUrl,
-    this.fallbackImageUrl,
-    this.galleryImageUrls = const [],
-    this.productId = '',
-    this.initialAspectRatio = kPortraitPreviewAspectRatio,
-  });
-
-  final String id;
-  final String title;
-  final String tag;
-  final List<String> allTags;
-  final List<String> displayTags;
-  final String description;
-  final String? imageUrl;
-  final String? fallbackImageUrl;
-  final List<String> galleryImageUrls;
-  final String category;
-  final String categoryId;
-  final String subCategory;
-  final String subCategoryId;
-  final String productId;
-  final double initialAspectRatio;
 }

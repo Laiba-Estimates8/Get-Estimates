@@ -5,8 +5,7 @@ import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/estimates/shared/domain/entities/estimate_draft.dart';
 import 'package:app/features/estimates/shared/domain/entities/saved_project.dart';
-import 'package:app/features/estimates/shared/presentation/cubit/saved_estimates_cubit.dart';
-import 'package:app/features/estimates/shared/presentation/cubit/saved_projects_cubit.dart';
+import 'package:app/features/estimates/shared/presentation/cubit/estimate_action_cubit.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/shared/widgets/app_success_feedback.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
@@ -984,8 +983,8 @@ class _FabricatorWindowEstimateSummaryPageState
     );
   }
 
-  void _saveEstimate() {
-    getIt<SavedEstimatesCubit>().saveEstimate(
+  Future<void> _saveEstimate() {
+    return getIt<EstimateActionCubit>().saveEstimate(
       EstimateDraft(
         designId: widget.designId,
         title: widget.title,
@@ -996,25 +995,25 @@ class _FabricatorWindowEstimateSummaryPageState
             ? List.generate(_windowNames.length, (_) => _emptyWindowEstimate())
             : _windowEstimatesData,
       ),
+      total: 0,
     );
   }
 
-  void _postInMarketplace() {
-    getIt<SavedEstimatesCubit>().saveEstimate(
-      EstimateDraft(
-        designId: widget.designId,
-        title: widget.title,
-        folderIconId: widget.folderIconId,
-        flowLabel: widget.materialType,
-        previewImageAsset: widget.previewImageAsset,
-        windowEstimates: _windowEstimatesData.isEmpty
-            ? List.generate(_windowNames.length, (_) => _emptyWindowEstimate())
-            : _windowEstimatesData,
-      ),
-      triggerGlow: false,
+  Future<void> _postInMarketplace() {
+    final draft = EstimateDraft(
+      designId: widget.designId,
+      title: widget.title,
+      folderIconId: widget.folderIconId,
+      flowLabel: widget.materialType,
+      previewImageAsset: widget.previewImageAsset,
+      windowEstimates: _windowEstimatesData.isEmpty
+          ? List.generate(_windowNames.length, (_) => _emptyWindowEstimate())
+          : _windowEstimatesData,
     );
-    getIt<SavedProjectsCubit>().saveProject(
-      SavedProject(
+    return getIt<EstimateActionCubit>().publishProject(
+      draft: draft,
+      total: 0,
+      project: SavedProject(
         designId: widget.designId,
         title: widget.title,
         status: 'Open',
@@ -1038,8 +1037,9 @@ class _FabricatorWindowEstimateSummaryPageState
   }
 
   Future<void> _deleteEstimate() async {
-    final deleted = await getIt<SavedEstimatesCubit>().deleteEstimateByDesignId(
+    final deleted = await getIt<EstimateActionCubit>().deleteEstimateByDesignId(
       widget.designId,
+      notFoundMessage: 'Estimate not found in saved list.',
     );
     if (!mounted) return;
     if (deleted) {
