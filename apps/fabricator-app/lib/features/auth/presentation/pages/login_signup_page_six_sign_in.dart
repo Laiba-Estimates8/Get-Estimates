@@ -31,13 +31,6 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
   final TextEditingController _phoneController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final _phoneFormatter = _PakistanPhoneFormatter();
-  bool _obscurePassword = true;
-  bool _hasAcceptedTerms = true;
-
-  bool get _canLogin =>
-      _hasAcceptedTerms &&
-      _phoneController.text.replaceAll(RegExp(r'\D'), '').length == 10 &&
-      _passwordController.text.trim().isNotEmpty;
 
   @override
   void dispose() {
@@ -47,12 +40,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
   }
 
   Future<void> _signIn() async {
-    if (!_canLogin) return;
-    final localPhone = _phoneController.text.replaceAll(RegExp(r'\D'), '');
-    await context.read<AuthSignInCubit>().signIn(
-      tenDigitLocalPhone: localPhone,
-      password: _passwordController.text.trim(),
-    );
+    await context.read<AuthSignInCubit>().signIn();
   }
 
   @override
@@ -68,9 +56,22 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
           }
         },
         builder: (context, state) {
-          final isLoading = state.status == AuthSignInStatus.submitting;
+          final formattedPhone = _phoneFormatter._format(state.phoneDigits);
+          if (_phoneController.text != formattedPhone) {
+            _phoneController.value = TextEditingValue(
+              text: formattedPhone,
+              selection: TextSelection.collapsed(offset: formattedPhone.length),
+            );
+          }
+          if (_passwordController.text != state.password) {
+            _passwordController.value = TextEditingValue(
+              text: state.password,
+              selection: TextSelection.collapsed(offset: state.password.length),
+            );
+          }
+          final isLoading = state.isSubmitting;
           final errorMessage = state.errorMessage ?? '';
-          final canLogin = _canLogin && !isLoading;
+          final canLogin = state.canSubmit && !isLoading;
 
           return ResponsivePage(
             designWidth: _designWidth,
@@ -300,12 +301,9 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                                               .digitsOnly,
                                           _phoneFormatter,
                                         ],
-                                        onChanged: (_) {
-                                          setState(() {});
-                                          context
-                                              .read<AuthSignInCubit>()
-                                              .clearError();
-                                        },
+                                        onChanged: context
+                                            .read<AuthSignInCubit>()
+                                            .updatePhoneInput,
                                       ),
                                       SizedBox(height: data.sy(25)),
                                       _SignInInputField(
@@ -315,23 +313,17 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                                         controller: _passwordController,
                                         prefixSvg:
                                             _SignInInputField.passwordSvg,
-                                        obscureText: _obscurePassword,
+                                        obscureText: state.obscurePassword,
                                         obscuringCharacter: '*',
-                                        suffixIcon: _obscurePassword
+                                        suffixIcon: state.obscurePassword
                                             ? Icons.visibility_outlined
                                             : Icons.visibility_off_outlined,
-                                        onSuffixTap: () {
-                                          setState(() {
-                                            _obscurePassword =
-                                                !_obscurePassword;
-                                          });
-                                        },
-                                        onChanged: (_) {
-                                          setState(() {});
-                                          context
-                                              .read<AuthSignInCubit>()
-                                              .clearError();
-                                        },
+                                        onSuffixTap: context
+                                            .read<AuthSignInCubit>()
+                                            .togglePasswordVisibility,
+                                        onChanged: context
+                                            .read<AuthSignInCubit>()
+                                            .updatePassword,
                                       ),
                                       if (errorMessage.isNotEmpty) ...[
                                         SizedBox(height: data.sy(12)),
@@ -356,12 +348,10 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                                         children: [
                                           _MiniToggle(
                                             data: data,
-                                            isChecked: _hasAcceptedTerms,
-                                            onChanged: (value) {
-                                              setState(() {
-                                                _hasAcceptedTerms = value;
-                                              });
-                                            },
+                                            isChecked: state.hasAcceptedTerms,
+                                            onChanged: context
+                                                .read<AuthSignInCubit>()
+                                                .setAcceptedTerms,
                                           ),
                                           SizedBox(width: data.sx(10)),
                                           Expanded(

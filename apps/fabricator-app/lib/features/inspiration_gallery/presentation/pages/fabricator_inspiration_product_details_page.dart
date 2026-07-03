@@ -648,44 +648,11 @@ class _FabricatorInspirationProductDetailsPageState
               color: Colors.transparent,
               child: InkWell(
                 onTap: () {
-                  if (w.isSafetyGrillsFlow || w.isMainGateFlow) {
-                    context.pushNamed(
-                      AppRouter.fabricatorSafetyGrillsDimensions,
-                      extra: {
-                        'designId': w.designId,
-                        'title': w.title,
-                        'previewImageAsset':
-                            w.previewImageUrl ?? w.previewImageAsset,
-                        'flowKind': w.isMainGateFlow
-                            ? 'mainGate'
-                            : 'safetyGrills',
-                        'flowLabel': w.flowLabel,
-                      },
-                    );
-                    return;
-                  }
-                  if (w.flowKind == 'aluminumPanel') {
-                    context.pushNamed(
-                      AppRouter.fabricatorAluminumPanelsSummary,
-                      extra: {
-                        'designId': w.designId,
-                        'title': w.title,
-                        'previewImageAsset': w.previewImageAsset,
-                        'flowLabel': w.flowLabel ?? 'Aluminum Panels',
-                      },
-                    );
-                    return;
-                  }
-                  context.pushNamed(
-                    AppRouter.fabricatorWindowEstimateSummary,
-                    extra: {
-                      'designId': w.designId,
-                      'title': w.title,
-                      'windowEstimates': w.windowEstimates,
-                      'previewImageAsset': w.previewImageAsset,
-                      'materialType': w.materialType,
-                    },
-                  );
+                  final action = context
+                      .read<InspirationProductDetailsCubit>()
+                      .buildSelectionAction();
+                  if (action == null) return;
+                  context.pushNamed(action.routeName, extra: action.arguments);
                 },
                 borderRadius: BorderRadius.circular(data.sr(12)),
                 child: Container(

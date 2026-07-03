@@ -1,6 +1,8 @@
 import 'package:app/features/estimates/shared/application/usecases/clear_saved_estimates_glow_usecase.dart';
 import 'package:app/features/estimates/shared/application/usecases/clear_saved_projects_glow_usecase.dart';
 import 'package:app/features/estimates/shared/application/usecases/delete_saved_estimate_usecase.dart';
+import 'package:app/features/estimates/shared/application/usecases/publish_saved_project_usecase.dart';
+import 'package:app/features/estimates/shared/application/usecases/save_estimate_with_side_effects_usecase.dart';
 import 'package:app/features/estimates/shared/application/usecases/save_saved_estimate_usecase.dart';
 import 'package:app/features/estimates/shared/application/usecases/save_saved_project_usecase.dart';
 import 'package:app/features/estimates/shared/application/usecases/watch_saved_estimates_state_usecase.dart';
@@ -13,6 +15,8 @@ import 'package:app/features/estimates/shared/data/repositories/saved_estimates_
 import 'package:app/features/estimates/shared/data/repositories/saved_projects_repository_impl.dart';
 import 'package:app/features/estimates/shared/domain/entities/estimate_draft.dart';
 import 'package:app/features/estimates/shared/domain/entities/saved_project.dart';
+import 'package:app/features/estimates/shared/domain/repositories/estimate_publish_repository.dart';
+import 'package:app/features/estimates/shared/presentation/cubit/estimate_action_cubit.dart';
 import 'package:app/features/estimates/shared/presentation/cubit/saved_estimates_cubit.dart';
 import 'package:app/features/estimates/shared/presentation/cubit/saved_projects_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -107,4 +111,98 @@ void main() {
 
     expect(cubit.state.showGlow, isFalse);
   });
+
+  test(
+    'estimate action cubit saves, publishes, and deletes through shared flow',
+    () async {
+      final draftLocalDataSource = EstimateDraftLocalDataSource();
+      final estimatesLocalDataSource = SavedEstimatesLocalDataSource();
+      final projectsLocalDataSource = SavedProjectsLocalDataSource();
+      final estimatesRepository = SavedEstimatesRepositoryImpl(
+        estimatesLocalDataSource,
+        draftLocalDataSource,
+      );
+      final projectsRepository = SavedProjectsRepositoryImpl(
+        projectsLocalDataSource,
+      );
+      final publishRepository = _FakeEstimatePublishRepository();
+      final cubit = EstimateActionCubit(
+        SaveEstimateWithSideEffectsUseCase(
+          SaveSavedEstimateUseCase(estimatesRepository),
+          publishRepository,
+        ),
+        PublishSavedProjectUseCase(
+          SaveSavedProjectUseCase(projectsRepository),
+          publishRepository,
+        ),
+        DeleteSavedEstimateUseCase(estimatesRepository),
+      );
+
+      addTearDown(cubit.close);
+      addTearDown(estimatesLocalDataSource.dispose);
+      addTearDown(projectsLocalDataSource.dispose);
+
+      const draft = EstimateDraft(
+        designId: 'window-2',
+        title: 'Bedroom Window',
+        flowLabel: 'Windows',
+      );
+
+      final saved = await cubit.saveEstimate(
+        draft,
+        total: 18000,
+        successMessage: 'Estimate saved successfully.',
+      );
+
+      expect(saved, isTrue);
+      expect(cubit.state.status, EstimateActionStatus.success);
+      expect(cubit.state.successMessage, 'Estimate saved successfully.');
+      expect(publishRepository.savedDrafts, hasLength(1));
+
+      final published = await cubit.publishProject(
+        draft: draft,
+        total: 18000,
+        project: const SavedProject(
+          designId: 'window-2',
+          title: 'Bedroom Window',
+          status: 'Open',
+          windowsText: '2 windows',
+        ),
+        successMessage: 'Project published.',
+      );
+
+      expect(published, isTrue);
+      expect(cubit.state.status, EstimateActionStatus.success);
+      expect(cubit.state.successMessage, 'Project published.');
+      expect(publishRepository.savedDrafts, hasLength(2));
+      expect(publishRepository.publishedProjects, hasLength(1));
+
+      final deleted = await cubit.deleteEstimateByDesignId(
+        'window-2',
+        successMessage: 'Estimate deleted.',
+      );
+
+      expect(deleted, isTrue);
+      expect(cubit.state.status, EstimateActionStatus.success);
+      expect(cubit.state.successMessage, 'Estimate deleted.');
+    },
+  );
+}
+
+class _FakeEstimatePublishRepository implements EstimatePublishRepository {
+  final List<({EstimateDraft draft, double total})> savedDrafts = [];
+  final List<SavedProject> publishedProjects = [];
+
+  @override
+  Future<void> publishSavedProject(SavedProject project) async {
+    publishedProjects.add(project);
+  }
+
+  @override
+  Future<void> saveEstimate(
+    EstimateDraft draft, {
+    required double total,
+  }) async {
+    savedDrafts.add((draft: draft, total: total));
+  }
 }

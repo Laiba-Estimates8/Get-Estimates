@@ -4,6 +4,7 @@ import 'package:app/features/auth/application/usecases/restore_pending_phone_aut
 import 'package:app/features/auth/application/usecases/start_phone_verification_usecase.dart';
 import 'package:app/features/auth/application/usecases/submit_otp_verification_usecase.dart';
 import 'package:app/features/auth/application/usecases/submit_sign_in_usecase.dart';
+import 'package:app/features/auth/application/usecases/validate_verification_license_usecase.dart';
 import 'package:app/features/auth/data/datasources/auth_flow_local_datasource.dart';
 import 'package:app/features/auth/data/repositories/authentication_repository.dart';
 import 'package:app/features/auth/data/repositories/auth_flow_repository_impl.dart';
@@ -144,6 +145,11 @@ void registerAuthDependencies(GetIt getIt) {
       ),
     );
   }
+  if (!getIt.isRegistered<ValidateVerificationLicenseUseCase>()) {
+    getIt.registerLazySingleton<ValidateVerificationLicenseUseCase>(
+      ValidateVerificationLicenseUseCase.new,
+    );
+  }
   if (!getIt.isRegistered<StartPhoneVerificationUseCase>()) {
     getIt.registerLazySingleton<StartPhoneVerificationUseCase>(
       () => StartPhoneVerificationUseCase(
@@ -216,6 +222,7 @@ void registerAuthDependencies(GetIt getIt) {
     getIt.registerFactory<FabricatorVerificationCubit>(
       () => FabricatorVerificationCubit(
         getIt<SubmitFabricatorVerificationUseCase>(),
+        getIt<ValidateVerificationLicenseUseCase>(),
       ),
     );
   }

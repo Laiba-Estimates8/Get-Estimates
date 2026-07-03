@@ -5,6 +5,7 @@ import 'package:app/core/result/result.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/features/auth/application/models/auth_navigation_result.dart';
 import 'package:app/features/auth/application/models/phone_verification_flow_result.dart';
+import 'package:app/features/auth/application/support/phone_auth_error_messages.dart';
 import 'package:app/features/auth/domain/entities/auth_sign_up_draft.dart';
 import 'package:app/features/auth/domain/usecases/clear_pending_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/complete_phone_verification_usecase.dart';
@@ -14,7 +15,6 @@ import 'package:app/features/auth/domain/usecases/save_pending_phone_verificatio
 import 'package:app/features/auth/domain/usecases/set_auth_logged_in_usecase.dart';
 import 'package:app/features/auth/domain/usecases/update_pending_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/verify_phone_number_usecase.dart';
-import 'package:app/features/auth/presentation/bloc/phone_auth_error_messages.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 class StartPhoneVerificationUseCase {

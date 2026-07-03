@@ -68,6 +68,7 @@ class _LoginSignupPageFourPhoneNumberState
     _phoneEntryCubit.initialize(
       flowKind: _flowKind,
       restoredPendingPhoneAuth: _restoredPendingPhoneAuth,
+      initialPhoneNumber: _phoneController.text,
     );
   }
 
@@ -80,15 +81,6 @@ class _LoginSignupPageFourPhoneNumberState
     super.dispose();
   }
 
-  String get _rawDigits => _phoneController.text.replaceAll(RegExp(r'\D'), '');
-
-  bool get _canSend => _rawDigits.length == 10 && _agreed && !_isLoading;
-  bool get _isLoading {
-    final status = _phoneEntryCubit.state.status;
-    return status == PhoneEntryStatus.sendingOtp ||
-        status == PhoneEntryStatus.restoringPending;
-  }
-
   void _prefillPhoneNumber(String phoneNumber) {
     final digits = phoneNumber.replaceAll(RegExp(r'\D'), '');
     final localDigits = digits.startsWith('92') && digits.length >= 12
@@ -98,6 +90,8 @@ class _LoginSignupPageFourPhoneNumberState
         ? localDigits.substring(localDigits.length - 10)
         : localDigits;
     _agreed = true;
+    _phoneEntryCubit.updatePhoneInput(_phoneController.text);
+    _phoneEntryCubit.setAgreed(true);
   }
 
   @override
@@ -110,11 +104,8 @@ class _LoginSignupPageFourPhoneNumberState
   }
 
   Future<void> _sendOtp() async {
-    if (!_canSend) return;
-
     FocusScope.of(context).unfocus();
-    final phoneNumber = '+92$_rawDigits';
-    await _phoneEntryCubit.sendOtp(phoneNumber: phoneNumber);
+    await _phoneEntryCubit.sendOtp();
   }
 
   Future<void> _showVerificationSuccess({required String message}) async {
@@ -184,7 +175,7 @@ class _LoginSignupPageFourPhoneNumberState
           final isLoading =
               state.status == PhoneEntryStatus.sendingOtp ||
               state.status == PhoneEntryStatus.restoringPending;
-          final canSend = _rawDigits.length == 10 && _agreed && !isLoading;
+          final canSend = state.canSend;
 
           return ResponsivePage(
             designWidth: _designWidth,
@@ -339,7 +330,10 @@ class _LoginSignupPageFourPhoneNumberState
                                       FilteringTextInputFormatter.digitsOnly,
                                       _phoneFormatter,
                                     ],
-                                    onChanged: (_) => setState(() {}),
+                                    onChanged: (value) {
+                                      _phoneEntryCubit.updatePhoneInput(value);
+                                      setState(() {});
+                                    },
                                     cursorColor: AppColors.primaryGrStart,
                                     style: TextStyle(
                                       color: fieldColor,
@@ -379,7 +373,9 @@ class _LoginSignupPageFourPhoneNumberState
                                 child: Checkbox(
                                   value: _agreed,
                                   onChanged: (value) {
-                                    setState(() => _agreed = value ?? false);
+                                    final nextValue = value ?? false;
+                                    _phoneEntryCubit.setAgreed(nextValue);
+                                    setState(() => _agreed = nextValue);
                                   },
                                   activeColor: const Color(0xFF4C8F70),
                                   side: BorderSide(color: borderColor),
@@ -410,7 +406,7 @@ class _LoginSignupPageFourPhoneNumberState
                                 gradient: LinearGradient(
                                   begin: Alignment.centerLeft,
                                   end: Alignment.centerRight,
-                                  colors: _canSend
+                                  colors: canSend
                                       ? const [
                                           Color(0xFF4C8F70),
                                           Color(0xFF3A7057),

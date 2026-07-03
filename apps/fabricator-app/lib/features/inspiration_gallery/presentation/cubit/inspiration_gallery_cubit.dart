@@ -1,9 +1,13 @@
 import 'dart:async';
 
 import 'package:app/core/errors/failures.dart';
+import 'package:app/features/inspiration_gallery/application/usecases/build_inspiration_gallery_route_context_usecase.dart';
+import 'package:app/features/inspiration_gallery/application/usecases/build_inspiration_gallery_view_usecase.dart';
+import 'package:app/features/inspiration_gallery/application/usecases/build_inspiration_product_details_route_args_usecase.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/load_inspiration_gallery_usecase.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/toggle_inspiration_wishlist_usecase.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/watch_inspiration_wishlist_usecase.dart';
+import 'package:app/features/inspiration_gallery/data/models/inspiration_gallery_item_model.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_filters.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_item.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_wishlist_state.dart';
@@ -20,6 +24,10 @@ class InspirationGalleryState {
     required this.filters,
     required this.wishlist,
     required this.routeContext,
+    required this.routeArguments,
+    required this.visibleItems,
+    required this.displayFilters,
+    required this.isDirectFromHomeGallery,
   });
 
   const InspirationGalleryState.initial()
@@ -29,7 +37,11 @@ class InspirationGalleryState {
       availableFilters = const <String>['All'],
       filters = const InspirationGalleryFilters(),
       wishlist = const InspirationWishlistState(),
-      routeContext = const InspirationGalleryRouteContext();
+      routeContext = const InspirationGalleryRouteContext(),
+      routeArguments = const <String, dynamic>{},
+      visibleItems = const <InspirationGalleryItem>[],
+      displayFilters = const <String>['All'],
+      isDirectFromHomeGallery = true;
 
   final bool loading;
   final String error;
@@ -38,6 +50,10 @@ class InspirationGalleryState {
   final InspirationGalleryFilters filters;
   final InspirationWishlistState wishlist;
   final InspirationGalleryRouteContext routeContext;
+  final Map<String, dynamic> routeArguments;
+  final List<InspirationGalleryItem> visibleItems;
+  final List<String> displayFilters;
+  final bool isDirectFromHomeGallery;
 
   InspirationGalleryState copyWith({
     bool? loading,
@@ -47,6 +63,10 @@ class InspirationGalleryState {
     InspirationGalleryFilters? filters,
     InspirationWishlistState? wishlist,
     InspirationGalleryRouteContext? routeContext,
+    Map<String, dynamic>? routeArguments,
+    List<InspirationGalleryItem>? visibleItems,
+    List<String>? displayFilters,
+    bool? isDirectFromHomeGallery,
   }) {
     return InspirationGalleryState(
       loading: loading ?? this.loading,
@@ -56,34 +76,53 @@ class InspirationGalleryState {
       filters: filters ?? this.filters,
       wishlist: wishlist ?? this.wishlist,
       routeContext: routeContext ?? this.routeContext,
+      routeArguments: routeArguments ?? this.routeArguments,
+      visibleItems: visibleItems ?? this.visibleItems,
+      displayFilters: displayFilters ?? this.displayFilters,
+      isDirectFromHomeGallery:
+          isDirectFromHomeGallery ?? this.isDirectFromHomeGallery,
     );
   }
 }
 
 class InspirationGalleryCubit extends Cubit<InspirationGalleryState> {
   InspirationGalleryCubit(
+    this._buildRouteContext,
+    this._buildGalleryView,
+    this._buildProductRouteArgs,
     this._loadGallery,
     this._watchWishlist,
     this._toggleWishlist,
   ) : super(const InspirationGalleryState.initial());
 
+  final BuildInspirationGalleryRouteContextUseCase _buildRouteContext;
+  final BuildInspirationGalleryViewUseCase _buildGalleryView;
+  final BuildInspirationProductDetailsRouteArgsUseCase _buildProductRouteArgs;
   final LoadInspirationGalleryUseCase _loadGallery;
   final WatchInspirationWishlistUseCase _watchWishlist;
   final ToggleInspirationWishlistUseCase _toggleWishlist;
 
   StreamSubscription<InspirationWishlistState>? _wishlistSubscription;
 
-  Future<void> initialize(InspirationGalleryRouteContext routeContext) async {
+  Future<void> initialize(Map<String, dynamic> routeArguments) async {
+    final routeContext = _buildRouteContext(routeArguments);
     await _wishlistSubscription?.cancel();
     _wishlistSubscription = _watchWishlist().listen((wishlist) {
       emit(state.copyWith(wishlist: wishlist));
     });
-    emit(state.copyWith(loading: true, error: '', routeContext: routeContext));
+    _emitWithDerivedView(
+      state.copyWith(
+        loading: true,
+        error: '',
+        routeContext: routeContext,
+        routeArguments: Map<String, dynamic>.unmodifiable(routeArguments),
+      ),
+    );
     final result = await _loadGallery();
     result.when(
       success: (items) {
         final filters = _buildPresetFilters(routeContext);
-        emit(
+        _emitWithDerivedView(
           state.copyWith(
             loading: false,
             error: '',
@@ -95,7 +134,7 @@ class InspirationGalleryCubit extends Cubit<InspirationGalleryState> {
         );
       },
       failure: (failure) {
-        emit(
+        _emitWithDerivedView(
           state.copyWith(
             loading: false,
             error: _messageForFailure(failure),
@@ -107,15 +146,21 @@ class InspirationGalleryCubit extends Cubit<InspirationGalleryState> {
   }
 
   void updateSearchQuery(String value) {
-    emit(state.copyWith(filters: state.filters.copyWith(searchQuery: value)));
+    _emitWithDerivedView(
+      state.copyWith(filters: state.filters.copyWith(searchQuery: value)),
+    );
   }
 
   void selectQuickFilter(String filter) {
-    emit(state.copyWith(filters: state.filters.copyWith(activeFilter: filter)));
+    _emitWithDerivedView(
+      state.copyWith(filters: state.filters.copyWith(activeFilter: filter)),
+    );
   }
 
   void clearQuickFilter() {
-    emit(state.copyWith(filters: state.filters.copyWith(activeFilter: 'All')));
+    _emitWithDerivedView(
+      state.copyWith(filters: state.filters.copyWith(activeFilter: 'All')),
+    );
   }
 
   void applyAdvancedFilters({
@@ -123,7 +168,7 @@ class InspirationGalleryCubit extends Cubit<InspirationGalleryState> {
     required String subCategoryId,
     required Set<String> selectedTags,
   }) {
-    emit(
+    _emitWithDerivedView(
       state.copyWith(
         filters: state.filters.copyWith(
           categoryId: categoryId,
@@ -140,7 +185,7 @@ class InspirationGalleryCubit extends Cubit<InspirationGalleryState> {
     required String subCategoryId,
     required Set<String> selectedTags,
   }) {
-    emit(
+    _emitWithDerivedView(
       state.copyWith(
         filters: state.filters.copyWith(
           categoryId: categoryId,
@@ -159,6 +204,14 @@ class InspirationGalleryCubit extends Cubit<InspirationGalleryState> {
     result.when(
       success: (wishlist) => emit(state.copyWith(wishlist: wishlist)),
       failure: (_) {},
+    );
+  }
+
+  Map<String, dynamic> buildProductRouteArguments(InspirationGalleryItem item) {
+    return _buildProductRouteArgs(
+      item: item,
+      routeArguments: state.routeArguments,
+      routeContext: state.routeContext,
     );
   }
 
@@ -218,26 +271,12 @@ class InspirationGalleryCubit extends Cubit<InspirationGalleryState> {
     final tagSet = <String>{};
     for (final item in items) {
       for (final tag in item.allTags) {
-        if (_isUserVisibleTag(tag)) tagSet.add(tag);
+        if (isInspirationUserVisibleTag(tag)) tagSet.add(tag);
       }
-      if (_isUserVisibleTag(item.tag)) tagSet.add(item.tag);
+      if (isInspirationUserVisibleTag(item.tag)) tagSet.add(item.tag);
     }
     final available = tagSet.toList()..sort();
     return <String>['All', ...available];
-  }
-
-  bool _isUserVisibleTag(String raw) {
-    final tag = raw.trim();
-    if (tag.isEmpty) return false;
-    if (tag.contains(':') || tag.contains('：')) return false;
-    final lower = tag.toLowerCase();
-    return !lower.startsWith('exterior_plot:') &&
-        !lower.startsWith('window_type:') &&
-        !lower.startsWith('wardrobe_subcat:') &&
-        !lower.startsWith('ceiling_room:') &&
-        !lower.startsWith('space_room:') &&
-        !lower.startsWith('railings_line:') &&
-        !lower.startsWith('pillar:');
   }
 
   String? _windowMaterialFamily(String materialType) {
@@ -255,6 +294,22 @@ class InspirationGalleryCubit extends Cubit<InspirationGalleryState> {
   String _messageForFailure(Failure failure) {
     if (failure is PermissionFailure) return failure.message;
     return failure.message;
+  }
+
+  void _emitWithDerivedView(InspirationGalleryState nextState) {
+    final view = _buildGalleryView(
+      items: nextState.items,
+      availableFilters: nextState.availableFilters,
+      filters: nextState.filters,
+      routeContext: nextState.routeContext,
+    );
+    emit(
+      nextState.copyWith(
+        visibleItems: view.visibleItems,
+        displayFilters: view.displayFilters,
+        isDirectFromHomeGallery: view.isDirectFromHomeGallery,
+      ),
+    );
   }
 
   @override

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:app/core/fabricator/fabricator_access.dart';
+import 'package:app/features/bid_projects/domain/policies/bid_project_access_policy.dart';
 import 'package:app/features/bid_projects/domain/entities/bid_project_models.dart';
 import 'package:app/features/bid_projects/domain/repositories/bid_projects_repository.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -686,49 +686,28 @@ class FirestoreFabricatorBidProjectsRepository
     required String peerTitle,
   }) async {
     final uid = _auth.currentUser?.uid ?? '';
-    if (uid.isEmpty) {
-      return const FabricatorBidChatAccess(
-        availability: BidChatAvailability.requiresSignIn,
-        currentUserId: '',
-        bidProjectId: '',
-        vendorId: '',
-        peerTitle: 'Chat',
-      );
-    }
-    if (bidProjectId.trim().isEmpty || vendorId.trim().isEmpty) {
-      return FabricatorBidChatAccess(
-        availability: BidChatAvailability.invalidRoute,
+    final normalizedVendorId = vendorId.trim();
+    final normalizedProjectId = bidProjectId.trim();
+
+    if (uid.isEmpty ||
+        normalizedProjectId.isEmpty ||
+        normalizedVendorId.isEmpty ||
+        normalizedVendorId != uid) {
+      return resolveBidChatAccess(
         currentUserId: uid,
-        bidProjectId: bidProjectId.trim(),
-        vendorId: vendorId.trim(),
-        peerTitle: peerTitle.trim().isNotEmpty ? peerTitle.trim() : 'Chat',
+        bidProjectId: bidProjectId,
+        vendorId: vendorId,
+        peerTitle: peerTitle,
       );
     }
-    if (vendorId.trim() != uid) {
-      return FabricatorBidChatAccess(
-        availability: BidChatAvailability.forbidden,
-        currentUserId: uid,
-        bidProjectId: bidProjectId.trim(),
-        vendorId: vendorId.trim(),
-        peerTitle: peerTitle.trim().isNotEmpty ? peerTitle.trim() : 'Chat',
-      );
-    }
+
     final userData = await _userDoc(uid);
-    if (!isAllowedFabricatorUser(userData)) {
-      return FabricatorBidChatAccess(
-        availability: BidChatAvailability.forbidden,
-        currentUserId: uid,
-        bidProjectId: bidProjectId.trim(),
-        vendorId: vendorId.trim(),
-        peerTitle: peerTitle.trim().isNotEmpty ? peerTitle.trim() : 'Chat',
-      );
-    }
-    return FabricatorBidChatAccess(
-      availability: BidChatAvailability.available,
+    return resolveBidChatAccess(
       currentUserId: uid,
-      bidProjectId: bidProjectId.trim(),
-      vendorId: vendorId.trim(),
-      peerTitle: peerTitle.trim().isNotEmpty ? peerTitle.trim() : 'Chat',
+      bidProjectId: bidProjectId,
+      vendorId: vendorId,
+      peerTitle: peerTitle,
+      userData: userData,
     );
   }
 

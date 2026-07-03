@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:app/core/di/injector.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/estimates/shared/presentation/cubit/estimate_action_cubit.dart';
 import 'package:app/features/estimates/shared/presentation/cubit/saved_estimates_cubit.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/shared/widgets/app_success_feedback.dart';
@@ -637,8 +638,9 @@ class _FabricatorEstimatePreviewPageState
   }
 
   Future<void> _onDeleteEstimate() async {
-    final deleted = await getIt<SavedEstimatesCubit>().deleteEstimateByDesignId(
+    final deleted = await getIt<EstimateActionCubit>().deleteEstimateByDesignId(
       widget.designId,
+      notFoundMessage: 'Estimate not found in saved list.',
     );
     if (!mounted) return;
     if (deleted) {

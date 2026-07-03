@@ -1,4 +1,6 @@
 import 'package:app/features/bid_projects/data/repositories/firestore_bid_projects_repository.dart';
+import 'package:app/features/bid_projects/domain/entities/bid_project_models.dart';
+import 'package:app/features/bid_projects/domain/policies/bid_project_access_policy.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -45,6 +47,27 @@ void main() {
         ),
         'Pending',
       );
+    });
+
+    test('resolves bid chat access for allowed and disallowed roles', () {
+      final allowed = resolveBidChatAccess(
+        currentUserId: 'vendor-1',
+        bidProjectId: 'project-1',
+        vendorId: 'vendor-1',
+        peerTitle: 'Customer',
+        userData: const <String, dynamic>{'role': 'fabricator'},
+      );
+
+      final denied = resolveBidChatAccess(
+        currentUserId: 'vendor-1',
+        bidProjectId: 'project-1',
+        vendorId: 'vendor-1',
+        peerTitle: 'Customer',
+        userData: const <String, dynamic>{'role': 'homeowner'},
+      );
+
+      expect(allowed.availability, BidChatAvailability.available);
+      expect(denied.availability, BidChatAvailability.forbidden);
     });
   });
 }

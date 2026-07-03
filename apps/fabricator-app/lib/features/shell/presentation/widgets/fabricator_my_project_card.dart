@@ -259,7 +259,6 @@ class FabricatorMyProjectCard extends StatelessWidget {
                         context.pushNamed(
                           AppRouter.fabricatorViewSubmittedBid,
                           extra: SubmitBidRoutePayload(
-                            projectId: item.designId,
                             projectId: item.projectId,
                             customerBudget: item.customerBudgetPkr,
                             projectTitle: item.title,
@@ -410,4 +409,3 @@ class _FabricatorProjectTagChip extends StatelessWidget {
     );
   }
 }
-

@@ -7,6 +7,7 @@ import 'package:app/features/auth/presentation/cubit/phone_entry_cubit.dart';
 import 'package:app/features/bid_projects/presentation/cubit/bid_chat_cubit.dart';
 import 'package:app/features/bid_projects/presentation/cubit/fabricator_bid_feed_cubit.dart';
 import 'package:app/features/estimates/shared/presentation/cubit/saved_estimates_cubit.dart';
+import 'package:app/features/estimates/shared/presentation/cubit/estimate_action_cubit.dart';
 import 'package:app/features/estimates/shared/presentation/cubit/saved_projects_cubit.dart';
 import 'package:app/features/inspiration_gallery/presentation/cubit/inspiration_gallery_cubit.dart';
 import 'package:app/features/inspiration_gallery/presentation/cubit/inspiration_product_details_cubit.dart';
@@ -15,6 +16,7 @@ import 'package:app/features/messaging/presentation/cubit/messages_cubit.dart';
 import 'package:app/features/notifications/presentation/cubit/notifications_cubit.dart';
 import 'package:app/features/profile/presentation/cubit/edit_profile_cubit.dart';
 import 'package:app/features/profile/presentation/cubit/profile_cubit.dart';
+import 'package:app/features/shell/presentation/cubit/fabricator_projects_cubit.dart';
 import 'package:app/features/shell/presentation/cubit/fabricator_shell_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -40,10 +42,12 @@ void main() {
       expect(getIt.isRegistered<ProfileCubit>(), isTrue);
       expect(getIt.isRegistered<EditProfileCubit>(), isTrue);
       expect(getIt.isRegistered<FabricatorShellCubit>(), isTrue);
+      expect(getIt.isRegistered<FabricatorProjectsCubit>(), isTrue);
       expect(getIt.isRegistered<NotificationsCubit>(), isTrue);
       expect(getIt.isRegistered<InspirationGalleryCubit>(), isTrue);
       expect(getIt.isRegistered<InspirationProductDetailsCubit>(), isTrue);
       expect(getIt.isRegistered<SavedEstimatesCubit>(), isTrue);
+      expect(getIt.isRegistered<EstimateActionCubit>(), isTrue);
       expect(getIt.isRegistered<SavedProjectsCubit>(), isTrue);
     },
   );
