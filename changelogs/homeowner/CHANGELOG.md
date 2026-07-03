@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/homeowner-app`.
 
 ## Latest Entries
 
+- [2026-07-03](./2026-07-03.md) - Pointed the homeowner backend docs to the new shared Firebase contract tree and app-specific migration rules.
 - [2026-07-02](./2026-07-02.md) - Completed homeowner OTP-only auth, guest-first browsing, login-first guest OTP sheets, and stricter resolver-backed homeowner session hardening.
 - [2026-07-01](./2026-07-01.md) - Resynced the homeowner Firebase rule mirrors to the shared root project rules.
 - [2026-06-30](./2026-06-30.md) - Reworked homeowner proposal review, accept and reject actions, and shared bid chat integration on the supported app path.

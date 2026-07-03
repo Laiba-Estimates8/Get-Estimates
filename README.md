@@ -28,6 +28,10 @@ Default direction:
 All GetEstimates apps use one interconnected Firebase backend. Because of that, Firebase schema and security ownership is designed and governed from the repo root.
 Root is authoritative.
 
+Canonical backend documentation, schema versioning, migration workflow, and per-app backend change rules now live in:
+
+- [backend/firebase/README.md](/E:/Get-Estimates/backend/firebase/README.md)
+
 ### Root Source Of Truth
 
 These files are the shared authority for backend behavior across apps:
@@ -83,6 +87,7 @@ When those mirrors exist:
 - do not treat one app mirror as permission to change unrelated app behavior
 
 See [docs/firebase-governance.md](/E:/Get-Estimates/docs/firebase-governance.md) for the mirror matrix.
+See [backend/firebase/README.md](/E:/Get-Estimates/backend/firebase/README.md) for the shared schema, storage contract, security model, index catalog, compatibility matrix, and per-app migration rules.
 
 ## Working Rule
 

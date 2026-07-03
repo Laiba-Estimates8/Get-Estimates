@@ -33,6 +33,9 @@ Output goes to `dist`, which is mapped to Firebase Hosting target `website` from
 
 This app uses the shared GetEstimates Firebase backend.
 
+- Shared schema, security model, index catalog, compatibility tracking, and backend migration rules are documented at:
+  - `E:\Get-Estimates\backend\firebase\README.md`
+  - `E:\Get-Estimates\backend\firebase\apps\website.md`
 - App-local Firebase web bootstrap and environment setup stay in this app.
 - Shared collections, schema, rules, indexes, storage policy, and cross-app backend contracts are governed from the repo root first.
 - This app does not currently carry mirrored shared rule or index files.
