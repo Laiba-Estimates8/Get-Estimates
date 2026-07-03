@@ -11,7 +11,7 @@ Treat this file as the repo entry point for every agent session in `E:\Get-Estim
 5. Update the affected day-wise changelog file before finishing the session, including plan mode, agent mode, and simple agent mode.
 6. If the change is shared, repo-wide, or affects multiple apps indirectly, also update `changelogs/YYYY-MM-DD.md`.
 7. If the change touches Firebase, Firestore, Storage, or Firebase project config inside `apps/`, step back out to the repo root and reconcile the shared Firebase files there too.
-8. Treat Firebase schema, Firestore rules, Firestore indexes, Storage rules, and shared backend contracts as root-only concerns with one source of truth.
+8. Treat Firebase schema, Firestore rules, Firestore indexes, Storage rules, and shared backend contracts as root-authoritative concerns; app-level copies are allowed only as mirrors that must be kept in sync.
 
 ## App Changelog Map
 
@@ -26,7 +26,7 @@ Treat this file as the repo entry point for every agent session in `E:\Get-Estim
 - Keep changelogs professional, app-specific when applicable, and end-user first.
 - Follow the Flutter migration direction: feature-based clean architecture, MVVM with Flutter BLoC or Cubit as the ViewModel layer, use cases, repository contracts plus implementations, and offline-first repositories.
 - Keep Firebase, API, database, and storage calls out of widgets and screens.
-- Treat the root Firebase files as the only source of truth for shared Firebase schema, rules, indexes, and backend policy because the apps share one interconnected backend.
+- Treat the root Firebase files as the authoritative source of truth for shared Firebase schema, rules, indexes, and backend policy because the apps share one interconnected backend.
 - Root-owned shared Firebase authority files include:
   - `firebase.json`
   - `.firebaserc`
@@ -41,8 +41,8 @@ Treat this file as the repo entry point for every agent session in `E:\Get-Estim
   - `firebase_options.dart`
   - per-app Firebase initialization code
   - platform manifest and capability wiring
-- Do not define app-level Firestore rules, app-level Firestore index truth, or app-level schema truth inside an app folder.
-- If a change introduces, removes, renames, or repurposes shared collections, documents, indexes, rules, storage paths, or cross-app backend contracts, update the root shared Firebase files and shared backend documentation first, then align only the affected app slices.
+- App-level mirrored Firebase files are allowed when an app already carries them, but those mirrors must match the root shared file for that artifact type.
+- If a change introduces, removes, renames, or repurposes shared collections, documents, indexes, rules, storage paths, or cross-app backend contracts, update the root shared Firebase files first, sync every mirrored app copy of the same artifact type, and then align only the affected app slices.
 - When stepping back to root for Firebase changes, do not casually rewrite rules for unrelated apps; make the smallest shared-contract change needed and verify cross-app impact.
 - Keep new or migrated Flutter work under `lib/features/` whenever the touched area can be moved safely.
 - Follow `agent-rules-skills/architecture/ARCHITECTURE.md` plus the repo Flutter rules when changing Flutter structure or backend-connected feature ownership.

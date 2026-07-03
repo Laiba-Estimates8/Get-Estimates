@@ -25,8 +25,8 @@ Default direction:
 
 ## Shared Firebase Ownership
 
-All GetEstimates apps use one interconnected Firebase backend. Because of that, Firebase schema and security ownership lives at the repo root, not inside one app.
-There is one source of truth only.
+All GetEstimates apps use one interconnected Firebase backend. Because of that, Firebase schema and security ownership is designed and governed from the repo root.
+Root is authoritative.
 
 ### Root Source Of Truth
 
@@ -40,7 +40,7 @@ These files are the shared authority for backend behavior across apps:
 - [storage.cors.json](/E:/Get-Estimates/storage.cors.json)
 - repo-root Firebase functions and shared backend docs when applicable
 
-Do not create a second schema, rule, or index authority inside an app folder.
+App-level copies are allowed when an app already carries them, but they are mirrors, not separate authorities.
 
 If a change affects:
 
@@ -65,7 +65,24 @@ App folders may keep Firebase files that are strictly app-specific bootstrap or 
 - Android/iOS/web Firebase startup code
 - device capabilities, entitlements, manifests, and signing-related Firebase wiring
 
-Those files configure how one app connects to Firebase. They do not own schema, rules, indexes, or shared backend policy.
+Those files configure how one app connects to Firebase. They do not own shared schema, shared rules, shared indexes, or shared backend policy.
+
+## App-Level Mirrors
+
+Some apps already keep mirrored copies of shared backend artifacts such as:
+
+- `firestore.rules`
+- `firestore.indexes.json`
+- `storage.rules`
+
+When those mirrors exist:
+
+- update root first
+- sync the mirrored app copies in the same slice
+- do not let one app mirror drift from the root contract
+- do not treat one app mirror as permission to change unrelated app behavior
+
+See [docs/firebase-governance.md](/E:/Get-Estimates/docs/firebase-governance.md) for the mirror matrix.
 
 ## Working Rule
 
@@ -73,9 +90,10 @@ When you touch Firebase-backed code inside an app:
 
 1. Update the feature code inside the app using clean architecture boundaries.
 2. Step back to repo root and review whether the shared backend contract changed.
-3. If the contract changed, edit the root source of truth there instead of defining backend contract changes inside the app.
-4. Make only the shared-contract change required for your slice and avoid unrelated rule changes for other apps.
-5. Update the relevant changelog entry before finishing.
+3. If the contract changed, edit the root authoritative file first.
+4. Sync every app-level mirror of the same artifact type in the same slice.
+5. Make only the shared-contract change required for your slice and avoid unrelated rule changes for other apps.
+6. Update the relevant changelog entry before finishing.
 
 ## App Notes
 

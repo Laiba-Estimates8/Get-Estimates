@@ -34,9 +34,9 @@ Output goes to `dist`, which is mapped to Firebase Hosting target `website` from
 This app uses the shared GetEstimates Firebase backend.
 
 - App-local Firebase web bootstrap and environment setup stay in this app.
-- Shared collections, schema, rules, indexes, storage policy, and cross-app backend contracts are defined only at the repo root.
-- Do not define app-level schema truth, app-level rules truth, or app-level index truth here.
-- If backend contract changes are needed from this app, go back to the repo root and edit the shared source of truth there:
+- Shared collections, schema, rules, indexes, storage policy, and cross-app backend contracts are governed from the repo root first.
+- This app does not currently carry mirrored shared rule or index files.
+- If backend contract changes are needed from this app, go back to the repo root and edit the authoritative shared file there first:
   - `E:\Get-Estimates\firebase.json`
   - `E:\Get-Estimates\.firebaserc`
   - `E:\Get-Estimates\firestore.rules`
