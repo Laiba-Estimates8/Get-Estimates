@@ -93,3 +93,23 @@ Why:
 Related migration record:
 
 - [2026-07-03-004-root-only-shared-firebase-artifacts.md](./migrations/2026-07-03-004-root-only-shared-firebase-artifacts.md)
+
+## 2026-07-03 - Fabricator Verification Storage Content-Type Compatibility Fix
+
+- `schema_version`: `2026.07.03.4`
+- `firestore_rules_version`: `2026.07.03.3`
+- `firestore_indexes_version`: `2026.07.03.1`
+- `storage_policy_version`: `2026.07.03.2`
+
+What changed:
+
+- relaxed the shared Storage policy for `fabricators/licenses/{uid}/...` uploads so signed-in fabricators can upload verification license images when Firebase Storage reports a valid image content type that is not exactly one of the previously hard-coded two values
+
+Why:
+
+- the fabricator verification flow was signing users in successfully but failing the company-license upload with `StorageException` `403 Permission denied` during verification submission
+- the app already restricts the selected file to JPG or PNG, so the shared Storage policy only needed to stop over-constraining the reported image MIME subtype
+
+Related migration record:
+
+- [2026-07-03-005-fabricator-verification-storage-content-type-compatibility-fix.md](./migrations/2026-07-03-005-fabricator-verification-storage-content-type-compatibility-fix.md)

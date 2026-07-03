@@ -65,9 +65,9 @@ When a change affects shared collections, fields, rules, indexes, storage paths,
 
 The current documented baseline is:
 
-- `schema_version`: `2026.07.03.3`
+- `schema_version`: `2026.07.03.4`
 - `firestore_rules_version`: `2026.07.03.3`
 - `firestore_indexes_version`: `2026.07.03.1`
-- `storage_policy_version`: `2026.07.03.1`
+- `storage_policy_version`: `2026.07.03.2`
 
 See [compatibility_matrix.md](./compatibility_matrix.md) for the tracked values and app guidance.
