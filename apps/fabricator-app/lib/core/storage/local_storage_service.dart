@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:app/features/auth/domain/entities/fabricator_auth_intent.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -6,14 +9,18 @@ class PendingPhoneAuthSession {
     required this.phoneNumber,
     required this.flow,
     required this.fullName,
+    required this.city,
     required this.startedAtMs,
+    required this.allowProfileCompletion,
     this.verificationId,
   });
 
   final String phoneNumber;
   final String flow;
   final String fullName;
+  final String city;
   final int startedAtMs;
+  final bool allowProfileCompletion;
   final String? verificationId;
 
   bool get hasVerificationId => verificationId?.isNotEmpty ?? false;
@@ -23,6 +30,8 @@ class PendingPhoneAuthSession {
       'phoneNumber': phoneNumber,
       if (flow.isNotEmpty) 'flow': flow,
       if (fullName.isNotEmpty) 'fullName': fullName,
+      if (city.isNotEmpty) 'city': city,
+      if (allowProfileCompletion) 'allowProfileCompletion': true,
       if (hasVerificationId) 'verificationId': verificationId,
       'restoredPhoneAuth': true,
     };
@@ -48,10 +57,15 @@ class LocalStorageService {
   static const String _kPendingPhoneAuthPhone = 'pendingPhoneAuth.phone';
   static const String _kPendingPhoneAuthFlow = 'pendingPhoneAuth.flow';
   static const String _kPendingPhoneAuthFullName = 'pendingPhoneAuth.fullName';
+  static const String _kPendingPhoneAuthCity = 'pendingPhoneAuth.city';
   static const String _kPendingPhoneAuthVerificationId =
       'pendingPhoneAuth.verificationId';
   static const String _kPendingPhoneAuthStartedAt =
       'pendingPhoneAuth.startedAt';
+  static const String _kPendingPhoneAuthAllowProfileCompletion =
+      'pendingPhoneAuth.allowProfileCompletion';
+  static const String _kPendingFabricatorAuthIntent =
+      'pendingFabricatorAuthIntent';
 
   static const Duration pendingPhoneAuthTtl = Duration(minutes: 10);
 
@@ -85,11 +99,18 @@ class LocalStorageService {
     required String phoneNumber,
     required String flow,
     required String fullName,
+    String city = '',
+    bool allowProfileCompletion = false,
   }) async {
     await ensureInitialized();
     await _prefs!.setString(_kPendingPhoneAuthPhone, phoneNumber);
     await _prefs!.setString(_kPendingPhoneAuthFlow, flow);
     await _prefs!.setString(_kPendingPhoneAuthFullName, fullName);
+    await _prefs!.setString(_kPendingPhoneAuthCity, city);
+    await _prefs!.setBool(
+      _kPendingPhoneAuthAllowProfileCompletion,
+      allowProfileCompletion,
+    );
     await _prefs!.remove(_kPendingPhoneAuthVerificationId);
     await _prefs!.setInt(
       _kPendingPhoneAuthStartedAt,
@@ -114,6 +135,9 @@ class LocalStorageService {
       phoneNumber: phoneNumber,
       flow: _prefs?.getString(_kPendingPhoneAuthFlow) ?? '',
       fullName: _prefs?.getString(_kPendingPhoneAuthFullName) ?? '',
+      city: _prefs?.getString(_kPendingPhoneAuthCity) ?? '',
+      allowProfileCompletion:
+          _prefs?.getBool(_kPendingPhoneAuthAllowProfileCompletion) ?? false,
       verificationId: _prefs?.getString(_kPendingPhoneAuthVerificationId),
       startedAtMs: startedAtMs,
     );
@@ -132,8 +156,37 @@ class LocalStorageService {
     await _prefs!.remove(_kPendingPhoneAuthPhone);
     await _prefs!.remove(_kPendingPhoneAuthFlow);
     await _prefs!.remove(_kPendingPhoneAuthFullName);
+    await _prefs!.remove(_kPendingPhoneAuthCity);
+    await _prefs!.remove(_kPendingPhoneAuthAllowProfileCompletion);
     await _prefs!.remove(_kPendingPhoneAuthVerificationId);
     await _prefs!.remove(_kPendingPhoneAuthStartedAt);
+  }
+
+  Future<void> savePendingFabricatorAuthIntent(
+    FabricatorAuthIntent intent,
+  ) async {
+    await ensureInitialized();
+    await _prefs!.setString(
+      _kPendingFabricatorAuthIntent,
+      jsonEncode(intent.toJson()),
+    );
+  }
+
+  FabricatorAuthIntent? getPendingFabricatorAuthIntent() {
+    final raw = _prefs?.getString(_kPendingFabricatorAuthIntent);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map<String, dynamic>) return null;
+      return FabricatorAuthIntent.fromJson(decoded);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> clearPendingFabricatorAuthIntent() async {
+    await ensureInitialized();
+    await _prefs!.remove(_kPendingFabricatorAuthIntent);
   }
 
   Future<void> clearRetiredQuickSignInFlags() async {

@@ -1,3 +1,4 @@
+import 'package:app/features/auth/domain/entities/phone_verification_completion.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 abstract class AuthSessionRepository {
@@ -25,10 +26,11 @@ abstract class AuthSessionRepository {
     required String smsCode,
   });
 
-  Future<User> completePhoneVerification({
+  Future<PhoneVerificationCompletion> completePhoneVerification({
     required PhoneAuthCredential credential,
     required String phoneNumber,
     String? fullNameFromSignup,
+    String? cityFromSignup,
     String? signUpPassword,
     bool linkCurrentUser,
     bool fallbackToSignInIfCurrentUserMissing,

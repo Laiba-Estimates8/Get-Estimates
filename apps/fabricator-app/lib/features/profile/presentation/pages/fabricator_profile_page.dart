@@ -89,7 +89,7 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
           }
           if (state.action == ProfileAction.signedOut && context.mounted) {
             context.read<ProfileCubit>().clearAction();
-            context.goNamed(AppRouter.loginSignupOne);
+            context.goNamed(AppRouter.fabricatorInterface);
           }
         },
         builder: (context, state) {

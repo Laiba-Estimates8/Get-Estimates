@@ -1,5 +1,6 @@
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/features/auth/application/usecases/resend_phone_otp_usecase.dart';
+import 'package:app/features/auth/application/usecases/fabricator_auth_session_usecase.dart';
 import 'package:app/features/auth/application/usecases/resolve_otp_verification_route_context_usecase.dart';
 import 'package:app/features/auth/application/usecases/resolve_phone_entry_route_context_usecase.dart';
 import 'package:app/features/auth/application/usecases/restore_pending_phone_auth_usecase.dart';
@@ -7,14 +8,18 @@ import 'package:app/features/auth/application/usecases/start_phone_verification_
 import 'package:app/features/auth/application/usecases/submit_otp_verification_usecase.dart';
 import 'package:app/features/auth/application/usecases/submit_sign_in_usecase.dart';
 import 'package:app/features/auth/application/usecases/validate_verification_license_usecase.dart';
+import 'package:app/features/auth/application/usecases/complete_guest_fabricator_profile_usecase.dart';
 import 'package:app/features/auth/data/datasources/auth_flow_local_datasource.dart';
+import 'package:app/features/auth/data/datasources/fabricator_guest_profile_remote_datasource.dart';
 import 'package:app/features/auth/data/repositories/authentication_repository.dart';
 import 'package:app/features/auth/data/repositories/auth_flow_repository_impl.dart';
+import 'package:app/features/auth/data/repositories/fabricator_guest_profile_repository_impl.dart';
 import 'package:app/features/auth/data/repositories/fabricator_verification_repository_impl.dart';
 import 'package:app/features/auth/data/repositories/firestore_auth_route_repository.dart';
 import 'package:app/features/auth/domain/repositories/auth_route_repository.dart';
 import 'package:app/features/auth/domain/repositories/auth_session_repository.dart';
 import 'package:app/features/auth/domain/repositories/auth_flow_repository.dart';
+import 'package:app/features/auth/domain/repositories/fabricator_guest_profile_repository.dart';
 import 'package:app/features/auth/domain/repositories/fabricator_verification_repository.dart';
 import 'package:app/features/auth/domain/usecases/clear_pending_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/complete_phone_verification_usecase.dart';
@@ -63,12 +68,33 @@ void registerAuthDependencies(GetIt getIt) {
       FabricatorVerificationRepositoryImpl.new,
     );
   }
+  if (!getIt.isRegistered<FabricatorGuestProfileRemoteDataSource>()) {
+    getIt.registerLazySingleton<FabricatorGuestProfileRemoteDataSource>(
+      FabricatorGuestProfileRemoteDataSource.new,
+    );
+  }
+  if (!getIt.isRegistered<FabricatorGuestProfileRepository>()) {
+    getIt.registerLazySingleton<FabricatorGuestProfileRepository>(
+      () => FabricatorGuestProfileRepositoryImpl(
+        getIt<FabricatorGuestProfileRemoteDataSource>(),
+      ),
+    );
+  }
   if (!getIt.isRegistered<ResolveStartupTargetUseCase>()) {
     getIt.registerLazySingleton<ResolveStartupTargetUseCase>(
       () => ResolveStartupTargetUseCase(
         localStorageService: getIt<LocalStorageService>(),
         authenticationRepository: getIt<AuthSessionRepository>(),
         authRouteRepository: getIt<AuthRouteRepository>(),
+      ),
+    );
+  }
+  if (!getIt.isRegistered<FabricatorAuthSessionUseCase>()) {
+    getIt.registerLazySingleton<FabricatorAuthSessionUseCase>(
+      () => FabricatorAuthSessionUseCase(
+        getIt<LocalStorageService>(),
+        getIt<AuthSessionRepository>(),
+        getIt<AuthRouteRepository>(),
       ),
     );
   }
@@ -136,6 +162,13 @@ void registerAuthDependencies(GetIt getIt) {
     getIt.registerLazySingleton<SubmitFabricatorVerificationUseCase>(
       () => SubmitFabricatorVerificationUseCase(
         getIt<FabricatorVerificationRepository>(),
+      ),
+    );
+  }
+  if (!getIt.isRegistered<CompleteGuestFabricatorProfileUseCase>()) {
+    getIt.registerLazySingleton<CompleteGuestFabricatorProfileUseCase>(
+      () => CompleteGuestFabricatorProfileUseCase(
+        getIt<FabricatorGuestProfileRepository>(),
       ),
     );
   }
