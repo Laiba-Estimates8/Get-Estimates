@@ -10,6 +10,7 @@ All Flutter work in GetEstimates should move toward:
 - Repository contracts plus repository implementations
 - Offline-first repositories and data sources
 - Exact shared/core split where `core/` is technical infrastructure only and top-level `shared/` owns reusable UI, value objects, validators, enums, and app-level presentation helpers
+- Shared Firebase schema governance from the repo root because all GetEstimates apps use one interconnected Firebase backend and root is authoritative
 
 Use these rules for every app under `apps/`, including homeowner, fabricator, admin-panel, and future shared Flutter surfaces.
 
@@ -99,6 +100,59 @@ Use this as the authoritative target for new Flutter work and for touched legacy
 - Keep repository implementations under `features/<feature>/data/repositories/`.
 - Keep remote and local access in `features/<feature>/data/datasources/`.
 - Default repository strategy is offline-first where feasible: read local first, refresh remote into local, and expose domain entities upward.
+
+## Shared Firebase Standard For GetEstimates
+
+- All GetEstimates apps under `apps/` share one Firebase backend and must be treated as clients of the same cross-app schema.
+- Shared Firebase schema, security rules, indexes, Storage path policy, and project-level deploy config are owned at the repo root, not inside an individual app.
+- Root is authoritative for shared backend contracts:
+  - root schema documentation
+  - root Firestore rules
+  - root Firestore indexes
+  - root Storage rules
+  - root Firebase deploy config
+- The root shared Firebase authority files are:
+  - `firebase.json`
+  - `.firebaserc`
+  - `firestore.rules`
+  - `firestore.indexes.json`
+  - `storage.rules`
+  - `storage.cors.json`
+  - repo-root shared functions and shared backend docs when applicable
+- App folders may keep only app-specific Firebase bootstrap or device/platform files such as:
+  - `firebase_options.dart`
+  - `google-services.json`
+  - `GoogleService-Info.plist`
+  - per-app Firebase initialization wrappers
+  - manifest, entitlement, SHA, package-name, bundle-id, and device capability wiring
+- App folders must not keep duplicated shared backend artifacts such as shared `firestore.rules`, shared `firestore.indexes.json`, or shared `storage.rules`.
+- App-local Firebase files are not separate authorities for:
+  - schema definitions
+  - collection contracts
+  - access rules
+  - index requirements
+  - storage policy
+- If a Flutter change adds or changes:
+  - collection names
+  - field semantics
+  - document ownership rules
+  - query/index requirements
+  - storage path rules
+  - cross-app auth or role expectations
+  then update the root shared Firebase source of truth first and update the shared backend documentation in the same slice.
+- Do not let one app silently invent a Firebase schema other apps cannot discover.
+- Shared backend knowledge must live at repo root so homeowner, fabricator, admin-panel, office-suite, and website all inherit the same contract.
+- The readable shared backend contract, schema versioning, migration records, and per-app backend rules should live under `backend/firebase/`, while the root deploy files remain the operational Firebase authority.
+- When editing root backend contracts from one app lane, make only the minimal shared change needed and do not mix in unrelated rule behavior for other apps unless the contract truly requires it.
+
+## Flutter + Firebase Ownership Rules
+
+- Follow `agent-rules-skills/architecture/ARCHITECTURE.md` as the clean Flutter standard for folder ownership, feature layering, use cases, repositories, DTOs, entities, and MVVM via BLoC or Cubit.
+- For GetEstimates, combine that Flutter structure with root-owned Firebase governance:
+  - Flutter app structure lives inside each app under `lib/`
+  - shared backend structure lives at repo root
+  - feature repositories and data sources may differ by app, but they must all target the same documented shared Firebase schema
+- When a feature is cross-app by nature, document the backend contract from the root perspective first, then implement app-specific presentation and repository slices in the relevant apps.
 
 ### Core
 

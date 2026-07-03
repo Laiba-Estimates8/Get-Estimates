@@ -88,11 +88,11 @@ class FabricatorApprovalPendingPage extends StatelessWidget {
                         child: InkWell(
                           borderRadius: BorderRadius.circular(data.sr(12)),
                           onTap: () {
-                            context.goNamed(AppRouter.loginSignupSixSignIn);
+                            context.goNamed(AppRouter.fabricatorInterface);
                           },
                           child: Center(
                             child: Text(
-                              'Back to Sign In',
+                              'Go to Home',
                               style: TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w600,

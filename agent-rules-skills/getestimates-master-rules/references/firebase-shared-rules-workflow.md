@@ -6,6 +6,7 @@ Use this workflow whenever a task touches Firebase config, Firestore access, Sto
 
 - The shared Firebase project is `get-estimates-pk` unless the repo explicitly documents a different production project.
 - The root `firebase.json`, `.firebaserc`, `firestore.rules`, `firestore.indexes.json`, and `storage.rules` are the deployment authority for shared Firebase assets.
+- The readable schema, versioning, migration records, compatibility matrix, and per-app backend change rules live under `E:\Get-Estimates\backend\firebase\`.
 - App-local Firebase config files under `apps/` may help local development, but they do not replace the root shared rules review.
 
 ## Required Workflow

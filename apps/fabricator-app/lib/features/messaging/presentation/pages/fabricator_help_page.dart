@@ -1,6 +1,8 @@
 import 'package:go_router/go_router.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/auth/domain/entities/fabricator_auth_intent.dart';
+import 'package:app/features/auth/presentation/widgets/fabricator_auth_gate.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_back_title_header_row.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
@@ -114,13 +116,31 @@ class _FabricatorHelpPageState extends State<FabricatorHelpPage> {
                     _buildTopBar(context, data),
                     SizedBox(height: data.sy(28)),
                     InkWell(
-                      onTap: () => context.pushNamed(
-                        AppRouter.fabricatorLiveChat,
-                        extra: {
+                      onTap: () async {
+                        final extra = <String, dynamic>{
                           AppRouter.fabricatorPopRouteKey:
                               AppRouter.fabricatorHelp,
-                        },
-                      ),
+                        };
+                        final result = await FabricatorAuthGate.requireAuth(
+                          context,
+                          intent: FabricatorAuthIntent(
+                            routeName: AppRouter.fabricatorLiveChat,
+                            routeArguments: extra,
+                          ),
+                          title: 'Log in to chat with support',
+                          message:
+                              'Enter your phone number to start a support chat with Get Estimates.',
+                        );
+                        if (!context.mounted ||
+                            result !=
+                                FabricatorAuthRequirementResult.granted) {
+                          return;
+                        }
+                        context.pushNamed(
+                          AppRouter.fabricatorLiveChat,
+                          extra: extra,
+                        );
+                      },
                       borderRadius: BorderRadius.circular(data.sr(14)),
                       child: Container(
                         width: double.infinity,

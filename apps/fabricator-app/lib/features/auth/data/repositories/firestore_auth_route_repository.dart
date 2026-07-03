@@ -1,4 +1,5 @@
 import 'package:app/core/router/app_router.dart';
+import 'package:app/features/auth/domain/entities/fabricator_auth_access_state.dart';
 import 'package:app/features/auth/domain/repositories/auth_route_repository.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -15,19 +16,35 @@ class FirestoreAuthRouteRepository implements AuthRouteRepository {
 
   @override
   Future<String> routeForCurrentUser({String? uid}) async {
+    final accessState = await accessStateForCurrentUser(uid: uid);
+    return switch (accessState) {
+      FabricatorAuthAccessState.guest => AppRouter.fabricatorVerification,
+      FabricatorAuthAccessState.pendingOtp => AppRouter.loginSignupFiveOtpVerification,
+      FabricatorAuthAccessState.verificationRequired =>
+        AppRouter.fabricatorInterface,
+      FabricatorAuthAccessState.approvalPending ||
+      FabricatorAuthAccessState.approvalRejected ||
+      FabricatorAuthAccessState.approved => AppRouter.fabricatorInterface,
+    };
+  }
+
+  @override
+  Future<FabricatorAuthAccessState> accessStateForCurrentUser({String? uid}) async {
     final resolvedUid = uid ?? _auth.currentUser?.uid;
     if (resolvedUid == null || resolvedUid.isEmpty) {
-      return AppRouter.fabricatorVerification;
+      return FabricatorAuthAccessState.guest;
     }
 
     final snapshot = await _firestore
         .collection('users')
         .doc(resolvedUid)
         .get();
-    return _routeForUserData(snapshot.data());
+    return _accessStateForUserData(snapshot.data());
   }
 
-  String _routeForUserData(Map<String, dynamic>? userData) {
+  FabricatorAuthAccessState _accessStateForUserData(
+    Map<String, dynamic>? userData,
+  ) {
     final role = (userData?['role'] ?? '').toString().trim().toLowerCase();
     final accountStatus = (userData?['accountStatus'] ?? '')
         .toString()
@@ -44,7 +61,7 @@ class FirestoreAuthRouteRepository implements AuthRouteRepository {
         role == 'super_admin' ||
         role == 'support';
     if (!roleAllowed) {
-      return AppRouter.fabricatorVerification;
+      return FabricatorAuthAccessState.verificationRequired;
     }
 
     final approved =
@@ -52,7 +69,16 @@ class FirestoreAuthRouteRepository implements AuthRouteRepository {
         accountStatus == 'approved' ||
         verificationStatus == 'approved';
     if (approved) {
-      return AppRouter.fabricatorInterface;
+      return FabricatorAuthAccessState.approved;
+    }
+
+    final rejected =
+        accountStatus.contains('reject') ||
+        accountStatus.contains('declin') ||
+        verificationStatus.contains('reject') ||
+        verificationStatus.contains('declin');
+    if (rejected) {
+      return FabricatorAuthAccessState.approvalRejected;
     }
 
     final pending =
@@ -60,9 +86,9 @@ class FirestoreAuthRouteRepository implements AuthRouteRepository {
         accountStatus == 'pending' ||
         verificationStatus == 'pending';
     if (pending) {
-      return AppRouter.fabricatorApprovalPending;
+      return FabricatorAuthAccessState.approvalPending;
     }
 
-    return AppRouter.fabricatorVerification;
+    return FabricatorAuthAccessState.verificationRequired;
   }
 }

@@ -752,6 +752,13 @@ DTO        = API shape
 LocalModel = database/cache shape
 Entity     = business shape
 ```
+Remote-backed features use four separate contracts:
+```text
+DTO          = API request/response shape
+LocalModel   = local database/cache shape
+Entity       = business shape
+RemoteSchema = backend table/collection shape
+```
 Example:
 ```text
 ProductResponseDto
@@ -765,6 +772,9 @@ DTO is not Entity.
 LocalModel is not Entity.
 Entity is not JSON.
 Entity should not know API/database.
+The app must not infer RemoteSchema from Entity.
+RemoteSchema must be documented and versioned outside lib/ under a backend-owned location.
+Every syncable feature must document the mapping between DTO, LocalModel, Entity, and RemoteSchema.
 ```
 ---
 7. Repository Rules
@@ -922,6 +932,17 @@ Atomic Offline Write Rule
 For offline-first mutations, the local entity write and sync_queue enqueue must happen in the same database transaction.
 Never allow a local record to be saved without its matching sync task.
 Never allow a sync task to exist without its matching local record.
+```
+Remote Syncable Record Rule
+```text
+Every syncable remote table or collection must support:
+- stable identity
+- owner or tenant scope
+- created_at
+- updated_at
+- deleted_at tombstone or equivalent soft-delete marker
+- version or revision for conflict detection
+- idempotency for create, update, and delete mutations
 ```
 Client-Generated ID Rule
 ```text
@@ -1134,6 +1155,14 @@ Allowed strategies:
 
 Deleted records must use soft delete or tombstones until remote delete is confirmed.
 Do not hard-delete locally while a pending delete still needs to sync.
+Every syncable feature must define a remote sync contract that covers:
+- push operation shape
+- pull operation shape
+- idempotency key format
+- conflict strategy
+- tombstone strategy
+- required indexes
+- remote security rule or RLS policy
 ```
 Example:
 ```dart
@@ -1889,6 +1918,12 @@ Testing priority:
 10. Offline sync conflict tests
 11. Auth token refresh tests
 12. Database migration tests
+13. Remote migration tests
+14. RLS or security rules tests
+15. API contract tests
+16. Sync push and pull tests
+17. Idempotency tests
+18. Compatibility tests for still-supported old app versions
 ```
 ---
 22. BLoC Testing Rule
@@ -2133,11 +2168,24 @@ database migrations
 ```
 Database Migration Rule
 ```text
-Every database schema change must include:
-- migration
-- migration test
+Local and remote database migrations are separate and must be tracked separately.
+
+Every local database schema change must include:
+- local migration
+- local migration test
 - backward compatibility check
 - seed data preservation check
+
+Every remote database schema change must include:
+- remote migration or Firestore migration script
+- schema changelog entry
+- migration test
+- seed data preservation check
+- index review
+- security rule or RLS review
+- DTO mapper review
+- sync compatibility review
+- rollback or forward-fix plan
 ```
 Testing Skills
 ```text
@@ -2195,6 +2243,24 @@ A feature is not complete until:
 - sync behavior is tested if the feature is offline-first
 - sensitive logs are redacted
 - UI handles loading, empty, success, failure, and offline states
+
+A remote-backed feature is not complete until:
+- remote schema is documented
+- remote migration exists
+- migration test exists
+- DTOs are updated
+- LocalModels are updated if needed
+- mappers are updated
+- mapper tests pass
+- API contract is updated
+- indexes are documented
+- security rules or RLS policies are updated
+- sync contract is updated
+- conflict strategy is documented
+- tombstone behavior is documented
+- backward compatibility is checked
+- schema changelog is updated
+- compatibility matrix is updated when support ranges change
 ```
 ---
 26. Final Decision Guide
@@ -2248,6 +2314,188 @@ Use context.select, BlocSelector, or granular widgets for rebuild optimization.
 Keep core sync generic and feature sync handlers inside features.
 Use folder flattening when features are small.
 Split folders only when complexity grows.
+```
+---
+28. Remote Backend Schema And Versioning Standard
+Treat the remote backend as a separate, versioned system.
+```text
+Flutter application architecture and remote backend architecture are separate but connected contracts.
+
+Flutter side:
+- Entity
+- DTO
+- LocalModel
+- Repository
+- Sync queue
+- Local database migrations
+
+Remote side:
+- Remote database schema
+- Remote migrations
+- API contract
+- indexes
+- security rules or RLS policies
+- seed data
+- data migration scripts
+- schema version history
+```
+Core rule:
+```text
+The Flutter app must not guess the remote schema from entities.
+The remote schema must be explicitly documented, migrated, reviewed, tested, and versioned.
+backend/ is the source of truth for remote schema, migrations, indexes, rules, and backend compatibility.
+lib/ is the source of truth for Flutter application architecture.
+```
+Recommended root structure:
+```text
+project_root/
+├── lib/
+│   └── Flutter app code
+├── backend/
+│   ├── README.md
+│   ├── backend_decision.md
+│   ├── compatibility_matrix.md
+│   ├── schema_changelog.md
+│   ├── environments/
+│   │   ├── local.md
+│   │   ├── development.md
+│   │   ├── staging.md
+│   │   └── production.md
+│   ├── api/
+│   │   ├── openapi.yaml
+│   │   ├── versioning.md
+│   │   ├── error_codes.md
+│   │   └── sync_contract.md
+│   ├── postgres/
+│   │   ├── schemas/
+│   │   ├── migrations/
+│   │   ├── indexes/
+│   │   ├── policies/
+│   │   ├── functions/
+│   │   ├── seeds/
+│   │   ├── tests/
+│   │   └── rollback/
+│   ├── firebase/
+│   │   ├── firestore_schema.md
+│   │   ├── firestore.rules
+│   │   ├── firestore.indexes.json
+│   │   ├── firebase.json
+│   │   ├── migrations/
+│   │   ├── seeds/
+│   │   └── tests/
+│   └── adr/
+└── test/
+```
+Versioning rule:
+```text
+Track compatibility at four levels:
+1. Flutter app version
+2. API contract version
+3. Remote database schema version
+4. Local database schema version
+
+The app must know which API and backend schema range it supports.
+The backend must know the minimum app version it supports.
+Use backend/compatibility_matrix.md to document supported ranges.
+```
+Per-feature remote contract rule:
+```text
+Every syncable feature must have a remote schema contract document that defines:
+- feature owner
+- Flutter Entity, DTO, LocalModel, Mapper, and Repository files
+- remote table or collection name
+- ownership scope such as tenant_id, company_id, or user_id
+- ID strategy
+- syncability
+- soft delete strategy
+- conflict strategy
+- required indexes
+- security rules or RLS policy
+- API endpoints
+- field-by-field DTO mapping
+```
+Remote field baseline:
+```text
+Identity:
+- id
+- tenant_id or company_id or user_id
+
+Audit:
+- created_at
+- updated_at
+- created_by
+- updated_by
+
+Sync:
+- version or revision
+- deleted_at
+- last_mutation_id
+- client_updated_at, optional
+- source_device_id, optional
+
+Business:
+- feature-specific fields
+```
+Migration and rollout rules:
+```text
+Use forward-only production migrations.
+Never edit a migration that has already been applied to staging or production.
+Create a new corrective migration instead.
+One migration should do one logical thing.
+Every migration must have a matching schema changelog entry.
+Every migration must be tested from an empty database and from the previous production schema.
+Use the rollout pattern: Expand -> Backfill -> Dual-read or Dual-write -> Switch -> Contract.
+```
+Security and indexing rules:
+```text
+Remote security is not optional.
+Client-side validation is UX only; real authorization and ownership enforcement must happen remotely.
+Every table or collection must define who can read, create, update, and delete.
+Every query used by Flutter must be documented.
+Every required index must be committed to the repo source of truth.
+Do not rely on console-only rule or index changes.
+```
+API and DTO versioning rules:
+```text
+If Flutter talks to REST or GraphQL, all endpoints must be versioned such as /v1/products.
+Breaking API changes require a new API version.
+Every remote DTO belongs to an API or backend contract version.
+Do not reuse old DTO names for incompatible response shapes.
+Mapper tests are mandatory for every DTO version.
+```
+Idempotency and sync rules:
+```text
+Create, update, and delete sync requests must include an idempotency key.
+Idempotency keys must be scoped by tenant_id, company_id, or user_id where applicable.
+The backend must store idempotency keys and return the same result for duplicate successful requests.
+The sync contract must define push shape, pull shape, cursor strategy, conflict response, and tombstone retention.
+```
+Remote testing and operations rules:
+```text
+Every remote migration must validate:
+- empty database bootstrap
+- upgrade from the previous production schema
+- seed data preservation
+- constraints
+- indexes
+- security rules or RLS
+- sync create, update, and delete behavior
+- compatibility with still-supported old app versions
+
+Secrets must stay in CI or deployment secret managers.
+Flutter apps must never contain database admin keys.
+Production schema changes should flow from Git-managed migrations, rules, and indexes, not from manual console edits.
+```
+Recommended repo artifacts:
+```text
+backend/backend_decision.md
+backend/compatibility_matrix.md
+backend/schema_changelog.md
+backend/api/sync_contract.md
+backend/environments/local.md
+backend/environments/development.md
+backend/environments/staging.md
+backend/environments/production.md
 ```
 This document defines the approved architecture standard for production Flutter applications built by a multi-developer team.
 

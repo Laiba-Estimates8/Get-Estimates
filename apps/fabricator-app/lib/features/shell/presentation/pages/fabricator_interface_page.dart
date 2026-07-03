@@ -5,17 +5,21 @@ import 'dart:ui' as ui;
 
 import 'package:app/core/di/injector.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:app/core/navigation/route_args_scope.dart';
 import 'package:app/core/router/app_router.dart';
-import 'package:app/core/fabricator/fabricator_bid_chat_navigation.dart';
-import 'package:app/core/fabricator/fabricator_bid_projects_repository.dart';
-import 'package:app/core/fabricator/fabricator_project_feed.dart';
+import 'package:app/core/router/route_payloads.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/features/estimates/shared/domain/entities/saved_project.dart';
-import 'package:app/features/estimates/shared/presentation/cubit/saved_projects_cubit.dart';
+import 'package:app/features/auth/domain/entities/fabricator_auth_access_state.dart';
+import 'package:app/features/auth/presentation/widgets/fabricator_auth_gate.dart';
+import 'package:app/features/auth/presentation/widgets/fabricator_approval_pending_sheet.dart';
+import 'package:app/features/auth/presentation/widgets/fabricator_approval_rejected_sheet.dart';
+import 'package:app/features/auth/presentation/widgets/fabricator_verification_required_sheet.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/load_inspiration_preview_slides_usecase.dart';
 import 'package:app/features/notifications/presentation/cubit/notifications_cubit.dart';
+import 'package:app/features/shell/presentation/cubit/fabricator_projects_cubit.dart';
 import 'package:app/features/shell/presentation/cubit/fabricator_shell_cubit.dart';
+import 'package:app/features/shell/presentation/navigation/fabricator_shell_project_navigation.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_my_project_card.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
@@ -25,22 +29,73 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-class FabricatorInterfacePage extends StatelessWidget {
+class FabricatorInterfacePage extends StatefulWidget {
   const FabricatorInterfacePage({super.key});
 
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
 
   @override
+  State<FabricatorInterfacePage> createState() => _FabricatorInterfacePageState();
+}
+
+class _FabricatorInterfacePageState extends State<FabricatorInterfacePage> {
+  bool _handledInitialSheet = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_handledInitialSheet) return;
+    _handledInitialSheet = true;
+    final args = RouteArgsScope.maybeOf(context) ?? const <String, dynamic>{};
+    final showVerification = args['showVerificationRequiredSheet'] == true;
+    final showPending = args['showApprovalPendingSheet'] == true;
+    final showRejected = args['showApprovalRejectedSheet'] == true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      if (showVerification) {
+        await FabricatorVerificationRequiredSheet.show(context);
+        return;
+      }
+      if (showRejected) {
+        await FabricatorApprovalRejectedSheet.show(context);
+        return;
+      }
+      if (showPending) {
+        await FabricatorApprovalPendingSheet.show(context);
+        return;
+      }
+      final accessState = await FabricatorAuthGate.currentAccessState();
+      if (!mounted) return;
+      switch (accessState) {
+        case FabricatorAuthAccessState.verificationRequired:
+          await FabricatorVerificationRequiredSheet.show(context);
+          return;
+        case FabricatorAuthAccessState.approvalPending:
+          await FabricatorApprovalPendingSheet.show(context);
+          return;
+        case FabricatorAuthAccessState.approvalRejected:
+          await FabricatorApprovalRejectedSheet.show(context);
+          return;
+        case FabricatorAuthAccessState.guest:
+        case FabricatorAuthAccessState.pendingOtp:
+        case FabricatorAuthAccessState.approved:
+          return;
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     return MultiBlocProvider(
       providers: [
         BlocProvider(create: (_) => getIt<FabricatorShellCubit>()..start()),
+        BlocProvider(create: (_) => getIt<FabricatorProjectsCubit>()..start()),
         BlocProvider(create: (_) => getIt<NotificationsCubit>()..start()),
       ],
       child: ResponsivePage(
-        designWidth: _designWidth,
-        designHeight: _designHeight,
+        designWidth: FabricatorInterfacePage._designWidth,
+        designHeight: FabricatorInterfacePage._designHeight,
         backgroundColor: AppColors.pageBackgroundAlt(context),
         statusBarForegroundColor: Colors.white,
         builder: (context, data) {
@@ -683,10 +738,9 @@ class _HeroTopIconsWithScrollState extends State<_HeroTopIconsWithScroll> {
                   alpha: 1.0,
                   onOpenProfile: () => context.pushNamed(
                     AppRouter.fabricatorProfile,
-                    extra: {
-                      AppRouter.fabricatorProfilePopRouteKey:
-                          AppRouter.fabricatorInterface,
-                    },
+                    extra: const ProfileRoutePayload(
+                      popRoute: AppRouter.fabricatorInterface,
+                    ),
                   ),
                 ),
                 SizedBox(width: gap),
@@ -759,7 +813,7 @@ class _HeroHeaderSearchStripState extends State<_HeroHeaderSearchStrip> {
     if (!mounted) return;
     context.pushNamed(
       AppRouter.fabricatorInspirationGallery,
-      extra: q.isEmpty ? null : <String, dynamic>{'searchQuery': q},
+      extra: q.isEmpty ? null : InspirationGalleryRoutePayload(searchQuery: q),
     );
   }
 
@@ -1305,94 +1359,81 @@ class _ActiveProjectsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<List<FabricatorProjectCardData>>(
-      stream: FabricatorBidProjectsRepository.instance.watchMyBidProjectCards(),
-      builder: (context, fsSnap) {
-        final firestoreBids =
-            fsSnap.data ?? const <FabricatorProjectCardData>[];
-        return BlocBuilder<SavedProjectsCubit, SavedProjectsCubitState>(
-          bloc: getIt<SavedProjectsCubit>(),
-          builder: (context, savedState) {
-            final mergedProjects = buildFabricatorProjectFeed(
-              List<SavedProject>.from(savedState.projects),
-              const <FabricatorProjectCardData>[],
-              firestoreBids,
-            );
-            final allActiveProjects = mergedProjects
-                .where(isFabricatorProjectActive)
-                .toList();
-            final activeProjects = allActiveProjects.take(4).toList();
+    return BlocBuilder<FabricatorProjectsCubit, FabricatorProjectsState>(
+      builder: (context, state) {
+        final allActiveProjects = state.activeProjects;
+        final activeProjects = allActiveProjects
+            .take(4)
+            .toList(growable: false);
 
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                Row(
-                  children: [
-                    Text(
-                      'My Projects',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: data.sp(18).clamp(14.0, 18.0),
-                        color: AppColors.textFor(context),
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      '${allActiveProjects.length} Active',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w400,
-                        fontSize: data.sp(11).clamp(9.0, 11.0),
-                        color: AppColors.mutedFor(context),
-                      ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: data.sy(8)),
-                if (activeProjects.isEmpty)
-                  Padding(
-                    padding: EdgeInsets.only(
-                      top: data.sy(4),
-                      bottom: data.sy(4),
-                    ),
-                    child: Text(
-                      'No Active Projects',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w400,
-                        fontSize: data.sp(14).clamp(12.0, 14.0),
-                        color: AppColors.mutedFor(context),
-                      ),
-                    ),
-                  )
-                else
-                  ListView.separated(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: activeProjects.length,
-                    separatorBuilder: (context, index) =>
-                        SizedBox(height: data.sy(10).clamp(8.0, 14.0)),
-                    itemBuilder: (context, index) {
-                      final item = activeProjects[index];
-                      return FabricatorMyProjectCard(
-                        data: data,
-                        item: item,
-                        statusLabel: 'Active',
-                        showChat: true,
-                        compact: true,
-                        onChatTap: () => openFabricatorBidVendorChat(
-                          context,
-                          bidProjectId: item.designId,
-                          peerTitle:
-                              (item.customerName != null &&
-                                  item.customerName!.trim().isNotEmpty)
-                              ? item.customerName!
-                              : item.title,
-                        ),
-                      );
-                    },
+                Text(
+                  'My Projects',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: data.sp(18).clamp(14.0, 18.0),
+                    color: AppColors.textFor(context),
                   ),
+                ),
+                const Spacer(),
+                Text(
+                  '${allActiveProjects.length} Active',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w400,
+                    fontSize: data.sp(11).clamp(9.0, 11.0),
+                    color: AppColors.mutedFor(context),
+                  ),
+                ),
               ],
-            );
-          },
+            ),
+            SizedBox(height: data.sy(8)),
+            if (state.loading && activeProjects.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 20),
+                child: Center(
+                  child: CircularProgressIndicator(color: Color(0xFF4C8F70)),
+                ),
+              )
+            else if (activeProjects.isEmpty)
+              Padding(
+                padding: EdgeInsets.only(top: data.sy(4), bottom: data.sy(4)),
+                child: Text(
+                  'No Active Projects',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w400,
+                    fontSize: data.sp(14).clamp(12.0, 14.0),
+                    color: AppColors.mutedFor(context),
+                  ),
+                ),
+              )
+            else
+              ListView.separated(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: activeProjects.length,
+                separatorBuilder: (context, index) =>
+                    SizedBox(height: data.sy(10).clamp(8.0, 14.0)),
+                itemBuilder: (context, index) {
+                  final item = activeProjects[index];
+                  return FabricatorMyProjectCard(
+                    data: data,
+                    item: item,
+                    statusLabel: 'Active',
+                    showChat: true,
+                    compact: true,
+                    onChatTap: () => openFabricatorShellProjectChat(
+                      context,
+                      project: item,
+                      currentUserId: state.currentUserId,
+                    ),
+                  );
+                },
+              ),
+          ],
         );
       },
     );
@@ -1816,9 +1857,9 @@ class _HeaderIcons extends StatelessWidget {
         InkWell(
           onTap: () => context.pushNamed(
             AppRouter.fabricatorLiveChat,
-            extra: {
-              AppRouter.fabricatorPopRouteKey: AppRouter.fabricatorInterface,
-            },
+            extra: const FabricatorOriginRoutePayload(
+              popRoute: AppRouter.fabricatorInterface,
+            ),
           ),
           borderRadius: BorderRadius.circular(data.sr(24)),
           child: Container(
@@ -1839,9 +1880,9 @@ class _HeaderIcons extends StatelessWidget {
         InkWell(
           onTap: () => context.pushNamed(
             AppRouter.fabricatorNotification,
-            extra: {
-              AppRouter.fabricatorPopRouteKey: AppRouter.fabricatorInterface,
-            },
+            extra: const FabricatorOriginRoutePayload(
+              popRoute: AppRouter.fabricatorInterface,
+            ),
           ),
           borderRadius: BorderRadius.circular(data.sr(24)),
           child: Container(

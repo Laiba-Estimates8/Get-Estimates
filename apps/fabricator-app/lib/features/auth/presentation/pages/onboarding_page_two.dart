@@ -112,7 +112,7 @@ class _OnboardingPageTwoState extends State<OnboardingPageTwo> {
                 height: data.sy(50),
                 child: ElevatedButton(
                   onPressed: () {
-                    context.goNamed(AppRouter.loginSignupOne);
+                    context.goNamed(AppRouter.fabricatorInterface);
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.white,

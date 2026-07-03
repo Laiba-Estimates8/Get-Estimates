@@ -32,6 +32,12 @@ class FabricatorProjectsState {
       .where((project) => matchesFilter(project, filter))
       .toList(growable: false);
 
+  List<FabricatorShellProject> get activeProjects => snapshot.projects
+      .where(
+        (project) => matchesFilter(project, FabricatorProjectFilter.accepted),
+      )
+      .toList(growable: false);
+
   String get currentUserId => snapshot.currentUserId;
 
   FabricatorProjectsState copyWith({
@@ -71,33 +77,30 @@ class FabricatorProjectsState {
 }
 
 class FabricatorProjectsCubit extends Cubit<FabricatorProjectsState> {
-  FabricatorProjectsCubit(
-    this._watchProjects,
-    this._clearSavedProjectsGlow,
-  ) : super(const FabricatorProjectsState.initial());
+  FabricatorProjectsCubit(this._watchProjects, this._clearSavedProjectsGlow)
+    : super(const FabricatorProjectsState.initial());
 
   final WatchFabricatorShellProjectsUseCase _watchProjects;
   final ClearSavedProjectsGlowUseCase _clearSavedProjectsGlow;
   StreamSubscription<FabricatorShellProjectsSnapshot>? _subscription;
 
   Future<void> start() async {
-    await _clearSavedProjectsGlow();
     await _subscription?.cancel();
     emit(state.copyWith(loading: true, clearError: true));
     _subscription = _watchProjects().listen(
       (snapshot) {
         emit(
-          state.copyWith(
-            loading: false,
-            snapshot: snapshot,
-            clearError: true,
-          ),
+          state.copyWith(loading: false, snapshot: snapshot, clearError: true),
         );
       },
       onError: (Object error, StackTrace stackTrace) {
         emit(state.copyWith(loading: false, error: '$error'));
       },
     );
+  }
+
+  Future<void> clearProjectGlow() {
+    return _clearSavedProjectsGlow();
   }
 
   void setFilter(FabricatorProjectFilter filter) {

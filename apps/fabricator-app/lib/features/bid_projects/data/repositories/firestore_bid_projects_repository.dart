@@ -1,6 +1,8 @@
 import 'dart:async';
 
-import 'package:app/core/fabricator/fabricator_access.dart';
+import 'package:app/features/bid_projects/data/mappers/bid_project_listing_mapper.dart';
+import 'package:app/features/bid_projects/data/models/bid_project_listing_record.dart';
+import 'package:app/features/bid_projects/domain/policies/bid_project_access_policy.dart';
 import 'package:app/features/bid_projects/domain/entities/bid_project_models.dart';
 import 'package:app/features/bid_projects/domain/repositories/bid_projects_repository.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -72,6 +74,9 @@ class FirestoreFabricatorBidProjectsRepository
   }) : _firestore = firestore ?? FirebaseFirestore.instance,
        _auth = auth ?? FirebaseAuth.instance;
 
+  @Deprecated(
+    'Use dependency injection instead of the static repository instance.',
+  )
   static final FirestoreFabricatorBidProjectsRepository instance =
       FirestoreFabricatorBidProjectsRepository();
 
@@ -130,6 +135,39 @@ class FirestoreFabricatorBidProjectsRepository
         ?.toString()
         .trim();
     return material == null || material.isEmpty ? const [] : [material];
+  }
+
+  BidProjectListingRecord _mapListingRecord({
+    required String projectId,
+    required String vendorId,
+    required Map<String, dynamic> projectData,
+  }) {
+    final scope = (projectData['scope'] ?? '').toString().trim();
+    final payload = Map<String, dynamic>.from(
+      (projectData['estimatePayload'] as Map?)?.cast<String, dynamic>() ??
+          const {},
+    );
+    final title =
+        ((projectData['projectTitle'] ?? '').toString().trim()).isNotEmpty
+        ? (projectData['projectTitle'] ?? '').toString().trim()
+        : (scope.isNotEmpty ? scope : 'Marketplace project');
+    final budget = fabricatorProjectCustomerBudget(projectData);
+
+    return BidProjectListingRecord(
+      projectId: projectId,
+      vendorId: vendorId,
+      title: title,
+      customerName: (projectData['homeownerName'] ?? 'Customer')
+          .toString()
+          .trim(),
+      daysLeftText: _daysLeftText(projectData['expiresAt']),
+      windowsText: _windowsLine(scope, payload),
+      sizeText: _sizeLine(payload),
+      tags: <String>[if (scope.isNotEmpty) scope, ..._extraTags(payload)],
+      budgetText: budget > 0 ? _formatPkr(budget) : 'PKR —',
+      customerBudgetPkr: budget,
+      postedAgoText: _postedAgo(bidProjectsDateTime(projectData['createdAt'])),
+    );
   }
 
   Future<Map<String, dynamic>> _projectData(String projectId) async {
@@ -347,36 +385,12 @@ class FirestoreFabricatorBidProjectsRepository
                   null) {
                 continue;
               }
-              final scope = (data['scope'] ?? '').toString().trim();
-              final payload = Map<String, dynamic>.from(
-                (data['estimatePayload'] as Map?)?.cast<String, dynamic>() ??
-                    const {},
-              );
-              final title =
-                  ((data['projectTitle'] ?? '').toString().trim()).isNotEmpty
-                  ? (data['projectTitle'] ?? '').toString().trim()
-                  : (scope.isNotEmpty ? scope : 'Marketplace project');
-              final budget = fabricatorProjectCustomerBudget(data);
               listings.add(
-                FabricatorBidProjectListing(
-                  bidProjectId: doc.id,
-                  title: title,
-                  customerName: (data['homeownerName'] ?? 'Customer')
-                      .toString()
-                      .trim(),
-                  daysLeftText: _daysLeftText(data['expiresAt']),
-                  windowsText: _windowsLine(scope, payload),
-                  sizeText: _sizeLine(payload),
-                  tags: <String>[
-                    if (scope.isNotEmpty) scope,
-                    ..._extraTags(payload),
-                  ],
-                  budgetText: budget > 0 ? _formatPkr(budget) : 'PKR —',
-                  customerBudgetPkr: budget,
-                  postedAgoText: _postedAgo(
-                    bidProjectsDateTime(data['createdAt']),
-                  ),
-                ),
+                _mapListingRecord(
+                  projectId: doc.id,
+                  vendorId: user.uid,
+                  projectData: data,
+                ).toDomain(),
               );
             }
             return listings;
@@ -517,35 +531,45 @@ class FirestoreFabricatorBidProjectsRepository
         return Stream.value(const <FabricatorSubmittedBidProject>[]);
       }
       return _firestore
-          .collectionGroup('responses')
-          .where('vendorId', isEqualTo: user.uid)
+          .collection('bid_projects')
+          .orderBy('createdAt', descending: true)
           .snapshots()
           .asyncMap((snapshot) async {
             final latestByProject =
-                <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
+                <String, FabricatorBidProjectResponse>{};
+            final projectById = <String, Map<String, dynamic>>{};
             for (final doc in snapshot.docs) {
-              final parent = doc.reference.parent.parent;
-              if (parent == null) continue;
-              final projectId = parent.id;
-              final previous = latestByProject[projectId];
-              if (previous == null) {
-                latestByProject[projectId] = doc;
+              final projectId = doc.id;
+              final projectData = doc.data();
+              if ((projectData['source'] ?? '').toString().trim() ==
+                  'fabricator_app') {
                 continue;
               }
-              final currentDate = bidProjectsDateTime(doc.data()['createdAt']);
-              final previousDate = bidProjectsDateTime(
-                previous.data()['createdAt'],
+              final response = await _loadExistingResponse(
+                projectId: projectId,
+                vendorUid: user.uid,
               );
+              if (response == null) {
+                continue;
+              }
+              projectById[projectId] = projectData;
+              final previous = latestByProject[projectId];
+              if (previous == null) {
+                latestByProject[projectId] = response;
+                continue;
+              }
+              final currentDate = response.createdAt;
+              final previousDate = previous.createdAt;
               if (currentDate != null &&
                   (previousDate == null || currentDate.isAfter(previousDate))) {
-                latestByProject[projectId] = doc;
+                latestByProject[projectId] = response;
               }
             }
             final cards = <FabricatorSubmittedBidProject>[];
             for (final entry in latestByProject.entries) {
               try {
-                final project = await _projectData(entry.key);
-                final response = entry.value.data();
+                final project = projectById[entry.key] ?? await _projectData(entry.key);
+                final response = entry.value;
                 final scope = (project['scope'] ?? '').toString().trim();
                 final payload = Map<String, dynamic>.from(
                   (project['estimatePayload'] as Map?)
@@ -558,15 +582,20 @@ class FirestoreFabricatorBidProjectsRepository
                     ? (project['projectTitle'] ?? '').toString().trim()
                     : (scope.isNotEmpty ? scope : 'Project');
                 final budget = fabricatorProjectCustomerBudget(project);
-                final quotation = bidProjectsInt(response['quotationAmount']);
+                final quotation = response.quotationAmount;
                 cards.add(
                   FabricatorSubmittedBidProject(
                     bidProjectId: entry.key,
                     title: title,
                     status: fabricatorBidStatusFromProject(
                       project: project,
-                      responseDocId: entry.value.id,
-                      response: response,
+                      responseDocId: response.responseDocId,
+                      response: {
+                        'homeownerDecision': response.homeownerDecision,
+                        'createdAt': response.createdAt == null
+                            ? null
+                            : Timestamp.fromDate(response.createdAt!),
+                      },
                     ),
                     location:
                         ((project['homeownerName'] ?? '').toString().trim())
@@ -591,11 +620,9 @@ class FirestoreFabricatorBidProjectsRepository
                     dateText: _postedAgo(
                       bidProjectsDateTime(project['createdAt']),
                     ),
-                    postedAgoText: _postedAgo(
-                      bidProjectsDateTime(response['createdAt']),
-                    ),
+                    postedAgoText: _postedAgo(response.createdAt),
                     customerBudgetPkr: budget,
-                    submittedAt: bidProjectsDateTime(response['createdAt']),
+                    submittedAt: response.createdAt,
                   ),
                 );
               } catch (error) {
@@ -686,49 +713,28 @@ class FirestoreFabricatorBidProjectsRepository
     required String peerTitle,
   }) async {
     final uid = _auth.currentUser?.uid ?? '';
-    if (uid.isEmpty) {
-      return const FabricatorBidChatAccess(
-        availability: BidChatAvailability.requiresSignIn,
-        currentUserId: '',
-        bidProjectId: '',
-        vendorId: '',
-        peerTitle: 'Chat',
-      );
-    }
-    if (bidProjectId.trim().isEmpty || vendorId.trim().isEmpty) {
-      return FabricatorBidChatAccess(
-        availability: BidChatAvailability.invalidRoute,
+    final normalizedVendorId = vendorId.trim();
+    final normalizedProjectId = bidProjectId.trim();
+
+    if (uid.isEmpty ||
+        normalizedProjectId.isEmpty ||
+        normalizedVendorId.isEmpty ||
+        normalizedVendorId != uid) {
+      return resolveBidChatAccess(
         currentUserId: uid,
-        bidProjectId: bidProjectId.trim(),
-        vendorId: vendorId.trim(),
-        peerTitle: peerTitle.trim().isNotEmpty ? peerTitle.trim() : 'Chat',
+        bidProjectId: bidProjectId,
+        vendorId: vendorId,
+        peerTitle: peerTitle,
       );
     }
-    if (vendorId.trim() != uid) {
-      return FabricatorBidChatAccess(
-        availability: BidChatAvailability.forbidden,
-        currentUserId: uid,
-        bidProjectId: bidProjectId.trim(),
-        vendorId: vendorId.trim(),
-        peerTitle: peerTitle.trim().isNotEmpty ? peerTitle.trim() : 'Chat',
-      );
-    }
+
     final userData = await _userDoc(uid);
-    if (!isAllowedFabricatorUser(userData)) {
-      return FabricatorBidChatAccess(
-        availability: BidChatAvailability.forbidden,
-        currentUserId: uid,
-        bidProjectId: bidProjectId.trim(),
-        vendorId: vendorId.trim(),
-        peerTitle: peerTitle.trim().isNotEmpty ? peerTitle.trim() : 'Chat',
-      );
-    }
-    return FabricatorBidChatAccess(
-      availability: BidChatAvailability.available,
+    return resolveBidChatAccess(
       currentUserId: uid,
-      bidProjectId: bidProjectId.trim(),
-      vendorId: vendorId.trim(),
-      peerTitle: peerTitle.trim().isNotEmpty ? peerTitle.trim() : 'Chat',
+      bidProjectId: bidProjectId,
+      vendorId: vendorId,
+      peerTitle: peerTitle,
+      userData: userData,
     );
   }
 

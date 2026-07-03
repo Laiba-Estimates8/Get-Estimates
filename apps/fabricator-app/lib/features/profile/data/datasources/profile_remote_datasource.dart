@@ -44,14 +44,25 @@ class ProfileRemoteDataSource {
       authUser = null;
     }
 
-    final snapshot = await _firestore
-        .collection('fabricators')
+    final userSnapshot = await _firestore
+        .collection('users')
         .doc(targetUserId)
         .get(GetOptions(source: source));
+    Map<String, dynamic>? fabricatorData;
+    try {
+      final fabricatorSnapshot = await _firestore
+          .collection('fabricators')
+          .doc(targetUserId)
+          .get(GetOptions(source: source));
+      fabricatorData = fabricatorSnapshot.data();
+    } on FirebaseException {
+      fabricatorData = null;
+    }
     return _composeProfile(
       userId: targetUserId,
       authUser: authUser,
-      firestoreData: snapshot.data(),
+      userData: userSnapshot.data(),
+      fabricatorData: fabricatorData,
     );
   }
 
@@ -60,14 +71,15 @@ class ProfileRemoteDataSource {
     final authUser =
         _auth.currentUser?.uid == currentUserId ? _auth.currentUser : null;
     yield* _firestore
-        .collection('fabricators')
+        .collection('users')
         .doc(currentUserId)
         .snapshots()
         .map(
           (snapshot) => _composeProfile(
             userId: currentUserId,
             authUser: authUser,
-            firestoreData: snapshot.data(),
+            userData: snapshot.data(),
+            fabricatorData: null,
           ),
         );
   }
@@ -154,6 +166,13 @@ class ProfileRemoteDataSource {
     }
 
     final phoneNumber = input.phoneNumber.trim();
+    await _firestore.collection('users').doc(activeUser.uid).set({
+      'fullName': fullName,
+      'name': fullName,
+      'phoneNumber': phoneNumber,
+      'phone': phoneNumber,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
     await _firestore.collection('fabricators').doc(activeUser.uid).set({
       'fullName': fullName,
       'name': fullName,
@@ -186,28 +205,35 @@ class ProfileRemoteDataSource {
   FabricatorProfileRemoteModel _composeProfile({
     required String userId,
     required User? authUser,
-    required Map<String, dynamic>? firestoreData,
+    required Map<String, dynamic>? userData,
+    required Map<String, dynamic>? fabricatorData,
   }) {
     final fullName = _firstNonEmpty(
-      firestoreData?['fullName'],
-      firestoreData?['name'],
-      firestoreData?['firstName'],
+      fabricatorData?['fullName'],
+      fabricatorData?['name'],
+      userData?['fullName'],
+      userData?['name'],
       authUser?.displayName,
     );
     final phoneNumber = _firstNonEmpty(
-      firestoreData?['phoneNumber'],
-      firestoreData?['phone'],
+      fabricatorData?['phoneNumber'],
+      fabricatorData?['phone'],
+      userData?['phoneNumber'],
+      userData?['phone'],
       authUser?.phoneNumber,
     );
     final email = _firstNonEmpty(
-      firestoreData?['email'],
-      firestoreData?['contactEmail'],
+      fabricatorData?['email'],
+      fabricatorData?['contactEmail'],
+      userData?['email'],
+      userData?['contactEmail'],
       authUser?.email,
     );
     final about = _firstNonEmpty(
-      firestoreData?['about'],
-      firestoreData?['bio'],
-      firestoreData?['description'],
+      fabricatorData?['about'],
+      fabricatorData?['bio'],
+      fabricatorData?['description'],
+      userData?['about'],
     );
 
     return FabricatorProfileRemoteModel(
@@ -224,8 +250,14 @@ class ProfileRemoteDataSource {
     return user.providerData.any((provider) => provider.providerId == 'password');
   }
 
-  String _firstNonEmpty(Object? first, [Object? second, Object? third, Object? fourth]) {
-    for (final candidate in [first, second, third, fourth]) {
+  String _firstNonEmpty(
+    Object? first, [
+    Object? second,
+    Object? third,
+    Object? fourth,
+    Object? fifth,
+  ]) {
+    for (final candidate in [first, second, third, fourth, fifth]) {
       final value = candidate?.toString().trim() ?? '';
       if (value.isNotEmpty) {
         return value;

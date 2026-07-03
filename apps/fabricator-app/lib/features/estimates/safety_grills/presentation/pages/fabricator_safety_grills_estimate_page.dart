@@ -1,10 +1,9 @@
 import 'package:app/core/di/injector.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/features/estimates/shared/application/usecases/publish_saved_project_usecase.dart';
-import 'package:app/features/estimates/shared/application/usecases/save_estimate_with_side_effects_usecase.dart';
 import 'package:app/features/estimates/shared/domain/entities/estimate_draft.dart';
 import 'package:app/features/estimates/shared/domain/entities/saved_project.dart';
+import 'package:app/features/estimates/shared/presentation/cubit/estimate_action_cubit.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/shared/widgets/app_success_feedback.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
@@ -595,30 +594,33 @@ class _FabricatorSafetyGrillsEstimatePageState
     return areaSqft * ratePerSqft;
   }
 
-  Future<void> _saveEstimateToFirebaseAndLocal() async {
+  Future<bool> _saveEstimateToSharedFlow({bool triggerGlow = true}) {
     final flowLabel = widget.flowLabel ?? 'Railings & Grills';
     final normalizedFlow = flowLabel.toLowerCase().replaceAll(' ', '-');
     final title = widget.estimateName.trim().isEmpty
         ? flowLabel
         : widget.estimateName.trim();
-    await getIt<SaveEstimateWithSideEffectsUseCase>()(
+    return getIt<EstimateActionCubit>().saveEstimate(
       _buildEstimateDraft(
         flowLabel: flowLabel,
         normalizedFlow: normalizedFlow,
         title: title,
       ),
       total: _estimateTotal(),
+      triggerGlow: triggerGlow,
     );
   }
 
   Future<void> _saveEstimate() async {
-    await _saveEstimateToFirebaseAndLocal();
+    final saved = await _saveEstimateToSharedFlow();
+    if (!saved || !mounted) return;
     if (!mounted) return;
     await AppSuccessFeedback.show(context, 'Estimate saved successfully.');
   }
 
   Future<void> _downloadAndShare() async {
-    await _saveEstimateToFirebaseAndLocal();
+    final saved = await _saveEstimateToSharedFlow();
+    if (!saved) return;
     final flowLabel = widget.flowLabel ?? 'Railings & Grills';
     final title = widget.estimateName.trim().isEmpty
         ? flowLabel
@@ -674,21 +676,26 @@ class _FabricatorSafetyGrillsEstimatePageState
   }
 
   Future<void> _postInMarketplace() async {
-    await _saveEstimateToFirebaseAndLocal();
-
     final flowLabel = widget.flowLabel ?? 'Railings & Grills';
     final normalizedFlow = flowLabel.toLowerCase().replaceAll(' ', '-');
     final title = widget.estimateName.trim().isEmpty
         ? flowLabel
         : widget.estimateName.trim();
-    await getIt<PublishSavedProjectUseCase>()(
-      SavedProject(
+    final published = await getIt<EstimateActionCubit>().publishProject(
+      draft: _buildEstimateDraft(
+        flowLabel: flowLabel,
+        normalizedFlow: normalizedFlow,
+        title: title,
+      ),
+      total: _estimateTotal(),
+      project: SavedProject(
         designId: '$normalizedFlow-estimate',
         title: title,
         status: 'Open',
         windowsText: '2 windows',
       ),
     );
+    if (!published || !mounted) return;
 
     if (!mounted) return;
     await AppSuccessFeedback.show(

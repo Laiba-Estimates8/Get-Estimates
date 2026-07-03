@@ -8,7 +8,9 @@ extension PendingPhoneAuthSessionMapper on PendingPhoneAuthSession {
       phoneNumber: phoneNumber,
       flow: flow,
       fullName: fullName,
+      city: city,
       startedAtMs: startedAtMs,
+      allowProfileCompletion: allowProfileCompletion,
       verificationId: verificationId,
     );
   }
@@ -20,7 +22,9 @@ extension PendingPhoneVerificationModelMapper on PendingPhoneVerificationModel {
       phoneNumber: phoneNumber,
       flow: flow,
       fullName: fullName,
+      city: city,
       startedAtMs: startedAtMs,
+      allowProfileCompletion: allowProfileCompletion,
       verificationId: verificationId,
     );
   }

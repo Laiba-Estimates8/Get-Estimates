@@ -1,3 +1,7 @@
+// Shared GetEstimates Storage rules.
+// Root file is authoritative.
+// If an app keeps a mirrored copy, update root first and then sync every mirrored app copy in the same slice.
+// Do not change one app mirror without reconciling the root file and the other mirrors.
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
@@ -135,6 +139,41 @@ service firebase.storage {
         isOfficeSuperAdminStorage();
     }
 
+    function isSocialReporterStorage() {
+      return userExists() && (
+        (
+          'role' in userDoc().data &&
+          userDoc().data.role is string &&
+          userDoc().data.role.lower() in [
+            'social_reporter',
+            'socialreporter',
+            'social reporter',
+            'social-reporter'
+          ]
+        ) ||
+        (
+          'roles' in userDoc().data &&
+          userDoc().data.roles is list &&
+          roleListHasAnyIgnoreCase([
+            'social_reporter',
+            'socialreporter',
+            'social reporter',
+            'social-reporter'
+          ], userDoc().data.roles)
+        )
+      );
+    }
+
+    function isKnownSocialReporterAuth() {
+      return isSignedIn() && (
+        request.auth.uid == 'niCZUUKZkUbCvqQFTu4EjPdcFhR2' ||
+        (
+          request.auth.token.email != null &&
+          request.auth.token.email.lower() == '123@getestimates.pk'
+        )
+      );
+    }
+
     // Office Suite employee messaging attachments (`chat_media/...`).
     function isOfficeStaffStorage() {
       return isSignedIn() && hasAnyRole([
@@ -224,6 +263,16 @@ service firebase.storage {
     // Social calendar feasibility PDFs (admin Social Media Tracking).
     match /admin_social_calendar/{designId}/{fileName} {
       allow read, write, delete: if isSignedIn() && isAdminOrSupport();
+    }
+
+    match /social_content_planner/{allPaths=**} {
+      allow read, write: if isSignedIn() && (
+        isAdminOrSupport() ||
+        hasAnyRole(['social_reporter', 'socialreporter']) ||
+        isSocialReporterStorage() ||
+        isKnownSocialReporterAuth()
+      );
+      allow delete: if isSignedIn() && isAdminOrSupport();
     }
 
     // Social reporter weekly/monthly PDFs (single combined PDF per report).

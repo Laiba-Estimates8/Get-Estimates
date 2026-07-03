@@ -36,7 +36,7 @@ class ShellRemoteDataSource {
         );
       }
       profileSubscription = _firestore
-          .collection('fabricators')
+          .collection('users')
           .doc(user.uid)
           .snapshots()
           .listen(

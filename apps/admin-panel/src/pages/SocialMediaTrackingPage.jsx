@@ -1,43 +1,48 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { doc, getDoc } from "firebase/firestore";
 import { useOutletContext } from "react-router-dom";
-import { db } from "../firebase/config";
 import {
-  currentMonthKeyLocal,
-  nextWeekMondayKeyLocal,
+  addSocialContentPlannerSectionComment,
   getSocialCalendarDesign,
+  getSocialContentPlannerDay,
   getSocialDailyPlatformLinks,
   getSocialReporterDailySubmissionGate,
-  getSocialReporterMonthlyReport,
-  getSocialReporterWeeklyReport,
+  markSocialContentPlannerFinalComment,
   saveSocialCalendarDesign,
+  saveSocialContentPlannerDayType,
+  saveSocialContentPlannerSectionIdea,
   saveSocialDailyPlatformLinks,
   socialCalendarDesignDocId,
+  SOCIAL_CONTENT_TYPES,
   uploadSocialCalendarFeasibilityPdf,
-  uploadSocialReporterMonthlyPdf,
-  uploadSocialReporterWeeklyPdf,
+  uploadSocialContentPlannerSectionImage,
 } from "../firebase/services";
-import SuperAdminReporterMonitoring from "../components/SuperAdminReporterMonitoring";
-import { formatDate, prettyDateFromKey, prettyMonthFromKey, toFriendlyError } from "../utils/format";
-
-const SOCIAL_DAILY_PLATFORM_LINKS_COLLECTION = "social_daily_platform_links";
+import { toFriendlyError } from "../utils/format";
 
 const PROJECT_OWNER_UID = "s2agUHKHhqgYRK8RVCRP60Axqvk2";
 
-/**
- * Social reporter monthly/weekly PDF modals apply from this local midnight onward.
- * Before this date, reporters can use daily checklists without compliance uploads.
- * Bump forward if you need to defer the rollout again.
- */
-const SOCIAL_REPORTER_COMPLIANCE_EFFECTIVE_START = new Date(2026, 4, 1, 0, 0, 0, 0);
-
 const WEEKDAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+const WEEKDAYS_MONDAY_FIRST = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
 
 const TAG_OPTIONS = [
   { value: "post", label: "Post" },
   { value: "reel", label: "Reel" },
   { value: "video_shoot", label: "Video Shoot" },
 ];
+
+function normalizeRoleKey(value) {
+  return String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[_\s-]/g, "");
+}
+
+function userHasAnyRole(userProfile, roleKeys) {
+  const wanted = new Set(roleKeys);
+  const primary = normalizeRoleKey(userProfile?.role);
+  if (wanted.has(primary)) return true;
+  const roles = Array.isArray(userProfile?.roles) ? userProfile.roles : [];
+  return roles.some((role) => wanted.has(normalizeRoleKey(role)));
+}
 
 function localIsoDate(d) {
   const y = d.getFullYear();
@@ -89,6 +94,16 @@ function getFifteenthToFifteenthPeriod(reference = new Date()) {
   const start = atLocalNoon(startY, startM, 15);
   const end = atLocalNoon(endY, endM, 15);
   return { start, end };
+}
+
+function getCalendarMonthPeriod(reference = new Date()) {
+  const start = atLocalNoon(reference.getFullYear(), reference.getMonth(), 1);
+  const end = atLocalNoon(reference.getFullYear(), reference.getMonth() + 1, 0);
+  return { start, end };
+}
+
+function mondayFirstLeadPadding(date) {
+  return (date.getDay() + 6) % 7;
 }
 
 /**
@@ -189,6 +204,12 @@ const SOCIAL_PLATFORMS = [
   { key: "linkedin", label: "Linked In" },
   { key: "google_business", label: "Google Business Profile" },
 ];
+
+const SOCIAL_CONTENT_TARGETS = {
+  videos: 5,
+  reels: 3,
+  statics: 8,
+};
 
 function getChecklistHeadingForDate(d) {
   const { start } = getFifteenthToFifteenthPeriod(d);
@@ -1059,259 +1080,505 @@ function ContentCalendar({ onOpenDesign, selectedDate, onSelectDate, submittedDa
   );
 }
 
-function ReporterComplianceGate({ uid, children }) {
-  const [loading, setLoading] = useState(true);
-  const [monthlyDone, setMonthlyDone] = useState(false);
-  const [weeklyDone, setWeeklyDone] = useState(false);
-  const [monthlyFile, setMonthlyFile] = useState(null);
-  const [weeklyFile, setWeeklyFile] = useState(null);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+function commentTimestampLabel(value) {
+  if (!value) return "";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
 
-  const refresh = useCallback(async () => {
-    if (!uid) return;
-    setError("");
-    const m = await getSocialReporterMonthlyReport(uid);
-    const w = await getSocialReporterWeeklyReport(uid);
-    setMonthlyDone(Boolean(m?.pdfUrl));
-    setWeeklyDone(Boolean(w?.pdfUrl));
-  }, [uid]);
+function ProgressCountPill({ count, target }) {
+  const safeTarget = Math.max(1, Number(target ?? 0));
+  const safeCount = Math.max(0, Number(count ?? 0));
+  const pct = Math.min(100, Math.round((safeCount / safeTarget) * 100));
+  return (
+    <span
+      className="grid min-h-9 min-w-[4.75rem] shrink-0 place-items-center rounded-full p-0.5"
+      style={{
+        background: `conic-gradient(var(--admin-accent) ${pct}%, var(--admin-border) ${pct}% 100%)`,
+      }}
+      aria-label={`${safeCount} of ${safeTarget} planned`}
+      title={`${safeCount}/${safeTarget}`}
+    >
+      <span className="grid h-full w-full min-w-[4.25rem] place-items-center rounded-full bg-[#eef5f8] px-3 py-1 text-base font-black text-[var(--admin-text)]">
+        {safeCount}/{safeTarget}
+      </span>
+    </span>
+  );
+}
+
+function SocialContentPlannerCalendar({
+  onOpenDesign,
+  selectedDate,
+  onSelectDate,
+  plannerDays,
+  onContentTypeChange,
+  savingTypeKey,
+}) {
+  const today = new Date();
+  const { start, end } = getCalendarMonthPeriod(today);
+  const days = enumerateDaysInclusive(start, end);
+  const leadPadding = mondayFirstLeadPadding(start);
+  const totalCells = leadPadding + days.length;
+  const tailPadding = (7 - (totalCells % 7)) % 7;
+  const cells = [
+    ...Array.from({ length: leadPadding }, () => ({ kind: "empty" })),
+    ...days.map((date) => ({ kind: "day", date })),
+    ...Array.from({ length: tailPadding }, () => ({ kind: "empty" })),
+  ];
+
+  function pickDate(date) {
+    onSelectDate?.(new Date(date.getFullYear(), date.getMonth(), date.getDate()));
+  }
+
+  return (
+    <section
+      className="rounded-[var(--admin-radius-md)] border border-[var(--admin-border)] bg-[var(--admin-bg-elevated)] p-4 shadow-[var(--admin-shadow-card)] md:p-6"
+      aria-label="Monthly content calendar"
+    >
+      <div className="mb-4 flex flex-col gap-3 md:mb-5 md:flex-row md:items-start md:justify-between md:gap-4">
+        <div className="min-w-0 flex-1 text-center">
+          <p className="m-0 text-xs font-semibold tracking-[0.12em] text-[var(--admin-text-muted)]">
+            MONTHLY CONTENT CALENDAR
+          </p>
+          <h3 className="mt-1 text-lg font-normal tracking-wide text-[var(--admin-text)] md:text-xl">
+            {monthYearHeading(end)}
+          </h3>
+          <p className="mt-1 text-sm text-[var(--admin-text-muted)]">{formatPeriodTitle(start, end)}</p>
+        </div>
+        {typeof onOpenDesign === "function" ? (
+          <div className="flex shrink-0 justify-center md:justify-end">
+            <button className="btn whitespace-nowrap" type="button" onClick={onOpenDesign}>
+              Design next month (16th – 15th)
+            </button>
+          </div>
+        ) : null}
+      </div>
+
+      <div
+        className="grid w-full gap-px overflow-x-auto rounded-lg border border-[var(--admin-border)] bg-[var(--admin-border)]"
+        style={{ gridTemplateColumns: "repeat(7, minmax(0, 1fr))" }}
+      >
+        {WEEKDAYS_MONDAY_FIRST.map((label) => (
+          <div
+            key={label}
+            className="bg-[var(--admin-bg-deep)] px-1 py-2 text-center text-[10px] font-bold tracking-wide text-[var(--admin-text-muted)] md:text-xs"
+          >
+            {label}
+          </div>
+        ))}
+
+        {cells.map((cell, idx) => {
+          if (cell.kind === "empty") {
+            return <div key={`e-${idx}`} className="min-h-[104px] bg-white/80" aria-hidden="true" />;
+          }
+
+          const date = cell.date;
+          const iso = localIsoDate(date);
+          const plannedType = plannerDays?.[iso]?.contentType ?? "";
+          const isToday = sameLocalDate(date, today);
+          const isSelected = selectedDate && sameLocalDate(date, selectedDate);
+          const surface = isToday ? "bg-[rgba(63,127,98,0.08)]" : "bg-white";
+          const rings = `${isToday ? "shadow-[inset_0_0_0_2px_var(--admin-accent)]" : ""} ${
+            isSelected ? "ring-2 ring-amber-500 ring-inset" : ""
+          }`;
+
+          return (
+            <div key={iso} className={`min-h-[104px] px-1.5 py-2 text-center ${surface} ${rings}`.trim()}>
+              <button
+                type="button"
+                className="mb-2 w-full rounded bg-transparent px-1 py-1 text-sm font-semibold text-[var(--admin-text)] transition hover:bg-[rgba(63,127,98,0.08)]"
+                onClick={() => pickDate(date)}
+              >
+                {date.getDate()}
+              </button>
+              <select
+                className="ig-input w-full px-1 py-1 text-[11px]"
+                value={plannedType}
+                disabled={savingTypeKey === iso}
+                onChange={(e) => {
+                  void onContentTypeChange?.(iso, e.target.value);
+                  pickDate(date);
+                }}
+                aria-label={`Content type for ${iso}`}
+              >
+                <option value="">Choose</option>
+                {SOCIAL_CONTENT_TYPES.map((type) => (
+                  <option key={type.key} value={type.key}>
+                    {type.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function SocialContentDayPlanner({
+  selectedDate,
+  plannerDay,
+  plannerDays,
+  onReload,
+  actor,
+  canMarkFinal,
+  isSocialReporter,
+  reporterUid,
+}) {
+  const dateKey = localIsoDate(selectedDate);
+  const [dailyGate, setDailyGate] = useState(() => ({ canSubmit: true, message: "" }));
+  const [openSections, setOpenSections] = useState(() => ({ videos: true, reels: false, statics: false }));
+  const [ideaDrafts, setIdeaDrafts] = useState({});
+  const [commentDrafts, setCommentDrafts] = useState({});
+  const [busyKey, setBusyKey] = useState("");
+  const [error, setError] = useState("");
+  const [okMessage, setOkMessage] = useState("");
 
   useEffect(() => {
-    if (!uid) {
-      setLoading(false);
-      return;
+    const next = {};
+    for (const { key } of SOCIAL_CONTENT_TYPES) {
+      next[key] = plannerDay?.sections?.[key]?.ideaText ?? "";
+    }
+    setIdeaDrafts(next);
+    setCommentDrafts({});
+    setError("");
+    setOkMessage("");
+  }, [dateKey, plannerDay]);
+
+  useEffect(() => {
+    if (!isSocialReporter || !reporterUid) {
+      setDailyGate({ canSubmit: true, message: "" });
+      return undefined;
     }
     let cancelled = false;
     (async () => {
-      setLoading(true);
       try {
-        await refresh();
-      } finally {
-        if (!cancelled) setLoading(false);
+        const g = await getSocialReporterDailySubmissionGate(reporterUid);
+        if (!cancelled) setDailyGate({ canSubmit: g.canSubmit, message: g.message ?? "" });
+      } catch {
+        if (!cancelled) setDailyGate({ canSubmit: true, message: "" });
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [uid, refresh]);
+  }, [isSocialReporter, reporterUid]);
 
-  // Monthly PDF is only required from the 15th of each local calendar month onward.
-  // Before the 15th, the gate stays inactive so reporters can keep using daily checklists.
-  const today = new Date();
-  const isMonthlyDue = today.getDate() >= 15;
-  const needsMonthly = isMonthlyDue && !monthlyDone;
-  const needsWeekly = monthlyDone && !weeklyDone;
-  const isMonday = today.getDay() === 1;
-  const monthLabel = prettyMonthFromKey(currentMonthKeyLocal(today));
-  const weekLabel = prettyDateFromKey(nextWeekMondayKeyLocal(today), {
-    weekday: "long",
-    month: "short",
-    day: "numeric",
-  });
-
-  async function submitMonthly() {
-    if (!monthlyFile) {
-      setError("Choose one PDF file (all platforms combined).");
-      return;
+  const canEdit = !isSocialReporter || dailyGate.canSubmit;
+  const contentCounts = useMemo(() => {
+    const counts = { videos: 0, reels: 0, statics: 0 };
+    for (const day of Object.values(plannerDays ?? {})) {
+      const key = day?.contentType;
+      if (Object.prototype.hasOwnProperty.call(counts, key)) {
+        counts[key] += 1;
+      }
     }
-    setSaving(true);
+    return counts;
+  }, [plannerDays]);
+
+  function toggleSection(key) {
+    setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
+  }
+
+  async function runSectionAction(sectionKey, actionName, fn) {
+    if (!canEdit) return;
+    setBusyKey(`${sectionKey}:${actionName}`);
     setError("");
+    setOkMessage("");
     try {
-      await uploadSocialReporterMonthlyPdf(uid, monthlyFile);
-      setMonthlyFile(null);
-      await refresh();
+      await fn();
+      await onReload?.();
+      setOkMessage("Saved.");
     } catch (e) {
-      setError(toFriendlyError(e, "Upload failed."));
+      setError(toFriendlyError(e, "Save failed."));
     } finally {
-      setSaving(false);
+      setBusyKey("");
     }
   }
 
-  async function submitWeekly() {
-    if (!weeklyFile) {
-      setError("Choose one PDF file with all platforms combined.");
-      return;
-    }
-    setSaving(true);
-    setError("");
-    try {
-      await uploadSocialReporterWeeklyPdf(uid, weeklyFile);
-      setWeeklyFile(null);
-      await refresh();
-    } catch (e) {
-      setError(toFriendlyError(e, "Upload failed."));
-    } finally {
-      setSaving(false);
-    }
+  function onSaveIdea(sectionKey) {
+    return runSectionAction(sectionKey, "idea", () =>
+      saveSocialContentPlannerSectionIdea(dateKey, sectionKey, ideaDrafts[sectionKey] ?? "", actor),
+    );
   }
 
-  if (!uid) {
-    return <>{children}</>;
+  function onUploadImage(sectionKey, file) {
+    if (!file) return undefined;
+    return runSectionAction(sectionKey, "image", () =>
+      uploadSocialContentPlannerSectionImage(dateKey, sectionKey, file, actor),
+    );
   }
 
-  if (loading) {
-    return (
-      <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3">
-        <div
-          className="h-10 w-10 animate-spin rounded-full border-2 border-[var(--admin-border)] border-t-[var(--admin-accent)]"
-          role="status"
-          aria-busy="true"
-          aria-label="Loading"
-        />
-        <p className="admin-loading m-0 text-sm">
-          <span className="admin-spinner" aria-hidden="true" />
-          Loading requirements…
+  function onAddComment(sectionKey) {
+    return runSectionAction(sectionKey, "comment", async () => {
+      await addSocialContentPlannerSectionComment(dateKey, sectionKey, commentDrafts[sectionKey] ?? "", actor);
+      setCommentDrafts((prev) => ({ ...prev, [sectionKey]: "" }));
+    });
+  }
+
+  function onMarkFinal(sectionKey, commentId) {
+    if (!canMarkFinal) return undefined;
+    return runSectionAction(sectionKey, "final", () =>
+      markSocialContentPlannerFinalComment(dateKey, sectionKey, commentId, actor),
+    );
+  }
+
+  return (
+    <section className="mt-6 space-y-3" aria-label="Daily content planner">
+      <div className="rounded-[var(--admin-radius-md)] border border-[var(--admin-border)] bg-[var(--admin-bg-elevated)] p-4 shadow-[var(--admin-shadow-card)] md:p-5">
+        <p className="m-0 text-xs font-semibold uppercase tracking-wide text-[var(--admin-text-muted)]">
+          Selected date
         </p>
+        <h3 className="mt-1 mb-0 text-lg font-semibold text-[var(--admin-text)]">
+          {selectedDate.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", year: "numeric" })}
+        </h3>
       </div>
-    );
-  }
 
-  if (new Date() < SOCIAL_REPORTER_COMPLIANCE_EFFECTIVE_START) {
-    return <>{children}</>;
-  }
+      {dailyGate.message ? (
+        <p
+          className="m-0 rounded-lg border border-amber-400/50 bg-[rgba(245,158,11,0.08)] px-3 py-2 text-sm text-[var(--admin-text)]"
+          role="status"
+        >
+          {dailyGate.message}
+        </p>
+      ) : null}
+      {error ? <p className="error m-0">{error}</p> : null}
+      {okMessage ? (
+        <p className="m-0 rounded-lg bg-[rgba(46,125,99,0.12)] px-3 py-2 text-sm text-[var(--admin-success)]">
+          {okMessage}
+        </p>
+      ) : null}
 
-  if (needsMonthly) {
-    return (
-      <div
-        className="fixed inset-0 z-[200] flex items-center justify-center overflow-y-auto bg-black/50 p-4"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="monthly-report-title"
-      >
-        <div className="w-full max-w-lg rounded-[var(--admin-radius-lg)] border border-[var(--admin-border)] bg-[var(--admin-bg-elevated)] p-6 shadow-[var(--admin-shadow-card)]">
-          <h2 id="monthly-report-title" className="m-0 text-lg font-semibold text-[var(--admin-text)]">
-            Monthly report required
-          </h2>
-          <p className="muted mt-3 text-sm leading-relaxed">
-            Before you can submit daily platform checklists, upload <strong>one PDF</strong> for{" "}
-            <strong>{monthLabel}</strong> with <strong>all platform reports combined</strong>. This is mandatory.
-          </p>
-          <p className="muted small mt-2">
-            Required from the <strong>15th of each month</strong> onward. If the 15th falls on a holiday or you were
-            away, submit as soon as possible in the following days — daily reports stay locked until this file is
-            received.
-          </p>
-          <label className="ig-field mt-4 block">
-            <span className="ig-field-label">Monthly report (PDF)</span>
-            <input
-              className="ig-input"
-              type="file"
-              accept=".pdf,application/pdf"
-              onChange={(e) => {
-                setMonthlyFile(e.target.files?.[0] ?? null);
-                setError("");
-              }}
-            />
-          </label>
-          {error ? <p className="error mt-2">{error}</p> : null}
-          <div className="mt-4">
-            <button className="btn" type="button" disabled={saving} onClick={submitMonthly}>
-              {saving ? "Uploading…" : "Submit monthly report"}
+      {SOCIAL_CONTENT_TYPES.map(({ key, label }) => {
+        const section = plannerDay?.sections?.[key] ?? {};
+        const comments = Array.isArray(section.comments) ? section.comments : [];
+        const finalComment = comments.find((comment) => comment.id === section.finalCommentId) ?? null;
+        const isOpen = Boolean(openSections[key]);
+        const isBusy = busyKey.startsWith(`${key}:`);
+        const count = contentCounts[key] ?? 0;
+        const target = SOCIAL_CONTENT_TARGETS[key] ?? 0;
+
+        return (
+          <article
+            key={key}
+            className="overflow-hidden rounded-[var(--admin-radius-md)] border border-[var(--admin-border)] bg-[var(--admin-bg-elevated)] shadow-[var(--admin-shadow-card)]"
+          >
+            <button
+              type="button"
+              className="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-3 text-left md:flex-nowrap md:px-5"
+              onClick={() => toggleSection(key)}
+              aria-expanded={isOpen}
+            >
+              <span className="min-w-0">
+                <span className="flex flex-wrap items-center gap-3">
+                  <span className="text-lg font-semibold text-[var(--admin-text)]">{label}</span>
+                  <ProgressCountPill count={count} target={target} />
+                </span>
+                <span className="mt-0.5 block text-xs text-[var(--admin-text-muted)]">
+                  {comments.length} comment{comments.length === 1 ? "" : "s"}
+                  {plannerDay?.contentType === key ? " · selected on calendar" : ""}
+                </span>
+              </span>
+              <span className="ml-auto flex shrink-0 items-center gap-3">
+                <span className="rounded border border-[var(--admin-border)] px-3 py-1 text-xl leading-none text-[var(--admin-text)]">
+                  {isOpen ? "−" : "+"}
+                </span>
+              </span>
             </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
 
-  if (needsWeekly) {
-    return (
-      <div
-        className="fixed inset-0 z-[200] flex items-center justify-center overflow-y-auto bg-black/50 p-4"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="weekly-report-title"
-      >
-        <div className="w-full max-w-lg rounded-[var(--admin-radius-lg)] border border-[var(--admin-border)] bg-[var(--admin-bg-elevated)] p-6 shadow-[var(--admin-shadow-card)]">
-          <h2 id="weekly-report-title" className="m-0 text-lg font-semibold text-[var(--admin-text)]">
-            {isMonday ? "Monday: Weekly report required" : "Weekly report required"}
-          </h2>
-          <p className="muted mt-3 text-sm leading-relaxed">
-            Each week you must upload <strong>one PDF</strong> for the <strong>upcoming</strong> week (Monday{" "}
-            <strong>{weekLabel}</strong>) with <strong>all platform summaries in that single file</strong>.
-            Daily checklists stay locked until this is submitted.
-          </p>
-          <label className="ig-field mt-4 block">
-            <span className="ig-field-label">Weekly report (PDF)</span>
-            <input
-              className="ig-input"
-              type="file"
-              accept=".pdf,application/pdf"
-              onChange={(e) => {
-                setWeeklyFile(e.target.files?.[0] ?? null);
-                setError("");
-              }}
-            />
-          </label>
-          {error ? <p className="error mt-2">{error}</p> : null}
-          <div className="mt-4">
-            <button className="btn" type="button" disabled={saving} onClick={submitWeekly}>
-              {saving ? "Uploading…" : "Submit weekly report"}
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
+            {isOpen ? (
+              <div className="space-y-4 border-t border-[var(--admin-border)] p-4 md:p-5">
+                <div className="grid gap-4 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+                  <div className="rounded-lg border border-[var(--admin-border)] bg-[var(--admin-bg-deep)] p-3">
+                    <p className="m-0 mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--admin-text-muted)]">
+                      Picture
+                    </p>
+                    {section.imageUrl ? (
+                      <img
+                        className="mb-3 aspect-[4/3] w-full rounded-lg border border-[var(--admin-border)] object-cover"
+                        src={section.imageUrl}
+                        alt={`${label} visual`}
+                      />
+                    ) : (
+                      <div className="mb-3 flex aspect-[4/3] w-full items-center justify-center rounded-lg border border-dashed border-[var(--admin-border)] bg-white text-sm text-[var(--admin-text-muted)]">
+                        No picture
+                      </div>
+                    )}
+                    <input
+                      className="ig-input"
+                      type="file"
+                      accept="image/*"
+                      disabled={!canEdit || isBusy}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0] ?? null;
+                        void onUploadImage(key, file);
+                        e.target.value = "";
+                      }}
+                    />
+                  </div>
 
-  return <>{children}</>;
+                  <label className="rounded-lg border border-[var(--admin-border)] bg-[var(--admin-bg-deep)] p-3">
+                    <span className="mb-2 block text-xs font-semibold uppercase tracking-wide text-[var(--admin-text-muted)]">
+                      Idea text
+                    </span>
+                    <textarea
+                      className="ig-input min-h-[11rem] resize-y"
+                      value={ideaDrafts[key] ?? ""}
+                      disabled={!canEdit || isBusy}
+                      onChange={(e) => setIdeaDrafts((prev) => ({ ...prev, [key]: e.target.value }))}
+                      placeholder={`Write the ${label.toLowerCase()} idea for this date`}
+                    />
+                    <div className="mt-3 flex justify-end">
+                      <button
+                        className="btn btn-outline py-2 text-sm"
+                        type="button"
+                        disabled={!canEdit || isBusy}
+                        onClick={() => void onSaveIdea(key)}
+                      >
+                        {busyKey === `${key}:idea` ? "Saving…" : "Save idea"}
+                      </button>
+                    </div>
+                  </label>
+                </div>
+
+                <div className="rounded-lg border border-[var(--admin-border)] bg-[var(--admin-bg-deep)] p-3">
+                  <p className="m-0 mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--admin-text-muted)]">
+                    Comments
+                  </p>
+                  {comments.length === 0 ? (
+                    <p className="muted small m-0 mb-3">No comments yet.</p>
+                  ) : (
+                    <ul className="m-0 mb-3 list-none space-y-2 p-0">
+                      {comments.map((comment) => {
+                        const isFinal = comment.id === section.finalCommentId;
+                        return (
+                          <li
+                            key={comment.id}
+                            className={`rounded-lg border px-3 py-2 text-sm ${
+                              isFinal
+                                ? "border-[var(--admin-success)] bg-[rgba(46,125,99,0.10)]"
+                                : "border-[var(--admin-border)] bg-white"
+                            }`}
+                          >
+                            <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                              <span className="font-semibold text-[var(--admin-text)]">
+                                {comment.authorName || "Admin"}
+                              </span>
+                              <span className="text-xs text-[var(--admin-text-muted)]">
+                                {commentTimestampLabel(comment.createdAtIso)}
+                              </span>
+                            </div>
+                            <p className="m-0 whitespace-pre-wrap text-[var(--admin-text)]">{comment.body}</p>
+                            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                              {isFinal ? (
+                                <span className="text-xs font-semibold uppercase tracking-wide text-[var(--admin-success)]">
+                                  Final conclusion
+                                </span>
+                              ) : (
+                                <span />
+                              )}
+                              {canMarkFinal ? (
+                                <button
+                                  className="btn btn-outline py-1 text-xs"
+                                  type="button"
+                                  disabled={isBusy || isFinal}
+                                  onClick={() => void onMarkFinal(key, comment.id)}
+                                >
+                                  {isFinal ? "Marked final" : "Mark final"}
+                                </button>
+                              ) : null}
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <input
+                      className="ig-input min-w-0 flex-1"
+                      type="text"
+                      value={commentDrafts[key] ?? ""}
+                      disabled={!canEdit || isBusy}
+                      onChange={(e) => setCommentDrafts((prev) => ({ ...prev, [key]: e.target.value }))}
+                      placeholder="Add a comment"
+                    />
+                    <button
+                      className="btn shrink-0"
+                      type="button"
+                      disabled={!canEdit || isBusy || !String(commentDrafts[key] ?? "").trim()}
+                      onClick={() => void onAddComment(key)}
+                    >
+                      {busyKey === `${key}:comment` ? "Adding…" : "Comment"}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="rounded-lg border border-[var(--admin-border)] bg-white p-3">
+                  <p className="m-0 mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--admin-text-muted)]">
+                    Final conclusion
+                  </p>
+                  {finalComment ? (
+                    <p className="m-0 whitespace-pre-wrap text-sm text-[var(--admin-text)]">{finalComment.body}</p>
+                  ) : (
+                    <p className="muted small m-0">No final conclusion marked yet.</p>
+                  )}
+                </div>
+              </div>
+            ) : null}
+          </article>
+        );
+      })}
+    </section>
+  );
 }
-
 function SocialMediaTrackingPage() {
   const { user, userProfile } = useOutletContext() ?? {};
-  const isSocialReporter = userProfile?.role === "social_reporter";
+  const isSocialReporter = userHasAnyRole(userProfile, ["socialreporter"]);
 
   const [selectedDate, setSelectedDate] = useState(() => new Date());
-  const [submittedKeys, setSubmittedKeys] = useState(() => new Set());
+  const [plannerDays, setPlannerDays] = useState({});
+  const [plannerLoading, setPlannerLoading] = useState(false);
+  const [plannerError, setPlannerError] = useState("");
+  const [savingTypeKey, setSavingTypeKey] = useState("");
 
-  const loadSubmittedKeys = useCallback(async () => {
+  const actor = useMemo(
+    () => ({
+      uid: user?.uid ?? "",
+      name: userProfile?.fullName ?? userProfile?.name ?? userProfile?.displayName ?? user?.email ?? "Admin",
+      role: userProfile?.role ?? "",
+    }),
+    [user?.email, user?.uid, userProfile],
+  );
+
+  const loadPlannerDays = useCallback(async () => {
     const anchor = new Date();
-    const { start, end } = getFifteenthToFifteenthPeriod(anchor);
+    const { start, end } = getCalendarMonthPeriod(anchor);
     const dayList = enumerateDaysInclusive(start, end);
-    const next = new Set();
-    await Promise.all(
-      dayList.map(async (d) => {
-        const key = localIsoDate(d);
-        try {
-          const snap = await getDoc(doc(db, SOCIAL_DAILY_PLATFORM_LINKS_COLLECTION, key));
-          if (snap.exists()) next.add(key);
-        } catch {
-          /* ignore */
-        }
-      }),
-    );
-    setSubmittedKeys(next);
+    setPlannerLoading(true);
+    setPlannerError("");
+    try {
+      const rows = await Promise.all(dayList.map((d) => getSocialContentPlannerDay(localIsoDate(d))));
+      setPlannerDays(Object.fromEntries(rows.map((row) => [row.dateKey, row])));
+    } catch (e) {
+      setPlannerError(`Load planner days: ${toFriendlyError(e, "Failed to load content planner.")}`);
+    } finally {
+      setPlannerLoading(false);
+    }
   }, []);
 
   useEffect(() => {
-    void loadSubmittedKeys();
-  }, [loadSubmittedKeys]);
+    void loadPlannerDays();
+  }, [loadPlannerDays]);
 
   useEffect(() => {
-    const { start, end } = getFifteenthToFifteenthPeriod(new Date());
+    const { start, end } = getCalendarMonthPeriod(new Date());
     const dayList = enumerateDaysInclusive(start, end);
     setSelectedDate((prev) => {
-      let next = dayList.some((d) => sameLocalDate(d, prev)) ? prev : new Date();
-      if (isLocalDateStrictlyAfterToday(next)) {
-        const t = new Date();
-        next = new Date(t.getFullYear(), t.getMonth(), t.getDate());
-      }
-      return next;
+      return dayList.some((d) => sameLocalDate(d, prev)) ? prev : new Date();
     });
-  }, []);
-
-  useEffect(() => {
-    function onVis() {
-      if (document.visibilityState !== "visible") return;
-      setSelectedDate((prev) => {
-        if (!isLocalDateStrictlyAfterToday(prev)) return prev;
-        const t = new Date();
-        return new Date(t.getFullYear(), t.getMonth(), t.getDate());
-      });
-    }
-    document.addEventListener("visibilitychange", onVis);
-    return () => document.removeEventListener("visibilitychange", onVis);
   }, []);
 
   const [designOpen, setDesignOpen] = useState(false);
@@ -1377,48 +1644,66 @@ function SocialMediaTrackingPage() {
     refreshDesignNextMonthButton,
   ]);
 
+  async function onCalendarContentTypeChange(dateKey, contentType) {
+    setSavingTypeKey(dateKey);
+    setPlannerError("");
+    try {
+      await saveSocialContentPlannerDayType(dateKey, contentType, actor);
+      const nextDay = await getSocialContentPlannerDay(dateKey);
+      setPlannerDays((prev) => ({ ...prev, [dateKey]: nextDay }));
+    } catch (e) {
+      setPlannerError(`Save calendar type (${dateKey}): ${toFriendlyError(e, "Failed to save calendar type.")}`);
+    } finally {
+      setSavingTypeKey("");
+    }
+  }
+
   const pageBody = (
     <>
       <header className="section">
         <h2>{isSocialReporter ? "Daily reports" : "Social Media Tracking"}</h2>
         <p className="muted">
           {isSocialReporter
-            ? "Submit the monthly and weekly PDFs when prompted, then pick a day on the calendar to fill its checklist."
+            ? "Submit the monthly and weekly PDFs when prompted, then plan content ideas and comments by date."
             : user?.uid === PROJECT_OWNER_UID
-              ? "Content cadence from the 15th through the 15th. Review reporter submissions below."
-              : "Content cadence from the 15th through the 15th. Tap a day to edit its checklist."}
+              ? "Plan the monthly content calendar, mark final conclusions, and review reporter submissions below."
+              : "Plan the monthly content calendar, add ideas, and collaborate on comments by date."}
         </p>
       </header>
 
-      <ContentCalendar
+      {plannerError ? <p className="error">{plannerError}</p> : null}
+      {plannerLoading ? (
+        <p className="admin-loading">
+          <span className="admin-spinner" aria-hidden="true" />
+          Loading content planner…
+        </p>
+      ) : null}
+
+      <SocialContentPlannerCalendar
         onOpenDesign={
           isSocialReporter || !showDesignNextMonthButton ? undefined : openDesign
         }
         selectedDate={selectedDate}
         onSelectDate={setSelectedDate}
-        submittedDateKeys={submittedKeys}
+        plannerDays={plannerDays}
+        onContentTypeChange={onCalendarContentTypeChange}
+        savingTypeKey={savingTypeKey}
       />
 
-      {user?.uid !== PROJECT_OWNER_UID ? (
-        <DailyPlatformChecklist
-          selectedDate={selectedDate}
-          onSaved={loadSubmittedKeys}
-          isSocialReporter={isSocialReporter}
-          reporterUid={user?.uid}
-        />
-      ) : null}
-
-      {!isSocialReporter && user?.uid === PROJECT_OWNER_UID ? (
-        <SuperAdminReporterMonitoring viewerUid={user.uid} />
-      ) : null}
+      <SocialContentDayPlanner
+        selectedDate={selectedDate}
+        plannerDay={plannerDays[localIsoDate(selectedDate)]}
+        plannerDays={plannerDays}
+        onReload={loadPlannerDays}
+        actor={actor}
+        canMarkFinal={!isSocialReporter}
+        isSocialReporter={isSocialReporter}
+        reporterUid={user?.uid}
+      />
 
       {modal}
     </>
   );
-
-  if (isSocialReporter && user?.uid) {
-    return <ReporterComplianceGate uid={user.uid}>{pageBody}</ReporterComplianceGate>;
-  }
 
   return pageBody;
 }

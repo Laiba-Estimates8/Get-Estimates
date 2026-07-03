@@ -35,11 +35,15 @@ class AuthFlowLocalDataSource {
     required String phoneNumber,
     required String flow,
     required String fullName,
+    String city = '',
+    bool allowProfileCompletion = false,
   }) {
     return _localStorageService.savePendingPhoneAuth(
       phoneNumber: phoneNumber,
       flow: flow,
       fullName: fullName,
+      city: city,
+      allowProfileCompletion: allowProfileCompletion,
     );
   }
 
@@ -52,7 +56,9 @@ class AuthFlowLocalDataSource {
       phoneNumber: session.phoneNumber,
       flow: session.flow,
       fullName: session.fullName,
+      city: session.city,
       startedAtMs: session.startedAtMs,
+      allowProfileCompletion: session.allowProfileCompletion,
       verificationId: session.verificationId,
     );
   }
