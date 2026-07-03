@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { getHomeownerAppPictures, uploadHomeownerAppPicture } from "../firebase/services";
 import { toFriendlyError } from "../utils/format";
-import defaultHomeownerHeroHeader from "../../../../assets/images/home_owner_header_bg.png";
+import defaultHomeownerHeroHeader from "../../../../apps/homeowner-app/assets/images/home_owner_header_bg.png";
 import defaultBanner0 from "../../../../apps/homeowner-app/assets/images/onboarding_page_2_hero.png";
-import defaultBanner1 from "../../../../assets/images/young_logo_bg.png";
-import defaultBanner2 from "../../../../assets/images/ls_page_1_bg.png";
+import defaultBanner1 from "../../../../apps/homeowner-app/assets/images/young_logo_bg.png";
+import defaultBanner2 from "../../../../apps/homeowner-app/assets/images/ls_page_1_bg.png";
 
 function GalleryPage() {
   const [selectedApp, setSelectedApp] = useState("");
