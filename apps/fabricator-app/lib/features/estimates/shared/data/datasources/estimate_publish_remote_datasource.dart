@@ -37,6 +37,7 @@ class EstimatePublishRemoteDataSource {
     await _firestore.collection('saved_estimates').add(payload);
     await _firestore.collection('notifications').add({
       'userId': user.uid,
+      'targetUserId': user.uid,
       'title': 'Estimate Saved',
       'body': 'Your estimate "${draft.title}" has been saved to My Estimates.',
       'createdAt': FieldValue.serverTimestamp(),
@@ -53,6 +54,7 @@ class EstimatePublishRemoteDataSource {
 
     await _firestore.collection('notifications').add({
       'userId': user.uid,
+      'targetUserId': user.uid,
       'title': 'Project Posted',
       'body':
           'Your project "${project.title}" has been posted to the Marketplace.',

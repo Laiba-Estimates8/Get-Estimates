@@ -30,3 +30,23 @@ What was established:
 Related migration record:
 
 - [2026-07-03-001-shared-firebase-governance-baseline.md](./migrations/2026-07-03-001-shared-firebase-governance-baseline.md)
+
+## 2026-07-03 - Fabricator Access Compatibility Fix
+
+- `schema_version`: `2026.07.03.2`
+- `firestore_rules_version`: `2026.07.03.2`
+- `firestore_indexes_version`: `2026.07.03.1`
+- `storage_policy_version`: `2026.07.03.1`
+
+What changed:
+
+- `bid_projects` list visibility now allows signed-in fabricators to fetch marketplace listings that the app then filters client-side by taxonomy
+- `notifications` rules now honor both `targetUserId` and legacy `userId` ownership fields for read, list, create, and update paths
+
+Why:
+
+- the fabricator app was logging in successfully but failing to fetch bids, submitted project state, and notifications because the runtime rule contract no longer matched the app's live query shapes and historical notification documents
+
+Related migration record:
+
+- [2026-07-03-002-fabricator-access-compatibility-fix.md](./migrations/2026-07-03-002-fabricator-access-compatibility-fix.md)

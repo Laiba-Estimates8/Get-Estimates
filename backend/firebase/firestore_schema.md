@@ -67,7 +67,7 @@ Required indexes:
 | Path | Business Area | Apps | Status | Rule Ownership | Indexed | Identity / Ownership |
 | --- | --- | --- | --- | --- | --- | --- |
 | `bids/{bidId}` | Legacy top-level bid records | homeowner, admin-panel | legacy | direct | yes | Bid id; customer/vendor-scoped access |
-| `bid_projects/{projectId}` | Shared bid opportunity/project | homeowner, fabricator, admin-panel | stable | direct | yes | Project id; homeowner-owned project with role-gated vendor visibility |
+| `bid_projects/{projectId}` | Shared bid opportunity/project | homeowner, fabricator, admin-panel | stable | direct | yes | Project id; homeowner-owned project with admin/owner visibility plus signed-in fabricator listing access |
 | `bid_projects/{projectId}/responses/{responseId}` | Fabricator responses to bid projects | fabricator, homeowner, admin-panel | stable | nested | yes | Response id; `vendorId` ownership |
 | `bid_projects/{projectId}/vendor_chats/{vendorId}` | Bid chat thread root | homeowner, fabricator, admin-panel | stable | nested | no direct composite index | Vendor id under project |
 | `bid_projects/{projectId}/vendor_chats/{vendorId}/messages/{messageId}` | Bid chat messages | homeowner, fabricator, admin-panel | stable | nested | no | Message id; sender-bound writes |
@@ -109,7 +109,7 @@ Important fields:
 | `support_threads/{threadId}` | Cross-app support thread root | homeowner, fabricator, admin-panel, website | stable | direct | yes | Participant-scoped thread id |
 | `support_threads/{threadId}/messages/{messageId}` | Support thread messages | homeowner, fabricator, admin-panel, website | stable | nested | no | Message id, participant-bound sender |
 | `saved_estimates/{docId}` | User-saved estimate records | homeowner, fabricator | stable | direct | yes | User-owned saved estimate doc |
-| `notifications/{notificationId}` | Shared user notification feed | homeowner, fabricator, office_suite, admin-panel indirect ops | stable | direct | yes | Target-user notification doc |
+| `notifications/{notificationId}` | Shared user notification feed | homeowner, fabricator, office_suite, admin-panel indirect ops | stable | direct | yes | Target-user notification doc with legacy `userId` compatibility |
 | `password_reset_sms_requests/{requestId}` | Password reset SMS workflow | homeowner, fabricator | app-private | direct | no | Request id tied to auth workflow |
 
 Important fields:
