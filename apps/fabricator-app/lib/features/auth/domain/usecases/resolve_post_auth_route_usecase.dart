@@ -1,9 +1,9 @@
-import 'package:app/core/fabricator/fabricator_user_state_repository.dart';
+import 'package:app/features/auth/domain/repositories/auth_route_repository.dart';
 
 class ResolvePostAuthRouteUseCase {
   ResolvePostAuthRouteUseCase(this._repository);
 
-  final FabricatorUserStateRepository _repository;
+  final AuthRouteRepository _repository;
 
   Future<String> call({String? uid}) {
     return _repository.routeForCurrentUser(uid: uid);

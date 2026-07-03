@@ -3,13 +3,11 @@ import 'package:app/core/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/auth/domain/entities/auth_sign_up_draft.dart';
 import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
-import 'package:app/features/auth/domain/usecases/resolve_post_auth_route_usecase.dart';
 import 'package:app/features/auth/domain/usecases/save_auth_sign_up_draft_usecase.dart';
-import 'package:app/features/auth/domain/usecases/set_auth_logged_in_usecase.dart';
-import 'package:app/features/auth/domain/usecases/sign_in_with_phone_password_usecase.dart';
+import 'package:app/features/auth/presentation/cubit/auth_sign_in_cubit.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
@@ -26,27 +24,18 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
 
-  late final SignInWithPhonePasswordUseCase _signInWithPhonePassword =
-      getIt<SignInWithPhonePasswordUseCase>();
   late final LoadAuthSignUpDraftUseCase _loadDraft =
       getIt<LoadAuthSignUpDraftUseCase>();
-  late final ResolvePostAuthRouteUseCase _resolvePostAuthRoute =
-      getIt<ResolvePostAuthRouteUseCase>();
   late final SaveAuthSignUpDraftUseCase _saveDraft =
       getIt<SaveAuthSignUpDraftUseCase>();
-  late final SetAuthLoggedInUseCase _setLoggedIn =
-      getIt<SetAuthLoggedInUseCase>();
   final TextEditingController _phoneController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final _phoneFormatter = _PakistanPhoneFormatter();
   bool _obscurePassword = true;
   bool _hasAcceptedTerms = true;
-  bool _isLoading = false;
-  String _errorMessage = '';
 
   bool get _canLogin =>
       _hasAcceptedTerms &&
-      !_isLoading &&
       _phoneController.text.replaceAll(RegExp(r'\D'), '').length == 10 &&
       _passwordController.text.trim().isNotEmpty;
 
@@ -59,432 +48,431 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
 
   Future<void> _signIn() async {
     if (!_canLogin) return;
-    setState(() {
-      _isLoading = true;
-      _errorMessage = '';
-    });
-    try {
-      final localPhone = _phoneController.text.replaceAll(RegExp(r'\D'), '');
-      await _signInWithPhonePassword(
-        tenDigitLocalPhone: localPhone,
-        password: _passwordController.text.trim(),
-      );
-      await _setLoggedIn(true);
-      if (!mounted) return;
-      final route = await _resolvePostAuthRoute();
-      if (!mounted) return;
-      context.goNamed(route);
-    } on FirebaseAuthException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-        _errorMessage = _friendlyAuthError(e);
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-        _errorMessage = 'Could not sign in right now. Please try again.';
-      });
-    }
-  }
-
-  String _friendlyAuthError(FirebaseAuthException e) {
-    switch (e.code) {
-      case 'invalid-credential':
-      case 'wrong-password':
-      case 'invalid-email':
-      case 'user-not-found':
-        return 'Incorrect phone number or password.';
-      case 'too-many-requests':
-        return 'Too many attempts. Please try again shortly.';
-      case 'network-request-failed':
-        return 'Network error. Please check your connection and retry.';
-      default:
-        return e.message?.trim().isNotEmpty == true
-            ? e.message!.trim()
-            : 'Could not sign in right now. Please try again.';
-    }
+    final localPhone = _phoneController.text.replaceAll(RegExp(r'\D'), '');
+    await context.read<AuthSignInCubit>().signIn(
+      tenDigitLocalPhone: localPhone,
+      password: _passwordController.text.trim(),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return ResponsivePage(
-      designWidth: _designWidth,
-      designHeight: _designHeight,
-      statusBarForegroundColor: Colors.white,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-          colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
-        ),
-      ),
-      builder: (context, data) {
-        final isDark = AppColors.isDark(context);
-        final cardColor = isDark
-            ? AppColors.darkSurfaceElevated.withValues(alpha: 0.97)
-            : Colors.white;
-        final cardBorder = AppColors.borderFor(context);
-        final titleColor = AppColors.textFor(context);
-        final secondaryColor = AppColors.mutedFor(context);
-        final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
-        final keyboardShift = keyboardInset;
-        final topBlockTop = (data.sy(89) - (keyboardShift * 0.55)).clamp(
-          8.0,
-          98.0,
-        );
-        final topBlockHeight = data.sy(190).clamp(150.0, 190.0);
-        final desiredCardHeight = data.sy(400).clamp(340.0, 440.0);
-        final cardTopMin = topBlockTop + topBlockHeight + data.sy(16);
-        const cardBottomGap = 24.0;
-        final cardHeight = data.fitHeight(
-          preferredHeight: desiredCardHeight,
-          top: cardTopMin,
-          minHeight: 280.0,
-          bottomSpacing: cardBottomGap,
-        );
-        final cardTop = data.fitTop(
-          preferredTop: data.sy(498) - keyboardShift,
-          childHeight: cardHeight,
-          minTop: cardTopMin,
-          bottomSpacing: cardBottomGap,
-        );
+    return BlocProvider(
+      create: (_) => getIt<AuthSignInCubit>(),
+      child: BlocConsumer<AuthSignInCubit, AuthSignInState>(
+        listener: (context, state) {
+          final navigation = state.navigation;
+          if (navigation != null) {
+            context.read<AuthSignInCubit>().clearNavigation();
+            context.goNamed(navigation.routeName, extra: navigation.arguments);
+          }
+        },
+        builder: (context, state) {
+          final isLoading = state.status == AuthSignInStatus.submitting;
+          final errorMessage = state.errorMessage ?? '';
+          final canLogin = _canLogin && !isLoading;
 
-        return Stack(
-          children: [
-            Positioned(
-              top: data.sy(-28),
-              left: data.sx(-190),
-              child: SizedBox(
-                width: data.sx(649),
-                height: data.sy(840),
-                child: IgnorePointer(
-                  child: Image.asset(
-                    'assets/images/onboarding_page_2_bg_effect.png',
-                    fit: BoxFit.fill,
-                  ),
-                ),
+          return ResponsivePage(
+            designWidth: _designWidth,
+            designHeight: _designHeight,
+            statusBarForegroundColor: Colors.white,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
               ),
             ),
-            Positioned(
-              top: data.sy(-8),
-              left: 0,
-              child: IgnorePointer(
-                child: Container(
-                  width: data.width,
-                  height: data.sy(445),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      stops: const [0.08, 1.0],
-                      colors: [
-                        Colors.black.withValues(alpha: 0.5),
-                        Colors.black.withValues(alpha: 0.0),
-                      ],
+            builder: (context, data) {
+              final isDark = AppColors.isDark(context);
+              final cardColor = isDark
+                  ? AppColors.darkSurfaceElevated.withValues(alpha: 0.97)
+                  : Colors.white;
+              final cardBorder = AppColors.borderFor(context);
+              final titleColor = AppColors.textFor(context);
+              final secondaryColor = AppColors.mutedFor(context);
+              final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+              final keyboardShift = keyboardInset;
+              final topBlockTop = (data.sy(89) - (keyboardShift * 0.55)).clamp(
+                8.0,
+                98.0,
+              );
+              final topBlockHeight = data.sy(190).clamp(150.0, 190.0);
+              final desiredCardHeight = data.sy(400).clamp(340.0, 440.0);
+              final cardTopMin = topBlockTop + topBlockHeight + data.sy(16);
+              const cardBottomGap = 24.0;
+              final cardHeight = data.fitHeight(
+                preferredHeight: desiredCardHeight,
+                top: cardTopMin,
+                minHeight: 280.0,
+                bottomSpacing: cardBottomGap,
+              );
+              final cardTop = data.fitTop(
+                preferredTop: data.sy(498) - keyboardShift,
+                childHeight: cardHeight,
+                minTop: cardTopMin,
+                bottomSpacing: cardBottomGap,
+              );
+
+              return Stack(
+                children: [
+                  Positioned(
+                    top: data.sy(-28),
+                    left: data.sx(-190),
+                    child: SizedBox(
+                      width: data.sx(649),
+                      height: data.sy(840),
+                      child: IgnorePointer(
+                        child: Image.asset(
+                          'assets/images/onboarding_page_2_bg_effect.png',
+                          fit: BoxFit.fill,
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
-            ),
-            AnimatedPositioned(
-              duration: const Duration(milliseconds: 180),
-              curve: Curves.easeOutCubic,
-              top: topBlockTop,
-              left: data.sx(32),
-              child: SizedBox(
-                width: data.sx(311),
-                child: Column(
-                  children: [
-                    SizedBox(
-                      width: data.sy(74).clamp(58.0, 74.0),
-                      height: data.sy(74).clamp(58.0, 74.0),
-                      child: Image.asset(
-                        'assets/images/ls_page_3_logo.png',
-                        fit: BoxFit.contain,
-                        errorBuilder: (context, error, stackTrace) {
-                          return Container(
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.2),
-                              shape: BoxShape.circle,
+                  Positioned(
+                    top: data.sy(-8),
+                    left: 0,
+                    child: IgnorePointer(
+                      child: Container(
+                        width: data.width,
+                        height: data.sy(445),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            stops: const [0.08, 1.0],
+                            colors: [
+                              Colors.black.withValues(alpha: 0.5),
+                              Colors.black.withValues(alpha: 0.0),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  AnimatedPositioned(
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOutCubic,
+                    top: topBlockTop,
+                    left: data.sx(32),
+                    child: SizedBox(
+                      width: data.sx(311),
+                      child: Column(
+                        children: [
+                          SizedBox(
+                            width: data.sy(74).clamp(58.0, 74.0),
+                            height: data.sy(74).clamp(58.0, 74.0),
+                            child: Image.asset(
+                              'assets/images/ls_page_3_logo.png',
+                              fit: BoxFit.contain,
+                              errorBuilder: (context, error, stackTrace) {
+                                return Container(
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.2),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Icon(
+                                    Icons.shield_rounded,
+                                    color: Colors.white,
+                                    size: data.sr(30).clamp(22.0, 30.0),
+                                  ),
+                                );
+                              },
                             ),
-                            alignment: Alignment.center,
-                            child: Icon(
-                              Icons.shield_rounded,
+                          ),
+                          SizedBox(height: data.sy(15)),
+                          Text(
+                            'Login to Estimates',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
                               color: Colors.white,
-                              size: data.sr(30).clamp(22.0, 30.0),
+                              fontWeight: FontWeight.w600,
+                              fontSize: data.sy(22).clamp(18.0, 22.0),
+                              height: 32 / 22,
                             ),
-                          );
-                        },
+                          ),
+                          SizedBox(height: data.sy(3)),
+                          Text(
+                            'Enter your phone number and password to access your fabricator dashboard.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: const Color(0xFFE6E6E6),
+                              fontWeight: FontWeight.w400,
+                              fontSize: data.sy(14).clamp(11.0, 14.0),
+                              height: 24 / 14,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    SizedBox(height: data.sy(15)),
-                    Text(
-                      'Login to Estimates',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                        fontSize: data.sy(22).clamp(18.0, 22.0),
-                        height: 32 / 22,
+                  ),
+                  AnimatedPositioned(
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOutCubic,
+                    top: cardTop,
+                    left: data.sx(10),
+                    child: Container(
+                      width: data.sx(353),
+                      height: cardHeight,
+                      padding: EdgeInsets.fromLTRB(
+                        data.sx(21),
+                        data.sy(15),
+                        data.sx(21),
+                        data.sy(15),
                       ),
-                    ),
-                    SizedBox(height: data.sy(3)),
-                    Text(
-                      'Enter your phone number and password to access your fabricator dashboard.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: const Color(0xFFE6E6E6),
-                        fontWeight: FontWeight.w400,
-                        fontSize: data.sy(14).clamp(11.0, 14.0),
-                        height: 24 / 14,
+                      decoration: BoxDecoration(
+                        color: cardColor,
+                        border: Border.all(color: cardBorder),
+                        borderRadius: BorderRadius.circular(data.sy(25)),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            AnimatedPositioned(
-              duration: const Duration(milliseconds: 180),
-              curve: Curves.easeOutCubic,
-              top: cardTop,
-              left: data.sx(10),
-              child: Container(
-                width: data.sx(353),
-                height: cardHeight,
-                padding: EdgeInsets.fromLTRB(
-                  data.sx(21),
-                  data.sy(15),
-                  data.sx(21),
-                  data.sy(15),
-                ),
-                decoration: BoxDecoration(
-                  color: cardColor,
-                  border: Border.all(color: cardBorder),
-                  borderRadius: BorderRadius.circular(data.sy(25)),
-                ),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    return Column(
-                      children: [
-                        Flexible(
-                          fit: FlexFit.loose,
-                          child: SingleChildScrollView(
-                            physics: const ClampingScrollPhysics(),
-                            child: Column(
-                              children: [
-                                Text.rich(
-                                  TextSpan(
-                                    style: TextStyle(
-                                      color: secondaryColor,
-                                      fontWeight: FontWeight.w400,
-                                      fontSize: data.sy(14).clamp(11.0, 14.0),
-                                      height: 24 / 14,
-                                    ),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          return Column(
+                            children: [
+                              Flexible(
+                                fit: FlexFit.loose,
+                                child: SingleChildScrollView(
+                                  physics: const ClampingScrollPhysics(),
+                                  child: Column(
                                     children: [
-                                      const TextSpan(
-                                        text: 'Don’t have an account? ',
-                                      ),
-                                      WidgetSpan(
-                                        alignment:
-                                            PlaceholderAlignment.baseline,
-                                        baseline: TextBaseline.alphabetic,
-                                        child: GestureDetector(
-                                          onTap: () async {
-                                            await _saveDraft(
-                                              _loadDraft().copyWith(
-                                                role: AuthUserRole.fabricator,
-                                              ),
-                                            );
-                                            if (!context.mounted) return;
-                                            context.goNamed(
-                                              AppRouter
-                                                  .loginSignupThreeSignUpForm,
-                                            );
-                                          },
-                                          child: Text(
-                                            'Sign Up',
-                                            style: TextStyle(
-                                              color: const Color(0xFF2F7C5C),
-                                              fontWeight: FontWeight.w500,
-                                              fontSize: data
-                                                  .sy(14)
-                                                  .clamp(11.0, 14.0),
-                                              height: 24 / 14,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                SizedBox(height: data.sy(25)),
-                                _SignInInputField(
-                                  data: data,
-                                  label: 'Phone Number',
-                                  hint: '300-0000-000',
-                                  controller: _phoneController,
-                                  prefixText: '+92',
-                                  keyboardType: TextInputType.phone,
-                                  inputFormatters: <TextInputFormatter>[
-                                    FilteringTextInputFormatter.digitsOnly,
-                                    _phoneFormatter,
-                                  ],
-                                  onChanged: (_) =>
-                                      setState(() => _errorMessage = ''),
-                                ),
-                                SizedBox(height: data.sy(25)),
-                                _SignInInputField(
-                                  data: data,
-                                  label: 'Password',
-                                  hint: '',
-                                  controller: _passwordController,
-                                  prefixSvg: _SignInInputField.passwordSvg,
-                                  obscureText: _obscurePassword,
-                                  obscuringCharacter: '*',
-                                  suffixIcon: _obscurePassword
-                                      ? Icons.visibility_outlined
-                                      : Icons.visibility_off_outlined,
-                                  onSuffixTap: () {
-                                    setState(() {
-                                      _obscurePassword = !_obscurePassword;
-                                    });
-                                  },
-                                  onChanged: (_) =>
-                                      setState(() => _errorMessage = ''),
-                                ),
-                                if (_errorMessage.isNotEmpty) ...[
-                                  SizedBox(height: data.sy(12)),
-                                  Align(
-                                    alignment: Alignment.centerLeft,
-                                    child: Text(
-                                      _errorMessage,
-                                      style: TextStyle(
-                                        color: const Color(0xFFD13E3E),
-                                        fontWeight: FontWeight.w500,
-                                        fontSize: data.sy(11).clamp(9.0, 11.0),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                                SizedBox(height: data.sy(25)),
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    _MiniToggle(
-                                      data: data,
-                                      isChecked: _hasAcceptedTerms,
-                                      onChanged: (value) {
-                                        setState(() {
-                                          _hasAcceptedTerms = value;
-                                        });
-                                      },
-                                    ),
-                                    SizedBox(width: data.sx(10)),
-                                    Expanded(
-                                      child: Text.rich(
+                                      Text.rich(
                                         TextSpan(
                                           style: TextStyle(
-                                            color: titleColor,
+                                            color: secondaryColor,
                                             fontWeight: FontWeight.w400,
                                             fontSize: data
-                                                .sy(12)
-                                                .clamp(10.0, 12.0),
-                                            height: 16 / 12,
+                                                .sy(14)
+                                                .clamp(11.0, 14.0),
+                                            height: 24 / 14,
                                           ),
-                                          children: const [
-                                            TextSpan(
-                                              text:
-                                                  'By continuing, you agree to our ',
+                                          children: [
+                                            const TextSpan(
+                                              text: 'Don’t have an account? ',
                                             ),
-                                            TextSpan(
-                                              text: 'Terms of Service',
-                                              style: TextStyle(
-                                                color: Color(0xFF2F7C5C),
-                                              ),
-                                            ),
-                                            TextSpan(text: ' and '),
-                                            TextSpan(
-                                              text: 'Privacy Policy.',
-                                              style: TextStyle(
-                                                color: Color(0xFF2F7C5C),
+                                            WidgetSpan(
+                                              alignment:
+                                                  PlaceholderAlignment.baseline,
+                                              baseline: TextBaseline.alphabetic,
+                                              child: GestureDetector(
+                                                onTap: () async {
+                                                  await _saveDraft(
+                                                    _loadDraft().copyWith(
+                                                      role: AuthUserRole
+                                                          .fabricator,
+                                                    ),
+                                                  );
+                                                  if (!context.mounted) return;
+                                                  context.goNamed(
+                                                    AppRouter
+                                                        .loginSignupThreeSignUpForm,
+                                                  );
+                                                },
+                                                child: Text(
+                                                  'Sign Up',
+                                                  style: TextStyle(
+                                                    color: const Color(
+                                                      0xFF2F7C5C,
+                                                    ),
+                                                    fontWeight: FontWeight.w500,
+                                                    fontSize: data
+                                                        .sy(14)
+                                                        .clamp(11.0, 14.0),
+                                                    height: 24 / 14,
+                                                  ),
+                                                ),
                                               ),
                                             ),
                                           ],
                                         ),
                                       ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        SizedBox(height: data.sy(25).clamp(16.0, 25.0)),
-                        SizedBox(
-                          width: constraints.maxWidth,
-                          height: data.sy(50).clamp(44.0, 50.0),
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.centerLeft,
-                                end: Alignment.centerRight,
-                                colors: _canLogin
-                                    ? const [
-                                        Color(0xFF4C8F70),
-                                        Color(0xFF3A7057),
-                                      ]
-                                    : const [
-                                        Color(0xFFB6C2BD),
-                                        Color(0xFFA9B7B1),
-                                      ],
-                              ),
-                              borderRadius: BorderRadius.circular(data.sy(14)),
-                            ),
-                            child: Material(
-                              color: Colors.transparent,
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(
-                                  data.sy(14),
-                                ),
-                                onTap: _canLogin ? _signIn : null,
-                                child: Center(
-                                  child: _isLoading
-                                      ? const SizedBox(
-                                          width: 22,
-                                          height: 22,
-                                          child: CircularProgressIndicator(
-                                            color: Colors.white,
-                                            strokeWidth: 2.5,
-                                          ),
-                                        )
-                                      : Text(
-                                          'Log in',
-                                          style: TextStyle(
-                                            color: _canLogin
-                                                ? const Color(0xFFF0F5F3)
-                                                : const Color(0xFFDCE5E1),
-                                            fontWeight: FontWeight.w600,
-                                            fontSize: data
-                                                .sy(14)
-                                                .clamp(12.0, 14.0),
+                                      SizedBox(height: data.sy(25)),
+                                      _SignInInputField(
+                                        data: data,
+                                        label: 'Phone Number',
+                                        hint: '300-0000-000',
+                                        controller: _phoneController,
+                                        prefixText: '+92',
+                                        keyboardType: TextInputType.phone,
+                                        inputFormatters: <TextInputFormatter>[
+                                          FilteringTextInputFormatter
+                                              .digitsOnly,
+                                          _phoneFormatter,
+                                        ],
+                                        onChanged: (_) {
+                                          setState(() {});
+                                          context
+                                              .read<AuthSignInCubit>()
+                                              .clearError();
+                                        },
+                                      ),
+                                      SizedBox(height: data.sy(25)),
+                                      _SignInInputField(
+                                        data: data,
+                                        label: 'Password',
+                                        hint: '',
+                                        controller: _passwordController,
+                                        prefixSvg:
+                                            _SignInInputField.passwordSvg,
+                                        obscureText: _obscurePassword,
+                                        obscuringCharacter: '*',
+                                        suffixIcon: _obscurePassword
+                                            ? Icons.visibility_outlined
+                                            : Icons.visibility_off_outlined,
+                                        onSuffixTap: () {
+                                          setState(() {
+                                            _obscurePassword =
+                                                !_obscurePassword;
+                                          });
+                                        },
+                                        onChanged: (_) {
+                                          setState(() {});
+                                          context
+                                              .read<AuthSignInCubit>()
+                                              .clearError();
+                                        },
+                                      ),
+                                      if (errorMessage.isNotEmpty) ...[
+                                        SizedBox(height: data.sy(12)),
+                                        Align(
+                                          alignment: Alignment.centerLeft,
+                                          child: Text(
+                                            errorMessage,
+                                            style: TextStyle(
+                                              color: const Color(0xFFD13E3E),
+                                              fontWeight: FontWeight.w500,
+                                              fontSize: data
+                                                  .sy(11)
+                                                  .clamp(9.0, 11.0),
+                                            ),
                                           ),
                                         ),
+                                      ],
+                                      SizedBox(height: data.sy(25)),
+                                      Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          _MiniToggle(
+                                            data: data,
+                                            isChecked: _hasAcceptedTerms,
+                                            onChanged: (value) {
+                                              setState(() {
+                                                _hasAcceptedTerms = value;
+                                              });
+                                            },
+                                          ),
+                                          SizedBox(width: data.sx(10)),
+                                          Expanded(
+                                            child: Text.rich(
+                                              TextSpan(
+                                                style: TextStyle(
+                                                  color: titleColor,
+                                                  fontWeight: FontWeight.w400,
+                                                  fontSize: data
+                                                      .sy(12)
+                                                      .clamp(10.0, 12.0),
+                                                  height: 16 / 12,
+                                                ),
+                                                children: const [
+                                                  TextSpan(
+                                                    text:
+                                                        'By continuing, you agree to our ',
+                                                  ),
+                                                  TextSpan(
+                                                    text: 'Terms of Service',
+                                                    style: TextStyle(
+                                                      color: Color(0xFF2F7C5C),
+                                                    ),
+                                                  ),
+                                                  TextSpan(text: ' and '),
+                                                  TextSpan(
+                                                    text: 'Privacy Policy.',
+                                                    style: TextStyle(
+                                                      color: Color(0xFF2F7C5C),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ),
-          ],
-        );
-      },
+                              SizedBox(height: data.sy(25).clamp(16.0, 25.0)),
+                              SizedBox(
+                                width: constraints.maxWidth,
+                                height: data.sy(50).clamp(44.0, 50.0),
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.centerLeft,
+                                      end: Alignment.centerRight,
+                                      colors: canLogin
+                                          ? const [
+                                              Color(0xFF4C8F70),
+                                              Color(0xFF3A7057),
+                                            ]
+                                          : const [
+                                              Color(0xFFB6C2BD),
+                                              Color(0xFFA9B7B1),
+                                            ],
+                                    ),
+                                    borderRadius: BorderRadius.circular(
+                                      data.sy(14),
+                                    ),
+                                  ),
+                                  child: Material(
+                                    color: Colors.transparent,
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(
+                                        data.sy(14),
+                                      ),
+                                      onTap: canLogin ? _signIn : null,
+                                      child: Center(
+                                        child: isLoading
+                                            ? const SizedBox(
+                                                width: 22,
+                                                height: 22,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                      color: Colors.white,
+                                                      strokeWidth: 2.5,
+                                                    ),
+                                              )
+                                            : Text(
+                                                'Log in',
+                                                style: TextStyle(
+                                                  color: canLogin
+                                                      ? const Color(0xFFF0F5F3)
+                                                      : const Color(0xFFDCE5E1),
+                                                  fontWeight: FontWeight.w600,
+                                                  fontSize: data
+                                                      .sy(14)
+                                                      .clamp(12.0, 14.0),
+                                                ),
+                                              ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          );
+        },
+      ),
     );
   }
 }
@@ -714,5 +702,3 @@ class _PakistanPhoneFormatter extends TextInputFormatter {
     return '${digits.substring(0, 3)}-${digits.substring(3, 7)}-${digits.substring(7)}';
   }
 }
-
-

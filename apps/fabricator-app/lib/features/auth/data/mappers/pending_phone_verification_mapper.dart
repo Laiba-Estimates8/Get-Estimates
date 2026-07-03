@@ -25,4 +25,3 @@ extension PendingPhoneVerificationModelMapper on PendingPhoneVerificationModel {
     );
   }
 }
-

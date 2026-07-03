@@ -331,4 +331,3 @@ class _PakistanPhoneFormatter extends TextInputFormatter {
     return '${digits.substring(0, 3)}-${digits.substring(3, 7)}-${digits.substring(7)}';
   }
 }
-

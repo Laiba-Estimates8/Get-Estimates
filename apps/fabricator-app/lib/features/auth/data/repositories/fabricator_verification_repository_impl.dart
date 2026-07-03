@@ -1,11 +1,13 @@
 import 'dart:io';
 
 import 'package:app/features/auth/domain/entities/fabricator_verification_submission.dart';
+import 'package:app/features/auth/domain/repositories/fabricator_verification_repository.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 
-class FabricatorVerificationRepositoryImpl {
+class FabricatorVerificationRepositoryImpl
+    implements FabricatorVerificationRepository {
   FabricatorVerificationRepositoryImpl({
     FirebaseAuth? auth,
     FirebaseFirestore? firestore,
@@ -56,6 +58,7 @@ class FabricatorVerificationRepositoryImpl {
     return {'url': url, 'storagePath': storagePath};
   }
 
+  @override
   Future<void> submitVerification(
     FabricatorVerificationSubmission submission,
   ) async {

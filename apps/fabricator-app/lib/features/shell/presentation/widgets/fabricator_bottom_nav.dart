@@ -1,14 +1,16 @@
 import 'package:go_router/go_router.dart';
 import 'dart:math' as math;
 
+import 'package:app/core/di/injector.dart';
 import 'package:app/core/router/app_router.dart';
-import 'package:app/core/fabricator/saved_estimates_store.dart';
-import 'package:app/core/fabricator/saved_projects_store.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/estimates/shared/presentation/cubit/saved_estimates_cubit.dart';
+import 'package:app/features/estimates/shared/presentation/cubit/saved_projects_cubit.dart';
 import 'package:app/shared/widgets/app_coming_soon_sheet.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_nav_bar_metrics.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 enum FabricatorNavTab { home, estimates, bids, projects, profile }
@@ -51,6 +53,8 @@ class FabricatorBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hasSavedEstimatesCubit = getIt.isRegistered<SavedEstimatesCubit>();
+    final hasSavedProjectsCubit = getIt.isRegistered<SavedProjectsCubit>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final navHeight = fabricatorNavBarContentHeight(data.sy);
     final bottomInset = _resolveBottomInset(context);
@@ -96,42 +100,61 @@ class FabricatorBottomNav extends StatelessWidget {
                                 !disableActiveState &&
                                 activeTab == FabricatorNavTab.home,
                             onTap: () =>
-                                context.goNamed(
-                                  AppRouter.fabricatorInterface,
-                                ),
+                                context.goNamed(AppRouter.fabricatorInterface),
                             data: data,
                           ),
                         ),
                         Expanded(
-                          child: ValueListenableBuilder<bool>(
-                            valueListenable: SavedEstimatesStore
-                                .instance
-                                .estimatesGlowListenable,
-                            builder: (context, showGlow, _) {
-                              return _BottomNavItem(
-                                label: 'Saved',
-                                svgAsset:
-                                    'assets/images/bottom_nav_estimates_icon.svg',
-                                active:
-                                    !disableActiveState &&
-                                    activeTab == FabricatorNavTab.estimates,
-                                showGlow:
-                                    showGlow &&
-                                    (disableActiveState ||
-                                        activeTab !=
-                                            FabricatorNavTab.estimates),
-                                onTap: () {
-                                  SavedEstimatesStore.instance.clearGlow();
-                                  showComingSoonSheet(
-                                    context,
-                                    message:
-                                        'Saved items will be available for fabricator users in a future update.',
-                                  );
-                                },
-                                data: data,
-                              );
-                            },
-                          ),
+                          child: hasSavedEstimatesCubit
+                              ? BlocBuilder<
+                                  SavedEstimatesCubit,
+                                  SavedEstimatesCubitState
+                                >(
+                                  bloc: getIt<SavedEstimatesCubit>(),
+                                  builder: (context, state) {
+                                    return _BottomNavItem(
+                                      label: 'Saved',
+                                      svgAsset:
+                                          'assets/images/bottom_nav_estimates_icon.svg',
+                                      active:
+                                          !disableActiveState &&
+                                          activeTab ==
+                                              FabricatorNavTab.estimates,
+                                      showGlow:
+                                          state.showGlow &&
+                                          (disableActiveState ||
+                                              activeTab !=
+                                                  FabricatorNavTab.estimates),
+                                      onTap: () async {
+                                        await getIt<SavedEstimatesCubit>()
+                                            .clearGlow();
+                                        if (!context.mounted) return;
+                                        showComingSoonSheet(
+                                          context,
+                                          message:
+                                              'Saved items will be available for fabricator users in a future update.',
+                                        );
+                                      },
+                                      data: data,
+                                    );
+                                  },
+                                )
+                              : _BottomNavItem(
+                                  label: 'Saved',
+                                  svgAsset:
+                                      'assets/images/bottom_nav_estimates_icon.svg',
+                                  active:
+                                      !disableActiveState &&
+                                      activeTab == FabricatorNavTab.estimates,
+                                  onTap: () {
+                                    showComingSoonSheet(
+                                      context,
+                                      message:
+                                          'Saved items will be available for fabricator users in a future update.',
+                                    );
+                                  },
+                                  data: data,
+                                ),
                         ),
                         Expanded(
                           child: _BottomNavItem(
@@ -140,40 +163,59 @@ class FabricatorBottomNav extends StatelessWidget {
                             active:
                                 !disableActiveState &&
                                 activeTab == FabricatorNavTab.bids,
-                            onTap: () =>
-                                context.goNamed(
-                                  AppRouter.fabricatorProjectBids,
-                                ),
+                            onTap: () => context.goNamed(
+                              AppRouter.fabricatorProjectBids,
+                            ),
                             data: data,
                           ),
                         ),
                         Expanded(
-                          child: ValueListenableBuilder<bool>(
-                            valueListenable: SavedProjectsStore
-                                .instance
-                                .projectsGlowListenable,
-                            builder: (context, showGlow, _) {
-                              return _BottomNavItem(
-                                label: 'Projects',
-                                svgAsset:
-                                    'assets/images/bottom_nav_projects_icon.svg',
-                                active:
-                                    !disableActiveState &&
-                                    activeTab == FabricatorNavTab.projects,
-                                showGlow:
-                                    showGlow &&
-                                    (disableActiveState ||
-                                        activeTab != FabricatorNavTab.projects),
-                                onTap: () {
-                                  SavedProjectsStore.instance.clearGlow();
-                                  context.goNamed(
-                                    AppRouter.fabricatorProjects,
-                                  );
-                                },
-                                data: data,
-                              );
-                            },
-                          ),
+                          child: hasSavedProjectsCubit
+                              ? BlocBuilder<
+                                  SavedProjectsCubit,
+                                  SavedProjectsCubitState
+                                >(
+                                  bloc: getIt<SavedProjectsCubit>(),
+                                  builder: (context, state) {
+                                    return _BottomNavItem(
+                                      label: 'Projects',
+                                      svgAsset:
+                                          'assets/images/bottom_nav_projects_icon.svg',
+                                      active:
+                                          !disableActiveState &&
+                                          activeTab ==
+                                              FabricatorNavTab.projects,
+                                      showGlow:
+                                          state.showGlow &&
+                                          (disableActiveState ||
+                                              activeTab !=
+                                                  FabricatorNavTab.projects),
+                                      onTap: () async {
+                                        await getIt<SavedProjectsCubit>()
+                                            .clearGlow();
+                                        if (!context.mounted) return;
+                                        context.goNamed(
+                                          AppRouter.fabricatorProjects,
+                                        );
+                                      },
+                                      data: data,
+                                    );
+                                  },
+                                )
+                              : _BottomNavItem(
+                                  label: 'Projects',
+                                  svgAsset:
+                                      'assets/images/bottom_nav_projects_icon.svg',
+                                  active:
+                                      !disableActiveState &&
+                                      activeTab == FabricatorNavTab.projects,
+                                  onTap: () {
+                                    context.goNamed(
+                                      AppRouter.fabricatorProjects,
+                                    );
+                                  },
+                                  data: data,
+                                ),
                         ),
                         Expanded(
                           child: _BottomNavItem(
@@ -302,6 +344,3 @@ class _BottomNavItem extends StatelessWidget {
     );
   }
 }
-
-
-

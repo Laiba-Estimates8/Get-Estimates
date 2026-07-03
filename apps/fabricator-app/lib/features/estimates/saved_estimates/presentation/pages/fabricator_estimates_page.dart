@@ -1,13 +1,17 @@
 import 'package:go_router/go_router.dart';
+import 'dart:async';
 import 'package:app/core/router/app_router.dart';
-import 'package:app/core/fabricator/design_wishlist.dart';
-import 'package:app/core/fabricator/saved_estimates_store.dart';
+import 'package:app/core/di/injector.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/estimates/shared/presentation/cubit/saved_estimates_cubit.dart';
+import 'package:app/features/inspiration_gallery/application/usecases/watch_inspiration_wishlist_usecase.dart';
+import 'package:app/features/inspiration_gallery/domain/entities/inspiration_wishlist_state.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_back_title_header_row.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 class FabricatorEstimatesPage extends StatefulWidget {
   const FabricatorEstimatesPage({super.key});
@@ -21,6 +25,8 @@ class _FabricatorEstimatesPageState extends State<FabricatorEstimatesPage> {
   bool _showDesigns = false;
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
+  StreamSubscription<InspirationWishlistState>? _wishlistSubscription;
+  InspirationWishlistState _wishlistState = const InspirationWishlistState();
 
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
@@ -79,254 +85,249 @@ class _FabricatorEstimatesPageState extends State<FabricatorEstimatesPage> {
     }
   }
 
-  void _onSavedEstimatesChanged() {
-    if (mounted) {
-      setState(() {});
-    }
-  }
-
   @override
   void initState() {
     super.initState();
-    DesignWishlist.instance.savedDesignsListenable.addListener(
-      _onWishlistChanged,
-    );
-    SavedEstimatesStore.instance.estimatesListenable.addListener(
-      _onSavedEstimatesChanged,
-    );
-    SavedEstimatesStore.instance.clearGlow();
+    _wishlistSubscription = getIt<WatchInspirationWishlistUseCase>()
+        .call()
+        .listen((state) {
+          _wishlistState = state;
+          _onWishlistChanged();
+        });
+    getIt<SavedEstimatesCubit>().clearGlow();
   }
 
   @override
   void dispose() {
-    DesignWishlist.instance.savedDesignsListenable.removeListener(
-      _onWishlistChanged,
-    );
-    SavedEstimatesStore.instance.estimatesListenable.removeListener(
-      _onSavedEstimatesChanged,
-    );
+    _wishlistSubscription?.cancel();
     _searchController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = AppColors.isDark(context);
-    return ResponsivePage(
-      designWidth: _designWidth,
-      designHeight: _designHeight,
-      backgroundColor: AppColors.pageBackground(context),
-      statusBarForegroundColor: isDark ? Colors.white : Colors.black,
-      builder: (context, data) {
-        final bottomNavHeight = data.fabricatorBottomNavOuterHeight;
-        final normalizedQuery = _searchQuery.trim().toLowerCase();
-        final savedEstimates = SavedEstimatesStore
-            .instance
-            .estimatesListenable
-            .value
-            .map(
-              (item) => _EstimateData(
-                designId: item.designId,
-                title: item.title,
-                dateText: item.dateText,
-                icon: EstimateFolderIcons.iconForId(item.folderIconId),
-              ),
-            )
-            .toList();
-        final allEstimates = <_EstimateData>[...savedEstimates, ..._baseItems];
-        final filteredEstimates = allEstimates
-            .where((item) => item.title.toLowerCase().contains(normalizedQuery))
-            .toList();
-        final wishlistDesigns = DesignWishlist
-            .instance
-            .savedDesignsListenable
-            .value
-            .entries
-            .map((entry) => _DesignData(title: entry.value))
-            .toList();
-        final allDesigns = [
-          ...wishlistDesigns,
-          ..._designItems.where(
-            (baseItem) =>
-                !wishlistDesigns.any((w) => w.title == baseItem.title),
-          ),
-        ];
-        final filteredDesigns = allDesigns
-            .where((item) => item.title.toLowerCase().contains(normalizedQuery))
-            .toList();
-        return Stack(
-          children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                0,
-                data.sy(59),
-                0,
-                0,
-              ),
-              child: Column(
-                children: [
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: data.sx(16)),
-                    child: _buildTopBar(context, data),
+    return BlocBuilder<SavedEstimatesCubit, SavedEstimatesCubitState>(
+      bloc: getIt<SavedEstimatesCubit>(),
+      builder: (context, savedState) {
+        final isDark = AppColors.isDark(context);
+        return ResponsivePage(
+          designWidth: _designWidth,
+          designHeight: _designHeight,
+          backgroundColor: AppColors.pageBackground(context),
+          statusBarForegroundColor: isDark ? Colors.white : Colors.black,
+          builder: (context, data) {
+            final bottomNavHeight = data.fabricatorBottomNavOuterHeight;
+            final normalizedQuery = _searchQuery.trim().toLowerCase();
+            final savedEstimates = savedState.estimates
+                .map(
+                  (item) => _EstimateData(
+                    designId: item.designId,
+                    title: item.title,
+                    dateText: item.dateText,
+                    icon: EstimateFolderIcons.iconForId(item.folderIconId),
                   ),
-                  SizedBox(height: data.sy(16)),
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: data.sx(16)),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: AppColors.softSurfaceFor(context),
-                        borderRadius: BorderRadius.circular(data.sr(14)),
+                )
+                .toList();
+            final allEstimates = <_EstimateData>[
+              ...savedEstimates,
+              ..._baseItems,
+            ];
+            final filteredEstimates = allEstimates
+                .where(
+                  (item) => item.title.toLowerCase().contains(normalizedQuery),
+                )
+                .toList();
+            final wishlistDesigns = _wishlistState.savedDesigns.entries
+                .map((entry) => _DesignData(title: entry.value))
+                .toList();
+            final allDesigns = [
+              ...wishlistDesigns,
+              ..._designItems.where(
+                (baseItem) =>
+                    !wishlistDesigns.any((w) => w.title == baseItem.title),
+              ),
+            ];
+            final filteredDesigns = allDesigns
+                .where(
+                  (item) => item.title.toLowerCase().contains(normalizedQuery),
+                )
+                .toList();
+            return Stack(
+              children: [
+                Padding(
+                  padding: EdgeInsets.fromLTRB(0, data.sy(59), 0, 0),
+                  child: Column(
+                    children: [
+                      Padding(
+                        padding: EdgeInsets.symmetric(horizontal: data.sx(16)),
+                        child: _buildTopBar(context, data),
                       ),
-                      padding: EdgeInsets.all(data.sr(3)),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Container(
-                              height: data.sy(42).clamp(38.0, 44.0),
-                              decoration: BoxDecoration(
-                                gradient: _showDesigns
-                                    ? null
-                                    : AppColors.primaryGrGradient,
-                                borderRadius: BorderRadius.circular(
-                                  data.sr(12),
-                                ),
-                              ),
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(
-                                  data.sr(12),
-                                ),
-                                onTap: () =>
-                                    setState(() => _showDesigns = false),
-                                child: Center(
-                                  child: Text(
-                                    'My Estimates',
-                                    style: TextStyle(
-                                      color: _showDesigns
-                                          ? AppColors.textFor(context)
-                                          : Colors.white,
-                                      fontSize: data.sp(14).clamp(12.0, 14.0),
-                                      fontWeight: FontWeight.w500,
+                      SizedBox(height: data.sy(16)),
+                      Padding(
+                        padding: EdgeInsets.symmetric(horizontal: data.sx(16)),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: AppColors.softSurfaceFor(context),
+                            borderRadius: BorderRadius.circular(data.sr(14)),
+                          ),
+                          padding: EdgeInsets.all(data.sr(3)),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Container(
+                                  height: data.sy(42).clamp(38.0, 44.0),
+                                  decoration: BoxDecoration(
+                                    gradient: _showDesigns
+                                        ? null
+                                        : AppColors.primaryGrGradient,
+                                    borderRadius: BorderRadius.circular(
+                                      data.sr(12),
+                                    ),
+                                  ),
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(
+                                      data.sr(12),
+                                    ),
+                                    onTap: () =>
+                                        setState(() => _showDesigns = false),
+                                    child: Center(
+                                      child: Text(
+                                        'My Estimates',
+                                        style: TextStyle(
+                                          color: _showDesigns
+                                              ? AppColors.textFor(context)
+                                              : Colors.white,
+                                          fontSize: data
+                                              .sp(14)
+                                              .clamp(12.0, 14.0),
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
-                            ),
-                          ),
-                          Expanded(
-                            child: Container(
-                              height: data.sy(42).clamp(38.0, 44.0),
-                              decoration: BoxDecoration(
-                                gradient: _showDesigns
-                                    ? AppColors.primaryGrGradient
-                                    : null,
-                                borderRadius: BorderRadius.circular(
-                                  data.sr(12),
-                                ),
-                              ),
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(
-                                  data.sr(12),
-                                ),
-                                onTap: () =>
-                                    setState(() => _showDesigns = true),
-                                child: Center(
-                                  child: Text(
-                                    'My Designs',
-                                    style: TextStyle(
-                                      color: _showDesigns
-                                          ? Colors.white
-                                          : AppColors.textFor(context),
-                                      fontSize: data.sp(14).clamp(12.0, 14.0),
-                                      fontWeight: FontWeight.w500,
+                              Expanded(
+                                child: Container(
+                                  height: data.sy(42).clamp(38.0, 44.0),
+                                  decoration: BoxDecoration(
+                                    gradient: _showDesigns
+                                        ? AppColors.primaryGrGradient
+                                        : null,
+                                    borderRadius: BorderRadius.circular(
+                                      data.sr(12),
+                                    ),
+                                  ),
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(
+                                      data.sr(12),
+                                    ),
+                                    onTap: () =>
+                                        setState(() => _showDesigns = true),
+                                    child: Center(
+                                      child: Text(
+                                        'My Designs',
+                                        style: TextStyle(
+                                          color: _showDesigns
+                                              ? Colors.white
+                                              : AppColors.textFor(context),
+                                          fontSize: data
+                                              .sp(14)
+                                              .clamp(12.0, 14.0),
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      SizedBox(height: data.sy(10)),
+                      Padding(
+                        padding: EdgeInsets.symmetric(horizontal: data.sx(16)),
+                        child: Container(
+                          height: data.sy(49).clamp(46.0, 52.0),
+                          decoration: BoxDecoration(
+                            color: AppColors.surfaceFor(context),
+                            borderRadius: BorderRadius.circular(data.sr(41)),
+                            border: Border.all(
+                              color: AppColors.borderFor(context),
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  SizedBox(height: data.sy(10)),
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: data.sx(16)),
-                    child: Container(
-                      height: data.sy(49).clamp(46.0, 52.0),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceFor(context),
-                        borderRadius: BorderRadius.circular(data.sr(41)),
-                        border: Border.all(color: AppColors.borderFor(context)),
-                      ),
-                      padding: EdgeInsets.symmetric(horizontal: data.sx(14)),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.search_rounded,
-                            color: AppColors.mutedFor(context),
-                            size: data.sr(20),
+                          padding: EdgeInsets.symmetric(
+                            horizontal: data.sx(14),
                           ),
-                          SizedBox(width: data.sx(6)),
-                          Expanded(
-                            child: TextField(
-                              controller: _searchController,
-                              onChanged: (value) =>
-                                  setState(() => _searchQuery = value),
-                              decoration: InputDecoration(
-                                hintText: 'Search Estimates...',
-                                hintStyle: TextStyle(
-                                  color: AppColors.mutedFor(context),
-                                  fontSize: data.sp(14).clamp(12.0, 14.0),
-                                  fontWeight: FontWeight.w400,
-                                ),
-                                border: InputBorder.none,
-                                isDense: true,
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.search_rounded,
+                                color: AppColors.mutedFor(context),
+                                size: data.sr(20),
                               ),
-                              style: TextStyle(
-                                color: AppColors.textFor(context),
-                                fontSize: data.sp(14).clamp(12.0, 14.0),
-                                fontWeight: FontWeight.w400,
-                              ),
-                            ),
-                          ),
-                          Icon(
-                            Icons.tune_rounded,
-                            color: AppColors.mutedFor(context),
-                            size: data.sr(18),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  SizedBox(height: data.sy(14)),
-                  Expanded(
-                    child: _showDesigns
-                        ? (filteredDesigns.isEmpty
-                              ? _EmptySearchState(data: data)
-                              : _DesignsGrid(
-                                  data: data,
-                                  items: filteredDesigns,
-                                  bottomInset: bottomNavHeight + data.sy(10),
-                                ))
-                        : (filteredEstimates.isEmpty
-                              ? _EmptySearchState(data: data)
-                              : ListView.separated(
-                                  physics: const ClampingScrollPhysics(),
-                                  padding: EdgeInsets.fromLTRB(
-                                    data.sx(16),
-                                    data.sy(2),
-                                    data.sx(16),
-                                    bottomNavHeight + data.sy(10),
+                              SizedBox(width: data.sx(6)),
+                              Expanded(
+                                child: TextField(
+                                  controller: _searchController,
+                                  onChanged: (value) =>
+                                      setState(() => _searchQuery = value),
+                                  decoration: InputDecoration(
+                                    hintText: 'Search Estimates...',
+                                    hintStyle: TextStyle(
+                                      color: AppColors.mutedFor(context),
+                                      fontSize: data.sp(14).clamp(12.0, 14.0),
+                                      fontWeight: FontWeight.w400,
+                                    ),
+                                    border: InputBorder.none,
+                                    isDense: true,
                                   ),
-                                  itemCount: filteredEstimates.length,
-                                  separatorBuilder: (_, _) =>
-                                      SizedBox(height: data.sy(12)),
-                                  itemBuilder: (context, index) =>
-                                      _EstimateCard(
-                                        data: data,
-                                        item: filteredEstimates[index],
-                                        onView: () =>
-                                            context.pushNamed(
+                                  style: TextStyle(
+                                    color: AppColors.textFor(context),
+                                    fontSize: data.sp(14).clamp(12.0, 14.0),
+                                    fontWeight: FontWeight.w400,
+                                  ),
+                                ),
+                              ),
+                              Icon(
+                                Icons.tune_rounded,
+                                color: AppColors.mutedFor(context),
+                                size: data.sr(18),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      SizedBox(height: data.sy(14)),
+                      Expanded(
+                        child: _showDesigns
+                            ? (filteredDesigns.isEmpty
+                                  ? _EmptySearchState(data: data)
+                                  : _DesignsGrid(
+                                      data: data,
+                                      items: filteredDesigns,
+                                      bottomInset:
+                                          bottomNavHeight + data.sy(10),
+                                    ))
+                            : (filteredEstimates.isEmpty
+                                  ? _EmptySearchState(data: data)
+                                  : ListView.separated(
+                                      physics: const ClampingScrollPhysics(),
+                                      padding: EdgeInsets.fromLTRB(
+                                        data.sx(16),
+                                        data.sy(2),
+                                        data.sx(16),
+                                        bottomNavHeight + data.sy(10),
+                                      ),
+                                      itemCount: filteredEstimates.length,
+                                      separatorBuilder: (_, _) =>
+                                          SizedBox(height: data.sy(12)),
+                                      itemBuilder: (context, index) =>
+                                          _EstimateCard(
+                                            data: data,
+                                            item: filteredEstimates[index],
+                                            onView: () => context.pushNamed(
                                               AppRouter
                                                   .fabricatorEstimatePreview,
                                               extra: {
@@ -341,22 +342,24 @@ class _FabricatorEstimatesPageState extends State<FabricatorEstimatesPage> {
                                                         .dateText,
                                               },
                                             ),
-                                      ),
-                                )),
+                                          ),
+                                    )),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: FabricatorBottomNav(
-                data: data,
-                activeTab: FabricatorNavTab.estimates,
-              ),
-            ),
-          ],
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: FabricatorBottomNav(
+                    data: data,
+                    activeTab: FabricatorNavTab.estimates,
+                  ),
+                ),
+              ],
+            );
+          },
         );
       },
     );
@@ -635,8 +638,3 @@ class _DesignData {
 
   final String title;
 }
-
-
-
-
-

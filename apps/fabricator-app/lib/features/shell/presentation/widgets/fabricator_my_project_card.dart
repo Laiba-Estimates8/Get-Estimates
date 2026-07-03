@@ -1,8 +1,8 @@
 import 'package:go_router/go_router.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/router/route_payloads.dart';
-import 'package:app/core/fabricator/fabricator_project_feed.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/shell/domain/entities/fabricator_shell_project.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -23,7 +23,7 @@ class FabricatorMyProjectCard extends StatelessWidget {
   });
 
   final ResponsivePageData data;
-  final FabricatorProjectCardData item;
+  final FabricatorShellProject item;
   final String statusLabel;
   final bool showChat;
   final bool compact;
@@ -260,6 +260,7 @@ class FabricatorMyProjectCard extends StatelessWidget {
                           AppRouter.fabricatorViewSubmittedBid,
                           extra: SubmitBidRoutePayload(
                             projectId: item.designId,
+                            projectId: item.projectId,
                             customerBudget: item.customerBudgetPkr,
                             projectTitle: item.title,
                             readOnly: true,

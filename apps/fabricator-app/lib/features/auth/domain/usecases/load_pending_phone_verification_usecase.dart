@@ -6,5 +6,6 @@ class LoadPendingPhoneVerificationUseCase {
 
   final AuthFlowRepository _repository;
 
-  PendingPhoneVerification? call() => _repository.loadPendingPhoneVerification();
+  PendingPhoneVerification? call() =>
+      _repository.loadPendingPhoneVerification();
 }

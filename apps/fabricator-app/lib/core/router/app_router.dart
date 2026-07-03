@@ -25,6 +25,8 @@ import 'package:app/features/estimates/saved_estimates/presentation/pages/fabric
 import 'package:app/features/messaging/presentation/pages/fabricator_help_page.dart';
 import 'package:app/features/inspiration_gallery/presentation/pages/fabricator_inspiration_gallery_page.dart';
 import 'package:app/features/inspiration_gallery/presentation/pages/fabricator_inspiration_product_details_page.dart';
+import 'package:app/features/inspiration_gallery/presentation/cubit/inspiration_gallery_cubit.dart';
+import 'package:app/features/inspiration_gallery/presentation/cubit/inspiration_product_details_cubit.dart';
 import 'package:app/features/shell/presentation/pages/fabricator_interface_page.dart';
 import 'package:app/features/shell/presentation/pages/fabricator_lets_calculate_doors_gate_page.dart';
 import 'package:app/features/shell/presentation/pages/fabricator_lets_calculate_page.dart';
@@ -48,7 +50,9 @@ import 'package:app/features/estimates/windows/presentation/pages/fabricator_win
 import 'package:app/features/estimates/windows/presentation/pages/fabricator_window_estimate_type_page.dart';
 import 'package:app/features/bid_projects/presentation/pages/fabricator_bid_chat_page.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:app/core/di/injector.dart';
 
 class AppRouter {
   static const splash = RouteNames.splash;
@@ -262,7 +266,10 @@ class AppRouter {
       ),
       _route(
         path: fabricatorInspirationGallery,
-        builder: (_) => const FabricatorInspirationGalleryPage(),
+        builder: (_) => BlocProvider<InspirationGalleryCubit>(
+          create: (_) => getIt<InspirationGalleryCubit>(),
+          child: const FabricatorInspirationGalleryPage(),
+        ),
       ),
       _route(
         path: fabricatorInspirationProductDetails,
@@ -270,8 +277,11 @@ class AppRouter {
           final payload = InspirationProductDetailsRoutePayload.fromObject(
             state.extra,
           );
-          return FabricatorInspirationProductDetailsPage(
-            routeArguments: payload.toArgumentsMap(),
+          return BlocProvider<InspirationProductDetailsCubit>(
+            create: (_) => getIt<InspirationProductDetailsCubit>(),
+            child: FabricatorInspirationProductDetailsPage(
+              routeArguments: payload.toArgumentsMap(),
+            ),
           );
         },
       ),
@@ -460,4 +470,3 @@ class AppRouter {
     );
   }
 }
-
