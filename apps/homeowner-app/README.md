@@ -89,15 +89,19 @@ This repository contains the Flutter frontend for the APP project, including onb
 This app uses the shared GetEstimates Firebase backend.
 
 - App-local Firebase bootstrap files may stay in this app for platform setup.
-- Shared collections, Firestore schema, rules, indexes, Storage rules, and cross-app backend contracts are defined only at the repo root.
-- Do not define app-level schema truth, app-level rules truth, or app-level index truth here.
-- If backend contract changes are needed from this app, go back to the repo root and edit the shared source of truth there:
+- This app also carries mirrored backend files for some shared Firebase artifacts.
+- Shared collections, Firestore schema, rules, indexes, Storage rules, and cross-app backend contracts are governed from the repo root first.
+- If backend contract changes are needed from this app, go back to the repo root and edit the authoritative shared file there first:
   - `E:\Get-Estimates\firebase.json`
   - `E:\Get-Estimates\.firebaserc`
   - `E:\Get-Estimates\firestore.rules`
   - `E:\Get-Estimates\firestore.indexes.json`
   - `E:\Get-Estimates\storage.rules`
   - `E:\Get-Estimates\storage.cors.json`
+- Then sync this app's mirrored copies in the same slice:
+  - `E:\Get-Estimates\apps\homeowner-app\firestore.rules`
+  - `E:\Get-Estimates\apps\homeowner-app\firestore.indexes.json`
+  - `E:\Get-Estimates\apps\homeowner-app\storage.rules`
 - Keep the change scoped to the shared contract your slice actually needs and do not mix in unrelated rule behavior for other apps.
 
 Follow the clean Flutter architecture standard from `agent-rules-skills/architecture/ARCHITECTURE.md` when restructuring or migrating Flutter code in this app.
