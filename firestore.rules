@@ -171,8 +171,20 @@ service cloud.firestore {
       );
     }
 
+    function isKnownSocialReporterAuth() {
+      return isSignedIn() && (
+        request.auth.uid == 'niCZUUKZkUbCvqQFTu4EjPdcFhR2' ||
+        (
+          request.auth.token.email != null &&
+          request.auth.token.email.lower() == '123@getestimates.pk'
+        )
+      );
+    }
+
     function isSocialReporter() {
-      return hasAnyRole(['social_reporter', 'socialreporter']) || isSocialReporterProfile();
+      return hasAnyRole(['social_reporter', 'socialreporter']) ||
+        isSocialReporterProfile() ||
+        isKnownSocialReporterAuth();
     }
 
     function isEmailSuperAdmin() {

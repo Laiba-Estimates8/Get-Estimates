@@ -1,13 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useOutletContext } from "react-router-dom";
-import { getLatestBids, getSupportThreads } from "../firebase/services";
+import { getAdminDashboardMetrics } from "../firebase/services";
 import { toFriendlyError } from "../utils/format";
 
-const statCards = [
-  { title: "Pageviews", value: "50.8K", delta: "28.4%", deltaType: "up" },
-  { title: "Monthly users", value: "23.6K", delta: "12.6%", deltaType: "down" },
-  { title: "New sign ups", value: "756", delta: "3.1%", deltaType: "up" },
-  { title: "Subscriptions", value: "2.3K", delta: "11.3%", deltaType: "up" },
+const KPI_CONFIG = [
+  { key: "totalCustomers", title: "Customer accounts" },
+  { key: "newSignups", title: "New sign ups" },
+  { key: "liveBids", title: "Live bid projects" },
+  { key: "openSupport", title: "Open support" },
 ];
 
 function firstNameFromEmail(email) {
@@ -17,154 +17,348 @@ function firstNameFromEmail(email) {
   return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
 }
 
+function formatCount(value) {
+  const n = Number(value) || 0;
+  return new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(n);
+}
+
+function formatPkr(value) {
+  const n = Number(value) || 0;
+  if (n >= 10000000) return `PKR ${(n / 10000000).toFixed(1)}Cr`;
+  if (n >= 100000) return `PKR ${(n / 100000).toFixed(1)}L`;
+  if (n >= 1000) return `PKR ${(n / 1000).toFixed(1)}K`;
+  return `PKR ${formatCount(n)}`;
+}
+
+function formatDelta(value) {
+  const n = Number(value) || 0;
+  const sign = n > 0 ? "+" : "";
+  return `${sign}${n.toFixed(1)}%`;
+}
+
+function deltaType(value, inverse = false) {
+  const n = Number(value) || 0;
+  if (n === 0) return "flat";
+  const good = inverse ? n < 0 : n > 0;
+  return good ? "up" : "down";
+}
+
+function maxOfSeries(seriesList) {
+  const values = seriesList.flat().map((x) => Number(x) || 0);
+  return Math.max(1, ...values);
+}
+
+function linePoints(values, width, height, pad = 16) {
+  const max = maxOfSeries([values]);
+  const safeValues = values.length > 1 ? values : [values[0] ?? 0, values[0] ?? 0];
+  return safeValues
+    .map((value, index) => {
+      const x = pad + (index * (width - pad * 2)) / Math.max(1, safeValues.length - 1);
+      const y = height - pad - ((Number(value) || 0) / max) * (height - pad * 2);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(" ");
+}
+
+function areaPath(values, width, height, pad = 16) {
+  const points = linePoints(values, width, height, pad).split(" ");
+  if (!points.length) return "";
+  const firstX = points[0].split(",")[0];
+  const lastX = points[points.length - 1].split(",")[0];
+  return `M ${points.join(" L ")} L ${lastX},${height - pad} L ${firstX},${height - pad} Z`;
+}
+
+function LineChart({ labels, primary, secondary, primaryLabel, secondaryLabel }) {
+  const width = 720;
+  const height = 280;
+  const max = maxOfSeries([primary, secondary]);
+
+  return (
+    <div className="dashboard-chart-wrap">
+      <div className="dashboard-chart-legend">
+        <span><i className="dashboard-dot dashboard-dot-primary" />{primaryLabel}</span>
+        <span><i className="dashboard-dot dashboard-dot-secondary" />{secondaryLabel}</span>
+      </div>
+      <svg className="dashboard-chart dashboard-chart-large" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="dashboardPrimaryFill" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0%" stopColor="#4f9672" stopOpacity="0.24" />
+            <stop offset="100%" stopColor="#4f9672" stopOpacity="0" />
+          </linearGradient>
+          <linearGradient id="dashboardSecondaryFill" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0%" stopColor="#0ea5e9" stopOpacity="0.18" />
+            <stop offset="100%" stopColor="#0ea5e9" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        {[0.25, 0.5, 0.75].map((line) => (
+          <line
+            key={line}
+            x1="16"
+            x2={width - 16}
+            y1={16 + line * (height - 32)}
+            y2={16 + line * (height - 32)}
+            stroke="rgba(95,115,128,0.16)"
+            strokeWidth="1"
+          />
+        ))}
+        <path d={areaPath(primary, width, height)} fill="url(#dashboardPrimaryFill)" />
+        <path d={areaPath(secondary, width, height)} fill="url(#dashboardSecondaryFill)" />
+        <polyline points={linePoints(primary, width, height)} fill="none" stroke="#3f7f62" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+        <polyline points={linePoints(secondary, width, height)} fill="none" stroke="#0ea5e9" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      <div className="dashboard-axis">
+        {labels.map((label) => (
+          <span key={label}>{label}</span>
+        ))}
+      </div>
+      <p className="dashboard-chart-max">Peak value: {formatCount(max)}</p>
+    </div>
+  );
+}
+
+function BarChart({ labels, values, formatValue = formatCount }) {
+  const max = maxOfSeries([values]);
+  return (
+    <div className="dashboard-bars" role="img" aria-label="Monthly bar chart">
+      {values.map((value, index) => {
+        const height = Math.max(4, ((Number(value) || 0) / max) * 100);
+        return (
+          <div className="dashboard-bar-item" key={`${labels[index]}-${index}`}>
+            <div className="dashboard-bar-track">
+              <span className="dashboard-bar" style={{ height: `${height}%` }} />
+            </div>
+            <span className="dashboard-bar-value">{formatValue(value)}</span>
+            <span className="dashboard-bar-label">{labels[index]}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function StatusBars({ items }) {
+  const total = items.reduce((sum, item) => sum + (Number(item.value) || 0), 0);
+  return (
+    <div className="dashboard-status-bars">
+      {items.map((item) => {
+        const pct = total > 0 ? ((Number(item.value) || 0) / total) * 100 : 0;
+        return (
+          <div className="dashboard-status-row" key={item.label}>
+            <div className="row-spread">
+              <span>{item.label}</span>
+              <strong>{formatCount(item.value)}</strong>
+            </div>
+            <div className="dashboard-status-track">
+              <span style={{ width: `${pct}%` }} />
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function exportDashboardCsv(metrics) {
+  if (!metrics) return;
+  const rows = [
+    ["Metric", "Value"],
+    ["Generated at", metrics.generatedAtIso],
+    ["Customer accounts", metrics.cards.totalCustomers.value],
+    ["New sign ups this month", metrics.cards.newSignups.value],
+    ["Live bid projects", metrics.cards.liveBids.value],
+    ["Open support threads", metrics.cards.openSupport.value],
+    ["Estimated bid pipeline", metrics.totals.pipelineTotal],
+    ["Accepted quote value", metrics.totals.acceptedTotal],
+    ["Open vetting requests", metrics.totals.openVetting],
+    ["QR users", metrics.totals.qrUsers],
+  ];
+  const csv = rows.map((row) => row.map((cell) => `"${String(cell ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `admin-dashboard-${new Date().toISOString().slice(0, 10)}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 function DashboardPage() {
   const { user } = useOutletContext() ?? {};
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [metrics, setMetrics] = useState({ bids: 0, threads: 0 });
+  const [metrics, setMetrics] = useState(null);
+
+  async function loadDashboard() {
+    try {
+      setLoading(true);
+      setError("");
+      setMetrics(await getAdminDashboardMetrics());
+    } catch (err) {
+      setError(toFriendlyError(err, "Failed to load dashboard."));
+    } finally {
+      setLoading(false);
+    }
+  }
 
   useEffect(() => {
-    async function load() {
-      try {
-        setLoading(true);
-        setError("");
-        const [bids, threads] = await Promise.all([
-          getLatestBids(20),
-          getSupportThreads(20),
-        ]);
-        setMetrics({ bids: bids.length, threads: threads.length });
-      } catch (err) {
-        setError(toFriendlyError(err, "Failed to load dashboard."));
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    load();
+    void loadDashboard();
   }, []);
+
+  const cards = useMemo(() => {
+    if (!metrics) return [];
+    return KPI_CONFIG.map((config) => ({ ...config, ...metrics.cards[config.key] }));
+  }, [metrics]);
 
   return (
     <div className="dashboard">
       <header className="hero">
         <div>
           <h2>Welcome back, {firstNameFromEmail(user?.email)}</h2>
-          <p className="muted">An overview of estimates activity, bids, and support.</p>
+          <p className="muted">Live view of customer signups, bid projects, support, vetting, and QR activity.</p>
         </div>
         <div className="hero-actions">
-          <button className="btn btn-ghost" type="button">
+          <button className="btn btn-outline" type="button" onClick={() => exportDashboardCsv(metrics)} disabled={!metrics}>
             Export data
           </button>
-          <button className="btn btn-accent" type="button">
-            Create report
+          <button className="btn btn-accent" type="button" onClick={() => void loadDashboard()} disabled={loading}>
+            {loading ? "Refreshing..." : "Refresh"}
           </button>
         </div>
       </header>
 
-      <section className="kpi-grid">
-        {statCards.map((card) => (
-          <article className="dark-card kpi-card" key={card.title}>
+      {error ? <p className="error">{error}</p> : null}
+
+      <section className="kpi-grid" aria-label="Dashboard key metrics">
+        {(loading && !metrics ? KPI_CONFIG : cards).map((card) => (
+          <article className="dark-card kpi-card" key={card.key}>
             <p className="card-label">{card.title}</p>
             <div className="row-spread">
-              <p className="kpi-value">{card.value}</p>
-              <span className={card.deltaType === "up" ? "pill up" : "pill down"}>
-                {card.delta}
+              <p className="kpi-value">{metrics ? formatCount(card.value) : "-"}</p>
+              <span className={`pill ${deltaType(card.delta, card.key === "openSupport")}`}>
+                {metrics ? formatDelta(card.delta) : "-"}
               </span>
             </div>
+            <p className="dashboard-card-caption">{metrics ? card.caption : "Loading live data"}</p>
           </article>
         ))}
       </section>
 
-      <section className="insights-grid">
+      <section className="insights-grid" aria-label="Dashboard charts">
         <article className="dark-card trend-card">
           <div className="row-spread baseline">
             <div>
-              <p className="card-label">Total revenue</p>
+              <p className="card-label">Monthly activity</p>
               <div className="row-inline">
-                <h3 className="panel-value">$240.8K</h3>
-                <span className="pill up">24.6%</span>
+                <h3 className="panel-value">{metrics ? `${formatCount(metrics.totals.bidProjects)} bids` : "Loading"}</h3>
+                <span className="dashboard-subtle">last 6 months</span>
               </div>
             </div>
-            <div className="legend">
-              <span className="dot dot-a" />
-              Revenue
-              <span className="dot dot-b" />
-              Expenses
-            </div>
           </div>
-          <svg className="chart chart-main" viewBox="0 0 760 320" preserveAspectRatio="none">
-            <defs>
-              <linearGradient id="fillPurple" x1="0" x2="0" y1="0" y2="1">
-                <stop offset="0%" stopColor="#7f3df0" stopOpacity="0.25" />
-                <stop offset="100%" stopColor="#7f3df0" stopOpacity="0" />
-              </linearGradient>
-              <linearGradient id="fillCyan" x1="0" x2="0" y1="0" y2="1">
-                <stop offset="0%" stopColor="#00c2ff" stopOpacity="0.2" />
-                <stop offset="100%" stopColor="#00c2ff" stopOpacity="0" />
-              </linearGradient>
-            </defs>
-            <path d="M0 300 C120 280,180 190,260 170 C330 150,410 210,500 140 C560 95,640 70,760 60 L760 320 L0 320 Z" fill="url(#fillPurple)" />
-            <path d="M0 260 C120 180,180 295,260 240 C340 190,410 280,500 170 C575 70,640 230,760 190 L760 320 L0 320 Z" fill="url(#fillCyan)" />
-            <path d="M0 300 C120 280,180 190,260 170 C330 150,410 210,500 140 C560 95,640 70,760 60" stroke="#c03cff" strokeWidth="3" fill="none" />
-            <path d="M0 260 C120 180,180 295,260 240 C340 190,410 280,500 170 C575 70,640 230,760 190" stroke="#00b8ff" strokeWidth="3" fill="none" />
-          </svg>
+          {metrics ? (
+            <LineChart
+              labels={metrics.series.labels}
+              primary={metrics.series.bidMonthCounts}
+              secondary={metrics.series.userMonthCounts}
+              primaryLabel="Bid projects"
+              secondaryLabel="New customers"
+            />
+          ) : (
+            <p className="admin-loading"><span className="admin-spinner" aria-hidden="true" /> Loading activity chart...</p>
+          )}
         </article>
 
         <article className="side-stack">
           <section className="dark-card">
-            <p className="card-label">Total profit</p>
+            <p className="card-label">Estimated bid pipeline</p>
             <div className="row-inline">
-              <h3 className="panel-value">$144.6K</h3>
-              <span className="pill up">28.5%</span>
+              <h3 className="panel-value">{metrics ? formatPkr(metrics.totals.pipelineTotal) : "Loading"}</h3>
+              {metrics ? (
+                <span className={`pill ${deltaType(metrics.cards.liveBids.delta)}`}>
+                  {formatDelta(metrics.cards.liveBids.delta)}
+                </span>
+              ) : null}
             </div>
-            <svg className="chart" viewBox="0 0 320 90" preserveAspectRatio="none">
-              <rect x="10" y="24" width="8" height="46" fill="#b238ff" />
-              <rect x="26" y="14" width="8" height="56" fill="#00bbff" />
-              <rect x="42" y="22" width="8" height="48" fill="#b238ff" />
-              <rect x="58" y="30" width="8" height="40" fill="#00bbff" />
-              <rect x="74" y="12" width="8" height="58" fill="#b238ff" />
-              <rect x="90" y="18" width="8" height="52" fill="#00bbff" />
-              <rect x="106" y="10" width="8" height="60" fill="#b238ff" />
-              <rect x="122" y="22" width="8" height="48" fill="#00bbff" />
-              <rect x="138" y="8" width="8" height="62" fill="#b238ff" />
-              <rect x="154" y="26" width="8" height="44" fill="#00bbff" />
-              <rect x="170" y="16" width="8" height="54" fill="#b238ff" />
-              <rect x="186" y="32" width="8" height="38" fill="#00bbff" />
-              <rect x="202" y="20" width="8" height="50" fill="#b238ff" />
-              <rect x="218" y="27" width="8" height="43" fill="#00bbff" />
-              <rect x="234" y="15" width="8" height="55" fill="#b238ff" />
-              <rect x="250" y="25" width="8" height="45" fill="#00bbff" />
-              <rect x="266" y="19" width="8" height="51" fill="#b238ff" />
-              <rect x="282" y="11" width="8" height="59" fill="#00bbff" />
-            </svg>
-            <p className="link">View report</p>
+            {metrics ? (
+              <BarChart labels={metrics.series.labels} values={metrics.series.pipelineByMonth} formatValue={formatPkr} />
+            ) : null}
           </section>
 
           <section className="dark-card">
-            <p className="card-label">Total sessions</p>
+            <p className="card-label">Support status</p>
             <div className="row-inline">
-              <h3 className="panel-value">400</h3>
-              <span className="pill up">16.8%</span>
+              <h3 className="panel-value">{metrics ? formatCount(metrics.totals.supportThreads) : "Loading"}</h3>
+              <span className="dashboard-subtle">recent threads</span>
             </div>
-            <svg className="chart" viewBox="0 0 320 90" preserveAspectRatio="none">
-              <path d="M0 82 L20 76 L40 58 L60 70 L80 48 L100 64 L120 68 L140 72 L160 60 L180 34 L200 66 L220 67 L240 67 L260 54 L280 72 L300 80" stroke="#b238ff" strokeWidth="3" fill="none" />
-            </svg>
-            <p className="link">View report</p>
+            {metrics ? <StatusBars items={metrics.supportStatus} /> : null}
           </section>
 
           <section className="dark-card mini-metrics">
             <div>
-              <p className="card-label">Recent bids</p>
-              <p className="panel-value">{loading ? "-" : metrics.bids}</p>
+              <p className="card-label">Open vetting</p>
+              <p className="panel-value">{metrics ? formatCount(metrics.totals.openVetting) : "-"}</p>
             </div>
             <div>
-              <p className="card-label">Open support threads</p>
-              <p className="panel-value">{loading ? "-" : metrics.threads}</p>
+              <p className="card-label">QR users</p>
+              <p className="panel-value">{metrics ? formatCount(metrics.totals.qrUsers) : "-"}</p>
             </div>
           </section>
         </article>
       </section>
 
-      {error ? <p className="error">{error}</p> : null}
+      <section className="dashboard-lower-grid">
+        <article className="dark-card">
+          <div className="row-spread">
+            <div>
+              <p className="card-label">Workload trend</p>
+              <h3 className="panel-value">Support and vetting</h3>
+            </div>
+          </div>
+          {metrics ? (
+            <LineChart
+              labels={metrics.series.labels}
+              primary={metrics.series.supportByMonth}
+              secondary={metrics.series.vettingByMonth}
+              primaryLabel="Support"
+              secondaryLabel="Vetting"
+            />
+          ) : null}
+        </article>
+
+        <article className="dark-card">
+          <div className="row-spread">
+            <div>
+              <p className="card-label">Recent Bid Eye projects</p>
+              <h3 className="panel-value">{metrics ? formatCount(metrics.recentBids.length) : "-"}</h3>
+            </div>
+          </div>
+          {metrics && metrics.recentBids.length > 0 ? (
+            <div className="dashboard-table-wrap">
+              <table className="dashboard-table">
+                <thead>
+                  <tr>
+                    <th>Project</th>
+                    <th>Homeowner</th>
+                    <th>Budget</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {metrics.recentBids.map((bid) => (
+                    <tr key={bid.id}>
+                      <td>{bid.title}</td>
+                      <td>{bid.homeowner}</td>
+                      <td>{formatPkr(bid.amount)}</td>
+                      <td>{bid.status}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="muted">No recent Bid Eye projects.</p>
+          )}
+        </article>
+      </section>
     </div>
   );
 }
