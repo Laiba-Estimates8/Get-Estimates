@@ -366,6 +366,7 @@ class AppRouter {
         builder: (state) => FabricatorProtectedRouteGate(
           routeName: fabricatorProfile,
           routeArguments: _args(state),
+          allowVerificationRequired: true,
           child: const FabricatorProfilePage(),
         ),
       ),
