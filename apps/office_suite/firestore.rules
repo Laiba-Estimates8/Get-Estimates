@@ -1,3 +1,7 @@
+// Shared GetEstimates Firestore rules.
+// Root file is authoritative.
+// If an app keeps a mirrored copy, update root first and then sync every mirrored app copy in the same slice.
+// Do not change one app mirror without reconciling the root file and the other mirrors.
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -560,7 +564,12 @@ service cloud.firestore {
     // Bid Eye live projects + responses.
     match /bid_projects/{projectId} {
       // Homeowners post projects; fabricators read listings matching their category/sub-category.
-      allow read: if isSignedIn() && canReadBidProject(resource.data);
+      allow get: if isSignedIn() && canReadBidProject(resource.data);
+      allow list: if isSignedIn() && (
+        resource.data.homeownerId == request.auth.uid ||
+        isProjectAdminUid() ||
+        isEmailSuperAdmin()
+      );
       allow create: if isSignedIn() &&
         isHomeownerAppUser() &&
         request.resource.data.homeownerId == request.auth.uid &&
@@ -747,9 +756,14 @@ service cloud.firestore {
 
     // Saved estimates — homeowners store and retrieve their own estimates.
     match /saved_estimates/{docId} {
-      allow read: if isSignedIn() && (
+      allow get: if isSignedIn() && (
         isAdminOrSupport() ||
         resource.data.userId == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        isProjectAdminUid() ||
+        isEmailSuperAdmin()
       );
       allow create: if isSignedIn() && (
         isAdminOrSupport() ||
@@ -769,9 +783,14 @@ service cloud.firestore {
     // Homeowners can create notifications for themselves (e.g., estimate saved).
     // Admin/support can read and write all notifications.
     match /notifications/{notificationId} {
-      allow read: if isSignedIn() && (
+      allow get: if isSignedIn() && (
         isAdminOrSupport() ||
         resource.data.targetUserId == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        resource.data.targetUserId == request.auth.uid ||
+        isProjectAdminUid() ||
+        isEmailSuperAdmin()
       );
       allow create: if isSignedIn() && (
         isAdminOrSupport() ||
@@ -865,6 +884,11 @@ service cloud.firestore {
           )
         )
       );
+      allow delete: if isSignedIn() && isAdminOrSupport();
+    }
+
+    match /social_content_planner_days/{dateKey} {
+      allow read, create, update: if isSignedIn() && (isAdminOrSupport() || isSocialReporter());
       allow delete: if isSignedIn() && isAdminOrSupport();
     }
 

@@ -1,3 +1,7 @@
+// Shared GetEstimates Firestore rules.
+// Root file is authoritative.
+// If an app keeps a mirrored copy, update root first and then sync every mirrored app copy in the same slice.
+// Do not change one app mirror without reconciling the root file and the other mirrors.
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {

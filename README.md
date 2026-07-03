@@ -26,6 +26,7 @@ Default direction:
 ## Shared Firebase Ownership
 
 All GetEstimates apps use one interconnected Firebase backend. Because of that, Firebase schema and security ownership lives at the repo root, not inside one app.
+There is one source of truth only.
 
 ### Root Source Of Truth
 
@@ -38,6 +39,8 @@ These files are the shared authority for backend behavior across apps:
 - [storage.rules](/E:/Get-Estimates/storage.rules)
 - [storage.cors.json](/E:/Get-Estimates/storage.cors.json)
 - repo-root Firebase functions and shared backend docs when applicable
+
+Do not create a second schema, rule, or index authority inside an app folder.
 
 If a change affects:
 
@@ -62,7 +65,7 @@ App folders may keep Firebase files that are strictly app-specific bootstrap or 
 - Android/iOS/web Firebase startup code
 - device capabilities, entitlements, manifests, and signing-related Firebase wiring
 
-Those files configure how one app connects to Firebase. They do not own the shared schema.
+Those files configure how one app connects to Firebase. They do not own schema, rules, indexes, or shared backend policy.
 
 ## Working Rule
 
@@ -70,8 +73,9 @@ When you touch Firebase-backed code inside an app:
 
 1. Update the feature code inside the app using clean architecture boundaries.
 2. Step back to repo root and review whether the shared backend contract changed.
-3. If the contract changed, update the root Firebase files and shared backend documentation in the same slice.
-4. Update the relevant changelog entry before finishing.
+3. If the contract changed, edit the root source of truth there instead of defining backend contract changes inside the app.
+4. Make only the shared-contract change required for your slice and avoid unrelated rule changes for other apps.
+5. Update the relevant changelog entry before finishing.
 
 ## App Notes
 

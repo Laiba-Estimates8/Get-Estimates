@@ -10,7 +10,7 @@ All Flutter work in GetEstimates should move toward:
 - Repository contracts plus repository implementations
 - Offline-first repositories and data sources
 - Exact shared/core split where `core/` is technical infrastructure only and top-level `shared/` owns reusable UI, value objects, validators, enums, and app-level presentation helpers
-- Shared Firebase schema governance from the repo root because all GetEstimates apps use one interconnected Firebase backend
+- Shared Firebase schema governance from the repo root because all GetEstimates apps use one interconnected Firebase backend and there must be one source of truth
 
 Use these rules for every app under `apps/`, including homeowner, fabricator, admin-panel, and future shared Flutter surfaces.
 
@@ -105,6 +105,12 @@ Use this as the authoritative target for new Flutter work and for touched legacy
 
 - All GetEstimates apps under `apps/` share one Firebase backend and must be treated as clients of the same cross-app schema.
 - Shared Firebase schema, security rules, indexes, Storage path policy, and project-level deploy config are owned at the repo root, not inside an individual app.
+- There is exactly one source of truth for shared backend contracts:
+  - root schema documentation
+  - root Firestore rules
+  - root Firestore indexes
+  - root Storage rules
+  - root Firebase deploy config
 - The root shared Firebase authority files are:
   - `firebase.json`
   - `.firebaserc`
@@ -119,6 +125,12 @@ Use this as the authoritative target for new Flutter work and for touched legacy
   - `GoogleService-Info.plist`
   - per-app Firebase initialization wrappers
   - manifest, entitlement, SHA, package-name, bundle-id, and device capability wiring
+- App folders must not become secondary sources of truth for:
+  - schema definitions
+  - collection contracts
+  - access rules
+  - index requirements
+  - storage policy
 - If a Flutter change adds or changes:
   - collection names
   - field semantics
@@ -127,7 +139,9 @@ Use this as the authoritative target for new Flutter work and for touched legacy
   - storage path rules
   - cross-app auth or role expectations
   then update the root shared Firebase source of truth and the shared backend documentation in the same slice.
-- Do not let one app silently invent a Firebase schema other apps cannot discover. Shared backend knowledge must live at repo root so homeowner, fabricator, admin-panel, office-suite, and website all inherit the same contract.
+- Do not let one app silently invent a Firebase schema other apps cannot discover.
+- Shared backend knowledge must live at repo root so homeowner, fabricator, admin-panel, office-suite, and website all inherit the same contract.
+- When editing root backend contracts from one app lane, make only the minimal shared change needed and do not mix in unrelated rule behavior for other apps unless the contract truly requires it.
 
 ## Flutter + Firebase Ownership Rules
 

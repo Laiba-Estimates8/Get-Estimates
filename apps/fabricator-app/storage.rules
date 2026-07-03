@@ -1,3 +1,7 @@
+// Shared GetEstimates Storage rules.
+// Root file is authoritative.
+// If an app keeps a mirrored copy, update root first and then sync every mirrored app copy in the same slice.
+// Do not change one app mirror without reconciling the root file and the other mirrors.
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
@@ -224,6 +228,11 @@ service firebase.storage {
     // Social calendar feasibility PDFs (admin Social Media Tracking).
     match /admin_social_calendar/{designId}/{fileName} {
       allow read, write, delete: if isSignedIn() && isAdminOrSupport();
+    }
+
+    match /social_content_planner/{allPaths=**} {
+      allow read, write: if isSignedIn() && (isAdminOrSupport() || hasAnyRole(['social_reporter', 'socialreporter']));
+      allow delete: if isSignedIn() && isAdminOrSupport();
     }
 
     // Social reporter weekly/monthly PDFs (single combined PDF per report).
