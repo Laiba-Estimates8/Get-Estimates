@@ -4,6 +4,7 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/auth/domain/entities/fabricator_verification_submission.dart';
 import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
 import 'package:app/features/auth/presentation/cubit/fabricator_verification_cubit.dart';
+import 'package:app/shared/config/fabricator_category_map.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -21,11 +22,6 @@ class _FabricatorVerificationPageState
     extends State<FabricatorVerificationPage> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
-  static const List<String> _workCategoryOptions = <String>[
-    'FWC-1',
-    'FWC-2',
-    'FWC-3',
-  ];
 
   final TextEditingController _companyNameController = TextEditingController();
   final TextEditingController _companyPersonController =
@@ -260,7 +256,14 @@ class _FabricatorVerificationPageState
                                   label: 'Fabricated Work Category *',
                                   hintText: 'Select fabricated work category',
                                   value: _selectedWorkCategory,
-                                  options: _workCategoryOptions,
+                                  options: FabricatorCategoryMap.workCategories
+                                      .map(
+                                        (category) => _DropdownOption(
+                                          value: category.code,
+                                          label: category.label,
+                                        ),
+                                      )
+                                      .toList(growable: false),
                                   fillColor: fieldFill,
                                   borderColor: borderColor,
                                   onChanged: isSubmitting
@@ -464,6 +467,13 @@ class _FabricatorVerificationPageState
   }
 }
 
+class _DropdownOption {
+  const _DropdownOption({required this.value, required this.label});
+
+  final String value;
+  final String label;
+}
+
 class _VerificationDropdownField extends StatelessWidget {
   const _VerificationDropdownField({
     required this.data,
@@ -480,7 +490,7 @@ class _VerificationDropdownField extends StatelessWidget {
   final String label;
   final String hintText;
   final String? value;
-  final List<String> options;
+  final List<_DropdownOption> options;
   final Color fillColor;
   final Color borderColor;
   final ValueChanged<String?>? onChanged;
@@ -538,9 +548,9 @@ class _VerificationDropdownField extends StatelessWidget {
           items: options
               .map(
                 (option) => DropdownMenuItem<String>(
-                  value: option,
+                  value: option.value,
                   child: Text(
-                    option,
+                    option.label,
                     style: TextStyle(
                       color: AppColors.textFor(context),
                       fontWeight: FontWeight.w500,
