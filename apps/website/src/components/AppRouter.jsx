@@ -28,36 +28,12 @@ const KNOWN_ROUTES = new Set([
   "/qr-portal",
 ]);
 
-function NotFoundPage({ onBackHome }) {
-  useEffect(() => {
-    setSeo({
-      title: "Page Not Found | Get Estimates",
-      description: "This Get Estimates page could not be found. Return home to browse furniture, inspiration, and project estimates.",
-      path: "/404",
-      image: "/home-furnishing.jpg",
-      robots: "noindex,follow",
-      structuredData: getWebPageStructuredData({
-        title: "Page Not Found | Get Estimates",
-        description:
-          "This Get Estimates page could not be found. Return home to browse furniture, inspiration, and project estimates.",
-        path: "/404",
-        image: "/home-furnishing.jpg",
-      }),
-    });
-  }, []);
-
+function PageLoader() {
   return (
-    <div className="estimates-page not-found-page">
-      <div className="not-found-page__inner">
-        <img src="/logo-dark-transparent.png?v=2" alt="Get Estimates" className="not-found-page__logo" />
-        <p className="not-found-page__kicker">404</p>
-        <h1 className="not-found-page__title">Page not found</h1>
-        <p className="not-found-page__text">
-          The page you opened is not available. You can return home and continue browsing inspiration, categories, and estimates.
-        </p>
-        <button type="button" className="not-found-page__button" onClick={onBackHome}>
-          Back to home
-        </button>
+    <div className="estimates-page route-loader" aria-live="polite" aria-busy="true">
+      <div className="route-loader__inner">
+        <img src="/logo-dark-transparent.png?v=2" alt="Get Estimates" className="route-loader__logo" />
+        <div className="route-loader__spinner" aria-hidden="true" />
       </div>
     </div>
   );
@@ -65,10 +41,14 @@ function NotFoundPage({ onBackHome }) {
 
 export function AppRouter() {
   const [currentPath, setCurrentPath] = useState(window.location.pathname);
+  const [isPageLoading, setIsPageLoading] = useState(false);
+  const isKnownRoute = KNOWN_ROUTES.has(currentPath);
 
   useEffect(() => {
     const handlePopState = () => {
+      setIsPageLoading(true);
       setCurrentPath(window.location.pathname);
+      window.setTimeout(() => setIsPageLoading(false), 120);
     };
 
     window.addEventListener('popstate', handlePopState);
@@ -161,6 +141,7 @@ export function AppRouter() {
 
   // Handle navigation
   const navigate = (path) => {
+    setIsPageLoading(true);
     window.history.pushState({}, "", path);
     setCurrentPath(window.location.pathname);
 
@@ -174,11 +155,26 @@ export function AppRouter() {
         }
         window.scrollTo(0, 0);
       });
+      window.setTimeout(() => setIsPageLoading(false), 120);
       return;
     }
 
     window.scrollTo(0, 0);
+    window.setTimeout(() => setIsPageLoading(false), 120);
   };
+
+  useEffect(() => {
+    if (isKnownRoute) return undefined;
+
+    const timer = window.setTimeout(() => {
+      window.history.replaceState({}, "", "/");
+      setCurrentPath("/");
+      setIsPageLoading(false);
+      window.scrollTo(0, 0);
+    }, 180);
+
+    return () => window.clearTimeout(timer);
+  }, [currentPath, isKnownRoute]);
 
   // Update footer links to use navigation
   useEffect(() => {
@@ -283,14 +279,15 @@ export function AppRouter() {
       return <QrPortalPage />;
     
     default:
-      return KNOWN_ROUTES.has(currentPath)
+      return isKnownRoute
         ? <EstimatesLandingChrome />
-        : <NotFoundPage onBackHome={() => navigate('/')} />;
+        : <EstimatesLandingChrome />;
     }
   };
 
   return (
     <>
+      {isPageLoading || !isKnownRoute ? <PageLoader /> : null}
       {renderPage()}
       <ChatWidget />
     </>

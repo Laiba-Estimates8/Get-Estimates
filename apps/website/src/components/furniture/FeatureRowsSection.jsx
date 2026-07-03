@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useScrollRevealProgress } from "../../hooks/useScrollRevealProgress";
 
 const FEATURE_ROWS = [
   {
@@ -67,81 +67,90 @@ const FEATURE_ROWS = [
   },
 ];
 
-export function FeatureRowsSection() {
-  const sectionRef = useRef(null);
-  const [visibleRows, setVisibleRows] = useState([]);
+function FeatureRow({ feature, index }) {
+  const [rowRef, progress] = useScrollRevealProgress({
+    endLineRatio: 0.62,
+    easing: 0.16,
+  });
+  const direction = feature.flip ? -1 : 1;
+  const isVisible = progress > 0.14;
+  const settle = 1 - progress;
 
-  useEffect(() => {
-    const root = sectionRef.current;
-    if (!root) return undefined;
+  const rowStyle = {
+    opacity: 0.46 + progress * 0.54,
+    transform: `translate3d(0, ${settle * 54}px, 0) scale(${0.968 + progress * 0.032})`,
+    filter: `blur(${settle * 1.5}px)`,
+  };
 
-    const cards = Array.from(root.querySelectorAll("[data-reveal-row]"));
+  const copyStyle = {
+    opacity: 0.28 + progress * 0.72,
+    transform: `translate3d(${direction * settle * 32}px, ${settle * 20}px, 0)`,
+    filter: `blur(${settle * 1.1}px)`,
+  };
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (!entry.isIntersecting) return;
-          const index = Number(entry.target.getAttribute("data-reveal-row"));
-          setVisibleRows((current) => (current.includes(index) ? current : [...current, index]));
-          observer.unobserve(entry.target);
-        });
-      },
-      { threshold: 0.2, rootMargin: "0px 0px -10% 0px" }
-    );
-
-    cards.forEach((card) => observer.observe(card));
-
-    return () => observer.disconnect();
-  }, []);
+  const visualStyle = {
+    opacity: 0.4 + progress * 0.6,
+    transform: `translate3d(${direction * -1 * settle * 44}px, ${settle * 10}px, 0) scale(${0.95 + progress * 0.05}) rotateX(${settle * 4}deg) rotateY(${direction * settle * 7}deg)`,
+    filter: `blur(${settle * 0.8}px) saturate(${0.88 + progress * 0.12})`,
+  };
 
   return (
-    <section ref={sectionRef} className="est-feats est-feats--rows" id="features" aria-labelledby="est-feats-title">
-      <div className="est-feats__inner">
-        {FEATURE_ROWS.map((feature, index) => (
-          <article
-            key={feature.id}
-            data-reveal-row={index}
-            className={`est-feat${feature.flip ? " est-feat--flip" : ""}${visibleRows.includes(index) ? " is-visible" : ""}`}
-          >
-            <div className="est-feat__copy" style={{ transitionDelay: `${index * 90}ms` }}>
-              <p className="est-feat__tag">{feature.tag}</p>
-              <h3 id={index === 0 ? "est-feats-title" : undefined} className="est-feat__title">
-                {feature.title}
-              </h3>
-              <p className="est-feat__body">{feature.body}</p>
-              <a href={feature.href} className="est-feat__link">
-                {feature.link} <span aria-hidden="true">-&gt;</span>
-              </a>
-            </div>
+    <article
+      ref={rowRef}
+      data-reveal-row={index}
+      className={`est-feat${feature.flip ? " est-feat--flip" : ""}${isVisible ? " is-visible" : ""}`}
+      style={rowStyle}
+    >
+      <div className="est-feat__copy" style={copyStyle}>
+        <p className="est-feat__tag">{feature.tag}</p>
+        <h3 id={index === 0 ? "est-feats-title" : undefined} className="est-feat__title">
+          {feature.title}
+        </h3>
+        <p className="est-feat__body">{feature.body}</p>
+        <a href={feature.href} className="est-feat__link">
+          {feature.link} <span aria-hidden="true">-&gt;</span>
+        </a>
+      </div>
 
+      <div className={`est-feat__visual est-feat__visual--${feature.image}`} style={visualStyle}>
+        <img
+          className="est-feat__image"
+          src={feature.imageSrc}
+          alt={feature.imageAlt}
+          loading="lazy"
+          draggable="false"
+        />
+        <div className="est-feat__media" aria-hidden="true" />
+        {feature.chips.map((chip, chipIndex) => {
+          const chipSettle = Math.max(0, settle - chipIndex * 0.08);
+          const chipDirection = chip.pos === "tl" ? -1 : 1;
+          return (
             <div
-              className={`est-feat__visual est-feat__visual--${feature.image}`}
-              style={{ transitionDelay: `${index * 120 + 100}ms` }}
+              key={`${feature.id}-${chip.pos}`}
+              className={`est-feat__chip est-feat__chip--${chip.pos}`}
+              style={{
+                opacity: Math.min(1, 0.2 + progress * 1.15),
+                transform: `translate3d(${chipDirection * chipSettle * 20}px, ${chipSettle * 18}px, 0) scale(${0.9 + progress * 0.1})`,
+              }}
             >
-              <img
-                className="est-feat__image"
-                src={feature.imageSrc}
-                alt={feature.imageAlt}
-                loading="lazy"
-                draggable="false"
-              />
-              <div className="est-feat__media" aria-hidden="true" />
-              {feature.chips.map((chip) => (
-                <div
-                  key={`${feature.id}-${chip.pos}`}
-                  className={`est-feat__chip est-feat__chip--${chip.pos}`}
-                  style={{ transitionDelay: `${index * 120 + 180}ms` }}
-                >
-                  <div className="est-feat__chip-icon">{chip.icon}</div>
-                  <div className="est-feat__chip-info">
-                    <span className="est-feat__chip-label">{chip.label}</span>
-                    <span>{chip.value}</span>
-                  </div>
-                </div>
-              ))}
+              <div className="est-feat__chip-icon">{chip.icon}</div>
+              <div className="est-feat__chip-info">
+                <span className="est-feat__chip-label">{chip.label}</span>
+                <span>{chip.value}</span>
+              </div>
             </div>
-          </article>
-        ))}
+          );
+        })}
+      </div>
+    </article>
+  );
+}
+
+export function FeatureRowsSection() {
+  return (
+    <section className="est-feats est-feats--rows" id="features" aria-labelledby="est-feats-title">
+      <div className="est-feats__inner">
+        {FEATURE_ROWS.map((feature, index) => <FeatureRow key={feature.id} feature={feature} index={index} />)}
       </div>
     </section>
   );
