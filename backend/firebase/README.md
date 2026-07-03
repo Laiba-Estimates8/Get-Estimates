@@ -59,8 +59,7 @@ When a change affects shared collections, fields, rules, indexes, storage paths,
 1. Read the relevant contract docs in `backend/firebase/`.
 2. Update the root deploy file first.
 3. Update the matching docs in `backend/firebase/` in the same slice.
-4. Sync any app-level mirror files of the same artifact type.
-5. Update the repo-wide changelog and any affected app changelogs.
+4. Update the repo-wide changelog and any affected app changelogs.
 
 ## Current Baseline Version
 

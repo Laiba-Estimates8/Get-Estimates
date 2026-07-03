@@ -13,9 +13,9 @@
 
 | App | Current Backend Posture | Mirror Files | Minimum Notes |
 | --- | --- | --- | --- |
-| `homeowner-app` | consumer of shared identity, bids, support, notifications, gallery, saved estimates | `firestore.rules`, `firestore.indexes.json`, `storage.rules` | must sync mirrors whenever root shared artifacts of the same type change |
-| `fabricator-app` | consumer of shared identity, bids, support, notifications, gallery, fabricator verification, saved estimates | `firestore.rules`, `firestore.indexes.json`, `storage.rules` | must sync mirrors whenever root shared artifacts of the same type change |
-| `office_suite` | consumer of shared identity plus office operations collections | `firestore.rules`, `firestore.indexes.json` | no storage mirror currently, but storage rules still apply at root |
+| `homeowner-app` | consumer of shared identity, bids, support, notifications, gallery, saved estimates | none | root-only backend governance; app-local Firebase files are bootstrap only |
+| `fabricator-app` | consumer of shared identity, bids, support, notifications, gallery, fabricator verification, saved estimates | none | root-only backend governance; app-local Firebase files are bootstrap only |
+| `office_suite` | consumer of shared identity plus office operations collections | none | root-only backend governance; storage rules still apply from root |
 | `admin-panel` | elevated operator for catalog, support, moderation, social planner, and oversight flows | none currently | root backend review required for any shared rule or index change |
 | `website` | consumer of shared public catalog, support entry, newsletter/contact flows, and auth bootstrap | none currently | root backend review required for any shared rule or index change |
 
@@ -25,7 +25,6 @@
 - every shared backend change must update:
   - root deploy file
   - `backend/firebase/` documentation
-  - app mirrors when present
   - changelogs
 - breaking contract changes must explicitly document:
   - affected apps
