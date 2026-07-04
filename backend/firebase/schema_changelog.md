@@ -113,3 +113,191 @@ Why:
 Related migration record:
 
 - [2026-07-03-005-fabricator-verification-storage-content-type-compatibility-fix.md](./migrations/2026-07-03-005-fabricator-verification-storage-content-type-compatibility-fix.md)
+
+## 2026-07-04 - Fabricator Verification Access Alignment And Shared Trade-Code Fix
+
+- `schema_version`: `2026.07.04.1`
+- `firestore_rules_version`: `2026.07.04.1`
+- `firestore_indexes_version`: `2026.07.03.1`
+- `storage_policy_version`: `2026.07.03.2`
+
+What changed:
+
+- aligned the root Firestore helper that maps `fabricatedWorkCategoryCode` to `fabricatorType` with the live homeowner and fabricator app contract:
+  - `FWC-1` -> `aluminum_upvc`
+  - `FWC-2` -> `iron_steel`
+  - `FWC-3` -> `wood`
+  - `FWC-4` -> `ceilings`
+- allowed `wood` as a valid shared fabricator trade type in the root Firestore rules
+- corrected the readable shared Storage schema documentation so the `fabricators/licenses/{uid}/**` upload policy matches the already-live `image/*` content-type rule
+
+Why:
+
+- newly verified fabricators were being written with the newer cross-app work-category codes, but the root Firestore rule helper still interpreted those codes using an older mapping
+- that drift risked misclassifying fabricators for shared bid-access decisions after verification, even though the apps themselves had already moved to the newer category contract
+- the readable Storage schema doc still lagged behind the root Storage rule that was introduced to unblock phone-auth fabricator license uploads
+
+Related migration record:
+
+- [2026-07-04-001-fabricator-verification-access-alignment-and-shared-trade-code-fix.md](./migrations/2026-07-04-001-fabricator-verification-access-alignment-and-shared-trade-code-fix.md)
+
+## 2026-07-04 - Fabricator License Storage Upload Compatibility Hardening
+
+- `schema_version`: `2026.07.04.2`
+- `firestore_rules_version`: `2026.07.04.1`
+- `firestore_indexes_version`: `2026.07.03.1`
+- `storage_policy_version`: `2026.07.04.1`
+
+What changed:
+
+- hardened the shared Storage rule for `fabricators/licenses/{uid}/**` so owner uploads still pass when Android reports:
+  - a normal `image/*` content type
+  - `application/octet-stream`
+  - no content type metadata at all
+- aligned the shared size guard with the app-side validator by allowing files up to and including `5 MB`
+
+Why:
+
+- the fabricator verification flow is still failing with `firebase_storage/unauthorized` on Android during company-license upload
+- the app already restricts selection to JPG or PNG and already enforces the same 5 MB limit client-side, so the safest shared backend fix is to make this one Storage path tolerant of Android upload metadata differences without widening access to other app paths
+
+Related migration record:
+
+- [2026-07-04-002-fabricator-license-storage-upload-compatibility-hardening.md](./migrations/2026-07-04-002-fabricator-license-storage-upload-compatibility-hardening.md)
+
+## 2026-07-04 - Fabricator License Owner Upload Rule Simplification
+
+- `schema_version`: `2026.07.04.3`
+- `firestore_rules_version`: `2026.07.04.1`
+- `firestore_indexes_version`: `2026.07.03.1`
+- `storage_policy_version`: `2026.07.04.2`
+
+What changed:
+
+- simplified the shared owner-upload rule for `fabricators/licenses/{uid}/**`
+- owner uploads on that path now require only:
+  - a signed-in caller
+  - caller uid equal to the `{uid}` path segment
+  - file size at or below `5 MB`
+- removed content-type gating from that single owner-upload path so Android upload-session metadata cannot cause false `unauthorized` responses for valid license images
+
+Why:
+
+- the fabricator app is still hitting `firebase_storage/unauthorized` during upload even after allowing broader MIME metadata shapes
+- the app already restricts the picked file to JPG or PNG before upload, so the narrowest reliable backend fix is to stop evaluating content type in the shared Storage rule for this one owner-scoped verification path
+
+Related migration record:
+
+- [2026-07-04-003-fabricator-license-owner-upload-rule-simplification.md](./migrations/2026-07-04-003-fabricator-license-owner-upload-rule-simplification.md)
+
+## 2026-07-04 - Fabricator License Owner Upload Metadata-Independence Fix
+
+- `schema_version`: `2026.07.04.3`
+- `firestore_rules_version`: `2026.07.04.1`
+- `firestore_indexes_version`: `2026.07.03.1`
+- `storage_policy_version`: `2026.07.04.3`
+
+What changed:
+
+- removed the remaining shared Storage `request.resource.size` dependency from the owner helper used by `fabricators/licenses/{uid}/**`
+- owner uploads on that one fabricator verification path now require only:
+  - a signed-in caller
+  - caller uid equal to the `{uid}` path segment
+- kept the surrounding read rules and admin/support access unchanged for all other shared Storage paths
+
+Why:
+
+- live runtime diagnostics now show the upload is reaching the correct production bucket as the correct signed-in `fabricator` user on the correct owner path, but Android resumable upload session creation is still returning `403 Permission denied`
+- the safest next backend fix is to stop depending on upload-session request metadata for this one owner-scoped verification path and keep all other shared Storage behavior unchanged
+
+Related migration record:
+
+- [2026-07-04-004-fabricator-license-owner-upload-metadata-independence-fix.md](./migrations/2026-07-04-004-fabricator-license-owner-upload-metadata-independence-fix.md)
+
+## 2026-07-04 - Fabricator Verification Owner Firestore Write Narrowing
+
+- `schema_version`: `2026.07.04.4`
+- `firestore_rules_version`: `2026.07.04.2`
+- `firestore_indexes_version`: `2026.07.03.1`
+- `storage_policy_version`: `2026.07.04.3`
+
+What changed:
+
+- narrowed owner-write access for `fabricators/{uid}` so signed-in fabricators can submit only the verification-related profile fields needed by the fabricator verification flow
+- narrowed owner-write access for `fabricators_verification/{uid}` so signed-in fabricators can submit only the expected verification payload fields and only verification-submission statuses
+- kept admin/support and office review access unchanged for the broader fabricator review workflow
+
+Why:
+
+- live runtime diagnostics now show the fallback Storage upload succeeds but Firestore rejects the following owner-scoped write: `fabricators/{uid}`
+- the shared Firestore contract needed an explicit owner-verification write rule instead of relying on the broader fabricator document permission branch
+
+Related migration record:
+
+- [2026-07-04-005-fabricator-verification-owner-firestore-write-narrowing.md](./migrations/2026-07-04-005-fabricator-verification-owner-firestore-write-narrowing.md)
+
+## 2026-07-04 - Fabricator Verification Merge-Update Firestore Compatibility
+
+- `schema_version`: `2026.07.04.5`
+- `firestore_rules_version`: `2026.07.04.3`
+- `firestore_indexes_version`: `2026.07.03.1`
+- `storage_policy_version`: `2026.07.04.3`
+
+What changed:
+
+- split owner-scoped verification writes on `fabricators/{uid}` into separate create and update checks
+- changed the owner update rule to validate only the changed verification-owned fields during merge updates instead of validating every pre-existing field on the shared fabricator document
+- applied the same create versus update split to `fabricators_verification/{uid}` so re-submissions preserve existing immutable fields such as `createdAt`
+
+Why:
+
+- the latest live runtime logs now show the app uploads successfully to the fallback Storage path, then fails on a merge write to `fabricators/{uid}` because the rule was evaluating the full merged document shape
+- the shared backend needed merge-aware owner validation so existing admin-managed or legacy fields on shared fabricator documents do not block safe verification submissions
+
+Related migration record:
+
+- [2026-07-04-006-fabricator-verification-merge-update-firestore-compatibility.md](./migrations/2026-07-04-006-fabricator-verification-merge-update-firestore-compatibility.md)
+
+## 2026-07-04 - Fabricator Verification Owner Direct-Read Firestore Clarification
+
+- `schema_version`: `2026.07.04.6`
+- `firestore_rules_version`: `2026.07.04.4`
+- `firestore_indexes_version`: `2026.07.03.1`
+- `storage_policy_version`: `2026.07.04.3`
+
+What changed:
+
+- split `fabricators/{uid}` and `fabricators_verification/{uid}` access into explicit owner `get` rules and staff-only `list` rules
+- kept owner writes unchanged while clarifying that collection-style listing remains restricted to admin and office review roles
+- aligned the fabricator app to treat the pre-write Firestore existence check as best-effort so verification submission can continue when that read is denied
+
+Why:
+
+- the latest live runtime logs now show the fallback Storage upload succeeds and the next failing operations are Firestore reads on `fabricators/{uid}` and `fabricators_verification/{uid}` before any merge write starts
+- the shared backend needed a direct-read versus list clarification so the verification flow does not depend on broader directory-style read scope
+
+Related migration record:
+
+- [2026-07-04-007-fabricator-verification-owner-direct-read-firestore-clarification.md](./migrations/2026-07-04-007-fabricator-verification-owner-direct-read-firestore-clarification.md)
+
+## 2026-07-04 - Fabricator Verification Inline Owner Firestore Rule Simplification
+
+- `schema_version`: `2026.07.04.7`
+- `firestore_rules_version`: `2026.07.04.5`
+- `firestore_indexes_version`: `2026.07.03.1`
+- `storage_policy_version`: `2026.07.04.3`
+
+What changed:
+
+- inlined the owner `get`, `create`, and `update` rule predicates directly inside `fabricators/{uid}`
+- inlined the owner `get`, `create`, and `update` rule predicates directly inside `fabricators_verification/{uid}`
+- kept the same field allowlists and owner-only scope, but removed dependence on helper functions for the two live-failing verification document paths
+
+Why:
+
+- live production logs still showed `PERMISSION_DENIED` on owner reads and owner writes for `fabricators/{uid}` and `fabricators_verification/{uid}` even after deploying the helper-based shared owner rule path
+- the safest next step was to flatten those two rule branches into direct predicates so the production verification flow depends on the smallest possible Firestore rule surface
+
+Related migration record:
+
+- [2026-07-04-008-fabricator-verification-inline-owner-firestore-rule-simplification.md](./migrations/2026-07-04-008-fabricator-verification-inline-owner-firestore-rule-simplification.md)

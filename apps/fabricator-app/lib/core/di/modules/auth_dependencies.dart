@@ -32,6 +32,7 @@ import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecas
 import 'package:app/features/auth/domain/usecases/load_fabricator_verification_draft_usecase.dart';
 import 'package:app/features/auth/domain/usecases/load_pending_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/resolve_post_auth_route_usecase.dart';
+import 'package:app/features/auth/domain/usecases/reset_non_fabricator_auth_session_usecase.dart';
 import 'package:app/features/auth/domain/usecases/resolve_startup_target_usecase.dart';
 import 'package:app/features/auth/domain/usecases/save_auth_sign_up_draft_usecase.dart';
 import 'package:app/features/auth/domain/usecases/save_fabricator_verification_draft_usecase.dart';
@@ -177,6 +178,15 @@ void registerAuthDependencies(GetIt getIt) {
       () => ResolvePostAuthRouteUseCase(getIt<AuthRouteRepository>()),
     );
   }
+  if (!getIt.isRegistered<ResetNonFabricatorAuthSessionUseCase>()) {
+    getIt.registerLazySingleton<ResetNonFabricatorAuthSessionUseCase>(
+      () => ResetNonFabricatorAuthSessionUseCase(
+        getIt<AuthSessionRepository>(),
+        getIt<AuthRouteRepository>(),
+        getIt<SetAuthLoggedInUseCase>(),
+      ),
+    );
+  }
   if (!getIt.isRegistered<SignInWithPhonePasswordUseCase>()) {
     getIt.registerLazySingleton<SignInWithPhonePasswordUseCase>(
       () => SignInWithPhonePasswordUseCase(getIt<AuthSessionRepository>()),
@@ -246,6 +256,7 @@ void registerAuthDependencies(GetIt getIt) {
         getIt<SetAuthLoggedInUseCase>(),
         getIt<ResolvePostAuthRouteUseCase>(),
         getIt<UpdatePendingPhoneVerificationUseCase>(),
+        getIt<ResetNonFabricatorAuthSessionUseCase>(),
       ),
     );
   }

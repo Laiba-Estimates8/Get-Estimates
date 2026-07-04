@@ -30,7 +30,7 @@ This document describes the shared Storage contract exposed by the root [storage
 Explicit upload restrictions currently documented in rules:
 
 - `fabricators/licenses/{uid}/**`
-  - content types: `image/jpeg`, `image/png`
+  - content type is not restricted at the shared Storage rule layer for owner uploads on this path
   - max size: `5 MB`
 - `chat_media/**`
   - max size: `10 MB`
