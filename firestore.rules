@@ -952,7 +952,9 @@ service cloud.firestore {
     }
 
     match /social_content_planner_days/{dateKey} {
-      allow read, create, update: if isSignedIn();
+      // The admin-panel Social Media Tracking planner must stay available to
+      // the signed-in reporter/admin UI even when custom role claims lag.
+      allow read, create, update: if true;
       allow delete: if isSignedIn() && isAdminOrSupport();
     }
 

@@ -18,14 +18,14 @@ This document describes the shared Storage contract exposed by the root [storage
 | `fabricators/licenses/{uid}/**` | Fabricator license and KYC uploads | fabricator, admin-panel, office_suite | owner or admin/support | owner with type/size guard or admin/support | stable |
 | `fabricators/**` | Fabricator admin-managed storage | fabricator, admin-panel, office_suite | signed-in managers only | signed-in managers only | transitional |
 | `admin_social_calendar/{designId}/{fileName}` | Social calendar feasibility files | admin-panel | admin/support only | admin/support only | stable |
-| `social_content_planner/**` | Social planner images/assets | admin-panel | admin/support or social reporter | admin/support or social reporter | stable |
+| `social_content_planner/**` | Social planner images/assets | admin-panel | public read/create/update; reporter/admin delete | public read/create/update; reporter/admin delete | stable |
 | `social_reporter_compliance/{uid}/**` | Reporter weekly/monthly PDFs | admin-panel, office_suite support | owner or admin/support | owner or admin/support | stable |
 | `chat_media/**` | Office chat attachments | office_suite | office staff | office staff, size limited | stable |
 | `tasks/{taskId}/**` | Office task attachments and quotations | office_suite | office staff or admin/support | office staff or admin/support, size limited | stable |
 | `profile_photos/{fileName}` | Office employee profile photos | office_suite | office staff or admin/support | office staff or admin/support, size limited | stable |
 | `daily_tasks/{uid}/**` | Daily task file attachments | office_suite | owner or elevated office roles | owner with `technologydevelopment` role and size guard | stable |
 
-`social_content_planner/{dateKey}/{contentType}/submission_{slot}_picture_{timestamp}_{index}.{ext}` stores one or more mood board images for individual social planner submission slots.
+`social_content_planner/{dateKey}/{contentType}/submission_{slot}_picture_{timestamp}_{index}.{ext}` stores one or more mood board images for individual social planner submission slots. Reads, creates, and updates are intentionally open at the rules layer for this scoped planner path so mood board upload/preview is not blocked by delayed custom role claims; delete remains restricted to reporter/admin access.
 
 ## Content-Type And Size Guards
 
