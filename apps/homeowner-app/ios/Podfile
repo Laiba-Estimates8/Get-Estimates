@@ -99,18 +99,6 @@ post_install do |installer|
     end
     # ------------------------------------------------------------------
 
-    # Geolocator: avoid linking "always" location permission APIs when background location is unused
-    # (reduces ITMS/SDK surface; see https://pub.dev/packages/geolocator — iOS BYPASS_PERMISSION_LOCATION_ALWAYS).
-    if target.name == 'geolocator_apple'
-      target.build_configurations.each do |config|
-        config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] ||= ['$(inherited)']
-        defs = config.build_settings['GCC_PREPROCESSOR_DEFINITIONS']
-        defs = [defs] if defs.is_a?(String)
-        unless defs.any? { |d| d.to_s.include?('BYPASS_PERMISSION_LOCATION_ALWAYS') }
-          config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] = defs + ['BYPASS_PERMISSION_LOCATION_ALWAYS=1']
-        end
-      end
-    end
     # Align all pods with `platform :ios` (15.0). Some defaults (e.g. 11.0) break SwiftJWT/BlueRSA
     # (CryptorRSA requires iOS 14.5+) and mixed targets confuse the Swift compiler.
     target.build_configurations.each do |config|
@@ -214,74 +202,6 @@ SH
 
   hosted_pub = File.join(dart_pub_cache_root, 'hosted', 'pub.dev')
 
-  # webview_flutter_wkwebview: avoid deprecated SecTrustGetCertificateAtIndex (still emitted for the legacy branch).
-  Dir.glob(File.join(hosted_pub, 'webview_flutter_wkwebview-*', 'darwin', 'webview_flutter_wkwebview', 'Sources', 'webview_flutter_wkwebview', 'SecTrustProxyAPIDelegate.swift')).each do |path|
-    contents = File.read(path)
-    old_chain = [
-      '    if #available(iOS 15.0, macOS 12.0, *) {',
-      '      let array = secTrustCopyCertificateChain(trust.value) as Array?',
-      '      if let array = array {',
-      '        var certificateList: [SecCertificateWrapper] = []',
-      '        for certificate in array {',
-      '          certificateList.append(SecCertificateWrapper(value: certificate as! SecCertificate))',
-      '        }',
-      '        return certificateList',
-      '      }',
-      '    } else {',
-      '      let count = secTrustGetCertificateCount(trust.value)',
-      '      if count > 0 {',
-      '        var certificateList: [SecCertificateWrapper] = []',
-      '        for index in 0..<count {',
-      '          let certificate = secTrustGetCertificateAtIndex(trust.value, index)',
-      '          certificateList.append(SecCertificateWrapper(value: certificate!))',
-      '        }',
-      '        return certificateList',
-      '      }',
-      '    }',
-      '',
-      '    return nil',
-    ].join("\n")
-    new_chain = [
-      '    guard #available(iOS 15.0, macOS 12.0, *) else {',
-      '      return nil',
-      '    }',
-      '    let array = secTrustCopyCertificateChain(trust.value) as Array?',
-      '    guard let array = array else {',
-      '      return nil',
-      '    }',
-      '    var certificateList: [SecCertificateWrapper] = []',
-      '    for certificate in array {',
-      '      certificateList.append(SecCertificateWrapper(value: certificate as! SecCertificate))',
-      '    }',
-      '    return certificateList',
-    ].join("\n")
-    old_at_index = [
-      '  internal func secTrustGetCertificateAtIndex(_ trust: SecTrust, _ ix: CFIndex) -> SecCertificate? {',
-      '    return SecTrustGetCertificateAtIndex(trust, ix)',
-      '  }',
-    ].join("\n")
-    new_at_index = [
-      '  internal func secTrustGetCertificateAtIndex(_ trust: SecTrust, _ ix: CFIndex) -> SecCertificate? {',
-      '    guard #available(iOS 15.0, macOS 12.0, *) else {',
-      '      return nil',
-      '    }',
-      '    guard let chain = secTrustCopyCertificateChain(trust) else {',
-      '      return nil',
-      '    }',
-      '    let certificates = chain as NSArray',
-      '    guard ix >= 0 && ix < certificates.count else {',
-      '      return nil',
-      '    }',
-      '    return certificates.object(at: Int(ix)) as! SecCertificate',
-      '  }',
-    ].join("\n")
-    next unless contents.include?(old_at_index)
-    patched = contents.gsub(old_chain, new_chain).gsub(old_at_index, new_at_index)
-    next if patched == contents
-    File.chmod(0o644, path)
-    File.write(path, patched)
-  end
-
   # printing: UIApplication.shared.keyWindow is deprecated with multi-scene apps.
   Dir.glob(File.join(hosted_pub, 'printing-*', 'ios', 'Classes', 'PrintJob.swift')).each do |path|
     contents = File.read(path)
@@ -310,33 +230,6 @@ SH
         'let viewController: UIViewController? = printingActiveRootViewController()'
       )
     next if patched == contents
-    File.chmod(0o644, path)
-    File.write(path, patched)
-  end
-
-  # permission_handler_apple: subscriberCellularProvider is deprecated; app targets iOS 15+.
-  Dir.glob(File.join(hosted_pub, 'permission_handler_apple-*', 'ios', 'Classes', 'strategies', 'PhonePermissionStrategy.m')).each do |path|
-    contents = File.read(path)
-    start_marker = '-(bool) canDevicePlaceAPhoneCall {'
-    end_marker = '-(bool)canPlacePhoneCallWithCarrier:'
-    idx = contents.index(start_marker)
-    idx2 = contents.index(end_marker)
-    next unless idx && idx2 && idx < idx2
-    next unless contents[idx...idx2].include?('subscriberCellularProvider')
-    replacement = <<~'OBJC'.chomp
-      -(bool) canDevicePlaceAPhoneCall {
-        CTTelephonyNetworkInfo *netInfo = [[CTTelephonyNetworkInfo alloc] init];
-        NSDictionary<NSString *, CTCarrier *> *providers = [netInfo serviceSubscriberCellularProviders];
-        for (NSString *key in providers) {
-          CTCarrier *carrier = [providers objectForKey:key];
-          if ([self canPlacePhoneCallWithCarrier:carrier]) {
-            return YES;
-          }
-        }
-        return NO;
-      }
-    OBJC
-    patched = contents[0...idx] + replacement + "\n\n" + contents[idx2..]
     File.chmod(0o644, path)
     File.write(path, patched)
   end
