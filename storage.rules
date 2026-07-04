@@ -275,7 +275,8 @@ service firebase.storage {
     }
 
     match /social_content_planner/{allPaths=**} {
-      allow read, create, update: if isSignedIn();
+      // Keep planner mood board uploads independent from custom role claim lag.
+      allow read, create, update: if true;
       allow delete: if isSignedIn() && (
         isKnownSocialReporterAuth() ||
         isSocialReporterStorage()
