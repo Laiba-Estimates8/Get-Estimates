@@ -4,6 +4,20 @@
 
 `apps/fabricator-app` is a primary consumer of the shared vendor-facing Firebase backend.
 
+## Root-Only Firebase Authority
+
+This app must never recreate or treat any app-local Firebase CLI config as shared backend authority.
+
+Shared Firebase deployment authority is only:
+
+- root `firebase.json`
+- root `.firebaserc`
+- root `firestore.rules`
+- root `firestore.indexes.json`
+- root `storage.rules`
+- root `storage.cors.json`
+- shared Functions package at `backend/firebase/functions`
+
 ## Main Shared Collections Read
 
 - `users`
@@ -41,9 +55,13 @@
 
 ## Files This App Must Never Treat As Local Authority
 
+- root `firebase.json`
+- root `.firebaserc`
 - root `firestore.rules`
 - root `firestore.indexes.json`
 - root `storage.rules`
+- root `storage.cors.json`
+- `backend/firebase/functions`
 - shared collection semantics
 
 ## Required Workflow For Shared Backend Changes
@@ -58,4 +76,5 @@
 - do not break homeowner visibility or admin oversight on shared bid collections
 - do not narrow verification or notification rules without checking admin and office flows
 - do not add fabricator-private fields to shared collections without documenting compatibility
-- do not recreate app-level shared rule, index, or storage mirrors unless repo governance is intentionally changed first
+- do not recreate app-level `firebase.json`, `.firebaserc`, shared rules, shared indexes, shared storage policy, or app-local `functions/` folders
+- do not create a new Firebase deploy entry point under `apps/fabricator-app`
