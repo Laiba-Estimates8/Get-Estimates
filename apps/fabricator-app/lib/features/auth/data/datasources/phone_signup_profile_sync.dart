@@ -1,3 +1,4 @@
+import 'package:app/core/fabricator/fabricator_account_state.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -20,7 +21,6 @@ Future<void> mergeFabricatorUserDocAfterPhoneSignIn({
     'phoneNumber': phoneNumber,
     'phone': phoneNumber,
     'updatedAt': FieldValue.serverTimestamp(),
-    'role': 'fabricator',
   };
 
   if (name.isNotEmpty) {
@@ -37,10 +37,16 @@ Future<void> mergeFabricatorUserDocAfterPhoneSignIn({
 
   if (!existing.exists) {
     payload['createdAt'] = FieldValue.serverTimestamp();
+    payload['role'] = 'fabricator';
+    payload['roles'] = const <String>['fabricator'];
     payload['accountStatus'] = desiredAccountStatus;
     payload['verificationStatus'] = desiredVerificationStatus;
   } else {
     final prev = existing.data() ?? const <String, dynamic>{};
+    payload['roles'] = mergeStoredRolesForWrite(
+      prev,
+      addRoles: const <String>['fabricator'],
+    );
     final prevRole = (prev['role'] as String?)?.trim();
     if (prevRole == null || prevRole.isEmpty) {
       payload['role'] = 'fabricator';
