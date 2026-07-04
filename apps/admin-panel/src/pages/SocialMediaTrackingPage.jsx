@@ -17,6 +17,7 @@ import {
   SOCIAL_CONTENT_TYPES,
   uploadSocialCalendarFeasibilityPdf,
   uploadSocialContentPlannerSectionImage,
+  waitForCurrentAuthUser,
 } from "../firebase/services";
 import { resolvedFirebaseConfig } from "../firebase/config";
 import { toFriendlyError } from "../utils/format";
@@ -2184,12 +2185,14 @@ function SocialMediaTrackingPage() {
   );
 
   const loadPlannerDays = useCallback(async () => {
+    if (!user?.uid) return;
     const anchor = new Date();
     const { start, end } = getCalendarMonthPeriod(anchor);
     const dayList = enumerateDaysInclusive(start, end);
     setPlannerLoading(true);
     setPlannerError("");
     try {
+      await waitForCurrentAuthUser();
       const rows = await Promise.all(dayList.map((d) => getSocialContentPlannerDay(localIsoDate(d))));
       setPlannerDays(Object.fromEntries(rows.map((row) => [row.dateKey, row])));
     } catch (e) {
@@ -2197,15 +2200,17 @@ function SocialMediaTrackingPage() {
     } finally {
       setPlannerLoading(false);
     }
-  }, []);
+  }, [user?.uid]);
 
   const loadDeliverablesGraphDays = useCallback(async (monthKey) => {
+    if (!user?.uid) return;
     const anchor = monthInputToDate(monthKey);
     const { start, end } = getCalendarMonthPeriod(anchor);
     const dayList = enumerateDaysInclusive(start, end);
     setDeliverablesLoading(true);
     setDeliverablesError("");
     try {
+      await waitForCurrentAuthUser();
       const rows = await Promise.all(dayList.map((d) => getSocialContentPlannerDay(localIsoDate(d))));
       setDeliverablesDays(Object.fromEntries(rows.map((row) => [row.dateKey, row])));
     } catch (e) {
@@ -2213,7 +2218,7 @@ function SocialMediaTrackingPage() {
     } finally {
       setDeliverablesLoading(false);
     }
-  }, []);
+  }, [user?.uid]);
 
   useEffect(() => {
     void loadPlannerDays();

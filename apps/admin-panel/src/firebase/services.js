@@ -20,7 +20,7 @@ import {
 } from "firebase/firestore";
 import { deleteObject, getDownloadURL, listAll, ref, uploadBytes, uploadBytesResumable } from "firebase/storage";
 import { deleteApp, initializeApp } from "firebase/app";
-import { createUserWithEmailAndPassword, getAuth, signOut } from "firebase/auth";
+import { createUserWithEmailAndPassword, getAuth, signOut, onAuthStateChanged } from "firebase/auth";
 import { auth, db, storage, resolvedFirebaseConfig } from "./config";
 import { prepareProductImageFileForUpload } from "../utils/categoryImageUpload.js";
 import { computeWindowsBudgetPkrFromBidData } from "./windowBidBudget.js";
@@ -75,6 +75,22 @@ const HOMEOWNER_TAG_SCOPES = [
 const PROJECT_OWNER_UID = "s2agUHKHhqgYRK8RVCRP60Axqvk2";
 const FABRICATORS_COLLECTION = "fabricators";
 const MATERIAL_PRICING_DOC_ID = "material_pricing";
+
+export function waitForCurrentAuthUser(timeoutMs = 5000) {
+  if (auth.currentUser) return Promise.resolve(auth.currentUser);
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      unsubscribe();
+      reject(new Error("Please sign in again before loading this data."));
+    }, timeoutMs);
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      if (!currentUser) return;
+      clearTimeout(timer);
+      unsubscribe();
+      resolve(currentUser);
+    });
+  });
+}
 
 function defaultAluminumRates() {
   return {
