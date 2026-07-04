@@ -1,3 +1,4 @@
+import 'package:app/core/fabricator/fabricator_account_state.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/features/auth/domain/entities/fabricator_auth_access_state.dart';
 import 'package:app/features/auth/domain/repositories/auth_route_repository.dart';
@@ -48,7 +49,6 @@ class FirestoreAuthRouteRepository implements AuthRouteRepository {
   FabricatorAuthAccessState _accessStateForUserData(
     Map<String, dynamic>? userData,
   ) {
-    final role = (userData?['role'] ?? '').toString().trim().toLowerCase();
     final accountStatus = (userData?['accountStatus'] ?? '')
         .toString()
         .trim()
@@ -58,12 +58,7 @@ class FirestoreAuthRouteRepository implements AuthRouteRepository {
         .trim()
         .toLowerCase();
 
-    final roleAllowed =
-        role == 'fabricator' ||
-        role == 'admin' ||
-        role == 'super_admin' ||
-        role == 'support';
-    if (!roleAllowed) {
+    if (!isFabricatorRoleAllowed(userData)) {
       return FabricatorAuthAccessState.guest;
     }
 

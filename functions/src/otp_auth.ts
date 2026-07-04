@@ -9,6 +9,7 @@ const db = admin.firestore();
 const auth = admin.auth();
 
 type OtpAuthFlow = "signup" | "signin";
+type PublicRequestedRole = "homeOwner" | "fabricator";
 
 type OtpResolutionStatus =
   | "signup_created"
@@ -41,6 +42,22 @@ interface ResolveOtpAuthResultResponse {
   message?: string;
 }
 
+interface UpsertCanonicalUserDocParams {
+  uid: string;
+  phoneE164: string;
+  requestedRole: PublicRequestedRole;
+  draft?: ProfileDraft;
+  preserveExisting?: boolean;
+}
+
+interface UpsertCanonicalUserDocResult {
+  existedBefore: boolean;
+  data: Record<string, unknown>;
+}
+
+const HOMEOWNER_ROLE = "homeOwner";
+const FABRICATOR_ROLE = "fabricator";
+
 function normalizePhoneE164(raw: string): string | null {
   const digits = raw.replace(/\D/g, "");
   if (digits.length === 12 && digits.startsWith("92")) {
@@ -60,6 +77,79 @@ function normalizePhoneE164(raw: string): string | null {
 
 function trimOrEmpty(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
+}
+
+function normalizeRoleKey(raw: string): string {
+  return raw.trim().toLowerCase().replace(/[_\-\s]+/g, "");
+}
+
+function normalizeRequestedRole(raw: unknown): PublicRequestedRole {
+  return normalizeRoleKey(trimOrEmpty(raw)) === "fabricator" ?
+    FABRICATOR_ROLE :
+    HOMEOWNER_ROLE;
+}
+
+function canonicalRequestedRoleValue(role: PublicRequestedRole): string {
+  return role === FABRICATOR_ROLE ? FABRICATOR_ROLE : HOMEOWNER_ROLE;
+}
+
+function isApprovedFabricatorUser(data: Record<string, unknown>): boolean {
+  const accountStatus = trimOrEmpty(data["accountStatus"]).toLowerCase();
+  const verificationStatus = trimOrEmpty(data["verificationStatus"]).toLowerCase();
+  return accountStatus === "active" ||
+    accountStatus === "approved" ||
+    verificationStatus === "approved";
+}
+
+function isPendingFabricatorUser(data: Record<string, unknown>): boolean {
+  const accountStatus = trimOrEmpty(data["accountStatus"]).toLowerCase();
+  const verificationStatus = trimOrEmpty(data["verificationStatus"]).toLowerCase();
+  return accountStatus === "verification_pending" ||
+    accountStatus === "pending" ||
+    verificationStatus === "pending";
+}
+
+function mergeStoredRoles(
+  existingData: Record<string, unknown>,
+  requestedRole: PublicRequestedRole,
+): string[] {
+  const merged: string[] = [];
+  const seen = new Set<string>();
+
+  const add = (value: unknown, canonicalizePublicRole = false) => {
+    const trimmed = trimOrEmpty(value);
+    if (!trimmed) return;
+    const normalized = normalizeRoleKey(trimmed);
+    if (!normalized || seen.has(normalized)) return;
+    seen.add(normalized);
+    if (canonicalizePublicRole) {
+      if (normalized === "homeowner") {
+        merged.push(HOMEOWNER_ROLE);
+        return;
+      }
+      if (normalized === "fabricator") {
+        merged.push(FABRICATOR_ROLE);
+        return;
+      }
+    }
+    merged.push(trimmed);
+  };
+
+  const existingPrimaryRole = trimOrEmpty(existingData["role"]);
+  if (existingPrimaryRole) {
+    add(existingPrimaryRole);
+  }
+
+  const existingRoles = existingData["roles"];
+  if (Array.isArray(existingRoles)) {
+    for (const entry of existingRoles) {
+      add(entry);
+    }
+  }
+
+  add(canonicalRequestedRoleValue(requestedRole), true);
+
+  return merged;
 }
 
 function sourceFromUserRecord(userRecord: admin.auth.UserRecord | null): string {
@@ -103,14 +193,12 @@ async function cleanupTempUser(tempUid: string): Promise<void> {
   }
 }
 
-async function upsertHomeownerUserDoc(params: {
-  uid: string;
-  phoneE164: string;
-  draft?: ProfileDraft;
-  preserveExisting?: boolean;
-}): Promise<void> {
+async function upsertCanonicalUserDoc(
+  params: UpsertCanonicalUserDocParams,
+): Promise<UpsertCanonicalUserDocResult> {
   const ref = db.collection("users").doc(params.uid);
   const snap = await ref.get();
+  const existing = (snap.data() || {}) as Record<string, unknown>;
   const draft = params.draft || {};
   const fullName = trimOrEmpty(draft.fullName);
   const city = trimOrEmpty(draft.city);
@@ -119,9 +207,13 @@ async function upsertHomeownerUserDoc(params: {
     phoneNumber: params.phoneE164,
     phone: params.phoneE164,
     phoneE164: params.phoneE164,
-    role: "homeOwner",
+    roles: mergeStoredRoles(existing, params.requestedRole),
     updatedAt: admin.firestore.FieldValue.serverTimestamp(),
   };
+
+  if (!trimOrEmpty(existing["role"])) {
+    payload.role = canonicalRequestedRoleValue(params.requestedRole);
+  }
 
   if (fullName) {
     payload.fullName = fullName;
@@ -130,10 +222,10 @@ async function upsertHomeownerUserDoc(params: {
   if (city) {
     payload.city = city;
   }
+
   if (!snap.exists) {
     payload.createdAt = admin.firestore.FieldValue.serverTimestamp();
   } else if (params.preserveExisting) {
-    const existing = snap.data() || {};
     if (trimOrEmpty(existing["fullName"]).length > 0) {
       delete payload.fullName;
     }
@@ -143,6 +235,37 @@ async function upsertHomeownerUserDoc(params: {
     if (trimOrEmpty(existing["city"]).length > 0) {
       delete payload.city;
     }
+  }
+
+  if (params.requestedRole === FABRICATOR_ROLE) {
+    const shouldKeepVerifiedStatus =
+      isApprovedFabricatorUser(existing) || isPendingFabricatorUser(existing);
+    if (!shouldKeepVerifiedStatus) {
+      payload.accountStatus = "verification_required";
+      payload.verificationStatus = "not_submitted";
+    }
+  }
+
+  await ref.set(payload, {merge: true});
+  return {existedBefore: snap.exists, data: existing};
+}
+
+async function ensureFabricatorRoleDocs(params: {
+  uid: string;
+  phoneE164: string;
+}): Promise<void> {
+  const ref = db.collection("fabricators").doc(params.uid);
+  const snap = await ref.get();
+  const payload: Record<string, unknown> = {
+    uid: params.uid,
+    phone: params.phoneE164,
+    contactPersonMobileNumber: params.phoneE164,
+    updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    source: "fabricator_app",
+  };
+
+  if (!snap.exists) {
+    payload.createdAt = admin.firestore.FieldValue.serverTimestamp();
   }
 
   await ref.set(payload, {merge: true});
@@ -179,6 +302,8 @@ async function resolveLegacySignin(params: {
   tempUid: string;
   phoneE164: string;
   indexData: PhoneIndexRecord;
+  requestedRole: PublicRequestedRole;
+  draft?: ProfileDraft;
 }): Promise<ResolveOtpAuthResultResponse> {
   await cleanupTempUser(params.tempUid);
   const userRecord = await attachPhoneToLegacyUser(
@@ -190,11 +315,19 @@ async function resolveLegacySignin(params: {
     params.targetUid,
     params.indexData.source || sourceFromUserRecord(userRecord),
   );
-  await upsertHomeownerUserDoc({
+  await upsertCanonicalUserDoc({
     uid: params.targetUid,
     phoneE164: params.phoneE164,
+    requestedRole: params.requestedRole,
+    draft: params.draft,
     preserveExisting: true,
   });
+  if (params.requestedRole === FABRICATOR_ROLE) {
+    await ensureFabricatorRoleDocs({
+      uid: params.targetUid,
+      phoneE164: params.phoneE164,
+    });
+  }
   const customToken = await auth.createCustomToken(params.targetUid);
   return {
     status: "legacy_migration_completed",
@@ -219,9 +352,9 @@ function ensureAuthenticatedPhoneCaller(
   const provider =
     authContext.token.firebase &&
     typeof authContext.token.firebase === "object" &&
-    "sign_in_provider" in authContext.token.firebase
-      ? String(authContext.token.firebase.sign_in_provider)
-      : "";
+    "sign_in_provider" in authContext.token.firebase ?
+      String(authContext.token.firebase.sign_in_provider) :
+      "";
   const phoneE164 = normalizePhoneE164(tokenPhone);
   if (!phoneE164 || provider !== "phone") {
     throw new functions.https.HttpsError(
@@ -232,8 +365,60 @@ function ensureAuthenticatedPhoneCaller(
   return {uid: tempUid, phoneE164};
 }
 
+async function resolveFabricatorOtpAuth(params: {
+  callerUid: string;
+  phoneE164: string;
+  indexSnap: FirebaseFirestore.DocumentSnapshot<FirebaseFirestore.DocumentData>;
+  indexData: PhoneIndexRecord;
+  targetUid: string;
+  profileDraft: ProfileDraft;
+}): Promise<ResolveOtpAuthResultResponse> {
+  if (params.indexSnap.exists && params.indexData.status === "conflict") {
+    return {
+      status: "phone_conflict",
+      phoneE164: params.phoneE164,
+      message: "Multiple accounts already use this phone number.",
+    };
+  }
+
+  if (!params.indexSnap.exists || !params.targetUid || params.targetUid === params.callerUid) {
+    const upsertResult = await upsertCanonicalUserDoc({
+      uid: params.callerUid,
+      phoneE164: params.phoneE164,
+      requestedRole: FABRICATOR_ROLE,
+      draft: params.profileDraft,
+      preserveExisting: true,
+    });
+    await ensureFabricatorRoleDocs({
+      uid: params.callerUid,
+      phoneE164: params.phoneE164,
+    });
+    const userRecord = await auth.getUser(params.callerUid);
+    await writePhoneIndex(
+      params.phoneE164,
+      params.callerUid,
+      sourceFromUserRecord(userRecord),
+    );
+    return {
+      status: upsertResult.existedBefore ? "signin_success" : "signup_created",
+      phoneE164: params.phoneE164,
+      uid: params.callerUid,
+    };
+  }
+
+  return resolveLegacySignin({
+    targetUid: params.targetUid,
+    tempUid: params.callerUid,
+    phoneE164: params.phoneE164,
+    indexData: params.indexData,
+    requestedRole: FABRICATOR_ROLE,
+    draft: params.profileDraft,
+  });
+}
+
 export const resolveOtpAuthResult = functions.https.onCall(async (data, context) => {
   const caller = ensureAuthenticatedPhoneCaller(context);
+  const requestedRole = normalizeRequestedRole(data && data.requestedRole);
   const flowRaw = trimOrEmpty(data && data.flow);
   const flow: OtpAuthFlow = flowRaw === "signin" ? "signin" : "signup";
   const allowProfileCompletion = Boolean(data && data.allowProfileCompletion);
@@ -255,6 +440,17 @@ export const resolveOtpAuthResult = functions.https.onCall(async (data, context)
   const indexData = (indexSnap.data() || {}) as PhoneIndexRecord;
   const targetUid = trimOrEmpty(indexData.uid);
 
+  if (requestedRole === FABRICATOR_ROLE) {
+    return resolveFabricatorOtpAuth({
+      callerUid: caller.uid,
+      phoneE164: caller.phoneE164,
+      indexSnap,
+      indexData,
+      targetUid,
+      profileDraft,
+    });
+  }
+
   if (indexSnap.exists && indexData.status === "conflict") {
     return {
       status: "phone_conflict",
@@ -265,9 +461,10 @@ export const resolveOtpAuthResult = functions.https.onCall(async (data, context)
 
   if (flow === "signup") {
     if (!indexSnap.exists || !targetUid || targetUid === caller.uid) {
-      await upsertHomeownerUserDoc({
+      await upsertCanonicalUserDoc({
         uid: caller.uid,
         phoneE164: caller.phoneE164,
+        requestedRole: HOMEOWNER_ROLE,
         draft: profileDraft,
       });
       const userRecord = await auth.getUser(caller.uid);
@@ -315,9 +512,10 @@ export const resolveOtpAuthResult = functions.https.onCall(async (data, context)
         message: "No homeowner profile exists for this phone number yet.",
       } as ResolveOtpAuthResultResponse;
     }
-    await upsertHomeownerUserDoc({
+    await upsertCanonicalUserDoc({
       uid: caller.uid,
       phoneE164: caller.phoneE164,
+      requestedRole: HOMEOWNER_ROLE,
       preserveExisting: true,
     });
     return {
@@ -332,5 +530,6 @@ export const resolveOtpAuthResult = functions.https.onCall(async (data, context)
     tempUid: caller.uid,
     phoneE164: caller.phoneE164,
     indexData,
+    requestedRole: HOMEOWNER_ROLE,
   });
 });

@@ -2,6 +2,84 @@ import 'package:app/core/router/app_router.dart';
 
 const String kFabricatorRole = 'fabricator';
 
+String _normalizeRoleValue(String value) {
+  return value.trim().toLowerCase().replaceAll(RegExp(r'[_\-\s]+'), '');
+}
+
+Iterable<String> normalizedUserRoles(Map<String, dynamic>? userData) sync* {
+  final seen = <String>{};
+
+  final primaryRole = (userData?['role'] ?? '').toString().trim();
+  if (primaryRole.isNotEmpty) {
+    final normalized = _normalizeRoleValue(primaryRole);
+    if (normalized.isNotEmpty && seen.add(normalized)) {
+      yield normalized;
+    }
+  }
+
+  final roles = userData?['roles'];
+  if (roles is List) {
+    for (final role in roles) {
+      final trimmed = role?.toString().trim() ?? '';
+      if (trimmed.isEmpty) continue;
+      final normalized = _normalizeRoleValue(trimmed);
+      if (normalized.isEmpty || !seen.add(normalized)) continue;
+      yield normalized;
+    }
+  }
+}
+
+bool userHasNormalizedRole(Map<String, dynamic>? userData, String role) {
+  final normalizedTarget = _normalizeRoleValue(role);
+  return normalizedUserRoles(userData).contains(normalizedTarget);
+}
+
+List<String> mergeStoredRolesForWrite(
+  Map<String, dynamic>? existingData, {
+  Iterable<String> addRoles = const <String>[],
+}) {
+  final merged = <String>[];
+  final seen = <String>{};
+
+  void addRole(String value, {bool canonicalizePublicRole = false}) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return;
+    final normalized = _normalizeRoleValue(trimmed);
+    if (normalized.isEmpty || !seen.add(normalized)) return;
+    if (canonicalizePublicRole) {
+      if (normalized == 'homeowner') {
+        merged.add('homeOwner');
+        return;
+      }
+      if (normalized == 'fabricator') {
+        merged.add(kFabricatorRole);
+        return;
+      }
+    }
+    merged.add(trimmed);
+  }
+
+  final primaryRole = (existingData?['role'] ?? '').toString().trim();
+  if (primaryRole.isNotEmpty) {
+    addRole(primaryRole);
+  }
+
+  final roles = existingData?['roles'];
+  if (roles is List) {
+    for (final role in roles) {
+      final trimmed = role?.toString().trim() ?? '';
+      if (trimmed.isEmpty) continue;
+      addRole(trimmed);
+    }
+  }
+
+  for (final role in addRoles) {
+    addRole(role, canonicalizePublicRole: true);
+  }
+
+  return merged;
+}
+
 String normalizedFabricatorRole(Map<String, dynamic>? userData) {
   return (userData?['role'] ?? '').toString().trim().toLowerCase();
 }
@@ -18,11 +96,10 @@ String normalizedFabricatorVerificationStatus(Map<String, dynamic>? userData) {
 }
 
 bool isFabricatorRoleAllowed(Map<String, dynamic>? userData) {
-  final role = normalizedFabricatorRole(userData);
-  return role == 'fabricator' ||
-      role == 'admin' ||
-      role == 'super_admin' ||
-      role == 'support';
+  return userHasNormalizedRole(userData, 'fabricator') ||
+      userHasNormalizedRole(userData, 'admin') ||
+      userHasNormalizedRole(userData, 'super_admin') ||
+      userHasNormalizedRole(userData, 'support');
 }
 
 bool isFabricatorApprovedUser(Map<String, dynamic>? userData) {
@@ -66,4 +143,3 @@ String routeForFabricatorUserState(Map<String, dynamic>? userData) {
   }
   return AppRouter.fabricatorVerification;
 }
-

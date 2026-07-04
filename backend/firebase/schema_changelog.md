@@ -301,3 +301,25 @@ Why:
 Related migration record:
 
 - [2026-07-04-008-fabricator-verification-inline-owner-firestore-rule-simplification.md](./migrations/2026-07-04-008-fabricator-verification-inline-owner-firestore-rule-simplification.md)
+
+## 2026-07-04 - Canonical Phone Identity Stabilization On Existing Shared Collections
+
+- `schema_version`: `2026.07.04.8`
+- `firestore_rules_version`: `2026.07.04.5`
+- `firestore_indexes_version`: `2026.07.03.1`
+- `storage_policy_version`: `2026.07.04.3`
+
+What changed:
+
+- expanded the shared OTP callable contract so phone-auth identity resolution now treats `phone_account_index/{phoneE164}` as the canonical uniqueness lock for public homeowner and fabricator phone flows
+- preserved `users/{uid}.role` as the legacy backward-compatible primary role while merging additive public access through `roles[]`
+- added a fabricator-specific shared resolver path that can reuse an existing homeowner uid for the same verified phone number instead of creating another client-stamped Firestore identity
+
+Why:
+
+- the production project already contains duplicate `users/{uid}` records for the same phone number, and the fabricator app was still treating a fresh client-side phone sign-in as identity truth
+- the safe first phase is to block new duplicates and reuse the existing shared collections instead of redesigning the schema or auto-merging production identities
+
+Related migration record:
+
+- [2026-07-04-009-canonical-phone-identity-stabilization.md](./migrations/2026-07-04-009-canonical-phone-identity-stabilization.md)

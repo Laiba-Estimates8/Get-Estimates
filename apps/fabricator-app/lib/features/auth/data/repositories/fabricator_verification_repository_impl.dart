@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:app/core/fabricator/fabricator_account_state.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/features/auth/domain/entities/fabricator_verification_submission.dart';
 import 'package:app/features/auth/domain/repositories/fabricator_verification_repository.dart';
@@ -581,6 +582,8 @@ class FabricatorVerificationRepositoryImpl
     ]);
     final fabricatorExists = existingSnapshots[0];
     final verificationExists = existingSnapshots[1];
+    final userSnapshot = await userReference.get();
+    final existingUserData = userSnapshot.data() ?? const <String, dynamic>{};
 
     final fabricatorPayload = <String, dynamic>{
       'uid': uid,
@@ -656,7 +659,10 @@ class FabricatorVerificationRepositoryImpl
       label: 'user_profile',
       reference: userReference,
       payload: {
-        'role': 'fabricator',
+        'roles': mergeStoredRolesForWrite(
+          existingUserData,
+          addRoles: const <String>['fabricator'],
+        ),
         'accountStatus': 'verification_pending',
         'verificationStatus': 'pending',
         'fabricatedWorkCategoryCode': fabricatedWorkCategoryCode,
@@ -665,6 +671,8 @@ class FabricatorVerificationRepositoryImpl
         'workCategoryLabel': fabricatedWorkCategoryLabel,
         if (mappedFabricatorType.isNotEmpty)
           'fabricatorType': mappedFabricatorType,
+        if ((existingUserData['role'] ?? '').toString().trim().isEmpty)
+          'role': 'fabricator',
         'updatedAt': now,
       },
     );
