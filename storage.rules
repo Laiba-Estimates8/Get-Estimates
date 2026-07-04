@@ -151,6 +151,16 @@ service firebase.storage {
           ]
         ) ||
         (
+          'adminPanelRole' in userDoc().data &&
+          userDoc().data.adminPanelRole is string &&
+          userDoc().data.adminPanelRole.lower() in [
+            'social_reporter',
+            'socialreporter',
+            'social reporter',
+            'social-reporter'
+          ]
+        ) ||
+        (
           'roles' in userDoc().data &&
           userDoc().data.roles is list &&
           roleListHasAnyIgnoreCase([
@@ -265,13 +275,11 @@ service firebase.storage {
     }
 
     match /social_content_planner/{allPaths=**} {
-      allow read, write: if isSignedIn() && (
-        isAdminOrSupport() ||
-        hasAnyRole(['social_reporter', 'socialreporter']) ||
-        isSocialReporterStorage() ||
-        isKnownSocialReporterAuth()
+      allow read, create, update: if isSignedIn();
+      allow delete: if isSignedIn() && (
+        isKnownSocialReporterAuth() ||
+        isSocialReporterStorage()
       );
-      allow delete: if isSignedIn() && isAdminOrSupport();
     }
 
     // Social reporter weekly/monthly PDFs (single combined PDF per report).
