@@ -399,9 +399,199 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == docId;
     }
 
+    function fabricatorOwnerProfileCreateKeys() {
+      return [
+        'uid',
+        'businessName',
+        'companyName',
+        'ownerName',
+        'companyPersonName',
+        'ntnNumber',
+        'fabricatedWorkCategoryCode',
+        'fabricatedWorkCategoryLabel',
+        'workCategoryCode',
+        'workCategoryLabel',
+        'fabricatorType',
+        'contactPersonName',
+        'phone',
+        'contactPersonMobileNumber',
+        'businessAddress',
+        'businessLocation',
+        'legalDocumentUrls',
+        'legalDocuments',
+        'kycStatus',
+        'createdAt',
+        'updatedAt',
+        'source'
+      ];
+    }
+
+    function fabricatorOwnerProfileUpdateKeys() {
+      return [
+        'uid',
+        'businessName',
+        'companyName',
+        'ownerName',
+        'companyPersonName',
+        'ntnNumber',
+        'fabricatedWorkCategoryCode',
+        'fabricatedWorkCategoryLabel',
+        'workCategoryCode',
+        'workCategoryLabel',
+        'fabricatorType',
+        'contactPersonName',
+        'phone',
+        'contactPersonMobileNumber',
+        'businessAddress',
+        'businessLocation',
+        'legalDocumentUrls',
+        'legalDocuments',
+        'kycStatus',
+        'updatedAt',
+        'source'
+      ];
+    }
+
+    function canCreateOwnFabricatorProfile(docId) {
+      return isOwnFabricatorDoc(docId) &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.keys().hasOnly(fabricatorOwnerProfileCreateKeys()) &&
+        (
+          !('fabricatorType' in request.resource.data) ||
+          isFabricatorTradeType(request.resource.data.fabricatorType)
+        ) &&
+        (
+          !('kycStatus' in request.resource.data) ||
+          (
+            request.resource.data.kycStatus is string &&
+            request.resource.data.kycStatus.lower() == 'pending'
+          )
+        ) &&
+        (
+          !('source' in request.resource.data) ||
+          request.resource.data.source == 'fabricator_app'
+        );
+    }
+
+    function canUpdateOwnFabricatorProfile(docId) {
+      return isOwnFabricatorDoc(docId) &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.diff(resource.data).changedKeys().hasOnly(
+          fabricatorOwnerProfileUpdateKeys()
+        ) &&
+        (
+          !('fabricatorType' in request.resource.data) ||
+          isFabricatorTradeType(request.resource.data.fabricatorType)
+        ) &&
+        (
+          !('kycStatus' in request.resource.data) ||
+          (
+            request.resource.data.kycStatus is string &&
+            request.resource.data.kycStatus.lower() == 'pending'
+          )
+        ) &&
+        (
+          !('source' in request.resource.data) ||
+          request.resource.data.source == 'fabricator_app'
+        );
+    }
+
+    function fabricatorOwnerVerificationCreateKeys() {
+      return [
+        'uid',
+        'fabricatorId',
+        'companyName',
+        'companyPersonName',
+        'ntnNumber',
+        'fabricatedWorkCategoryCode',
+        'fabricatedWorkCategoryLabel',
+        'workCategoryCode',
+        'workCategoryLabel',
+        'fabricatorType',
+        'contactPersonName',
+        'contactPersonMobileNumber',
+        'businessLocation',
+        'licenseUrl',
+        'licenseStoragePath',
+        'licenseFileName',
+        'status',
+        'createdAt',
+        'updatedAt',
+        'source'
+      ];
+    }
+
+    function fabricatorOwnerVerificationUpdateKeys() {
+      return [
+        'uid',
+        'fabricatorId',
+        'companyName',
+        'companyPersonName',
+        'ntnNumber',
+        'fabricatedWorkCategoryCode',
+        'fabricatedWorkCategoryLabel',
+        'workCategoryCode',
+        'workCategoryLabel',
+        'fabricatorType',
+        'contactPersonName',
+        'contactPersonMobileNumber',
+        'businessLocation',
+        'licenseUrl',
+        'licenseStoragePath',
+        'licenseFileName',
+        'status',
+        'updatedAt',
+        'source'
+      ];
+    }
+
+    function canCreateOwnFabricatorVerification(docId) {
+      return isOwnFabricatorDoc(docId) &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.fabricatorId == request.auth.uid &&
+        request.resource.data.keys().hasOnly(
+          fabricatorOwnerVerificationCreateKeys()
+        ) &&
+        (
+          !('fabricatorType' in request.resource.data) ||
+          isFabricatorTradeType(request.resource.data.fabricatorType)
+        ) &&
+        (
+          'status' in request.resource.data &&
+          request.resource.data.status is string &&
+          request.resource.data.status.lower() in ['pending', 'submitted', 'resubmitted']
+        ) &&
+        (
+          !('source' in request.resource.data) ||
+          request.resource.data.source == 'fabricator_app'
+        );
+    }
+
+    function canUpdateOwnFabricatorVerification(docId) {
+      return isOwnFabricatorDoc(docId) &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.fabricatorId == request.auth.uid &&
+        request.resource.data.diff(resource.data).changedKeys().hasOnly(
+          fabricatorOwnerVerificationUpdateKeys()
+        ) &&
+        (
+          !('fabricatorType' in request.resource.data) ||
+          isFabricatorTradeType(request.resource.data.fabricatorType)
+        ) &&
+        (
+          'status' in request.resource.data &&
+          request.resource.data.status is string &&
+          request.resource.data.status.lower() in ['pending', 'submitted', 'resubmitted']
+        ) &&
+        (
+          !('source' in request.resource.data) ||
+          request.resource.data.source == 'fabricator_app'
+        );
+    }
+
     function isFabricatorTradeType(value) {
       return value is string &&
-        value in ['iron_steel', 'aluminum_upvc', 'ceilings'];
+        value in ['iron_steel', 'aluminum_upvc', 'wood', 'ceilings'];
     }
 
     function tradeTypeFromLegacyCategoryId(categoryId) {
@@ -414,9 +604,10 @@ service cloud.firestore {
     }
 
     function tradeTypeFromFabricatedWorkCategoryCode(code) {
-      return code == 'FWC-1' ? 'iron_steel' :
-        code == 'FWC-2' ? 'aluminum_upvc' :
-        code == 'FWC-3' ? 'ceilings' : '';
+      return code == 'FWC-1' ? 'aluminum_upvc' :
+        code == 'FWC-2' ? 'iron_steel' :
+        code == 'FWC-3' ? 'wood' :
+        code == 'FWC-4' ? 'ceilings' : '';
     }
 
     /// Three trades on `users/{uid}.fabricatorType` (or legacy `categoryId`).
@@ -743,29 +934,207 @@ service cloud.firestore {
 
     // Fabricators (KYC + vendor directory).
     match /fabricators/{fabricatorId} {
-      allow read: if isSignedIn() && (
+      allow get: if isSignedIn() && (
         isAdminOrSupport() ||
         isOfficeStaff() ||
-        isOwnFabricatorDoc(fabricatorId)
+        request.auth.uid == fabricatorId
       );
-      allow create, update: if isSignedIn() && (
+      allow list: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeStaff()
+      );
+      allow create: if isSignedIn() && (
         isAdminOrSupport() ||
         hasAnyRole(['operationsmanager', 'admin', 'qc']) ||
-        isOwnFabricatorDoc(fabricatorId)
+        (
+          request.auth.uid == fabricatorId &&
+          request.resource.data.uid == request.auth.uid &&
+          request.resource.data.keys().hasOnly([
+            'uid',
+            'businessName',
+            'companyName',
+            'ownerName',
+            'companyPersonName',
+            'ntnNumber',
+            'fabricatedWorkCategoryCode',
+            'fabricatedWorkCategoryLabel',
+            'workCategoryCode',
+            'workCategoryLabel',
+            'fabricatorType',
+            'contactPersonName',
+            'phone',
+            'contactPersonMobileNumber',
+            'businessAddress',
+            'businessLocation',
+            'legalDocumentUrls',
+            'legalDocuments',
+            'kycStatus',
+            'createdAt',
+            'updatedAt',
+            'source'
+          ]) &&
+          (
+            !('fabricatorType' in request.resource.data) ||
+            isFabricatorTradeType(request.resource.data.fabricatorType)
+          ) &&
+          (
+            !('kycStatus' in request.resource.data) ||
+            (
+              request.resource.data.kycStatus is string &&
+              request.resource.data.kycStatus.lower() == 'pending'
+            )
+          ) &&
+          (
+            !('source' in request.resource.data) ||
+            request.resource.data.source == 'fabricator_app'
+          )
+        )
+      );
+      allow update: if isSignedIn() && (
+        isAdminOrSupport() ||
+        hasAnyRole(['operationsmanager', 'admin', 'qc']) ||
+        (
+          request.auth.uid == fabricatorId &&
+          request.resource.data.uid == request.auth.uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'uid',
+            'businessName',
+            'companyName',
+            'ownerName',
+            'companyPersonName',
+            'ntnNumber',
+            'fabricatedWorkCategoryCode',
+            'fabricatedWorkCategoryLabel',
+            'workCategoryCode',
+            'workCategoryLabel',
+            'fabricatorType',
+            'contactPersonName',
+            'phone',
+            'contactPersonMobileNumber',
+            'businessAddress',
+            'businessLocation',
+            'legalDocumentUrls',
+            'legalDocuments',
+            'kycStatus',
+            'updatedAt',
+            'source'
+          ]) &&
+          (
+            !('fabricatorType' in request.resource.data) ||
+            isFabricatorTradeType(request.resource.data.fabricatorType)
+          ) &&
+          (
+            !('kycStatus' in request.resource.data) ||
+            (
+              request.resource.data.kycStatus is string &&
+              request.resource.data.kycStatus.lower() == 'pending'
+            )
+          ) &&
+          (
+            !('source' in request.resource.data) ||
+            request.resource.data.source == 'fabricator_app'
+          )
+        )
       );
       allow delete: if isSignedIn() && isAdminOrSupport();
     }
 
     match /fabricators_verification/{verificationId} {
-      allow read: if isSignedIn() && (
+      allow get: if isSignedIn() && (
         isAdminOrSupport() ||
         isOfficeStaff() ||
-        isOwnFabricatorDoc(verificationId)
+        request.auth.uid == verificationId
       );
-      allow create, update: if isSignedIn() && (
+      allow list: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeStaff()
+      );
+      allow create: if isSignedIn() && (
         isAdminOrSupport() ||
         hasAnyRole(['operationsmanager', 'admin', 'qc']) ||
-        isOwnFabricatorDoc(verificationId)
+        (
+          request.auth.uid == verificationId &&
+          request.resource.data.uid == request.auth.uid &&
+          request.resource.data.fabricatorId == request.auth.uid &&
+          request.resource.data.keys().hasOnly([
+            'uid',
+            'fabricatorId',
+            'companyName',
+            'companyPersonName',
+            'ntnNumber',
+            'fabricatedWorkCategoryCode',
+            'fabricatedWorkCategoryLabel',
+            'workCategoryCode',
+            'workCategoryLabel',
+            'fabricatorType',
+            'contactPersonName',
+            'contactPersonMobileNumber',
+            'businessLocation',
+            'licenseUrl',
+            'licenseStoragePath',
+            'licenseFileName',
+            'status',
+            'createdAt',
+            'updatedAt',
+            'source'
+          ]) &&
+          (
+            !('fabricatorType' in request.resource.data) ||
+            isFabricatorTradeType(request.resource.data.fabricatorType)
+          ) &&
+          (
+            'status' in request.resource.data &&
+            request.resource.data.status is string &&
+            request.resource.data.status.lower() in ['pending', 'submitted', 'resubmitted']
+          ) &&
+          (
+            !('source' in request.resource.data) ||
+            request.resource.data.source == 'fabricator_app'
+          )
+        )
+      );
+      allow update: if isSignedIn() && (
+        isAdminOrSupport() ||
+        hasAnyRole(['operationsmanager', 'admin', 'qc']) ||
+        (
+          request.auth.uid == verificationId &&
+          request.resource.data.uid == request.auth.uid &&
+          request.resource.data.fabricatorId == request.auth.uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'uid',
+            'fabricatorId',
+            'companyName',
+            'companyPersonName',
+            'ntnNumber',
+            'fabricatedWorkCategoryCode',
+            'fabricatedWorkCategoryLabel',
+            'workCategoryCode',
+            'workCategoryLabel',
+            'fabricatorType',
+            'contactPersonName',
+            'contactPersonMobileNumber',
+            'businessLocation',
+            'licenseUrl',
+            'licenseStoragePath',
+            'licenseFileName',
+            'status',
+            'updatedAt',
+            'source'
+          ]) &&
+          (
+            !('fabricatorType' in request.resource.data) ||
+            isFabricatorTradeType(request.resource.data.fabricatorType)
+          ) &&
+          (
+            'status' in request.resource.data &&
+            request.resource.data.status is string &&
+            request.resource.data.status.lower() in ['pending', 'submitted', 'resubmitted']
+          ) &&
+          (
+            !('source' in request.resource.data) ||
+            request.resource.data.source == 'fabricator_app'
+          )
+        )
       );
       allow delete: if isSignedIn() && isAdminOrSupport();
     }

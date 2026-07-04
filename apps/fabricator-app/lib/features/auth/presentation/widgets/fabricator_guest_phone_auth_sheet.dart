@@ -9,6 +9,7 @@ import 'package:app/features/auth/domain/entities/fabricator_auth_access_state.d
 import 'package:app/features/auth/domain/entities/fabricator_guest_profile_input.dart';
 import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
 import 'package:app/features/auth/domain/usecases/load_pending_phone_verification_usecase.dart';
+import 'package:app/features/auth/domain/usecases/reset_non_fabricator_auth_session_usecase.dart';
 import 'package:app/features/auth/domain/usecases/save_auth_sign_up_draft_usecase.dart';
 import 'package:app/features/auth/presentation/cubit/otp_verification_cubit.dart';
 import 'package:app/features/auth/presentation/cubit/phone_entry_cubit.dart';
@@ -82,6 +83,9 @@ class _FabricatorGuestPhoneAuthSheetState
       getIt<SaveAuthSignUpDraftUseCase>();
   late final LoadPendingPhoneVerificationUseCase _loadPendingPhoneVerification =
       getIt<LoadPendingPhoneVerificationUseCase>();
+  late final ResetNonFabricatorAuthSessionUseCase
+  _resetNonFabricatorAuthSession =
+      getIt<ResetNonFabricatorAuthSessionUseCase>();
   late final CompleteGuestFabricatorProfileUseCase _completeGuestProfile =
       getIt<CompleteGuestFabricatorProfileUseCase>();
 
@@ -197,7 +201,10 @@ class _FabricatorGuestPhoneAuthSheetState
     }
   }
 
-  Future<void> _handlePhoneState(BuildContext context, PhoneEntryState state) async {
+  Future<void> _handlePhoneState(
+    BuildContext context,
+    PhoneEntryState state,
+  ) async {
     switch (state.status) {
       case PhoneEntryStatus.sendingOtp:
       case PhoneEntryStatus.restoringPending:
@@ -245,7 +252,10 @@ class _FabricatorGuestPhoneAuthSheetState
     }
   }
 
-  Future<void> _handleOtpState(BuildContext context, OtpVerificationState state) async {
+  Future<void> _handleOtpState(
+    BuildContext context,
+    OtpVerificationState state,
+  ) async {
     switch (state.status) {
       case OtpVerificationStatus.resendInProgress:
         await _verificationDialog.showVerifying(
@@ -259,7 +269,8 @@ class _FabricatorGuestPhoneAuthSheetState
         }
         await _verificationDialog.showSuccess(
           context,
-          message: state.infoMessage ?? 'A new OTP has been sent to your phone.',
+          message:
+              state.infoMessage ?? 'A new OTP has been sent to your phone.',
         );
         _otpCubit.clearTransientState();
         return;
@@ -274,7 +285,8 @@ class _FabricatorGuestPhoneAuthSheetState
         await _verificationDialog.showFailure(
           context,
           title: 'Verification failed',
-          message: state.errorMessage ?? 'Verification failed. Please try again.',
+          message:
+              state.errorMessage ?? 'Verification failed. Please try again.',
         );
         _otpCubit.clearTransientState();
         return;
@@ -302,6 +314,22 @@ class _FabricatorGuestPhoneAuthSheetState
     }
 
     final accessState = await FabricatorAuthGate.currentAccessState();
+    if (accessState == FabricatorAuthAccessState.guest) {
+      await _resetNonFabricatorAuthSession();
+      if (!mounted) return;
+      await _verificationDialog.showFailure(
+        context,
+        title: 'Use a fabricator account',
+        message:
+            'This phone sign-in resolved to a non-fabricator account. Please continue with the phone number linked to your fabricator profile.',
+      );
+      _otpCubit.clearTransientState();
+      if (!mounted) return;
+      setState(() {
+        _step = FabricatorGuestAuthSheetStep.phone;
+      });
+      return;
+    }
     if (!mounted) return;
     await _verificationDialog.showSuccess(context, message: successMessage);
     await Future<void>.delayed(_kSuccessDelay);
@@ -382,7 +410,8 @@ class _FabricatorGuestPhoneAuthSheetState
       if (!mounted) return;
       await _verificationDialog.showSuccess(
         context,
-        message: 'Your fabricator account is ready. Complete verification to unlock protected actions.',
+        message:
+            'Your fabricator account is ready. Complete verification to unlock protected actions.',
       );
       await Future<void>.delayed(_kSuccessDelay);
       if (!mounted) return;
@@ -491,7 +520,9 @@ class _FabricatorGuestPhoneAuthSheetState
         Checkbox(
           value: _hasAcceptedTerms,
           activeColor: const Color(0xFF4C8F70),
-          visualDensity: compact ? VisualDensity.compact : VisualDensity.standard,
+          visualDensity: compact
+              ? VisualDensity.compact
+              : VisualDensity.standard,
           materialTapTargetSize: compact
               ? MaterialTapTargetSize.shrinkWrap
               : MaterialTapTargetSize.padded,
@@ -520,7 +551,8 @@ class _FabricatorGuestPhoneAuthSheetState
                       ..onTap = () {
                         AppMessagePopup.show(
                           context,
-                          message: 'Terms and Privacy screens will be linked here.',
+                          message:
+                              'Terms and Privacy screens will be linked here.',
                         );
                       },
                   ),
@@ -532,7 +564,8 @@ class _FabricatorGuestPhoneAuthSheetState
                       ..onTap = () {
                         AppMessagePopup.show(
                           context,
-                          message: 'Terms and Privacy screens will be linked here.',
+                          message:
+                              'Terms and Privacy screens will be linked here.',
                         );
                       },
                   ),
@@ -737,18 +770,19 @@ class _FabricatorGuestPhoneAuthSheetState
                         child: AnimatedSwitcher(
                           duration: const Duration(milliseconds: 180),
                           child: switch (_step) {
-                            FabricatorGuestAuthSheetStep.phone => BlocBuilder<
-                                PhoneEntryCubit,
-                                PhoneEntryState
-                              >(
+                            FabricatorGuestAuthSheetStep.phone =>
+                              BlocBuilder<PhoneEntryCubit, PhoneEntryState>(
                                 builder: (context, state) {
                                   final canSend =
                                       state.phoneDigits.length == 10 &&
                                       _hasAcceptedTerms &&
                                       !state.isBusy;
-                                  if (_phoneController.text != state.phoneDigits) {
-                                      _phoneController.value = TextEditingValue(
-                                      text: _formatPhoneDigits(state.phoneDigits),
+                                  if (_phoneController.text !=
+                                      state.phoneDigits) {
+                                    _phoneController.value = TextEditingValue(
+                                      text: _formatPhoneDigits(
+                                        state.phoneDigits,
+                                      ),
                                       selection: TextSelection.collapsed(
                                         offset: _formatPhoneDigits(
                                           state.phoneDigits,
@@ -758,14 +792,13 @@ class _FabricatorGuestPhoneAuthSheetState
                                   }
                                   return Column(
                                     key: const ValueKey('phone-step'),
-                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
                                     children: [
                                       TextField(
                                         controller: _phoneController,
                                         keyboardType: TextInputType.phone,
-                                        inputFormatters: <
-                                          TextInputFormatter
-                                        >[
+                                        inputFormatters: <TextInputFormatter>[
                                           _phoneFormatter,
                                         ],
                                         onChanged: (value) {
@@ -806,7 +839,9 @@ class _FabricatorGuestPhoneAuthSheetState
                                         enabled: canSend,
                                         loading: state.isBusy,
                                         onTap: () {
-                                          _phoneCubit.setAgreed(_hasAcceptedTerms);
+                                          _phoneCubit.setAgreed(
+                                            _hasAcceptedTerms,
+                                          );
                                           _phoneCubit.sendOtp();
                                         },
                                       ),
@@ -814,7 +849,8 @@ class _FabricatorGuestPhoneAuthSheetState
                                   );
                                 },
                               ),
-                            FabricatorGuestAuthSheetStep.otp => BlocBuilder<
+                            FabricatorGuestAuthSheetStep.otp =>
+                              BlocBuilder<
                                 OtpVerificationCubit,
                                 OtpVerificationState
                               >(
@@ -829,7 +865,8 @@ class _FabricatorGuestPhoneAuthSheetState
                                   }
                                   return Column(
                                     key: const ValueKey('otp-step'),
-                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
                                     children: [
                                       GestureDetector(
                                         onTap: () {
@@ -843,11 +880,13 @@ class _FabricatorGuestPhoneAuthSheetState
                                             index,
                                           ) {
                                             final otp = _otpController.text;
-                                            final char =
-                                                index < otp.length ? otp[index] : '';
+                                            final char = index < otp.length
+                                                ? otp[index]
+                                                : '';
                                             final filled = char.isNotEmpty;
                                             final hasError =
-                                                (state.errorMessage ?? '').isNotEmpty;
+                                                (state.errorMessage ?? '')
+                                                    .isNotEmpty;
                                             final showCaret =
                                                 _otpFocusNode.hasFocus &&
                                                 index == otp.length &&
@@ -868,7 +907,8 @@ class _FabricatorGuestPhoneAuthSheetState
                                                       : filled
                                                       ? const Color(0xFF4C8F70)
                                                       : (isDark
-                                                            ? AppColors.darkBorder
+                                                            ? AppColors
+                                                                  .darkBorder
                                                             : const Color(
                                                                 0xFFD7D7D7,
                                                               )),
@@ -911,14 +951,17 @@ class _FabricatorGuestPhoneAuthSheetState
                                             focusNode: _otpFocusNode,
                                             autofocus: false,
                                             keyboardType: TextInputType.number,
-                                            textInputAction: TextInputAction.done,
+                                            textInputAction:
+                                                TextInputAction.done,
                                             autofillHints: const [
                                               AutofillHints.oneTimeCode,
                                             ],
                                             inputFormatters: [
                                               FilteringTextInputFormatter
                                                   .digitsOnly,
-                                              LengthLimitingTextInputFormatter(6),
+                                              LengthLimitingTextInputFormatter(
+                                                6,
+                                              ),
                                             ],
                                             enableInteractiveSelection: false,
                                             onChanged: _otpCubit.updateOtpCode,
@@ -948,7 +991,8 @@ class _FabricatorGuestPhoneAuthSheetState
                                       ),
                                       const SizedBox(height: 8),
                                       TextButton(
-                                        onPressed: state.secondsRemaining > 0 ||
+                                        onPressed:
+                                            state.secondsRemaining > 0 ||
                                                 state.isLoading
                                             ? null
                                             : _otpCubit.resendOtp,
@@ -963,75 +1007,78 @@ class _FabricatorGuestPhoneAuthSheetState
                                 },
                               ),
                             FabricatorGuestAuthSheetStep.profile => Column(
-                                key: const ValueKey('profile-step'),
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  TextField(
-                                    controller: _fullNameController,
-                                    textCapitalization:
-                                        TextCapitalization.words,
-                                    onChanged: (_) => setState(() {}),
-                                    decoration: _sheetInputDecoration(
-                                      context: context,
-                                      label: 'Full name',
-                                      errorText: _attemptedProfileSubmit &&
-                                              _fullNameController.text
-                                                  .trim()
-                                                  .isEmpty
-                                          ? 'Please enter your full name.'
-                                          : null,
-                                    ),
+                              key: const ValueKey('profile-step'),
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                TextField(
+                                  controller: _fullNameController,
+                                  textCapitalization: TextCapitalization.words,
+                                  onChanged: (_) => setState(() {}),
+                                  decoration: _sheetInputDecoration(
+                                    context: context,
+                                    label: 'Full name',
+                                    errorText:
+                                        _attemptedProfileSubmit &&
+                                            _fullNameController.text
+                                                .trim()
+                                                .isEmpty
+                                        ? 'Please enter your full name.'
+                                        : null,
                                   ),
-                                  const SizedBox(height: 14),
-                                  DropdownButtonFormField<String>(
-                                    initialValue: _selectedCity,
-                                    items: _pakistanCities
-                                        .map(
-                                          (city) => DropdownMenuItem<String>(
-                                            value: city,
-                                            child: Text(city),
-                                          ),
-                                        )
-                                        .toList(),
-                                    onChanged: (value) {
-                                      setState(() => _selectedCity = value);
-                                    },
-                                    decoration: _sheetInputDecoration(
-                                      context: context,
-                                      label: 'City',
-                                      errorText: _attemptedProfileSubmit &&
-                                              (_selectedCity?.trim().isEmpty ??
-                                                  true)
-                                          ? 'Please select your city.'
-                                          : null,
-                                    ),
+                                ),
+                                const SizedBox(height: 14),
+                                DropdownButtonFormField<String>(
+                                  initialValue: _selectedCity,
+                                  items: _pakistanCities
+                                      .map(
+                                        (city) => DropdownMenuItem<String>(
+                                          value: city,
+                                          child: Text(city),
+                                        ),
+                                      )
+                                      .toList(),
+                                  onChanged: (value) {
+                                    setState(() => _selectedCity = value);
+                                  },
+                                  decoration: _sheetInputDecoration(
+                                    context: context,
+                                    label: 'City',
+                                    errorText:
+                                        _attemptedProfileSubmit &&
+                                            (_selectedCity?.trim().isEmpty ??
+                                                true)
+                                        ? 'Please select your city.'
+                                        : null,
                                   ),
-                                  if (_profileError.isNotEmpty) ...[
-                                    const SizedBox(height: 12),
-                                    Text(
-                                      _profileError,
-                                      style: const TextStyle(
-                                        color: Color(0xFFD13E3E),
-                                        fontWeight: FontWeight.w500,
-                                      ),
+                                ),
+                                if (_profileError.isNotEmpty) ...[
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    _profileError,
+                                    style: const TextStyle(
+                                      color: Color(0xFFD13E3E),
+                                      fontWeight: FontWeight.w500,
                                     ),
-                                  ],
-                                  const SizedBox(height: 16),
-                                  _buildTermsRow(),
-                                  const SizedBox(height: 16),
-                                  _buildPrimaryButton(
-                                    label: 'Create account',
-                                    enabled:
-                                        _fullNameController.text.trim().isNotEmpty &&
-                                        (_selectedCity?.trim().isNotEmpty ??
-                                            false) &&
-                                        _hasAcceptedTerms &&
-                                        !_submittingProfile,
-                                    loading: _submittingProfile,
-                                    onTap: _submitProfile,
                                   ),
                                 ],
-                              ),
+                                const SizedBox(height: 16),
+                                _buildTermsRow(),
+                                const SizedBox(height: 16),
+                                _buildPrimaryButton(
+                                  label: 'Create account',
+                                  enabled:
+                                      _fullNameController.text
+                                          .trim()
+                                          .isNotEmpty &&
+                                      (_selectedCity?.trim().isNotEmpty ??
+                                          false) &&
+                                      _hasAcceptedTerms &&
+                                      !_submittingProfile,
+                                  loading: _submittingProfile,
+                                  onTap: _submitProfile,
+                                ),
+                              ],
+                            ),
                           },
                         ),
                       ),

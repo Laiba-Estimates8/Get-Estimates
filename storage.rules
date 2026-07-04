@@ -207,15 +207,14 @@ service firebase.storage {
       );
     }
 
-    function isAllowedFabricatorLicenseContentType() {
-      return request.resource != null &&
-        request.resource.contentType is string &&
-        request.resource.contentType.lower().matches('image/.*');
-    }
-
     function isAllowedFabricatorLicenseSize() {
       return request.resource != null &&
-        request.resource.size < 5 * 1024 * 1024;
+        request.resource.size <= 5 * 1024 * 1024;
+    }
+
+    function canWriteOwnFabricatorLicense(uid) {
+      return isSignedIn() &&
+        request.auth.uid == uid;
     }
 
     // MAG department catalog scope for homeowner/admin-panel category + gallery work.
@@ -245,12 +244,8 @@ service firebase.storage {
     match /fabricators/licenses/{uid}/{allPaths=**} {
       allow read: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
       allow write: if isSignedIn() && (
-        isAdminOrSupport() ||
-        (
-          request.auth.uid == uid &&
-          isAllowedFabricatorLicenseContentType() &&
-          isAllowedFabricatorLicenseSize()
-        )
+        canWriteOwnFabricatorLicense(uid) ||
+        isAdminOrSupport()
       );
     }
 

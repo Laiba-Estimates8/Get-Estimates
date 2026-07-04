@@ -19,7 +19,8 @@ class FirestoreAuthRouteRepository implements AuthRouteRepository {
     final accessState = await accessStateForCurrentUser(uid: uid);
     return switch (accessState) {
       FabricatorAuthAccessState.guest => AppRouter.fabricatorVerification,
-      FabricatorAuthAccessState.pendingOtp => AppRouter.loginSignupFiveOtpVerification,
+      FabricatorAuthAccessState.pendingOtp =>
+        AppRouter.loginSignupFiveOtpVerification,
       FabricatorAuthAccessState.verificationRequired =>
         AppRouter.fabricatorInterface,
       FabricatorAuthAccessState.approvalPending ||
@@ -29,7 +30,9 @@ class FirestoreAuthRouteRepository implements AuthRouteRepository {
   }
 
   @override
-  Future<FabricatorAuthAccessState> accessStateForCurrentUser({String? uid}) async {
+  Future<FabricatorAuthAccessState> accessStateForCurrentUser({
+    String? uid,
+  }) async {
     final resolvedUid = uid ?? _auth.currentUser?.uid;
     if (resolvedUid == null || resolvedUid.isEmpty) {
       return FabricatorAuthAccessState.guest;
@@ -61,7 +64,7 @@ class FirestoreAuthRouteRepository implements AuthRouteRepository {
         role == 'super_admin' ||
         role == 'support';
     if (!roleAllowed) {
-      return FabricatorAuthAccessState.verificationRequired;
+      return FabricatorAuthAccessState.guest;
     }
 
     final approved =
