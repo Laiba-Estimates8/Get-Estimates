@@ -7,6 +7,7 @@
 ## Shared Backend Knowledge
 
 - Shared backend contract authority lives at the repo root and in `backend/firebase/`.
+- Shared Functions deploy authority also lives only at `E:\Get-Estimates\backend\firebase\functions`.
 - Current documented shared backend baseline:
   - `schema_version`: `2026.07.03.3`
   - `firestore_rules_version`: `2026.07.03.3`
@@ -38,25 +39,20 @@
 
 - none currently
 
-## Website-Local Firebase Files
-
-- `apps/website/firebase.json`
-- `apps/website/.firebaserc`
-
-These files are website deployment/bootstrap helpers only. They do not own shared Firestore schema, shared rules, shared indexes, or shared Storage policy.
-
 ## App-Local Files Allowed To Change Without Root Backend Contract Changes
 
 - web Firebase bootstrap and `.env` wiring
 - website UI, analytics, and hosting-facing frontend code
-- app-local `firebase.json` if it only changes website hosting behavior and not shared backend policy
-- app-local `.firebaserc` if it only changes website project alias or hosting-target wiring and not shared backend authority
 
 ## Files This App Must Never Treat As Local Authority
 
+- root `firebase.json`
+- root `.firebaserc`
 - shared Firestore rules
 - shared Firestore indexes
 - shared Storage rules
+- root `storage.cors.json`
+- `backend/firebase/functions`
 - cross-app collection semantics
 
 ## Required Workflow For Shared Backend Changes
@@ -64,7 +60,7 @@ These files are website deployment/bootstrap helpers only. They do not own share
 1. Read `backend/firebase/README.md` and the relevant contract docs.
 2. Update the root deploy file first if the backend contract changes.
 3. Update the matching backend docs in `backend/firebase/`.
-4. Keep `apps/website/firebase.json` and `apps/website/.firebaserc` scoped to website hosting/bootstrap concerns only.
+4. Do not recreate `apps/website/firebase.json`, `apps/website/.firebaserc`, or an app-local shared Functions folder.
 5. Update `changelogs/website/YYYY-MM-DD.md` and `changelogs/YYYY-MM-DD.md` when shared governance changed.
 
 ## Cautions
@@ -73,3 +69,4 @@ These files are website deployment/bootstrap helpers only. They do not own share
 - do not add public-write behavior without explicit security-model review
 - do not treat website hosting config as authority over shared Firebase schema or policy
 - do not assume "website has no mirror files" means website can ignore root rule changes; this app still consumes the same shared backend contract as the Flutter apps
+- do not recreate app-level `firebase.json`, `.firebaserc`, shared rules, shared indexes, shared storage policy, or app-local `functions/` folders

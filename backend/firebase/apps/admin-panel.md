@@ -4,6 +4,20 @@
 
 `apps/admin-panel` is an elevated operator app for moderation, support, catalog, social planning, and shared backend oversight.
 
+## Root-Only Firebase Authority
+
+This app must never recreate or treat any app-local Firebase CLI config as shared backend authority.
+
+Shared Firebase deployment authority is only:
+
+- root `firebase.json`
+- root `.firebaserc`
+- root `firestore.rules`
+- root `firestore.indexes.json`
+- root `storage.rules`
+- root `storage.cors.json`
+- shared Functions package at `backend/firebase/functions`
+
 ## Main Shared Collections Read
 
 - `users`
@@ -40,10 +54,14 @@
 
 ## Files This App Must Never Treat As Local Authority
 
+- root `firebase.json`
+- root `.firebaserc`
 - shared collection semantics
 - root Firestore rules
 - root Firestore indexes
 - root Storage rules
+- root `storage.cors.json`
+- `backend/firebase/functions`
 
 ## Required Workflow For Shared Backend Changes
 
@@ -57,3 +75,5 @@
 - do not treat elevated access as permission to invent undocumented backend fields
 - do not remove indexes that support homeowner, fabricator, or office query paths
 - do not add admin-only shortcuts that bypass documented role ownership
+- do not recreate app-level `firebase.json`, `.firebaserc`, shared rules, shared indexes, shared storage policy, or app-local `functions/` folders
+- do not create a new Firebase deploy entry point under `apps/admin-panel`
