@@ -11,7 +11,7 @@ class MessagingRemoteDataSource {
 
   String? currentUserId() => _auth.currentUser?.uid;
 
-  String supportThreadIdForUser(String uid) => 'homeowner_support_$uid';
+  String supportThreadIdForUser(String uid) => 'fabricator_support_$uid';
 
   Stream<Map<String, dynamic>?> watchCurrentUserData(String uid) {
     return _firestore.collection('users').doc(uid).snapshots().map(
@@ -59,11 +59,11 @@ class MessagingRemoteDataSource {
     final id = supportThreadIdForUser(uid);
     final ref = _firestore.collection('support_threads').doc(id);
     await ref.set({
-      'threadType': 'homeowner_support',
+      'threadType': 'fabricator_support',
       'participants': [uid],
-      'homeownerId': uid,
       'fabricatorId': uid,
       'requesterRole': 'fabricator',
+      'status': 'open',
       'lastMessage': '',
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
@@ -84,9 +84,13 @@ class MessagingRemoteDataSource {
       'createdAt': FieldValue.serverTimestamp(),
     });
     batch.set(threadRef, {
+      'threadType': 'fabricator_support',
+      'participants': [uid],
+      'fabricatorId': uid,
       'lastMessage': text.length > 200 ? '${text.substring(0, 200)}…' : text,
       'updatedAt': FieldValue.serverTimestamp(),
       'requesterRole': 'fabricator',
+      'status': 'open',
     }, SetOptions(merge: true));
     await batch.commit();
   }

@@ -3738,7 +3738,30 @@ export async function getSupportThreads(maxItems = 20) {
     limit(maxItems),
   );
   const snapshot = await getDocs(q);
-  return snapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
+  return snapshot.docs.map((item) => {
+    const data = item.data() ?? {};
+    const threadType = String(data.threadType ?? "").trim();
+    const requesterRole = String(data.requesterRole ?? "").trim();
+    const homeownerId = String(data.homeownerId ?? "").trim();
+    const fabricatorId = String(data.fabricatorId ?? "").trim();
+    const requesterId =
+      threadType === "fabricator_support" ? fabricatorId : homeownerId;
+    const queueLabel =
+      threadType === "fabricator_support"
+        ? "Fabricator Support"
+        : "Homeowner Support";
+
+    return {
+      id: item.id,
+      ...data,
+      threadType,
+      requesterRole: requesterRole || (threadType === "fabricator_support" ? "fabricator" : "homeowner"),
+      requesterId,
+      queueLabel,
+      subject: String(data.subject ?? "").trim() || queueLabel,
+      preview: String(data.preview ?? "").trim() || String(data.lastMessage ?? "").trim(),
+    };
+  });
 }
 
 function dashboardTimestampMs(value) {
