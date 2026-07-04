@@ -7,18 +7,23 @@ import {
   getSocialDailyPlatformLinks,
   getSocialReporterDailySubmissionGate,
   markSocialContentPlannerFinalComment,
+  removeSocialContentPlannerSubmissionImage,
   saveSocialCalendarDesign,
   saveSocialContentPlannerDayType,
   saveSocialContentPlannerSectionIdea,
   saveSocialDailyPlatformLinks,
   socialCalendarDesignDocId,
+  SOCIAL_CALENDAR_TYPE_OPTIONS,
   SOCIAL_CONTENT_TYPES,
   uploadSocialCalendarFeasibilityPdf,
   uploadSocialContentPlannerSectionImage,
 } from "../firebase/services";
+import { resolvedFirebaseConfig } from "../firebase/config";
 import { toFriendlyError } from "../utils/format";
 
 const PROJECT_OWNER_UID = "s2agUHKHhqgYRK8RVCRP60Axqvk2";
+const KNOWN_SOCIAL_REPORTER_UID = "niCZUUKZkUbCvqQFTu4EjPdcFhR2";
+const KNOWN_SOCIAL_REPORTER_EMAIL = "123@getestimates.pk";
 
 const WEEKDAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 const WEEKDAYS_MONDAY_FIRST = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
@@ -42,6 +47,28 @@ function userHasAnyRole(userProfile, roleKeys) {
   if (wanted.has(primary)) return true;
   const roles = Array.isArray(userProfile?.roles) ? userProfile.roles : [];
   return roles.some((role) => wanted.has(normalizeRoleKey(role)));
+}
+
+function isKnownSocialReporterUser(user) {
+  const email = String(user?.email ?? "").trim().toLowerCase();
+  return user?.uid === KNOWN_SOCIAL_REPORTER_UID || email === KNOWN_SOCIAL_REPORTER_EMAIL;
+}
+
+function PermissionDebugDetails({ details }) {
+  if (!details) return null;
+  return (
+    <details className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-900">
+      <summary className="cursor-pointer font-semibold">Permission details</summary>
+      <dl className="mt-2 grid gap-1 sm:grid-cols-[8rem_minmax(0,1fr)]">
+        {details.map(([label, value]) => (
+          <div key={label} className="contents">
+            <dt className="font-semibold">{label}</dt>
+            <dd className="min-w-0 break-all">{value || "empty"}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  );
 }
 
 function localIsoDate(d) {
@@ -193,6 +220,33 @@ function monthYearHeading(end) {
   return end.toLocaleDateString("en-US", { month: "long", year: "numeric" }).toUpperCase();
 }
 
+function dateKeyDisplayLabel(dateKey) {
+  const [yearText, monthText, dayText] = String(dateKey ?? "").split("-");
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return String(dateKey ?? "");
+  return atLocalNoon(year, month - 1, day).toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+function monthInputValue(date = new Date()) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function monthInputToDate(value) {
+  const [yearText, monthText] = String(value ?? "").split("-");
+  const year = Number(yearText);
+  const month = Number(monthText);
+  if (!Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) {
+    return new Date();
+  }
+  return atLocalNoon(year, month - 1, 1);
+}
+
 const SOCIAL_PLATFORMS = [
   { key: "facebook", label: "Facebook" },
   { key: "instagram", label: "Instagram" },
@@ -210,6 +264,127 @@ const SOCIAL_CONTENT_TARGETS = {
   reels: 3,
   statics: 8,
 };
+
+const MAX_SOCIAL_CONTENT_SUBMISSION_TABS = 20;
+
+const SOCIAL_CONTENT_SLOT_LABELS = {
+  videos: "Video",
+  reels: "Reel",
+  statics: "Static",
+};
+
+function getCalendarTypeDisplayText(contentType, customContentText = "") {
+  if (contentType === "custom") return String(customContentText ?? "").trim();
+  return SOCIAL_CALENDAR_TYPE_OPTIONS.find((option) => option.key === contentType)?.label ?? "";
+}
+
+function submissionDraftKey(sectionKey, submissionIndex) {
+  return `${sectionKey}:${submissionIndex}`;
+}
+
+function emptyPlannerSubmission() {
+  return { imageUrl: "", imagePath: "", imageUrls: [], imagePaths: [], ideaText: "" };
+}
+
+function normalizeSubmissionImages(submission) {
+  const urls = [];
+  if (Array.isArray(submission?.imageUrls)) {
+    for (const url of submission.imageUrls) {
+      const clean = String(url ?? "").trim();
+      if (clean && !urls.includes(clean)) urls.push(clean);
+    }
+  }
+  const legacyUrl = String(submission?.imageUrl ?? "").trim();
+  if (legacyUrl && !urls.includes(legacyUrl)) urls.unshift(legacyUrl);
+  return urls;
+}
+
+function getPlannerSubmission(section, submissionIndex) {
+  const fromSubmissions = Array.isArray(section?.submissions) ? section.submissions[submissionIndex] : null;
+  if (fromSubmissions && typeof fromSubmissions === "object") {
+    const imageUrls = normalizeSubmissionImages(fromSubmissions);
+    return {
+      imageUrl: imageUrls[0] ?? "",
+      imageUrls,
+      imagePath: typeof fromSubmissions.imagePath === "string" ? fromSubmissions.imagePath : "",
+      imagePaths: Array.isArray(fromSubmissions.imagePaths) ? fromSubmissions.imagePaths : [],
+      ideaText: typeof fromSubmissions.ideaText === "string" ? fromSubmissions.ideaText : "",
+      editedAt: typeof fromSubmissions.editedAt === "string" ? fromSubmissions.editedAt : "",
+      editedByName: typeof fromSubmissions.editedByName === "string" ? fromSubmissions.editedByName : "",
+      editCount: Number.isFinite(Number(fromSubmissions.editCount)) ? Number(fromSubmissions.editCount) : 0,
+    };
+  }
+  if (submissionIndex === 0) {
+    const imageUrls = normalizeSubmissionImages(section);
+    return {
+      imageUrl: imageUrls[0] ?? "",
+      imageUrls,
+      imagePath: typeof section?.imagePath === "string" ? section.imagePath : "",
+      imagePaths: Array.isArray(section?.imagePaths) ? section.imagePaths : [],
+      ideaText: typeof section?.ideaText === "string" ? section.ideaText : "",
+      editedAt: typeof section?.editedAt === "string" ? section.editedAt : "",
+      editedByName: typeof section?.editedByName === "string" ? section.editedByName : "",
+      editCount: Number.isFinite(Number(section?.editCount)) ? Number(section.editCount) : 0,
+    };
+  }
+  return emptyPlannerSubmission();
+}
+
+function getPlannerSectionSubmissionCount(section, target) {
+  const savedSubmissionCount = Array.isArray(section?.submissions) ? section.submissions.length : 0;
+  return Math.min(
+    MAX_SOCIAL_CONTENT_SUBMISSION_TABS,
+    Math.max(1, Number(target ?? 0), savedSubmissionCount),
+  );
+}
+
+function hasFinalPlannerComment(section) {
+  const comments = Array.isArray(section?.comments) ? section.comments : [];
+  const finalCommentId = section?.finalCommentId;
+  return Boolean(finalCommentId && comments.some((comment) => comment.id === finalCommentId));
+}
+
+function getMonthlyDeliverableCounts(daysByKey = {}) {
+  const counts = Object.fromEntries(SOCIAL_CONTENT_TYPES.map(({ key }) => [key, 0]));
+  for (const day of Object.values(daysByKey ?? {})) {
+    for (const { key } of SOCIAL_CONTENT_TYPES) {
+      if (hasFinalPlannerComment(day?.sections?.[key])) {
+        counts[key] += 1;
+      }
+    }
+  }
+  return counts;
+}
+
+function getMonthlyDeliverableDetails(daysByKey = {}) {
+  return Object.values(daysByKey ?? {})
+    .sort((a, b) => String(a?.dateKey ?? "").localeCompare(String(b?.dateKey ?? "")))
+    .flatMap((day) =>
+      SOCIAL_CONTENT_TYPES.map(({ key, label }) => {
+        const section = day?.sections?.[key] ?? {};
+        const comments = Array.isArray(section.comments) ? section.comments : [];
+        const finalComment = comments.find((comment) => comment.id === section.finalCommentId) ?? null;
+        const slotCount = getPlannerSectionSubmissionCount(section, SOCIAL_CONTENT_TARGETS[key] ?? 1);
+        const submissions = Array.from({ length: slotCount }, (_, index) => {
+          const submission = getPlannerSubmission(section, index);
+          return {
+            ...submission,
+            index,
+            imageUrls: normalizeSubmissionImages(submission),
+          };
+        }).filter((submission) => submission.imageUrls.length || submission.ideaText.trim());
+
+        if (!submissions.length && !finalComment) return null;
+        return {
+          dateKey: day?.dateKey ?? "",
+          sectionKey: key,
+          label,
+          submissions,
+          finalComment,
+        };
+      }).filter(Boolean),
+    );
+}
 
 function getChecklistHeadingForDate(d) {
   const { start } = getFifteenthToFifteenthPeriod(d);
@@ -1093,14 +1268,43 @@ function ProgressCountPill({ count, target }) {
   const pct = Math.min(100, Math.round((safeCount / safeTarget) * 100));
   return (
     <span
-      className="grid min-h-9 min-w-[4.75rem] shrink-0 place-items-center rounded-full p-0.5"
-      style={{
-        background: `conic-gradient(var(--admin-accent) ${pct}%, var(--admin-border) ${pct}% 100%)`,
-      }}
+      className="relative inline-grid h-6 w-11 min-w-11 shrink-0 place-items-center rounded-full bg-[#eef5f8]"
       aria-label={`${safeCount} of ${safeTarget} planned`}
       title={`${safeCount}/${safeTarget}`}
     >
-      <span className="grid h-full w-full min-w-[4.25rem] place-items-center rounded-full bg-[#eef5f8] px-3 py-1 text-base font-black text-[var(--admin-text)]">
+      <svg
+        className="pointer-events-none absolute inset-0 h-full w-full"
+        viewBox="0 0 44 24"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <rect
+          x="1.5"
+          y="1.5"
+          width="41"
+          height="21"
+          rx="10.5"
+          fill="none"
+          stroke="var(--admin-border)"
+          strokeWidth="3"
+        />
+        {pct > 0 ? (
+          <rect
+            x="1.5"
+            y="1.5"
+            width="41"
+            height="21"
+            rx="10.5"
+            fill="none"
+            pathLength="100"
+            stroke="var(--admin-accent)"
+            strokeDasharray={`${pct} 100`}
+            strokeLinecap="round"
+            strokeWidth="3"
+          />
+        ) : null}
+      </svg>
+      <span className="relative z-10 text-[11px] font-black leading-none text-[var(--admin-text)]">
         {safeCount}/{safeTarget}
       </span>
     </span>
@@ -1175,7 +1379,11 @@ function SocialContentPlannerCalendar({
 
           const date = cell.date;
           const iso = localIsoDate(date);
-          const plannedType = plannerDays?.[iso]?.contentType ?? "";
+          const plannedDay = plannerDays?.[iso] ?? {};
+          const plannedType = plannedDay.contentType ?? "";
+          const customContentText = plannedDay.customContentText ?? "";
+          const canEditContentType = typeof onContentTypeChange === "function";
+          const displayContentType = getCalendarTypeDisplayText(plannedType, customContentText);
           const isToday = sameLocalDate(date, today);
           const isSelected = selectedDate && sameLocalDate(date, selectedDate);
           const surface = isToday ? "bg-[rgba(63,127,98,0.08)]" : "bg-white";
@@ -1192,27 +1400,241 @@ function SocialContentPlannerCalendar({
               >
                 {date.getDate()}
               </button>
-              <select
-                className="ig-input w-full px-1 py-1 text-[11px]"
-                value={plannedType}
-                disabled={savingTypeKey === iso}
-                onChange={(e) => {
-                  void onContentTypeChange?.(iso, e.target.value);
-                  pickDate(date);
-                }}
-                aria-label={`Content type for ${iso}`}
-              >
-                <option value="">Choose</option>
-                {SOCIAL_CONTENT_TYPES.map((type) => (
-                  <option key={type.key} value={type.key}>
-                    {type.label}
-                  </option>
-                ))}
-              </select>
+              {canEditContentType ? (
+                <>
+                  <select
+                    className="ig-input w-full px-1 py-1 text-[11px]"
+                    value={plannedType}
+                    disabled={savingTypeKey === iso}
+                    onChange={(e) => {
+                      const nextType = e.target.value;
+                      let nextCustomContentText = "";
+                      if (nextType === "custom") {
+                        const enteredText = window.prompt("Enter custom calendar text", customContentText);
+                        if (enteredText === null) {
+                          pickDate(date);
+                          return;
+                        }
+                        nextCustomContentText = enteredText.trim();
+                        if (!nextCustomContentText) {
+                          pickDate(date);
+                          return;
+                        }
+                      }
+                      void onContentTypeChange(iso, nextType, nextCustomContentText);
+                      pickDate(date);
+                    }}
+                    aria-label={`Content type for ${iso}`}
+                  >
+                    <option value="">Choose</option>
+                    {SOCIAL_CALENDAR_TYPE_OPTIONS.map((type) => (
+                      <option key={type.key} value={type.key}>
+                        {type.label}
+                      </option>
+                    ))}
+                  </select>
+                  {plannedType === "custom" && customContentText ? (
+                    <span className="mt-1 block truncate text-[10px] font-semibold text-[var(--admin-accent-strong)]" title={customContentText}>
+                      {customContentText}
+                    </span>
+                  ) : null}
+                </>
+              ) : displayContentType ? (
+                <span
+                  className="mt-1 block truncate text-xs font-bold uppercase tracking-wide text-[var(--admin-accent-strong)]"
+                  title={displayContentType}
+                >
+                  {displayContentType}
+                </span>
+              ) : null}
             </div>
           );
         })}
       </div>
+    </section>
+  );
+}
+
+function MonthlyDeliverablesGraph({
+  monthKey,
+  onMonthChange,
+  plannerDays,
+  loading,
+  error,
+}) {
+  const [showDetails, setShowDetails] = useState(false);
+  const counts = useMemo(() => getMonthlyDeliverableCounts(plannerDays), [plannerDays]);
+  const details = useMemo(() => getMonthlyDeliverableDetails(plannerDays), [plannerDays]);
+  const totalCount = SOCIAL_CONTENT_TYPES.reduce((sum, { key }) => sum + (counts[key] ?? 0), 0);
+  const totalTarget = SOCIAL_CONTENT_TYPES.reduce((sum, { key }) => sum + (SOCIAL_CONTENT_TARGETS[key] ?? 0), 0);
+  const monthDate = monthInputToDate(monthKey);
+
+  return (
+    <section
+      className="mt-4 rounded-[var(--admin-radius-md)] border border-[var(--admin-border)] bg-[var(--admin-bg-elevated)] p-4 shadow-[var(--admin-shadow-card)] md:p-5"
+      aria-label="Monthly deliverables graph"
+    >
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="m-0 text-xs font-semibold uppercase tracking-wide text-[var(--admin-text-muted)]">
+            Monthly deliverables
+          </p>
+          <h3 className="mt-1 mb-0 text-lg font-semibold text-[var(--admin-text)]">
+            {monthDate.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+          </h3>
+          <p className="m-0 mt-1 text-sm text-[var(--admin-text-muted)]">
+            {totalCount}/{totalTarget} finalized deliverables
+          </p>
+        </div>
+        <div className="flex flex-col gap-2 sm:items-end">
+          <button
+            className="btn btn-outline py-2 text-sm"
+            type="button"
+            onClick={() => setShowDetails((current) => !current)}
+            aria-expanded={showDetails}
+          >
+            {showDetails ? "Hide Details" : "Show Details"}
+          </button>
+          <label className="flex max-w-[14rem] flex-col gap-1 text-xs font-semibold uppercase tracking-wide text-[var(--admin-text-muted)]">
+            Filter month
+          <input
+            className="ig-input py-2 text-sm normal-case tracking-normal"
+            type="date"
+            value={`${monthKey}-01`}
+            onChange={(e) => {
+              const nextDate = e.target.value;
+              if (nextDate) onMonthChange?.(nextDate.slice(0, 7));
+            }}
+          />
+        </label>
+        </div>
+      </div>
+
+      {error ? <p className="error m-0 mb-3">{error}</p> : null}
+      {loading ? (
+        <p className="admin-loading m-0 mb-3">
+          <span className="admin-spinner" aria-hidden="true" />
+          Loading deliverables…
+        </p>
+      ) : null}
+
+      <div className="space-y-3">
+        {SOCIAL_CONTENT_TYPES.map(({ key, label }) => {
+          const count = counts[key] ?? 0;
+          const target = SOCIAL_CONTENT_TARGETS[key] ?? 1;
+          const pct = Math.min(100, Math.round((count / Math.max(1, target)) * 100));
+          return (
+            <div key={key} className="grid gap-2 sm:grid-cols-[7rem_minmax(0,1fr)_4.5rem] sm:items-center">
+              <div className="flex items-center justify-between gap-3 sm:block">
+                <span className="text-sm font-semibold text-[var(--admin-text)]">{label}</span>
+                <span className="text-xs font-bold text-[var(--admin-text-muted)] sm:hidden">
+                  {count}/{target}
+                </span>
+              </div>
+              <div
+                className="h-4 overflow-hidden rounded-full border border-[var(--admin-border)] bg-[#eef5f8]"
+                aria-label={`${label}: ${count} of ${target}`}
+                title={`${label}: ${count}/${target}`}
+              >
+                <div
+                  className="h-full rounded-full bg-[var(--admin-accent)] transition-[width]"
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+              <span className="hidden text-right text-sm font-bold text-[var(--admin-text)] sm:block">
+                {count}/{target}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+
+      {showDetails ? (
+        <div className="mt-5 border-t border-[var(--admin-border)] pt-4">
+          <p className="m-0 mb-3 text-xs font-semibold uppercase tracking-wide text-[var(--admin-text-muted)]">
+            Submission and final conclusion details
+          </p>
+          {details.length === 0 ? (
+            <p className="muted small m-0">No submissions or final conclusions for this month yet.</p>
+          ) : (
+            <div className="space-y-4">
+              {details.map((item) => (
+                <article
+                  key={`${item.dateKey}:${item.sectionKey}`}
+                  className="rounded-lg border border-[var(--admin-border)] bg-[var(--admin-bg-deep)] p-3"
+                >
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="m-0 text-sm font-semibold text-[var(--admin-text)]">
+                      {dateKeyDisplayLabel(item.dateKey)} · {item.label}
+                    </h4>
+                    {item.finalComment ? (
+                      <span className="rounded-full border border-[var(--admin-success)] bg-[rgba(46,125,99,0.10)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--admin-success)]">
+                        Final marked
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.75fr)]">
+                    <section className="min-w-0">
+                      <p className="m-0 mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--admin-text-muted)]">
+                        Submissions
+                      </p>
+                      {item.submissions.length ? (
+                        <div className="space-y-3">
+                          {item.submissions.map((submission) => (
+                            <div
+                              key={`${item.dateKey}:${item.sectionKey}:${submission.index}`}
+                              className="rounded-md border border-[var(--admin-border)] bg-white p-2"
+                            >
+                              <p className="m-0 mb-2 text-xs font-semibold text-[var(--admin-text)]">
+                                {item.label.replace(/s$/, "")} {submission.index + 1}
+                              </p>
+                              {submission.imageUrls.length ? (
+                                <div className="mb-2 flex flex-wrap gap-2">
+                                  {submission.imageUrls.map((imageUrl, imageIndex) => (
+                                    <img
+                                      key={imageUrl}
+                                      className="h-16 w-20 rounded border border-[var(--admin-border)] bg-white object-cover"
+                                      src={imageUrl}
+                                      alt={`${item.label} ${submission.index + 1} mood board ${imageIndex + 1}`}
+                                    />
+                                  ))}
+                                </div>
+                              ) : null}
+                              {submission.ideaText.trim() ? (
+                                <p className="m-0 whitespace-pre-wrap text-sm text-[var(--admin-text)]">
+                                  {submission.ideaText}
+                                </p>
+                              ) : (
+                                <p className="muted small m-0">No idea text.</p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="muted small m-0">No submissions yet.</p>
+                      )}
+                    </section>
+
+                    <section className="min-w-0">
+                      <p className="m-0 mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--admin-text-muted)]">
+                        Final conclusion
+                      </p>
+                      {item.finalComment ? (
+                        <p className="m-0 whitespace-pre-wrap rounded-md border border-[var(--admin-border)] bg-white p-2 text-sm text-[var(--admin-text)]">
+                          {item.finalComment.body}
+                        </p>
+                      ) : (
+                        <p className="muted small m-0">No final conclusion marked yet.</p>
+                      )}
+                    </section>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -1223,56 +1645,65 @@ function SocialContentDayPlanner({
   plannerDays,
   onReload,
   actor,
+  permissionDebugDetails,
+  canEditSubmissions,
+  canRemoveSubmissionImages,
   canMarkFinal,
-  isSocialReporter,
-  reporterUid,
 }) {
   const dateKey = localIsoDate(selectedDate);
-  const [dailyGate, setDailyGate] = useState(() => ({ canSubmit: true, message: "" }));
   const [openSections, setOpenSections] = useState(() => ({ videos: true, reels: false, statics: false }));
+  const [activeSubmissionTabs, setActiveSubmissionTabs] = useState(() => ({ videos: 0, reels: 0, statics: 0 }));
+  const [requestedSubmissionCounts, setRequestedSubmissionCounts] = useState({});
+  const [editingIdeaKeys, setEditingIdeaKeys] = useState({});
   const [ideaDrafts, setIdeaDrafts] = useState({});
   const [commentDrafts, setCommentDrafts] = useState({});
   const [busyKey, setBusyKey] = useState("");
   const [error, setError] = useState("");
   const [okMessage, setOkMessage] = useState("");
+  const [previewImage, setPreviewImage] = useState(null);
 
   useEffect(() => {
     const next = {};
     for (const { key } of SOCIAL_CONTENT_TYPES) {
-      next[key] = plannerDay?.sections?.[key]?.ideaText ?? "";
+      const target = Math.max(1, SOCIAL_CONTENT_TARGETS[key] ?? 1);
+      const section = plannerDay?.sections?.[key] ?? {};
+      const slotCount = getPlannerSectionSubmissionCount(section, target);
+      for (let i = 0; i < slotCount; i += 1) {
+        next[submissionDraftKey(key, i)] = getPlannerSubmission(section, i).ideaText;
+      }
     }
     setIdeaDrafts(next);
     setCommentDrafts({});
+    setEditingIdeaKeys({});
     setError("");
     setOkMessage("");
   }, [dateKey, plannerDay]);
 
   useEffect(() => {
-    if (!isSocialReporter || !reporterUid) {
-      setDailyGate({ canSubmit: true, message: "" });
-      return undefined;
-    }
-    let cancelled = false;
-    (async () => {
-      try {
-        const g = await getSocialReporterDailySubmissionGate(reporterUid);
-        if (!cancelled) setDailyGate({ canSubmit: g.canSubmit, message: g.message ?? "" });
-      } catch {
-        if (!cancelled) setDailyGate({ canSubmit: true, message: "" });
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [isSocialReporter, reporterUid]);
+    setActiveSubmissionTabs({ videos: 0, reels: 0, statics: 0 });
+    setRequestedSubmissionCounts({});
+    setPreviewImage(null);
+  }, [dateKey]);
 
-  const canEdit = !isSocialReporter || dailyGate.canSubmit;
+  useEffect(() => {
+    if (!previewImage) return undefined;
+    function onKeyDown(e) {
+      if (e.key === "Escape") setPreviewImage(null);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [previewImage]);
+
   const contentCounts = useMemo(() => {
     const counts = { videos: 0, reels: 0, statics: 0 };
     for (const day of Object.values(plannerDays ?? {})) {
-      const key = day?.contentType;
-      if (Object.prototype.hasOwnProperty.call(counts, key)) {
-        counts[key] += 1;
+      for (const key of Object.keys(counts)) {
+        const section = day?.sections?.[key];
+        const comments = Array.isArray(section?.comments) ? section.comments : [];
+        const finalCommentId = section?.finalCommentId;
+        if (finalCommentId && comments.some((comment) => comment.id === finalCommentId)) {
+          counts[key] += 1;
+        }
       }
     }
     return counts;
@@ -1282,8 +1713,22 @@ function SocialContentDayPlanner({
     setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
   }
 
+  function selectSubmissionTab(sectionKey, submissionIndex) {
+    setActiveSubmissionTabs((prev) => ({ ...prev, [sectionKey]: submissionIndex }));
+  }
+
+  function addSubmissionTab(sectionKey, currentSlotCount) {
+    const nextSlotCount = Math.min(MAX_SOCIAL_CONTENT_SUBMISSION_TABS, currentSlotCount + 1);
+    const nextIndex = nextSlotCount - 1;
+    setRequestedSubmissionCounts((prev) => ({ ...prev, [sectionKey]: nextSlotCount }));
+    setIdeaDrafts((prev) => ({
+      ...prev,
+      [submissionDraftKey(sectionKey, nextIndex)]: prev[submissionDraftKey(sectionKey, nextIndex)] ?? "",
+    }));
+    setActiveSubmissionTabs((prev) => ({ ...prev, [sectionKey]: nextIndex }));
+  }
+
   async function runSectionAction(sectionKey, actionName, fn) {
-    if (!canEdit) return;
     setBusyKey(`${sectionKey}:${actionName}`);
     setError("");
     setOkMessage("");
@@ -1298,16 +1743,29 @@ function SocialContentDayPlanner({
     }
   }
 
-  function onSaveIdea(sectionKey) {
-    return runSectionAction(sectionKey, "idea", () =>
-      saveSocialContentPlannerSectionIdea(dateKey, sectionKey, ideaDrafts[sectionKey] ?? "", actor),
+  function onSaveIdea(sectionKey, submissionIndex) {
+    if (!canEditSubmissions) return undefined;
+    const draftKey = submissionDraftKey(sectionKey, submissionIndex);
+    return runSectionAction(sectionKey, `idea:${submissionIndex}`, () =>
+      saveSocialContentPlannerSectionIdea(dateKey, sectionKey, ideaDrafts[draftKey] ?? "", actor, submissionIndex)
+        .then(() => {
+          setEditingIdeaKeys((prev) => ({ ...prev, [draftKey]: false }));
+        }),
     );
   }
 
-  function onUploadImage(sectionKey, file) {
+  function onUploadImage(sectionKey, submissionIndex, file) {
     if (!file) return undefined;
-    return runSectionAction(sectionKey, "image", () =>
-      uploadSocialContentPlannerSectionImage(dateKey, sectionKey, file, actor),
+    if (!canEditSubmissions) return undefined;
+    return runSectionAction(sectionKey, `image:${submissionIndex}`, () =>
+      uploadSocialContentPlannerSectionImage(dateKey, sectionKey, file, actor, submissionIndex),
+    );
+  }
+
+  function onRemoveImage(sectionKey, submissionIndex, imageUrl) {
+    if (!canRemoveSubmissionImages) return undefined;
+    return runSectionAction(sectionKey, `remove-image:${submissionIndex}`, () =>
+      removeSocialContentPlannerSubmissionImage(dateKey, sectionKey, submissionIndex, imageUrl, actor),
     );
   }
 
@@ -1327,24 +1785,12 @@ function SocialContentDayPlanner({
 
   return (
     <section className="mt-6 space-y-3" aria-label="Daily content planner">
-      <div className="rounded-[var(--admin-radius-md)] border border-[var(--admin-border)] bg-[var(--admin-bg-elevated)] p-4 shadow-[var(--admin-shadow-card)] md:p-5">
-        <p className="m-0 text-xs font-semibold uppercase tracking-wide text-[var(--admin-text-muted)]">
-          Selected date
-        </p>
-        <h3 className="mt-1 mb-0 text-lg font-semibold text-[var(--admin-text)]">
-          {selectedDate.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", year: "numeric" })}
-        </h3>
-      </div>
-
-      {dailyGate.message ? (
-        <p
-          className="m-0 rounded-lg border border-amber-400/50 bg-[rgba(245,158,11,0.08)] px-3 py-2 text-sm text-[var(--admin-text)]"
-          role="status"
-        >
-          {dailyGate.message}
-        </p>
+      {error ? (
+        <div>
+          <p className="error m-0">{error}</p>
+          <PermissionDebugDetails details={permissionDebugDetails} />
+        </div>
       ) : null}
-      {error ? <p className="error m-0">{error}</p> : null}
       {okMessage ? (
         <p className="m-0 rounded-lg bg-[rgba(46,125,99,0.12)] px-3 py-2 text-sm text-[var(--admin-success)]">
           {okMessage}
@@ -1359,6 +1805,29 @@ function SocialContentDayPlanner({
         const isBusy = busyKey.startsWith(`${key}:`);
         const count = contentCounts[key] ?? 0;
         const target = SOCIAL_CONTENT_TARGETS[key] ?? 0;
+        const savedSlotCount = getPlannerSectionSubmissionCount(section, target);
+        const requestedSlotCount = Number(requestedSubmissionCounts[key] ?? 0);
+        const slotCount = Math.min(
+          MAX_SOCIAL_CONTENT_SUBMISSION_TABS,
+          Math.max(savedSlotCount, requestedSlotCount),
+        );
+        const activeSubmissionIndex = Math.min(Math.max(0, activeSubmissionTabs[key] ?? 0), slotCount - 1);
+        const activeSubmission = getPlannerSubmission(section, activeSubmissionIndex);
+        const activeSubmissionImages = normalizeSubmissionImages(activeSubmission);
+        const activeDraftKey = submissionDraftKey(key, activeSubmissionIndex);
+        const activeIdeaText = ideaDrafts[activeDraftKey] ?? "";
+        const savedIdeaText = activeSubmission.ideaText ?? "";
+        const hasSavedIdea = Boolean(savedIdeaText.trim());
+        const isEditingSavedIdea = Boolean(editingIdeaKeys[activeDraftKey]);
+        const canEditActiveIdeaText = canEditSubmissions && (!hasSavedIdea || isEditingSavedIdea);
+        const hasIdeaTextChange = activeIdeaText !== savedIdeaText;
+        const canSaveActiveIdea = Boolean(
+          activeSubmissionImages.length &&
+            activeIdeaText.trim() &&
+            (!hasSavedIdea || !isEditingSavedIdea || hasIdeaTextChange),
+        );
+        const activeSubmissionWasEdited = Boolean(activeSubmission.editedAt || activeSubmission.editCount > 0);
+        const slotLabel = SOCIAL_CONTENT_SLOT_LABELS[key] ?? label.replace(/s$/, "");
 
         return (
           <article
@@ -1374,7 +1843,7 @@ function SocialContentDayPlanner({
               <span className="min-w-0">
                 <span className="flex flex-wrap items-center gap-3">
                   <span className="text-lg font-semibold text-[var(--admin-text)]">{label}</span>
-                  <ProgressCountPill count={count} target={target} />
+                  <ProgressCountPill count={count} target={slotCount} />
                 </span>
                 <span className="mt-0.5 block text-xs text-[var(--admin-text-muted)]">
                   {comments.length} comment{comments.length === 1 ? "" : "s"}
@@ -1390,57 +1859,172 @@ function SocialContentDayPlanner({
 
             {isOpen ? (
               <div className="space-y-4 border-t border-[var(--admin-border)] p-4 md:p-5">
+                <div
+                  className="flex flex-wrap items-center gap-2"
+                  role="tablist"
+                  aria-label={`${label} submissions`}
+                >
+                  {Array.from({ length: slotCount }, (_, index) => {
+                    const tabSubmission = getPlannerSubmission(section, index);
+                    const hasSubmissionContent = Boolean(normalizeSubmissionImages(tabSubmission).length || tabSubmission.ideaText.trim());
+                    const selected = index === activeSubmissionIndex;
+                    return (
+                      <button
+                        key={`${key}-submission-${index}`}
+                        type="button"
+                        role="tab"
+                        aria-selected={selected}
+                        className={`inline-flex h-9 items-center gap-2 rounded-md border px-3 text-sm font-semibold transition ${
+                          selected
+                            ? "border-[var(--admin-accent)] bg-[rgba(63,127,98,0.12)] text-[var(--admin-accent-strong)]"
+                            : "border-[var(--admin-border)] bg-white text-[var(--admin-text)] hover:border-[rgba(63,127,98,0.45)]"
+                        }`}
+                        onClick={() => selectSubmissionTab(key, index)}
+                      >
+                        {slotLabel} {index + 1}
+                        {hasSubmissionContent ? (
+                          <span
+                            className="h-1.5 w-1.5 rounded-full bg-[var(--admin-success)]"
+                            aria-label="Has saved content"
+                          />
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                  {canEditSubmissions && slotCount < MAX_SOCIAL_CONTENT_SUBMISSION_TABS ? (
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected="false"
+                      className="inline-flex h-9 w-10 items-center justify-center rounded-md border border-[var(--admin-border)] bg-white text-lg font-semibold leading-none text-[var(--admin-text)] transition hover:border-[rgba(63,127,98,0.45)] hover:text-[var(--admin-accent-strong)]"
+                      onClick={() => addSubmissionTab(key, slotCount)}
+                      aria-label={`Add ${slotLabel.toLowerCase()} submission`}
+                      title={`Add ${slotLabel.toLowerCase()}`}
+                    >
+                      +
+                    </button>
+                  ) : null}
+                </div>
+
                 <div className="grid gap-4 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
                   <div className="rounded-lg border border-[var(--admin-border)] bg-[var(--admin-bg-deep)] p-3">
                     <p className="m-0 mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--admin-text-muted)]">
-                      Picture
+                      {slotLabel} {activeSubmissionIndex + 1} mood board
                     </p>
-                    {section.imageUrl ? (
-                      <img
-                        className="mb-3 aspect-[4/3] w-full rounded-lg border border-[var(--admin-border)] object-cover"
-                        src={section.imageUrl}
-                        alt={`${label} visual`}
-                      />
+                    {activeSubmissionImages.length ? (
+                      <div className="mb-3 grid grid-cols-2 gap-2">
+                        {activeSubmissionImages.map((imageUrl, imageIndex) => (
+                          <div
+                            key={imageUrl}
+                            className="relative overflow-hidden rounded-lg border border-[var(--admin-border)] bg-white"
+                          >
+                            <button
+                              type="button"
+                              className="group block w-full bg-white p-0 text-left transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--admin-accent)]"
+                              onClick={() =>
+                                setPreviewImage({
+                                  url: imageUrl,
+                                  alt: `${slotLabel} ${activeSubmissionIndex + 1} mood board ${imageIndex + 1}`,
+                                })
+                              }
+                              aria-label={`Preview ${slotLabel} ${activeSubmissionIndex + 1} mood board ${imageIndex + 1}`}
+                            >
+                              <img
+                                className="aspect-[4/3] w-full bg-white object-cover transition group-hover:scale-[1.02]"
+                                src={imageUrl}
+                                alt={`${slotLabel} ${activeSubmissionIndex + 1} mood board ${imageIndex + 1}`}
+                              />
+                            </button>
+                            {canRemoveSubmissionImages ? (
+                              <button
+                                type="button"
+                                className="absolute right-2 top-2 rounded-md border border-white/40 bg-black/70 px-2 py-1 text-xs font-semibold text-white shadow transition hover:bg-red-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                                disabled={isBusy}
+                                onClick={() => void onRemoveImage(key, activeSubmissionIndex, imageUrl)}
+                              >
+                                Remove
+                              </button>
+                            ) : null}
+                          </div>
+                        ))}
+                      </div>
                     ) : (
                       <div className="mb-3 flex aspect-[4/3] w-full items-center justify-center rounded-lg border border-dashed border-[var(--admin-border)] bg-white text-sm text-[var(--admin-text-muted)]">
-                        No picture
+                        No mood board
                       </div>
                     )}
-                    <input
-                      className="ig-input"
-                      type="file"
-                      accept="image/*"
-                      disabled={!canEdit || isBusy}
-                      onChange={(e) => {
-                        const file = e.target.files?.[0] ?? null;
-                        void onUploadImage(key, file);
-                        e.target.value = "";
-                      }}
-                    />
+                    {canEditSubmissions ? (
+                      <input
+                        className="ig-input"
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        disabled={isBusy}
+                        onChange={(e) => {
+                          const files = Array.from(e.target.files ?? []);
+                          void onUploadImage(key, activeSubmissionIndex, files);
+                          e.target.value = "";
+                        }}
+                      />
+                    ) : null}
                   </div>
 
-                  <label className="rounded-lg border border-[var(--admin-border)] bg-[var(--admin-bg-deep)] p-3">
-                    <span className="mb-2 block text-xs font-semibold uppercase tracking-wide text-[var(--admin-text-muted)]">
-                      Idea text
-                    </span>
+                  <div className="rounded-lg border border-[var(--admin-border)] bg-[var(--admin-bg-deep)] p-3">
+                    <div className="mb-2 flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-semibold uppercase tracking-wide text-[var(--admin-text-muted)]">
+                        {slotLabel} {activeSubmissionIndex + 1} idea text
+                      </span>
+                      {!canEditSubmissions && activeSubmissionWasEdited ? (
+                        <span
+                          className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-700"
+                          title={activeSubmission.editedAt ? `Edited ${commentTimestampLabel(activeSubmission.editedAt)}` : "Edited"}
+                        >
+                          Edited
+                        </span>
+                      ) : null}
+                    </div>
                     <textarea
                       className="ig-input min-h-[11rem] resize-y"
-                      value={ideaDrafts[key] ?? ""}
-                      disabled={!canEdit || isBusy}
-                      onChange={(e) => setIdeaDrafts((prev) => ({ ...prev, [key]: e.target.value }))}
-                      placeholder={`Write the ${label.toLowerCase()} idea for this date`}
+                      value={activeIdeaText}
+                      readOnly={!canEditActiveIdeaText}
+                      disabled={canEditActiveIdeaText && isBusy}
+                      onChange={(e) => setIdeaDrafts((prev) => ({ ...prev, [activeDraftKey]: e.target.value }))}
+                      placeholder={`Write the ${slotLabel.toLowerCase()} ${activeSubmissionIndex + 1} idea for this date`}
                     />
-                    <div className="mt-3 flex justify-end">
-                      <button
-                        className="btn btn-outline py-2 text-sm"
-                        type="button"
-                        disabled={!canEdit || isBusy}
-                        onClick={() => void onSaveIdea(key)}
-                      >
-                        {busyKey === `${key}:idea` ? "Saving…" : "Save idea"}
-                      </button>
-                    </div>
-                  </label>
+                    {canEditSubmissions ? (
+                      <div className="mt-3 flex justify-end">
+                        <button
+                          className="btn btn-outline py-2 text-sm"
+                          type="button"
+                          disabled={isBusy || (!hasSavedIdea && !canSaveActiveIdea) || (isEditingSavedIdea && !canSaveActiveIdea)}
+                          onClick={() => {
+                            if (hasSavedIdea && !isEditingSavedIdea) {
+                              setEditingIdeaKeys((prev) => ({ ...prev, [activeDraftKey]: true }));
+                              return;
+                            }
+                            void onSaveIdea(key, activeSubmissionIndex);
+                          }}
+                          title={
+                            hasSavedIdea && !isEditingSavedIdea
+                              ? "Edit idea"
+                              : canSaveActiveIdea
+                                ? hasSavedIdea
+                                  ? "Save edit"
+                                  : "Save idea"
+                                : "Upload a mood board and add idea text before saving."
+                          }
+                        >
+                          {busyKey === `${key}:idea:${activeSubmissionIndex}`
+                            ? "Saving…"
+                            : hasSavedIdea && !isEditingSavedIdea
+                              ? "Edit idea"
+                              : hasSavedIdea
+                                ? "Save edit"
+                                : "Save idea"}
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
                 </div>
 
                 <div className="rounded-lg border border-[var(--admin-border)] bg-[var(--admin-bg-deep)] p-3">
@@ -1479,7 +2063,7 @@ function SocialContentDayPlanner({
                               ) : (
                                 <span />
                               )}
-                              {canMarkFinal ? (
+                              {canMarkFinal && (!finalComment || isFinal) ? (
                                 <button
                                   className="btn btn-outline py-1 text-xs"
                                   type="button"
@@ -1501,14 +2085,14 @@ function SocialContentDayPlanner({
                       className="ig-input min-w-0 flex-1"
                       type="text"
                       value={commentDrafts[key] ?? ""}
-                      disabled={!canEdit || isBusy}
+                      disabled={isBusy}
                       onChange={(e) => setCommentDrafts((prev) => ({ ...prev, [key]: e.target.value }))}
                       placeholder="Add a comment"
                     />
                     <button
                       className="btn shrink-0"
                       type="button"
-                      disabled={!canEdit || isBusy || !String(commentDrafts[key] ?? "").trim()}
+                      disabled={isBusy || !String(commentDrafts[key] ?? "").trim()}
                       onClick={() => void onAddComment(key)}
                     >
                       {busyKey === `${key}:comment` ? "Adding…" : "Comment"}
@@ -1531,18 +2115,49 @@ function SocialContentDayPlanner({
           </article>
         );
       })}
+      {previewImage ? (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/70 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mood board image preview"
+          onClick={() => setPreviewImage(null)}
+        >
+          <div
+            className="relative max-h-[90vh] w-full max-w-5xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="absolute right-3 top-3 z-10 rounded-md border border-white/25 bg-black/70 px-3 py-1.5 text-sm font-semibold text-white shadow-lg transition hover:bg-black/85 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              onClick={() => setPreviewImage(null)}
+            >
+              Close
+            </button>
+            <img
+              className="max-h-[90vh] w-full rounded-lg bg-white object-contain shadow-2xl"
+              src={previewImage.url}
+              alt={previewImage.alt}
+            />
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }
 function SocialMediaTrackingPage() {
   const { user, userProfile } = useOutletContext() ?? {};
-  const isSocialReporter = userHasAnyRole(userProfile, ["socialreporter"]);
+  const isSocialReporter = userHasAnyRole(userProfile, ["socialreporter"]) || isKnownSocialReporterUser(user);
 
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [plannerDays, setPlannerDays] = useState({});
   const [plannerLoading, setPlannerLoading] = useState(false);
   const [plannerError, setPlannerError] = useState("");
   const [savingTypeKey, setSavingTypeKey] = useState("");
+  const [deliverablesMonthKey, setDeliverablesMonthKey] = useState(() => monthInputValue(new Date()));
+  const [deliverablesDays, setDeliverablesDays] = useState({});
+  const [deliverablesLoading, setDeliverablesLoading] = useState(false);
+  const [deliverablesError, setDeliverablesError] = useState("");
 
   const actor = useMemo(
     () => ({
@@ -1550,6 +2165,21 @@ function SocialMediaTrackingPage() {
       name: userProfile?.fullName ?? userProfile?.name ?? userProfile?.displayName ?? user?.email ?? "Admin",
       role: userProfile?.role ?? "",
     }),
+    [user?.email, user?.uid, userProfile],
+  );
+
+  const permissionDebugDetails = useMemo(
+    () => [
+      ["Auth UID", user?.uid ?? ""],
+      ["Auth email", user?.email ?? ""],
+      ["Profile UID", userProfile?.uid ?? ""],
+      ["Profile email", userProfile?.email ?? ""],
+      ["Profile role", userProfile?.role ?? ""],
+      ["Admin panel role", userProfile?.adminPanelRole ?? ""],
+      ["Admin panel", String(userProfile?.adminPanel ?? "")],
+      ["Project", resolvedFirebaseConfig.projectId ?? ""],
+      ["Storage bucket", resolvedFirebaseConfig.storageBucket ?? ""],
+    ],
     [user?.email, user?.uid, userProfile],
   );
 
@@ -1569,9 +2199,29 @@ function SocialMediaTrackingPage() {
     }
   }, []);
 
+  const loadDeliverablesGraphDays = useCallback(async (monthKey) => {
+    const anchor = monthInputToDate(monthKey);
+    const { start, end } = getCalendarMonthPeriod(anchor);
+    const dayList = enumerateDaysInclusive(start, end);
+    setDeliverablesLoading(true);
+    setDeliverablesError("");
+    try {
+      const rows = await Promise.all(dayList.map((d) => getSocialContentPlannerDay(localIsoDate(d))));
+      setDeliverablesDays(Object.fromEntries(rows.map((row) => [row.dateKey, row])));
+    } catch (e) {
+      setDeliverablesError(toFriendlyError(e, "Failed to load monthly deliverables."));
+    } finally {
+      setDeliverablesLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     void loadPlannerDays();
   }, [loadPlannerDays]);
+
+  useEffect(() => {
+    void loadDeliverablesGraphDays(deliverablesMonthKey);
+  }, [deliverablesMonthKey, loadDeliverablesGraphDays]);
 
   useEffect(() => {
     const { start, end } = getCalendarMonthPeriod(new Date());
@@ -1644,11 +2294,16 @@ function SocialMediaTrackingPage() {
     refreshDesignNextMonthButton,
   ]);
 
-  async function onCalendarContentTypeChange(dateKey, contentType) {
+  const refreshPlannerAndDeliverables = useCallback(async () => {
+    await loadPlannerDays();
+    await loadDeliverablesGraphDays(deliverablesMonthKey);
+  }, [deliverablesMonthKey, loadDeliverablesGraphDays, loadPlannerDays]);
+
+  async function onCalendarContentTypeChange(dateKey, contentType, customContentText = "") {
     setSavingTypeKey(dateKey);
     setPlannerError("");
     try {
-      await saveSocialContentPlannerDayType(dateKey, contentType, actor);
+      await saveSocialContentPlannerDayType(dateKey, contentType, actor, customContentText);
       const nextDay = await getSocialContentPlannerDay(dateKey);
       setPlannerDays((prev) => ({ ...prev, [dateKey]: nextDay }));
     } catch (e) {
@@ -1661,7 +2316,7 @@ function SocialMediaTrackingPage() {
   const pageBody = (
     <>
       <header className="section">
-        <h2>{isSocialReporter ? "Daily reports" : "Social Media Tracking"}</h2>
+        <h2>Social Media Tracking</h2>
         <p className="muted">
           {isSocialReporter
             ? "Submit the monthly and weekly PDFs when prompted, then plan content ideas and comments by date."
@@ -1671,7 +2326,12 @@ function SocialMediaTrackingPage() {
         </p>
       </header>
 
-      {plannerError ? <p className="error">{plannerError}</p> : null}
+      {plannerError ? (
+        <div>
+          <p className="error">{plannerError}</p>
+          <PermissionDebugDetails details={permissionDebugDetails} />
+        </div>
+      ) : null}
       {plannerLoading ? (
         <p className="admin-loading">
           <span className="admin-spinner" aria-hidden="true" />
@@ -1686,19 +2346,28 @@ function SocialMediaTrackingPage() {
         selectedDate={selectedDate}
         onSelectDate={setSelectedDate}
         plannerDays={plannerDays}
-        onContentTypeChange={onCalendarContentTypeChange}
+        onContentTypeChange={isSocialReporter ? onCalendarContentTypeChange : undefined}
         savingTypeKey={savingTypeKey}
+      />
+
+      <MonthlyDeliverablesGraph
+        monthKey={deliverablesMonthKey}
+        onMonthChange={setDeliverablesMonthKey}
+        plannerDays={deliverablesDays}
+        loading={deliverablesLoading}
+        error={deliverablesError}
       />
 
       <SocialContentDayPlanner
         selectedDate={selectedDate}
         plannerDay={plannerDays[localIsoDate(selectedDate)]}
         plannerDays={plannerDays}
-        onReload={loadPlannerDays}
+        onReload={refreshPlannerAndDeliverables}
         actor={actor}
+        permissionDebugDetails={permissionDebugDetails}
+        canEditSubmissions={isSocialReporter}
+        canRemoveSubmissionImages={isSocialReporter}
         canMarkFinal={!isSocialReporter}
-        isSocialReporter={isSocialReporter}
-        reporterUid={user?.uid}
       />
 
       {modal}

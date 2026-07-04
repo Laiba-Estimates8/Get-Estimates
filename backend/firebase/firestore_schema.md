@@ -142,6 +142,10 @@ Required indexes:
 | `system_settings/{docId}` | Shared system settings | admin-panel, office_suite | stable | direct | no | Settings doc id |
 | `api_integrations/{docId}` | Integration configuration | admin-panel, office_suite | stable | direct | no | Integration id |
 
+### Social Content Planner Day Shape
+
+`social_content_planner_days/{dateKey}` stores a day-level `contentType` for the calendar dropdown. Supported day-level values are `videos`, `reels`, `statics`, `day_off`, `event`, and `custom`; when `contentType` is `custom`, `customContentText` stores the reporter-entered label. The document also stores `sections.videos`, `sections.reels`, and `sections.statics`. Each section can include legacy slot-one fields (`imageUrl`, `imagePath`, `ideaText`) plus `submissions[]`, where each item stores one planned content submission with `imageUrls`, `imagePaths`, and `ideaText`. Edited idea submissions can include `editedAt`, `editedByUid`, `editedByName`, and `editCount` so admins can identify changed reporter ideas. Legacy single-image fields (`imageUrl`, `imagePath`) remain supported as first-image fallbacks.
+
 ## Office Suite Operations
 
 | Path | Business Area | Apps | Status | Rule Ownership | Indexed | Identity / Ownership |

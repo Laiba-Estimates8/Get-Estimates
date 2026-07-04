@@ -4194,6 +4194,34 @@ function isAdminLikeRole(roleValue) {
   return key === "admin" || key === "superadmin" || key === "support" || key === "mag" || key === "magmanager";
 }
 
+function resolveAdminPanelRolePatch(role = "admin") {
+  const roleKey = normalizeRoleKey(role);
+  let targetRole = "admin";
+  let isAdminUser = true;
+
+  if (roleKey === "support") {
+    targetRole = "support";
+  } else if (roleKey === "superadmin") {
+    targetRole = "super_admin";
+  } else if (roleKey === "socialreporter") {
+    targetRole = "social_reporter";
+    isAdminUser = false;
+  } else if (roleKey === "magmanager") {
+    targetRole = "magmanager";
+  } else if (roleKey === "mag" || roleKey === "maandg") {
+    targetRole = "mag";
+  }
+
+  return {
+    role: targetRole,
+    adminPanelRole: targetRole,
+    isAdmin: isAdminUser,
+    adminPanel: true,
+    adminScope: "admin_panel",
+    portal: "admin_panel",
+  };
+}
+
 export async function listAdminAccounts(maxItems = 500) {
   const cap = Math.min(Math.max(1, maxItems), 500);
   let snapshot;
@@ -4243,21 +4271,7 @@ export async function createAdminAccount({ actorUid, fullName, email, password, 
   const cleanedEmail = String(email ?? "").trim().toLowerCase();
   const cleanedName = String(fullName ?? "").trim();
   const cleanedPassword = String(password ?? "");
-  const roleKey = normalizeRoleKey(role);
-  let targetRole = "admin";
-  let isAdminUser = true;
-  if (roleKey === "support") {
-    targetRole = "support";
-  } else if (roleKey === "superadmin") {
-    targetRole = "super_admin";
-  } else if (roleKey === "socialreporter") {
-    targetRole = "social_reporter";
-    isAdminUser = false;
-  } else if (roleKey === "magmanager") {
-    targetRole = "magmanager";
-  } else if (roleKey === "mag" || roleKey === "maandg") {
-    targetRole = "mag";
-  }
+  const rolePatch = resolveAdminPanelRolePatch(role);
   if (!cleanedEmail) throw new Error("Email is required.");
   if (cleanedPassword.length < 6) throw new Error("Password must be at least 6 characters.");
 
@@ -4288,12 +4302,7 @@ export async function createAdminAccount({ actorUid, fullName, email, password, 
       email: cleanedEmail,
       fullName: cleanedName || "Admin",
       name: cleanedName || "Admin",
-      role: targetRole,
-      adminPanelRole: targetRole,
-      isAdmin: isAdminUser,
-      adminPanel: true,
-      adminScope: "admin_panel",
-      portal: "admin_panel",
+      ...rolePatch,
       isActive: true,
       createdBy: actorUid,
       ...(isNewUser ? { createdAt: serverTimestamp() } : {}),
@@ -4329,7 +4338,7 @@ export async function updateAdminUserRole({ actorUid, targetUid, newRole }) {
   if (!newRole) throw new Error("Missing new role.");
   if (targetUid === PROJECT_OWNER_UID) throw new Error("Project owner's role cannot be changed.");
   await updateDoc(doc(db, "users", targetUid), {
-    role: newRole,
+    ...resolveAdminPanelRolePatch(newRole),
     updatedAt: serverTimestamp(),
   });
 }
@@ -5034,12 +5043,28 @@ export const SOCIAL_CONTENT_TYPES = [
   { key: "statics", label: "Statics" },
 ];
 
+export const SOCIAL_CALENDAR_TYPE_OPTIONS = [
+  ...SOCIAL_CONTENT_TYPES,
+  { key: "day_off", label: "Day Off" },
+  { key: "event", label: "Event" },
+  { key: "custom", label: "Custom text" },
+];
+
 const SOCIAL_CONTENT_TYPE_KEYS = new Set(SOCIAL_CONTENT_TYPES.map((x) => x.key));
+const SOCIAL_CALENDAR_TYPE_KEYS = new Set(SOCIAL_CALENDAR_TYPE_OPTIONS.map((x) => x.key));
 
 function assertSocialContentTypeKey(value) {
   const key = String(value ?? "").trim();
   if (!SOCIAL_CONTENT_TYPE_KEYS.has(key)) {
     throw new Error("Invalid content type.");
+  }
+  return key;
+}
+
+function assertSocialCalendarTypeKey(value) {
+  const key = String(value ?? "").trim();
+  if (!SOCIAL_CALENDAR_TYPE_KEYS.has(key)) {
+    throw new Error("Invalid calendar type.");
   }
   return key;
 }
@@ -5052,12 +5077,60 @@ function cleanPlannerActor(actor = {}) {
   };
 }
 
+function normalizePlannerStringList(values, fallback = "") {
+  const out = [];
+  if (Array.isArray(values)) {
+    for (const value of values) {
+      const text = String(value ?? "").trim();
+      if (text && !out.includes(text)) out.push(text);
+    }
+  }
+  const fallbackText = String(fallback ?? "").trim();
+  if (fallbackText && !out.includes(fallbackText)) out.unshift(fallbackText);
+  return out.slice(0, 40);
+}
+
+function normalizePlannerSubmission(submission) {
+  const imageUrls = normalizePlannerStringList(submission?.imageUrls, submission?.imageUrl);
+  const imagePaths = normalizePlannerStringList(submission?.imagePaths, submission?.imagePath);
+  return {
+    imageUrl: imageUrls[0] ?? "",
+    imagePath: imagePaths[0] ?? "",
+    imageUrls,
+    imagePaths,
+    ideaText: typeof submission?.ideaText === "string" ? submission.ideaText : "",
+    editedAt: typeof submission?.editedAt === "string" ? submission.editedAt : "",
+    editedByUid: typeof submission?.editedByUid === "string" ? submission.editedByUid : "",
+    editedByName: typeof submission?.editedByName === "string" ? submission.editedByName : "",
+    editCount: Number.isFinite(Number(submission?.editCount)) ? Number(submission.editCount) : 0,
+    updatedByUid: typeof submission?.updatedByUid === "string" ? submission.updatedByUid : "",
+    updatedAt: submission?.updatedAt ?? null,
+  };
+}
+
 function normalizePlannerSection(section) {
   const rawComments = Array.isArray(section?.comments) ? section.comments : [];
+  const legacySubmission = normalizePlannerSubmission(section);
+  const rawSubmissions = Array.isArray(section?.submissions) ? section.submissions : [];
+  const submissions = rawSubmissions.slice(0, 20).map((submission) => normalizePlannerSubmission(submission));
+  const hasLegacySubmission =
+    legacySubmission.imageUrl || legacySubmission.imagePath || legacySubmission.ideaText.trim();
+  if (hasLegacySubmission) {
+    submissions[0] = {
+      ...legacySubmission,
+      ...(submissions[0] ?? {}),
+      imageUrl: submissions[0]?.imageUrl || legacySubmission.imageUrl,
+      imagePath: submissions[0]?.imagePath || legacySubmission.imagePath,
+      imageUrls: submissions[0]?.imageUrls?.length ? submissions[0].imageUrls : legacySubmission.imageUrls,
+      imagePaths: submissions[0]?.imagePaths?.length ? submissions[0].imagePaths : legacySubmission.imagePaths,
+      ideaText: submissions[0]?.ideaText || legacySubmission.ideaText,
+    };
+  }
   return {
     imageUrl: typeof section?.imageUrl === "string" ? section.imageUrl : "",
     imagePath: typeof section?.imagePath === "string" ? section.imagePath : "",
     ideaText: typeof section?.ideaText === "string" ? section.ideaText : "",
+    submissions,
     finalCommentId: typeof section?.finalCommentId === "string" ? section.finalCommentId : "",
     comments: rawComments
       .filter((comment) => comment && typeof comment === "object")
@@ -5083,16 +5156,39 @@ function normalizePlannerDay(dateKey, data = {}) {
   for (const { key } of SOCIAL_CONTENT_TYPES) {
     sections[key] = normalizePlannerSection(rawSections[key]);
   }
-  const contentType = SOCIAL_CONTENT_TYPE_KEYS.has(String(data.contentType ?? ""))
+  const contentType = SOCIAL_CALENDAR_TYPE_KEYS.has(String(data.contentType ?? ""))
     ? String(data.contentType)
     : "";
   return {
     dateKey,
     contentType,
+    customContentText: contentType === "custom" ? String(data.customContentText ?? "").trim().slice(0, 120) : "",
     sections,
     updatedAt: data.updatedAt ?? null,
     updatedByUid: typeof data.updatedByUid === "string" ? data.updatedByUid : "",
   };
+}
+
+function normalizePlannerSubmissionIndex(value) {
+  const index = Number(value ?? 0);
+  if (!Number.isInteger(index) || index < 0 || index > 19) {
+    throw new Error("Invalid submission slot.");
+  }
+  return index;
+}
+
+function setPlannerSubmissionAt(section, index, patch) {
+  const submissions = Array.isArray(section?.submissions)
+    ? section.submissions.map((submission) => normalizePlannerSubmission(submission))
+    : [];
+  while (submissions.length <= index) {
+    submissions.push(normalizePlannerSubmission(null));
+  }
+  submissions[index] = {
+    ...normalizePlannerSubmission(submissions[index]),
+    ...patch,
+  };
+  return submissions;
 }
 
 export async function getSocialContentPlannerDay(dateKey) {
@@ -5101,15 +5197,17 @@ export async function getSocialContentPlannerDay(dateKey) {
   return normalizePlannerDay(dateKey, snap.exists() ? snap.data() ?? {} : {});
 }
 
-export async function saveSocialContentPlannerDayType(dateKey, contentType, actor = {}) {
+export async function saveSocialContentPlannerDayType(dateKey, contentType, actor = {}, customContentText = "") {
   if (!dateKey || typeof dateKey !== "string") throw new Error("Invalid date key.");
-  const key = contentType ? assertSocialContentTypeKey(contentType) : "";
+  const key = contentType ? assertSocialCalendarTypeKey(contentType) : "";
   const cleanActor = cleanPlannerActor(actor);
+  const cleanCustomContentText = key === "custom" ? String(customContentText ?? "").trim().slice(0, 120) : "";
   await setDoc(
     doc(db, SOCIAL_CONTENT_PLANNER_DAYS_COLLECTION, dateKey),
     {
       dateKey,
       contentType: key,
+      customContentText: cleanCustomContentText,
       updatedByUid: cleanActor.uid,
       updatedAt: serverTimestamp(),
     },
@@ -5117,20 +5215,52 @@ export async function saveSocialContentPlannerDayType(dateKey, contentType, acto
   );
 }
 
-export async function saveSocialContentPlannerSectionIdea(dateKey, sectionKey, ideaText, actor = {}) {
+export async function saveSocialContentPlannerSectionIdea(dateKey, sectionKey, ideaText, actor = {}, submissionIndex = 0) {
   if (!dateKey || typeof dateKey !== "string") throw new Error("Invalid date key.");
   const key = assertSocialContentTypeKey(sectionKey);
+  const index = normalizePlannerSubmissionIndex(submissionIndex);
   const cleanActor = cleanPlannerActor(actor);
+  const text = String(ideaText ?? "").slice(0, 5000);
+  const current = await getSocialContentPlannerDay(dateKey);
+  const section = current.sections[key] ?? normalizePlannerSection(null);
+  const existingSubmission = normalizePlannerSubmission(section.submissions?.[index]);
+  const isEditedIdea = Boolean(existingSubmission.ideaText.trim()) && existingSubmission.ideaText !== text;
+  const editedPatch = isEditedIdea
+    ? {
+        editedAt: new Date().toISOString(),
+        editedByUid: cleanActor.uid,
+        editedByName: cleanActor.name,
+        editCount: (Number(existingSubmission.editCount) || 0) + 1,
+      }
+    : {
+        editedAt: existingSubmission.editedAt,
+        editedByUid: existingSubmission.editedByUid,
+        editedByName: existingSubmission.editedByName,
+        editCount: existingSubmission.editCount,
+      };
+  const sectionPatch = {
+    submissions: setPlannerSubmissionAt(section, index, {
+      ideaText: text,
+      ...editedPatch,
+      updatedByUid: cleanActor.uid,
+      updatedAt: new Date().toISOString(),
+    }),
+    updatedByUid: cleanActor.uid,
+    updatedAt: serverTimestamp(),
+  };
+  if (index === 0) {
+    sectionPatch.ideaText = text;
+    sectionPatch.editedAt = editedPatch.editedAt;
+    sectionPatch.editedByUid = editedPatch.editedByUid;
+    sectionPatch.editedByName = editedPatch.editedByName;
+    sectionPatch.editCount = editedPatch.editCount;
+  }
   await setDoc(
     doc(db, SOCIAL_CONTENT_PLANNER_DAYS_COLLECTION, dateKey),
     {
       dateKey,
       sections: {
-        [key]: {
-          ideaText: String(ideaText ?? "").slice(0, 5000),
-          updatedByUid: cleanActor.uid,
-          updatedAt: serverTimestamp(),
-        },
+        [key]: sectionPatch,
       },
       updatedByUid: cleanActor.uid,
       updatedAt: serverTimestamp(),
@@ -5139,39 +5269,133 @@ export async function saveSocialContentPlannerSectionIdea(dateKey, sectionKey, i
   );
 }
 
-export async function uploadSocialContentPlannerSectionImage(dateKey, sectionKey, file, actor = {}) {
+export async function uploadSocialContentPlannerSectionImage(dateKey, sectionKey, file, actor = {}, submissionIndex = 0) {
   if (!dateKey || typeof dateKey !== "string") throw new Error("Invalid date key.");
   const key = assertSocialContentTypeKey(sectionKey);
-  if (!file || !(file instanceof Blob)) throw new Error("Choose an image file.");
-  const mime = String(file.type ?? "");
-  if (!mime.startsWith("image/")) throw new Error("Please upload an image file.");
-  if (file.size > MAX_SOCIAL_CONTENT_IMAGE_BYTES) {
-    throw new Error("Image must be 10 MB or smaller.");
+  const index = normalizePlannerSubmissionIndex(submissionIndex);
+  const files = file instanceof Blob ? [file] : Array.from(file ?? []);
+  if (files.length === 0) throw new Error("Choose at least one image file.");
+  for (const item of files) {
+    if (!item || !(item instanceof Blob)) throw new Error("Choose image files only.");
+    const mime = String(item.type ?? "");
+    if (!mime.startsWith("image/")) throw new Error("Please upload image files only.");
+    if (item.size > MAX_SOCIAL_CONTENT_IMAGE_BYTES) {
+      throw new Error("Each image must be 10 MB or smaller.");
+    }
   }
   const cleanActor = cleanPlannerActor(actor);
-  const ext = String(file.name ?? "").split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
-  const storagePath = `${SOCIAL_CONTENT_PLANNER_STORAGE_ROOT}/${dateKey}/${key}/picture_${Date.now()}.${ext}`;
-  const storageRef = ref(storage, storagePath);
-  await uploadBytes(storageRef, file, { contentType: mime || "image/jpeg" });
-  const imageUrl = await getDownloadURL(storageRef);
+  const uploaded = [];
+  for (const [fileIndex, item] of files.entries()) {
+    const mime = String(item.type ?? "");
+    const ext = String(item.name ?? "").split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+    const storagePath = `${SOCIAL_CONTENT_PLANNER_STORAGE_ROOT}/${dateKey}/${key}/submission_${index + 1}_picture_${Date.now()}_${fileIndex + 1}.${ext}`;
+    const storageRef = ref(storage, storagePath);
+    await uploadBytes(storageRef, item, { contentType: mime || "image/jpeg" });
+    uploaded.push({ imageUrl: await getDownloadURL(storageRef), imagePath: storagePath });
+  }
+  const current = await getSocialContentPlannerDay(dateKey);
+  const section = current.sections[key] ?? normalizePlannerSection(null);
+  const existingSubmission = normalizePlannerSubmission(section.submissions?.[index]);
+  const imageUrls = normalizePlannerStringList([
+    ...existingSubmission.imageUrls,
+    ...uploaded.map((item) => item.imageUrl),
+  ]);
+  const imagePaths = normalizePlannerStringList([
+    ...existingSubmission.imagePaths,
+    ...uploaded.map((item) => item.imagePath),
+  ]);
+  const sectionPatch = {
+    submissions: setPlannerSubmissionAt(section, index, {
+      imageUrl: imageUrls[0] ?? "",
+      imagePath: imagePaths[0] ?? "",
+      imageUrls,
+      imagePaths,
+      updatedByUid: cleanActor.uid,
+      updatedAt: new Date().toISOString(),
+    }),
+    updatedByUid: cleanActor.uid,
+    updatedAt: serverTimestamp(),
+  };
+  if (index === 0) {
+    sectionPatch.imageUrl = imageUrls[0] ?? "";
+    sectionPatch.imagePath = imagePaths[0] ?? "";
+    sectionPatch.imageUrls = imageUrls;
+    sectionPatch.imagePaths = imagePaths;
+  }
   await setDoc(
     doc(db, SOCIAL_CONTENT_PLANNER_DAYS_COLLECTION, dateKey),
     {
       dateKey,
       sections: {
-        [key]: {
-          imageUrl,
-          imagePath: storagePath,
-          updatedByUid: cleanActor.uid,
-          updatedAt: serverTimestamp(),
-        },
+        [key]: sectionPatch,
       },
       updatedByUid: cleanActor.uid,
       updatedAt: serverTimestamp(),
     },
     { merge: true },
   );
-  return { imageUrl, imagePath: storagePath };
+  return { imageUrls, imagePaths };
+}
+
+export async function removeSocialContentPlannerSubmissionImage(
+  dateKey,
+  sectionKey,
+  submissionIndex,
+  imageUrl,
+  actor = {},
+) {
+  if (!dateKey || typeof dateKey !== "string") throw new Error("Invalid date key.");
+  const key = assertSocialContentTypeKey(sectionKey);
+  const index = normalizePlannerSubmissionIndex(submissionIndex);
+  const targetUrl = String(imageUrl ?? "").trim();
+  if (!targetUrl) throw new Error("Image is required.");
+  const cleanActor = cleanPlannerActor(actor);
+  const current = await getSocialContentPlannerDay(dateKey);
+  const section = current.sections[key] ?? normalizePlannerSection(null);
+  const submission = normalizePlannerSubmission(section.submissions?.[index]);
+  const removeAt = submission.imageUrls.indexOf(targetUrl);
+  if (removeAt < 0) throw new Error("Image was not found.");
+  const removedPath = submission.imagePaths[removeAt] ?? "";
+  const imageUrls = submission.imageUrls.filter((url) => url !== targetUrl);
+  const imagePaths = submission.imagePaths.filter((_, pathIndex) => pathIndex !== removeAt);
+  const sectionPatch = {
+    submissions: setPlannerSubmissionAt(section, index, {
+      imageUrl: imageUrls[0] ?? "",
+      imagePath: imagePaths[0] ?? "",
+      imageUrls,
+      imagePaths,
+      updatedByUid: cleanActor.uid,
+      updatedAt: new Date().toISOString(),
+    }),
+    updatedByUid: cleanActor.uid,
+    updatedAt: serverTimestamp(),
+  };
+  if (index === 0) {
+    sectionPatch.imageUrl = imageUrls[0] ?? "";
+    sectionPatch.imagePath = imagePaths[0] ?? "";
+    sectionPatch.imageUrls = imageUrls;
+    sectionPatch.imagePaths = imagePaths;
+  }
+  await setDoc(
+    doc(db, SOCIAL_CONTENT_PLANNER_DAYS_COLLECTION, dateKey),
+    {
+      dateKey,
+      sections: {
+        [key]: sectionPatch,
+      },
+      updatedByUid: cleanActor.uid,
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true },
+  );
+  if (removedPath) {
+    try {
+      await deleteObject(ref(storage, removedPath));
+    } catch {
+      // Keep the planner document update even if the Storage object was already gone.
+    }
+  }
+  return { imageUrls, imagePaths };
 }
 
 export async function addSocialContentPlannerSectionComment(dateKey, sectionKey, body, actor = {}) {

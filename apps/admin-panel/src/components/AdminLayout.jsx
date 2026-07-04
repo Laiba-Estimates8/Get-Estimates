@@ -422,7 +422,7 @@ function AdminLayout({ user, userProfile }) {
 
   const visibleNav = useMemo(() => {
     if (userHasAnyRole(userProfile, ["socialreporter"])) {
-      return [{ to: "/social-media-tracking", label: "Daily reports", iconType: "socialShare" }];
+      return [{ to: "/social-media-tracking", label: "Social Media Tracking", iconType: "socialShare" }];
     }
     const isProjectOwner = user?.uid === PROJECT_OWNER_UID;
     let filtered = mainNav.filter((item) => (item.to === "/users" ? isProjectOwner : true));
@@ -482,8 +482,8 @@ function AdminLayout({ user, userProfile }) {
                 className="cursor-pointer rounded-xl bg-transparent p-0 leading-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--admin-accent)]"
                 type="button"
                 onClick={() => navigate(userHasAnyRole(userProfile, ["socialreporter"]) ? "/social-media-tracking" : "/")}
-                aria-label={userHasAnyRole(userProfile, ["socialreporter"]) ? "Go to daily reports" : "Go to dashboard"}
-                title={userHasAnyRole(userProfile, ["socialreporter"]) ? "Daily reports" : "Dashboard"}
+                aria-label={userHasAnyRole(userProfile, ["socialreporter"]) ? "Go to Social Media Tracking" : "Go to dashboard"}
+                title={userHasAnyRole(userProfile, ["socialreporter"]) ? "Social Media Tracking" : "Dashboard"}
               >
                 <span
                   className={`${isCollapsed ? "hidden" : "block"} h-[46px] w-[170px]`}

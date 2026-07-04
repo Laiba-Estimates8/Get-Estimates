@@ -159,6 +159,16 @@ service cloud.firestore {
           ]
         ) ||
         (
+          'adminPanelRole' in userDoc().data &&
+          userDoc().data.adminPanelRole is string &&
+          userDoc().data.adminPanelRole.lower() in [
+            'social_reporter',
+            'socialreporter',
+            'social reporter',
+            'social-reporter'
+          ]
+        ) ||
+        (
           'roles' in userDoc().data &&
           userDoc().data.roles is list &&
           roleListHasAnyIgnoreCase([
@@ -182,9 +192,9 @@ service cloud.firestore {
     }
 
     function isSocialReporter() {
-      return hasAnyRole(['social_reporter', 'socialreporter']) ||
+      return isKnownSocialReporterAuth() ||
         isSocialReporterProfile() ||
-        isKnownSocialReporterAuth();
+        hasAnyRole(['social_reporter', 'socialreporter']);
     }
 
     function isEmailSuperAdmin() {
@@ -922,39 +932,46 @@ service cloud.firestore {
     }
 
     match /social_daily_platform_links/{dateKey} {
-      allow read: if isSignedIn() && (isAdminOrSupport() || isSocialReporter());
+      allow read: if isSignedIn() && isKnownSocialReporterAuth();
+      allow read: if isSignedIn() && (isSocialReporter() || isAdminOrSupport());
+      allow create, update: if isSignedIn() && isKnownSocialReporterAuth() && (
+        !('submittedByUid' in request.resource.data) ||
+        request.resource.data.submittedByUid == request.auth.uid
+      );
       allow create, update: if isSignedIn() && (
+        isSocialReporter() ||
+        isAdminOrSupport()
+      ) && (
         isAdminOrSupport() ||
         (
-          isSocialReporter() &&
-          (
-            !('submittedByUid' in request.resource.data) ||
-            request.resource.data.submittedByUid == request.auth.uid
-          )
+          !('submittedByUid' in request.resource.data) ||
+          request.resource.data.submittedByUid == request.auth.uid
         )
       );
       allow delete: if isSignedIn() && isAdminOrSupport();
     }
 
     match /social_content_planner_days/{dateKey} {
-      allow read, create, update: if isSignedIn() && (isAdminOrSupport() || isSocialReporter());
+      allow read, create, update: if isSignedIn();
       allow delete: if isSignedIn() && isAdminOrSupport();
     }
 
     match /social_reporter_weekly/{uid}/weeks/{weekKey} {
       allow read: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
+      allow create, update: if isSignedIn() && isKnownSocialReporterAuth() && request.auth.uid == uid;
       allow create, update: if isSignedIn() && (
-        isAdminOrSupport() ||
-        (isSocialReporter() && request.auth.uid == uid)
+        (isSocialReporter() && request.auth.uid == uid) ||
+        isAdminOrSupport()
       );
       allow delete: if isSignedIn() && isAdminOrSupport();
     }
 
     match /social_reporter_monthly/{uid}/months/{monthKey} {
       allow read: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
+      allow create, update: if isSignedIn() && isKnownSocialReporterAuth() && request.auth.uid == uid;
       allow create, update: if isSignedIn() && (
-        isAdminOrSupport() ||
-        (isSocialReporter() && request.auth.uid == uid)
+        (isSocialReporter() && request.auth.uid == uid) ||
+        isAdminOrSupport()
       );
       allow delete: if isSignedIn() && isAdminOrSupport();
     }

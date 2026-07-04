@@ -25,6 +25,8 @@ This document describes the shared Storage contract exposed by the root [storage
 | `profile_photos/{fileName}` | Office employee profile photos | office_suite | office staff or admin/support | office staff or admin/support, size limited | stable |
 | `daily_tasks/{uid}/**` | Daily task file attachments | office_suite | owner or elevated office roles | owner with `technologydevelopment` role and size guard | stable |
 
+`social_content_planner/{dateKey}/{contentType}/submission_{slot}_picture_{timestamp}_{index}.{ext}` stores one or more mood board images for individual social planner submission slots.
+
 ## Content-Type And Size Guards
 
 Explicit upload restrictions currently documented in rules:
