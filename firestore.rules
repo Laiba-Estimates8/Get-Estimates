@@ -842,13 +842,7 @@ service cloud.firestore {
 
       match /responses/{responseId} {
         allow read: if isSignedIn() && (
-          (
-            responseId == request.auth.uid &&
-            isFabricatorAppUser() &&
-            fabricatorCanAccessBidTaxonomy(
-              bidProjectDoc(projectId).data
-            )
-          ) ||
+          responseId == request.auth.uid ||
           resource.data.vendorId == request.auth.uid ||
           isAdminOrSupport() ||
           isOfficeBidStaff() ||
@@ -944,207 +938,157 @@ service cloud.firestore {
 
     // Fabricators (KYC + vendor directory).
     match /fabricators/{fabricatorId} {
-      allow get: if isSignedIn() && (
-        isAdminOrSupport() ||
-        isOfficeStaff() ||
-        request.auth.uid == fabricatorId
-      );
-      allow list: if isSignedIn() && (
+      allow get, list: if isSignedIn() && request.auth.uid == fabricatorId;
+      allow get, list: if isSignedIn() && (
         isAdminOrSupport() ||
         isOfficeStaff()
       );
+      allow create: if isSignedIn() &&
+        request.auth.uid == fabricatorId &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.keys().hasOnly([
+          'uid',
+          'businessName',
+          'companyName',
+          'ownerName',
+          'companyPersonName',
+          'ntnNumber',
+          'fabricatedWorkCategoryCode',
+          'fabricatedWorkCategoryLabel',
+          'workCategoryCode',
+          'workCategoryLabel',
+          'fabricatorType',
+          'contactPersonName',
+          'phone',
+          'contactPersonMobileNumber',
+          'businessAddress',
+          'businessLocation',
+          'legalDocumentUrls',
+          'legalDocuments',
+          'kycStatus',
+          'createdAt',
+          'updatedAt',
+          'source'
+        ]) &&
+        (
+          !('source' in request.resource.data) ||
+          request.resource.data.source == 'fabricator_app'
+        );
       allow create: if isSignedIn() && (
         isAdminOrSupport() ||
-        hasAnyRole(['operationsmanager', 'admin', 'qc']) ||
-        (
-          request.auth.uid == fabricatorId &&
-          request.resource.data.uid == request.auth.uid &&
-          request.resource.data.keys().hasOnly([
-            'uid',
-            'businessName',
-            'companyName',
-            'ownerName',
-            'companyPersonName',
-            'ntnNumber',
-            'fabricatedWorkCategoryCode',
-            'fabricatedWorkCategoryLabel',
-            'workCategoryCode',
-            'workCategoryLabel',
-            'fabricatorType',
-            'contactPersonName',
-            'phone',
-            'contactPersonMobileNumber',
-            'businessAddress',
-            'businessLocation',
-            'legalDocumentUrls',
-            'legalDocuments',
-            'kycStatus',
-            'createdAt',
-            'updatedAt',
-            'source'
-          ]) &&
-          (
-            !('fabricatorType' in request.resource.data) ||
-            isFabricatorTradeType(request.resource.data.fabricatorType)
-          ) &&
-          (
-            !('kycStatus' in request.resource.data) ||
-            (
-              request.resource.data.kycStatus is string &&
-              request.resource.data.kycStatus.lower() == 'pending'
-            )
-          ) &&
-          (
-            !('source' in request.resource.data) ||
-            request.resource.data.source == 'fabricator_app'
-          )
-        )
+        hasAnyRole(['operationsmanager', 'admin', 'qc'])
       );
+      allow update: if isSignedIn() &&
+        request.auth.uid == fabricatorId &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'uid',
+          'businessName',
+          'companyName',
+          'ownerName',
+          'companyPersonName',
+          'ntnNumber',
+          'fabricatedWorkCategoryCode',
+          'fabricatedWorkCategoryLabel',
+          'workCategoryCode',
+          'workCategoryLabel',
+          'fabricatorType',
+          'contactPersonName',
+          'phone',
+          'contactPersonMobileNumber',
+          'businessAddress',
+          'businessLocation',
+          'legalDocumentUrls',
+          'legalDocuments',
+          'kycStatus',
+          'createdAt',
+          'updatedAt',
+          'source'
+        ]) &&
+        (
+          !('source' in request.resource.data) ||
+          request.resource.data.source == 'fabricator_app'
+        );
       allow update: if isSignedIn() && (
         isAdminOrSupport() ||
-        hasAnyRole(['operationsmanager', 'admin', 'qc']) ||
-        (
-          request.auth.uid == fabricatorId &&
-          request.resource.data.uid == request.auth.uid &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'uid',
-            'businessName',
-            'companyName',
-            'ownerName',
-            'companyPersonName',
-            'ntnNumber',
-            'fabricatedWorkCategoryCode',
-            'fabricatedWorkCategoryLabel',
-            'workCategoryCode',
-            'workCategoryLabel',
-            'fabricatorType',
-            'contactPersonName',
-            'phone',
-            'contactPersonMobileNumber',
-            'businessAddress',
-            'businessLocation',
-            'legalDocumentUrls',
-            'legalDocuments',
-            'kycStatus',
-            'updatedAt',
-            'source'
-          ]) &&
-          (
-            !('fabricatorType' in request.resource.data) ||
-            isFabricatorTradeType(request.resource.data.fabricatorType)
-          ) &&
-          (
-            !('kycStatus' in request.resource.data) ||
-            (
-              request.resource.data.kycStatus is string &&
-              request.resource.data.kycStatus.lower() == 'pending'
-            )
-          ) &&
-          (
-            !('source' in request.resource.data) ||
-            request.resource.data.source == 'fabricator_app'
-          )
-        )
+        hasAnyRole(['operationsmanager', 'admin', 'qc'])
       );
       allow delete: if isSignedIn() && isAdminOrSupport();
     }
 
     match /fabricators_verification/{verificationId} {
-      allow get: if isSignedIn() && (
-        isAdminOrSupport() ||
-        isOfficeStaff() ||
-        request.auth.uid == verificationId
-      );
-      allow list: if isSignedIn() && (
+      allow get, list: if isSignedIn() && request.auth.uid == verificationId;
+      allow get, list: if isSignedIn() && (
         isAdminOrSupport() ||
         isOfficeStaff()
       );
+      allow create: if isSignedIn() &&
+        request.auth.uid == verificationId &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.fabricatorId == request.auth.uid &&
+        request.resource.data.keys().hasOnly([
+          'uid',
+          'fabricatorId',
+          'companyName',
+          'companyPersonName',
+          'ntnNumber',
+          'fabricatedWorkCategoryCode',
+          'fabricatedWorkCategoryLabel',
+          'workCategoryCode',
+          'workCategoryLabel',
+          'fabricatorType',
+          'contactPersonName',
+          'contactPersonMobileNumber',
+          'businessLocation',
+          'licenseUrl',
+          'licenseStoragePath',
+          'licenseFileName',
+          'status',
+          'createdAt',
+          'updatedAt',
+          'source'
+        ]) &&
+        (
+          !('source' in request.resource.data) ||
+          request.resource.data.source == 'fabricator_app'
+        );
       allow create: if isSignedIn() && (
         isAdminOrSupport() ||
-        hasAnyRole(['operationsmanager', 'admin', 'qc']) ||
-        (
-          request.auth.uid == verificationId &&
-          request.resource.data.uid == request.auth.uid &&
-          request.resource.data.fabricatorId == request.auth.uid &&
-          request.resource.data.keys().hasOnly([
-            'uid',
-            'fabricatorId',
-            'companyName',
-            'companyPersonName',
-            'ntnNumber',
-            'fabricatedWorkCategoryCode',
-            'fabricatedWorkCategoryLabel',
-            'workCategoryCode',
-            'workCategoryLabel',
-            'fabricatorType',
-            'contactPersonName',
-            'contactPersonMobileNumber',
-            'businessLocation',
-            'licenseUrl',
-            'licenseStoragePath',
-            'licenseFileName',
-            'status',
-            'createdAt',
-            'updatedAt',
-            'source'
-          ]) &&
-          (
-            !('fabricatorType' in request.resource.data) ||
-            isFabricatorTradeType(request.resource.data.fabricatorType)
-          ) &&
-          (
-            'status' in request.resource.data &&
-            request.resource.data.status is string &&
-            request.resource.data.status.lower() in ['pending', 'submitted', 'resubmitted']
-          ) &&
-          (
-            !('source' in request.resource.data) ||
-            request.resource.data.source == 'fabricator_app'
-          )
-        )
+        hasAnyRole(['operationsmanager', 'admin', 'qc'])
       );
+      allow update: if isSignedIn() &&
+        request.auth.uid == verificationId &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.fabricatorId == request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'uid',
+          'fabricatorId',
+          'companyName',
+          'companyPersonName',
+          'ntnNumber',
+          'fabricatedWorkCategoryCode',
+          'fabricatedWorkCategoryLabel',
+          'workCategoryCode',
+          'workCategoryLabel',
+          'fabricatorType',
+          'contactPersonName',
+          'contactPersonMobileNumber',
+          'businessLocation',
+          'licenseUrl',
+          'licenseStoragePath',
+          'licenseFileName',
+          'status',
+          'createdAt',
+          'updatedAt',
+          'source'
+        ]) &&
+        (
+          !('source' in request.resource.data) ||
+          request.resource.data.source == 'fabricator_app'
+        );
       allow update: if isSignedIn() && (
         isAdminOrSupport() ||
-        hasAnyRole(['operationsmanager', 'admin', 'qc']) ||
-        (
-          request.auth.uid == verificationId &&
-          request.resource.data.uid == request.auth.uid &&
-          request.resource.data.fabricatorId == request.auth.uid &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'uid',
-            'fabricatorId',
-            'companyName',
-            'companyPersonName',
-            'ntnNumber',
-            'fabricatedWorkCategoryCode',
-            'fabricatedWorkCategoryLabel',
-            'workCategoryCode',
-            'workCategoryLabel',
-            'fabricatorType',
-            'contactPersonName',
-            'contactPersonMobileNumber',
-            'businessLocation',
-            'licenseUrl',
-            'licenseStoragePath',
-            'licenseFileName',
-            'status',
-            'updatedAt',
-            'source'
-          ]) &&
-          (
-            !('fabricatorType' in request.resource.data) ||
-            isFabricatorTradeType(request.resource.data.fabricatorType)
-          ) &&
-          (
-            'status' in request.resource.data &&
-            request.resource.data.status is string &&
-            request.resource.data.status.lower() in ['pending', 'submitted', 'resubmitted']
-          ) &&
-          (
-            !('source' in request.resource.data) ||
-            request.resource.data.source == 'fabricator_app'
-          )
-        )
+        hasAnyRole(['operationsmanager', 'admin', 'qc'])
       );
       allow delete: if isSignedIn() && isAdminOrSupport();
     }
