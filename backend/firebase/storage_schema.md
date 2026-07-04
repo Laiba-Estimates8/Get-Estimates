@@ -19,7 +19,7 @@ This document describes the shared Storage contract exposed by the root [storage
 | `fabricators/**` | Fabricator admin-managed storage | fabricator, admin-panel, office_suite | signed-in managers only | signed-in managers only | transitional |
 | `admin_social_calendar/{designId}/{fileName}` | Social calendar feasibility files | admin-panel | admin/support only | admin/support only | stable |
 | `social_content_planner/**` | Social planner images/assets | admin-panel | public read/create/update; reporter/admin delete | public read/create/update; reporter/admin delete | stable |
-| `social_reporter_compliance/{uid}/**` | Reporter weekly/monthly PDFs | admin-panel, office_suite support | owner or admin/support | owner or admin/support | stable |
+| `social_reporter_compliance/{uid}/**` | Reporter weekly/monthly PDFs | admin-panel, office_suite support | public read/create/update; owner/admin delete | public read/create/update; owner/admin delete | stable |
 | `chat_media/**` | Office chat attachments | office_suite | office staff | office staff, size limited | stable |
 | `tasks/{taskId}/**` | Office task attachments and quotations | office_suite | office staff or admin/support | office staff or admin/support, size limited | stable |
 | `profile_photos/{fileName}` | Office employee profile photos | office_suite | office staff or admin/support | office staff or admin/support, size limited | stable |
