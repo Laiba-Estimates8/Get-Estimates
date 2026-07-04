@@ -285,8 +285,8 @@ service firebase.storage {
 
     // Social reporter weekly/monthly PDFs (single combined PDF per report).
     match /social_reporter_compliance/{uid}/{allPaths=**} {
-      allow read: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
-      allow write, delete: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
+      allow read, create, update: if true;
+      allow delete: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
     }
 
     // Office Suite peer + HR chat images/videos.
