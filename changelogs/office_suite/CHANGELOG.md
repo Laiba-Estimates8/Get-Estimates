@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/office_suite`.
 
 ## Latest Entries
 
+- [2026-07-04](./2026-07-04.md) - Removed the duplicated Office Suite Firebase CLI config so shared backend deploys use the repo root only.
 - [2026-07-03](./2026-07-03.md) - Pointed the Office Suite backend docs to the new shared Firebase contract tree and app-specific migration rules.
 - [2026-07-02](./2026-07-02.md) - Fixed the attendance day rollover so yesterday's open shift no longer blocks today's check-in and check-out flow.
 - [2026-07-01](./2026-07-01.md) - Aligned Office Suite local Firebase files with the shared root Firestore and Storage rules plus production project metadata.

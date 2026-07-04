@@ -323,3 +323,25 @@ Why:
 Related migration record:
 
 - [2026-07-04-009-canonical-phone-identity-stabilization.md](./migrations/2026-07-04-009-canonical-phone-identity-stabilization.md)
+
+## 2026-07-04 - Shared Firebase Functions Home Consolidation
+
+- `schema_version`: `2026.07.04.9`
+- `firestore_rules_version`: `2026.07.04.5`
+- `firestore_indexes_version`: `2026.07.03.1`
+- `storage_policy_version`: `2026.07.04.3`
+
+What changed:
+
+- moved the shared Firebase Functions package from the old repo-root `functions/` folder to `backend/firebase/functions/`
+- updated the root `firebase.json` deploy contract so Functions now deploy from `backend/firebase/functions` under the `getestimates-backend` codebase
+- removed duplicated app-level Firebase CLI config files and stale homeowner-only function package copies so the repo has one shared Firebase deployment entry point
+
+Why:
+
+- the repo already uses one shared Firebase backend across homeowner, fabricator, office suite, admin-panel, and website
+- keeping multiple app-local Firebase CLI configs and duplicate function packages increased drift risk and made it easier to deploy the wrong backend source accidentally
+
+Related migration record:
+
+- [2026-07-04-010-shared-firebase-functions-home-consolidation.md](./migrations/2026-07-04-010-shared-firebase-functions-home-consolidation.md)
