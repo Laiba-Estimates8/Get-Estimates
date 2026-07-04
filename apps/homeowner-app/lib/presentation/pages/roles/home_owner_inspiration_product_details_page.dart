@@ -1,5 +1,4 @@
 import 'package:app/app/router/app_router.dart';
-import 'package:app/core/feature_flags/home_owner_ar_features.dart';
 import 'package:app/core/home_owner/architecture_gallery_slide.dart';
 import 'package:app/core/home_owner/architecture_layout_unlock_store.dart';
 import 'package:app/core/home_owner/cart_store.dart';
@@ -146,7 +145,8 @@ class _InspirationProductDetailsViewModel {
       }
     }
     final fallbackImageUrl = (args['fallbackImageUrl'] as String?) ?? '';
-    final galleryImageUrls = (args['galleryImageUrls'] as List?)
+    final galleryImageUrls =
+        (args['galleryImageUrls'] as List?)
             ?.map((e) => e.toString())
             .where((e) => e.isNotEmpty)
             .toList() ??
@@ -169,8 +169,7 @@ class _InspirationProductDetailsViewModel {
       isMainGateFlow: RouteArgs.boolValue(args, 'isMainGateFlow') ?? false,
       isEntranceDoorFlow:
           RouteArgs.boolValue(args, 'isEntranceDoorFlow') ?? false,
-      isRoomDoorFlow:
-          RouteArgs.boolValue(args, 'isRoomDoorFlow') ?? false,
+      isRoomDoorFlow: RouteArgs.boolValue(args, 'isRoomDoorFlow') ?? false,
       isCeilingsFlow: RouteArgs.boolValue(args, 'isCeilingsFlow') ?? false,
       flowKind: RouteArgs.string(args, 'flowKind'),
       flowLabel: RouteArgs.string(args, 'flowLabel'),
@@ -358,8 +357,8 @@ class _HomeOwnerInspirationProductDetailsPageState
   }
 
   List<bool> _fullScreenGalleryBlurMask() => [
-        for (final s in _effectiveGallerySlides) _blurLayoutSlide(s),
-      ];
+    for (final s in _effectiveGallerySlides) _blurLayoutSlide(s),
+  ];
 
   void _onWishlistChanged() {
     if (mounted) setState(() {});
@@ -590,8 +589,7 @@ class _HomeOwnerInspirationProductDetailsPageState
     final urlsField = data['imageUrls'];
     if (urlsField is List && urlsField.isNotEmpty) {
       return [
-        for (final e in urlsField)
-          e.toString().trim(),
+        for (final e in urlsField) e.toString().trim(),
       ].where((u) => u.isNotEmpty).toList(growable: false);
     }
     final imagesList = data['images'];
@@ -646,8 +644,7 @@ class _HomeOwnerInspirationProductDetailsPageState
         _coerceFirestoreBool(locksRaw[index]);
 
     final nKinds = kindsRaw.length;
-    final pairCount =
-        urls.length < nKinds ? urls.length : nKinds;
+    final pairCount = urls.length < nKinds ? urls.length : nKinds;
 
     final slides = <ArchitectureGallerySlide>[];
     for (var i = 0; i < pairCount; i++) {
@@ -693,8 +690,10 @@ class _HomeOwnerInspirationProductDetailsPageState
           final m = Map<String, dynamic>.from(e);
           final fullUri = '${m['url'] ?? m['imageCode'] ?? ''}'.trim();
           if (fullUri.isEmpty) continue;
-          final kind =
-              (m['architectureImageKind'] ?? '').toString().toLowerCase().trim();
+          final kind = (m['architectureImageKind'] ?? '')
+              .toString()
+              .toLowerCase()
+              .trim();
           final blur = _architectureLayoutBlurForRow(
             normalizedKind: kind,
             lockedOnRow: m['lockedUntilPurchase'],
@@ -702,12 +701,7 @@ class _HomeOwnerInspirationProductDetailsPageState
             alignedIndex: i,
           );
           out.add(
-            _slideFromFullUri(
-              fullUri,
-              data,
-              index: i,
-              blurUntilPurchase: blur,
-            ),
+            _slideFromFullUri(fullUri, data, index: i, blurUntilPurchase: blur),
           );
         }
         if (out.isNotEmpty) return out;
@@ -733,7 +727,9 @@ class _HomeOwnerInspirationProductDetailsPageState
     DesignWishlist.instance.savedDesignsListenable.removeListener(
       _onWishlistChanged,
     );
-    ArchitectureLayoutUnlockStore.instance.removeListener(_onUnlockStoreChanged);
+    ArchitectureLayoutUnlockStore.instance.removeListener(
+      _onUnlockStoreChanged,
+    );
     PurchasedAssetsStore.instance.assetsListenable.removeListener(
       _onPurchasedAssetsChanged,
     );
@@ -781,12 +777,16 @@ class _HomeOwnerInspirationProductDetailsPageState
     return ResponsivePage(
       designWidth: _kInspProductDetailsDesignW,
       designHeight: _kInspProductDetailsDesignH,
-      backgroundColor: isDark ? AppColors.darkBackground : const Color(0xFFF0F5F3),
+      backgroundColor: isDark
+          ? AppColors.darkBackground
+          : const Color(0xFFF0F5F3),
       statusBarForegroundColor: Colors.white,
       builder: (context, data) {
         if (_vm == null) {
           return Scaffold(
-            backgroundColor: isDark ? AppColors.darkBackground : const Color(0xFFF0F5F3),
+            backgroundColor: isDark
+                ? AppColors.darkBackground
+                : const Color(0xFFF0F5F3),
             body: Center(
               child: const CircularProgressIndicator(color: Color(0xFF4B8F6F)),
             ),
@@ -805,9 +805,7 @@ class _HomeOwnerInspirationProductDetailsPageState
             data.homeOwnerShellNavOverlayHeight(context) + data.sy(8);
 
         final stickyActionFloaterReserve = showStickyFloater
-            ? (kShowArInspirationApplyOnWallCta && showActionSection
-                  ? data.sy(170).clamp(150.0, 190.0)
-                  : data.sy(92).clamp(76.0, 108.0))
+            ? data.sy(92).clamp(76.0, 108.0)
             : 0.0;
 
         final gapBetweenContainers = data.sy(24);
@@ -1048,22 +1046,24 @@ class _HomeOwnerInspirationProductDetailsPageState
                     return const ColoredBox(color: Color(0xFFE5E7EB));
                   }
                   final slides = _effectiveGallerySlides;
-                  final slide =
-                      index < slides.length ? slides[index] : null;
+                  final slide = index < slides.length ? slides[index] : null;
                   final memPx =
-                      (carouselLogicalH * MediaQuery.devicePixelRatioOf(context))
+                      (carouselLogicalH *
+                              MediaQuery.devicePixelRatioOf(context))
                           .round();
                   final slideFallback = slide?.fallbackUri?.trim() ?? '';
                   Widget tile = ColoredBox(
-                    color: isDark ? AppColors.darkSurface : const Color(0xFFF0F5F3),
+                    color: isDark
+                        ? AppColors.darkSurface
+                        : const Color(0xFFF0F5F3),
                     child: Center(
                       child: HomeOwnerSummaryImageTile(
                         uri: _galleryImages[index],
                         fallbackUri: slideFallback.isNotEmpty
                             ? slideFallback
                             : (index == 0 && w.fallbackImageUrl.isNotEmpty
-                                ? w.fallbackImageUrl
-                                : null),
+                                  ? w.fallbackImageUrl
+                                  : null),
                         fit: BoxFit.cover,
                         width: double.infinity,
                         height: double.infinity,
@@ -1073,14 +1073,16 @@ class _HomeOwnerInspirationProductDetailsPageState
                       ),
                     ),
                   );
-                  if (slide != null &&
-                      _blurLayoutSlide(slide)) {
+                  if (slide != null && _blurLayoutSlide(slide)) {
                     tile = Stack(
                       fit: StackFit.expand,
                       children: [
                         Positioned.fill(
                           child: ImageFiltered(
-                            imageFilter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+                            imageFilter: ImageFilter.blur(
+                              sigmaX: 22,
+                              sigmaY: 22,
+                            ),
                             child: tile,
                           ),
                         ),
@@ -1095,7 +1097,9 @@ class _HomeOwnerInspirationProductDetailsPageState
                               ),
                               SizedBox(height: data.sy(8)),
                               Padding(
-                                padding: EdgeInsets.symmetric(horizontal: data.sx(24)),
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: data.sx(24),
+                                ),
                                 child: Text(
                                   'Purchased layouts unlock here after checkout payment confirmation.',
                                   textAlign: TextAlign.center,
@@ -1267,7 +1271,9 @@ class _HomeOwnerInspirationProductDetailsPageState
                 child: Text(
                   w.title,
                   style: TextStyle(
-                    color: isDark ? AppColors.darkText : const Color(0xFF22141E),
+                    color: isDark
+                        ? AppColors.darkText
+                        : const Color(0xFF22141E),
                     fontSize: useTabletShowcaseSpacing
                         ? data.sp(23).clamp(20.0, 28.0)
                         : data.sp(20).clamp(16.0, 20.0),
@@ -1295,7 +1301,9 @@ class _HomeOwnerInspirationProductDetailsPageState
                       : Icons.favorite_border_rounded,
                   color: DesignWishlist.instance.isSaved(w.designId)
                       ? const Color(0xFFE74C5B)
-                      : (isDark ? AppColors.darkMutedText : const Color(0xFFD7D7D7)),
+                      : (isDark
+                            ? AppColors.darkMutedText
+                            : const Color(0xFFD7D7D7)),
                   size: data.sr(24),
                 ),
               ),
@@ -1318,11 +1326,13 @@ class _HomeOwnerInspirationProductDetailsPageState
             Wrap(
               spacing: data.sx(8),
               runSpacing: data.sy(6),
-              children:
-                  _visibleDisplayTags.map((t) => _TagChip(label: t)).toList(),
+              children: _visibleDisplayTags
+                  .map((t) => _TagChip(label: t))
+                  .toList(),
             ),
           ],
-          if (_isArchitecturePlotInspirationFlow) _buildArchitecturePriceRow(data),
+          if (_isArchitecturePlotInspirationFlow)
+            _buildArchitecturePriceRow(data),
           SizedBox(height: data.sy(12)),
           Builder(
             builder: (_) {
@@ -1331,7 +1341,9 @@ class _HomeOwnerInspirationProductDetailsPageState
               final textStyle = TextStyle(
                 color: hasDesc
                     ? (isDark ? AppColors.darkText : const Color(0xFF22141E))
-                    : (isDark ? AppColors.darkMutedText : const Color(0xFF9CA3AF)),
+                    : (isDark
+                          ? AppColors.darkMutedText
+                          : const Color(0xFF9CA3AF)),
                 fontSize: data.sp(14).clamp(12.0, 14.0),
                 height: 1.4,
                 fontWeight: FontWeight.w500,
@@ -1373,7 +1385,9 @@ class _HomeOwnerInspirationProductDetailsPageState
                       child: Text(
                         _isReadMoreExpanded ? 'Read Less' : 'Read More',
                         style: TextStyle(
-                          color: isDark ? AppColors.darkMutedText : const Color(0xFF4A5565),
+                          color: isDark
+                              ? AppColors.darkMutedText
+                              : const Color(0xFF4A5565),
                           fontSize: data.sp(14).clamp(12.0, 14.0),
                           fontWeight: FontWeight.w700,
                         ),
@@ -1437,7 +1451,9 @@ class _HomeOwnerInspirationProductDetailsPageState
                           return const ColoredBox(color: Color(0xFFE5E7EB));
                         }
                         final slides = _effectiveGallerySlides;
-                        final slide = index < slides.length ? slides[index] : null;
+                        final slide = index < slides.length
+                            ? slides[index]
+                            : null;
                         final memPx =
                             (stageHeight *
                                     MediaQuery.devicePixelRatioOf(context))
@@ -1448,8 +1464,8 @@ class _HomeOwnerInspirationProductDetailsPageState
                           fallbackUri: slideFallback.isNotEmpty
                               ? slideFallback
                               : (index == 0 && w.fallbackImageUrl.isNotEmpty
-                                  ? w.fallbackImageUrl
-                                  : null),
+                                    ? w.fallbackImageUrl
+                                    : null),
                           fit: BoxFit.contain,
                           width: double.infinity,
                           height: double.infinity,
@@ -1476,7 +1492,9 @@ class _HomeOwnerInspirationProductDetailsPageState
                                   children: [
                                     Icon(
                                       Icons.lock_rounded,
-                                      color: Colors.white.withValues(alpha: 0.95),
+                                      color: Colors.white.withValues(
+                                        alpha: 0.95,
+                                      ),
                                       size: data.sr(40).clamp(32.0, 44.0),
                                     ),
                                     SizedBox(height: data.sy(8)),
@@ -1491,7 +1509,9 @@ class _HomeOwnerInspirationProductDetailsPageState
                                           color: Colors.white.withValues(
                                             alpha: 0.95,
                                           ),
-                                          fontSize: data.sp(13).clamp(12.0, 14.0),
+                                          fontSize: data
+                                              .sp(13)
+                                              .clamp(12.0, 14.0),
                                           fontWeight: FontWeight.w600,
                                           height: 1.35,
                                           shadows: const [
@@ -1575,8 +1595,8 @@ class _HomeOwnerInspirationProductDetailsPageState
                         fallbackUri: slideFallback.isNotEmpty
                             ? slideFallback
                             : (index == 0 && w.fallbackImageUrl.isNotEmpty
-                                ? w.fallbackImageUrl
-                                : null),
+                                  ? w.fallbackImageUrl
+                                  : null),
                         fit: BoxFit.cover,
                         width: double.infinity,
                         height: double.infinity,
@@ -1755,7 +1775,9 @@ class _HomeOwnerInspirationProductDetailsPageState
     final id = pid.isNotEmpty ? pid : fallback;
     if (id.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Unable to start checkout for this asset.')),
+        const SnackBar(
+          content: Text('Unable to start checkout for this asset.'),
+        ),
       );
       return;
     }
@@ -1763,7 +1785,9 @@ class _HomeOwnerInspirationProductDetailsPageState
     if (unitPricePkr <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Price is still loading. Please try again in a moment.'),
+          content: Text(
+            'Price is still loading. Please try again in a moment.',
+          ),
         ),
       );
       return;
@@ -1849,9 +1873,7 @@ class _HomeOwnerInspirationProductDetailsPageState
         backgroundColor: AppColors.primaryGrStart,
         behavior: SnackBarBehavior.floating,
         elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         margin: EdgeInsets.fromLTRB(16, 0, 16, 16 + bottomInset),
         duration: const Duration(seconds: 2),
       ),
@@ -2071,38 +2093,6 @@ class _HomeOwnerInspirationProductDetailsPageState
   }) {
     final ctaLabel = primaryCtaLabel ?? _stickyPrimaryCtaLabel();
     final ctaTap = onPrimaryCta ?? () => _onStickyPrimaryCta(context);
-    final payRemainingMode = primaryCtaLabel != null;
-
-    Widget estimatesWithVerifiedBadge() => Row(
-      children: [
-        Expanded(child: _estimatesHeadlineText(data)),
-        SizedBox(width: data.sx(6)),
-        Icon(
-          Icons.verified,
-          size: data.sr(20).clamp(18.0, 22.0),
-          color: AppColors.primaryGrStart,
-        ),
-      ],
-    );
-
-    if (kShowArInspirationApplyOnWallCta && !payRemainingMode) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              _buildBrandLogoInCircle(data),
-              SizedBox(width: data.sx(12)),
-              Expanded(child: estimatesWithVerifiedBadge()),
-            ],
-          ),
-          SizedBox(height: data.sy(10)),
-          _buildArDualActionRow(context, data),
-        ],
-      );
-    }
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
@@ -2131,190 +2121,6 @@ class _HomeOwnerInspirationProductDetailsPageState
                 onTap: ctaTap,
               ),
             ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  void _showComingSoon(BuildContext context, ResponsivePageData data) {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      barrierColor: Colors.black54,
-      builder: (_) => Container(
-        padding: EdgeInsets.fromLTRB(
-          data.sx(24),
-          data.sy(28),
-          data.sx(24),
-          data.sy(36),
-        ),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(
-            top: Radius.circular(data.sr(24)),
-          ),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: data.sx(40),
-              height: data.sy(4),
-              decoration: BoxDecoration(
-                color: const Color(0xFFE5E7EB),
-                borderRadius: BorderRadius.circular(data.sr(4)),
-              ),
-            ),
-            SizedBox(height: data.sy(24)),
-            Container(
-              width: data.sr(64),
-              height: data.sr(64),
-              decoration: BoxDecoration(
-                gradient: AppColors.primaryGrGradient,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.view_in_ar_rounded,
-                color: Colors.white,
-                size: data.sr(32),
-              ),
-            ),
-            SizedBox(height: data.sy(16)),
-            Text(
-              'Coming Soon',
-              style: TextStyle(
-                color: const Color(0xFF22141E),
-                fontSize: data.sp(20).clamp(18.0, 22.0),
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            SizedBox(height: data.sy(8)),
-            Text(
-              'The AR wall visualizer is on its way.\nStay tuned for an exciting update!',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: const Color(0xFF6B7280),
-                fontSize: data.sp(14).clamp(12.0, 14.0),
-                height: 1.5,
-                fontWeight: FontWeight.w400,
-              ),
-            ),
-            SizedBox(height: data.sy(28)),
-            SizedBox(
-              width: double.infinity,
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: () => Navigator.of(context).pop(),
-                  borderRadius: BorderRadius.circular(data.sr(12)),
-                  child: Container(
-                    height: data.sy(46).clamp(42.0, 46.0),
-                    decoration: BoxDecoration(
-                      gradient: AppColors.primaryGrGradient,
-                      borderRadius: BorderRadius.circular(data.sr(12)),
-                    ),
-                    child: Center(
-                      child: Text(
-                        'Got it',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: data.sp(15).clamp(13.0, 15.0),
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Full-width paired CTAs used only when AR "Apply On Wall" is enabled.
-  Widget _buildArDualActionRow(BuildContext context, ResponsivePageData data) {
-    final radius = data.sr(12);
-    final buttonHeight = data.sy(46).clamp(42.0, 46.0);
-    return Row(
-      children: [
-        Expanded(
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: () => _onStickyPrimaryCta(context),
-              borderRadius: BorderRadius.circular(radius),
-              child: Container(
-                height: buttonHeight,
-                decoration: BoxDecoration(
-                  gradient: AppColors.primaryGrGradient,
-                  borderRadius: BorderRadius.circular(radius),
-                ),
-                child: Center(
-                  child: Text(
-                    _stickyPrimaryCtaLabel(),
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: data.sp(14).clamp(12.0, 14.0),
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        SizedBox(width: data.sx(16)),
-        Expanded(
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: () => _showComingSoon(context, data),
-              borderRadius: BorderRadius.circular(radius),
-              child: Container(
-                height: buttonHeight,
-                decoration: BoxDecoration(
-                  gradient: AppColors.primaryGrGradient,
-                  borderRadius: BorderRadius.circular(radius),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      'Apply On Wall',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: data.sp(14).clamp(12.0, 14.0),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    SizedBox(width: data.sx(4)),
-                    Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: data.sx(4),
-                        vertical: data.sy(1),
-                      ),
-                      decoration: BoxDecoration(
-                        border: Border.all(
-                          color: Color.fromRGBO(255, 255, 255, 0.7),
-                        ),
-                        borderRadius: BorderRadius.circular(data.sr(8)),
-                      ),
-                      child: Text(
-                        'AR',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: data.sp(9).clamp(8.0, 9.0),
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
           ),
         ),
       ],

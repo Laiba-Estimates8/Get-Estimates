@@ -4,6 +4,5 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
-    <!-- Allow http://10.0.2.2 (emulator → host) for local window mesh API in debug builds only. -->
     <application android:usesCleartextTraffic="true" />
 </manifest>

@@ -31,10 +31,6 @@ import 'package:app/presentation/pages/roles/home_owner_visualize_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_window_estimate_details_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_window_estimate_type_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_window_estimate_summary_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_window_mesh_measure_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_ar_window_measure_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_ar_window_place_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_window_glb_viewer_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_estimate_preview_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_notification_page.dart';
 import 'package:app/presentation/widgets/home_owner_main_shell.dart';
@@ -112,12 +108,6 @@ class AppRouter {
       '/role/home-owner/page-2-window-estimate-type';
   static const homeOwnerWindowEstimateSummary =
       '/role/home-owner/page-2-window-estimate-summary';
-  static const homeOwnerWindowMeshMeasure =
-      '/role/home-owner/window-mesh-measure';
-  static const homeOwnerArWindowMeasure =
-      '/role/home-owner/window-mesh-measure-ar';
-  static const homeOwnerWindowGlbViewer = '/role/home-owner/window-glb-viewer';
-  static const homeOwnerArWindowPlace = '/role/home-owner/window-ar-place';
   static const homeOwnerEstimatePreview = '/role/home-owner/estimates/preview';
   static const homeOwnerNotification = '/role/home-owner/notification';
   static const homeOwnerEstimates = '/role/home-owner/estimates';
@@ -489,26 +479,6 @@ class AppRouter {
               'savedEstimateFirestoreDocId',
             ),
           ),
-          settings: settings,
-        );
-      case homeOwnerWindowMeshMeasure:
-        return _buildRoute(
-          child: const HomeOwnerWindowMeshMeasurePage(),
-          settings: settings,
-        );
-      case homeOwnerArWindowMeasure:
-        return _buildRoute(
-          child: const HomeOwnerArWindowMeasurePage(),
-          settings: settings,
-        );
-      case homeOwnerWindowGlbViewer:
-        return _buildRoute(
-          child: const HomeOwnerWindowGlbViewerPage(),
-          settings: settings,
-        );
-      case homeOwnerArWindowPlace:
-        return _buildRoute(
-          child: const HomeOwnerArWindowPlacePage(),
           settings: settings,
         );
       case homeOwnerEstimatePreview:
