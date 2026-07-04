@@ -1,11 +1,17 @@
+import 'package:app/core/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 
 class FabricatorApprovalRejectedSheet extends StatelessWidget {
-  const FabricatorApprovalRejectedSheet({super.key});
+  const FabricatorApprovalRejectedSheet({
+    super.key,
+    required this.launchContext,
+  });
 
   static const _supportEmail = 'support@getestimates.pk';
+  final BuildContext launchContext;
 
   static Future<void> show(BuildContext context) {
     return showModalBottomSheet<void>(
@@ -13,7 +19,7 @@ class FabricatorApprovalRejectedSheet extends StatelessWidget {
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => const FabricatorApprovalRejectedSheet(),
+      builder: (_) => FabricatorApprovalRejectedSheet(launchContext: context),
     );
   }
 
@@ -121,14 +127,17 @@ class FabricatorApprovalRejectedSheet extends StatelessWidget {
                   child: InkWell(
                     borderRadius: BorderRadius.circular(16),
                     onTap: () async {
-                      await Clipboard.setData(
-                        const ClipboardData(text: _supportEmail),
-                      );
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Support email copied.'),
-                        ),
+                      Navigator.of(context).pop();
+                      await Future<void>.delayed(Duration.zero);
+                      if (!launchContext.mounted) return;
+                      GoRouter.of(launchContext).pushNamed(
+                        AppRouter.fabricatorLiveChat,
+                        extra: <String, dynamic>{
+                          AppRouter.fabricatorPopRouteKey:
+                              AppRouter.fabricatorInterface,
+                          'mode': 'support',
+                          'title': 'Support',
+                        },
                       );
                     },
                     child: const SizedBox(
@@ -147,9 +156,31 @@ class FabricatorApprovalRejectedSheet extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 10),
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Close'),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () async {
+                        await Clipboard.setData(
+                          const ClipboardData(text: _supportEmail),
+                        );
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Support email copied.'),
+                          ),
+                        );
+                      },
+                      child: const Text('Copy support email'),
+                    ),
+                  ),
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('Close'),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

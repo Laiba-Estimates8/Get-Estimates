@@ -405,6 +405,21 @@ service cloud.firestore {
       return hasRole('homeowner');
     }
 
+    function isOwnFabricatorSupportThreadId(threadId) {
+      return isSignedIn() &&
+        threadId == 'fabricator_support_' + request.auth.uid;
+    }
+
+    function fabricatorSupportThreadMatches(data) {
+      return data != null &&
+        data.threadType == 'fabricator_support' &&
+        data.requesterRole == 'fabricator' &&
+        data.fabricatorId == request.auth.uid &&
+        data.participants is list &&
+        data.participants.size() == 1 &&
+        request.auth.uid in data.participants;
+    }
+
     function isOwnFabricatorDoc(docId) {
       return isSignedIn() && request.auth.uid == docId;
     }
@@ -1098,12 +1113,23 @@ service cloud.firestore {
       allow create: if isSignedIn() && (
         isAdminOrSupport() ||
         (
+          isOwnFabricatorSupportThreadId(threadId) &&
+          fabricatorSupportThreadMatches(request.resource.data)
+        ) ||
+        (
           request.resource.data.participants is list &&
           request.auth.uid in request.resource.data.participants
         )
       );
       allow read, update: if isSignedIn() && (
         isSupportDeskStaff() ||
+        (
+          isOwnFabricatorSupportThreadId(threadId) &&
+          (
+            request.method == 'get' ||
+            fabricatorSupportThreadMatches(request.resource.data)
+          )
+        ) ||
         (resource.data.participants is list &&
           request.auth.uid in resource.data.participants)
       );
@@ -1113,10 +1139,12 @@ service cloud.firestore {
     match /support_threads/{threadId}/messages/{messageId} {
       allow read: if isSignedIn() && (
         isSupportDeskStaff() ||
+        isOwnFabricatorSupportThreadId(threadId) ||
         request.auth.uid in get(/databases/$(database)/documents/support_threads/$(threadId)).data.participants
       );
       allow create: if isSignedIn() && (
         isSupportDeskStaff() ||
+        isOwnFabricatorSupportThreadId(threadId) ||
         request.auth.uid in get(/databases/$(database)/documents/support_threads/$(threadId)).data.participants
       );
       allow update, delete: if isAdminOrSupport();
