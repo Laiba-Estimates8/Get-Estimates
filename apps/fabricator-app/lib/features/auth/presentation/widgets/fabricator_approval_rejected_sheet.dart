@@ -46,29 +46,39 @@ class FabricatorApprovalRejectedSheet extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 18),
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFDEEEE),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: const Icon(
-                  Icons.report_gmailerrorred_rounded,
-                  color: Color(0xFFC23A3A),
-                ),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                'Approval was rejected',
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: isDark ? AppColors.darkText : const Color(0xFF252233),
-                ),
+              Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFDEEEE),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: const Icon(
+                      Icons.report_gmailerrorred_rounded,
+                      color: Color(0xFFC23A3A),
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Approval was rejected',
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: isDark
+                                ? AppColors.darkText
+                                : const Color(0xFF252233),
+                          ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 8),
               Text(
-                'Your fabricator account is signed in, but approval was rejected. Please contact support before using protected fabricator actions again.',
+                'Your fabricator account is signed in, but approval was rejected. Please contact support before using fabricator again.',
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: isDark
                       ? AppColors.darkMutedText
@@ -76,28 +86,30 @@ class FabricatorApprovalRejectedSheet extends StatelessWidget {
                   height: 1.35,
                 ),
               ),
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: isDark ? AppColors.darkSurface : Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: isDark ? AppColors.darkBorder : const Color(0xFFD7D7D7),
-                  ),
-                ),
-                child: const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Support contact',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    SizedBox(height: 6),
-                    SelectableText(_supportEmail),
-                  ],
-                ),
-              ),
+              // email box can be used in future if we want to show the support email in a box, but for now we are just copying it to clipboard
+              // const SizedBox(height: 14),
+              // Container(
+              //   padding: const EdgeInsets.all(14),
+              //   decoration: BoxDecoration(
+              //     color: isDark ? AppColors.darkSurface : Colors.white,
+              //     borderRadius: BorderRadius.circular(18),
+              //     border: Border.all(
+              //       color: isDark ? AppColors.darkBorder : const Color(0xFFD7D7D7),
+              //     ),
+              //   ),
+              //   child: const Column(
+              //     crossAxisAlignment: CrossAxisAlignment.start,
+              //     children: [
+              //       Text(
+              //         'Support contact',
+              //         style: TextStyle(fontWeight: FontWeight.w700),
+              //       ),
+              //       SizedBox(height: 6),
+              //       SelectableText(_supportEmail),
+              //     ],
+              //   ),
+              // ),
+             
               const SizedBox(height: 18),
               DecoratedBox(
                 decoration: BoxDecoration(
