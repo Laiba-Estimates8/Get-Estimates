@@ -384,6 +384,9 @@ class AppRouter {
         builder: (state) => FabricatorProtectedRouteGate(
           routeName: fabricatorLiveChat,
           routeArguments: _args(state),
+          allowVerificationRequired: true,
+          allowApprovalPending: true,
+          allowApprovalRejected: true,
           child: const FabricatorLiveChatPage(),
         ),
       ),
