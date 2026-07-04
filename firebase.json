@@ -224,7 +224,8 @@
     "rules": "storage.rules"
   },
   "functions": {
-    "source": "functions",
+    "source": "backend/firebase/functions",
+    "codebase": "getestimates-backend",
     "ignore": [
       "node_modules",
       ".git",
