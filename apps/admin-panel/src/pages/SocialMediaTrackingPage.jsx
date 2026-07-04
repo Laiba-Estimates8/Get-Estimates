@@ -1815,6 +1815,7 @@ function SocialContentDayPlanner({
         const activeSubmissionIndex = Math.min(Math.max(0, activeSubmissionTabs[key] ?? 0), slotCount - 1);
         const activeSubmission = getPlannerSubmission(section, activeSubmissionIndex);
         const activeSubmissionImages = normalizeSubmissionImages(activeSubmission);
+        const isUploadingActiveSubmission = busyKey === `${key}:image:${activeSubmissionIndex}`;
         const activeDraftKey = submissionDraftKey(key, activeSubmissionIndex);
         const activeIdeaText = ideaDrafts[activeDraftKey] ?? "";
         const savedIdeaText = activeSubmission.ideaText ?? "";
@@ -1913,7 +1914,7 @@ function SocialContentDayPlanner({
                       {slotLabel} {activeSubmissionIndex + 1} mood board
                     </p>
                     {activeSubmissionImages.length ? (
-                      <div className="mb-3 grid grid-cols-2 gap-2">
+                      <div className="relative mb-3 grid grid-cols-2 gap-2">
                         {activeSubmissionImages.map((imageUrl, imageIndex) => (
                           <div
                             key={imageUrl}
@@ -1948,6 +1949,21 @@ function SocialContentDayPlanner({
                             ) : null}
                           </div>
                         ))}
+                        {isUploadingActiveSubmission ? (
+                          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-lg bg-white/80 text-sm font-semibold text-[var(--admin-text-muted)] backdrop-blur-[1px]">
+                            <span className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--admin-border)] border-t-[var(--admin-accent)]" aria-hidden="true" />
+                            <span>Uploading mood board...</span>
+                          </div>
+                        ) : null}
+                      </div>
+                    ) : isUploadingActiveSubmission ? (
+                      <div
+                        className="mb-3 flex aspect-[4/3] w-full flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-[var(--admin-border)] bg-white text-sm font-semibold text-[var(--admin-text-muted)]"
+                        role="status"
+                        aria-live="polite"
+                      >
+                        <span className="h-9 w-9 animate-spin rounded-full border-2 border-[var(--admin-border)] border-t-[var(--admin-accent)]" aria-hidden="true" />
+                        <span>Uploading mood board...</span>
                       </div>
                     ) : (
                       <div className="mb-3 flex aspect-[4/3] w-full items-center justify-center rounded-lg border border-dashed border-[var(--admin-border)] bg-white text-sm text-[var(--admin-text-muted)]">
