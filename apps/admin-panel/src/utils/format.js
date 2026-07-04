@@ -1,11 +1,12 @@
 /** Matches Office Suite `TicketModel.ticketCodeFromDocId` for support thread doc IDs. */
 export function formatSupportTicketRef(docId) {
   const id = String(docId ?? "");
-  const pref = "homeowner_support_";
-  if (id.startsWith(pref)) {
-    const u = id.slice(pref.length);
-    if (u.length <= 12) return `SUP-${u.toUpperCase()}`;
-    return `SUP-${u.slice(0, 8).toUpperCase()}…`;
+  for (const pref of ["homeowner_support_", "fabricator_support_"]) {
+    if (id.startsWith(pref)) {
+      const u = id.slice(pref.length);
+      if (u.length <= 12) return `SUP-${u.toUpperCase()}`;
+      return `SUP-${u.slice(0, 8).toUpperCase()}…`;
+    }
   }
   if (id.length <= 14) return `SUP-${id.toUpperCase()}`;
   return `SUP-${id.slice(0, 10).toUpperCase()}…`;
@@ -134,7 +135,7 @@ export function toFriendlyError(error, fallback) {
 
   if (/^firebaseerror|^firestoreerror|\bcode:\s|\berror:\s/i.test(raw.trim())) return fb;
   if (raw.length > 160) return fb;
-  if (/[<>{}\[\]]/.test(raw) && raw.length > 70) return fb;
+  if (/[<>{}[\]]/.test(raw) && raw.length > 70) return fb;
 
   return raw;
 }

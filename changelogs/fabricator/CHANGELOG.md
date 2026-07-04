@@ -4,7 +4,7 @@ This folder tracks day-wise changes for `apps/fabricator-app`.
 
 ## Latest Entries
 
-- [2026-07-04](./2026-07-04.md) - Enabled Android release shrinking for the fabricator app and added an app-level ProGuard rules file for future keep rules.
+- [2026-07-04](./2026-07-04.md) - Enabled Android release shrinking, stabilized fabricator verification permissions, aligned shared Firebase ownership, and split fabricator support into its own support queue with a richer live chat entry flow.
 - [2026-07-03](./2026-07-03.md) - Refreshed the fabricator migration checklist and created an independent-agent prompt pack for the remaining clean-architecture work.
 - [2026-07-02](./2026-07-02.md) - Migrated the fabricator app shell to `go_router`, added `GetIt`, removed the service layer, and moved the first auth and bid flows onto use cases.
 - [2026-07-01](./2026-07-01.md) - Resynced the fabricator Firebase rule mirrors to the shared root project rules.
