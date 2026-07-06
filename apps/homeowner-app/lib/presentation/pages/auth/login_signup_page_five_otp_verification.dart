@@ -62,8 +62,11 @@ class _LoginSignupPageFiveOtpVerificationState
   String _errorMessage = '';
 
   String? _verificationId;
+  String? _sessionId;
   String _phoneNumber = '';
   HomeownerOtpAuthFlow _flow = HomeownerOtpAuthFlow.signup;
+  String _otpChannel = 'phone';
+  bool _phoneFallbackUnlocked = false;
   bool _routeArgsRead = false;
   String _routeFullName = '';
   String _routeCity = '';
@@ -83,9 +86,12 @@ class _LoginSignupPageFiveOtpVerificationState
     final args = ModalRoute.of(context)?.settings.arguments;
     if (args is Map) {
       _verificationId = args['verificationId'] as String?;
+      _sessionId = args['sessionId'] as String?;
       _phoneNumber = (args['phoneNumber'] as String?) ?? '';
       _flow = parseHomeownerOtpAuthFlow(args['flow'] as String?);
       _allowProfileCompletion = args['allowProfileCompletion'] == true;
+      _otpChannel = (args['channel'] as String? ?? 'phone').trim();
+      _phoneFallbackUnlocked = args['phoneFallbackUnlocked'] == true;
       final fn = args['fullName'];
       if (fn is String) {
         _routeFullName = fn.trim();
@@ -94,15 +100,22 @@ class _LoginSignupPageFiveOtpVerificationState
       if (city is String) {
         _routeCity = city.trim();
       }
+      _secondsRemaining =
+          (args['cooldownSeconds'] as int?) ?? _initialResendSeconds;
     } else {
       final pending = LocalStorageService.instance.getPendingPhoneAuth();
-      if (pending?.hasVerificationId ?? false) {
+      if ((pending?.hasVerificationId ?? false) ||
+          (pending?.sessionId?.isNotEmpty ?? false)) {
         _verificationId = pending!.verificationId;
+        _sessionId = pending.sessionId;
         _phoneNumber = pending.phoneNumber;
         _flow = parseHomeownerOtpAuthFlow(pending.flow);
         _routeFullName = pending.fullName.trim();
         _routeCity = pending.city.trim();
         _allowProfileCompletion = pending.allowProfileCompletion;
+        _otpChannel = pending.channel;
+        _phoneFallbackUnlocked = pending.phoneFallbackUnlocked;
+        _secondsRemaining = pending.cooldownSeconds;
       }
     }
     if (_routeFullName.isNotEmpty) {
@@ -173,9 +186,9 @@ class _LoginSignupPageFiveOtpVerificationState
     return SignUpFlow.instance.city?.trim() ?? '';
   }
 
-  void _startResendTimer() {
+  void _startResendTimer([int? seconds]) {
     _resendTimer?.cancel();
-    setState(() => _secondsRemaining = _initialResendSeconds);
+    setState(() => _secondsRemaining = seconds ?? _initialResendSeconds);
     _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) {
         timer.cancel();
@@ -356,7 +369,15 @@ class _LoginSignupPageFiveOtpVerificationState
 
   Future<void> _verifyOtp() async {
     final verificationId = _verificationId;
-    if (verificationId == null || verificationId.isEmpty) {
+    final sessionId = _sessionId;
+    if (_otpChannel == 'whatsapp' && (sessionId == null || sessionId.isEmpty)) {
+      setState(
+        () => _errorMessage = 'Session expired. Please go back and resend.',
+      );
+      return;
+    }
+    if (_otpChannel != 'whatsapp' &&
+        (verificationId == null || verificationId.isEmpty)) {
       setState(
         () => _errorMessage = 'Session expired. Please go back and resend.',
       );
@@ -374,13 +395,23 @@ class _LoginSignupPageFiveOtpVerificationState
     try {
       appDebugLog(
         '[PhoneAuth][login_signup_five_verify_otp] submitting '
-        'flow=${_flow.value} verificationIdLen=${verificationId.length} otpLen=${otp.length}',
+        'flow=${_flow.value} channel=$_otpChannel '
+        'verificationIdLen=${verificationId?.length ?? 0} '
+        'sessionIdLen=${sessionId?.length ?? 0} otpLen=${otp.length}',
       );
-      final credential = _authRepository.createPhoneCredential(
-        verificationId: verificationId,
-        smsCode: otp,
-      );
-      await _authRepository.signInWithPhoneCredential(credential);
+      if (_otpChannel == 'whatsapp') {
+        final result = await _authRepository.verifyHybridOtp(
+          sessionId: sessionId!,
+          otp: otp,
+        );
+        await _authRepository.signInWithCustomToken(result.customToken);
+      } else {
+        final credential = _authRepository.createPhoneCredential(
+          verificationId: verificationId!,
+          smsCode: otp,
+        );
+        await _authRepository.signInWithPhoneCredential(credential);
+      }
       await _finalizeVerifiedPhoneSession();
 
       if (!mounted) return;
@@ -408,16 +439,139 @@ class _LoginSignupPageFiveOtpVerificationState
       });
     } catch (e, st) {
       if (!mounted) return;
-      logPhoneAuthUnexpectedError(
-        'verifyOtp(non-Firebase)',
-        e,
-        stackTrace: st,
-      );
+      logPhoneAuthUnexpectedError('verifyOtp(non-Firebase)', e, stackTrace: st);
       setState(() {
         _isLoading = false;
         _errorMessage = 'Verification failed. Please try again.';
       });
     }
+  }
+
+  Future<void> _startPhoneFallbackResend({
+    required String phone,
+    required int cooldownSeconds,
+    required int resendAttempt,
+  }) async {
+    if (!mounted) return;
+    await _showVerifyingDialog();
+    final stopwatch = Stopwatch()..start();
+    logVerifyPhoneNumberRequest(
+      'login_signup_five_resend_phone_fallback',
+      phone,
+    );
+    logPhoneAuthAttemptContext(
+      phase: 'login_signup_five_resend_phone_fallback',
+      phoneNumber: phone,
+      flow: _flow.value,
+      currentUser: _authRepository.currentUser,
+    );
+    await _authRepository.verifyPhoneNumber(
+      phoneNumber: phone,
+      timeout: const Duration(seconds: 60),
+      verificationCompleted: (PhoneAuthCredential credential) async {
+        logPhoneAuthCallback(
+          'resend.verifyPhoneNumber(verificationCompleted)',
+          elapsedMs: stopwatch.elapsedMilliseconds,
+        );
+        if (!mounted) return;
+        try {
+          await _authRepository.signInWithPhoneCredential(credential);
+          await _finalizeVerifiedPhoneSession();
+          if (!mounted) return;
+          setState(() => _isLoading = false);
+        } on FirebaseAuthException catch (e, st) {
+          if (!mounted) return;
+          logPhoneAuthException(
+            'resend.verifyPhoneNumber(verificationCompleted)',
+            e,
+            stackTrace: st,
+          );
+          setState(() => _isLoading = false);
+          await _showVerificationFailure(error: e);
+        } on FirebaseFunctionsException catch (e, st) {
+          if (!mounted) return;
+          logPhoneAuthFunctionsException(
+            'resend.verifyPhoneNumber(verificationCompleted)',
+            e,
+            stackTrace: st,
+          );
+          setState(() => _isLoading = false);
+          await _showVerificationFailure();
+        } catch (e, st) {
+          if (!mounted) return;
+          logPhoneAuthUnexpectedError(
+            'resend.verifyPhoneNumber(verificationCompleted)',
+            e,
+            stackTrace: st,
+          );
+          setState(() => _isLoading = false);
+          await _showVerificationFailure();
+        }
+      },
+      verificationFailed: (FirebaseAuthException e) async {
+        logPhoneAuthCallback(
+          'resend.verifyPhoneNumber(verificationFailed)',
+          elapsedMs: stopwatch.elapsedMilliseconds,
+        );
+        if (e.code == 'missing-recaptcha-token') {
+          appDebugLog(
+            '[PhoneAuth] resend missing-recaptcha-token diagnostics: '
+            'debugMode=$kDebugMode flow=${_flow.value} '
+            'currentUserPresent=${_authRepository.currentUser != null}',
+          );
+        }
+        if (!mounted) return;
+        await LocalStorageService.instance.clearPendingPhoneAuth();
+        logPhoneAuthException(
+          'resend.verifyPhoneNumber(verificationFailed)',
+          e,
+          stackTrace: StackTrace.current,
+        );
+        setState(() => _isLoading = false);
+        await _showVerificationFailure(error: e);
+      },
+      codeSent: (String verificationId, int? resendToken) async {
+        await LocalStorageService.instance.updatePendingPhoneAuthHybridState(
+          channel: 'phone',
+          sessionId: '',
+          cooldownSeconds: cooldownSeconds,
+          resendAttempt: resendAttempt,
+          phoneFallbackUnlocked: true,
+          verificationId: verificationId,
+        );
+        logPhoneAuthCallback(
+          'resend.verifyPhoneNumber(codeSent)',
+          elapsedMs: stopwatch.elapsedMilliseconds,
+          verificationId: verificationId,
+          resendToken: resendToken,
+        );
+        if (!mounted) return;
+        setState(() {
+          _verificationId = verificationId;
+          _sessionId = null;
+          _otpChannel = 'phone';
+          _phoneFallbackUnlocked = true;
+          _isLoading = false;
+        });
+        await _showVerificationSuccess(
+          message:
+              'WhatsApp attempts are used. A new OTP has been sent to your phone.',
+        );
+        if (!mounted) return;
+        _startResendTimer(cooldownSeconds);
+      },
+      codeAutoRetrievalTimeout: (_) async {
+        logPhoneAuthCallback(
+          'resend.verifyPhoneNumber(codeAutoRetrievalTimeout)',
+          elapsedMs: stopwatch.elapsedMilliseconds,
+        );
+        if (!mounted) return;
+        setState(() => _isLoading = false);
+        if (_verificationDialog.state == PhoneVerificationUiState.verifying) {
+          await _showVerificationFailure();
+        }
+      },
+    );
   }
 
   Future<void> _resendOtp() async {
@@ -436,114 +590,55 @@ class _LoginSignupPageFiveOtpVerificationState
       city: _resolvedSignupCity(),
       allowProfileCompletion: _allowProfileCompletion,
     );
-    if (!mounted) return;
-    await _showVerifyingDialog();
-
     try {
-      final stopwatch = Stopwatch()..start();
-      logVerifyPhoneNumberRequest('login_signup_five_resend', phone);
-      logPhoneAuthAttemptContext(
-        phase: 'login_signup_five_resend',
-        phoneNumber: phone,
-        flow: _flow.value,
-        currentUser: _authRepository.currentUser,
-      );
-      await _authRepository.verifyPhoneNumber(
-        phoneNumber: phone,
-        timeout: const Duration(seconds: 60),
-        verificationCompleted: (PhoneAuthCredential credential) async {
-          logPhoneAuthCallback(
-            'resend.verifyPhoneNumber(verificationCompleted)',
-            elapsedMs: stopwatch.elapsedMilliseconds,
-          );
-          if (!mounted) return;
-          try {
-            await _authRepository.signInWithPhoneCredential(credential);
-            await _finalizeVerifiedPhoneSession();
-            if (!mounted) return;
-            setState(() => _isLoading = false);
-          } on FirebaseAuthException catch (e, st) {
-            if (!mounted) return;
-            logPhoneAuthException(
-              'resend.verifyPhoneNumber(verificationCompleted)',
-              e,
-              stackTrace: st,
-            );
-            setState(() => _isLoading = false);
-            await _showVerificationFailure(error: e);
-          } on FirebaseFunctionsException catch (e, st) {
-            if (!mounted) return;
-            logPhoneAuthFunctionsException(
-              'resend.verifyPhoneNumber(verificationCompleted)',
-              e,
-              stackTrace: st,
-            );
-            setState(() => _isLoading = false);
-            await _showVerificationFailure();
-          } catch (e, st) {
-            if (!mounted) return;
-            logPhoneAuthUnexpectedError(
-              'resend.verifyPhoneNumber(verificationCompleted)',
-              e,
-              stackTrace: st,
-            );
-            setState(() => _isLoading = false);
-            await _showVerificationFailure();
-          }
-        },
-        verificationFailed: (FirebaseAuthException e) async {
-          logPhoneAuthCallback(
-            'resend.verifyPhoneNumber(verificationFailed)',
-            elapsedMs: stopwatch.elapsedMilliseconds,
-          );
-          if (e.code == 'missing-recaptcha-token') {
-            appDebugLog(
-              '[PhoneAuth] resend missing-recaptcha-token diagnostics: '
-              'debugMode=$kDebugMode flow=${_flow.value} '
-              'currentUserPresent=${_authRepository.currentUser != null}',
-            );
-          }
-          if (!mounted) return;
-          await LocalStorageService.instance.clearPendingPhoneAuth();
-          logPhoneAuthException(
-            'resend.verifyPhoneNumber(verificationFailed)',
-            e,
-            stackTrace: StackTrace.current,
-          );
-          setState(() => _isLoading = false);
-          await _showVerificationFailure(error: e);
-        },
-        codeSent: (String verificationId, int? resendToken) async {
-          await LocalStorageService.instance
-              .updatePendingPhoneAuthVerificationId(verificationId);
-          logPhoneAuthCallback(
-            'resend.verifyPhoneNumber(codeSent)',
-            elapsedMs: stopwatch.elapsedMilliseconds,
-            verificationId: verificationId,
-            resendToken: resendToken,
+      if (_otpChannel == 'whatsapp' && !_phoneFallbackUnlocked) {
+        final result = await _authRepository.requestHybridOtp(
+          phoneNumber: phone,
+          flow: _flow.value,
+          requestedRole: 'homeowner',
+        );
+        if (result.channel == 'whatsapp') {
+          await LocalStorageService.instance.updatePendingPhoneAuthHybridState(
+            channel: 'whatsapp',
+            sessionId: result.sessionId,
+            cooldownSeconds: result.cooldownSeconds,
+            resendAttempt: result.resendAttempt,
+            phoneFallbackUnlocked: false,
+            verificationId: '',
           );
           if (!mounted) return;
           setState(() {
-            _verificationId = verificationId;
+            _verificationId = null;
+            _sessionId = result.sessionId;
+            _otpChannel = 'whatsapp';
+            _phoneFallbackUnlocked = false;
             _isLoading = false;
           });
-          await _showVerificationSuccess(
-            message: 'Verification successful. A new OTP has been sent.',
-          );
+          await _showVerificationSuccess(message: result.message);
           if (!mounted) return;
-          _startResendTimer();
-        },
-        codeAutoRetrievalTimeout: (_) async {
-          logPhoneAuthCallback(
-            'resend.verifyPhoneNumber(codeAutoRetrievalTimeout)',
-            elapsedMs: stopwatch.elapsedMilliseconds,
-          );
-          if (!mounted) return;
-          setState(() => _isLoading = false);
-          if (_verificationDialog.state == PhoneVerificationUiState.verifying) {
-            await _showVerificationFailure();
-          }
-        },
+          _startResendTimer(result.cooldownSeconds);
+          return;
+        }
+
+        await LocalStorageService.instance.updatePendingPhoneAuthHybridState(
+          channel: 'phone',
+          sessionId: '',
+          cooldownSeconds: result.cooldownSeconds,
+          resendAttempt: result.resendAttempt,
+          phoneFallbackUnlocked: true,
+        );
+        await _startPhoneFallbackResend(
+          phone: phone,
+          cooldownSeconds: result.cooldownSeconds,
+          resendAttempt: result.resendAttempt,
+        );
+        return;
+      }
+
+      await _startPhoneFallbackResend(
+        phone: phone,
+        cooldownSeconds: 180,
+        resendAttempt: 3,
       );
     } catch (e, st) {
       if (!mounted) return;
@@ -603,11 +698,16 @@ class _LoginSignupPageFiveOtpVerificationState
           child: HomeownerGuestPhoneAuthSheet(
             hostContext: context,
             title: 'Verify your OTP',
-            message:
-                'Enter the 6-digit code sent to your phone to continue securely.',
+            message: _otpChannel == 'whatsapp'
+                ? 'Enter the 6-digit code sent on WhatsApp to continue securely.'
+                : 'Enter the 6-digit code sent to your phone to continue securely.',
             initialStep: HomeownerGuestAuthSheetStep.otp,
             initialPhoneNumber: _phoneNumber,
             initialVerificationId: _verificationId,
+            initialSessionId: _sessionId,
+            initialChannel: _otpChannel,
+            initialCooldownSeconds: _secondsRemaining,
+            initialPhoneFallbackUnlocked: _phoneFallbackUnlocked,
           ),
         ),
       );
@@ -780,7 +880,11 @@ class _LoginSignupPageFiveOtpVerificationState
                           SizedBox(height: data.sy(6)),
                           Text(
                             maskedPhone.isNotEmpty
-                                ? 'Enter the 6-digit code sent to $maskedPhone to continue ${isSigninFlow ? 'signing in' : 'creating your account'}.'
+                                ? _otpChannel == 'whatsapp'
+                                      ? 'Enter the 6-digit code sent on WhatsApp to $maskedPhone to continue ${isSigninFlow ? 'signing in' : 'creating your account'}.'
+                                      : 'Enter the 6-digit code sent to $maskedPhone to continue ${isSigninFlow ? 'signing in' : 'creating your account'}.'
+                                : _otpChannel == 'whatsapp'
+                                ? 'Enter the 6-digit code sent on WhatsApp.'
                                 : 'Enter the 6-digit code sent to your phone.',
                             style: TextStyle(
                               color: const Color(0xFFF4F6F5),
@@ -804,7 +908,9 @@ class _LoginSignupPageFiveOtpVerificationState
                               ),
                             ),
                             child: Text(
-                              'If Google opens a secure verification window during resend, complete it and come back here. We will keep your place and continue automatically.',
+                              _otpChannel == 'whatsapp'
+                                  ? 'The first two attempts are sent on WhatsApp. If WhatsApp attempts are used, we will switch the next resend to phone OTP with a longer wait.'
+                                  : 'Phone fallback is active for this session. Phone OTP resend waits longer than WhatsApp resend.',
                               style: TextStyle(
                                 color: const Color(0xFFF4F6F5),
                                 fontWeight: FontWeight.w500,
@@ -966,7 +1072,7 @@ class _LoginSignupPageFiveOtpVerificationState
                                 ? const SizedBox.shrink()
                                 : _secondsRemaining > 0
                                 ? Text(
-                                    'Resend in ${_secondsRemaining}s',
+                                    '${_otpChannel == 'whatsapp' ? 'Resend on WhatsApp' : 'Resend by phone'} in ${_secondsRemaining}s',
                                     style: TextStyle(
                                       color: const Color(0xFFE8ECEA),
                                       fontWeight: FontWeight.w400,
@@ -982,7 +1088,9 @@ class _LoginSignupPageFiveOtpVerificationState
                                           MaterialTapTargetSize.shrinkWrap,
                                     ),
                                     child: Text(
-                                      'Resend OTP',
+                                      _otpChannel == 'whatsapp'
+                                          ? 'Resend on WhatsApp'
+                                          : 'Resend by phone',
                                       style: TextStyle(
                                         color: const Color(0xFFFFFFFF),
                                         fontWeight: FontWeight.w600,

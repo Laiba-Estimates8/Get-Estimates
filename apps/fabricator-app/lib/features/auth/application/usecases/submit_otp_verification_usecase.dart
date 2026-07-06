@@ -7,14 +7,20 @@ import 'package:app/features/auth/domain/entities/auth_sign_up_draft.dart';
 import 'package:app/features/auth/domain/usecases/clear_pending_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/complete_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/create_phone_credential_usecase.dart';
+import 'package:app/features/auth/domain/usecases/finalize_verified_otp_session_usecase.dart';
 import 'package:app/features/auth/domain/usecases/resolve_post_auth_route_usecase.dart';
 import 'package:app/features/auth/domain/usecases/set_auth_logged_in_usecase.dart';
+import 'package:app/features/auth/domain/usecases/sign_in_with_custom_token_usecase.dart';
+import 'package:app/features/auth/domain/usecases/verify_hybrid_otp_usecase.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 class SubmitOtpVerificationUseCase {
   SubmitOtpVerificationUseCase(
     this._createPhoneCredential,
     this._completePhoneVerification,
+    this._verifyHybridOtp,
+    this._signInWithCustomToken,
+    this._finalizeVerifiedOtpSession,
     this._clearPendingPhoneVerification,
     this._setAuthLoggedIn,
     this._resolvePostAuthRoute,
@@ -22,6 +28,9 @@ class SubmitOtpVerificationUseCase {
 
   final CreatePhoneCredentialUseCase _createPhoneCredential;
   final CompletePhoneVerificationUseCase _completePhoneVerification;
+  final VerifyHybridOtpUseCase _verifyHybridOtp;
+  final SignInWithCustomTokenUseCase _signInWithCustomToken;
+  final FinalizeVerifiedOtpSessionUseCase _finalizeVerifiedOtpSession;
   final ClearPendingPhoneVerificationUseCase _clearPendingPhoneVerification;
   final SetAuthLoggedInUseCase _setAuthLoggedIn;
   final ResolvePostAuthRouteUseCase _resolvePostAuthRoute;
@@ -31,24 +40,35 @@ class SubmitOtpVerificationUseCase {
     required String smsCode,
     required String phoneNumber,
     required AuthSignUpDraft draft,
+    String channel = 'phone',
+    String? sessionId,
     String fullNameOverride = '',
     bool allowGuestProfileCompletion = false,
   }) async {
     try {
-      final credential = _createPhoneCredential(
-        verificationId: verificationId,
-        smsCode: smsCode,
-      );
       final fullName = fullNameOverride.trim().isNotEmpty
           ? fullNameOverride.trim()
           : draft.fullName.trim();
-      final completion = await _completePhoneVerification(
-        credential: credential,
-        phoneNumber: phoneNumber,
-        fullNameFromSignup: fullName.isEmpty ? null : fullName,
-        cityFromSignup: draft.city.trim().isEmpty ? null : draft.city.trim(),
-        signUpPassword: draft.password,
-      );
+      final completion = channel == 'whatsapp'
+          ? await _completeWhatsappVerification(
+              sessionId: sessionId,
+              smsCode: smsCode,
+              phoneNumber: phoneNumber,
+              fullName: fullName,
+              draft: draft,
+            )
+          : await _completePhoneVerification(
+              credential: _createPhoneCredential(
+                verificationId: verificationId,
+                smsCode: smsCode,
+              ),
+              phoneNumber: phoneNumber,
+              fullNameFromSignup: fullName.isEmpty ? null : fullName,
+              cityFromSignup: draft.city.trim().isEmpty
+                  ? null
+                  : draft.city.trim(),
+              signUpPassword: draft.password,
+            );
       await _clearPendingPhoneVerification();
       await _setAuthLoggedIn(true);
       if (allowGuestProfileCompletion && !completion.hadExistingAccount) {
@@ -75,5 +95,32 @@ class SubmitOtpVerificationUseCase {
         AuthFailure('Verification failed. Please try again.'),
       );
     }
+  }
+
+  Future<dynamic> _completeWhatsappVerification({
+    required String? sessionId,
+    required String smsCode,
+    required String phoneNumber,
+    required String fullName,
+    required AuthSignUpDraft draft,
+  }) async {
+    final resolvedSessionId = (sessionId ?? '').trim();
+    if (resolvedSessionId.isEmpty) {
+      throw FirebaseAuthException(
+        code: 'session-expired',
+        message: 'The WhatsApp OTP session expired. Please resend the OTP.',
+      );
+    }
+    final verification = await _verifyHybridOtp(
+      sessionId: resolvedSessionId,
+      otp: smsCode,
+    );
+    await _signInWithCustomToken(verification.customToken);
+    return _finalizeVerifiedOtpSession(
+      phoneNumber: phoneNumber,
+      fullNameFromSignup: fullName.isEmpty ? null : fullName,
+      cityFromSignup: draft.city.trim().isEmpty ? null : draft.city.trim(),
+      signUpPassword: draft.password,
+    );
   }
 }

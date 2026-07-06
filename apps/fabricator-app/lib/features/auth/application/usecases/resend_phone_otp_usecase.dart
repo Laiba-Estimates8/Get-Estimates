@@ -9,9 +9,11 @@ import 'package:app/features/auth/application/support/phone_auth_error_messages.
 import 'package:app/features/auth/domain/entities/auth_sign_up_draft.dart';
 import 'package:app/features/auth/domain/usecases/clear_pending_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/complete_phone_verification_usecase.dart';
+import 'package:app/features/auth/domain/usecases/request_hybrid_otp_usecase.dart';
 import 'package:app/features/auth/domain/usecases/resolve_post_auth_route_usecase.dart';
 import 'package:app/features/auth/domain/usecases/save_pending_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/set_auth_logged_in_usecase.dart';
+import 'package:app/features/auth/domain/usecases/update_pending_phone_verification_hybrid_state_usecase.dart';
 import 'package:app/features/auth/domain/usecases/update_pending_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/verify_phone_number_usecase.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -19,38 +21,95 @@ import 'package:firebase_auth/firebase_auth.dart';
 class ResendPhoneOtpUseCase {
   ResendPhoneOtpUseCase(
     this._savePendingPhoneVerification,
+    this._requestHybridOtp,
     this._verifyPhoneNumber,
     this._completePhoneVerification,
     this._clearPendingPhoneVerification,
     this._setAuthLoggedIn,
     this._resolvePostAuthRoute,
     this._updatePendingPhoneVerification,
+    this._updatePendingPhoneVerificationHybridState,
   );
 
   final SavePendingPhoneVerificationUseCase _savePendingPhoneVerification;
+  final RequestHybridOtpUseCase _requestHybridOtp;
   final VerifyPhoneNumberUseCase _verifyPhoneNumber;
   final CompletePhoneVerificationUseCase _completePhoneVerification;
   final ClearPendingPhoneVerificationUseCase _clearPendingPhoneVerification;
   final SetAuthLoggedInUseCase _setAuthLoggedIn;
   final ResolvePostAuthRouteUseCase _resolvePostAuthRoute;
   final UpdatePendingPhoneVerificationUseCase _updatePendingPhoneVerification;
+  final UpdatePendingPhoneVerificationHybridStateUseCase
+  _updatePendingPhoneVerificationHybridState;
 
   Future<Result<PhoneVerificationFlowResult>> call({
     required String phoneNumber,
     required String flow,
     required AuthSignUpDraft draft,
+    required String currentChannel,
     String fullNameOverride = '',
     bool allowGuestProfileCompletion = false,
+    bool phoneFallbackUnlocked = false,
   }) async {
-    await _savePendingPhoneVerification(
-      phoneNumber: phoneNumber,
-      flow: flow,
-      fullName: fullNameOverride.trim().isNotEmpty
-          ? fullNameOverride.trim()
-          : draft.fullName,
-      city: draft.city,
-      allowProfileCompletion: allowGuestProfileCompletion,
-    );
+    final fullName = fullNameOverride.trim().isNotEmpty
+        ? fullNameOverride.trim()
+        : draft.fullName;
+
+    if (currentChannel == 'whatsapp' && !phoneFallbackUnlocked) {
+      final hybridRequest = await _requestHybridOtp(
+        phoneNumber: phoneNumber,
+        flow: flow,
+        requestedRole: 'fabricator',
+      );
+      if (hybridRequest.isWhatsapp) {
+        await _updatePendingPhoneVerificationHybridState(
+          channel: 'whatsapp',
+          sessionId: hybridRequest.sessionId,
+          cooldownSeconds: hybridRequest.cooldownSeconds,
+          resendAttempt: hybridRequest.resendAttempt,
+          phoneFallbackUnlocked: false,
+          verificationId: '',
+        );
+        return Success(
+          PhoneVerificationFlowResult(
+            message: hybridRequest.message,
+            navigation: AuthNavigationResult(
+              routeName: '',
+              arguments: <String, dynamic>{
+                'channel': 'whatsapp',
+                'sessionId': hybridRequest.sessionId,
+                'cooldownSeconds': hybridRequest.cooldownSeconds,
+                'resendAttempt': hybridRequest.resendAttempt,
+                'phoneFallbackUnlocked': false,
+              },
+            ),
+          ),
+        );
+      }
+
+      await _savePendingPhoneVerification(
+        phoneNumber: phoneNumber,
+        flow: flow,
+        fullName: fullName,
+        city: draft.city,
+        allowProfileCompletion: allowGuestProfileCompletion,
+        channel: 'phone',
+        cooldownSeconds: hybridRequest.cooldownSeconds,
+        resendAttempt: hybridRequest.resendAttempt,
+        phoneFallbackUnlocked: true,
+      );
+    } else {
+      await _savePendingPhoneVerification(
+        phoneNumber: phoneNumber,
+        flow: flow,
+        fullName: fullName,
+        city: draft.city,
+        allowProfileCompletion: allowGuestProfileCompletion,
+        channel: 'phone',
+        cooldownSeconds: 180,
+        phoneFallbackUnlocked: true,
+      );
+    }
 
     final completer = Completer<Result<PhoneVerificationFlowResult>>();
 
@@ -68,14 +127,13 @@ class ResendPhoneOtpUseCase {
       timeout: const Duration(seconds: 60),
       verificationCompleted: (PhoneAuthCredential credential) async {
         try {
-          final fullName = fullNameOverride.trim().isNotEmpty
-              ? fullNameOverride.trim()
-              : draft.fullName.trim();
           final completion = await _completePhoneVerification(
             credential: credential,
             phoneNumber: phoneNumber,
             fullNameFromSignup: fullName.isEmpty ? null : fullName,
-            cityFromSignup: draft.city.trim().isEmpty ? null : draft.city.trim(),
+            cityFromSignup: draft.city.trim().isEmpty
+                ? null
+                : draft.city.trim(),
             signUpPassword: draft.password,
           );
           await _clearPendingPhoneVerification();
@@ -98,7 +156,8 @@ class ResendPhoneOtpUseCase {
                     arguments: <String, dynamic>{
                       'phoneNumber': phoneNumber,
                       if (fullName.isNotEmpty) 'fullName': fullName,
-                      if (draft.city.trim().isNotEmpty) 'city': draft.city.trim(),
+                      if (draft.city.trim().isNotEmpty)
+                        'city': draft.city.trim(),
                     },
                   ),
                 ),
@@ -129,6 +188,9 @@ class ResendPhoneOtpUseCase {
                   routeName: '',
                   arguments: <String, dynamic>{
                     'verificationId': verificationId,
+                    'channel': 'phone',
+                    'cooldownSeconds': 180,
+                    'phoneFallbackUnlocked': true,
                   },
                 ),
               ),

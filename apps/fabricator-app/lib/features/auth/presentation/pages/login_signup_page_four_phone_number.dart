@@ -131,9 +131,10 @@ class _LoginSignupPageFourPhoneNumberState
       child: BlocConsumer<PhoneEntryCubit, PhoneEntryState>(
         listener: (context, state) async {
           switch (state.status) {
-            case PhoneEntryStatus.sendingOtp:
             case PhoneEntryStatus.restoringPending:
               await _verificationDialog.showVerifying(context);
+              break;
+            case PhoneEntryStatus.requestingOtp:
               break;
             case PhoneEntryStatus.codeSent:
             case PhoneEntryStatus.restoredPending:
@@ -170,7 +171,7 @@ class _LoginSignupPageFourPhoneNumberState
                     ? draft.fullName.trim()
                     : 'Fabricator');
           final isLoading =
-              state.status == PhoneEntryStatus.sendingOtp ||
+              state.status == PhoneEntryStatus.requestingOtp ||
               state.status == PhoneEntryStatus.restoringPending;
           final canSend = state.canSend;
 

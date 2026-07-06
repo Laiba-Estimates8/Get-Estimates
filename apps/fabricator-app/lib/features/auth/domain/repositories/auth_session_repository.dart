@@ -1,4 +1,6 @@
 import 'package:app/features/auth/domain/entities/phone_verification_completion.dart';
+import 'package:app/features/auth/application/models/hybrid_otp_request_result.dart';
+import 'package:app/features/auth/application/models/hybrid_otp_verification_result.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 abstract class AuthSessionRepository {
@@ -26,6 +28,19 @@ abstract class AuthSessionRepository {
     required String smsCode,
   });
 
+  Future<HybridOtpRequestResult> requestHybridOtp({
+    required String phoneNumber,
+    required String flow,
+    required String requestedRole,
+  });
+
+  Future<HybridOtpVerificationResult> verifyHybridOtp({
+    required String sessionId,
+    required String otp,
+  });
+
+  Future<UserCredential> signInWithCustomToken(String token);
+
   Future<PhoneVerificationCompletion> completePhoneVerification({
     required PhoneAuthCredential credential,
     required String phoneNumber,
@@ -34,6 +49,13 @@ abstract class AuthSessionRepository {
     String? signUpPassword,
     bool linkCurrentUser,
     bool fallbackToSignInIfCurrentUserMissing,
+  });
+
+  Future<PhoneVerificationCompletion> finalizeVerifiedOtpSession({
+    required String phoneNumber,
+    String? fullNameFromSignup,
+    String? cityFromSignup,
+    String? signUpPassword,
   });
 
   Future<void> signOut();
