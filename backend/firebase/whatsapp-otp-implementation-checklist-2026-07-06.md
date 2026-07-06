@@ -170,6 +170,93 @@ Technical note:
 - Next:
   - Deploy functions to the selected Firebase project and test the WhatsApp-first OTP flow against the tracked remote config
 
+### Try 10 - Log the real Meta response and align the test template payload
+- Status: Completed
+- Result:
+  - Confirmed the deployed function was still hiding the real Meta error body behind a generic `WhatsApp OTP delivery failed.` response
+  - Confirmed the active test template example expects 3 body parameters while the backend was only sending 1
+  - Updated the shared WhatsApp OTP sender to log the request metadata plus the real Meta response body and HTTP status
+  - Updated the sender to use 3 template parameters for `jaspers_market_order_confirmation_v1`: recipient label, OTP code, and expiry label
+  - Moved the Graph API call to `v25.0` to match the provided Meta curl example
+- Verification:
+  - Ran `npm run build` in `backend/firebase/functions`
+  - TypeScript build completed successfully
+- Next:
+  - Deploy `requestHybridOtp`
+  - Re-test the OTP request and inspect `firebase functions:log --only requestHybridOtp --project get-estimates-pk` for the exact Meta API response
+
+### Try 11 - Align the tracked env file with the active Meta test message setup
+- Status: Completed
+- Result:
+  - Confirmed `.env.get-estimates-pk` is the active testing source because `WHATSAPP_OTP_TESTING=true`
+  - Fixed the tracked business-account env key typo from `WHATSAPP_BUISNESS_TEST_PHONE_NUMBER_ID` to `WHATSAPP_TEST_BUSINESS_ACCOUNT_ID`
+  - Added `WHATSAPP_TEST_RECIPIENT_NAME=John Doe` so the active test template can receive the expected first body parameter from env instead of a hardcoded string
+  - Updated the shared WhatsApp sender to log whether it is using `env` or `secrets` and to use the env-driven recipient label in test mode
+- Verification:
+  - Ran `npm run build` in `backend/firebase/functions`
+  - TypeScript build completed successfully
+- Next:
+  - Deploy `requestHybridOtp`
+  - Trigger a fresh OTP request and inspect the new `Sending WhatsApp OTP` log for `configSource: env`
+
+### Try 12 - Remove Secret Manager bindings from the WhatsApp OTP callables
+- Status: Completed
+- Result:
+  - Confirmed Firebase was still prompting for `WHATSAPP_ACCESS_TOKEN` during deploy because the callables still declared `defineSecret(...)` bindings and `secrets: [...]` in code
+  - Removed the Secret Manager bindings from both WhatsApp OTP callables so they now read env values only
+  - Kept the env-driven logging and template parameter behavior unchanged while making deploy stop asking for secret values
+- Verification:
+  - Ran `npm run build` in `backend/firebase/functions`
+  - TypeScript build completed successfully
+- Next:
+  - Deploy `requestHybridOtp` again
+  - Confirm the deploy no longer prompts for WhatsApp secrets and the next OTP request logs `configSource: env`
+
+### Try 13 - Re-enable Secret Manager bindings for the WhatsApp OTP callables
+- Status: Completed
+- Result:
+  - Reintroduced `defineSecret(...)` bindings for the WhatsApp OTP runtime values
+  - Restored callable `secrets: [...]` declarations so Firebase can mount the WhatsApp configuration through Secret Manager again
+  - Kept the testing-mode env path intact so the function can still prefer env-driven test values when `WHATSAPP_OTP_TESTING=true`
+- Verification:
+  - Ran `npm run build` in `backend/firebase/functions`
+  - TypeScript build completed successfully
+- Next:
+  - Grant `roles/secretmanager.secretAccessor` to the Cloud Functions runtime service account if not already granted
+  - Deploy `requestHybridOtp` again and verify the next Meta call uses the intended token source
+
+### Try 14 - Personalize WhatsApp OTP payload by app role
+- Status: Completed
+- Result:
+  - Confirmed live WhatsApp delivery is now working and the remaining gap is message personalization
+  - Updated the shared WhatsApp payload so the recipient label now uses the active app role plus the provided display name when available
+  - Added masked phone fallback text when the display name is missing
+  - Removed the testing-only generic recipient override so testing and normal sends now use the same role-aware payload
+  - Updated the shared send, fallback, and verify success messages to mention the active account type
+- Verification:
+  - Ran `npm run build` in `backend/firebase/functions`
+  - TypeScript build completed successfully
+- Next:
+  - Deploy `requestHybridOtp`
+  - Send one homeowner OTP and one fabricator OTP to verify the first template parameter text in the delivered WhatsApp message
+
+### Try 15 - Fix WhatsApp OTP submit gating and identify verify-time IAM failure
+- Status: Completed
+- Result:
+  - Confirmed the fabricator WhatsApp OTP screen was incorrectly requiring a Firebase `verificationId`, which kept the Verify button disabled for WhatsApp sessions
+  - Updated the fabricator OTP state so WhatsApp sessions use `sessionId` readiness instead
+  - Pulled live `verifyHybridOtp` logs and confirmed the homeowner `INTERNAL` failure is caused by missing `iam.serviceAccounts.signBlob` permission while creating the post-verification custom token
+  - Added a clearer shared backend error for this token-signing permission failure so the app no longer receives an opaque internal error
+- Verification:
+  - Ran `dart analyze apps/fabricator-app/lib/features/auth/presentation/cubit/otp_verification_cubit.dart`
+  - Analyzer returned `No issues found!`
+  - Ran `npm run build` in `backend/firebase/functions`
+  - TypeScript build completed successfully
+- Next:
+  - Grant `roles/iam.serviceAccountTokenCreator` to `420021739984-compute@developer.gserviceaccount.com`
+  - Redeploy `verifyHybridOtp`
+  - Re-test both homeowner and fabricator WhatsApp OTP verification
+
 ## Open Decisions
 - [ ] Keep WhatsApp OTP limited to the Meta test recipient path during initial verification
 - [ ] Store WhatsApp configuration in Firebase function secrets instead of repo config

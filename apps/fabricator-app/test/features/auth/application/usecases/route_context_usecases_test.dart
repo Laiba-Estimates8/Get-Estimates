@@ -33,24 +33,36 @@ void main() {
     test('maps otp route payload into typed context', () {
       final context = useCase(const <String, dynamic>{
         'verificationId': 'verification-id',
+        'sessionId': 'session-id',
         'phoneNumber': '+923001112233',
         'flow': 'phone-signup',
         'fullName': 'Ali Fabricator',
+        'channel': 'whatsapp',
+        'cooldownSeconds': 60,
+        'phoneFallbackUnlocked': false,
       });
 
       expect(context.verificationId, 'verification-id');
+      expect(context.sessionId, 'session-id');
       expect(context.phoneNumber, '+923001112233');
       expect(context.flow, 'phone-signup');
       expect(context.fullName, 'Ali Fabricator');
+      expect(context.channel, 'whatsapp');
+      expect(context.cooldownSeconds, 60);
+      expect(context.phoneFallbackUnlocked, isFalse);
     });
 
     test('falls back to default otp flow values', () {
       final context = useCase(const <String, dynamic>{});
 
       expect(context.verificationId, isNull);
+      expect(context.sessionId, isNull);
       expect(context.phoneNumber, isEmpty);
       expect(context.flow, 'phone-signup');
       expect(context.fullName, isEmpty);
+      expect(context.channel, 'phone');
+      expect(context.cooldownSeconds, 60);
+      expect(context.phoneFallbackUnlocked, isFalse);
     });
   });
 }

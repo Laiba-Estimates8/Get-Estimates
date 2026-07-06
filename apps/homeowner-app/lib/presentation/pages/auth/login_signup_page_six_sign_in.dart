@@ -291,6 +291,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
         phoneNumber: phoneNumber,
         flow: _flow.value,
         requestedRole: 'homeowner',
+        displayName: '',
       );
       if (result.channel == 'whatsapp') {
         await LocalStorageService.instance.updatePendingPhoneAuthHybridState(

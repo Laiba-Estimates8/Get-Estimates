@@ -2,6 +2,8 @@ import 'package:app/features/auth/application/models/auth_navigation_result.dart
 import 'package:app/features/auth/application/usecases/restore_pending_phone_auth_usecase.dart';
 import 'package:app/features/auth/application/usecases/start_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -134,37 +136,47 @@ class PhoneEntryCubit extends Cubit<PhoneEntryState> {
         clearNavigation: true,
       ),
     );
-    final result = await _startPhoneVerification(
-      phoneNumber: phoneNumber,
-      flow: state.flowKind,
-      draft: draft,
-      allowGuestProfileCompletion: state.allowGuestProfileCompletion,
-    );
-    result.when(
-      success: (value) {
-        final status = value.navigation.routeName.isEmpty
-            ? PhoneEntryStatus.verified
-            : value.navigation.routeName.contains('otp-verification')
-            ? PhoneEntryStatus.codeSent
-            : PhoneEntryStatus.verified;
-        emit(
-          state.copyWith(
-            status: status,
-            message: value.message,
-            navigation: value.navigation,
-          ),
-        );
-      },
-      failure: (failure) {
-        emit(
-          state.copyWith(
-            status: PhoneEntryStatus.failure,
-            message: failure.message,
-            clearNavigation: true,
-          ),
-        );
-      },
-    );
+    try {
+      final result = await _startPhoneVerification(
+        phoneNumber: phoneNumber,
+        flow: state.flowKind,
+        draft: draft,
+        allowGuestProfileCompletion: state.allowGuestProfileCompletion,
+      );
+      result.when(
+        success: (value) {
+          final status = value.navigation.routeName.isEmpty
+              ? PhoneEntryStatus.verified
+              : value.navigation.routeName.contains('otp-verification')
+              ? PhoneEntryStatus.codeSent
+              : PhoneEntryStatus.verified;
+          emit(
+            state.copyWith(
+              status: status,
+              message: value.message,
+              navigation: value.navigation,
+            ),
+          );
+        },
+        failure: (failure) {
+          emit(
+            state.copyWith(
+              status: PhoneEntryStatus.failure,
+              message: failure.message,
+              clearNavigation: true,
+            ),
+          );
+        },
+      );
+    } catch (error) {
+      emit(
+        state.copyWith(
+          status: PhoneEntryStatus.failure,
+          message: _friendlyAsyncError(error),
+          clearNavigation: true,
+        ),
+      );
+    }
   }
 
   Future<void> restorePendingPhoneAuth() async {
@@ -216,5 +228,23 @@ class PhoneEntryCubit extends Cubit<PhoneEntryState> {
     return localDigits.length > 10
         ? localDigits.substring(localDigits.length - 10)
         : localDigits;
+  }
+
+  String _friendlyAsyncError(Object error) {
+    if (error is FirebaseFunctionsException) {
+      final message = error.message?.trim() ?? '';
+      return message.isNotEmpty
+          ? message
+          : 'We could not send the OTP right now. Please try again.';
+    }
+    if (error is FirebaseAuthException) {
+      return error.message?.trim().isNotEmpty == true
+          ? error.message!.trim()
+          : 'We could not verify this phone number. Please try again.';
+    }
+    final message = error.toString().replaceFirst('Exception: ', '').trim();
+    return message.isNotEmpty
+        ? message
+        : 'We could not send the OTP right now. Please try again.';
   }
 }

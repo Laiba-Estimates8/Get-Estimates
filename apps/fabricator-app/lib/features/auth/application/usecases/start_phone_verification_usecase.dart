@@ -56,6 +56,7 @@ class StartPhoneVerificationUseCase {
       phoneNumber: phoneNumber,
       flow: flow,
       requestedRole: 'fabricator',
+      displayName: draft.fullName,
     );
     if (hybridRequest.isWhatsapp) {
       await _savePendingPhoneVerification(

@@ -41,6 +41,7 @@ interface OtpSessionRecord {
   otpHash?: string;
   phoneE164?: string;
   requestedRole?: string;
+  recipientName?: string;
   flow?: string;
   consumed?: boolean;
   status?: string;
@@ -62,6 +63,8 @@ function resolveWhatsappConfig(): {
   phoneNumberId: string;
   templateName: string;
   templateLanguage: string;
+  testRecipientName: string;
+  configSource: "env" | "secrets";
   testingMode: boolean;
 } {
   const testingMode = isTestingModeEnabled();
@@ -75,6 +78,9 @@ function resolveWhatsappConfig(): {
       "otp_verification";
     const templateLanguage =
       trimOrEmpty(process.env.WHATSAPP_TEST_TEMPLATE_LANG) || "en_US";
+    const testRecipientName =
+      trimOrEmpty(process.env.WHATSAPP_TEST_RECIPIENT_NAME) ||
+      "GetEstimates User";
 
     if (!hashSecret || !accessToken || !phoneNumberId) {
       throw new HttpsError(
@@ -90,16 +96,39 @@ function resolveWhatsappConfig(): {
       phoneNumberId,
       templateName,
       templateLanguage,
+      testRecipientName,
+      configSource: "env",
     };
+  }
+
+  const hashSecret = trimOrEmpty(process.env.OTP_HASH_SECRET);
+  const accessToken = trimOrEmpty(process.env.WHATSAPP_ACCESS_TOKEN);
+  const phoneNumberId = trimOrEmpty(process.env.WHATSAPP_PHONE_NUMBER_ID);
+  const templateName =
+    trimOrEmpty(process.env.WHATSAPP_OTP_TEMPLATE) || "otp_verification";
+  const templateLanguage =
+    trimOrEmpty(process.env.WHATSAPP_TEMPLATE_LANG) || "en_US";
+
+  if (!hashSecret || !accessToken || !phoneNumberId) {
+    throw new HttpsError(
+      "failed-precondition",
+      "The required WhatsApp environment variables are missing.",
+    );
   }
 
   return {
     testingMode,
-    hashSecret: OTP_HASH_SECRET.value(),
-    accessToken: WHATSAPP_ACCESS_TOKEN.value(),
-    phoneNumberId: WHATSAPP_PHONE_NUMBER_ID.value(),
-    templateName: trimOrEmpty(WHATSAPP_OTP_TEMPLATE.value()) || "otp_verification",
-    templateLanguage: trimOrEmpty(WHATSAPP_TEMPLATE_LANG.value()) || "en_US",
+    hashSecret: hashSecret || trimOrEmpty(OTP_HASH_SECRET.value()),
+    accessToken: accessToken || trimOrEmpty(WHATSAPP_ACCESS_TOKEN.value()),
+    phoneNumberId:
+      phoneNumberId || trimOrEmpty(WHATSAPP_PHONE_NUMBER_ID.value()),
+    templateName:
+      templateName || trimOrEmpty(WHATSAPP_OTP_TEMPLATE.value()) || "otp_verification",
+    templateLanguage:
+      templateLanguage || trimOrEmpty(WHATSAPP_TEMPLATE_LANG.value()) || "en_US",
+    testRecipientName: "GetEstimates User",
+    configSource:
+      hashSecret && accessToken && phoneNumberId ? "env" : "secrets",
   };
 }
 
@@ -122,6 +151,51 @@ function normalizeGenericPhoneE164(raw: unknown): string {
     throw new HttpsError("invalid-argument", "Enter a valid phone number.");
   }
   return `+${digits}`;
+}
+
+function maskPhoneForDisplay(phoneE164: string): string {
+  if (!phoneE164) return "";
+  const digits = phoneE164.replace(/\D/g, "");
+  if (digits.length <= 4) return phoneE164;
+  return `+${digits.slice(0, digits.length - 4).replace(/\d/g, "*")}${digits.slice(-4)}`;
+}
+
+function roleLabelFor(requestedRole: "homeOwner" | "fabricator"): string {
+  return requestedRole === "fabricator" ? "Fabricator" : "Homeowner";
+}
+
+function buildWhatsappRecipientLabel(params: {
+  requestedRole: "homeOwner" | "fabricator";
+  providedName: unknown;
+  phoneE164: string;
+}): string {
+  const roleLabel = roleLabelFor(params.requestedRole);
+  const providedName = trimOrEmpty(params.providedName);
+  const maskedPhone = maskPhoneForDisplay(params.phoneE164);
+  if (providedName && maskedPhone) {
+    return `${roleLabel} ${providedName} (${maskedPhone})`.trim();
+  }
+  if (providedName) {
+    return `${roleLabel} ${providedName}`.trim();
+  }
+  return maskedPhone ? `${roleLabel} (${maskedPhone})` : roleLabel;
+}
+
+function buildOtpDeliveredMessage(params: {
+  channel: HybridOtpChannel;
+  requestedRole: "homeOwner" | "fabricator";
+}): string {
+  const roleLabel = roleLabelFor(params.requestedRole).toLowerCase();
+  if (params.channel === "phone") {
+    return `Continue with phone OTP for your ${roleLabel} account.`;
+  }
+  return `We sent a WhatsApp OTP for your ${roleLabel} account.`;
+}
+
+function buildOtpVerifiedMessage(
+  requestedRole: "homeOwner" | "fabricator",
+): string {
+  return `WhatsApp OTP verified for your ${roleLabelFor(requestedRole).toLowerCase()} account.`;
 }
 
 function buildStateKey(params: {
@@ -151,6 +225,48 @@ function generateOtp(): string {
   return String(crypto.randomInt(100000, 1000000));
 }
 
+function formatOtpExpiryLabel(nowMs: number): string {
+  const expiresAt = new Date(nowMs + OTP_EXPIRY_MS);
+  return expiresAt.toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+function buildWhatsappTemplateBodyParameters(params: {
+  templateName: string;
+  otp: string;
+  expiryLabel: string;
+  recipientName: string;
+}): Array<{type: "text"; text: string}> {
+  const templateName = trimOrEmpty(params.templateName).toLowerCase();
+  if (templateName === "jaspers_market_order_confirmation_v1") {
+    return [
+      {
+        type: "text",
+        text: params.recipientName,
+      },
+      {
+        type: "text",
+        text: params.otp,
+      },
+      {
+        type: "text",
+        text: params.expiryLabel,
+      },
+    ];
+  }
+
+  return [
+    {
+      type: "text",
+      text: params.otp,
+    },
+  ];
+}
+
 async function sendWhatsappOtp(params: {
   accessToken: string;
   phoneNumberId: string;
@@ -158,47 +274,84 @@ async function sendWhatsappOtp(params: {
   templateLanguage: string;
   phoneE164: string;
   otp: string;
+  expiryLabel: string;
+  recipientName: string;
+  configSource: "env" | "secrets";
 }) {
   const to = params.phoneE164.replace(/\D/g, "");
+  const bodyParameters = buildWhatsappTemplateBodyParameters({
+    templateName: params.templateName,
+    otp: params.otp,
+    expiryLabel: params.expiryLabel,
+    recipientName: params.recipientName,
+  });
+  const requestBody = {
+    messaging_product: "whatsapp",
+    to,
+    type: "template",
+    template: {
+      name: params.templateName,
+      language: {
+        code: params.templateLanguage,
+      },
+      components: [
+        {
+          type: "body",
+          parameters: bodyParameters,
+        },
+      ],
+    },
+  };
+
+  functionsV1.logger.info("Sending WhatsApp OTP", {
+    configSource: params.configSource,
+    phoneTail: to.slice(-4),
+    templateName: params.templateName,
+    templateLanguage: params.templateLanguage,
+    phoneNumberId: params.phoneNumberId,
+    bodyParameterCount: bodyParameters.length,
+  });
+
   const response = await fetch(
-    `https://graph.facebook.com/v23.0/${params.phoneNumberId}/messages`,
+    `https://graph.facebook.com/v25.0/${params.phoneNumberId}/messages`,
     {
       method: "POST",
       headers: {
         Authorization: `Bearer ${params.accessToken}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        messaging_product: "whatsapp",
-        to,
-        type: "template",
-        template: {
-          name: params.templateName,
-          language: {
-            code: params.templateLanguage,
-          },
-          components: [
-            {
-              type: "body",
-              parameters: [
-                {
-                  type: "text",
-                  text: params.otp,
-                },
-              ],
-            },
-          ],
-        },
-      }),
+      body: JSON.stringify(requestBody),
     },
   );
 
-  const payload = await response.json() as Record<string, unknown>;
+  const responseText = await response.text();
+  let payload: Record<string, unknown>;
+  try {
+    payload = JSON.parse(responseText) as Record<string, unknown>;
+  } catch (_) {
+    payload = {rawBody: responseText};
+  }
+
+  functionsV1.logger.info("WhatsApp API response", {
+    phoneTail: to.slice(-4),
+    status: response.status,
+    ok: response.ok,
+    body: payload,
+  });
+
   if (!response.ok) {
+    functionsV1.logger.error("WhatsApp OTP send failed", {
+      phoneTail: to.slice(-4),
+      status: response.status,
+      body: payload,
+    });
     throw new HttpsError(
       "internal",
       "WhatsApp OTP delivery failed.",
-      payload,
+      {
+        status: response.status,
+        body: payload,
+      },
     );
   }
   return payload;
@@ -211,6 +364,20 @@ async function createVerifiedOtpCustomToken(phoneE164: string): Promise<string> 
     otp_channel: "whatsapp",
     verified_phone_number: phoneE164,
   });
+}
+
+function isCustomTokenSigningPermissionError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const record = error as {
+    code?: string;
+    message?: string;
+    errorInfo?: {code?: string; message?: string};
+  };
+  const code = trimOrEmpty(record.code || record.errorInfo?.code).toLowerCase();
+  const message = trimOrEmpty(record.message || record.errorInfo?.message).toLowerCase();
+  return code === "auth/insufficient-permission" ||
+    message.includes("iam.serviceaccounts.signblob") ||
+    message.includes("service account token creator");
 }
 
 export const requestHybridOtp = onCall(
@@ -227,6 +394,11 @@ export const requestHybridOtp = onCall(
     const whatsappConfig = resolveWhatsappConfig();
     const phoneE164 = normalizeGenericPhoneE164(request.data?.phoneE164);
     const requestedRole = normalizeRequestedRole(request.data?.requestedRole);
+    const recipientName = buildWhatsappRecipientLabel({
+      requestedRole,
+      providedName: request.data?.displayName ?? request.data?.profileDraft?.fullName,
+      phoneE164,
+    });
     const flow = normalizeFlow(request.data?.flow);
     const stateKey = buildStateKey({phoneE164, requestedRole, flow});
     const stateRef = db.collection(OTP_STATE_COLLECTION).doc(stateKey);
@@ -266,14 +438,17 @@ export const requestHybridOtp = onCall(
         channel: "phone" as const,
         resendAttempt: whatsappAttempts + 1,
         cooldownSeconds: PHONE_RESEND_LOCK_SECONDS,
-        message:
-          "WhatsApp OTP attempts are used. Continue with phone OTP now.",
+        message: buildOtpDeliveredMessage({
+          channel: "phone",
+          requestedRole,
+        }),
       };
     }
 
     const sessionRef = db.collection(OTP_SESSION_COLLECTION).doc();
     const sessionId = sessionRef.id;
     const otp = generateOtp();
+    const expiryLabel = formatOtpExpiryLabel(now);
     const otpHash = buildOtpHash({
       otp,
       sessionId,
@@ -283,6 +458,7 @@ export const requestHybridOtp = onCall(
     await sessionRef.set({
       phoneE164,
       requestedRole,
+      recipientName,
       flow,
       channel: "whatsapp",
       otpHash,
@@ -301,6 +477,9 @@ export const requestHybridOtp = onCall(
         templateLanguage: whatsappConfig.templateLanguage,
         phoneE164,
         otp,
+        expiryLabel,
+        recipientName,
+        configSource: whatsappConfig.configSource,
       });
 
       await sessionRef.update({
@@ -328,7 +507,10 @@ export const requestHybridOtp = onCall(
         resendAttempt: whatsappAttempts + 1,
         cooldownSeconds: WHATSAPP_RESEND_LOCK_SECONDS,
         expiresInSeconds: Math.floor(OTP_EXPIRY_MS / 1000),
-        message: "We sent an OTP to your WhatsApp number.",
+        message: buildOtpDeliveredMessage({
+          channel: "whatsapp",
+          requestedRole,
+        }),
         testingMode: whatsappConfig.testingMode,
       };
     } catch (error) {
@@ -394,7 +576,22 @@ export const verifyHybridOtp = onCall(
       throw new HttpsError("permission-denied", "The OTP is incorrect.");
     }
 
-    const customToken = await createVerifiedOtpCustomToken(phoneE164);
+    let customToken: string;
+    try {
+      customToken = await createVerifiedOtpCustomToken(phoneE164);
+    } catch (error) {
+      functionsV1.logger.error("createVerifiedOtpCustomToken failed", {
+        phoneTail: phoneE164.replace(/\D/g, "").slice(-4),
+        error,
+      });
+      if (isCustomTokenSigningPermissionError(error)) {
+        throw new HttpsError(
+          "failed-precondition",
+          "WhatsApp OTP was verified, but server token signing is not configured yet. Grant Service Account Token Creator to the Cloud Functions service account and try again.",
+        );
+      }
+      throw error;
+    }
     await sessionRef.update({
       consumed: true,
       status: "verified",
@@ -414,7 +611,7 @@ export const verifyHybridOtp = onCall(
       channel: "whatsapp" as const,
       phoneE164,
       customToken,
-      message: "WhatsApp OTP verified successfully.",
+      message: buildOtpVerifiedMessage(requestedRole),
       testingMode: whatsappConfig.testingMode,
     };
   },

@@ -10,11 +10,13 @@ class RequestHybridOtpUseCase {
     required String phoneNumber,
     required String flow,
     required String requestedRole,
+    String? displayName,
   }) {
     return _repository.requestHybridOtp(
       phoneNumber: phoneNumber,
       flow: flow,
       requestedRole: requestedRole,
+      displayName: displayName,
     );
   }
 }

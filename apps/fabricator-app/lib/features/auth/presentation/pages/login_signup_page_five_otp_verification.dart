@@ -41,10 +41,14 @@ class _LoginSignupPageFiveOtpVerificationState
   final _otpFocusNode = FocusNode();
 
   String? _verificationId;
+  String? _sessionId;
   String _phoneNumber = '';
   String _flow = 'phone-signup';
   bool _routeArgsRead = false;
   String _routeFullName = '';
+  String _channel = 'phone';
+  int _cooldownSeconds = 60;
+  bool _phoneFallbackUnlocked = false;
 
   @override
   void initState() {
@@ -61,14 +65,22 @@ class _LoginSignupPageFiveOtpVerificationState
       ModalRoute.of(context)?.settings.arguments,
     );
     _verificationId = routeContext.verificationId;
+    _sessionId = routeContext.sessionId;
     _phoneNumber = routeContext.phoneNumber;
     _flow = routeContext.flow;
     _routeFullName = routeContext.fullName;
+    _channel = routeContext.channel;
+    _cooldownSeconds = routeContext.cooldownSeconds;
+    _phoneFallbackUnlocked = routeContext.phoneFallbackUnlocked;
     _otpVerificationCubit.initialize(
       verificationId: _verificationId,
+      sessionId: _sessionId,
       phoneNumber: _phoneNumber,
       flow: _flow,
       fullNameOverride: _routeFullName,
+      channel: _channel,
+      cooldownSeconds: _cooldownSeconds,
+      phoneFallbackUnlocked: _phoneFallbackUnlocked,
     );
     _otpController.addListener(_onOtpTextChanged);
     _otpFocusNode.addListener(_onOtpFocusChanged);
@@ -132,9 +144,13 @@ class _LoginSignupPageFiveOtpVerificationState
     _routeFullName = _resolvedSignupFullName();
     _otpVerificationCubit.initialize(
       verificationId: _verificationId,
+      sessionId: _sessionId,
       phoneNumber: _phoneNumber,
       flow: _flow,
       fullNameOverride: _routeFullName,
+      channel: _channel,
+      cooldownSeconds: _cooldownSeconds,
+      phoneFallbackUnlocked: _phoneFallbackUnlocked,
     );
     await _otpVerificationCubit.resendOtp();
   }
@@ -184,6 +200,10 @@ class _LoginSignupPageFiveOtpVerificationState
               if (state.verificationId != null) {
                 _verificationId = state.verificationId;
               }
+              _sessionId = state.sessionId;
+              _channel = state.channel;
+              _cooldownSeconds = state.cooldownSeconds;
+              _phoneFallbackUnlocked = state.phoneFallbackUnlocked;
               final infoMessage = state.infoMessage;
               if (infoMessage != null) {
                 await _showVerificationSuccess(message: infoMessage);

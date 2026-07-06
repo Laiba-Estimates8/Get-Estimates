@@ -403,6 +403,7 @@ class _HomeownerGuestPhoneAuthSheetState
         phoneNumber: phoneNumber,
         flow: HomeownerOtpAuthFlow.signin.value,
         requestedRole: 'homeowner',
+        displayName: '',
       );
       if (result.channel == 'whatsapp') {
         await LocalStorageService.instance.updatePendingPhoneAuthHybridState(
@@ -586,6 +587,7 @@ class _HomeownerGuestPhoneAuthSheetState
           phoneNumber: _phoneNumber,
           flow: HomeownerOtpAuthFlow.signin.value,
           requestedRole: 'homeowner',
+          displayName: '',
         );
         if (result.channel == 'whatsapp') {
           await LocalStorageService.instance.updatePendingPhoneAuthHybridState(

@@ -596,6 +596,7 @@ class _LoginSignupPageFiveOtpVerificationState
           phoneNumber: phone,
           flow: _flow.value,
           requestedRole: 'homeowner',
+          displayName: _resolvedSignupFullName(),
         );
         if (result.channel == 'whatsapp') {
           await LocalStorageService.instance.updatePendingPhoneAuthHybridState(

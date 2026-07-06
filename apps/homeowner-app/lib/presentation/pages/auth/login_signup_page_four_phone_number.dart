@@ -324,6 +324,7 @@ class _LoginSignupPageFourPhoneNumberState
         phoneNumber: phoneNumber,
         flow: _flow.value,
         requestedRole: 'homeowner',
+        displayName: SignUpFlow.instance.fullName ?? '',
       );
       if (result.channel == 'whatsapp') {
         await LocalStorageService.instance.updatePendingPhoneAuthHybridState(
