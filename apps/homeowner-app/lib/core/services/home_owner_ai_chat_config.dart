@@ -16,9 +16,8 @@ class HomeOwnerAiChatConfig {
       'https://api.groq.com/openai/v1/chat/completions';
 
   static String get apiKey => _apiKey.trim();
-  static String get model => _model.trim().isEmpty
-      ? 'llama-3.1-8b-instant'
-      : _model.trim();
+  static String get model =>
+      _model.trim().isEmpty ? 'llama-3.1-8b-instant' : _model.trim();
 
   // Chat is always configured - API key is handled by backend Cloud Function
   static bool get isConfigured => true;

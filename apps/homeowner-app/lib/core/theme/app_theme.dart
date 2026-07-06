@@ -75,16 +75,17 @@ class AppTheme {
   }
 
   static ThemeData get darkTheme {
-    final darkScheme = ColorScheme.fromSeed(
-      seedColor: AppColors.primaryGrStart,
-      brightness: Brightness.dark,
-    ).copyWith(
-      surface: AppColors.darkSurface,
-      surfaceContainerHighest: AppColors.darkSurfaceElevated,
-      outline: AppColors.darkBorder,
-      onSurface: AppColors.darkText,
-      onSurfaceVariant: AppColors.darkMutedText,
-    );
+    final darkScheme =
+        ColorScheme.fromSeed(
+          seedColor: AppColors.primaryGrStart,
+          brightness: Brightness.dark,
+        ).copyWith(
+          surface: AppColors.darkSurface,
+          surfaceContainerHighest: AppColors.darkSurfaceElevated,
+          outline: AppColors.darkBorder,
+          onSurface: AppColors.darkText,
+          onSurfaceVariant: AppColors.darkMutedText,
+        );
 
     final base = ThemeData(
       useMaterial3: true,

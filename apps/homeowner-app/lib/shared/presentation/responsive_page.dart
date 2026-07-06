@@ -56,6 +56,7 @@ class ResponsivePageData {
   final double scaleY;
   final double topOffset;
   final double bottomOffset;
+
   /// Height of the software keyboard when open ([MediaQuery.viewInsets.bottom]).
   final double keyboardBottomInset;
 
@@ -77,7 +78,8 @@ class ResponsivePageData {
 
   /// Bottom inset so scroll/content clears [HomeOwnerBottomNav] when it uses
   /// [ResponsivePageData.pinnedChromeBottomInset] (shell / default).
-  double get stackedHomeOwnerNavContentBottomPad => homeOwnerBottomNavOuterHeight;
+  double get stackedHomeOwnerNavContentBottomPad =>
+      homeOwnerBottomNavOuterHeight;
 
   /// Bottom inset for scroll views that sit above a pinned
   /// [HomeOwnerProgressChromeFooter] with default [useViewPaddingBottomInset] true
@@ -149,8 +151,7 @@ class ResponsivePageData {
     final padding = MediaQuery.paddingOf(context);
     final reportedBottom = math.max(viewPad.bottom, padding.bottom);
     final pctFallback = (height * 0.025).clamp(12.0, 40.0);
-    final bottomSafe =
-        reportedBottom > 1.0 ? reportedBottom : pctFallback;
+    final bottomSafe = reportedBottom > 1.0 ? reportedBottom : pctFallback;
 
     return ResponsivePageData(
       width: width,
@@ -174,6 +175,7 @@ class ResponsivePage extends StatelessWidget {
     this.decoration,
     this.statusBarBackgroundColor,
     this.statusBarForegroundColor,
+
     /// When false (default), the scaffold body stays full-screen so hero/gradient
     /// backgrounds do not shift when the keyboard opens. Lift form cards with
     /// [ResponsivePageData.keyboardBottomInset] instead. Set true only for chat
@@ -222,17 +224,20 @@ class ResponsivePage extends StatelessWidget {
     final useLightStatusIcons = foreground.computeLuminance() > 0.5;
     return SystemUiOverlayStyle(
       statusBarColor: background,
-      statusBarIconBrightness:
-          useLightStatusIcons ? Brightness.light : Brightness.dark,
-      statusBarBrightness:
-          useLightStatusIcons ? Brightness.dark : Brightness.light,
+      statusBarIconBrightness: useLightStatusIcons
+          ? Brightness.light
+          : Brightness.dark,
+      statusBarBrightness: useLightStatusIcons
+          ? Brightness.dark
+          : Brightness.light,
       systemStatusBarContrastEnforced: false,
       // Keep system nav bar transparent on every [ResponsivePage] (otherwise Android
       // can show an opaque default grey when only status bar fields are set).
       systemNavigationBarColor: Colors.transparent,
       systemNavigationBarDividerColor: Colors.transparent,
-      systemNavigationBarIconBrightness:
-          useLightStatusIcons ? Brightness.light : Brightness.dark,
+      systemNavigationBarIconBrightness: useLightStatusIcons
+          ? Brightness.light
+          : Brightness.dark,
       systemNavigationBarContrastEnforced: false,
     );
   }
@@ -254,8 +259,7 @@ class ResponsivePage extends StatelessWidget {
         final padding = MediaQuery.paddingOf(context);
         final reportedBottom = math.max(viewPad.bottom, padding.bottom);
         final pctFallback = (height * 0.025).clamp(12.0, 40.0);
-        final bottomSafe =
-            reportedBottom > 1.0 ? reportedBottom : pctFallback;
+        final bottomSafe = reportedBottom > 1.0 ? reportedBottom : pctFallback;
 
         final data = ResponsivePageData(
           width: width,
@@ -297,16 +301,14 @@ class ResponsivePage extends StatelessWidget {
                           decoration: decoration,
                           color: decoration == null
                               ? (backgroundColor ??
-                                  Theme.of(context).scaffoldBackgroundColor)
+                                    Theme.of(context).scaffoldBackgroundColor)
                               : null,
                         ),
                       ),
                     Positioned.fill(
                       child: Padding(
                         padding: EdgeInsets.only(top: bodyTopPadding),
-                        child: SizedBox.expand(
-                          child: builder(context, data),
-                        ),
+                        child: SizedBox.expand(child: builder(context, data)),
                       ),
                     ),
                     if (shouldShowMockStatusBar)
@@ -373,4 +375,3 @@ class _GlobalStatusBar extends StatelessWidget {
     );
   }
 }
-

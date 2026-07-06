@@ -12,8 +12,10 @@ class AppColors {
     colors: [primaryGrStart, primaryGrEnd],
     stops: [0.0, 1.0],
   );
+
   /// “Estimated” pill on window estimate summary (sage on top of primary green card).
   static const windowEstimateEstimatedPill = Color(0xFF81A690);
+
   /// Same as the home tab ([HomeOwnerInterfacePage]) so pushed routes and the
   /// system window do not show a bluer / greyer band than the dashboard.
   static const background = Color(0xFFF2F4F3);

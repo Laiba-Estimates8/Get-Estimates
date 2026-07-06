@@ -6,16 +6,8 @@ void appDebugLog(String message) {
   }
 }
 
-void appDebugStack({
-  String? label,
-  StackTrace? stackTrace,
-  int? maxFrames,
-}) {
+void appDebugStack({String? label, StackTrace? stackTrace, int? maxFrames}) {
   if (kDebugMode) {
-    debugPrintStack(
-      label: label,
-      stackTrace: stackTrace,
-      maxFrames: maxFrames,
-    );
+    debugPrintStack(label: label, stackTrace: stackTrace, maxFrames: maxFrames);
   }
 }

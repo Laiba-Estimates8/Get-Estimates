@@ -54,11 +54,7 @@ class HomeownerProfileCubit extends Cubit<HomeownerProfileState> {
     _subscription = _repository.watchCurrentProfile().listen(
       (profile) {
         emit(
-          state.copyWith(
-            loading: false,
-            profile: profile,
-            clearError: true,
-          ),
+          state.copyWith(loading: false, profile: profile, clearError: true),
         );
       },
       onError: (Object error, StackTrace stackTrace) {

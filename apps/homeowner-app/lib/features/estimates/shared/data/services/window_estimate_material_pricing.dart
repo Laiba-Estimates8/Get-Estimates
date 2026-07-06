@@ -1,5 +1,5 @@
-import 'package:app/core/home_owner/aluminum_glass_color_options.dart';
-import 'package:app/core/home_owner/upvc_material_origin_options.dart';
+import 'package:app/features/estimates/shared/domain/support/aluminum_glass_color_options.dart';
+import 'package:app/features/estimates/shared/domain/support/upvc_material_origin_options.dart';
 import 'package:app/features/estimates/shared/data/services/material_pricing_service.dart';
 
 /// Resolves window estimate rows + admin [MaterialPricingDoc] into PKR totals.

@@ -1,13 +1,13 @@
 import 'package:app/app/router/app_router.dart';
-import 'package:app/core/home_owner/aluminum_company_options.dart';
-import 'package:app/core/home_owner/estimate_folder_icons.dart';
-import 'package:app/core/home_owner/upvc_material_origin_options.dart';
+import 'package:app/features/estimates/shared/domain/support/aluminum_company_options.dart';
+import 'package:app/shared/widgets/estimate_folder_icons.dart';
+import 'package:app/features/estimates/shared/domain/support/upvc_material_origin_options.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/presentation/widgets/estimate_folder_icon_anchor_menu.dart';
+import 'package:app/features/estimates/shared/presentation/widgets/estimate_folder_icon_anchor_menu.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
-import 'package:app/presentation/widgets/home_owner_progress_chrome_footer.dart';
-import 'package:app/presentation/widgets/home_owner_wizard_next_button.dart';
-import 'package:app/presentation/widgets/home_owner_wizard_progress_stepper.dart';
+import 'package:app/features/estimates/shared/presentation/widgets/home_owner_progress_chrome_footer.dart';
+import 'package:app/features/estimates/shared/presentation/widgets/home_owner_wizard_next_button.dart';
+import 'package:app/features/estimates/shared/presentation/widgets/home_owner_wizard_progress_stepper.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:flutter/material.dart';
 

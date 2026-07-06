@@ -3,7 +3,7 @@ import 'package:app/features/messaging/data/repositories/homeowner_messaging_cen
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_bottom_nav.dart';
-import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
+import 'package:app/shared/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:flutter/material.dart';
 

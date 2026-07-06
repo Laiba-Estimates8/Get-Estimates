@@ -1,6 +1,6 @@
 import 'dart:async' show unawaited;
 
-import 'package:app/core/home_owner/home_owner_category_map.dart';
+import 'package:app/shared/models/home_owner_category_map.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/images/firestore_image_uris.dart';
 import 'package:app/features/inspiration_gallery/data/datasources/inspiration_gallery_remote_data_source.dart';
@@ -104,7 +104,8 @@ class InspirationRepository {
   /// `fallbackUri` to render if the thumbnail 404s (e.g. resize extension
   /// hasn't finished yet). When no real thumbnail exists, `fallbackUri` is
   /// empty so callers can skip the retry path.
-  static ({String displayUri, String fallbackUri}) heroAndFallbackForGalleryTile(
+  static ({String displayUri, String fallbackUri})
+  heroAndFallbackForGalleryTile(
     Map<String, dynamic> data,
     List<String> galleryUris,
   ) {
@@ -219,7 +220,8 @@ class InspirationRepository {
     Iterable<QueryDocumentSnapshot<Map<String, dynamic>>> docs, {
     required bool skipArchitectureRows,
     required String Function(String docId) buildId,
-    required String Function(Map<String, dynamic> data, String docId) buildProductId,
+    required String Function(Map<String, dynamic> data, String docId)
+    buildProductId,
     required String fallbackLabel,
   }) sync* {
     for (final doc in docs) {

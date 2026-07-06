@@ -126,7 +126,8 @@ class _HomeownerGuestPhoneAuthSheetState
   late final HomeownerGuestProfileCompletionCubit _profileCubit;
   StreamSubscription<HomeownerPhoneEntryState>? _phoneEntrySubscription;
   StreamSubscription<HomeownerOtpVerificationState>? _otpSubscription;
-  StreamSubscription<HomeownerGuestProfileCompletionState>? _profileSubscription;
+  StreamSubscription<HomeownerGuestProfileCompletionState>?
+  _profileSubscription;
 
   HomeownerGuestAuthSheetStep _step = HomeownerGuestAuthSheetStep.phone;
   String? _verificationId;
@@ -203,10 +204,7 @@ class _HomeownerGuestPhoneAuthSheetState
     );
     _otpCubit = HomeownerOtpVerificationCubit(
       SubmitHomeownerOtpVerificationUseCase(_authRepository),
-      ResendHomeownerOtpUseCase(
-        _authRepository,
-        LocalStorageService.instance,
-      ),
+      ResendHomeownerOtpUseCase(_authRepository, LocalStorageService.instance),
     );
     _profileCubit = HomeownerGuestProfileCompletionCubit(
       CompleteHomeownerGuestProfileUseCase(_authRepository),
@@ -424,7 +422,8 @@ class _HomeownerGuestPhoneAuthSheetState
       case HomeownerOtpVerificationStatus.resent:
         final args = state.navigation?.arguments ?? const <String, Object?>{};
         setState(() {
-          _verificationId = args['verificationId'] as String? ?? _verificationId;
+          _verificationId =
+              args['verificationId'] as String? ?? _verificationId;
           _sessionId = args['sessionId'] as String? ?? _sessionId;
           _otpChannel = (args['channel'] as String?) ?? _otpChannel;
           _phoneFallbackUnlocked =

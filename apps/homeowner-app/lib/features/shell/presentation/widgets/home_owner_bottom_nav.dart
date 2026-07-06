@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
-import 'package:app/core/home_owner/embedded_svg_picture.dart';
-import 'package:app/core/home_owner/saved_estimates_store.dart';
+import 'package:app/shared/widgets/embedded_svg_picture.dart';
+import 'package:app/features/estimates/shared/data/stores/saved_estimates_store.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/projects/data/stores/saved_projects_store.dart';
 import 'package:app/features/shell/presentation/navigation/home_owner_nav_tab.dart';

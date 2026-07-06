@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:app/core/home_owner/bid_chat_image_encode.dart';
-import 'package:app/core/home_owner/bid_chat_incoming_feedback.dart';
+import 'package:app/features/messaging/data/support/bid_chat_image_encode.dart';
+import 'package:app/features/messaging/data/support/bid_chat_incoming_feedback.dart';
 import 'package:app/features/messaging/data/repositories/homeowner_messaging_center.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/services/app_error_monitoring.dart';
@@ -11,7 +11,7 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/features/bid_projects/data/repositories/firestore_bid_projects_repository.dart';
 import 'package:app/features/bid_projects/domain/entities/bid_project_models.dart';
-import 'package:app/presentation/widgets/home_owner_marketplace_estimate_price_card.dart'
+import 'package:app/features/bid_projects/presentation/widgets/home_owner_marketplace_estimate_price_card.dart'
     show bidProjectEstimatedAmountPkr;
 import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/shared/presentation/responsive_page.dart';

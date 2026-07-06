@@ -115,8 +115,8 @@ class FirestoreImagePrecache {
 
     final decodeSide = context != null && context.mounted
         ? (logicalTileSize * MediaQuery.devicePixelRatioOf(context))
-            .round()
-            .clamp(64, 512)
+              .round()
+              .clamp(64, 512)
         : 540;
     await _warmNetworkDiskCache(
       networkUrls,
@@ -143,18 +143,21 @@ class FirestoreImagePrecache {
       if (!u.startsWith('http')) continue;
       count++;
       futures.add(
-        cache.downloadFile(u).then((_) {
-          if (context != null && context.mounted) {
-            precacheImage(
-              CachedNetworkImageProvider(
-                u,
-                maxWidth: decodeSide,
-                maxHeight: decodeSide,
-              ),
-              context,
-            ).catchError((_) {});
-          }
-        }).catchError((_) {}),
+        cache
+            .downloadFile(u)
+            .then((_) {
+              if (context != null && context.mounted) {
+                precacheImage(
+                  CachedNetworkImageProvider(
+                    u,
+                    maxWidth: decodeSide,
+                    maxHeight: decodeSide,
+                  ),
+                  context,
+                ).catchError((_) {});
+              }
+            })
+            .catchError((_) {}),
       );
     }
     if (futures.isNotEmpty) {

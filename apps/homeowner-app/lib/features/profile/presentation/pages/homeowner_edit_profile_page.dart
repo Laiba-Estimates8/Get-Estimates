@@ -14,7 +14,8 @@ class HomeownerEditProfilePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => HomeownerEditProfileCubit(HomeownerProfileRepository())..load(),
+      create: (_) =>
+          HomeownerEditProfileCubit(HomeownerProfileRepository())..load(),
       child: const _HomeownerEditProfileView(),
     );
   }
@@ -24,7 +25,8 @@ class _HomeownerEditProfileView extends StatefulWidget {
   const _HomeownerEditProfileView();
 
   @override
-  State<_HomeownerEditProfileView> createState() => _HomeownerEditProfileViewState();
+  State<_HomeownerEditProfileView> createState() =>
+      _HomeownerEditProfileViewState();
 }
 
 class _HomeownerEditProfileViewState extends State<_HomeownerEditProfileView> {
@@ -52,7 +54,11 @@ class _HomeownerEditProfileViewState extends State<_HomeownerEditProfileView> {
         }
         if (state.error != null && state.error!.isNotEmpty) {
           if (!mounted) return;
-          await AppMessagePopup.show(context, message: state.error!, isError: true);
+          await AppMessagePopup.show(
+            context,
+            message: state.error!,
+            isError: true,
+          );
         }
         if (state.saved) {
           if (!mounted) return;
@@ -91,7 +97,10 @@ class _HomeownerEditProfileViewState extends State<_HomeownerEditProfileView> {
             16.0,
             72.0,
           );
-          return BlocBuilder<HomeownerEditProfileCubit, HomeownerEditProfileState>(
+          return BlocBuilder<
+            HomeownerEditProfileCubit,
+            HomeownerEditProfileState
+          >(
             builder: (context, state) {
               if (state.profile != null && _nameController.text.isEmpty) {
                 _nameController.text = state.profile!.name;
@@ -120,14 +129,18 @@ class _HomeownerEditProfileViewState extends State<_HomeownerEditProfileView> {
                         color: isDark ? AppColors.darkSurface : Colors.white,
                         borderRadius: BorderRadius.circular(data.sr(22)),
                         border: Border.all(
-                          color: isDark ? AppColors.darkBorder : const Color(0xFFD7D7D7),
+                          color: isDark
+                              ? AppColors.darkBorder
+                              : const Color(0xFFD7D7D7),
                         ),
                       ),
                       child: state.loading
                           ? const Padding(
                               padding: EdgeInsets.symmetric(vertical: 40),
                               child: Center(
-                                child: CircularProgressIndicator(color: Color(0xFF4C8F70)),
+                                child: CircularProgressIndicator(
+                                  color: Color(0xFF4C8F70),
+                                ),
                               ),
                             )
                           : Column(
@@ -136,7 +149,9 @@ class _HomeownerEditProfileViewState extends State<_HomeownerEditProfileView> {
                                 Text(
                                   'Profile details',
                                   style: TextStyle(
-                                    color: isDark ? AppColors.darkText : const Color(0xFF252233),
+                                    color: isDark
+                                        ? AppColors.darkText
+                                        : const Color(0xFF252233),
                                     fontWeight: FontWeight.w700,
                                     fontSize: data.sp(22).clamp(18.0, 22.0),
                                   ),
@@ -145,7 +160,9 @@ class _HomeownerEditProfileViewState extends State<_HomeownerEditProfileView> {
                                 Text(
                                   'Phone number changes are locked for now while OTP-only sign-in rolls out.',
                                   style: TextStyle(
-                                    color: isDark ? AppColors.darkMutedText : const Color(0xFF6E7580),
+                                    color: isDark
+                                        ? AppColors.darkMutedText
+                                        : const Color(0xFF6E7580),
                                     fontWeight: FontWeight.w500,
                                     fontSize: data.sp(12).clamp(11.0, 12.0),
                                   ),
@@ -171,35 +188,47 @@ class _HomeownerEditProfileViewState extends State<_HomeownerEditProfileView> {
                                   child: DecoratedBox(
                                     decoration: BoxDecoration(
                                       gradient: const LinearGradient(
-                                        colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
+                                        colors: [
+                                          Color(0xFF4C8F70),
+                                          Color(0xFF3A7057),
+                                        ],
                                       ),
-                                      borderRadius: BorderRadius.circular(data.sr(14)),
+                                      borderRadius: BorderRadius.circular(
+                                        data.sr(14),
+                                      ),
                                     ),
                                     child: Material(
                                       color: Colors.transparent,
                                       child: InkWell(
-                                        borderRadius: BorderRadius.circular(data.sr(14)),
+                                        borderRadius: BorderRadius.circular(
+                                          data.sr(14),
+                                        ),
                                         onTap: state.saving
                                             ? null
-                                            : () => context.read<HomeownerEditProfileCubit>().save(
-                                                  _nameController.text,
-                                                ),
+                                            : () => context
+                                                  .read<
+                                                    HomeownerEditProfileCubit
+                                                  >()
+                                                  .save(_nameController.text),
                                         child: Center(
                                           child: state.saving
                                               ? const SizedBox(
                                                   width: 22,
                                                   height: 22,
-                                                  child: CircularProgressIndicator(
-                                                    color: Colors.white,
-                                                    strokeWidth: 2.5,
-                                                  ),
+                                                  child:
+                                                      CircularProgressIndicator(
+                                                        color: Colors.white,
+                                                        strokeWidth: 2.5,
+                                                      ),
                                                 )
                                               : Text(
                                                   'Save Changes',
                                                   style: TextStyle(
                                                     color: Colors.white,
                                                     fontWeight: FontWeight.w600,
-                                                    fontSize: data.sp(14).clamp(12.0, 14.0),
+                                                    fontSize: data
+                                                        .sp(14)
+                                                        .clamp(12.0, 14.0),
                                                   ),
                                                 ),
                                         ),
@@ -255,8 +284,12 @@ class _ProfileField extends StatelessWidget {
           decoration: InputDecoration(
             filled: true,
             fillColor: enabled
-                ? (isDark ? Colors.white.withValues(alpha: 0.03) : const Color(0xFFF7FAF8))
-                : (isDark ? Colors.white.withValues(alpha: 0.02) : const Color(0xFFF2F4F3)),
+                ? (isDark
+                      ? Colors.white.withValues(alpha: 0.03)
+                      : const Color(0xFFF7FAF8))
+                : (isDark
+                      ? Colors.white.withValues(alpha: 0.02)
+                      : const Color(0xFFF2F4F3)),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(data.sr(14)),
               borderSide: BorderSide(

@@ -1,9 +1,9 @@
 import 'package:app/app/router/app_router.dart';
-import 'package:app/core/home_owner/architecture_gallery_slide.dart';
-import 'package:app/core/home_owner/architecture_layout_unlock_store.dart';
-import 'package:app/core/home_owner/cart_store.dart';
-import 'package:app/core/home_owner/user_purchased_assets_store.dart';
-import 'package:app/core/home_owner/estimate_folder_icons.dart';
+import 'package:app/features/inspiration_gallery/domain/entities/architecture_gallery_slide.dart';
+import 'package:app/features/checkout/data/stores/architecture_layout_unlock_store.dart';
+import 'package:app/features/checkout/data/stores/cart_store.dart';
+import 'package:app/features/checkout/data/stores/user_purchased_assets_store.dart';
+import 'package:app/shared/widgets/estimate_folder_icons.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/inspiration_gallery/data/stores/design_wishlist_store.dart';
@@ -11,8 +11,8 @@ import 'package:app/features/inspiration_gallery/domain/support/inspiration_user
 import 'package:app/features/shell/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/images/firestore_image_uris.dart';
-import 'package:app/presentation/widgets/summary/home_owner_full_screen_image_gallery.dart';
-import 'package:app/presentation/widgets/summary/home_owner_summary_image_tile.dart';
+import 'package:app/shared/widgets/summary/home_owner_full_screen_image_gallery.dart';
+import 'package:app/shared/widgets/summary/home_owner_summary_image_tile.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';

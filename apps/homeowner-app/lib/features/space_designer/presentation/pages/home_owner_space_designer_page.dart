@@ -11,7 +11,7 @@ import 'package:app/features/space_designer/application/usecases/load_space_room
 import 'package:app/features/space_designer/data/repositories/space_designer_repository_impl.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_bottom_nav.dart';
-import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
+import 'package:app/shared/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';

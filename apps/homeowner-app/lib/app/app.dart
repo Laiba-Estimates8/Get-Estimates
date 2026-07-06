@@ -51,7 +51,8 @@ class MyApp extends StatelessWidget {
               locale: selectedLocale,
               themeMode: themeMode,
               scrollBehavior: const _NoStretchScrollBehavior(),
-              onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
+              onGenerateTitle: (context) =>
+                  AppLocalizations.of(context).appTitle,
               theme: AppTheme.lightTheme,
               darkTheme: AppTheme.darkTheme,
               builder: (context, child) {

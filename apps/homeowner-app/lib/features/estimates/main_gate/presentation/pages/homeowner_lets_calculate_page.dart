@@ -1,7 +1,7 @@
 import 'package:app/app/router/app_router.dart';
-import 'package:app/core/home_owner/embedded_svg_picture.dart';
+import 'package:app/shared/widgets/embedded_svg_picture.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
+import 'package:app/shared/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:flutter/material.dart';
 

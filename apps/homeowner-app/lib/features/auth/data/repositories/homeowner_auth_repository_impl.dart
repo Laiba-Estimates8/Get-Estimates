@@ -51,15 +51,14 @@ class HomeownerAuthRepositoryImpl implements HomeownerAuthRepository {
     final callable = FirebaseFunctions.instance.httpsCallable(
       'requestHybridOtp',
     );
-    final response = await callable.call<Map<String, dynamic>>(
-      <String, dynamic>{
-        'phoneE164': phoneNumber.trim(),
-        'flow': flow.trim(),
-        'requestedRole': requestedRole.trim(),
-        'displayName': (displayName ?? '').trim(),
-        'preferredChannel': preferredChannel.trim(),
-      },
-    );
+    final response = await callable
+        .call<Map<String, dynamic>>(<String, dynamic>{
+          'phoneE164': phoneNumber.trim(),
+          'flow': flow.trim(),
+          'requestedRole': requestedRole.trim(),
+          'displayName': (displayName ?? '').trim(),
+          'preferredChannel': preferredChannel.trim(),
+        });
     final data = Map<String, dynamic>.from(response.data);
     return HybridOtpRequestResult(
       channel: (data['channel'] as String? ?? 'whatsapp').trim(),

@@ -2,11 +2,11 @@
 // [pushNamed] screens open on the first frame. [AppTheme] [PageTransitionsTheme]
 // applies if any route uses theme-driven transitions. See app_router.dart.
 import 'package:app/app/app.dart';
-import 'package:app/core/home_owner/cart_store.dart';
-import 'package:app/core/home_owner/saved_payment_card_store.dart';
-import 'package:app/core/home_owner/user_purchased_assets_store.dart';
-import 'package:app/core/home_owner/embedded_svg_warmup.dart';
-import 'package:app/core/auth/retired_quick_sign_in_cleanup.dart';
+import 'package:app/features/checkout/data/stores/cart_store.dart';
+import 'package:app/features/checkout/data/stores/saved_payment_card_store.dart';
+import 'package:app/features/checkout/data/stores/user_purchased_assets_store.dart';
+import 'package:app/shared/widgets/embedded_svg_warmup.dart';
+import 'package:app/features/auth/data/support/retired_quick_sign_in_cleanup.dart';
 import 'package:app/core/services/notification_service.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/images/firestore_image_precache.dart';

@@ -79,7 +79,9 @@ class _SuccessFeedbackDialogState extends State<_SuccessFeedbackDialog>
                     animation: _fade,
                     builder: (context, _) {
                       return ColoredBox(
-                        color: Colors.black.withValues(alpha: 0.32 * _fade.value),
+                        color: Colors.black.withValues(
+                          alpha: 0.32 * _fade.value,
+                        ),
                       );
                     },
                   ),
@@ -91,13 +93,13 @@ class _SuccessFeedbackDialogState extends State<_SuccessFeedbackDialog>
             opacity: _fade,
             child: ScaleTransition(
               scale: _scale,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 300),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF3C3C3C) : Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: const [
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 300),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF3C3C3C) : Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: const [
                       BoxShadow(
                         color: Color(0x40000000),
                         blurRadius: 32,

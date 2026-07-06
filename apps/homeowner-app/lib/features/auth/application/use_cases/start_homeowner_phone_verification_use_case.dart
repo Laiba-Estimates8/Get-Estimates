@@ -136,8 +136,7 @@ class StartHomeownerPhoneVerificationUseCase {
                   ? OtpSignupDraft(fullName: fullName, city: city)
                   : null,
               allowProfileCompletion:
-                  flow == HomeownerOtpAuthFlow.signin &&
-                  allowProfileCompletion,
+                  flow == HomeownerOtpAuthFlow.signin && allowProfileCompletion,
             ),
           );
           if (!completer.isCompleted) {
@@ -149,9 +148,11 @@ class StartHomeownerPhoneVerificationUseCase {
             );
           }
         } on FirebaseAuthException catch (error) {
-          await fail(error.message?.trim().isNotEmpty == true
-              ? error.message!.trim()
-              : 'Verification failed. Please try again.');
+          await fail(
+            error.message?.trim().isNotEmpty == true
+                ? error.message!.trim()
+                : 'Verification failed. Please try again.',
+          );
         } catch (_) {
           await fail('Verification failed. Please try again.');
         }

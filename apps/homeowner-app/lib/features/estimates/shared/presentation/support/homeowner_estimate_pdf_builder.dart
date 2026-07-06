@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:app/core/auth/synthetic_auth_email.dart';
+import 'package:app/features/auth/data/support/synthetic_auth_email.dart';
 import 'package:app/core/images/firestore_data_uri_bytes_cache.dart';
 import 'package:app/core/images/firestore_image_uri_resolver.dart';
 import 'package:app/features/estimates/shared/data/services/material_pricing_service.dart';

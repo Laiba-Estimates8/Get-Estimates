@@ -38,8 +38,7 @@ class HomeownerAuthSessionUseCase {
     PendingPhoneAuthSession? pendingPhoneAuth,
     User? currentUser,
   }) {
-    final resolvedPending =
-        pendingPhoneAuth ?? _storage.getPendingPhoneAuth();
+    final resolvedPending = pendingPhoneAuth ?? _storage.getPendingPhoneAuth();
     if (resolvedPending != null) {
       return HomeownerAuthAccessState.pendingOtp;
     }

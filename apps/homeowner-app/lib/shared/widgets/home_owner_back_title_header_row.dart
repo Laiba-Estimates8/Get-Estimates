@@ -126,8 +126,9 @@ class HomeOwnerBackTitleHeaderRow extends StatelessWidget {
     final titleAlignment = titleAlign == HomeOwnerBackTitleAlign.end
         ? Alignment.centerRight
         : Alignment.centerLeft;
-    final textAlign =
-        titleAlign == HomeOwnerBackTitleAlign.end ? TextAlign.right : TextAlign.left;
+    final textAlign = titleAlign == HomeOwnerBackTitleAlign.end
+        ? TextAlign.right
+        : TextAlign.left;
 
     return SizedBox(
       height: backSize,
@@ -151,4 +152,3 @@ class HomeOwnerBackTitleHeaderRow extends StatelessWidget {
     );
   }
 }
-

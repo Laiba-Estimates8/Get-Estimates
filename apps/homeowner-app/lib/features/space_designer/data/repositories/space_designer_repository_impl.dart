@@ -168,9 +168,8 @@ class SpaceDesignerRepositoryImpl implements SpaceDesignerRepository {
         continue;
       }
       final imageUris = collectFirestoreImageUris(remoteEntry.value);
-      final color = _parseHexColor(
-            (remoteEntry.value['iconColor'] ?? '').toString(),
-          ) ??
+      final color =
+          _parseHexColor((remoteEntry.value['iconColor'] ?? '').toString()) ??
           const Color(0xFF3A7057);
       merged.add(
         SpaceRoom(

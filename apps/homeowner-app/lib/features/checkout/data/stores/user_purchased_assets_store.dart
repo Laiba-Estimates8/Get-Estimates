@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:app/core/home_owner/architecture_layout_unlock_store.dart';
+import 'package:app/features/checkout/data/stores/architecture_layout_unlock_store.dart';
 import 'package:app/core/services/app_error_monitoring.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
