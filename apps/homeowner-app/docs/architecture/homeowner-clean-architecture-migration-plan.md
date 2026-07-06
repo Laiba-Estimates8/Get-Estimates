@@ -22,8 +22,11 @@ The homeowner app already has part of the target direction:
 
 - `lib/app/`
 - `lib/core/`
+- `lib/shared/`
 - `lib/features/auth`
 - `lib/features/bid_projects`
+- `lib/features/shell`
+- initial slices under `features/profile`, `features/notifications`, `features/projects`, `features/messaging`, `features/inspiration_gallery`, `features/ai_chat`, `features/checkout`, `features/space_designer`, and `features/estimates/shared`
 
 The homeowner app also still has legacy structure that conflicts with the target:
 
@@ -33,6 +36,27 @@ The homeowner app also still has legacy structure that conflicts with the target
 - business-heavy files inside `lib/core/auth` and `lib/core/home_owner`
 
 This means the safest path is staged migration, not rewrite.
+
+## Migration Status Snapshot
+
+Status on `2026-07-06`:
+
+- Partially migrated
+- Not ready for legacy-folder deletion
+
+Confirmed remaining legacy footprint:
+
+- `lib/presentation/` still contains 71 files
+- `lib/data/` still contains 7 files
+- `lib/core/auth/` still contains 10 files
+- `lib/core/home_owner/` still contains 30 files
+- `lib/screens/` still contains 1 file
+
+Meaning:
+
+- The migration direction is working
+- The migration is not complete
+- Legacy folders must not be deleted yet
 
 ## Architecture Rules To Follow
 
@@ -219,7 +243,7 @@ A homeowner feature slice is migrated when:
 
 ## Immediate Next Steps
 
-1. Approve this migration plan as the homeowner source of truth.
-2. Use the coordination file to split work across multiple chats.
-3. Start with auth, shell, and shared widget extraction before broad estimate migration.
-4. Use the prompt pack to launch parallel chats against non-overlapping workstreams.
+1. Use the whole-app audit document to confirm what is still legacy.
+2. Use the final migration and legacy-deletion plan to complete the remaining feature moves.
+3. Do not delete `lib/data/`, `lib/presentation/`, `lib/screens/`, `core/auth`, or `core/home_owner` until the deletion gates are met.
+4. Use the final migration prompt pack to run the remaining feature cutovers in controlled lanes.
