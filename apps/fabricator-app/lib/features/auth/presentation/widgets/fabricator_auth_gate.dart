@@ -30,12 +30,18 @@ class FabricatorAuthGate {
     String message =
         'Enter your phone number to continue with your fabricator account.',
     bool resumeInline = false,
+    bool allowVerificationRequired = false,
+    bool allowApprovalPending = false,
+    bool allowApprovalRejected = false,
   }) async {
     final accessState = await currentAccessState();
     switch (accessState) {
       case FabricatorAuthAccessState.approved:
         return FabricatorAuthRequirementResult.granted;
       case FabricatorAuthAccessState.verificationRequired:
+        if (allowVerificationRequired) {
+          return FabricatorAuthRequirementResult.granted;
+        }
         await LocalStorageService.instance.clearPendingFabricatorAuthIntent();
         if (!context.mounted) {
           return FabricatorAuthRequirementResult.blocked;
@@ -43,6 +49,9 @@ class FabricatorAuthGate {
         await FabricatorVerificationRequiredSheet.show(context);
         return FabricatorAuthRequirementResult.blocked;
       case FabricatorAuthAccessState.approvalPending:
+        if (allowApprovalPending) {
+          return FabricatorAuthRequirementResult.granted;
+        }
         await LocalStorageService.instance.clearPendingFabricatorAuthIntent();
         if (!context.mounted) {
           return FabricatorAuthRequirementResult.blocked;
@@ -50,6 +59,9 @@ class FabricatorAuthGate {
         await FabricatorApprovalPendingSheet.show(context);
         return FabricatorAuthRequirementResult.blocked;
       case FabricatorAuthAccessState.approvalRejected:
+        if (allowApprovalRejected) {
+          return FabricatorAuthRequirementResult.granted;
+        }
         await LocalStorageService.instance.clearPendingFabricatorAuthIntent();
         if (!context.mounted) {
           return FabricatorAuthRequirementResult.blocked;

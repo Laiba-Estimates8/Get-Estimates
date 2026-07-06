@@ -218,7 +218,11 @@ class MessagingRepositoryImpl
           );
           return;
         }
-        await startMessagesWatch();
+        try {
+          await startMessagesWatch();
+        } catch (error) {
+          controller.add(ResultFailure(_mapFailure(error)));
+        }
       },
       onError: (Object error, StackTrace stackTrace) {
         controller.add(ResultFailure(_mapFailure(error)));

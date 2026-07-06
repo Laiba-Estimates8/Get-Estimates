@@ -273,12 +273,17 @@ function MessagesPage() {
     const sid = String(msg.senderId ?? "").trim();
     if (!sid) return "Unknown";
     if (sid === t.homeownerId) return t.homeownerName || "Homeowner";
+    if (sid === t.fabricatorId) return t.fabricatorName || "Fabricator";
     if (sid === t.vendorId) return t.vendorName || "Fabricator";
     return nameByUid.get(sid) || sid;
   }
 
   function isHomeownerMessage(t, msg) {
-    return String(msg.senderId ?? "").trim() === t.homeownerId;
+    const sid = String(msg.senderId ?? "").trim();
+    if (String(t.threadType ?? "").trim() === "fabricator_support") {
+      return sid === t.fabricatorId;
+    }
+    return sid === t.homeownerId;
   }
 
   const messageNodes = [];

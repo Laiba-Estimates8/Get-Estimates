@@ -9,6 +9,7 @@ import 'package:app/features/auth/application/support/phone_auth_error_messages.
 import 'package:app/features/auth/domain/entities/auth_sign_up_draft.dart';
 import 'package:app/features/auth/domain/usecases/clear_pending_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/complete_phone_verification_usecase.dart';
+import 'package:app/features/auth/domain/usecases/reset_non_fabricator_auth_session_usecase.dart';
 import 'package:app/features/auth/domain/usecases/resolve_post_auth_route_usecase.dart';
 import 'package:app/features/auth/domain/usecases/save_auth_sign_up_draft_usecase.dart';
 import 'package:app/features/auth/domain/usecases/save_pending_phone_verification_usecase.dart';
@@ -27,6 +28,7 @@ class StartPhoneVerificationUseCase {
     this._setAuthLoggedIn,
     this._resolvePostAuthRoute,
     this._updatePendingPhoneVerification,
+    this._resetNonFabricatorAuthSession,
   );
 
   final SaveAuthSignUpDraftUseCase _saveDraft;
@@ -37,6 +39,7 @@ class StartPhoneVerificationUseCase {
   final SetAuthLoggedInUseCase _setAuthLoggedIn;
   final ResolvePostAuthRouteUseCase _resolvePostAuthRoute;
   final UpdatePendingPhoneVerificationUseCase _updatePendingPhoneVerification;
+  final ResetNonFabricatorAuthSessionUseCase _resetNonFabricatorAuthSession;
 
   Future<Result<PhoneVerificationFlowResult>> call({
     required String phoneNumber,
@@ -44,6 +47,7 @@ class StartPhoneVerificationUseCase {
     required AuthSignUpDraft draft,
     bool allowGuestProfileCompletion = false,
   }) async {
+    await _resetNonFabricatorAuthSession();
     await _saveDraft(draft.copyWith(phoneNumber: phoneNumber));
     await _savePendingPhoneVerification(
       phoneNumber: phoneNumber,
@@ -74,15 +78,16 @@ class StartPhoneVerificationUseCase {
             credential: credential,
             phoneNumber: phoneNumber,
             fullNameFromSignup: signupName.isEmpty ? null : signupName,
-            cityFromSignup: draft.city.trim().isEmpty ? null : draft.city.trim(),
+            cityFromSignup: draft.city.trim().isEmpty
+                ? null
+                : draft.city.trim(),
             signUpPassword: draft.password,
             fallbackToSignInIfCurrentUserMissing: true,
           );
           await _clearPendingPhoneVerification();
           await _setAuthLoggedIn(true);
           final isNewGuestAccount =
-              allowGuestProfileCompletion &&
-              !completion.hadExistingAccount;
+              allowGuestProfileCompletion && !completion.hadExistingAccount;
           final route = await _resolvePostAuthRoute();
           if (!completer.isCompleted) {
             completer.complete(
@@ -100,7 +105,8 @@ class StartPhoneVerificationUseCase {
                       'phoneNumber': phoneNumber,
                       if (draft.fullName.trim().isNotEmpty)
                         'fullName': draft.fullName.trim(),
-                      if (draft.city.trim().isNotEmpty) 'city': draft.city.trim(),
+                      if (draft.city.trim().isNotEmpty)
+                        'city': draft.city.trim(),
                     },
                   ),
                 ),

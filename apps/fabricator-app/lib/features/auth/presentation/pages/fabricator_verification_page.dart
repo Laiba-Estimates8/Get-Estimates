@@ -1,9 +1,18 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:app/core/di/injector.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/auth/application/models/selected_verification_license.dart';
+import 'package:app/features/auth/domain/entities/fabricator_verification_draft.dart';
 import 'package:app/features/auth/domain/entities/fabricator_verification_submission.dart';
 import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
+import 'package:app/features/auth/domain/usecases/clear_fabricator_verification_draft_usecase.dart';
+import 'package:app/features/auth/domain/usecases/load_fabricator_verification_draft_usecase.dart';
+import 'package:app/features/auth/domain/usecases/save_fabricator_verification_draft_usecase.dart';
 import 'package:app/features/auth/presentation/cubit/fabricator_verification_cubit.dart';
+import 'package:app/shared/config/fabricator_category_map.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -21,11 +30,6 @@ class _FabricatorVerificationPageState
     extends State<FabricatorVerificationPage> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
-  static const List<String> _workCategoryOptions = <String>[
-    'FWC-1',
-    'FWC-2',
-    'FWC-3',
-  ];
 
   final TextEditingController _companyNameController = TextEditingController();
   final TextEditingController _companyPersonController =
@@ -37,20 +41,31 @@ class _FabricatorVerificationPageState
   final TextEditingController _businessLocationController =
       TextEditingController();
   String? _selectedWorkCategory;
+  Timer? _draftSaveDebounce;
+  String? _lastPersistedLicensePath;
+  String? _lastPersistedLicenseName;
 
   late final LoadAuthSignUpDraftUseCase _loadDraft =
       getIt<LoadAuthSignUpDraftUseCase>();
+  late final LoadFabricatorVerificationDraftUseCase _loadVerificationDraft =
+      getIt<LoadFabricatorVerificationDraftUseCase>();
+  late final ClearFabricatorVerificationDraftUseCase _clearVerificationDraft =
+      getIt<ClearFabricatorVerificationDraftUseCase>();
+  late final SaveFabricatorVerificationDraftUseCase _saveVerificationDraft =
+      getIt<SaveFabricatorVerificationDraftUseCase>();
   late final FabricatorVerificationCubit _verificationCubit =
       getIt<FabricatorVerificationCubit>();
 
   @override
   void initState() {
     super.initState();
-    _contactMobileController.text = _loadDraft().phoneNumber;
+    _attachDraftListeners();
+    unawaited(_restoreDraft());
   }
 
   @override
   void dispose() {
+    _draftSaveDebounce?.cancel();
     _companyNameController.dispose();
     _companyPersonController.dispose();
     _ntnController.dispose();
@@ -59,6 +74,84 @@ class _FabricatorVerificationPageState
     _businessLocationController.dispose();
     _verificationCubit.close();
     super.dispose();
+  }
+
+  void _attachDraftListeners() {
+    final controllers = <TextEditingController>[
+      _companyNameController,
+      _companyPersonController,
+      _ntnController,
+      _contactNameController,
+      _contactMobileController,
+      _businessLocationController,
+    ];
+    for (final controller in controllers) {
+      controller.addListener(_scheduleDraftSave);
+    }
+  }
+
+  Future<void> _restoreDraft() async {
+    final savedDraft = await _loadVerificationDraft();
+    final signUpDraft = _loadDraft();
+    final draft =
+        savedDraft ??
+        FabricatorVerificationDraft(
+          contactPersonMobileNumber: signUpDraft.phoneNumber,
+        );
+    if (!mounted) return;
+    _companyNameController.text = draft.companyName;
+    _companyPersonController.text = draft.companyPersonName;
+    _ntnController.text = draft.ntnNumber;
+    _selectedWorkCategory = draft.fabricatedWorkCategoryCode.trim().isEmpty
+        ? null
+        : draft.fabricatedWorkCategoryCode.trim();
+    _contactNameController.text = draft.contactPersonName;
+    _contactMobileController.text = draft.contactPersonMobileNumber;
+    _businessLocationController.text = draft.businessLocation;
+    if (draft.hasSelectedLicense &&
+        File(draft.licenseFilePath).existsSync()) {
+      _verificationCubit.restoreSelectedLicense(
+        SelectedVerificationLicense(
+          filePath: draft.licenseFilePath,
+          fileName: draft.licenseFileName,
+        ),
+      );
+      _lastPersistedLicensePath = draft.licenseFilePath;
+      _lastPersistedLicenseName = draft.licenseFileName;
+    } else {
+      _verificationCubit.restoreSelectedLicense(null);
+      _lastPersistedLicensePath = null;
+      _lastPersistedLicenseName = null;
+    }
+    setState(() {});
+  }
+
+  void _scheduleDraftSave() {
+    _draftSaveDebounce?.cancel();
+    _draftSaveDebounce = Timer(
+      const Duration(milliseconds: 250),
+      () => unawaited(_persistDraft()),
+    );
+  }
+
+  Future<void> _persistDraft() async {
+    final selectedLicense = _verificationCubit.state.selectedLicense;
+    final draft = FabricatorVerificationDraft(
+      companyName: _companyNameController.text.trim(),
+      companyPersonName: _companyPersonController.text.trim(),
+      ntnNumber: _ntnController.text.trim(),
+      fabricatedWorkCategoryCode: (_selectedWorkCategory ?? '').trim(),
+      contactPersonName: _contactNameController.text.trim(),
+      contactPersonMobileNumber: _contactMobileController.text.trim(),
+      businessLocation: _businessLocationController.text.trim(),
+      licenseFilePath: selectedLicense?.filePath ?? '',
+      licenseFileName: selectedLicense?.fileName ?? '',
+    );
+    if (draft.isEmpty) {
+      await _clearVerificationDraft();
+      return;
+    }
+    await _saveVerificationDraft(draft);
   }
 
   bool get _canSubmit =>
@@ -101,6 +194,15 @@ class _FabricatorVerificationPageState
       value: _verificationCubit,
       child: BlocConsumer<FabricatorVerificationCubit, FabricatorVerificationState>(
         listener: (context, state) async {
+          final selectedLicense = state.selectedLicense;
+          final nextLicensePath = selectedLicense?.filePath;
+          final nextLicenseName = selectedLicense?.fileName;
+          if (_lastPersistedLicensePath != nextLicensePath ||
+              _lastPersistedLicenseName != nextLicenseName) {
+            _lastPersistedLicensePath = nextLicensePath;
+            _lastPersistedLicenseName = nextLicenseName;
+            unawaited(_persistDraft());
+          }
           if (state.status == FabricatorVerificationStatus.success) {
             if (!context.mounted) return;
             context.goNamed(
@@ -151,11 +253,7 @@ class _FabricatorVerificationPageState
                         children: [
                           InkWell(
                             onTap: () {
-                              if (Navigator.of(context).canPop()) {
-                                Navigator.of(context).pop();
-                              } else {
-                                context.goNamed(AppRouter.loginSignupSixSignIn);
-                              }
+                              context.goNamed(AppRouter.fabricatorInterface);
                             },
                             borderRadius: BorderRadius.circular(data.sr(18)),
                             child: Container(
@@ -260,16 +358,24 @@ class _FabricatorVerificationPageState
                                   label: 'Fabricated Work Category *',
                                   hintText: 'Select fabricated work category',
                                   value: _selectedWorkCategory,
-                                  options: _workCategoryOptions,
+                                  options: FabricatorCategoryMap.workCategories
+                                      .map(
+                                        (category) => _DropdownOption(
+                                          value: category.code,
+                                          label: category.label,
+                                        ),
+                                      )
+                                      .toList(growable: false),
                                   fillColor: fieldFill,
                                   borderColor: borderColor,
                                   onChanged: isSubmitting
                                       ? null
-                                      : (value) {
-                                          setState(() {
-                                            _selectedWorkCategory = value;
-                                          });
-                                        },
+                                        : (value) {
+                                            setState(() {
+                                              _selectedWorkCategory = value;
+                                            });
+                                            _scheduleDraftSave();
+                                          },
                                 ),
                                 SizedBox(height: data.sy(14)),
                                 _VerificationField(
@@ -464,6 +570,13 @@ class _FabricatorVerificationPageState
   }
 }
 
+class _DropdownOption {
+  const _DropdownOption({required this.value, required this.label});
+
+  final String value;
+  final String label;
+}
+
 class _VerificationDropdownField extends StatelessWidget {
   const _VerificationDropdownField({
     required this.data,
@@ -480,7 +593,7 @@ class _VerificationDropdownField extends StatelessWidget {
   final String label;
   final String hintText;
   final String? value;
-  final List<String> options;
+  final List<_DropdownOption> options;
   final Color fillColor;
   final Color borderColor;
   final ValueChanged<String?>? onChanged;
@@ -538,9 +651,9 @@ class _VerificationDropdownField extends StatelessWidget {
           items: options
               .map(
                 (option) => DropdownMenuItem<String>(
-                  value: option,
+                  value: option.value,
                   child: Text(
-                    option,
+                    option.label,
                     style: TextStyle(
                       color: AppColors.textFor(context),
                       fontWeight: FontWeight.w500,

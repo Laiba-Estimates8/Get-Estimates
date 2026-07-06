@@ -28,6 +28,12 @@ These root files remain the deployable operational source of truth:
 - `E:/Get-Estimates/storage.rules`
 - `E:/Get-Estimates/storage.cors.json`
 
+The shared Firebase Functions package now lives at:
+
+- `E:/Get-Estimates/backend/firebase/functions`
+
+The repo root `firebase.json` points the shared Functions deploy source at that folder.
+
 Do not replace these with app-local authorities.
 
 ## What This Folder Owns
@@ -43,6 +49,7 @@ This folder explains and versions the backend contract behind those deploy files
 - [Shared migration rules](./migration_rules.md)
 - [Migration records](./migrations/)
 - [Per-app migration rules](./apps/)
+- Shared Functions source in `./functions/`
 
 ## App Contract Summaries
 
@@ -65,9 +72,9 @@ When a change affects shared collections, fields, rules, indexes, storage paths,
 
 The current documented baseline is:
 
-- `schema_version`: `2026.07.03.3`
-- `firestore_rules_version`: `2026.07.03.3`
+- `schema_version`: `2026.07.04.9`
+- `firestore_rules_version`: `2026.07.04.5`
 - `firestore_indexes_version`: `2026.07.03.1`
-- `storage_policy_version`: `2026.07.03.1`
+- `storage_policy_version`: `2026.07.04.3`
 
 See [compatibility_matrix.md](./compatibility_matrix.md) for the tracked values and app guidance.

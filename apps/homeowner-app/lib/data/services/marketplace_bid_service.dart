@@ -4,6 +4,86 @@ import 'package:app/features/auth/application/use_cases/homeowner_auth_session_u
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+class MarketplaceFabricatorWorkCategory {
+  const MarketplaceFabricatorWorkCategory({
+    required this.code,
+    required this.label,
+    required this.tradeType,
+  });
+
+  final String code;
+  final String label;
+  final String tradeType;
+}
+
+class MarketplaceFabricatorWorkCategoryResolver {
+  const MarketplaceFabricatorWorkCategoryResolver._();
+
+  static const aluminumUpvcGlass = MarketplaceFabricatorWorkCategory(
+    code: 'FWC-1',
+    label: 'Aluminum, uPVC & Glass',
+    tradeType: 'aluminum_upvc',
+  );
+
+  static const steelAndIron = MarketplaceFabricatorWorkCategory(
+    code: 'FWC-2',
+    label: 'Steel & Iron',
+    tradeType: 'iron_steel',
+  );
+
+  static const wood = MarketplaceFabricatorWorkCategory(
+    code: 'FWC-3',
+    label: 'Wood',
+    tradeType: 'wood',
+  );
+
+  static const ceilings = MarketplaceFabricatorWorkCategory(
+    code: 'FWC-4',
+    label: 'Ceilings',
+    tradeType: 'ceilings',
+  );
+
+  static MarketplaceFabricatorWorkCategory resolve({
+    required String scope,
+    required Map<String, dynamic> estimatePayload,
+  }) {
+    final normalizedScope = _normalize(scope);
+    final flowLabel = _normalize(
+      (estimatePayload['flowLabel'] ?? '').toString(),
+    );
+
+    if (normalizedScope == 'windows' ||
+        normalizedScope == 'wardrobe panels aluminum' ||
+        normalizedScope == 'wardrobe panels' ||
+        flowLabel.contains('aluminum panel') ||
+        flowLabel.contains('window')) {
+      return aluminumUpvcGlass;
+    }
+
+    if (normalizedScope == 'ceilings' || flowLabel.contains('ceiling')) {
+      return ceilings;
+    }
+
+    if (normalizedScope == 'entrance door' ||
+        normalizedScope == 'room door' ||
+        flowLabel.contains('entrance door') ||
+        flowLabel.contains('room door')) {
+      return wood;
+    }
+
+    return steelAndIron;
+  }
+
+  static String _normalize(String value) {
+    return value
+        .trim()
+        .toLowerCase()
+        .replaceAll('_', ' ')
+        .replaceAll('-', ' ')
+        .replaceAll(RegExp(r'\s+'), ' ');
+  }
+}
+
 class MarketplaceBidService {
   MarketplaceBidService({FirebaseFirestore? firestore, FirebaseAuth? auth})
     : _db = firestore ?? FirebaseFirestore.instance;
@@ -52,6 +132,10 @@ class MarketplaceBidService {
 
     final mergedPayload = Map<String, dynamic>.from(estimatePayload);
     mergedPayload['budgetPkr'] = estimatedAmountByApp;
+    final workCategory = MarketplaceFabricatorWorkCategoryResolver.resolve(
+      scope: scope,
+      estimatePayload: mergedPayload,
+    );
 
     /// Display-only cap for synthetic “views” on the listing card (42–58).
     final syntheticViewCap = 42 + Random().nextInt(17);
@@ -65,6 +149,11 @@ class MarketplaceBidService {
       'designId': designId,
       'estimatedAmountByApp': estimatedAmountByApp,
       'estimatePayload': mergedPayload,
+      'fabricatedWorkCategoryCode': workCategory.code,
+      'fabricatedWorkCategoryLabel': workCategory.label,
+      'workCategoryCode': workCategory.code,
+      'workCategoryLabel': workCategory.label,
+      'fabricatorType': workCategory.tradeType,
       'status': 'Live',
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),

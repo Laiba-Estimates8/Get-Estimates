@@ -8,10 +8,12 @@ import 'package:app/shared/presentation/bloc_observer/app_bloc_observer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 
 Future<void> bootstrap() async {
   WidgetsFlutterBinding.ensureInitialized();
   Bloc.observer = AppBlocObserver();
+  await Hive.initFlutter();
 
   try {
     await FirebaseAppBootstrap.initialize();

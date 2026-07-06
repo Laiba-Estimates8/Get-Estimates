@@ -2,7 +2,7 @@ import 'package:app/features/auth/data/datasources/phone_signup_profile_sync.dar
 import 'package:app/features/auth/data/mappers/synthetic_auth_email.dart';
 import 'package:app/features/auth/domain/entities/phone_verification_completion.dart';
 import 'package:app/features/auth/domain/repositories/auth_session_repository.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 class AuthenticationRepository implements AuthSessionRepository {
@@ -12,6 +12,72 @@ class AuthenticationRepository implements AuthSessionRepository {
   static final AuthenticationRepository instance = AuthenticationRepository();
 
   final FirebaseAuth _auth;
+
+  Future<void> _discardCurrentPhoneAuthSession() async {
+    final user = currentUser;
+    if (user == null) return;
+    try {
+      await user.reload();
+    } catch (_) {}
+    try {
+      await user.delete();
+    } catch (_) {}
+    try {
+      await _auth.signOut();
+    } catch (_) {}
+  }
+
+  Future<PhoneVerificationCompletion> _finalizeCanonicalPhoneIdentity({
+    required String phoneNumber,
+    String? fullNameFromSignup,
+    String? cityFromSignup,
+  }) async {
+    final callable = FirebaseFunctions.instance.httpsCallable(
+      'resolveOtpAuthResult',
+    );
+    final response = await callable.call<Map<String, dynamic>>(<String, dynamic>{
+      'flow': 'signin',
+      'phoneE164': phoneNumber.trim(),
+      'requestedRole': 'fabricator',
+      'allowProfileCompletion': true,
+      'profileDraft': <String, dynamic>{
+        'fullName': (fullNameFromSignup ?? '').trim(),
+        'city': (cityFromSignup ?? '').trim(),
+      },
+    });
+    final data = Map<String, dynamic>.from(response.data);
+    final status = (data['status'] as String? ?? '').trim();
+    final customToken = (data['customToken'] as String? ?? '').trim();
+
+    switch (status) {
+      case 'signup_created':
+        return const PhoneVerificationCompletion(hadExistingAccount: false);
+      case 'signin_success':
+      case 'legacy_migration_completed':
+        if (status == 'legacy_migration_completed' && customToken.isNotEmpty) {
+          await _auth.signInWithCustomToken(customToken);
+        }
+        return const PhoneVerificationCompletion(hadExistingAccount: true);
+      case 'phone_conflict':
+      case 'signup_phone_exists':
+        await _discardCurrentPhoneAuthSession();
+        throw FirebaseAuthException(
+          code: 'phone-conflict',
+          message:
+              'This phone number is already linked to another GetEstimates account. Please use the original account or contact support.',
+        );
+      case 'signin_no_account':
+        throw FirebaseAuthException(
+          code: 'no-current-user',
+          message: 'This phone session could not be finalized. Please try again.',
+        );
+      default:
+        throw FirebaseAuthException(
+          code: 'internal-error',
+          message: data['message'] as String? ?? 'Could not finalize this phone sign-in.',
+        );
+    }
+  }
 
   @override
   Stream<User?> get authStateChanges => _auth.authStateChanges();
@@ -131,27 +197,24 @@ class AuthenticationRepository implements AuthSessionRepository {
       );
     }
 
-    final existingDoc = await _didExistingUserDocExist(user.uid);
+    final completion = await _finalizeCanonicalPhoneIdentity(
+      phoneNumber: phoneNumber,
+      fullNameFromSignup: fullNameFromSignup,
+      cityFromSignup: cityFromSignup,
+    );
+    final resolvedUser = currentUser ?? user;
     await mergeFabricatorUserDocAfterPhoneSignIn(
-      user: user,
+      user: resolvedUser,
       phoneNumber: phoneNumber,
       fullNameFromSignup: fullNameFromSignup,
       cityFromSignup: cityFromSignup,
     );
     await _ensurePasswordCredentialForPhone(
-      user: currentUser ?? user,
+      user: resolvedUser,
       phoneNumber: phoneNumber,
       signUpPassword: signUpPassword,
     );
-    return PhoneVerificationCompletion(hadExistingAccount: existingDoc);
-  }
-
-  Future<bool> _didExistingUserDocExist(String uid) async {
-    final snapshot = await FirebaseFirestore.instance
-        .collection('users')
-        .doc(uid)
-        .get();
-    return snapshot.exists;
+    return completion;
   }
 
   @override

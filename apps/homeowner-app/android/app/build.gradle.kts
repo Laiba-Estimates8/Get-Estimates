@@ -42,7 +42,6 @@ android {
         applicationId = "app.getestimates.hw"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        // Keep install coverage broad for Play; optional AR paths are runtime-gated.
         minSdk = maxOf(flutter.minSdkVersion, 24)
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

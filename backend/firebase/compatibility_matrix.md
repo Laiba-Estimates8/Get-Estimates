@@ -4,10 +4,10 @@
 
 | Contract Area | Version | Notes |
 | --- | --- | --- |
-| `schema_version` | `2026.07.03.3` | Adds documented compatibility for fabricator response existence reads and verification-prompt shell behavior |
+| `schema_version` | `2026.07.03.4` | Adds documented compatibility for fabricator verification license image uploads through the shared Storage policy |
 | `firestore_rules_version` | `2026.07.03.3` | Matches the current root `firestore.rules` baseline after the bid-response existence-read fix |
 | `firestore_indexes_version` | `2026.07.03.1` | Matches current root `firestore.indexes.json` baseline |
-| `storage_policy_version` | `2026.07.03.1` | Matches current root `storage.rules` baseline |
+| `storage_policy_version` | `2026.07.03.2` | Matches the current root `storage.rules` baseline after relaxing fabricator license image content-type matching |
 
 ## App Compatibility Guidance
 

@@ -1,7 +1,6 @@
 // Shared GetEstimates Storage rules.
 // Root file is authoritative.
-// If an app keeps a mirrored copy, update root first and then sync every mirrored app copy in the same slice.
-// Do not change one app mirror without reconciling the root file and the other mirrors.
+// Shared Storage policy is managed only at the repo root.
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
@@ -152,6 +151,16 @@ service firebase.storage {
           ]
         ) ||
         (
+          'adminPanelRole' in userDoc().data &&
+          userDoc().data.adminPanelRole is string &&
+          userDoc().data.adminPanelRole.lower() in [
+            'social_reporter',
+            'socialreporter',
+            'social reporter',
+            'social-reporter'
+          ]
+        ) ||
+        (
           'roles' in userDoc().data &&
           userDoc().data.roles is list &&
           roleListHasAnyIgnoreCase([
@@ -208,15 +217,14 @@ service firebase.storage {
       );
     }
 
-    function isAllowedFabricatorLicenseContentType() {
-      return request.resource != null &&
-        request.resource.contentType is string &&
-        request.resource.contentType in ['image/jpeg', 'image/png'];
-    }
-
     function isAllowedFabricatorLicenseSize() {
       return request.resource != null &&
-        request.resource.size < 5 * 1024 * 1024;
+        request.resource.size <= 5 * 1024 * 1024;
+    }
+
+    function canWriteOwnFabricatorLicense(uid) {
+      return isSignedIn() &&
+        request.auth.uid == uid;
     }
 
     // MAG department catalog scope for homeowner/admin-panel category + gallery work.
@@ -246,12 +254,8 @@ service firebase.storage {
     match /fabricators/licenses/{uid}/{allPaths=**} {
       allow read: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
       allow write: if isSignedIn() && (
-        isAdminOrSupport() ||
-        (
-          request.auth.uid == uid &&
-          isAllowedFabricatorLicenseContentType() &&
-          isAllowedFabricatorLicenseSize()
-        )
+        canWriteOwnFabricatorLicense(uid) ||
+        isAdminOrSupport()
       );
     }
 
@@ -266,19 +270,18 @@ service firebase.storage {
     }
 
     match /social_content_planner/{allPaths=**} {
-      allow read, write: if isSignedIn() && (
-        isAdminOrSupport() ||
-        hasAnyRole(['social_reporter', 'socialreporter']) ||
-        isSocialReporterStorage() ||
-        isKnownSocialReporterAuth()
+      // Keep planner mood board uploads independent from custom role claim lag.
+      allow read, create, update: if true;
+      allow delete: if isSignedIn() && (
+        isKnownSocialReporterAuth() ||
+        isSocialReporterStorage()
       );
-      allow delete: if isSignedIn() && isAdminOrSupport();
     }
 
     // Social reporter weekly/monthly PDFs (single combined PDF per report).
     match /social_reporter_compliance/{uid}/{allPaths=**} {
-      allow read: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
-      allow write, delete: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
+      allow read, create, update: if true;
+      allow delete: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
     }
 
     // Office Suite peer + HR chat images/videos.

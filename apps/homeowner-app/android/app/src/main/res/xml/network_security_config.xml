@@ -12,9 +12,6 @@
         <domain includeSubdomains="true">firebase.google.com</domain>
         <domain includeSubdomains="true">firebaseio.com</domain>
 
-        <!-- Window Mesh API -->
-        <domain includeSubdomains="true">window-mesh-api.example.com</domain>
-
         <!-- System certificate store for HTTPS validation -->
         <trust-anchors>
             <certificates src="system" />

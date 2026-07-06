@@ -12,6 +12,15 @@ import CopyIdButton from "../components/CopyIdButton";
 
 const PROJECT_OWNER_UID = "s2agUHKHhqgYRK8RVCRP60Axqvk2";
 
+const ADMIN_PANEL_ROLE_OPTIONS = [
+  { value: "admin", label: "Admin" },
+  { value: "super_admin", label: "Super Admin" },
+  { value: "superadmin", label: "Super Admin (no underscore)" },
+  { value: "support", label: "Support" },
+  { value: "social_reporter", label: "Social Media Tracking — reporter" },
+  { value: "mag", label: "Marketing, Analytics & Growth (MAG)" },
+];
+
 function UsersPage() {
   const { user } = useOutletContext() ?? {};
   const [rows, setRows] = useState([]);
@@ -261,12 +270,11 @@ function UsersPage() {
                 onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}
                 disabled={saving}
               >
-                <option value="admin">Admin</option>
-                <option value="super_admin">Super Admin</option>
-                <option value="superadmin">Super Admin (no underscore)</option>
-                <option value="support">Support</option>
-                <option value="social_reporter">Daily reports — submit only</option>
-                <option value="mag">Marketing, Analytics & Growth (MAG)</option>
+                {ADMIN_PANEL_ROLE_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
               </select>
             </label>
           </div>
@@ -313,12 +321,11 @@ function UsersPage() {
                           disabled={saving || removingUid === row.uid}
                           style={{ maxWidth: '180px' }}
                         >
-                          <option value="admin">Admin</option>
-                          <option value="super_admin">Super Admin</option>
-                          <option value="superadmin">Super Admin (no underscore)</option>
-                          <option value="support">Support</option>
-                          <option value="social_reporter">Daily reports — submit only</option>
-                          <option value="mag">Marketing, Analytics & Growth (MAG)</option>
+                          {ADMIN_PANEL_ROLE_OPTIONS.map((option) => (
+                            <option key={option.value} value={option.value}>
+                              {option.label}
+                            </option>
+                          ))}
                         </select>
                       )}
                     </td>

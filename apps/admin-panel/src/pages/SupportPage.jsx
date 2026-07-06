@@ -81,6 +81,10 @@ function SupportPage() {
                   <p>
                     <strong>{thread.subject ?? "Support Request"}</strong>
                   </p>
+                  <p className="muted small">
+                    {thread.queueLabel ?? "Support"} · {thread.requesterRole ?? "requester"}
+                    {thread.requesterId ? ` · ${thread.requesterId}` : ""}
+                  </p>
                   <p className="muted small">{formatSupportTicketRef(thread.id)}</p>
                   <p className="muted small">
                     Updated: {formatDate(thread.updatedAt ?? thread.createdAt)}

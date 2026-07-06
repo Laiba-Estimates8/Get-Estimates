@@ -1,5 +1,4 @@
 import 'package:app/app/router/app_router.dart';
-import 'package:app/core/feature_flags/home_owner_ar_features.dart';
 import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/home_owner/aluminum_glass_color_options.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
@@ -14,11 +13,9 @@ import 'package:app/presentation/widgets/home_owner_wizard_next_button.dart';
 import 'package:app/presentation/widgets/home_owner_wizard_progress_stepper.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:app/presentation/widgets/feet_text_input.dart';
-import 'package:app/presentation/widgets/home_owner_ar_window_measure_view.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 /// Window estimate glass type dropdown (matches pricing: tampered vs non-tampered).
 const _kWindowGlassTypes = ['Non Tampered', 'Tampered'];
@@ -647,7 +644,8 @@ class _HomeOwnerWindowEstimateDetailsPageState
         backgroundColor: Theme.of(context).brightness == Brightness.dark
             ? AppColors.darkBackground
             : const Color(0xFFF0F5F3),
-        statusBarForegroundColor: Theme.of(context).brightness == Brightness.dark
+        statusBarForegroundColor:
+            Theme.of(context).brightness == Brightness.dark
             ? Colors.white
             : Colors.black,
         resizeToAvoidBottomInset: true,
@@ -697,9 +695,9 @@ class _HomeOwnerWindowEstimateDetailsPageState
         if (_popToTypeWithEstimates) {
           _popToCallerWithEstimates();
         } else if (_dimsBridgeToType) {
-          Navigator.of(context).pop(<String, dynamic>{
-            'windowEstimates': _mergedEstimatesForPop(),
-          });
+          Navigator.of(
+            context,
+          ).pop(<String, dynamic>{'windowEstimates': _mergedEstimatesForPop()});
         } else {
           Navigator.of(context).pop();
         }
@@ -807,7 +805,9 @@ class _HomeOwnerWindowEstimateDetailsPageState
             ),
             borderRadius: BorderRadius.circular(data.sr(14)),
             border: Border.all(
-              color: isDark ? AppColors.darkBorder : Colors.white.withValues(alpha: 0.6),
+              color: isDark
+                  ? AppColors.darkBorder
+                  : Colors.white.withValues(alpha: 0.6),
             ),
             boxShadow: const [
               BoxShadow(
@@ -863,14 +863,7 @@ class _HomeOwnerWindowEstimateDetailsPageState
           SizedBox(height: data.sy(16)),
           _label(data, 'Width'),
           SizedBox(height: data.sy(8)),
-          _outlinedField(
-            data,
-            _widthController,
-            '0ft',
-            fieldKey: 'Width',
-            showArCameraSuffix: kShowArWindowMeasureFeature,
-            onArCameraTap: _openArWindowMeasureAndFill,
-          ),
+          _outlinedField(data, _widthController, '0ft', fieldKey: 'Width'),
           if (_isMissing('Width')) ...[
             SizedBox(height: data.sy(6)),
             _inlineError(data, 'Width is required'),
@@ -878,14 +871,7 @@ class _HomeOwnerWindowEstimateDetailsPageState
           SizedBox(height: data.sy(16)),
           _label(data, 'Height'),
           SizedBox(height: data.sy(8)),
-          _outlinedField(
-            data,
-            _heightController,
-            '0ft',
-            fieldKey: 'Height',
-            showArCameraSuffix: kShowArWindowMeasureFeature,
-            onArCameraTap: _openArWindowMeasureAndFill,
-          ),
+          _outlinedField(data, _heightController, '0ft', fieldKey: 'Height'),
           if (_isMissing('Height')) ...[
             SizedBox(height: data.sy(6)),
             _inlineError(data, 'Height is required'),
@@ -893,39 +879,6 @@ class _HomeOwnerWindowEstimateDetailsPageState
         ],
       ),
     );
-  }
-
-  /// AR returns metres; estimate fields use feet + [FeetTextInputFormatter] suffix.
-  String _feetDisplayFromMetres(double metres) {
-    final feet = metres / 0.3048;
-    const formatter = FeetTextInputFormatter();
-    return formatter
-        .formatEditUpdate(
-          const TextEditingValue(),
-          TextEditingValue(text: feet.toString()),
-        )
-        .text;
-  }
-
-  Future<void> _openArWindowMeasureAndFill() async {
-    if (!kShowArWindowMeasureFeature) return;
-    // AR measure is the first place the app truly needs camera/location access.
-    final cameraStatus = await Permission.camera.request();
-    if (!mounted || !cameraStatus.isGranted) return;
-    final locationStatus = await Permission.locationWhenInUse.request();
-    if (!mounted || !locationStatus.isGranted) return;
-
-    final result = await showHomeOwnerArWindowMeasureOverlay(context);
-    if (!mounted || result == null) return;
-    final w = result['widthM'];
-    final h = result['heightM'];
-    if (w == null || h == null) return;
-    setState(() {
-      _widthController.text = _feetDisplayFromMetres(w);
-      _heightController.text = _feetDisplayFromMetres(h);
-    });
-    _persistActiveDraftFromInputs();
-    if (_highlightMissing.isNotEmpty) _recomputeMissingHighlights();
   }
 
   Widget _buildGlazingCard(ResponsivePageData data) {
@@ -1010,8 +963,8 @@ class _HomeOwnerWindowEstimateDetailsPageState
                               color: selected
                                   ? const Color(0xFF4C8F70)
                                   : (isDark
-                                      ? AppColors.darkBorder
-                                      : const Color(0xFFD7D7D7)),
+                                        ? AppColors.darkBorder
+                                        : const Color(0xFFD7D7D7)),
                             ),
                             boxShadow: selected
                                 ? const [
@@ -1405,28 +1358,22 @@ class _HomeOwnerWindowEstimateDetailsPageState
     TextEditingController controller,
     String hint, {
     String? fieldKey,
-    bool showArCameraSuffix = false,
-    VoidCallback? onArCameraTap,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final showError = fieldKey != null && _isMissing(fieldKey);
-    final hasAr =
-        showArCameraSuffix &&
-        onArCameraTap != null &&
-        kShowArWindowMeasureFeature;
     return SizedBox(
       height: data.sy(49).clamp(46.0, 50.0),
       child: TextField(
-          controller: controller,
-          focusNode: controller == _widthController
-              ? _widthFocusNode
-              : controller == _heightController
-                  ? _heightFocusNode
-                  : null,
-          scrollPadding: EdgeInsets.only(
-            bottom: MediaQuery.viewInsetsOf(context).bottom + data.sy(24),
-          ),
-          keyboardType:
+        controller: controller,
+        focusNode: controller == _widthController
+            ? _widthFocusNode
+            : controller == _heightController
+            ? _heightFocusNode
+            : null,
+        scrollPadding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom + data.sy(24),
+        ),
+        keyboardType:
             controller == _widthController || controller == _heightController
             ? const TextInputType.numberWithOptions(decimal: true)
             : TextInputType.text,
@@ -1449,25 +1396,7 @@ class _HomeOwnerWindowEstimateDetailsPageState
             color: isDark ? AppColors.darkMutedText : const Color(0xFF646464),
             fontSize: data.sp(14).clamp(13.0, 14.0),
           ),
-          contentPadding: hasAr
-              ? EdgeInsetsDirectional.only(start: data.sx(23), end: data.sx(6))
-              : EdgeInsets.symmetric(horizontal: data.sx(23)),
-          isDense: hasAr,
-          suffixIcon: hasAr
-              ? IconButton(
-                  tooltip: 'Measure with camera (AR)',
-                  splashRadius: data.sr(22),
-                  icon: Icon(
-                    Icons.photo_camera_outlined,
-                    size: data.sr(22),
-                    color: const Color(0xFF4E8F70),
-                  ),
-                  onPressed: onArCameraTap,
-                )
-              : null,
-          suffixIconConstraints: hasAr
-              ? BoxConstraints(minWidth: data.sx(40), minHeight: data.sy(40))
-              : null,
+          contentPadding: EdgeInsets.symmetric(horizontal: data.sx(23)),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(data.sr(14)),
             borderSide: BorderSide(
@@ -1625,8 +1554,8 @@ class _HomeOwnerWindowEstimateDetailsPageState
             color: selected
                 ? const Color(0xFF4C8F70)
                 : (Theme.of(context).brightness == Brightness.dark
-                    ? AppColors.darkBorder
-                    : const Color(0xFFD7D7D7)),
+                      ? AppColors.darkBorder
+                      : const Color(0xFFD7D7D7)),
           ),
         ),
         child: Column(

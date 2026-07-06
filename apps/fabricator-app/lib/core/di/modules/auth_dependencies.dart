@@ -11,24 +11,31 @@ import 'package:app/features/auth/application/usecases/validate_verification_lic
 import 'package:app/features/auth/application/usecases/complete_guest_fabricator_profile_usecase.dart';
 import 'package:app/features/auth/data/datasources/auth_flow_local_datasource.dart';
 import 'package:app/features/auth/data/datasources/fabricator_guest_profile_remote_datasource.dart';
+import 'package:app/features/auth/data/datasources/fabricator_verification_draft_local_datasource.dart';
 import 'package:app/features/auth/data/repositories/authentication_repository.dart';
 import 'package:app/features/auth/data/repositories/auth_flow_repository_impl.dart';
 import 'package:app/features/auth/data/repositories/fabricator_guest_profile_repository_impl.dart';
+import 'package:app/features/auth/data/repositories/fabricator_verification_draft_repository_impl.dart';
 import 'package:app/features/auth/data/repositories/fabricator_verification_repository_impl.dart';
 import 'package:app/features/auth/data/repositories/firestore_auth_route_repository.dart';
 import 'package:app/features/auth/domain/repositories/auth_route_repository.dart';
 import 'package:app/features/auth/domain/repositories/auth_session_repository.dart';
 import 'package:app/features/auth/domain/repositories/auth_flow_repository.dart';
 import 'package:app/features/auth/domain/repositories/fabricator_guest_profile_repository.dart';
+import 'package:app/features/auth/domain/repositories/fabricator_verification_draft_repository.dart';
 import 'package:app/features/auth/domain/repositories/fabricator_verification_repository.dart';
+import 'package:app/features/auth/domain/usecases/clear_fabricator_verification_draft_usecase.dart';
 import 'package:app/features/auth/domain/usecases/clear_pending_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/complete_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/create_phone_credential_usecase.dart';
 import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
+import 'package:app/features/auth/domain/usecases/load_fabricator_verification_draft_usecase.dart';
 import 'package:app/features/auth/domain/usecases/load_pending_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/resolve_post_auth_route_usecase.dart';
+import 'package:app/features/auth/domain/usecases/reset_non_fabricator_auth_session_usecase.dart';
 import 'package:app/features/auth/domain/usecases/resolve_startup_target_usecase.dart';
 import 'package:app/features/auth/domain/usecases/save_auth_sign_up_draft_usecase.dart';
+import 'package:app/features/auth/domain/usecases/save_fabricator_verification_draft_usecase.dart';
 import 'package:app/features/auth/domain/usecases/save_pending_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/set_auth_logged_in_usecase.dart';
 import 'package:app/features/auth/domain/usecases/sign_in_with_phone_password_usecase.dart';
@@ -51,6 +58,18 @@ void registerAuthDependencies(GetIt getIt) {
   if (!getIt.isRegistered<AuthFlowRepository>()) {
     getIt.registerLazySingleton<AuthFlowRepository>(
       () => AuthFlowRepositoryImpl(getIt<AuthFlowLocalDataSource>()),
+    );
+  }
+  if (!getIt.isRegistered<FabricatorVerificationDraftLocalDataSource>()) {
+    getIt.registerLazySingleton<FabricatorVerificationDraftLocalDataSource>(
+      FabricatorVerificationDraftLocalDataSource.new,
+    );
+  }
+  if (!getIt.isRegistered<FabricatorVerificationDraftRepository>()) {
+    getIt.registerLazySingleton<FabricatorVerificationDraftRepository>(
+      () => FabricatorVerificationDraftRepositoryImpl(
+        getIt<FabricatorVerificationDraftLocalDataSource>(),
+      ),
     );
   }
   if (!getIt.isRegistered<AuthSessionRepository>()) {
@@ -113,14 +132,35 @@ void registerAuthDependencies(GetIt getIt) {
       () => LoadPendingPhoneVerificationUseCase(getIt<AuthFlowRepository>()),
     );
   }
+  if (!getIt.isRegistered<LoadFabricatorVerificationDraftUseCase>()) {
+    getIt.registerLazySingleton<LoadFabricatorVerificationDraftUseCase>(
+      () => LoadFabricatorVerificationDraftUseCase(
+        getIt<FabricatorVerificationDraftRepository>(),
+      ),
+    );
+  }
   if (!getIt.isRegistered<SavePendingPhoneVerificationUseCase>()) {
     getIt.registerLazySingleton<SavePendingPhoneVerificationUseCase>(
       () => SavePendingPhoneVerificationUseCase(getIt<AuthFlowRepository>()),
     );
   }
+  if (!getIt.isRegistered<SaveFabricatorVerificationDraftUseCase>()) {
+    getIt.registerLazySingleton<SaveFabricatorVerificationDraftUseCase>(
+      () => SaveFabricatorVerificationDraftUseCase(
+        getIt<FabricatorVerificationDraftRepository>(),
+      ),
+    );
+  }
   if (!getIt.isRegistered<UpdatePendingPhoneVerificationUseCase>()) {
     getIt.registerLazySingleton<UpdatePendingPhoneVerificationUseCase>(
       () => UpdatePendingPhoneVerificationUseCase(getIt<AuthFlowRepository>()),
+    );
+  }
+  if (!getIt.isRegistered<ClearFabricatorVerificationDraftUseCase>()) {
+    getIt.registerLazySingleton<ClearFabricatorVerificationDraftUseCase>(
+      () => ClearFabricatorVerificationDraftUseCase(
+        getIt<FabricatorVerificationDraftRepository>(),
+      ),
     );
   }
   if (!getIt.isRegistered<ClearPendingPhoneVerificationUseCase>()) {
@@ -136,6 +176,15 @@ void registerAuthDependencies(GetIt getIt) {
   if (!getIt.isRegistered<ResolvePostAuthRouteUseCase>()) {
     getIt.registerLazySingleton<ResolvePostAuthRouteUseCase>(
       () => ResolvePostAuthRouteUseCase(getIt<AuthRouteRepository>()),
+    );
+  }
+  if (!getIt.isRegistered<ResetNonFabricatorAuthSessionUseCase>()) {
+    getIt.registerLazySingleton<ResetNonFabricatorAuthSessionUseCase>(
+      () => ResetNonFabricatorAuthSessionUseCase(
+        getIt<AuthSessionRepository>(),
+        getIt<AuthRouteRepository>(),
+        getIt<SetAuthLoggedInUseCase>(),
+      ),
     );
   }
   if (!getIt.isRegistered<SignInWithPhonePasswordUseCase>()) {
@@ -207,6 +256,7 @@ void registerAuthDependencies(GetIt getIt) {
         getIt<SetAuthLoggedInUseCase>(),
         getIt<ResolvePostAuthRouteUseCase>(),
         getIt<UpdatePendingPhoneVerificationUseCase>(),
+        getIt<ResetNonFabricatorAuthSessionUseCase>(),
       ),
     );
   }
@@ -269,6 +319,7 @@ void registerAuthDependencies(GetIt getIt) {
       () => FabricatorVerificationCubit(
         getIt<SubmitFabricatorVerificationUseCase>(),
         getIt<ValidateVerificationLicenseUseCase>(),
+        clearDraft: getIt<ClearFabricatorVerificationDraftUseCase>(),
       ),
     );
   }

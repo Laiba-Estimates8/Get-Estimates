@@ -1,3 +1,4 @@
+import 'package:app/core/fabricator/fabricator_account_state.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/features/auth/domain/entities/fabricator_auth_access_state.dart';
 import 'package:app/features/auth/domain/repositories/auth_route_repository.dart';
@@ -19,7 +20,8 @@ class FirestoreAuthRouteRepository implements AuthRouteRepository {
     final accessState = await accessStateForCurrentUser(uid: uid);
     return switch (accessState) {
       FabricatorAuthAccessState.guest => AppRouter.fabricatorVerification,
-      FabricatorAuthAccessState.pendingOtp => AppRouter.loginSignupFiveOtpVerification,
+      FabricatorAuthAccessState.pendingOtp =>
+        AppRouter.loginSignupFiveOtpVerification,
       FabricatorAuthAccessState.verificationRequired =>
         AppRouter.fabricatorInterface,
       FabricatorAuthAccessState.approvalPending ||
@@ -29,7 +31,9 @@ class FirestoreAuthRouteRepository implements AuthRouteRepository {
   }
 
   @override
-  Future<FabricatorAuthAccessState> accessStateForCurrentUser({String? uid}) async {
+  Future<FabricatorAuthAccessState> accessStateForCurrentUser({
+    String? uid,
+  }) async {
     final resolvedUid = uid ?? _auth.currentUser?.uid;
     if (resolvedUid == null || resolvedUid.isEmpty) {
       return FabricatorAuthAccessState.guest;
@@ -45,7 +49,6 @@ class FirestoreAuthRouteRepository implements AuthRouteRepository {
   FabricatorAuthAccessState _accessStateForUserData(
     Map<String, dynamic>? userData,
   ) {
-    final role = (userData?['role'] ?? '').toString().trim().toLowerCase();
     final accountStatus = (userData?['accountStatus'] ?? '')
         .toString()
         .trim()
@@ -55,13 +58,8 @@ class FirestoreAuthRouteRepository implements AuthRouteRepository {
         .trim()
         .toLowerCase();
 
-    final roleAllowed =
-        role == 'fabricator' ||
-        role == 'admin' ||
-        role == 'super_admin' ||
-        role == 'support';
-    if (!roleAllowed) {
-      return FabricatorAuthAccessState.verificationRequired;
+    if (!isFabricatorRoleAllowed(userData)) {
+      return FabricatorAuthAccessState.guest;
     }
 
     final approved =

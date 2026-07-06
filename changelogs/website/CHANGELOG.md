@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/website`.
 
 ## Latest Entries
 
+- [2026-07-04](./2026-07-04.md) - Removed the duplicated website Firebase CLI config so shared deploys use the repo root only.
 - [2026-07-03](./2026-07-03.md) - Pointed the website backend docs to the new shared Firebase contract tree and app-specific migration rules.
 - [2026-07-02](./2026-07-02.md) - Added Meta Pixel and Conversion API website behavior tracking.
 - [2026-07-01](./2026-07-01.md) - Completed website SEO improvements, gallery data refinements, and FAQ layout polish.

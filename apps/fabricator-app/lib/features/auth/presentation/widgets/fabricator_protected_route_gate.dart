@@ -14,6 +14,9 @@ class FabricatorProtectedRouteGate extends StatefulWidget {
     this.title = 'Log in to continue',
     this.message =
         'Enter your phone number to continue with your fabricator account.',
+    this.allowVerificationRequired = false,
+    this.allowApprovalPending = false,
+    this.allowApprovalRejected = false,
   });
 
   final Widget child;
@@ -22,6 +25,9 @@ class FabricatorProtectedRouteGate extends StatefulWidget {
   final String fallbackRouteName;
   final String title;
   final String message;
+  final bool allowVerificationRequired;
+  final bool allowApprovalPending;
+  final bool allowApprovalRejected;
 
   @override
   State<FabricatorProtectedRouteGate> createState() =>
@@ -52,6 +58,9 @@ class _FabricatorProtectedRouteGateState
         ),
         title: widget.title,
         message: widget.message,
+        allowVerificationRequired: widget.allowVerificationRequired,
+        allowApprovalPending: widget.allowApprovalPending,
+        allowApprovalRejected: widget.allowApprovalRejected,
       );
       if (!mounted ||
           result == FabricatorAuthRequirementResult.granted ||
