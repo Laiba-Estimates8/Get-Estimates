@@ -14,11 +14,25 @@ abstract class AuthFlowRepository {
     required String fullName,
     String city = '',
     bool allowProfileCompletion = false,
+    String channel = 'phone',
+    String? sessionId,
+    int cooldownSeconds = 60,
+    int resendAttempt = 0,
+    bool phoneFallbackUnlocked = false,
   });
 
   PendingPhoneVerification? loadPendingPhoneVerification();
 
   Future<void> updatePendingPhoneVerificationId(String verificationId);
+
+  Future<void> updatePendingPhoneVerificationHybridState({
+    String? channel,
+    String? sessionId,
+    int? cooldownSeconds,
+    int? resendAttempt,
+    bool? phoneFallbackUnlocked,
+    String? verificationId,
+  });
 
   Future<void> clearPendingPhoneVerification();
 

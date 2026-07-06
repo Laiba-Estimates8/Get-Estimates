@@ -11,6 +11,11 @@ extension PendingPhoneAuthSessionMapper on PendingPhoneAuthSession {
       city: city,
       startedAtMs: startedAtMs,
       allowProfileCompletion: allowProfileCompletion,
+      channel: channel,
+      cooldownSeconds: cooldownSeconds,
+      resendAttempt: resendAttempt,
+      phoneFallbackUnlocked: phoneFallbackUnlocked,
+      sessionId: sessionId,
       verificationId: verificationId,
     );
   }
@@ -25,6 +30,11 @@ extension PendingPhoneVerificationModelMapper on PendingPhoneVerificationModel {
       city: city,
       startedAtMs: startedAtMs,
       allowProfileCompletion: allowProfileCompletion,
+      channel: channel,
+      cooldownSeconds: cooldownSeconds,
+      resendAttempt: resendAttempt,
+      phoneFallbackUnlocked: phoneFallbackUnlocked,
+      sessionId: sessionId,
       verificationId: verificationId,
     );
   }

@@ -166,7 +166,9 @@ class _LoginSignupPageFiveOtpVerificationState
         listener: (context, state) async {
           switch (state.status) {
             case OtpVerificationStatus.resendInProgress:
-              await _verificationDialog.showVerifying(context);
+              if (state.channel == 'phone') {
+                await _verificationDialog.showVerifying(context);
+              }
               break;
             case OtpVerificationStatus.success:
               final navigation = state.navigation;

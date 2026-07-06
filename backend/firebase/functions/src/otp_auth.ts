@@ -10,6 +10,7 @@ const auth = admin.auth();
 
 type OtpAuthFlow = "signup" | "signin";
 type PublicRequestedRole = "homeOwner" | "fabricator";
+type VerifiedPhoneSessionSource = "phone" | "whatsapp_otp";
 
 type OtpResolutionStatus =
   | "signup_created"
@@ -58,7 +59,7 @@ interface UpsertCanonicalUserDocResult {
 const HOMEOWNER_ROLE = "homeOwner";
 const FABRICATOR_ROLE = "fabricator";
 
-function normalizePhoneE164(raw: string): string | null {
+export function normalizePhoneE164(raw: string): string | null {
   const digits = raw.replace(/\D/g, "");
   if (digits.length === 12 && digits.startsWith("92")) {
     return `+${digits}`;
@@ -339,7 +340,7 @@ async function resolveLegacySignin(params: {
 
 function ensureAuthenticatedPhoneCaller(
   context: functions.https.CallableContext,
-): {uid: string; phoneE164: string} {
+): {uid: string; phoneE164: string; source: VerifiedPhoneSessionSource} {
   const authContext = context.auth;
   if (!authContext) {
     throw new functions.https.HttpsError(
@@ -349,6 +350,8 @@ function ensureAuthenticatedPhoneCaller(
   }
   const tempUid = authContext.uid;
   const tokenPhone = trimOrEmpty(authContext.token.phone_number);
+  const verifiedPhoneClaim = trimOrEmpty(authContext.token.verified_phone_number);
+  const otpVerified = authContext.token.otp_verified === true;
   const provider =
     authContext.token.firebase &&
     typeof authContext.token.firebase === "object" &&
@@ -356,13 +359,22 @@ function ensureAuthenticatedPhoneCaller(
       String(authContext.token.firebase.sign_in_provider) :
       "";
   const phoneE164 = normalizePhoneE164(tokenPhone);
+  if (phoneE164 && provider === "phone") {
+    return {uid: tempUid, phoneE164, source: "phone"};
+  }
+
+  const customVerifiedPhone = normalizePhoneE164(verifiedPhoneClaim);
+  if (otpVerified && customVerifiedPhone) {
+    return {uid: tempUid, phoneE164: customVerifiedPhone, source: "whatsapp_otp"};
+  }
+
   if (!phoneE164 || provider !== "phone") {
     throw new functions.https.HttpsError(
       "failed-precondition",
-      "A recent verified phone-auth session is required.",
+      "A recent verified OTP session is required.",
     );
   }
-  return {uid: tempUid, phoneE164};
+  return {uid: tempUid, phoneE164, source: "phone"};
 }
 
 async function resolveFabricatorOtpAuth(params: {

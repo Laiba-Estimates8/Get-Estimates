@@ -19,14 +19,17 @@ import {
 } from "./fabricator_support";
 import {resolveOtpAuthResult} from "./otp_auth";
 import {onThumbnailCreated} from "./thumbnail_url_stamp";
+import {requestHybridOtp, verifyHybridOtp} from "./whatsapp_otp";
 
 export {
   enrichBidProjectTaxonomyOnWrite,
   ensureFabricatorSupportThread,
   getFabricatorSupportThread,
   onThumbnailCreated,
+  requestHybridOtp,
   resolveOtpAuthResult,
   sendFabricatorSupportMessage,
+  verifyHybridOtp,
 };
 
 const groqApiKey = defineSecret("GROQ_API_KEY");

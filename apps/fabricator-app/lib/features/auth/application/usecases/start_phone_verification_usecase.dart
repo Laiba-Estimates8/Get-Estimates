@@ -9,6 +9,7 @@ import 'package:app/features/auth/application/support/phone_auth_error_messages.
 import 'package:app/features/auth/domain/entities/auth_sign_up_draft.dart';
 import 'package:app/features/auth/domain/usecases/clear_pending_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/complete_phone_verification_usecase.dart';
+import 'package:app/features/auth/domain/usecases/request_hybrid_otp_usecase.dart';
 import 'package:app/features/auth/domain/usecases/reset_non_fabricator_auth_session_usecase.dart';
 import 'package:app/features/auth/domain/usecases/resolve_post_auth_route_usecase.dart';
 import 'package:app/features/auth/domain/usecases/save_auth_sign_up_draft_usecase.dart';
@@ -22,6 +23,7 @@ class StartPhoneVerificationUseCase {
   StartPhoneVerificationUseCase(
     this._saveDraft,
     this._savePendingPhoneVerification,
+    this._requestHybridOtp,
     this._verifyPhoneNumber,
     this._completePhoneVerification,
     this._clearPendingPhoneVerification,
@@ -33,6 +35,7 @@ class StartPhoneVerificationUseCase {
 
   final SaveAuthSignUpDraftUseCase _saveDraft;
   final SavePendingPhoneVerificationUseCase _savePendingPhoneVerification;
+  final RequestHybridOtpUseCase _requestHybridOtp;
   final VerifyPhoneNumberUseCase _verifyPhoneNumber;
   final CompletePhoneVerificationUseCase _completePhoneVerification;
   final ClearPendingPhoneVerificationUseCase _clearPendingPhoneVerification;
@@ -49,12 +52,55 @@ class StartPhoneVerificationUseCase {
   }) async {
     await _resetNonFabricatorAuthSession();
     await _saveDraft(draft.copyWith(phoneNumber: phoneNumber));
+    final hybridRequest = await _requestHybridOtp(
+      phoneNumber: phoneNumber,
+      flow: flow,
+      requestedRole: 'fabricator',
+    );
+    if (hybridRequest.isWhatsapp) {
+      await _savePendingPhoneVerification(
+        phoneNumber: phoneNumber,
+        flow: flow,
+        fullName: draft.fullName,
+        city: draft.city,
+        allowProfileCompletion: allowGuestProfileCompletion,
+        channel: 'whatsapp',
+        sessionId: hybridRequest.sessionId,
+        cooldownSeconds: hybridRequest.cooldownSeconds,
+        resendAttempt: hybridRequest.resendAttempt,
+      );
+      return Success(
+        PhoneVerificationFlowResult(
+          message: hybridRequest.message,
+          navigation: AuthNavigationResult(
+            routeName: AppRouter.loginSignupFiveOtpVerification,
+            arguments: <String, dynamic>{
+              'phoneNumber': phoneNumber,
+              'flow': flow,
+              'fullName': draft.fullName,
+              'city': draft.city,
+              'allowProfileCompletion': allowGuestProfileCompletion,
+              'channel': 'whatsapp',
+              'sessionId': hybridRequest.sessionId,
+              'cooldownSeconds': hybridRequest.cooldownSeconds,
+              'resendAttempt': hybridRequest.resendAttempt,
+              'phoneFallbackUnlocked': false,
+            },
+          ),
+        ),
+      );
+    }
+
     await _savePendingPhoneVerification(
       phoneNumber: phoneNumber,
       flow: flow,
       fullName: draft.fullName,
       city: draft.city,
       allowProfileCompletion: allowGuestProfileCompletion,
+      channel: 'phone',
+      cooldownSeconds: hybridRequest.cooldownSeconds,
+      resendAttempt: hybridRequest.resendAttempt,
+      phoneFallbackUnlocked: true,
     );
 
     final completer = Completer<Result<PhoneVerificationFlowResult>>();
@@ -142,6 +188,10 @@ class StartPhoneVerificationUseCase {
                     'fullName': draft.fullName,
                     'city': draft.city,
                     'allowProfileCompletion': allowGuestProfileCompletion,
+                    'channel': 'phone',
+                    'cooldownSeconds': hybridRequest.cooldownSeconds,
+                    'resendAttempt': hybridRequest.resendAttempt,
+                    'phoneFallbackUnlocked': true,
                   },
                 ),
               ),
