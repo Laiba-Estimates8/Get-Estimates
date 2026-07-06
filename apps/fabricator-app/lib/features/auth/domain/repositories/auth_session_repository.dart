@@ -32,6 +32,7 @@ abstract class AuthSessionRepository {
     required String phoneNumber,
     required String flow,
     required String requestedRole,
+    String? displayName,
   });
 
   Future<HybridOtpVerificationResult> verifyHybridOtp({

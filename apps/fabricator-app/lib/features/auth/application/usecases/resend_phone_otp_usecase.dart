@@ -60,6 +60,7 @@ class ResendPhoneOtpUseCase {
         phoneNumber: phoneNumber,
         flow: flow,
         requestedRole: 'fabricator',
+        displayName: fullName,
       );
       if (hybridRequest.isWhatsapp) {
         await _updatePendingPhoneVerificationHybridState(

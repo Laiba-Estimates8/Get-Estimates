@@ -4,6 +4,8 @@ import 'package:app/features/auth/application/models/auth_navigation_result.dart
 import 'package:app/features/auth/application/usecases/resend_phone_otp_usecase.dart';
 import 'package:app/features/auth/application/usecases/submit_otp_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -69,8 +71,12 @@ class OtpVerificationState {
 
   bool get canConfirm =>
       otpCode.length == 6 &&
-      verificationId != null &&
-      verificationId!.isNotEmpty &&
+      ((channel == 'whatsapp' &&
+              sessionId != null &&
+              sessionId!.isNotEmpty) ||
+          (channel != 'whatsapp' &&
+              verificationId != null &&
+              verificationId!.isNotEmpty)) &&
       !isLoading;
 
   OtpVerificationState copyWith({
@@ -194,36 +200,47 @@ class OtpVerificationCubit extends Cubit<OtpVerificationState> {
         clearNavigation: true,
       ),
     );
-    final result = await _submitOtpVerification(
-      verificationId: verificationId ?? '',
-      smsCode: state.otpCode,
-      phoneNumber: state.phoneNumber,
-      draft: _loadDraft(),
-      channel: state.channel,
-      sessionId: state.sessionId,
-      fullNameOverride: state.fullNameOverride,
-      allowGuestProfileCompletion: state.allowGuestProfileCompletion,
-    );
-    result.when(
-      success: (navigation) {
-        emit(
-          state.copyWith(
-            status: OtpVerificationStatus.success,
-            navigation: navigation,
-          ),
-        );
-      },
-      failure: (failure) {
-        emit(
-          state.copyWith(
-            status: OtpVerificationStatus.failure,
-            errorMessage: failure.message,
-            otpCode: '',
-            clearNavigation: true,
-          ),
-        );
-      },
-    );
+    try {
+      final result = await _submitOtpVerification(
+        verificationId: verificationId ?? '',
+        smsCode: state.otpCode,
+        phoneNumber: state.phoneNumber,
+        draft: _loadDraft(),
+        channel: state.channel,
+        sessionId: state.sessionId,
+        fullNameOverride: state.fullNameOverride,
+        allowGuestProfileCompletion: state.allowGuestProfileCompletion,
+      );
+      result.when(
+        success: (navigation) {
+          emit(
+            state.copyWith(
+              status: OtpVerificationStatus.success,
+              navigation: navigation,
+            ),
+          );
+        },
+        failure: (failure) {
+          emit(
+            state.copyWith(
+              status: OtpVerificationStatus.failure,
+              errorMessage: failure.message,
+              otpCode: '',
+              clearNavigation: true,
+            ),
+          );
+        },
+      );
+    } catch (error) {
+      emit(
+        state.copyWith(
+          status: OtpVerificationStatus.failure,
+          errorMessage: _friendlyAsyncError(error),
+          otpCode: '',
+          clearNavigation: true,
+        ),
+      );
+    }
   }
 
   Future<void> resendOtp() async {
@@ -237,50 +254,59 @@ class OtpVerificationCubit extends Cubit<OtpVerificationState> {
         clearNavigation: true,
       ),
     );
-    final result = await _resendPhoneOtp(
-      phoneNumber: state.phoneNumber,
-      flow: state.flow,
-      draft: _loadDraft(),
-      currentChannel: state.channel,
-      fullNameOverride: state.fullNameOverride,
-      allowGuestProfileCompletion: state.allowGuestProfileCompletion,
-      phoneFallbackUnlocked: state.phoneFallbackUnlocked,
-    );
-    result.when(
-      success: (value) {
-        final args = value.navigation.arguments ?? const <String, dynamic>{};
-        final nextVerificationId =
-            args['verificationId'] as String? ?? state.verificationId;
-        final nextSessionId = args['sessionId'] as String? ?? state.sessionId;
-        final nextChannel = (args['channel'] as String?) ?? state.channel;
-        final nextCooldown =
-            (args['cooldownSeconds'] as int?) ?? state.cooldownSeconds;
-        final nextPhoneFallbackUnlocked =
-            (args['phoneFallbackUnlocked'] as bool?) ??
-            state.phoneFallbackUnlocked;
-        emit(
-          state.copyWith(
-            status: OtpVerificationStatus.resendSuccess,
-            infoMessage: value.message,
-            verificationId: nextVerificationId,
-            sessionId: nextSessionId,
-            channel: nextChannel,
-            cooldownSeconds: nextCooldown,
-            phoneFallbackUnlocked: nextPhoneFallbackUnlocked,
-            secondsRemaining: nextCooldown,
-          ),
-        );
-        _startResendTimer(nextCooldown);
-      },
-      failure: (failure) {
-        emit(
-          state.copyWith(
-            status: OtpVerificationStatus.resendFailure,
-            errorMessage: failure.message,
-          ),
-        );
-      },
-    );
+    try {
+      final result = await _resendPhoneOtp(
+        phoneNumber: state.phoneNumber,
+        flow: state.flow,
+        draft: _loadDraft(),
+        currentChannel: state.channel,
+        fullNameOverride: state.fullNameOverride,
+        allowGuestProfileCompletion: state.allowGuestProfileCompletion,
+        phoneFallbackUnlocked: state.phoneFallbackUnlocked,
+      );
+      result.when(
+        success: (value) {
+          final args = value.navigation.arguments ?? const <String, dynamic>{};
+          final nextVerificationId =
+              args['verificationId'] as String? ?? state.verificationId;
+          final nextSessionId = args['sessionId'] as String? ?? state.sessionId;
+          final nextChannel = (args['channel'] as String?) ?? state.channel;
+          final nextCooldown =
+              (args['cooldownSeconds'] as int?) ?? state.cooldownSeconds;
+          final nextPhoneFallbackUnlocked =
+              (args['phoneFallbackUnlocked'] as bool?) ??
+              state.phoneFallbackUnlocked;
+          emit(
+            state.copyWith(
+              status: OtpVerificationStatus.resendSuccess,
+              infoMessage: value.message,
+              verificationId: nextVerificationId,
+              sessionId: nextSessionId,
+              channel: nextChannel,
+              cooldownSeconds: nextCooldown,
+              phoneFallbackUnlocked: nextPhoneFallbackUnlocked,
+              secondsRemaining: nextCooldown,
+            ),
+          );
+          _startResendTimer(nextCooldown);
+        },
+        failure: (failure) {
+          emit(
+            state.copyWith(
+              status: OtpVerificationStatus.resendFailure,
+              errorMessage: failure.message,
+            ),
+          );
+        },
+      );
+    } catch (error) {
+      emit(
+        state.copyWith(
+          status: OtpVerificationStatus.resendFailure,
+          errorMessage: _friendlyAsyncError(error),
+        ),
+      );
+    }
   }
 
   void clearTransientState() {
@@ -316,5 +342,23 @@ class OtpVerificationCubit extends Cubit<OtpVerificationState> {
   Future<void> close() {
     _resendTimer?.cancel();
     return super.close();
+  }
+
+  String _friendlyAsyncError(Object error) {
+    if (error is FirebaseFunctionsException) {
+      final message = error.message?.trim() ?? '';
+      return message.isNotEmpty
+          ? message
+          : 'We could not complete the OTP request right now. Please try again.';
+    }
+    if (error is FirebaseAuthException) {
+      return error.message?.trim().isNotEmpty == true
+          ? error.message!.trim()
+          : 'Verification failed. Please try again.';
+    }
+    final message = error.toString().replaceFirst('Exception: ', '').trim();
+    return message.isNotEmpty
+        ? message
+        : 'We could not complete the OTP request right now. Please try again.';
   }
 }

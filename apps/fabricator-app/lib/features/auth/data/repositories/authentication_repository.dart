@@ -133,6 +133,7 @@ class AuthenticationRepository implements AuthSessionRepository {
     required String phoneNumber,
     required String flow,
     required String requestedRole,
+    String? displayName,
   }) async {
     final callable = FirebaseFunctions.instance.httpsCallable(
       'requestHybridOtp',
@@ -142,6 +143,7 @@ class AuthenticationRepository implements AuthSessionRepository {
           'phoneE164': phoneNumber.trim(),
           'flow': flow.trim(),
           'requestedRole': requestedRole.trim(),
+          'displayName': (displayName ?? '').trim(),
         });
     final data = Map<String, dynamic>.from(response.data);
     return HybridOtpRequestResult(
