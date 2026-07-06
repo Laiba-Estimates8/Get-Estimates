@@ -11,6 +11,7 @@ import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecas
 import 'package:app/features/auth/domain/usecases/load_pending_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/reset_non_fabricator_auth_session_usecase.dart';
 import 'package:app/features/auth/domain/usecases/save_auth_sign_up_draft_usecase.dart';
+import 'package:app/features/auth/presentation/config/otp_channel_entry_options.dart';
 import 'package:app/features/auth/presentation/cubit/otp_verification_cubit.dart';
 import 'package:app/features/auth/presentation/cubit/phone_entry_cubit.dart';
 import 'package:app/features/auth/presentation/widgets/fabricator_auth_gate.dart';
@@ -890,17 +891,50 @@ class _FabricatorGuestPhoneAuthSheetState
                                       const SizedBox(height: 12),
                                       _buildTermsRow(compact: true),
                                       const SizedBox(height: 14),
-                                      _buildPrimaryButton(
-                                        label: 'Send OTP',
-                                        enabled: canSend,
-                                        loading: state.isBusy,
-                                        onTap: () {
-                                          _phoneCubit.setAgreed(
-                                            _hasAcceptedTerms,
-                                          );
-                                          _phoneCubit.sendOtp();
-                                        },
-                                      ),
+                                      if (OtpChannelEntryOptions
+                                          .showWhatsappButton)
+                                        _buildPrimaryButton(
+                                          label: 'Send WhatsApp OTP',
+                                          enabled:
+                                              canSend &&
+                                              OtpChannelEntryOptions
+                                                  .enableWhatsappOtp,
+                                          loading:
+                                              state.isBusy &&
+                                              OtpChannelEntryOptions
+                                                  .enableWhatsappOtp,
+                                          onTap: () {
+                                            _phoneCubit.setAgreed(
+                                              _hasAcceptedTerms,
+                                            );
+                                            _phoneCubit.sendOtpForChannel(
+                                              'whatsapp',
+                                            );
+                                          },
+                                        ),
+                                      if (OtpChannelEntryOptions
+                                              .showWhatsappButton &&
+                                          OtpChannelEntryOptions
+                                              .showPhoneButton)
+                                        const SizedBox(height: 10),
+                                      if (OtpChannelEntryOptions
+                                          .showPhoneButton)
+                                        _buildPrimaryButton(
+                                          label: 'Send Phone OTP',
+                                          enabled:
+                                              canSend &&
+                                              OtpChannelEntryOptions
+                                                  .enablePhoneOtp,
+                                          loading: false,
+                                          onTap: () {
+                                            _phoneCubit.setAgreed(
+                                              _hasAcceptedTerms,
+                                            );
+                                            _phoneCubit.sendOtpForChannel(
+                                              'phone',
+                                            );
+                                          },
+                                        ),
                                     ],
                                   );
                                 },

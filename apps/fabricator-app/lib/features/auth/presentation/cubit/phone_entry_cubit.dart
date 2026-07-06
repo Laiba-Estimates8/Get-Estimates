@@ -127,6 +127,11 @@ class PhoneEntryCubit extends Cubit<PhoneEntryState> {
 
   Future<void> sendOtp() async {
     if (!state.canSend) return;
+    await sendOtpForChannel('whatsapp');
+  }
+
+  Future<void> sendOtpForChannel(String preferredChannel) async {
+    if (!state.canSend) return;
     final draft = _loadDraft();
     final phoneNumber = '+92${state.phoneDigits}';
     emit(
@@ -142,6 +147,7 @@ class PhoneEntryCubit extends Cubit<PhoneEntryState> {
         flow: state.flowKind,
         draft: draft,
         allowGuestProfileCompletion: state.allowGuestProfileCompletion,
+        preferredChannel: preferredChannel,
       );
       result.when(
         success: (value) {

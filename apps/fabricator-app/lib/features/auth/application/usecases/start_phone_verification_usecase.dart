@@ -49,46 +49,70 @@ class StartPhoneVerificationUseCase {
     required String flow,
     required AuthSignUpDraft draft,
     bool allowGuestProfileCompletion = false,
+    String preferredChannel = 'whatsapp',
   }) async {
     await _resetNonFabricatorAuthSession();
     await _saveDraft(draft.copyWith(phoneNumber: phoneNumber));
-    final hybridRequest = await _requestHybridOtp(
-      phoneNumber: phoneNumber,
-      flow: flow,
-      requestedRole: 'fabricator',
-      displayName: draft.fullName,
-    );
-    if (hybridRequest.isWhatsapp) {
+    final shouldRequestWhatsapp = preferredChannel.trim().toLowerCase() != 'phone';
+    if (shouldRequestWhatsapp) {
+      final hybridRequest = await _requestHybridOtp(
+        phoneNumber: phoneNumber,
+        flow: flow,
+        requestedRole: 'fabricator',
+        displayName: draft.fullName,
+      );
+      if (hybridRequest.isWhatsapp) {
+        await _savePendingPhoneVerification(
+          phoneNumber: phoneNumber,
+          flow: flow,
+          fullName: draft.fullName,
+          city: draft.city,
+          allowProfileCompletion: allowGuestProfileCompletion,
+          channel: 'whatsapp',
+          sessionId: hybridRequest.sessionId,
+          cooldownSeconds: hybridRequest.cooldownSeconds,
+          resendAttempt: hybridRequest.resendAttempt,
+        );
+        return Success(
+          PhoneVerificationFlowResult(
+            message: hybridRequest.message,
+            navigation: AuthNavigationResult(
+              routeName: AppRouter.loginSignupFiveOtpVerification,
+              arguments: <String, dynamic>{
+                'phoneNumber': phoneNumber,
+                'flow': flow,
+                'fullName': draft.fullName,
+                'city': draft.city,
+                'allowProfileCompletion': allowGuestProfileCompletion,
+                'channel': 'whatsapp',
+                'sessionId': hybridRequest.sessionId,
+                'cooldownSeconds': hybridRequest.cooldownSeconds,
+                'resendAttempt': hybridRequest.resendAttempt,
+                'phoneFallbackUnlocked': false,
+              },
+            ),
+          ),
+        );
+      }
+
       await _savePendingPhoneVerification(
         phoneNumber: phoneNumber,
         flow: flow,
         fullName: draft.fullName,
         city: draft.city,
         allowProfileCompletion: allowGuestProfileCompletion,
-        channel: 'whatsapp',
-        sessionId: hybridRequest.sessionId,
+        channel: 'phone',
         cooldownSeconds: hybridRequest.cooldownSeconds,
         resendAttempt: hybridRequest.resendAttempt,
+        phoneFallbackUnlocked: true,
       );
-      return Success(
-        PhoneVerificationFlowResult(
-          message: hybridRequest.message,
-          navigation: AuthNavigationResult(
-            routeName: AppRouter.loginSignupFiveOtpVerification,
-            arguments: <String, dynamic>{
-              'phoneNumber': phoneNumber,
-              'flow': flow,
-              'fullName': draft.fullName,
-              'city': draft.city,
-              'allowProfileCompletion': allowGuestProfileCompletion,
-              'channel': 'whatsapp',
-              'sessionId': hybridRequest.sessionId,
-              'cooldownSeconds': hybridRequest.cooldownSeconds,
-              'resendAttempt': hybridRequest.resendAttempt,
-              'phoneFallbackUnlocked': false,
-            },
-          ),
-        ),
+      return _startDirectPhoneVerification(
+        phoneNumber: phoneNumber,
+        flow: flow,
+        draft: draft,
+        allowGuestProfileCompletion: allowGuestProfileCompletion,
+        cooldownSeconds: hybridRequest.cooldownSeconds,
+        resendAttempt: hybridRequest.resendAttempt,
       );
     }
 
@@ -99,10 +123,29 @@ class StartPhoneVerificationUseCase {
       city: draft.city,
       allowProfileCompletion: allowGuestProfileCompletion,
       channel: 'phone',
-      cooldownSeconds: hybridRequest.cooldownSeconds,
-      resendAttempt: hybridRequest.resendAttempt,
+      cooldownSeconds: 180,
+      resendAttempt: 1,
       phoneFallbackUnlocked: true,
     );
+
+    return _startDirectPhoneVerification(
+      phoneNumber: phoneNumber,
+      flow: flow,
+      draft: draft,
+      allowGuestProfileCompletion: allowGuestProfileCompletion,
+      cooldownSeconds: 180,
+      resendAttempt: 1,
+    );
+  }
+
+  Future<Result<PhoneVerificationFlowResult>> _startDirectPhoneVerification({
+    required String phoneNumber,
+    required String flow,
+    required AuthSignUpDraft draft,
+    required bool allowGuestProfileCompletion,
+    required int cooldownSeconds,
+    required int resendAttempt,
+  }) async {
 
     final completer = Completer<Result<PhoneVerificationFlowResult>>();
 
@@ -190,8 +233,8 @@ class StartPhoneVerificationUseCase {
                     'city': draft.city,
                     'allowProfileCompletion': allowGuestProfileCompletion,
                     'channel': 'phone',
-                    'cooldownSeconds': hybridRequest.cooldownSeconds,
-                    'resendAttempt': hybridRequest.resendAttempt,
+                    'cooldownSeconds': cooldownSeconds,
+                    'resendAttempt': resendAttempt,
                     'phoneFallbackUnlocked': true,
                   },
                 ),

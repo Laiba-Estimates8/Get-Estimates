@@ -5,6 +5,7 @@ import 'package:app/core/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/auth/application/usecases/resolve_phone_entry_route_context_usecase.dart';
 import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
+import 'package:app/features/auth/presentation/config/otp_channel_entry_options.dart';
 import 'package:app/features/auth/presentation/cubit/phone_entry_cubit.dart';
 import 'package:app/shared/widgets/phone_verification_status_dialog.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
@@ -102,7 +103,12 @@ class _LoginSignupPageFourPhoneNumberState
 
   Future<void> _sendOtp() async {
     FocusScope.of(context).unfocus();
-    await _phoneEntryCubit.sendOtp();
+    await _phoneEntryCubit.sendOtpForChannel('whatsapp');
+  }
+
+  Future<void> _sendPhoneOtp() async {
+    FocusScope.of(context).unfocus();
+    await _phoneEntryCubit.sendOtpForChannel('phone');
   }
 
   Future<void> _showVerificationSuccess({required String message}) async {
@@ -396,58 +402,33 @@ class _LoginSignupPageFourPhoneNumberState
                             ],
                           ),
                           SizedBox(height: data.sy(12)),
-                          SizedBox(
-                            width: double.infinity,
-                            height: data.sy(40).clamp(36.0, 40.0),
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.centerLeft,
-                                  end: Alignment.centerRight,
-                                  colors: canSend
-                                      ? const [
-                                          Color(0xFF4C8F70),
-                                          Color(0xFF3A7057),
-                                        ]
-                                      : const [
-                                          Color(0xFFB6C2BD),
-                                          Color(0xFFA9B7B1),
-                                        ],
-                                ),
-                                borderRadius: BorderRadius.circular(data.sr(6)),
-                              ),
-                              child: Material(
-                                color: Colors.transparent,
-                                child: InkWell(
-                                  borderRadius: BorderRadius.circular(
-                                    data.sr(6),
-                                  ),
-                                  onTap: canSend ? _sendOtp : null,
-                                  child: Center(
-                                    child: isLoading
-                                        ? const SizedBox(
-                                            width: 20,
-                                            height: 20,
-                                            child: CircularProgressIndicator(
-                                              color: Colors.white,
-                                              strokeWidth: 2,
-                                            ),
-                                          )
-                                        : Text(
-                                            'Get OTP',
-                                            style: TextStyle(
-                                              color: Colors.white,
-                                              fontWeight: FontWeight.w600,
-                                              fontSize: data
-                                                  .sp(16)
-                                                  .clamp(12.0, 16.0),
-                                            ),
-                                          ),
-                                  ),
-                                ),
-                              ),
+                          if (OtpChannelEntryOptions.showWhatsappButton)
+                            _OtpEntryButton(
+                              height: data.sy(40).clamp(36.0, 40.0),
+                              borderRadius: data.sr(6),
+                              label: 'Send WhatsApp OTP',
+                              enabled:
+                                  canSend &&
+                                  OtpChannelEntryOptions.enableWhatsappOtp,
+                              loading:
+                                  isLoading &&
+                                  OtpChannelEntryOptions.enableWhatsappOtp,
+                              onTap: _sendOtp,
                             ),
-                          ),
+                          if (OtpChannelEntryOptions.showWhatsappButton &&
+                              OtpChannelEntryOptions.showPhoneButton)
+                            SizedBox(height: data.sy(8).clamp(6.0, 10.0)),
+                          if (OtpChannelEntryOptions.showPhoneButton)
+                            _OtpEntryButton(
+                              height: data.sy(40).clamp(36.0, 40.0),
+                              borderRadius: data.sr(6),
+                              label: 'Send Phone OTP',
+                              enabled:
+                                  canSend &&
+                                  OtpChannelEntryOptions.enablePhoneOtp,
+                              loading: false,
+                              onTap: _sendPhoneOtp,
+                            ),
                           SizedBox(height: data.sy(6).clamp(4.0, 8.0)),
                           Center(
                             child: Text.rich(
@@ -495,6 +476,70 @@ class _LoginSignupPageFourPhoneNumberState
             },
           );
         },
+      ),
+    );
+  }
+}
+
+class _OtpEntryButton extends StatelessWidget {
+  const _OtpEntryButton({
+    required this.height,
+    required this.borderRadius,
+    required this.label,
+    required this.enabled,
+    required this.loading,
+    required this.onTap,
+  });
+
+  final double height;
+  final double borderRadius;
+  final String label;
+  final bool enabled;
+  final bool loading;
+  final Future<void> Function() onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      height: height,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            colors: enabled
+                ? const [Color(0xFF4C8F70), Color(0xFF3A7057)]
+                : const [Color(0xFFB6C2BD), Color(0xFFA9B7B1)],
+          ),
+          borderRadius: BorderRadius.circular(borderRadius),
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(borderRadius),
+            onTap: enabled ? () => unawaited(onTap()) : null,
+            child: Center(
+              child: loading
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2,
+                      ),
+                    )
+                  : Text(
+                      label,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 16,
+                      ),
+                    ),
+            ),
+          ),
+        ),
       ),
     );
   }
