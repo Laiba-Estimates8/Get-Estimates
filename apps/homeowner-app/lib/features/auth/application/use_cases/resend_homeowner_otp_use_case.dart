@@ -1,10 +1,10 @@
 import 'dart:async';
 
-import 'package:app/core/auth/homeowner_otp_auth_flow.dart';
-import 'package:app/core/auth/otp_auth_resolution.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/features/auth/application/models/homeowner_auth_navigation_target.dart';
 import 'package:app/features/auth/application/models/homeowner_otp_result.dart';
+import 'package:app/features/auth/domain/models/homeowner_otp_auth_flow.dart';
+import 'package:app/features/auth/domain/models/otp_auth_resolution.dart';
 import 'package:app/features/auth/domain/repositories/homeowner_auth_repository.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 

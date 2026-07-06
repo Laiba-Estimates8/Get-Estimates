@@ -644,14 +644,23 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
   const HomeOwnerBidProjectSummaryCard({
     super.key,
     required this.data,
-    required this.doc,
+    this.doc,
+    this.projectData,
+    this.projectId,
+    this.bidCountOverride,
     required this.budgetFormatter,
     required this.showClosedTab,
     this.showViewBidButton = true,
-  });
+  }) : assert(
+         doc != null || (projectData != null && projectId != null),
+         'Provide either doc or projectData + projectId.',
+       );
 
   final ResponsivePageData data;
-  final DocumentSnapshot<Map<String, dynamic>> doc;
+  final DocumentSnapshot<Map<String, dynamic>>? doc;
+  final Map<String, dynamic>? projectData;
+  final String? projectId;
+  final int? bidCountOverride;
   final NumberFormat budgetFormatter;
   final bool showClosedTab;
   final bool showViewBidButton;
@@ -661,7 +670,8 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final darkCardInset = const Color(0xFF2F2F2F);
     final darkCard = const Color(0xFF3A3A3A);
-    final d = doc.data() ?? {};
+    final d = doc?.data() ?? projectData ?? <String, dynamic>{};
+    final effectiveProjectId = doc?.id ?? projectId ?? '';
     final rawTitle = (d['projectTitle'] ?? '').toString().trim();
     final detail = _detailLineFromBidProject(d);
     final title = rawTitle.isNotEmpty ? rawTitle : detail;
@@ -780,9 +790,13 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(data.sr(10)),
             ),
             child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-              stream: doc.reference.collection('responses').snapshots(),
+              stream: doc != null
+                  ? doc!.reference.collection('responses').snapshots()
+                  : null,
               builder: (context, rSnap) {
-                final n = rSnap.data?.docs.length ?? 0;
+                final n = doc != null
+                    ? (rSnap.data?.docs.length ?? 0)
+                    : (bidCountOverride ?? 0);
                 return Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -799,7 +813,7 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
                       child: _SyntheticViewsMetric(
                         data: data,
                         projectData: d,
-                        docId: doc.id,
+                        docId: effectiveProjectId,
                       ),
                     ),
                     Expanded(
@@ -855,7 +869,7 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
                       }
                       Navigator.of(context).pushNamed(
                         AppRouter.homeOwnerProjectBids,
-                        arguments: {'bidProjectId': doc.id},
+                        arguments: {'bidProjectId': effectiveProjectId},
                       );
                     },
                     child: Center(

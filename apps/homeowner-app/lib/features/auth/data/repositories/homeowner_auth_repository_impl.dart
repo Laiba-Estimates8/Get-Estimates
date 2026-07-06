@@ -1,8 +1,8 @@
-import 'package:app/core/auth/hybrid_otp_result.dart';
-import 'package:app/core/auth/homeowner_otp_auth_flow.dart';
-import 'package:app/core/auth/otp_auth_resolution.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/utils/app_debug_log.dart';
+import 'package:app/features/auth/domain/models/hybrid_otp_result.dart';
+import 'package:app/features/auth/domain/models/homeowner_otp_auth_flow.dart';
+import 'package:app/features/auth/domain/models/otp_auth_resolution.dart';
 import 'package:app/features/auth/domain/repositories/homeowner_auth_repository.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';

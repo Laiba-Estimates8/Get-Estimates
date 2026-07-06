@@ -1,13 +1,13 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/app_footer_version_label.dart';
-import 'package:app/core/auth/homeowner_auth_gate.dart';
+import 'package:app/features/auth/presentation/navigation/homeowner_auth_gate.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_theme_controller.dart';
 import 'package:app/features/profile/data/repositories/homeowner_profile_repository.dart';
 import 'package:app/features/profile/presentation/cubit/homeowner_profile_cubit.dart';
+import 'package:app/features/shell/presentation/widgets/home_owner_dashboard_shell_host.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
-import 'package:app/presentation/widgets/home_owner_dashboard_shell_host.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';

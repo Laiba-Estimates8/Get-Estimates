@@ -3,7 +3,7 @@ import 'dart:math' as math;
 
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
-import 'package:app/core/auth/sign_up_flow.dart';
+import 'package:app/features/auth/application/models/sign_up_flow.dart';
 import 'package:app/core/services/notification_service.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/core/theme/app_colors.dart';

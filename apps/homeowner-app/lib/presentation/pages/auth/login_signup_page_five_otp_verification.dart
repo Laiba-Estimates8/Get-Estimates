@@ -1,20 +1,20 @@
 import 'dart:async';
 
 import 'package:app/app/router/app_router.dart';
-import 'package:app/core/auth/homeowner_otp_auth_flow.dart';
-import 'package:app/core/auth/homeowner_auth_gate.dart';
-import 'package:app/core/auth/otp_auth_resolution.dart';
-import 'package:app/core/auth/otp_auth_resolution_messages.dart';
-import 'package:app/core/auth/phone_auth_error_messages.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/storage/local_storage_service.dart';
-import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/data/repositories/authentication_repository.dart';
+import 'package:app/features/auth/application/models/sign_up_flow.dart';
 import 'package:app/features/auth/application/use_cases/resend_homeowner_otp_use_case.dart';
 import 'package:app/features/auth/application/use_cases/submit_homeowner_otp_verification_use_case.dart';
+import 'package:app/features/auth/domain/models/homeowner_otp_auth_flow.dart';
+import 'package:app/features/auth/domain/models/otp_auth_resolution.dart';
 import 'package:app/features/auth/presentation/cubit/homeowner_otp_verification_cubit.dart';
+import 'package:app/features/auth/presentation/navigation/homeowner_auth_gate.dart';
+import 'package:app/features/auth/presentation/support/otp_auth_resolution_messages.dart';
+import 'package:app/features/auth/presentation/support/phone_auth_error_messages.dart';
 import 'package:app/features/auth/presentation/widgets/homeowner_guest_phone_auth_sheet.dart';
 import 'package:app/features/auth/presentation/widgets/homeowner_guest_profile_completion_sheet.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';

@@ -1,11 +1,11 @@
 import 'dart:async';
 
-import 'package:app/core/auth/homeowner_otp_auth_flow.dart';
-import 'package:app/core/auth/otp_auth_resolution.dart';
 import 'package:app/features/auth/application/models/homeowner_auth_navigation_target.dart';
 import 'package:app/features/auth/application/models/homeowner_otp_result.dart';
 import 'package:app/features/auth/application/use_cases/resend_homeowner_otp_use_case.dart';
 import 'package:app/features/auth/application/use_cases/submit_homeowner_otp_verification_use_case.dart';
+import 'package:app/features/auth/domain/models/homeowner_otp_auth_flow.dart';
+import 'package:app/features/auth/domain/models/otp_auth_resolution.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 

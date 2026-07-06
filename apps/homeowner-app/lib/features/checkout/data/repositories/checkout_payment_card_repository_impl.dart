@@ -1,4 +1,4 @@
-import 'package:app/core/home_owner/saved_payment_card_store.dart';
+import 'package:app/features/checkout/data/stores/saved_payment_card_store.dart';
 import 'package:app/features/checkout/domain/entities/checkout_payment_card.dart';
 import 'package:app/features/checkout/domain/repositories/checkout_payment_card_repository.dart';
 

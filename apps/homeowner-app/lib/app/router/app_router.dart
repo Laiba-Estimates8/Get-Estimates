@@ -8,43 +8,43 @@ import 'package:app/presentation/pages/auth/login_signup_page_four_phone_number.
 import 'package:app/presentation/pages/auth/login_signup_page_five_otp_verification.dart';
 import 'package:app/presentation/pages/auth/login_signup_page_six_sign_in.dart';
 import 'package:app/presentation/pages/roles/fabricator_interface_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_lets_calculate_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_lets_calculate_doors_gate_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_wardrobe_panels_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_aluminum_panels_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_aluminum_panels_details_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_aluminum_panels_design_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_aluminum_panels_summary_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_space_designer_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_exterior_plot_sizes_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_ceilings_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_ceilings_dimensions_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_safety_grills_dimensions_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_safety_grills_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_safety_grills_estimate_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_main_gate_estimate_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_ceilings_estimate_page.dart';
+import 'package:app/features/estimates/main_gate/presentation/pages/homeowner_lets_calculate_page.dart';
+import 'package:app/features/estimates/main_gate/presentation/pages/homeowner_lets_calculate_doors_gate_page.dart';
+import 'package:app/features/estimates/wardrobe_panels/presentation/pages/homeowner_wardrobe_panels_page.dart';
+import 'package:app/features/estimates/aluminum_panels/presentation/pages/homeowner_aluminum_panels_page.dart';
+import 'package:app/features/estimates/aluminum_panels/presentation/pages/homeowner_aluminum_panels_details_page.dart';
+import 'package:app/features/estimates/aluminum_panels/presentation/pages/homeowner_aluminum_panels_design_page.dart';
+import 'package:app/features/estimates/aluminum_panels/presentation/pages/homeowner_aluminum_panels_summary_page.dart';
+import 'package:app/features/space_designer/presentation/pages/home_owner_space_designer_page.dart';
+import 'package:app/features/estimates/main_gate/presentation/pages/homeowner_exterior_plot_sizes_page.dart';
+import 'package:app/features/estimates/ceilings/presentation/pages/homeowner_ceilings_page.dart';
+import 'package:app/features/estimates/ceilings/presentation/pages/homeowner_ceilings_dimensions_page.dart';
+import 'package:app/features/estimates/safety_grills/presentation/pages/homeowner_safety_grills_dimensions_page.dart';
+import 'package:app/features/estimates/safety_grills/presentation/pages/homeowner_safety_grills_page.dart';
+import 'package:app/features/estimates/safety_grills/presentation/pages/homeowner_safety_grills_estimate_page.dart';
+import 'package:app/features/estimates/main_gate/presentation/pages/homeowner_main_gate_estimate_page.dart';
+import 'package:app/features/estimates/ceilings/presentation/pages/homeowner_ceilings_estimate_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_home_browse_placeholder_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_inspiration_gallery_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_inspiration_product_details_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_visualize_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_window_estimate_details_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_window_estimate_type_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_window_estimate_summary_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_estimate_preview_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_notification_page.dart';
+import 'package:app/features/inspiration_gallery/presentation/pages/home_owner_inspiration_gallery_page.dart';
+import 'package:app/features/inspiration_gallery/presentation/pages/home_owner_inspiration_product_details_page.dart';
+import 'package:app/features/estimates/windows/presentation/pages/homeowner_visualize_page.dart';
+import 'package:app/features/estimates/windows/presentation/pages/homeowner_window_estimate_details_page.dart';
+import 'package:app/features/estimates/windows/presentation/pages/homeowner_window_estimate_type_page.dart';
+import 'package:app/features/estimates/windows/presentation/pages/homeowner_window_estimate_summary_page.dart';
+import 'package:app/features/estimates/preview/presentation/pages/homeowner_estimate_preview_page.dart';
+import 'package:app/features/notifications/presentation/pages/homeowner_notification_page.dart';
 import 'package:app/app/router/homeowner_shell_route_names.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_main_shell.dart';
 import 'package:app/presentation/pages/roles/home_owner_edit_profile_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_help_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_ai_chat_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_live_chat_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_chat_threads_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_checkout_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_checkout_payment_proof_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_project_bids_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_bid_vendor_chat_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_fabricator_profile_page.dart';
+import 'package:app/features/ai_chat/presentation/pages/home_owner_ai_chat_page.dart';
+import 'package:app/features/messaging/presentation/pages/homeowner_live_chat_page.dart';
+import 'package:app/features/messaging/presentation/pages/homeowner_chat_threads_page.dart';
+import 'package:app/features/checkout/presentation/pages/homeowner_checkout_page.dart';
+import 'package:app/features/checkout/presentation/pages/homeowner_checkout_payment_proof_page.dart';
+import 'package:app/features/bid_projects/presentation/pages/homeowner_project_bids_page.dart';
+import 'package:app/features/bid_projects/presentation/pages/homeowner_bid_vendor_chat_page.dart';
+import 'package:app/features/profile/presentation/pages/homeowner_fabricator_profile_page.dart';
 import 'package:app/features/shell/presentation/widgets/homeowner_protected_route_gate.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/home_owner/home_owner_saved_tab.dart';
@@ -504,7 +504,7 @@ class AppRouter {
             arguments: settings.arguments,
             message:
                 'Enter your phone number to view your homeowner notifications.',
-            child: const HomeOwnerNotificationPage(),
+            child: const HomeownerNotificationPage(),
           ),
           settings: settings,
         );

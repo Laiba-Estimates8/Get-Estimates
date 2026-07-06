@@ -1,6 +1,6 @@
-import 'package:app/core/home_owner/architecture_payment_terms.dart';
-import 'package:app/core/home_owner/cart_store.dart';
 import 'package:app/features/checkout/domain/repositories/checkout_order_repository.dart';
+import 'package:app/features/checkout/data/stores/cart_store.dart';
+import 'package:app/features/checkout/domain/support/architecture_payment_terms.dart';
 
 class CompleteCheckoutOrderUseCase {
   CompleteCheckoutOrderUseCase(this._repository);
