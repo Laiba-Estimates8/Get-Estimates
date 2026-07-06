@@ -37,6 +37,10 @@
           "function": "chatAssistant"
         },
         {
+          "source": "api/support-chat",
+          "function": "supportChatIngress"
+        },
+        {
           "source": "**",
           "destination": "/index.html"
         }

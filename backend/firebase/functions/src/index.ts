@@ -48,6 +48,14 @@ type ChatRequestBody = {
   model?: string;
 };
 
+type SupportChatRequestBody = {
+  sessionId?: string;
+  message?: string;
+  pageUrl?: string;
+  pageTitle?: string;
+  history?: ChatMessage[];
+};
+
 const CHAT_SYSTEM_PROMPT = `You are the friendly 24/7 virtual assistant for Get Estimates (brand: Murad Furnihome), an online furniture and interior-design store that gives clear cost estimates and white-glove delivery.
 
 You may only answer questions related to Get Estimates, Murad Furnihome, furniture, home decor, interior design, room styling, cost estimates, pricing, ordering, delivery, returns, and customer support for this store.
@@ -71,6 +79,68 @@ function normalizeChatHistory(rawHistory: unknown): ChatMessage[] {
       return content ? {role, content} : null;
     })
     .filter((entry): entry is ChatMessage => Boolean(entry));
+}
+
+function normalizeSupportSessionId(raw: unknown): string {
+  const value = String(raw ?? "").trim().toLowerCase();
+  const sanitized = value.replace(/[^a-z0-9_-]+/g, "_").slice(0, 80);
+  return sanitized || `web_${Date.now()}`;
+}
+
+function deriveSupportSubject(message: string): string {
+  const trimmed = message.trim();
+  if (!trimmed) return "Website support request";
+  const clipped = trimmed.replace(/\s+/g, " ").slice(0, 72);
+  return clipped.length < trimmed.length ? `${clipped}…` : clipped;
+}
+
+function detectSupportTopic(text: string): string {
+  const value = text.toLowerCase();
+  if (value.includes("estimate") || value.includes("price") || value.includes("pricing") || value.includes("quote")) {
+    return "Estimate";
+  }
+  if (value.includes("living room")) return "Living Room";
+  if (value.includes("bedroom")) return "Bedroom";
+  if (value.includes("kitchen")) return "Kitchen";
+  if (value.includes("bathroom")) return "Bathroom";
+  if (value.includes("main gate")) return "Main Gate";
+  if (value.includes("door")) return "Door";
+  if (value.includes("railing")) return "Railings";
+  if (value.includes("wardrobe")) return "Wardrobes";
+  if (value.includes("delivery") || value.includes("return") || value.includes("installation")) {
+    return "Delivery Support";
+  }
+  if (value.includes("design") || value.includes("style") || value.includes("interior")) {
+    return "Design Guidance";
+  }
+  return "Customer Support";
+}
+
+function buildWebsiteSupportSummary(message: string, history: ChatMessage[]) {
+  const userMessages = [...history, {role: "user" as const, content: message}]
+    .filter((entry) => entry.role === "user")
+    .map((entry) => clipText(entry.content, 220).trim())
+    .filter(Boolean);
+
+  const combined = userMessages.join(" ");
+  const topic = detectSupportTopic(combined);
+  const latest = userMessages[userMessages.length - 1] ?? message.trim();
+  const compactLatest = latest.replace(/\s+/g, " ").trim();
+  const subjectDetail = compactLatest.slice(0, 54);
+  const subject = subjectDetail ? `Website ${topic} - ${subjectDetail}` : `Website ${topic}`;
+
+  const preview = userMessages
+    .slice(-3)
+    .map((entry, index) => `Q${index + 1}: ${entry.replace(/\s+/g, " ").trim()}`)
+    .join(" | ")
+    .slice(0, 500);
+
+  return {
+    subject,
+    preview: preview || clipText(message, 200),
+    customerQuery: userMessages.join("\n").slice(0, 2500),
+    topic,
+  };
 }
 
 export const chatAssistant = onRequest(
@@ -149,6 +219,95 @@ export const chatAssistant = onRequest(
     } catch (err) {
       logger.error("chatAssistant failed", err);
       res.status(500).json({error: "Chat service failed."});
+    }
+  },
+);
+
+export const supportChatIngress = onRequest(
+  {
+    invoker: "public",
+    cors: true,
+  },
+  async (req, res) => {
+    if (req.method === "OPTIONS") {
+      res.status(204).send("");
+      return;
+    }
+
+    if (req.method !== "POST") {
+      res.status(405).json({error: "POST only"});
+      return;
+    }
+
+    const body = (req.body ?? {}) as SupportChatRequestBody;
+    const message = clipText(body.message, 4000).trim();
+    if (!message) {
+      res.status(400).json({error: "Missing message."});
+      return;
+    }
+
+    const sessionId = normalizeSupportSessionId(body.sessionId);
+    const threadId = `website_support_${sessionId}`;
+    const pageUrl = clipText(body.pageUrl, 500);
+    const pageTitle = clipText(body.pageTitle, 180);
+    const history = normalizeChatHistory(body.history);
+    const threadRef = admin.firestore().collection("support_threads").doc(threadId);
+    const messageRef = threadRef.collection("messages").doc();
+
+    try {
+      const existing = await threadRef.get();
+      const summary = buildWebsiteSupportSummary(message, history);
+      const fallbackSubject = deriveSupportSubject(message);
+      const subject = summary.subject.trim() || fallbackSubject;
+
+      const batch = admin.firestore().batch();
+
+      batch.set(
+        threadRef,
+        {
+          subject,
+          status: "open",
+          threadType: "website_chatbot",
+          sourceApp: "website",
+          sourceChannel: "chatbot",
+          requesterRole: "website_customer",
+          homeownerId: sessionId,
+          queueLabel: "Website Customer Support",
+          participantLabels: ["website_guest"],
+          participants: [],
+          preview: summary.preview,
+          lastMessage: clipText(message, 200),
+          customerQuery: summary.customerQuery,
+          supportTopic: summary.topic,
+          sessionId,
+          pageUrl,
+          pageTitle,
+          messageCount: admin.firestore.FieldValue.increment(1),
+          latestUserMessageAt: admin.firestore.FieldValue.serverTimestamp(),
+          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+          createdAt: existing.exists ?
+            (existing.data()?.createdAt ?? admin.firestore.FieldValue.serverTimestamp()) :
+            admin.firestore.FieldValue.serverTimestamp(),
+        },
+        {merge: true},
+      );
+
+      batch.set(messageRef, {
+        senderId: "website_guest",
+        senderType: "customer",
+        text: message,
+        sourceChannel: "chatbot",
+        pageUrl,
+        pageTitle,
+        historySnapshot: history,
+        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
+
+      await batch.commit();
+      res.status(200).json({ok: true, threadId});
+    } catch (err) {
+      logger.error("supportChatIngress failed", err);
+      res.status(500).json({error: "Support queue sync failed."});
     }
   },
 );

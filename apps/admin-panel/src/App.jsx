@@ -20,6 +20,7 @@ import SupportPage from "./pages/SupportPage";
 import FabricatorPage from "./pages/FabricatorPage";
 import RegisteredUsersPage from "./pages/RegisteredUsersPage";
 import UsersPage from "./pages/UsersPage";
+import BlogPostsPage from "./pages/BlogPostsPage";
 import CategoryImageMigrationPage from "./pages/CategoryImageMigrationPage";
 import DraftModule from "./components/DraftModule";
 
@@ -211,6 +212,14 @@ function App() {
           element={
             <FullAdminRoute user={user} userProfile={userProfile}>
               <ContactRequestPage />
+            </FullAdminRoute>
+          }
+        />
+        <Route
+          path="blog-posts"
+          element={
+            <FullAdminRoute user={user} userProfile={userProfile}>
+              <BlogPostsPage />
             </FullAdminRoute>
           }
         />

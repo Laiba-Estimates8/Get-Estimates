@@ -246,6 +246,18 @@ class _HomeOwnerInspirationGalleryPageState
         .toList();
   }
 
+  List<bool> _readBoolList(dynamic value) {
+    if (value is! List) {
+      return const <bool>[];
+    }
+    return value
+        .map(
+          (item) =>
+              item == true || item == 1 || item == 'true' || item == '1',
+        )
+        .toList();
+  }
+
   List<String> _collectAllTags(Map<String, dynamic> data) {
     final fromList = _readStringList(data['tags']);
     final singleTag = (data['tag'] ?? '').toString().trim();
@@ -931,6 +943,12 @@ class _HomeOwnerInspirationGalleryPageState
             imageUrl: imageUrl,
             fallbackImageUrl: fallbackImageUrl,
             galleryImageUrls: galleryImageUrls,
+            architectureImageKinds: _readStringList(
+              data['architectureImageKinds'],
+            ),
+            architectureLayoutLocked: _readBoolList(
+              data['architectureLayoutLocked'],
+            ),
             category: (data['category'] ?? '').toString().trim(),
             categoryId: categoryId,
             subCategory: (data['subCategory'] ?? '').toString().trim(),
@@ -982,6 +1000,12 @@ class _HomeOwnerInspirationGalleryPageState
             imageUrl: imageUrl,
             fallbackImageUrl: hero.fallbackUri,
             galleryImageUrls: galleryImageUrls,
+            architectureImageKinds: _readStringList(
+              data['architectureImageKinds'],
+            ),
+            architectureLayoutLocked: _readBoolList(
+              data['architectureLayoutLocked'],
+            ),
             category: (data['category'] ?? '').toString().trim(),
             categoryId: categoryId,
             subCategory: (data['subCategory'] ?? '').toString().trim(),
@@ -1283,7 +1307,9 @@ class _HomeOwnerInspirationGalleryPageState
     appDebugLog('[Gallery] load start');
 
     // FIX 5: reuse in-memory repository cache within 10-minute TTL.
-    if (!forceRefresh && InspirationRepository.hasFreshSessionCache) {
+    if (!forceRefresh &&
+        !_isArchitectureGalleryRoute &&
+        InspirationRepository.hasFreshSessionCache) {
       final cached = interleaveInspirationGalleryByCategory(
         _galleryItemsFromRepository(),
         (item) =>
@@ -1705,6 +1731,8 @@ class _HomeOwnerInspirationGalleryPageState
         'previewImageUrl': item.imageUrl,
         'fallbackImageUrl': item.fallbackImageUrl,
         'galleryImageUrls': item.galleryImageUrls,
+        'architectureImageKinds': item.architectureImageKinds,
+        'architectureLayoutLocked': item.architectureLayoutLocked,
         'description': item.description,
         'displayTags': item.displayTags,
         'windowEstimates': windowEstimates,
@@ -2536,6 +2564,8 @@ class _GalleryItemData {
     this.imageUrl,
     this.fallbackImageUrl,
     this.galleryImageUrls = const [],
+    this.architectureImageKinds = const [],
+    this.architectureLayoutLocked = const [],
     this.productId = '',
     this.initialAspectRatio = kPortraitPreviewAspectRatio,
   });
@@ -2554,6 +2584,12 @@ class _GalleryItemData {
 
   /// All gallery images (hero + `imageUrls` from Firestore). May be empty.
   final List<String> galleryImageUrls;
+
+  /// Architecture image kinds aligned to [galleryImageUrls].
+  final List<String> architectureImageKinds;
+
+  /// Architecture lock flags aligned to [galleryImageUrls].
+  final List<bool> architectureLayoutLocked;
   final String category;
   final String categoryId;
   final String subCategory;
