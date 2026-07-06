@@ -49,6 +49,7 @@ These are intentionally public or broadly readable:
 
 - `inspiration_gallery`
 - `products`
+- published `blog_posts`
 - related public media in Storage
 
 ### User-Owned Surfaces
@@ -67,6 +68,7 @@ These are normally owner-scoped:
 These require admin, support, or office operational roles:
 
 - shared configuration
+- draft and publishing management for `blog_posts`
 - social planner and reporting management
 - fabricator management
 - office operational collections

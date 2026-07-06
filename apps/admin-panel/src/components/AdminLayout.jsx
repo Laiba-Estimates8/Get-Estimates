@@ -227,6 +227,27 @@ function SocialShareIcon() {
   );
 }
 
+function BlogIcon() {
+  return (
+    <svg
+      className="h-5 w-5 shrink-0"
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <path
+        d="M6.5 4.5H17.5C18.6046 4.5 19.5 5.39543 19.5 6.5V19.5L16 17.7L12.5 19.5L9 17.7L5.5 19.5V6.5C5.5 5.39543 6.39543 4.5 7.5 4.5"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path d="M8.5 8.5H15.5M8.5 11.5H15.5M8.5 14.5H12.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 function UserIcon() {
   return (
     <svg
@@ -379,6 +400,7 @@ const mainNav = [
   },
   { to: "/inspiration-gallery", label: "Inspiration Gallery", iconType: "inspirationGallery" },
   { to: "/drafts", label: "Drafts", iconType: "drafts" },
+  { to: "/blog-posts", label: "Blog Posts", iconType: "blog" },
   { to: "/pricing-v2", label: "Prices of Material V2", iconType: "currency" },
   { to: "/bid-eye", label: "Bid Eye", iconType: "gavel" },
   { to: "/messages", label: "Messages", iconType: "bidMessages" },
@@ -566,6 +588,10 @@ function AdminLayout({ user, userProfile }) {
                   ) : item.iconType === "socialShare" ? (
                     <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
                       <SocialShareIcon />
+                    </span>
+                  ) : item.iconType === "blog" ? (
+                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
+                      <BlogIcon />
                     </span>
                   ) : item.iconType === "profile" ? (
                     <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">

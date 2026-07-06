@@ -1,5 +1,5 @@
 const HERO_VIDEO = "/hero-video.mp4";
-const HERO_POSTER = "/home-doors-gate.jpg";
+const HERO_POSTER = "/home-space-designer.jpg";
 const APP_STORE_URL = "https://apps.apple.com/";
 const GOOGLE_PLAY_URL = "https://play.google.com/store/apps";
 

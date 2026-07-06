@@ -4,6 +4,8 @@ This folder tracks day-wise changes for `apps/website`.
 
 ## Latest Entries
 
+- [2026-07-06](./2026-07-06.md) - Fixed the blog page so a single published post still appears in the stories section.
+- [2026-07-05](./2026-07-05.md) - Added live Blog page posts from admin publishing, plus homepage hero and logo refinements.
 - [2026-07-04](./2026-07-04.md) - Removed the duplicated website Firebase CLI config so shared deploys use the repo root only.
 - [2026-07-03](./2026-07-03.md) - Pointed the website backend docs to the new shared Firebase contract tree and app-specific migration rules.
 - [2026-07-02](./2026-07-02.md) - Added Meta Pixel and Conversion API website behavior tracking.
