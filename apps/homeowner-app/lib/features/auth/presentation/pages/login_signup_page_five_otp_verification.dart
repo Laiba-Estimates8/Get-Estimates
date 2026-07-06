@@ -83,10 +83,7 @@ class _LoginSignupPageFiveOtpVerificationState
     WidgetsBinding.instance.addObserver(this);
     _otpCubit = HomeownerOtpVerificationCubit(
       SubmitHomeownerOtpVerificationUseCase(_authRepository),
-      ResendHomeownerOtpUseCase(
-        _authRepository,
-        LocalStorageService.instance,
-      ),
+      ResendHomeownerOtpUseCase(_authRepository, LocalStorageService.instance),
     );
     _otpSubscription = _otpCubit.stream.listen(_handleOtpStateChanged);
   }
@@ -182,7 +179,8 @@ class _LoginSignupPageFiveOtpVerificationState
       case HomeownerOtpVerificationStatus.resent:
         final args = state.navigation?.arguments ?? const <String, Object?>{};
         setState(() {
-          _verificationId = args['verificationId'] as String? ?? _verificationId;
+          _verificationId =
+              args['verificationId'] as String? ?? _verificationId;
           _sessionId = args['sessionId'] as String? ?? _sessionId;
           _otpChannel = (args['channel'] as String?) ?? _otpChannel;
           _phoneFallbackUnlocked =
@@ -434,9 +432,7 @@ class _LoginSignupPageFiveOtpVerificationState
     }
   }
 
-  Future<void> _handleVerifiedResolution(
-    OtpAuthResolution resolution,
-  ) async {
+  Future<void> _handleVerifiedResolution(OtpAuthResolution resolution) async {
     switch (resolution.status) {
       case OtpAuthResolutionStatus.signupCreated:
       case OtpAuthResolutionStatus.signinSuccess:

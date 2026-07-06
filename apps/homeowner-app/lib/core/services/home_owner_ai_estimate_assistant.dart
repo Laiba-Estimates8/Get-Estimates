@@ -1,14 +1,10 @@
 import 'package:app/core/services/home_owner_ai_chat_client.dart';
-import 'package:app/data/services/material_pricing_service.dart';
+import 'package:app/features/estimates/shared/data/services/material_pricing_service.dart';
 import 'package:app/features/inspiration_gallery/data/datasources/inspiration_gallery_remote_data_source.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 
-enum HomeOwnerEstimateCategory {
-  mainGate,
-  ceilings,
-  railingsAndGrills,
-}
+enum HomeOwnerEstimateCategory { mainGate, ceilings, railingsAndGrills }
 
 class HomeOwnerEstimateAssistantResult {
   const HomeOwnerEstimateAssistantResult({
@@ -50,21 +46,20 @@ class HomeOwnerAiDesignSuggestion {
   final double? materialRatePerSqft;
 
   Map<String, dynamic> toJson() => {
-        'designId': designId,
-        'title': title,
-        'category': category,
-        'subcategory': subcategory,
-        if (productId != null && productId!.trim().isNotEmpty)
-          'productId': productId,
-        if (imageUrl != null && imageUrl!.trim().isNotEmpty) 'imageUrl': imageUrl,
-        if (fallbackImageUrl != null && fallbackImageUrl!.trim().isNotEmpty)
-          'fallbackImageUrl': fallbackImageUrl,
-        if (description.trim().isNotEmpty) 'description': description,
-        if (galleryImageUrls.isNotEmpty) 'galleryImageUrls': galleryImageUrls,
-        if (listedPricePkr != null) 'listedPricePkr': listedPricePkr,
-        if (materialRatePerSqft != null)
-          'materialRatePerSqft': materialRatePerSqft,
-      };
+    'designId': designId,
+    'title': title,
+    'category': category,
+    'subcategory': subcategory,
+    if (productId != null && productId!.trim().isNotEmpty)
+      'productId': productId,
+    if (imageUrl != null && imageUrl!.trim().isNotEmpty) 'imageUrl': imageUrl,
+    if (fallbackImageUrl != null && fallbackImageUrl!.trim().isNotEmpty)
+      'fallbackImageUrl': fallbackImageUrl,
+    if (description.trim().isNotEmpty) 'description': description,
+    if (galleryImageUrls.isNotEmpty) 'galleryImageUrls': galleryImageUrls,
+    if (listedPricePkr != null) 'listedPricePkr': listedPricePkr,
+    if (materialRatePerSqft != null) 'materialRatePerSqft': materialRatePerSqft,
+  };
 }
 
 class _EstimateRequest {
@@ -120,18 +115,18 @@ class _CatalogMatch {
       (materialRatePerSqft != null && materialRatePerSqft! > 0);
 
   HomeOwnerAiDesignSuggestion toSuggestion() => HomeOwnerAiDesignSuggestion(
-        designId: id.replaceFirst(RegExp(r'^(gallery|product):'), ''),
-        title: title,
-        category: category,
-        subcategory: subcategory,
-        productId: productId,
-        imageUrl: imageUrl,
-        fallbackImageUrl: fallbackImageUrl,
-        description: description,
-        galleryImageUrls: galleryImageUrls,
-        listedPricePkr: listedPricePkr,
-        materialRatePerSqft: materialRatePerSqft,
-      );
+    designId: id.replaceFirst(RegExp(r'^(gallery|product):'), ''),
+    title: title,
+    category: category,
+    subcategory: subcategory,
+    productId: productId,
+    imageUrl: imageUrl,
+    fallbackImageUrl: fallbackImageUrl,
+    description: description,
+    galleryImageUrls: galleryImageUrls,
+    listedPricePkr: listedPricePkr,
+    materialRatePerSqft: materialRatePerSqft,
+  );
 }
 
 class HomeOwnerAiEstimateAssistant {
@@ -153,7 +148,8 @@ class HomeOwnerAiEstimateAssistant {
     ].join(' \n ');
 
     final category = _detectCategory(allUserText);
-    final looksLikeEstimate = category != null ||
+    final looksLikeEstimate =
+        category != null ||
         _containsEstimateIntent(allUserText) ||
         _containsDimensionHints(allUserText);
     final looksLikeCatalogRequest = _containsCatalogIntent(allUserText);
@@ -174,10 +170,7 @@ class HomeOwnerAiEstimateAssistant {
       final reply = broadRoom == null
           ? 'I can calculate real estimates for Main Gate, Ceilings, and Railings & Grills. Tell me the category plus width and height in feet, for example: "ceiling 12 x 10 living room" or "main gate width 12 height 8".'
           : 'For ${_titleCase(broadRoom)} I need the item category first, because the app calculates by category. I can give a real estimate for ceilings, main gate, or railings & grills. Example: "living room ceiling 12 x 10".';
-      return HomeOwnerEstimateAssistantResult(
-        handled: true,
-        reply: reply,
-      );
+      return HomeOwnerEstimateAssistantResult(handled: true, reply: reply);
     }
 
     if (request.category == HomeOwnerEstimateCategory.ceilings &&
@@ -234,12 +227,14 @@ class HomeOwnerAiEstimateAssistant {
 
     final matches = await _searchCatalog(text);
     final lower = text.toLowerCase();
-    final wantsPrice = _containsEstimateIntent(lower) ||
+    final wantsPrice =
+        _containsEstimateIntent(lower) ||
         lower.contains('how much') ||
         lower.contains('price') ||
         lower.contains('pricing') ||
         lower.contains('cost');
-    final wantsIdeas = lower.contains('show') ||
+    final wantsIdeas =
+        lower.contains('show') ||
         lower.contains('idea') ||
         lower.contains('ideas') ||
         lower.contains('design') ||
@@ -283,30 +278,40 @@ class HomeOwnerAiEstimateAssistant {
         handled: true,
         reply:
             'I found matching inspiration designs, but this one does not have a stored PKR price yet:\n$suggestions\n\nTell me the exact design title you want, and I will use any available listed price or material rate from the app.',
-        designSuggestions: matches.take(3).map((m) => m.toSuggestion()).toList(),
+        designSuggestions: matches
+            .take(3)
+            .map((m) => m.toSuggestion())
+            .toList(),
       );
     }
 
     if (wantsIdeas) {
-      final lines = matches.take(3).map((m) {
-        final category = _catalogCategoryLabel(m);
-        final suffix = m.listedPricePkr != null && m.listedPricePkr! > 0
-            ? ' · ${_currency.format(m.listedPricePkr)}'
-            : '';
-        return '• ${m.title}${category.isEmpty ? '' : ' — $category'}$suffix';
-      }).join('\n');
+      final lines = matches
+          .take(3)
+          .map((m) {
+            final category = _catalogCategoryLabel(m);
+            final suffix = m.listedPricePkr != null && m.listedPricePkr! > 0
+                ? ' · ${_currency.format(m.listedPricePkr)}'
+                : '';
+            return '• ${m.title}${category.isEmpty ? '' : ' — $category'}$suffix';
+          })
+          .join('\n');
       return HomeOwnerEstimateAssistantResult(
         handled: true,
         reply:
             'Here are matching inspiration gallery designs from the app:\n$lines\n\nIf you want pricing, send the exact design name and I will check whether that item has a listed PKR price or a material rate saved.',
-        designSuggestions: matches.take(3).map((m) => m.toSuggestion()).toList(),
+        designSuggestions: matches
+            .take(3)
+            .map((m) => m.toSuggestion())
+            .toList(),
       );
     }
 
     return const HomeOwnerEstimateAssistantResult(handled: false);
   }
 
-  static Future<HomeOwnerEstimateAssistantResult> _buildCategoryShowcaseReply() async {
+  static Future<HomeOwnerEstimateAssistantResult>
+  _buildCategoryShowcaseReply() async {
     final sources = await fetchActiveInspirationSources();
     final productDocsById = <String, Map<String, dynamic>>{
       for (final doc in sources.productDocs) doc.id: doc.data(),
@@ -332,7 +337,9 @@ class HomeOwnerAiEstimateAssistant {
         fallbackImageUrl: _resolveFallbackImageUrl(data, linkedProduct),
         galleryImageUrls: _resolveGalleryImageUrls(data, linkedProduct),
         listedPricePkr: _listedPricePkrFromData(linkedProduct ?? data),
-        materialRatePerSqft: _materialRatePerSqftFromData(linkedProduct ?? data),
+        materialRatePerSqft: _materialRatePerSqftFromData(
+          linkedProduct ?? data,
+        ),
         score: 1,
         fromInspirationGallery: true,
       );
@@ -355,14 +362,19 @@ class HomeOwnerAiEstimateAssistant {
 
     final categories = grouped.values.toList()
       ..sort((a, b) => a.category.compareTo(b.category));
-    final lines = categories.take(6).map((item) {
-      final pricing = item.listedPricePkr != null && item.listedPricePkr! > 0
-          ? ' · ${_currency.format(item.listedPricePkr)}'
-          : item.materialRatePerSqft != null && item.materialRatePerSqft! > 0
+    final lines = categories
+        .take(6)
+        .map((item) {
+          final pricing =
+              item.listedPricePkr != null && item.listedPricePkr! > 0
+              ? ' · ${_currency.format(item.listedPricePkr)}'
+              : item.materialRatePerSqft != null &&
+                    item.materialRatePerSqft! > 0
               ? ' · ${_currency.format(item.materialRatePerSqft)} / sq ft'
               : '';
-      return '• ${_titleCase(item.category)}: ${item.title}$pricing';
-    }).join('\n');
+          return '• ${_titleCase(item.category)}: ${item.title}$pricing';
+        })
+        .join('\n');
 
     return HomeOwnerEstimateAssistantResult(
       handled: true,
@@ -644,7 +656,9 @@ class HomeOwnerAiEstimateAssistant {
     final category = (data['category'] ?? '').toString().toLowerCase();
     final subcategory = (data['subCategory'] ?? '').toString().toLowerCase();
     final description = (data['description'] ?? '').toString().toLowerCase();
-    final tags = _stringListFrom(data['tags']).map((e) => e.toLowerCase()).toList();
+    final tags = _stringListFrom(
+      data['tags'],
+    ).map((e) => e.toLowerCase()).toList();
     final tokens = _catalogTokens(query);
     if (tokens.isEmpty) return 0;
 

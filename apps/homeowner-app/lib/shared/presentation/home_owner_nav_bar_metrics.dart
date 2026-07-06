@@ -8,11 +8,10 @@ const double kHomeOwnerNavBarContentHeightMax = 86;
 const double kHomeOwnerNavIconSizeMin = 22;
 const double kHomeOwnerNavIconSizeMax = 28;
 
-double homeOwnerNavBarContentHeight(
-  double Function(double) sy,
-) {
-  return sy(kHomeOwnerNavBarContentDesignPx)
-      .clamp(kHomeOwnerNavBarContentHeightMin, kHomeOwnerNavBarContentHeightMax);
+double homeOwnerNavBarContentHeight(double Function(double) sy) {
+  return sy(
+    kHomeOwnerNavBarContentDesignPx,
+  ).clamp(kHomeOwnerNavBarContentHeightMin, kHomeOwnerNavBarContentHeightMax);
 }
 
 double homeOwnerNavIconSide(double Function(double) sr) {

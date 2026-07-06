@@ -1,6 +1,6 @@
 import 'package:app/app/router/app_router.dart';
-import 'package:app/core/home_owner/home_owner_saved_tab.dart';
-import 'package:app/core/home_owner/estimate_folder_icons.dart';
+import 'package:app/features/shell/presentation/navigation/home_owner_saved_tab.dart';
+import 'package:app/shared/widgets/estimate_folder_icons.dart';
 import 'package:app/features/checkout/data/stores/user_purchased_assets_store.dart';
 import 'package:app/features/estimates/shared/data/stores/saved_estimates_store.dart';
 import 'package:app/features/estimates/shared/presentation/support/saved_estimate_navigation.dart';
@@ -10,7 +10,7 @@ import 'package:app/features/auth/application/use_cases/homeowner_auth_session_u
 import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_feature_access.dart';
 import 'package:app/features/inspiration_gallery/presentation/support/homeowner_inspiration_feature_access.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
-import 'package:app/presentation/widgets/home_owner_saved_preview_grid.dart';
+import 'package:app/shared/widgets/home_owner_saved_preview_grid.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_dashboard_shell_host.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';

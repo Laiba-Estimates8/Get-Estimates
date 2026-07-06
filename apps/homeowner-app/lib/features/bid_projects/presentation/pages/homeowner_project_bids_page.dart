@@ -1,5 +1,5 @@
 import 'package:app/app/router/app_router.dart';
-import 'package:app/core/home_owner/embedded_svg_picture.dart';
+import 'package:app/shared/widgets/embedded_svg_picture.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/bid_projects/data/repositories/firestore_bid_projects_repository.dart';
@@ -10,8 +10,8 @@ import 'package:app/features/bid_projects/domain/usecases/watch_bid_project_view
 import 'package:app/features/bid_projects/presentation/cubit/homeowner_bid_project_bids_cubit.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_bottom_nav.dart';
-import 'package:app/presentation/widgets/home_owner_marketplace_estimate_price_card.dart';
-import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
+import 'package:app/features/bid_projects/presentation/widgets/home_owner_marketplace_estimate_price_card.dart';
+import 'package:app/shared/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/shared/widgets/firestore_image.dart';

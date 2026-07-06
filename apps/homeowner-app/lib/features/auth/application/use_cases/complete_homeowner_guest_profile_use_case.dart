@@ -16,10 +16,7 @@ class CompleteHomeownerGuestProfileUseCase {
       OtpAuthFinalizeRequest(
         flow: HomeownerOtpAuthFlow.signup,
         phoneE164: phoneNumber,
-        signupDraft: OtpSignupDraft(
-          fullName: fullName,
-          city: city,
-        ),
+        signupDraft: OtpSignupDraft(fullName: fullName, city: city),
       ),
     );
   }

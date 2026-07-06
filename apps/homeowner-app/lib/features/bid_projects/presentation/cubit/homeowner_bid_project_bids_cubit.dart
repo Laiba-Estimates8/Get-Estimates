@@ -64,22 +64,10 @@ class HomeownerBidProjectBidsCubit extends Cubit<HomeownerBidProjectBidsState> {
 
   void start(String bidProjectId) {
     _subscription?.cancel();
-    emit(
-      state.copyWith(
-        loading: true,
-        clearError: true,
-        clearFlash: true,
-      ),
-    );
+    emit(state.copyWith(loading: true, clearError: true, clearFlash: true));
     _subscription = _watchBidProjectView(bidProjectId).listen(
       (view) {
-        emit(
-          state.copyWith(
-            loading: false,
-            view: view,
-            clearError: true,
-          ),
-        );
+        emit(state.copyWith(loading: false, view: view, clearError: true));
       },
       onError: (Object error, StackTrace stackTrace) {
         emit(state.copyWith(loading: false, error: '$error'));
@@ -91,13 +79,7 @@ class HomeownerBidProjectBidsCubit extends Cubit<HomeownerBidProjectBidsState> {
     required String bidProjectId,
     required HomeownerBidResponse response,
   }) async {
-    emit(
-      state.copyWith(
-        mutating: true,
-        clearError: true,
-        clearFlash: true,
-      ),
-    );
+    emit(state.copyWith(mutating: true, clearError: true, clearFlash: true));
     try {
       await _acceptBid(bidProjectId: bidProjectId, response: response);
       emit(
@@ -115,13 +97,7 @@ class HomeownerBidProjectBidsCubit extends Cubit<HomeownerBidProjectBidsState> {
     required String bidProjectId,
     required HomeownerBidResponse response,
   }) async {
-    emit(
-      state.copyWith(
-        mutating: true,
-        clearError: true,
-        clearFlash: true,
-      ),
-    );
+    emit(state.copyWith(mutating: true, clearError: true, clearFlash: true));
     try {
       await _rejectBid(bidProjectId: bidProjectId, response: response);
       emit(

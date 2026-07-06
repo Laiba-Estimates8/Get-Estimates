@@ -25,7 +25,8 @@ class HomeownerGuestProfileCompletionState {
   final String? errorMessage;
   final OtpAuthResolution? resolution;
 
-  bool get isLoading => status == HomeownerGuestProfileCompletionStatus.submitting;
+  bool get isLoading =>
+      status == HomeownerGuestProfileCompletionStatus.submitting;
 
   HomeownerGuestProfileCompletionState copyWith({
     HomeownerGuestProfileCompletionStatus? status,

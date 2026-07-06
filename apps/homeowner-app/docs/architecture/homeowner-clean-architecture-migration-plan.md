@@ -4,112 +4,103 @@ This document is the source of truth for moving `apps/homeowner-app` to the targ
 
 ## Goal
 
-Move the homeowner app from its current hybrid structure into feature-based clean architecture that matches the repo standard and follows the same direction already established in `apps/fabricator-app`.
+Finish the homeowner migration all the way to the target clean architecture end state:
 
-## Target Outcomes
+- feature-based ownership under `lib/features/`
+- technical-only `lib/core/`
+- reusable app-wide code under `lib/shared/`
+- no active production dependency on legacy `lib/presentation/`, `lib/data/`, or `lib/screens/`
 
-- `lib/features/` becomes the default home for homeowner business features.
-- `lib/core/` keeps technical-only infrastructure.
-- `lib/shared/` is introduced for reusable UI, validators, value objects, and app-level presentation helpers.
-- `lib/data/`, `lib/presentation/`, and `lib/screens/` stop growing and are reduced feature by feature until they can be retired.
-- Firebase, Firestore, Storage, and backend access stays inside feature data layers.
-- UI flows move to BLoC or Cubit driven MVVM.
-- Repositories become explicit contracts plus implementations, with offline-first shape where practical.
+## Real Status On 2026-07-06
 
-## Current State Summary
+The homeowner migration is in the final cleanup phase, not the early migration phase.
 
-The homeowner app already has part of the target direction:
+Current measured blocker counts:
 
-- `lib/app/`
-- `lib/core/`
-- `lib/shared/`
-- `lib/features/auth`
-- `lib/features/bid_projects`
-- `lib/features/shell`
-- active slices under `features/profile`, `features/notifications`, `features/projects`, `features/messaging`, `features/inspiration_gallery`, `features/ai_chat`, `features/checkout`, `features/space_designer`, and `features/estimates/**`
+- `lib/presentation/`: 12 files
+- `lib/data/`: 4 files
+- `lib/core/auth/`: 10 files
+- `lib/core/home_owner/`: 22 files
+- `lib/screens/`: 0 files on disk, but 1 legacy `screens` import still exists in the router
+- live files importing `package:app/presentation/`: 42
+- live files importing `package:app/data/`: 4
+- live files importing `package:app/screens/`: 1
+- legacy route imports still present in `app_router.dart`: 7
 
-The homeowner app also still has legacy structure that conflicts with the target:
+This means:
 
-- `lib/data/`
-- `lib/presentation/`
-- `lib/screens/`
-- business-heavy files inside `lib/core/auth` and `lib/core/home_owner`
+- the migration is much closer to completion than the earlier docs described
+- most feature destinations already exist
+- the remaining work is now a controlled final cutover and deletion program
+- the app is still not 100 percent complete yet, so deletion must remain gated
 
-This means the safest path is staged migration, not rewrite.
+## What Is Already Substantially Migrated
 
-## Migration Status Snapshot
+These areas should now be treated as cleanup and ownership convergence, not first-pass migration:
 
-Status on `2026-07-06` after the latest auth and feature-lane cutovers:
+- `features/auth`
+- `features/shell`
+- `features/profile`
+- `features/notifications`
+- `features/messaging`
+- `features/projects`
+- `features/bid_projects`
+- `features/inspiration_gallery`
+- `features/ai_chat`
+- `features/space_designer`
+- `features/checkout`
+- `features/estimates/**`
+- `shared/` baseline widgets and presentation helpers
 
-- Partially migrated
-- Not ready for legacy-folder deletion
+## What Still Blocks 100 Percent Completion
 
-Confirmed remaining legacy footprint:
+### Blocker 1 - Router Still Imports Legacy Paths
 
-- `lib/presentation/` still contains 71 files
-- `lib/data/` still contains 7 files
-- `lib/core/auth/` still contains 10 files
-- `lib/core/home_owner/` still contains 30 files
-- `lib/screens/` still contains 1 file
+`apps/homeowner-app/lib/app/router/app_router.dart` still imports:
 
-Meaning:
+- `presentation/pages/onboarding/splash_page.dart`
+- `presentation/pages/onboarding/onboarding_page_two.dart`
+- `presentation/pages/onboarding/onboarding_page_three.dart`
+- `presentation/pages/roles/fabricator_interface_page.dart`
+- `presentation/pages/roles/home_owner_home_browse_placeholder_page.dart`
+- `presentation/pages/roles/home_owner_help_page.dart`
+- `screens/test_watermark_screen.dart`
 
-- The migration direction is working
-- Most major homeowner features now have a feature-owned destination
-- The migration is not complete because router ownership, legacy imports, and compatibility wrappers still exist
-- Legacy folders must not be deleted yet
+### Blocker 2 - Feature Pages Still Import Legacy Presentation Widgets
 
-## What Is Already Substantially Complete
+The remaining `presentation` imports are concentrated in:
 
-These slices now have meaningful feature ownership in place and should be treated as cleanup-and-cutover work, not as first-time migrations:
+- shell/home surface
+- bid-project widgets and pages
+- projects widgets and pages
+- notifications and messaging pages
+- checkout pages
+- inspiration product-details page
+- many estimate pages
 
-- Auth:
-  - feature-owned repository, use cases, Cubits, support models, and auth gate exist
-  - guest auth sheet now uses the same feature-owned view-model path as the main auth screens
-  - `core/auth/` is reduced mostly to compatibility exports plus a small set of leftover utilities
-- Shared UI:
-  - reusable shared presentation and widget helpers now live under `lib/shared/`
-- Shell:
-  - homeowner shell route names, shell navigation, and shell widgets have a feature-owned home under `features/shell`
-- Communication and account:
-  - profile, notifications, messaging, and projects have feature-owned pages and data/state seams
-  - several legacy role pages are now wrappers
-- Inspiration, AI chat, and space designer:
-  - page ownership and several business helpers have already moved into feature folders
-- Estimates and checkout:
-  - feature-owned estimate and checkout destinations now exist and the main cutover work has started or landed for those surfaces
+### Blocker 3 - A Small Legacy Data Layer Still Has Live Consumers
 
-## What Still Actually Blocks Completion
+The remaining `data` imports are concentrated in:
 
-At this stage, the remaining migration work is less about creating new feature folders and more about deleting the old ownership safely.
+- pricing helpers used by bid-project and project summary widgets
+- legacy category backend export path
+- technical AI estimate support
 
-The main blockers are:
+### Blocker 4 - Business-Oriented Homeowner Helpers Still Live In `core/home_owner/`
 
-- `app_router.dart` still points to many legacy `presentation/pages/**` and `screens/**` targets
-- live imports still point at `lib/presentation/**`, `lib/data/**`, and `lib/screens/**`
-- compatibility wrappers still exist by design under legacy presentation and some `core/` and `data/` paths
-- a small set of auth and homeowner utilities still live outside the final feature owners
-- `core/home_owner/` still needs final technical-versus-business classification
+`core/home_owner/` is smaller now, but final classification is still required for:
 
-## Architecture Rules To Follow
+- home interface ownership
+- estimate options and helper assets
+- cart and purchased-assets support
+- saved/shell navigation support
+- remaining business-facing stores and helper utilities
 
-- Use `features/<feature>/presentation` for screens, widgets, blocs, cubits, states, and view wiring.
-- Use `features/<feature>/domain` for entities, value objects, and repository contracts.
-- Use `features/<feature>/application` for use cases and orchestration actions.
-- Use `features/<feature>/data` for datasources, DTOs, local models, mappers, and repository implementations.
-- Keep `core/` technical only.
-- Move reusable app-wide widgets into `shared/`, not `core/`.
-- Keep Firebase contract changes at repo root if schema, rules, indexes, or storage policy change.
+### Blocker 5 - Temporary Compatibility Adapters Still Exist Intentionally
 
-## Migration Principles
+Some legacy files are still acting as safe bridge points. They must be removed only after imports and route ownership are fully cut over.
 
-- Migrate one feature slice at a time.
-- Do not pause product work for a big-bang rewrite.
-- Every touched legacy screen should move closer to feature ownership.
-- Add compatibility adapters only when needed to keep the app shipping.
-- Prefer moving code, then simplifying code, then deleting old entry points after verification.
-
-## Proposed Target Folder Shape
+## Final Target Structure
 
 ```text
 apps/homeowner-app/lib/
@@ -122,169 +113,166 @@ apps/homeowner-app/lib/
     ├── profile/
     ├── notifications/
     ├── messaging/
+    ├── projects/
     ├── bid_projects/
+    ├── checkout/
     ├── inspiration_gallery/
     ├── ai_chat/
-    ├── checkout/
-    ├── projects/
-    ├── estimates/
-    │   ├── windows/
-    │   ├── main_gate/
-    │   ├── safety_grills/
-    │   ├── aluminum_panels/
-    │   ├── ceilings/
-    │   ├── wardrobe_panels/
-    │   ├── preview/
-    │   └── saved_estimates/
-    └── space_designer/
+    ├── space_designer/
+    └── estimates/
+        ├── aluminum_panels/
+        ├── ceilings/
+        ├── main_gate/
+        ├── preview/
+        ├── safety_grills/
+        ├── saved_estimates/
+        ├── shared/
+        ├── wardrobe_panels/
+        └── windows/
 ```
 
-## Phase Plan
+## Final Migration Principles
 
-### Phase 0 - Freeze The Migration Rules
+- Do not create new business logic in `lib/presentation/`, `lib/data/`, or `lib/screens/`.
+- Do not delete legacy files until route and import gates are clean.
+- Prefer one owner per file.
+- Move import ownership first, then delete adapters.
+- Keep `core/` technical only.
+- Keep reusable app-wide UI under `shared/`.
+- Keep feature-specific UI inside its feature.
 
-- Treat this file as the migration source of truth.
-- Treat the coordination file as the source of truth for workstream ownership.
-- Do not add new business logic to `lib/data/`, `lib/presentation/`, or `lib/screens/`.
-- Do not add new feature behavior to `lib/core/auth` or `lib/core/home_owner` unless it is purely technical or temporary bridge code.
+## Five-Chat Final Execution Model
 
-### Phase 1 - Baseline And Safety Rails
+Use exactly five chats. Each chat owns one lane only.
 
-- Create `lib/shared/` with initial folders for widgets, validators, value objects, models, enums, and presentation helpers.
-- Define homeowner feature inventory and map every legacy file to a target owner.
-- Add a migration tracker table for each feature slice.
-- Add architecture boundary linting or CI checks when the team is ready.
+### Chat 1 - Router And Startup Lane
 
-### Phase 2 - App Shell Alignment
+Owns:
 
-- Audit `lib/app/`, router, navigation helpers, and app startup flow.
-- Keep app-wide routing, theme, localization, and shell bootstrap in `app/` plus technical `core/`.
-- Extract shell-specific business behavior into `features/shell/`.
-- Move reusable route guards or auth-session readers to the smallest valid layer.
+- `apps/homeowner-app/lib/app/router/**`
+- new feature-owned onboarding, help, placeholder, and fabricator route targets
+- `apps/homeowner-app/lib/main.dart` only if needed for route/startup cleanup
 
-### Phase 3 - Auth Slice Stabilization
+Must finish:
 
-- Completed in large part.
-- Remaining auth work is now:
-  - add feature-owned auth page entry points if needed
-  - cut router/import ownership away from `lib/presentation/pages/auth/`
-  - retire the compatibility adapter in `lib/data/repositories/authentication_repository.dart` when no longer needed
-  - classify or relocate the remaining non-feature auth utilities such as synthetic email and retired quick-sign-in cleanup when their downstream owners are ready
+- cut router imports off legacy onboarding, help, placeholder, fabricator, and debug paths
+- create canonical feature-owned page locations where missing
+- reduce or delete the last legacy route-owner pages only after the router is clean
 
-### Phase 4 - Shared UI And Utility Extraction
+Must not edit:
 
-- Move reusable widgets from `lib/presentation/widgets` into `lib/shared/widgets` when they are truly cross-feature.
-- Keep feature-specific widgets inside feature presentation folders.
-- Move app-wide validators and reusable value formatting helpers into `shared/`.
-- Leave technical services in `core/`.
+- bid-project pricing widgets
+- estimate widget cleanup
+- auth internals beyond stable feature-owned entry points
 
-### Phase 5 - Shell And Homeowner Surface Slices
+### Chat 2 - Shell And Home Surface Lane
 
-- Mostly completed.
-- Remaining work is:
-  - replace the remaining live imports that still point at legacy shell widgets or role-page wrappers
-  - move router targets from legacy page files to feature-owned page files directly
+Owns:
 
-### Phase 6 - Estimate Domain Split
+- `apps/homeowner-app/lib/features/shell/**`
+- home surface ownership now still living under legacy `presentation/pages/roles/home_owner_interface_page.dart`
+- shell-specific legacy widgets and helpers
 
-- Feature-owned estimate destinations now exist.
-- Remaining work is:
-  - finish direct-import cleanup so legacy estimate role-page wrappers can be deleted
-  - finish removing estimate dependencies from old `lib/data/services/**` and `core/home_owner/**` compatibility layers
-  - verify estimate PDF and pricing helpers end up under the right feature-owned or technical-only destination
+Must finish:
 
-### Phase 7 - Bid Projects And Marketplace Alignment
+- move home-surface ownership behind feature-owned shell pages/widgets
+- cut `HomeOwnerMainShell` off legacy home interface and floating-cart dependencies
+- classify shell-only helpers out of `core/home_owner/` where practical
 
-- Expand the existing `features/bid_projects` slice until homeowner proposal listing, proposal detail, chat entry, accept, reject, and follow-up actions are fully owned there.
-- Remove remaining bid-project dependencies from legacy `presentation/pages/roles` and `core/home_owner`.
-- Keep any shared backend contract changes aligned with the root Firebase source of truth.
+Must not edit:
 
-### Phase 8 - Inspiration, AI Chat, And Space Designer
+- bid-project pricing
+- estimate feature pages outside shell ownership
+- shared router ownership except through agreed handoff
 
-- Mostly completed.
-- Remaining work is:
-  - remove wrapper/export layers after direct imports converge
-  - continue trimming inline page state where it still behaves like copied legacy presentation
+### Chat 3 - Shared Widget And Legacy Presentation Import Lane
 
-### Phase 9 - Legacy Retirement
+Owns:
 
-- Delete empty or replaced code from:
-  - `lib/screens/`
-  - `lib/presentation/`
-  - `lib/data/`
-  - business-heavy areas of `lib/core/home_owner`
-  - business-heavy areas of `lib/core/auth`
-- Remove temporary adapters after each feature cutover is stable.
+- remaining reusable legacy widgets under `apps/homeowner-app/lib/presentation/widgets/**`
+- new canonical destinations under `apps/homeowner-app/lib/shared/**`
+- feature-local widget moves when a widget is not truly shared
 
-## Final Stretch Priorities
+Must finish:
 
-The correct priority order for the current state is:
+- drive the remaining 42 live `presentation` imports toward `shared/**`, `features/**`, or `features/shell/**`
+- remove summary, mint-sheet, wizard, bottom-nav, CTA, gallery, and preview adapters from the remaining feature pages
+- leave only wrappers that are still genuinely needed by other active lanes
 
-1. Router cutover from legacy auth, onboarding, role, and debug pages to feature-owned pages
-2. Replace live `presentation/**`, `data/**`, and `screens/**` imports with canonical `features/**`, `shared/**`, or technical `core/**` imports
-3. Remove compatibility adapters and wrapper files only after import searches are clean
-4. Delete legacy folders in the safe order defined by the final migration plan
+Must not edit:
 
-## Workstream Inventory
+- router startup ownership
+- auth business logic
+- backend service contracts
 
-| Workstream | Target Owner | Primary Source Today | End State |
-| --- | --- | --- | --- |
-| App shell and router | `app/` + `features/shell` | `lib/app`, `lib/presentation/widgets` | stable shell composition |
-| Auth | `features/auth` | `lib/presentation/pages/auth`, `lib/core/auth`, `lib/data/repositories` | fully feature-owned |
-| Bid projects | `features/bid_projects` | mixed feature + role pages + `core/home_owner` | fully feature-owned |
-| Profile and account | `features/profile` | role pages + stores | fully feature-owned |
-| Notifications | `features/notifications` | role pages + `core/home_owner` helpers | fully feature-owned |
-| Messaging and live chat | `features/messaging` | role pages + `core/home_owner` helpers | fully feature-owned |
-| Inspiration gallery | `features/inspiration_gallery` | role pages + `core/home_owner` repository | fully feature-owned |
-| AI chat | `features/ai_chat` | role pages + `core/services` | feature orchestration with technical client in `core/` |
-| Estimates | `features/estimates/*` | large role pages + `core/home_owner` + `data/services` | modular estimate features |
-| Checkout and payment proof | `features/checkout` | role pages + stores | fully feature-owned |
-| Projects and saved items | `features/projects` | role pages + stores | fully feature-owned |
-| Space designer | `features/space_designer` | role pages + `core/space_designer` | fully feature-owned |
+### Chat 4 - Data And Core Classification Lane
 
-## File Classification Rules
+Owns:
 
-Use these rules during migration:
+- remaining `apps/homeowner-app/lib/data/**`
+- remaining business-owned files under `apps/homeowner-app/lib/core/auth/**`
+- remaining business-owned files under `apps/homeowner-app/lib/core/home_owner/**`
+- feature-owned replacements under `features/**` or technical replacements under `core/**`
 
-- If a file renders UI for one feature, move it under that feature's `presentation/`.
-- If a file defines business action or workflow, move it under that feature's `application/use_cases/`.
-- If a file defines business entity or repository contract, move it under that feature's `domain/`.
-- If a file talks to Firebase, cache, local storage, remote API, or transforms payloads, move it under that feature's `data/`.
-- If a file is technical and cross-feature, keep it in `core/`.
-- If a file is reusable UI or reusable pure app helper, move it to `shared/`.
+Must finish:
 
-## Cutover Rules
+- remove the last 4 live `data` imports
+- classify remaining `core/auth` and `core/home_owner` files into feature-owned, shared, or technical-only homes
+- leave behind only technical files that truly belong in `core/`
 
-- One feature cutover should preserve routing compatibility until the replacement is verified.
-- Prefer replacing imports at the edges instead of massive internal rewrites.
-- Delete or deprecate legacy entry points only after analyzer and smoke verification pass.
-- If a migration changes shared backend contracts, pause and update root Firebase authority files first.
+Must not edit:
 
-## Verification Standard Per Slice
+- startup/router page ownership except stable import updates
+- unrelated UI cleanup unless required for a moved core/data owner
 
-- `dart analyze` for the touched homeowner app scope
-- targeted unit or bloc tests where state logic is introduced
-- router smoke check for moved pages
-- manual QA of the touched homeowner user journey
-- changelog update in `changelogs/homeowner/`
-- repo-wide changelog update when the change is architectural or shared
+### Chat 5 - Final Deletion And Verification Lane
+
+Owns:
+
+- final cleanup across `lib/presentation/`, `lib/data/`, `lib/screens/`, `core/auth/`, and `core/home_owner/`
+- final doc status and deletion evidence
+
+Must finish:
+
+- verify Chats 1 to 4 have cleared their gates
+- delete legacy folders and wrappers in safe order
+- run final import searches and analyzer checks
+- update docs to reflect true completion state
+
+Must not start deletion until:
+
+- router legacy imports are zero
+- live `presentation` imports are zero
+- live `data` imports are zero
+- live `screens` imports are zero
+
+## Required Chat Sequence
+
+Use this execution order:
+
+1. Chat 1
+2. Chat 2
+3. Chat 3
+4. Chat 4
+5. Chat 5
+
+Chats 2, 3, and 4 may run in parallel only if they follow the coordination file exactly and do not claim the same touchpoint files.
 
 ## Definition Of Done
 
-A homeowner feature slice is migrated when:
+The homeowner migration is 100 percent complete only when all of these are true:
 
-- UI no longer talks to Firebase or storage directly.
-- Presentation is driven by Bloc or Cubit.
-- Use cases exist for meaningful business actions.
-- Repository contract and implementation are separated.
-- Raw payload handling stays in data-layer models and mappers.
-- New code does not extend legacy `lib/data/`, `lib/presentation/`, or `lib/screens/`.
-- The feature has a clear owner path under `lib/features/`.
+- `lib/presentation/` is deleted
+- `lib/data/` is deleted
+- `lib/screens/` has no live import and no remaining purpose
+- `core/auth/` contains no feature business ownership
+- `core/home_owner/` contains no feature business ownership
+- `app_router.dart` imports only canonical `features/**`, `shared/**`, `app/**`, or technical `core/**` paths
+- no file under `apps/homeowner-app/lib` imports `package:app/presentation/`
+- no file under `apps/homeowner-app/lib` imports `package:app/data/`
+- no file under `apps/homeowner-app/lib` imports `package:app/screens/`
+- the remaining homeowner app structure matches the repo architecture rules
 
-## Immediate Next Steps
+## Immediate Next Step
 
-1. Use the final migration and legacy-deletion plan as the active execution checklist.
-2. Treat auth as a cleanup-and-router-cutover lane, not as a first-pass architecture lane.
-3. Focus the next remaining work on bid-project cleanup, router ownership, legacy import removal, and final compatibility-wrapper deletion.
-4. Do not delete `lib/data/`, `lib/presentation/`, `lib/screens/`, `core/auth`, or `core/home_owner` until the deletion gates are met.
-5. Use the updated final migration prompt pack to run the remaining cleanup lanes in controlled order.
+Use the updated five-chat prompt pack and the updated coordination file as the only approved final migration workflow.

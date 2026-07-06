@@ -50,12 +50,11 @@ class AiChatCubit extends Cubit<AiChatState> {
     emit(state.copyWith(messages: nextMessages, loading: true, error: ''));
     try {
       final history = nextMessages
-          .where((message) => message.role == 'user' || message.role == 'assistant')
+          .where(
+            (message) => message.role == 'user' || message.role == 'assistant',
+          )
           .toList(growable: false);
-      final reply = await _sendMessage(
-        history: history,
-        userMessage: trimmed,
-      );
+      final reply = await _sendMessage(history: history, userMessage: trimmed);
       emit(
         state.copyWith(
           messages: [

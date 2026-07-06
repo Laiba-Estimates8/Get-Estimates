@@ -1,14 +1,14 @@
 import 'package:app/app/router/app_router.dart';
-import 'package:app/core/home_owner/embedded_svg_picture.dart';
-import 'package:app/core/home_owner/estimate_folder_icons.dart';
-import 'package:app/core/home_owner/home_owner_category_map.dart';
-import 'package:app/core/home_owner/window_estimate_new_tab_seed.dart';
+import 'package:app/shared/widgets/embedded_svg_picture.dart';
+import 'package:app/shared/widgets/estimate_folder_icons.dart';
+import 'package:app/shared/models/home_owner_category_map.dart';
+import 'package:app/features/estimates/windows/presentation/support/window_estimate_new_tab_seed.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
-import 'package:app/presentation/widgets/home_owner_progress_chrome_footer.dart';
-import 'package:app/presentation/widgets/home_owner_wizard_next_button.dart';
-import 'package:app/presentation/widgets/home_owner_wizard_progress_stepper.dart';
+import 'package:app/features/estimates/shared/presentation/widgets/home_owner_progress_chrome_footer.dart';
+import 'package:app/features/estimates/shared/presentation/widgets/home_owner_wizard_next_button.dart';
+import 'package:app/features/estimates/shared/presentation/widgets/home_owner_wizard_progress_stepper.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:flutter/material.dart';
 

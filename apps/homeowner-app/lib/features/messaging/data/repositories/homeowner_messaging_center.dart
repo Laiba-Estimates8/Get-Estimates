@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:app/core/home_owner/bid_chat_image_encode.dart';
-import 'package:app/core/home_owner/bid_chat_incoming_feedback.dart';
+import 'package:app/features/messaging/data/support/bid_chat_image_encode.dart';
+import 'package:app/features/messaging/data/support/bid_chat_incoming_feedback.dart';
 import 'package:app/features/notifications/application/homeowner_notification_navigation.dart';
 import 'package:app/core/services/notification_service.dart';
 import 'package:app/core/utils/app_debug_log.dart';
@@ -19,17 +19,14 @@ String homeownerSupportThreadDocId(String uid) => 'homeowner_support_$uid';
 Future<void> homeownerEnsureSupportThread(String uid) async {
   final id = homeownerSupportThreadDocId(uid);
   final ref = FirebaseFirestore.instance.collection('support_threads').doc(id);
-  await ref.set(
-    {
-      'threadType': 'homeowner_support',
-      'participants': [uid],
-      'homeownerId': uid,
-      'lastMessage': '',
-      'createdAt': FieldValue.serverTimestamp(),
-      'updatedAt': FieldValue.serverTimestamp(),
-    },
-    SetOptions(merge: true),
-  );
+  await ref.set({
+    'threadType': 'homeowner_support',
+    'participants': [uid],
+    'homeownerId': uid,
+    'lastMessage': '',
+    'createdAt': FieldValue.serverTimestamp(),
+    'updatedAt': FieldValue.serverTimestamp(),
+  }, SetOptions(merge: true));
 }
 
 class SupportThreadPreview {
@@ -104,11 +101,11 @@ class HomeownerMessagingCenter extends ChangeNotifier {
 
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _projectsSub;
   final Map<String, StreamSubscription<QuerySnapshot<Map<String, dynamic>>>>
-      _responseSubs = {};
+  _responseSubs = {};
   final Map<String, StreamSubscription<QuerySnapshot<Map<String, dynamic>>>>
-      _fabricLastMessageSubs = {};
+  _fabricLastMessageSubs = {};
   final Map<String, StreamSubscription<QuerySnapshot<Map<String, dynamic>>>>
-      _fabricHomeownerGateSubs = {};
+  _fabricHomeownerGateSubs = {};
 
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _supportLastSub;
 
@@ -118,8 +115,10 @@ class HomeownerMessagingCenter extends ChangeNotifier {
 
   final Map<String, bool> _fabricPrimed = {};
   final Map<String, String> _lastFabricMsgDocId = {};
+
   /// Thread appears in Messages only after homeowner sends ≥1 message from bid chat.
   final Map<String, bool> _fabricThreadGateOpen = {};
+
   /// Latest message doc id the user has read in bid vendor chat (clears list unread).
   final Map<String, String> _fabricAcknowledgedMessageId = {};
   bool _supportPrimed = false;
@@ -232,9 +231,12 @@ class HomeownerMessagingCenter extends ChangeNotifier {
         .collection('bid_projects')
         .where('homeownerId', isEqualTo: uid)
         .snapshots()
-        .listen(_onProjectsSnapshot, onError: (e) {
-      appDebugLog('[HomeownerMessagingCenter] projects stream: $e');
-    });
+        .listen(
+          _onProjectsSnapshot,
+          onError: (e) {
+            appDebugLog('[HomeownerMessagingCenter] projects stream: $e');
+          },
+        );
   }
 
   void _cancelListeners() {
@@ -267,8 +269,7 @@ class HomeownerMessagingCenter extends ChangeNotifier {
       final title = (data['title'] ?? data['scope'] ?? 'Marketplace project')
           .toString()
           .trim();
-      _projectTitles[d.id] =
-          title.isNotEmpty ? title : 'Marketplace project';
+      _projectTitles[d.id] = title.isNotEmpty ? title : 'Marketplace project';
       _listenResponses(d.id);
     }
 
@@ -283,17 +284,17 @@ class HomeownerMessagingCenter extends ChangeNotifier {
 
   void _listenResponses(String projectId) {
     if (_responseSubs.containsKey(projectId)) return;
-      _responseSubs[projectId] = FirebaseFirestore.instance
+    _responseSubs[projectId] = FirebaseFirestore.instance
         .collection('bid_projects')
         .doc(projectId)
         .collection('responses')
         .snapshots()
-      .listen(
- (snap) => _onResponsesSnapshot(projectId, snap),
-      onError: (e) {
-        appDebugLog('[HomeownerMessagingCenter] responses $projectId: $e');
-      },
-    );
+        .listen(
+          (snap) => _onResponsesSnapshot(projectId, snap),
+          onError: (e) {
+            appDebugLog('[HomeownerMessagingCenter] responses $projectId: $e');
+          },
+        );
   }
 
   void _onResponsesSnapshot(
@@ -535,8 +536,8 @@ class HomeownerMessagingCenter extends ChangeNotifier {
     final body = msgType == kBidChatMessageTypeImage
         ? 'Sent a photo'
         : text.isEmpty
-            ? 'New message'
-            : (text.length > 140 ? '${text.substring(0, 140)}…' : text);
+        ? 'New message'
+        : (text.length > 140 ? '${text.substring(0, 140)}…' : text);
 
     _chatHeaderUnread = true;
     unawaited(BidChatIncomingFeedback.play());
@@ -575,11 +576,7 @@ class HomeownerMessagingCenter extends ChangeNotifier {
           if (preview.isEmpty) preview = 'New message';
           final ca = data['createdAt'];
           if (ca is Timestamp) lastAt = ca.toDate();
-          _handleSupportInbound(
-            docId: doc.id,
-            messageData: data,
-            myUid: uid,
-          );
+          _handleSupportInbound(docId: doc.id, messageData: data, myUid: uid);
         }
         supportPreview = SupportThreadPreview(
           threadId: tid,
@@ -621,9 +618,7 @@ class HomeownerMessagingCenter extends ChangeNotifier {
       NotificationService.instance.showInboundChatNotification(
         title: 'Support',
         body: body,
-        data: {
-          kHomeOwnerNotificationAction: kNotificationActionSupportChat,
-        },
+        data: {kHomeOwnerNotificationAction: kNotificationActionSupportChat},
       ),
     );
   }

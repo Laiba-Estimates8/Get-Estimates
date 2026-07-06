@@ -1,4 +1,4 @@
-import 'package:app/data/services/marketplace_bid_service.dart';
+import 'package:app/features/bid_projects/data/services/marketplace_bid_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

@@ -27,7 +27,9 @@ class HomeownerNotificationsRepository {
         );
   }
 
-  Future<List<HomeownerNotificationItem>> fetchNotifications(String userId) async {
+  Future<List<HomeownerNotificationItem>> fetchNotifications(
+    String userId,
+  ) async {
     final snapshot = await _firestore
         .collection('notifications')
         .where('targetUserId', isEqualTo: userId)
@@ -45,10 +47,9 @@ class HomeownerNotificationsRepository {
   }
 
   Future<void> markNotificationRead(String notificationId) {
-    return _firestore
-        .collection('notifications')
-        .doc(notificationId)
-        .update({'isRead': true});
+    return _firestore.collection('notifications').doc(notificationId).update({
+      'isRead': true,
+    });
   }
 
   Future<void> markAllRead(List<String> notificationIds) async {
@@ -66,10 +67,7 @@ class HomeownerNotificationsRepository {
     }
   }
 
-  HomeownerNotificationItem _mapDoc(
-    String id,
-    Map<String, dynamic> data,
-  ) {
+  HomeownerNotificationItem _mapDoc(String id, Map<String, dynamic> data) {
     return HomeownerNotificationItem(
       id: id,
       title: (data['title'] ?? 'Notification').toString(),

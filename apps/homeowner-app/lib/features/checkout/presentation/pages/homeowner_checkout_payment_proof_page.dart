@@ -6,7 +6,7 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/checkout/data/stores/cart_store.dart';
 import 'package:app/features/checkout/domain/support/architecture_payment_terms.dart';
 import 'package:app/features/checkout/presentation/support/homeowner_checkout_feature_access.dart';
-import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
+import 'package:app/shared/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
 import 'package:flutter/material.dart';

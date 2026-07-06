@@ -27,8 +27,12 @@ export 'package:app/core/images/firestore_image_uris.dart';
       height > 0) {
     return (toPx(width), toPx(height));
   }
-  if (width != null && width.isFinite && width > 0) return (toPx(width), null);
-  if (height != null && height.isFinite && height > 0) return (null, toPx(height));
+  if (width != null && width.isFinite && width > 0) {
+    return (toPx(width), null);
+  }
+  if (height != null && height.isFinite && height > 0) {
+    return (null, toPx(height));
+  }
   // Fallback: cap to ~800 logical px so we don't decode a 2 MB tile at full res.
   final s = MediaQuery.sizeOf(context);
   final maxLogical = math.min(800.0, math.max(s.width, s.height) * 0.85);
@@ -37,12 +41,12 @@ export 'package:app/core/images/firestore_image_uris.dart';
 }
 
 Widget _defaultNetworkLoading() => const Center(
-      child: SizedBox(
-        width: 28,
-        height: 28,
-        child: CircularProgressIndicator(strokeWidth: 2.5),
-      ),
-    );
+  child: SizedBox(
+    width: 28,
+    height: 28,
+    child: CircularProgressIndicator(strokeWidth: 2.5),
+  ),
+);
 
 // ─── gs:// resolver ───────────────────────────────────────────────────────────
 
@@ -214,8 +218,7 @@ class _DataUriImageState extends State<_DataUriImage> {
           );
     }
     if (_bytes == null) {
-      return widget.placeholder ??
-          ColoredBox(color: Colors.grey.shade200);
+      return widget.placeholder ?? ColoredBox(color: Colors.grey.shade200);
     }
     return Image.memory(
       _bytes!,
@@ -287,11 +290,7 @@ class FirestoreImage extends StatelessWidget {
     // FIX 2: forward tile-sized decode cache to CachedNetworkImage / Image.memory.
     final (memW, memH) = memCacheWidth != null || memCacheHeight != null
         ? (memCacheWidth, memCacheHeight)
-        : _decodeCachePixelDimensions(
-            context,
-            width: width,
-            height: height,
-          );
+        : _decodeCachePixelDimensions(context, width: width, height: height);
 
     // ── base64 data-URI ──────────────────────────────────────────────────────
     if (isFirestoreDataImageUri(u)) {

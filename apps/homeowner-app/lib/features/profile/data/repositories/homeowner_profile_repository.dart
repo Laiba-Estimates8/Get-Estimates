@@ -96,20 +96,23 @@ class HomeownerProfileRepository {
     ) {
       final map = doc.data() ?? const <String, dynamic>{};
       return FabricatorProfileData(
-        name: _firstNonEmpty(
-          [map['fullName'], map['name'], map['displayName'], fallbackName],
-          fallback: 'Fabricator',
-        ),
+        name: _firstNonEmpty([
+          map['fullName'],
+          map['name'],
+          map['displayName'],
+          fallbackName,
+        ], fallback: 'Fabricator'),
         company: _firstNonEmpty([
           map['companyName'],
           map['businessName'],
           map['vendorCompany'],
           fallbackCompany,
         ]),
-        role: _firstNonEmpty(
-          [map['profession'], map['trade'], map['roleLabel']],
-          fallback: 'Architect & Designer',
-        ),
+        role: _firstNonEmpty([
+          map['profession'],
+          map['trade'],
+          map['roleLabel'],
+        ], fallback: 'Architect & Designer'),
         city: _firstNonEmpty([map['city'], map['location'], map['address']]),
         phone: _firstNonEmpty([map['phoneNumber'], map['phone']]),
         email: _firstNonEmpty([map['email']]),

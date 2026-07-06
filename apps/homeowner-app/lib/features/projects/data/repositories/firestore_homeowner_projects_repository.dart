@@ -30,21 +30,25 @@ class FirestoreHomeownerProjectsRepository
   List<HomeownerProject> _mapDocs(
     List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
   ) {
-    final projects = docs.map((doc) {
-      final data = doc.data();
-      final estimatedAmount = data['estimatedAmountByApp'];
-      final bidCount = data['bidCount'];
-      final createdAt = data['createdAt'];
-      return HomeownerProject(
-        id: doc.id,
-        title: (data['projectTitle'] ?? 'Project').toString(),
-        estimatedAmountPkr: estimatedAmount is num ? estimatedAmount.round() : 0,
-        isOpen: _isListingOpen(data),
-        bidCount: bidCount is num ? bidCount.round() : 0,
-        createdAt: createdAt is Timestamp ? createdAt.toDate() : null,
-        rawData: data,
-      );
-    }).toList(growable: false);
+    final projects = docs
+        .map((doc) {
+          final data = doc.data();
+          final estimatedAmount = data['estimatedAmountByApp'];
+          final bidCount = data['bidCount'];
+          final createdAt = data['createdAt'];
+          return HomeownerProject(
+            id: doc.id,
+            title: (data['projectTitle'] ?? 'Project').toString(),
+            estimatedAmountPkr: estimatedAmount is num
+                ? estimatedAmount.round()
+                : 0,
+            isOpen: _isListingOpen(data),
+            bidCount: bidCount is num ? bidCount.round() : 0,
+            createdAt: createdAt is Timestamp ? createdAt.toDate() : null,
+            rawData: data,
+          );
+        })
+        .toList(growable: false);
     projects.sort((a, b) {
       final aDate = a.createdAt;
       final bDate = b.createdAt;

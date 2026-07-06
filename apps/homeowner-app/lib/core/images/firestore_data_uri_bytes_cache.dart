@@ -31,26 +31,31 @@ class FirestoreDataUriBytesCache {
     final pending = _inFlight[key];
     if (pending != null) return pending;
 
-    final future = compute(decodeFirestoreDataUriToBytes, key).then((decoded) {
-      _inFlight.remove(key);
-      if (decoded != null && decoded.isNotEmpty) {
-        if (_bytes.length >= _maxEntries && _bytes.isNotEmpty) {
-          _bytes.remove(_bytes.keys.first);
-        }
-        _bytes[key] = decoded;
-      }
-      return decoded;
-    }).catchError((_) {
-      _inFlight.remove(key);
-      return null;
-    });
+    final future = compute(decodeFirestoreDataUriToBytes, key)
+        .then((decoded) {
+          _inFlight.remove(key);
+          if (decoded != null && decoded.isNotEmpty) {
+            if (_bytes.length >= _maxEntries && _bytes.isNotEmpty) {
+              _bytes.remove(_bytes.keys.first);
+            }
+            _bytes[key] = decoded;
+          }
+          return decoded;
+        })
+        .catchError((_) {
+          _inFlight.remove(key);
+          return null;
+        });
 
     _inFlight[key] = future;
     return future;
   }
 
   /// Prefetch base64 thumbnails off the UI thread before tiles mount.
-  static Future<void> warmDataUris(Iterable<String> uris, {int limit = 24}) async {
+  static Future<void> warmDataUris(
+    Iterable<String> uris, {
+    int limit = 24,
+  }) async {
     final batch = <Future<Uint8List?>>[];
     var count = 0;
     for (final raw in uris) {

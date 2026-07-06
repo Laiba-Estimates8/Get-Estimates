@@ -148,8 +148,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
           sessionId: navigation.arguments['sessionId'] as String?,
           cooldownSeconds:
               (navigation.arguments['cooldownSeconds'] as int?) ?? 60,
-          resendAttempt:
-              (navigation.arguments['resendAttempt'] as int?) ?? 0,
+          resendAttempt: (navigation.arguments['resendAttempt'] as int?) ?? 0,
           phoneFallbackUnlocked:
               navigation.arguments['phoneFallbackUnlocked'] == true,
         );

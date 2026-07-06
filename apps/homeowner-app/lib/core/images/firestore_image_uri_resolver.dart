@@ -22,8 +22,9 @@ class FirestoreImageUriResolver {
 
     final future = () async {
       try {
-        final url =
-            await FirebaseStorage.instance.refFromURL(key).getDownloadURL();
+        final url = await FirebaseStorage.instance
+            .refFromURL(key)
+            .getDownloadURL();
         _gsToHttps[key] = url;
         return url;
       } catch (e) {
@@ -52,7 +53,10 @@ class FirestoreImageUriResolver {
   }
 
   /// Warm HTTPS URLs for many gallery rows (parallel, deduped).
-  static Future<void> warmGsUris(Iterable<String> uris, {int limit = 40}) async {
+  static Future<void> warmGsUris(
+    Iterable<String> uris, {
+    int limit = 40,
+  }) async {
     final gs = <String>{};
     for (final raw in uris) {
       if (gs.length >= limit) break;

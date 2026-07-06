@@ -58,30 +58,24 @@ class HomeownerNotificationsCubit extends Cubit<HomeownerNotificationsState> {
     try {
       final initialItems = await _repository.fetchNotifications(userId);
       emit(
-        state.copyWith(
-          loading: false,
-          items: initialItems,
-          clearError: true,
-        ),
+        state.copyWith(loading: false, items: initialItems, clearError: true),
       );
     } catch (error) {
       emit(state.copyWith(loading: false, error: '$error'));
     }
 
-    _subscription = _repository.watchNotifications(userId).listen(
-      (items) {
-        emit(
-          state.copyWith(
-            loading: false,
-            items: items,
-            clearError: true,
-          ),
+    _subscription = _repository
+        .watchNotifications(userId)
+        .listen(
+          (items) {
+            emit(
+              state.copyWith(loading: false, items: items, clearError: true),
+            );
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            emit(state.copyWith(loading: false, error: '$error'));
+          },
         );
-      },
-      onError: (Object error, StackTrace stackTrace) {
-        emit(state.copyWith(loading: false, error: '$error'));
-      },
-    );
   }
 
   Future<void> markNotificationRead(String notificationId) async {
