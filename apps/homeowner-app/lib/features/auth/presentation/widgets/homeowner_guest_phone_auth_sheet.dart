@@ -11,6 +11,7 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/data/repositories/authentication_repository.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
+import 'package:app/features/auth/presentation/config/otp_channel_entry_options.dart';
 import 'package:app/features/auth/presentation/widgets/pakistan_phone_formatter.dart';
 import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/legal_dialog.dart';
@@ -130,6 +131,7 @@ class _HomeownerGuestPhoneAuthSheetState
   String _phoneError = '';
   String _otpError = '';
   String _profileError = '';
+  String _entryPreferredChannel = 'whatsapp';
   int _secondsRemaining = _initialResendSeconds;
   Timer? _resendTimer;
 
@@ -379,9 +381,10 @@ class _HomeownerGuestPhoneAuthSheetState
     }
   }
 
-  Future<void> _submitPhone() async {
+  Future<void> _submitPhone({String preferredChannel = 'whatsapp'}) async {
     if (!_canSendPhone) return;
     final phoneNumber = '+92$_rawPhone';
+    _entryPreferredChannel = preferredChannel;
     setState(() {
       _phoneNumber = phoneNumber;
       _phoneError = '';
@@ -399,11 +402,28 @@ class _HomeownerGuestPhoneAuthSheetState
       allowProfileCompletion: true,
     );
     try {
+      if (preferredChannel == 'phone') {
+        await LocalStorageService.instance.updatePendingPhoneAuthHybridState(
+          channel: 'phone',
+          sessionId: '',
+          cooldownSeconds: 180,
+          resendAttempt: 3,
+          phoneFallbackUnlocked: true,
+        );
+        await _startPhoneFallbackFlow(
+          phoneNumber: phoneNumber,
+          cooldownSeconds: 180,
+          resendAttempt: 3,
+        );
+        return;
+      }
+
       final result = await _authRepository.requestHybridOtp(
         phoneNumber: phoneNumber,
         flow: HomeownerOtpAuthFlow.signin.value,
         requestedRole: 'homeowner',
         displayName: '',
+        preferredChannel: preferredChannel,
       );
       if (result.channel == 'whatsapp') {
         await LocalStorageService.instance.updatePendingPhoneAuthHybridState(
@@ -755,7 +775,7 @@ class _HomeownerGuestPhoneAuthSheetState
           : friendlyPhoneAuthVerificationMessage(error),
       onRetry: () async {
         if (_step == HomeownerGuestAuthSheetStep.phone) {
-          await _submitPhone();
+          await _submitPhone(preferredChannel: _entryPreferredChannel);
         } else if (_step == HomeownerGuestAuthSheetStep.otp) {
           await _resendOtp();
         }
@@ -1090,11 +1110,20 @@ class _HomeownerGuestPhoneAuthSheetState
         const SizedBox(height: 12),
         _buildTermsRow(context, compact: true),
         const SizedBox(height: 14),
-        _buildPrimaryButton(
-          label: 'Send OTP',
-          isEnabled: _canSendPhone,
-          onTap: _submitPhone,
-        ),
+        if (OtpChannelEntryOptions.showWhatsappButton) ...[
+          _buildPrimaryButton(
+            label: 'Send WhatsApp OTP',
+            isEnabled: _canSendPhone,
+            onTap: () => _submitPhone(),
+          ),
+          const SizedBox(height: 10),
+        ],
+        if (OtpChannelEntryOptions.showPhoneButton)
+          _buildPrimaryButton(
+            label: 'Send Phone OTP',
+            isEnabled: _canSendPhone,
+            onTap: () => _submitPhone(preferredChannel: 'phone'),
+          ),
       ],
     );
   }

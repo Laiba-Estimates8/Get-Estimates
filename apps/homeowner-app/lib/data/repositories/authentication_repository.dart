@@ -43,6 +43,7 @@ class AuthenticationRepository {
     required String flow,
     required String requestedRole,
     String? displayName,
+    String preferredChannel = 'whatsapp',
   }) async {
     final callable = FirebaseFunctions.instance.httpsCallable(
       'requestHybridOtp',
@@ -53,6 +54,7 @@ class AuthenticationRepository {
           'flow': flow.trim(),
           'requestedRole': requestedRole.trim(),
           'displayName': (displayName ?? '').trim(),
+          'preferredChannel': preferredChannel.trim(),
         });
     final data = Map<String, dynamic>.from(response.data);
     return HybridOtpRequestResult(

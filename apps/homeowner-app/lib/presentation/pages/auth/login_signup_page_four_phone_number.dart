@@ -10,6 +10,7 @@ import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/data/repositories/authentication_repository.dart';
+import 'package:app/features/auth/presentation/config/otp_channel_entry_options.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/presentation/widgets/app_message_popup.dart';
@@ -55,6 +56,7 @@ class _LoginSignupPageFourPhoneNumberState
   bool _restoredPendingPhoneAuth = false;
   String _routeFullName = '';
   String _routeCity = '';
+  String _lastRequestedChannel = 'whatsapp';
 
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
@@ -305,11 +307,12 @@ class _LoginSignupPageFourPhoneNumberState
     );
   }
 
-  Future<void> _sendOtp() async {
+  Future<void> _sendOtp({String preferredChannel = 'whatsapp'}) async {
     if (!_canSend) return;
 
     final phoneNumber = '+92$_rawDigits';
     SignUpFlow.instance.setPhone(phoneNumber);
+    _lastRequestedChannel = preferredChannel;
 
     setState(() => _isLoading = true);
     FocusScope.of(context).unfocus();
@@ -320,11 +323,28 @@ class _LoginSignupPageFourPhoneNumberState
       city: SignUpFlow.instance.city ?? '',
     );
     try {
+      if (preferredChannel == 'phone') {
+        await LocalStorageService.instance.updatePendingPhoneAuthHybridState(
+          channel: 'phone',
+          sessionId: '',
+          cooldownSeconds: 180,
+          resendAttempt: 3,
+          phoneFallbackUnlocked: true,
+        );
+        await _startPhoneFallbackVerification(
+          phoneNumber: phoneNumber,
+          cooldownSeconds: 180,
+          resendAttempt: 3,
+        );
+        return;
+      }
+
       final result = await _authRepository.requestHybridOtp(
         phoneNumber: phoneNumber,
         flow: _flow.value,
         requestedRole: 'homeowner',
         displayName: SignUpFlow.instance.fullName ?? '',
+        preferredChannel: preferredChannel,
       );
       if (result.channel == 'whatsapp') {
         await LocalStorageService.instance.updatePendingPhoneAuthHybridState(
@@ -491,7 +511,7 @@ class _LoginSignupPageFourPhoneNumberState
           ? null
           : () async {
               if (!mounted) return;
-              await _sendOtp();
+              await _sendOtp(preferredChannel: _lastRequestedChannel);
             },
     );
   }
@@ -809,44 +829,102 @@ class _LoginSignupPageFourPhoneNumberState
                         ],
                       ),
                       SizedBox(height: data.sy(12)),
-                      SizedBox(
-                        width: double.infinity,
-                        height: data.sy(40).clamp(36.0, 40.0),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.centerLeft,
-                              end: Alignment.centerRight,
-                              colors: _canSend
-                                  ? const [Color(0xFF4C8F70), Color(0xFF3A7057)]
-                                  : isDark
-                                  ? const [Color(0xFF575757), Color(0xFF494949)]
-                                  : const [
-                                      Color(0xFFB6C2BD),
-                                      Color(0xFFA9B7B1),
-                                    ],
-                            ),
-                            borderRadius: BorderRadius.circular(data.sr(6)),
-                          ),
-                          child: Material(
-                            color: Colors.transparent,
-                            child: InkWell(
+                      if (OtpChannelEntryOptions.showWhatsappButton) ...[
+                        SizedBox(
+                          width: double.infinity,
+                          height: data.sy(40).clamp(36.0, 40.0),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.centerLeft,
+                                end: Alignment.centerRight,
+                                colors: _canSend
+                                    ? const [
+                                        Color(0xFF4C8F70),
+                                        Color(0xFF3A7057),
+                                      ]
+                                    : isDark
+                                    ? const [
+                                        Color(0xFF575757),
+                                        Color(0xFF494949),
+                                      ]
+                                    : const [
+                                        Color(0xFFB6C2BD),
+                                        Color(0xFFA9B7B1),
+                                      ],
+                              ),
                               borderRadius: BorderRadius.circular(data.sr(6)),
-                              onTap: _canSend ? _sendOtp : null,
-                              child: Center(
-                                child: Text(
-                                  'Get OTP',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: data.sp(16).clamp(12.0, 16.0),
+                            ),
+                            child: Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(data.sr(6)),
+                                onTap: _canSend
+                                    ? () => _sendOtp()
+                                    : null,
+                                child: Center(
+                                  child: Text(
+                                    'Send WhatsApp OTP',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: data.sp(16).clamp(12.0, 16.0),
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
                           ),
                         ),
-                      ),
+                        SizedBox(height: data.sy(8).clamp(6.0, 10.0)),
+                      ],
+                      if (OtpChannelEntryOptions.showPhoneButton)
+                        SizedBox(
+                          width: double.infinity,
+                          height: data.sy(40).clamp(36.0, 40.0),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.centerLeft,
+                                end: Alignment.centerRight,
+                                colors: _canSend
+                                    ? const [
+                                        Color(0xFF4C8F70),
+                                        Color(0xFF3A7057),
+                                      ]
+                                    : isDark
+                                    ? const [
+                                        Color(0xFF575757),
+                                        Color(0xFF494949),
+                                      ]
+                                    : const [
+                                        Color(0xFFB6C2BD),
+                                        Color(0xFFA9B7B1),
+                                      ],
+                              ),
+                              borderRadius: BorderRadius.circular(data.sr(6)),
+                            ),
+                            child: Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(data.sr(6)),
+                                onTap: _canSend
+                                    ? () => _sendOtp(preferredChannel: 'phone')
+                                    : null,
+                                child: Center(
+                                  child: Text(
+                                    'Send Phone OTP',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: data.sp(16).clamp(12.0, 16.0),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       SizedBox(height: data.sy(6).clamp(4.0, 8.0)),
                       Center(
                         child: Text.rich(
