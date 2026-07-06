@@ -1,5 +1,5 @@
-import 'package:app/core/auth/hybrid_otp_result.dart';
-import 'package:app/core/auth/otp_auth_resolution.dart';
+import 'package:app/features/auth/domain/models/hybrid_otp_result.dart';
+import 'package:app/features/auth/domain/models/otp_auth_resolution.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 abstract class HomeownerAuthRepository {

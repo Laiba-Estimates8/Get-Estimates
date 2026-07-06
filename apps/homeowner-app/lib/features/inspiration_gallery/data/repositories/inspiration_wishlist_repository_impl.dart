@@ -1,6 +1,6 @@
-import 'package:app/core/home_owner/design_wishlist.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_saved_design.dart';
 import 'package:app/features/inspiration_gallery/domain/repositories/inspiration_wishlist_repository.dart';
+import 'package:app/features/inspiration_gallery/data/stores/design_wishlist_store.dart';
 
 class InspirationWishlistRepositoryImpl implements InspirationWishlistRepository {
   InspirationWishlistRepositoryImpl(this._wishlist);

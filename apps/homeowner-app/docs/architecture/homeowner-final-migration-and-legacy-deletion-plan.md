@@ -58,11 +58,71 @@ apps/homeowner-app/lib/
 
 ## Current Blockers To Deletion
 
+As of the `2026-07-06` cleanup audit, the deletion gates are still blocked by live code dependencies, not just by leftover files on disk.
+
 - 71 files still remain in `lib/presentation/`
 - 7 files still remain in `lib/data/`
 - 10 files still remain in `lib/core/auth/`
 - 30 files still remain in `lib/core/home_owner/`
 - 1 file still remains in `lib/screens/`
+- `rg "package:app/presentation/" apps/homeowner-app/lib` still returns 157 live imports
+- `rg "package:app/data/" apps/homeowner-app/lib` still returns 33 live imports
+- `rg "package:app/screens/" apps/homeowner-app/lib` still returns 1 live import
+- `apps/homeowner-app/lib/app/router/app_router.dart` still carries 45 legacy imports to `presentation/pages/**` or `screens/**`
+
+## Deletion Gate Status On 2026-07-06
+
+The gates for final legacy deletion are **not** met yet.
+
+### Gate Failure 1 - Router Still Targets Legacy Presentation
+
+`apps/homeowner-app/lib/app/router/app_router.dart` still imports onboarding, auth, role, and debug screens from:
+
+- `package:app/presentation/pages/onboarding/**`
+- `package:app/presentation/pages/auth/**`
+- `package:app/presentation/pages/roles/**`
+- `package:app/screens/test_watermark_screen.dart`
+
+This means route registration has not been cut over to feature-owned presentation surfaces yet.
+
+### Gate Failure 2 - Feature And Core Code Still Depend On Legacy `presentation/`
+
+Live feature/core imports still point at legacy presentation files, including:
+
+- `features/shell/presentation/widgets/home_owner_main_shell.dart` -> legacy role pages and `presentation/widgets/home_owner_floating_cart_button.dart`
+- `features/notifications/presentation/pages/homeowner_notification_page.dart` -> legacy shell widgets
+- `features/messaging/presentation/pages/homeowner_chat_threads_page.dart` -> legacy shell widgets
+- `features/profile/presentation/pages/homeowner_profile_page.dart` -> legacy shell host adapter
+- `features/bid_projects/presentation/pages/**` -> legacy marketplace and shell widgets
+- `features/auth/presentation/widgets/homeowner_guest_phone_auth_sheet.dart` -> `presentation/widgets/phone_verification_status_dialog.dart`
+
+This means compatibility adapters and widget cutovers are still active.
+
+### Gate Failure 3 - Feature And Core Code Still Depend On Legacy `data/`
+
+Live feature/core imports still point at legacy data files, including:
+
+- `main.dart` and `core/images/firestore_image_precache.dart` -> `data/services/firebase_initializer.dart`
+- `features/auth/**` and `features/profile/**` -> `data/repositories/authentication_repository.dart`
+- `features/space_designer/**` -> `data/services/home_owner_category_backend_service.dart`
+- `core/home_owner/home_owner_estimate_pdf_builder.dart` and `core/services/home_owner_ai_estimate_assistant.dart` -> legacy pricing services
+
+This means `lib/data/` is still serving live production paths and cannot be deleted.
+
+### Gate Failure 4 - Business Logic Still Lives In `core/auth/` And `core/home_owner/`
+
+The current cleanup audit still found business-owned files under:
+
+- `core/auth/` for homeowner auth flow support and OTP orchestration helpers
+- `core/home_owner/` for estimate PDF generation, saved-state stores, notification navigation, inspiration helpers, and other homeowner feature behavior
+
+These files still need classification into feature-owned or technical-only destinations before deletion is safe.
+
+### Gate Failure 5 - Compatibility Adapters Still Exist By Design
+
+The shell migration intentionally left compatibility exports under legacy `presentation/widgets/` so downstream lanes could cut over incrementally.
+
+Until those legacy imports are replaced with canonical `features/**` or `shared/**` imports, removing `lib/presentation/` would break live build paths.
 
 ## Final Migration Phases
 
@@ -190,6 +250,14 @@ Before final legacy deletion:
 - targeted analyzer pass for every migrated feature lane
 - app-wide homeowner analyzer pass if practical
 - manual smoke pass across auth, shell, projects, estimates, checkout, profile, messaging, notifications, inspiration, AI chat, and space designer
+
+## Cleanup Audit Evidence On 2026-07-06
+
+- Import search confirmed 157 live `presentation` imports, 33 live `data` imports, and 1 live `screens` import under `apps/homeowner-app/lib`
+- Route audit confirmed `app_router.dart` still imports 45 legacy route targets from `presentation/pages/**` or `screens/**`
+- Targeted analyzer pass across the active blocker files completed successfully:
+  `dart analyze lib/app/router/app_router.dart lib/features/shell/presentation/widgets/home_owner_main_shell.dart lib/features/auth/presentation/widgets/homeowner_guest_phone_auth_sheet.dart lib/features/auth/application/use_cases/homeowner_auth_session_use_case.dart lib/features/notifications/presentation/pages/homeowner_notification_page.dart lib/features/messaging/presentation/pages/homeowner_chat_threads_page.dart lib/features/profile/presentation/pages/homeowner_profile_page.dart lib/features/profile/data/repositories/homeowner_profile_repository.dart lib/features/bid_projects/presentation/pages/homeowner_project_bids_page.dart lib/features/bid_projects/presentation/pages/homeowner_bid_vendor_chat_page.dart lib/features/space_designer/data/repositories/space_designer_repository_impl.dart lib/core/home_owner/home_owner_estimate_pdf_builder.dart lib/core/services/home_owner_ai_estimate_assistant.dart lib/core/images/firestore_image_precache.dart lib/main.dart`
+- That targeted analyzer run returned `No issues found!`
 
 ## Definition Of Done
 

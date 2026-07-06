@@ -1,18 +1,18 @@
-import 'package:app/core/auth/homeowner_auth_access.dart';
-import 'package:app/core/auth/homeowner_auth_gate.dart';
+import 'package:app/features/auth/application/models/homeowner_auth_access.dart';
+import 'package:app/features/auth/presentation/navigation/homeowner_auth_gate.dart';
 import 'package:app/core/home_owner/home_owner_saved_tab.dart';
 import 'package:app/core/home_owner/home_tab_reselect_scroll.dart';
 import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/home_owner/saved_projects_store.dart';
 import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
+import 'package:app/features/estimates/saved_estimates/presentation/pages/homeowner_estimates_page.dart';
+import 'package:app/features/projects/presentation/pages/homeowner_projects_page.dart';
+import 'package:app/features/profile/presentation/pages/homeowner_profile_page.dart';
 import 'package:app/features/shell/presentation/navigation/home_owner_nav_tab.dart';
 import 'package:app/features/shell/presentation/navigation/home_owner_shell_navigation.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_dashboard_shell_host.dart';
-import 'package:app/presentation/pages/roles/home_owner_estimates_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_interface_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_profile_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_projects_page.dart';
 import 'package:app/presentation/widgets/home_owner_floating_cart_button.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:flutter/material.dart';
@@ -116,8 +116,8 @@ class HomeOwnerMainShellState extends State<HomeOwnerMainShell>
           highlightEstimateId: widget.highlightEstimateId,
           initialPrimaryTab: _savedPrimaryTab,
         ),
-        const HomeOwnerProjectsPage(key: _tab2Key),
-        const HomeOwnerProfilePage(key: _tab3Key),
+        const HomeownerProjectsPage(key: _tab2Key),
+        const HomeownerProfilePage(key: _tab3Key),
       ],
     );
   }

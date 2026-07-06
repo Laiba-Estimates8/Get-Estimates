@@ -1,11 +1,11 @@
-import 'package:app/core/home_owner/cart_store.dart';
-import 'package:app/core/home_owner/saved_payment_card_store.dart';
-import 'package:app/core/home_owner/user_purchased_assets_store.dart';
 import 'package:app/features/checkout/application/usecases/complete_checkout_order_usecase.dart';
 import 'package:app/features/checkout/application/usecases/delete_checkout_payment_card_usecase.dart';
 import 'package:app/features/checkout/application/usecases/save_checkout_payment_card_usecase.dart';
 import 'package:app/features/checkout/data/repositories/checkout_order_repository_impl.dart';
 import 'package:app/features/checkout/data/repositories/checkout_payment_card_repository_impl.dart';
+import 'package:app/features/checkout/data/stores/cart_store.dart';
+import 'package:app/features/checkout/data/stores/saved_payment_card_store.dart';
+import 'package:app/features/checkout/data/stores/user_purchased_assets_store.dart';
 
 class HomeownerCheckoutFeatureAccess {
   HomeownerCheckoutFeatureAccess._();

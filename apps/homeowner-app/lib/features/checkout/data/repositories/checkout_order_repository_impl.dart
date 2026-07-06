@@ -1,7 +1,7 @@
-import 'package:app/core/home_owner/architecture_payment_terms.dart';
-import 'package:app/core/home_owner/cart_store.dart';
-import 'package:app/core/home_owner/user_purchased_assets_store.dart';
 import 'package:app/features/checkout/domain/repositories/checkout_order_repository.dart';
+import 'package:app/features/checkout/data/stores/cart_store.dart';
+import 'package:app/features/checkout/data/stores/user_purchased_assets_store.dart';
+import 'package:app/features/checkout/domain/support/architecture_payment_terms.dart';
 
 class CheckoutOrderRepositoryImpl implements CheckoutOrderRepository {
   CheckoutOrderRepositoryImpl(this._purchasedAssetsStore, this._cartStore);

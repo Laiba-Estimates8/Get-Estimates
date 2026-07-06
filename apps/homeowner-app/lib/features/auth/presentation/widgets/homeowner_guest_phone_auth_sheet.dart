@@ -1,23 +1,30 @@
-import 'dart:async' show Timer, unawaited;
+import 'dart:async' show StreamSubscription, Timer, unawaited;
 
-import 'package:app/core/auth/homeowner_auth_gate.dart';
-import 'package:app/core/auth/homeowner_otp_auth_flow.dart';
-import 'package:app/core/auth/otp_auth_resolution.dart';
-import 'package:app/core/auth/otp_auth_resolution_messages.dart';
-import 'package:app/core/auth/phone_auth_error_messages.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/data/repositories/authentication_repository.dart';
+import 'package:app/features/auth/application/use_cases/complete_homeowner_guest_profile_use_case.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
+import 'package:app/features/auth/application/use_cases/resend_homeowner_otp_use_case.dart';
+import 'package:app/features/auth/application/use_cases/restore_pending_homeowner_auth_use_case.dart';
+import 'package:app/features/auth/application/use_cases/start_homeowner_phone_verification_use_case.dart';
+import 'package:app/features/auth/application/use_cases/submit_homeowner_otp_verification_use_case.dart';
+import 'package:app/features/auth/domain/models/homeowner_otp_auth_flow.dart';
+import 'package:app/features/auth/domain/models/otp_auth_resolution.dart';
+import 'package:app/features/auth/presentation/cubit/homeowner_guest_profile_completion_cubit.dart';
+import 'package:app/features/auth/presentation/cubit/homeowner_otp_verification_cubit.dart';
+import 'package:app/features/auth/presentation/cubit/homeowner_phone_entry_cubit.dart';
 import 'package:app/features/auth/presentation/config/otp_channel_entry_options.dart';
+import 'package:app/features/auth/presentation/navigation/homeowner_auth_gate.dart';
+import 'package:app/features/auth/presentation/support/otp_auth_resolution_messages.dart';
+import 'package:app/features/auth/presentation/support/phone_auth_error_messages.dart';
 import 'package:app/features/auth/presentation/widgets/pakistan_phone_formatter.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/shared/widgets/legal_dialog.dart';
 import 'package:app/presentation/widgets/phone_verification_status_dialog.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -95,9 +102,6 @@ class HomeownerGuestPhoneAuthSheet extends StatefulWidget {
 class _HomeownerGuestPhoneAuthSheetState
     extends State<HomeownerGuestPhoneAuthSheet>
     with WidgetsBindingObserver {
-  static const String _kInitialVerificationMessage =
-      'Please wait while we confirm this app installation. '
-      'A secure verification window may open if Google needs an extra check.';
   static const String _kExternalVerificationMessage =
       'Complete the secure verification window, then return here. '
       'We will continue automatically as soon as Google responds.';
@@ -117,6 +121,12 @@ class _HomeownerGuestPhoneAuthSheetState
   final PakistanPhoneFormatter _phoneFormatter = PakistanPhoneFormatter();
   final PhoneVerificationDialogController _verificationDialog =
       PhoneVerificationDialogController();
+  late final HomeownerPhoneEntryCubit _phoneEntryCubit;
+  late final HomeownerOtpVerificationCubit _otpCubit;
+  late final HomeownerGuestProfileCompletionCubit _profileCubit;
+  StreamSubscription<HomeownerPhoneEntryState>? _phoneEntrySubscription;
+  StreamSubscription<HomeownerOtpVerificationState>? _otpSubscription;
+  StreamSubscription<HomeownerGuestProfileCompletionState>? _profileSubscription;
 
   HomeownerGuestAuthSheetStep _step = HomeownerGuestAuthSheetStep.phone;
   String? _verificationId;
@@ -184,6 +194,30 @@ class _HomeownerGuestPhoneAuthSheetState
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _phoneEntryCubit = HomeownerPhoneEntryCubit(
+      StartHomeownerPhoneVerificationUseCase(
+        _authRepository,
+        LocalStorageService.instance,
+      ),
+      RestorePendingHomeownerAuthUseCase(LocalStorageService.instance),
+    );
+    _otpCubit = HomeownerOtpVerificationCubit(
+      SubmitHomeownerOtpVerificationUseCase(_authRepository),
+      ResendHomeownerOtpUseCase(
+        _authRepository,
+        LocalStorageService.instance,
+      ),
+    );
+    _profileCubit = HomeownerGuestProfileCompletionCubit(
+      CompleteHomeownerGuestProfileUseCase(_authRepository),
+    );
+    _phoneEntrySubscription = _phoneEntryCubit.stream.listen(
+      _handlePhoneEntryStateChanged,
+    );
+    _otpSubscription = _otpCubit.stream.listen(_handleOtpStateChanged);
+    _profileSubscription = _profileCubit.stream.listen(
+      _handleProfileStateChanged,
+    );
     _step = widget.initialStep;
     _verificationId = widget.initialVerificationId;
     _sessionId = widget.initialSessionId;
@@ -200,6 +234,11 @@ class _HomeownerGuestPhoneAuthSheetState
           : localDigits;
     }
     if (_step == HomeownerGuestAuthSheetStep.otp) {
+      _otpCubit.initialize(
+        channel: _otpChannel,
+        cooldownSeconds: widget.initialCooldownSeconds,
+        phoneFallbackUnlocked: _phoneFallbackUnlocked,
+      );
       _startResendTimer(widget.initialCooldownSeconds);
     }
     _otpController.addListener(_onOtpChanged);
@@ -209,6 +248,12 @@ class _HomeownerGuestPhoneAuthSheetState
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _resendTimer?.cancel();
+    unawaited(_phoneEntrySubscription?.cancel());
+    unawaited(_otpSubscription?.cancel());
+    unawaited(_profileSubscription?.cancel());
+    _phoneEntryCubit.close();
+    _otpCubit.close();
+    _profileCubit.close();
     _phoneController.dispose();
     _otpController.removeListener(_onOtpChanged);
     _otpController.dispose();
@@ -240,14 +285,6 @@ class _HomeownerGuestPhoneAuthSheetState
   }
 
   void _showLegalDialog(String title) => showLegalDialog(context, title);
-
-  Future<void> _showVerifyingDialog() {
-    return _verificationDialog.showVerifying(
-      context,
-      title: 'Checking your app...',
-      message: _kInitialVerificationMessage,
-    );
-  }
 
   void _onOtpChanged() {
     final raw = _otpController.text;
@@ -302,6 +339,161 @@ class _HomeownerGuestPhoneAuthSheetState
   Future<void> _clearGuestAuthState() async {
     await _session.clearResolverAuthenticated();
     await LocalStorageService.instance.clearPendingPhoneAuth();
+  }
+
+  Future<void> _handlePhoneEntryStateChanged(
+    HomeownerPhoneEntryState state,
+  ) async {
+    if (!mounted) return;
+    setState(() {
+      _isLoading = state.isLoading;
+      if (state.status == HomeownerPhoneEntryStatus.failure &&
+          (state.message?.trim().isNotEmpty ?? false)) {
+        _phoneError = state.message!.trim();
+      }
+    });
+
+    switch (state.status) {
+      case HomeownerPhoneEntryStatus.codeSent:
+      case HomeownerPhoneEntryStatus.restoredPending:
+        final args = state.navigation?.arguments ?? const <String, Object?>{};
+        _otpController.clear();
+        _otpCubit.initialize(
+          channel: (args['channel'] as String?) ?? 'phone',
+          cooldownSeconds: (args['cooldownSeconds'] as int?) ?? 60,
+          phoneFallbackUnlocked: args['phoneFallbackUnlocked'] == true,
+        );
+        _startResendTimer((args['cooldownSeconds'] as int?) ?? 60);
+        setState(() {
+          _verificationId = args['verificationId'] as String?;
+          _sessionId = args['sessionId'] as String?;
+          _otpChannel = (args['channel'] as String?) ?? 'phone';
+          _phoneFallbackUnlocked = args['phoneFallbackUnlocked'] == true;
+          _step = HomeownerGuestAuthSheetStep.otp;
+          _phoneError = '';
+          _otpError = '';
+        });
+        await _verificationDialog.showSuccess(
+          context,
+          message: state.message ?? 'Continue with the OTP we sent.',
+        );
+        if (!mounted) return;
+        await _focusOtpField(clearFirst: true);
+        _phoneEntryCubit.clearTransientState();
+        return;
+      case HomeownerPhoneEntryStatus.verified:
+        final resolution = state.resolution;
+        if (resolution == null) return;
+        await _handleSigninResolution(resolution);
+        _phoneEntryCubit.clearTransientState();
+        return;
+      case HomeownerPhoneEntryStatus.failure:
+        await _showVerificationFailure(
+          error: FirebaseAuthException(
+            code: 'operation-not-allowed',
+            message: state.message,
+          ),
+        );
+        _phoneEntryCubit.clearTransientState();
+        return;
+      case HomeownerPhoneEntryStatus.idle:
+      case HomeownerPhoneEntryStatus.loading:
+        return;
+    }
+  }
+
+  Future<void> _handleOtpStateChanged(
+    HomeownerOtpVerificationState state,
+  ) async {
+    if (!mounted) return;
+    setState(() {
+      _isLoading = state.isLoading;
+      _secondsRemaining = state.secondsRemaining;
+      _otpChannel = state.channel;
+      _phoneFallbackUnlocked = state.phoneFallbackUnlocked;
+      _otpError = state.errorMessage ?? _otpError;
+    });
+
+    switch (state.status) {
+      case HomeownerOtpVerificationStatus.verified:
+        final resolution = state.resolution;
+        if (resolution == null) return;
+        await _handleSigninResolution(resolution);
+        _otpCubit.clearTransientState();
+        return;
+      case HomeownerOtpVerificationStatus.resent:
+        final args = state.navigation?.arguments ?? const <String, Object?>{};
+        setState(() {
+          _verificationId = args['verificationId'] as String? ?? _verificationId;
+          _sessionId = args['sessionId'] as String? ?? _sessionId;
+          _otpChannel = (args['channel'] as String?) ?? _otpChannel;
+          _phoneFallbackUnlocked =
+              (args['phoneFallbackUnlocked'] as bool?) ??
+              _phoneFallbackUnlocked;
+          _otpError = '';
+        });
+        _startResendTimer((args['cooldownSeconds'] as int?) ?? 60);
+        await _verificationDialog.showSuccess(
+          context,
+          message: state.message ?? 'A new OTP has been sent.',
+        );
+        if (!mounted) return;
+        await _focusOtpField(clearFirst: true);
+        _otpCubit.clearTransientState();
+        return;
+      case HomeownerOtpVerificationStatus.failure:
+        await _focusOtpField(clearFirst: true);
+        _otpCubit.clearTransientState();
+        return;
+      case HomeownerOtpVerificationStatus.idle:
+      case HomeownerOtpVerificationStatus.submitting:
+      case HomeownerOtpVerificationStatus.resendInProgress:
+        return;
+    }
+  }
+
+  Future<void> _handleProfileStateChanged(
+    HomeownerGuestProfileCompletionState state,
+  ) async {
+    if (!mounted) return;
+    setState(() {
+      _isLoading = state.isLoading;
+      if (state.status == HomeownerGuestProfileCompletionStatus.failure) {
+        _profileError = state.errorMessage ?? 'Could not create your account.';
+      }
+    });
+
+    switch (state.status) {
+      case HomeownerGuestProfileCompletionStatus.success:
+        final resolution = state.resolution;
+        if (resolution == null) return;
+        switch (resolution.status) {
+          case OtpAuthResolutionStatus.signupCreated:
+          case OtpAuthResolutionStatus.signinSuccess:
+          case OtpAuthResolutionStatus.legacyMigrationCompleted:
+            await _handleProfileCreationSuccess();
+            _profileCubit.clearTransientState();
+            return;
+          case OtpAuthResolutionStatus.signupPhoneExists:
+          case OtpAuthResolutionStatus.signinNoAccount:
+          case OtpAuthResolutionStatus.phoneConflict:
+          case OtpAuthResolutionStatus.legacyMigrationRequired:
+            await _authRepository.discardCurrentPhoneAuthSession();
+            await _clearGuestAuthState();
+            if (!mounted) return;
+            setState(() {
+              _profileError = friendlyOtpResolutionMessage(resolution);
+            });
+            _profileCubit.clearTransientState();
+            return;
+        }
+      case HomeownerGuestProfileCompletionStatus.failure:
+        _profileCubit.clearTransientState();
+        return;
+      case HomeownerGuestProfileCompletionStatus.idle:
+      case HomeownerGuestProfileCompletionStatus.submitting:
+        return;
+    }
   }
 
   Future<void> _handleExistingAccountSuccess(
@@ -394,95 +586,14 @@ class _HomeownerGuestPhoneAuthSheetState
     });
     FocusScope.of(context).unfocus();
     await _clearGuestAuthState();
-    await LocalStorageService.instance.savePendingPhoneAuth(
+    await _phoneEntryCubit.sendOtp(
       phoneNumber: phoneNumber,
-      flow: HomeownerOtpAuthFlow.signin.value,
+      flow: HomeownerOtpAuthFlow.signin,
       fullName: '',
       city: '',
       allowProfileCompletion: true,
+      preferredChannel: preferredChannel,
     );
-    try {
-      if (preferredChannel == 'phone') {
-        await LocalStorageService.instance.updatePendingPhoneAuthHybridState(
-          channel: 'phone',
-          sessionId: '',
-          cooldownSeconds: 180,
-          resendAttempt: 3,
-          phoneFallbackUnlocked: true,
-        );
-        await _startPhoneFallbackFlow(
-          phoneNumber: phoneNumber,
-          cooldownSeconds: 180,
-          resendAttempt: 3,
-        );
-        return;
-      }
-
-      final result = await _authRepository.requestHybridOtp(
-        phoneNumber: phoneNumber,
-        flow: HomeownerOtpAuthFlow.signin.value,
-        requestedRole: 'homeowner',
-        displayName: '',
-        preferredChannel: preferredChannel,
-      );
-      if (result.channel == 'whatsapp') {
-        await LocalStorageService.instance.updatePendingPhoneAuthHybridState(
-          channel: 'whatsapp',
-          sessionId: result.sessionId,
-          cooldownSeconds: result.cooldownSeconds,
-          resendAttempt: result.resendAttempt,
-          phoneFallbackUnlocked: false,
-          verificationId: '',
-        );
-        if (!mounted) return;
-        _startResendTimer(result.cooldownSeconds);
-        setState(() {
-          _verificationId = null;
-          _sessionId = result.sessionId;
-          _otpChannel = 'whatsapp';
-          _phoneFallbackUnlocked = false;
-          _step = HomeownerGuestAuthSheetStep.otp;
-          _isLoading = false;
-          _otpError = '';
-        });
-        await _verificationDialog.showSuccess(context, message: result.message);
-        if (!mounted) return;
-        await _focusOtpField();
-        return;
-      }
-
-      await LocalStorageService.instance.updatePendingPhoneAuthHybridState(
-        channel: 'phone',
-        sessionId: '',
-        cooldownSeconds: result.cooldownSeconds,
-        resendAttempt: result.resendAttempt,
-        phoneFallbackUnlocked: true,
-      );
-      await _startPhoneFallbackFlow(
-        phoneNumber: phoneNumber,
-        cooldownSeconds: result.cooldownSeconds,
-        resendAttempt: result.resendAttempt,
-      );
-    } catch (error, stackTrace) {
-      if (error is FirebaseAuthException) {
-        logPhoneAuthException(
-          'guest_auth_sheet.verifyPhoneNumber(outerCatch)',
-          error,
-          stackTrace: stackTrace,
-        );
-      }
-      await _clearGuestAuthState();
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-        _phoneError = error is FirebaseAuthException
-            ? friendlyPhoneAuthVerificationMessage(error)
-            : 'Could not start verification. Please try again.';
-      });
-      await _showVerificationFailure(
-        error: error is FirebaseAuthException ? error : null,
-      );
-    }
   }
 
   Future<void> _verifyOtp() async {
@@ -499,173 +610,39 @@ class _HomeownerGuestPhoneAuthSheetState
       return;
     }
 
-    setState(() {
-      _isLoading = true;
-      _otpError = '';
-    });
-
-    try {
-      appDebugLog(
-        '[PhoneAuth][guest_auth_sheet.verifyOtp] submitting '
-        'phone=${_phoneNumber.isEmpty ? "empty" : "${_phoneNumber.substring(0, 4)}***"} '
-        'channel=$_otpChannel '
-        'verificationIdLen=${verificationId?.length ?? 0} '
-        'sessionIdLen=${sessionId?.length ?? 0} '
-        'otpLen=${_otpController.text.length}',
-      );
-      if (_otpChannel == 'whatsapp') {
-        final result = await _authRepository.verifyHybridOtp(
-          sessionId: sessionId!,
-          otp: _otpController.text,
-        );
-        await _authRepository.signInWithCustomToken(result.customToken);
-      } else {
-        final credential = _authRepository.createPhoneCredential(
-          verificationId: verificationId!,
-          smsCode: _otpController.text,
-        );
-        await _authRepository.signInWithPhoneCredential(credential);
-      }
-      final resolution = await _authRepository.finalizeOtpAuth(
-        OtpAuthFinalizeRequest(
-          flow: HomeownerOtpAuthFlow.signin,
-          phoneE164: _phoneNumber,
-          allowProfileCompletion: true,
-        ),
-      );
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      await _handleSigninResolution(resolution);
-    } on FirebaseAuthException catch (error, stackTrace) {
-      logPhoneAuthException(
-        'guest_auth_sheet.verifyOtp',
-        error,
-        stackTrace: stackTrace,
-      );
-      await _session.clearResolverAuthenticated();
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-        _otpError = friendlyPhoneOtpSubmitMessage(error);
-      });
-      await _focusOtpField(clearFirst: true);
-    } on FirebaseFunctionsException catch (error, stackTrace) {
-      appDebugLog(
-        '[PhoneAuth][guest_auth_sheet.verifyOtp] callable failure '
-        'code=${error.code} message=${error.message ?? "null"} details=${error.details}',
-      );
-      appDebugStack(
-        label: '[PhoneAuth][guest_auth_sheet.verifyOtp] callable failure',
-        stackTrace: stackTrace,
-        maxFrames: 12,
-      );
-      await _session.clearResolverAuthenticated();
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-        _otpError = error.message?.trim().isNotEmpty == true
-            ? error.message!.trim()
-            : 'Account resolution failed after OTP verification.';
-      });
-      await _focusOtpField(clearFirst: false);
-    } catch (error, stackTrace) {
-      appDebugLog(
-        '[PhoneAuth][guest_auth_sheet.verifyOtp] unexpected error '
-        'type=${error.runtimeType} error=$error',
-      );
-      appDebugStack(
-        label: '[PhoneAuth][guest_auth_sheet.verifyOtp] unexpected error',
-        stackTrace: stackTrace,
-        maxFrames: 12,
-      );
-      await _session.clearResolverAuthenticated();
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-        _otpError = _friendlyNonFirebaseError(error);
-      });
-    }
+    appDebugLog(
+      '[PhoneAuth][guest_auth_sheet.verifyOtp] submitting '
+      'phone=${_phoneNumber.isEmpty ? "empty" : "${_phoneNumber.substring(0, 4)}***"} '
+      'channel=$_otpChannel '
+      'verificationIdLen=${verificationId?.length ?? 0} '
+      'sessionIdLen=${sessionId?.length ?? 0} '
+      'otpLen=${_otpController.text.length}',
+    );
+    await _otpCubit.verifyOtp(
+      otp: _otpController.text,
+      channel: _otpChannel,
+      phoneNumber: _phoneNumber,
+      flow: HomeownerOtpAuthFlow.signin,
+      fullName: '',
+      city: '',
+      allowProfileCompletion: true,
+      verificationId: verificationId,
+      sessionId: sessionId,
+    );
   }
 
   Future<void> _resendOtp() async {
     if (_phoneNumber.isEmpty || _isLoading) return;
     _otpController.clear();
-    setState(() {
-      _isLoading = true;
-      _otpError = '';
-    });
-    await LocalStorageService.instance.savePendingPhoneAuth(
+    await _otpCubit.resend(
       phoneNumber: _phoneNumber,
-      flow: HomeownerOtpAuthFlow.signin.value,
+      flow: HomeownerOtpAuthFlow.signin,
+      currentChannel: _otpChannel,
       fullName: '',
       city: '',
       allowProfileCompletion: true,
+      phoneFallbackUnlocked: _phoneFallbackUnlocked,
     );
-    try {
-      if (_otpChannel == 'whatsapp' && !_phoneFallbackUnlocked) {
-        final result = await _authRepository.requestHybridOtp(
-          phoneNumber: _phoneNumber,
-          flow: HomeownerOtpAuthFlow.signin.value,
-          requestedRole: 'homeowner',
-          displayName: '',
-        );
-        if (result.channel == 'whatsapp') {
-          await LocalStorageService.instance.updatePendingPhoneAuthHybridState(
-            channel: 'whatsapp',
-            sessionId: result.sessionId,
-            cooldownSeconds: result.cooldownSeconds,
-            resendAttempt: result.resendAttempt,
-            phoneFallbackUnlocked: false,
-            verificationId: '',
-          );
-          if (!mounted) return;
-          _startResendTimer(result.cooldownSeconds);
-          setState(() {
-            _verificationId = null;
-            _sessionId = result.sessionId;
-            _otpChannel = 'whatsapp';
-            _phoneFallbackUnlocked = false;
-            _isLoading = false;
-          });
-          await _verificationDialog.showSuccess(
-            context,
-            message: result.message,
-          );
-          if (!mounted) return;
-          await _focusOtpField(clearFirst: true);
-          return;
-        }
-
-        await LocalStorageService.instance.updatePendingPhoneAuthHybridState(
-          channel: 'phone',
-          sessionId: '',
-          cooldownSeconds: result.cooldownSeconds,
-          resendAttempt: result.resendAttempt,
-          phoneFallbackUnlocked: true,
-        );
-        await _startPhoneFallbackFlow(
-          phoneNumber: _phoneNumber,
-          cooldownSeconds: result.cooldownSeconds,
-          resendAttempt: result.resendAttempt,
-        );
-        return;
-      }
-
-      await _startPhoneFallbackFlow(
-        phoneNumber: _phoneNumber,
-        cooldownSeconds: 180,
-        resendAttempt: 3,
-      );
-    } catch (error) {
-      await _clearGuestAuthState();
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-        _otpError = error is FirebaseAuthException
-            ? friendlyPhoneAuthVerificationMessage(error)
-            : 'Could not resend the OTP right now.';
-      });
-    }
   }
 
   Future<void> _submitProfile() async {
@@ -674,95 +651,11 @@ class _HomeownerGuestPhoneAuthSheetState
       _profileError = '';
     });
     if (!_canSubmitProfile) return;
-
-    setState(() => _isLoading = true);
-    try {
-      final resolution = await _authRepository.finalizeOtpAuth(
-        OtpAuthFinalizeRequest(
-          flow: HomeownerOtpAuthFlow.signup,
-          phoneE164: _phoneNumber,
-          signupDraft: OtpSignupDraft(
-            fullName: _fullNameController.text.trim(),
-            city: (_selectedCity ?? '').trim(),
-          ),
-        ),
-      );
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      switch (resolution.status) {
-        case OtpAuthResolutionStatus.signupCreated:
-        case OtpAuthResolutionStatus.signinSuccess:
-        case OtpAuthResolutionStatus.legacyMigrationCompleted:
-          await _handleProfileCreationSuccess();
-          return;
-        case OtpAuthResolutionStatus.signupPhoneExists:
-        case OtpAuthResolutionStatus.signinNoAccount:
-        case OtpAuthResolutionStatus.phoneConflict:
-        case OtpAuthResolutionStatus.legacyMigrationRequired:
-          await _authRepository.discardCurrentPhoneAuthSession();
-          await _clearGuestAuthState();
-          if (!mounted) return;
-          setState(() {
-            _profileError = friendlyOtpResolutionMessage(resolution);
-          });
-          return;
-      }
-    } on FirebaseFunctionsException catch (error, stackTrace) {
-      appDebugLog(
-        '[PhoneAuth][guest_auth_sheet.submitProfile] callable failure '
-        'code=${error.code} message=${error.message ?? "null"} details=${error.details}',
-      );
-      appDebugStack(
-        label: '[PhoneAuth][guest_auth_sheet.submitProfile] callable failure',
-        stackTrace: stackTrace,
-        maxFrames: 12,
-      );
-      await _authRepository.discardCurrentPhoneAuthSession();
-      await _clearGuestAuthState();
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-        _profileError = error.message?.trim().isNotEmpty == true
-            ? error.message!.trim()
-            : 'Could not create your account.';
-      });
-    } on FirebaseAuthException catch (error) {
-      await _authRepository.discardCurrentPhoneAuthSession();
-      await _clearGuestAuthState();
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-        _profileError = error.message ?? 'Could not create your account.';
-      });
-    } catch (error, stackTrace) {
-      appDebugLog(
-        '[PhoneAuth][guest_auth_sheet.submitProfile] unexpected error '
-        'type=${error.runtimeType} error=$error',
-      );
-      appDebugStack(
-        label: '[PhoneAuth][guest_auth_sheet.submitProfile] unexpected error',
-        stackTrace: stackTrace,
-        maxFrames: 12,
-      );
-      await _authRepository.discardCurrentPhoneAuthSession();
-      await _clearGuestAuthState();
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-        _profileError = _friendlyNonFirebaseError(error);
-      });
-    }
-  }
-
-  String _friendlyNonFirebaseError(Object error) {
-    if (error is FirebaseFunctionsException) {
-      return error.message?.trim().isNotEmpty == true
-          ? error.message!.trim()
-          : 'Account resolution failed after OTP verification.';
-    }
-    return error.toString().trim().isNotEmpty
-        ? error.toString().trim()
-        : 'Verification failed. Please try again.';
+    await _profileCubit.submit(
+      phoneNumber: _phoneNumber,
+      fullName: _fullNameController.text.trim(),
+      city: (_selectedCity ?? '').trim(),
+    );
   }
 
   Future<void> _showVerificationFailure({FirebaseAuthException? error}) async {
@@ -779,96 +672,6 @@ class _HomeownerGuestPhoneAuthSheetState
         } else if (_step == HomeownerGuestAuthSheetStep.otp) {
           await _resendOtp();
         }
-      },
-    );
-  }
-
-  Future<void> _startPhoneFallbackFlow({
-    required String phoneNumber,
-    required int cooldownSeconds,
-    required int resendAttempt,
-  }) async {
-    if (!mounted) return;
-    await _showVerifyingDialog();
-    final stopwatch = Stopwatch()..start();
-    logVerifyPhoneNumberRequest('guest_auth_sheet_phone_fallback', phoneNumber);
-    await _authRepository.verifyPhoneNumber(
-      phoneNumber: phoneNumber,
-      timeout: const Duration(seconds: 60),
-      verificationCompleted: (PhoneAuthCredential credential) async {
-        logPhoneAuthCallback(
-          'guest_auth_sheet.verifyPhoneNumber(verificationCompleted)',
-          elapsedMs: stopwatch.elapsedMilliseconds,
-        );
-        if (!mounted) return;
-        try {
-          await _authRepository.signInWithPhoneCredential(credential);
-          final resolution = await _authRepository.finalizeOtpAuth(
-            OtpAuthFinalizeRequest(
-              flow: HomeownerOtpAuthFlow.signin,
-              phoneE164: phoneNumber,
-              allowProfileCompletion: true,
-            ),
-          );
-          if (!mounted) return;
-          setState(() => _isLoading = false);
-          await _handleSigninResolution(
-            OtpAuthResolution(
-              status: resolution.status,
-              phoneE164: phoneNumber,
-              uid: resolution.uid,
-              customToken: resolution.customToken,
-              message: resolution.message,
-            ),
-          );
-        } catch (error) {
-          await _clearGuestAuthState();
-          if (!mounted) return;
-          setState(() => _isLoading = false);
-          await _showVerificationFailure(
-            error: error is FirebaseAuthException ? error : null,
-          );
-        }
-      },
-      verificationFailed: (FirebaseAuthException error) async {
-        if (!mounted) return;
-        await _clearGuestAuthState();
-        setState(() {
-          _isLoading = false;
-          _otpError = friendlyPhoneAuthVerificationMessage(error);
-        });
-        await _showVerificationFailure(error: error);
-      },
-      codeSent: (String verificationId, int? resendToken) async {
-        await LocalStorageService.instance.updatePendingPhoneAuthHybridState(
-          channel: 'phone',
-          sessionId: '',
-          cooldownSeconds: cooldownSeconds,
-          resendAttempt: resendAttempt,
-          phoneFallbackUnlocked: true,
-          verificationId: verificationId,
-        );
-        if (!mounted) return;
-        _startResendTimer(cooldownSeconds);
-        setState(() {
-          _verificationId = verificationId;
-          _sessionId = null;
-          _otpChannel = 'phone';
-          _phoneFallbackUnlocked = true;
-          _step = HomeownerGuestAuthSheetStep.otp;
-          _isLoading = false;
-        });
-        await _verificationDialog.showSuccess(
-          context,
-          message:
-              'WhatsApp attempts are used. A new OTP has been sent to your phone.',
-        );
-        if (!mounted) return;
-        await _focusOtpField(clearFirst: true);
-      },
-      codeAutoRetrievalTimeout: (_) async {
-        if (!mounted) return;
-        setState(() => _isLoading = false);
       },
     );
   }

@@ -1,7 +1,11 @@
-import 'package:app/presentation/pages/roles/home_owner_safety_grills_dimensions_page.dart';
+import 'package:app/features/estimates/ceilings/presentation/pages/homeowner_ceilings_dimensions_page.dart'
+    as feature;
+import 'package:flutter/widgets.dart';
 
-/// Ceilings flow — dimensions step (length × width ceiling area).
-///
-/// Shares implementation with [HomeOwnerSafetyGrillsDimensionsPage]; use route
-/// [AppRouter.homeOwnerCeilingsDimensions] and pass `flowKind: 'ceilings'`.
-typedef HomeOwnerCeilingsDimensionsPage = HomeOwnerSafetyGrillsDimensionsPage;
+class HomeOwnerCeilingsDimensionsPage extends StatelessWidget {
+  const HomeOwnerCeilingsDimensionsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      const feature.HomeOwnerCeilingsDimensionsPage();
+}

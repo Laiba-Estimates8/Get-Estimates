@@ -5,7 +5,7 @@ import 'package:app/features/notifications/data/repositories/homeowner_notificat
 import 'package:app/features/notifications/domain/entities/homeowner_notification_item.dart';
 import 'package:app/features/notifications/presentation/cubit/homeowner_notifications_cubit.dart';
 import 'package:app/features/notifications/application/homeowner_notification_navigation.dart';
-import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
+import 'package:app/features/shell/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
