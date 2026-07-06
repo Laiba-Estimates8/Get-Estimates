@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show StreamSubscription, unawaited;
 import 'dart:math' as math;
 
 import 'package:app/app/router/app_router.dart';
@@ -13,13 +13,16 @@ import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/data/repositories/authentication_repository.dart';
+import 'package:app/features/auth/application/use_cases/restore_pending_homeowner_auth_use_case.dart';
+import 'package:app/features/auth/application/use_cases/start_homeowner_phone_verification_use_case.dart';
+import 'package:app/features/auth/presentation/cubit/homeowner_phone_entry_cubit.dart';
 import 'package:app/features/auth/presentation/config/otp_channel_entry_options.dart';
 import 'package:app/features/auth/presentation/widgets/homeowner_guest_profile_completion_sheet.dart';
 import 'package:app/features/auth/presentation/widgets/pakistan_phone_formatter.dart';
-import 'package:app/presentation/widgets/app_message_popup.dart';
-import 'package:app/presentation/widgets/legal_dialog.dart';
+import 'package:app/shared/widgets/app_message_popup.dart';
+import 'package:app/shared/widgets/legal_dialog.dart';
 import 'package:app/presentation/widgets/phone_verification_status_dialog.dart';
-import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -54,6 +57,8 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
   final _phoneFormatter = PakistanPhoneFormatter();
   final PhoneVerificationDialogController _verificationDialog =
       PhoneVerificationDialogController();
+  late final HomeownerPhoneEntryCubit _phoneEntryCubit;
+  StreamSubscription<HomeownerPhoneEntryState>? _phoneEntrySubscription;
 
   bool _hasAcceptedTerms = true;
   bool _isLoading = false;
@@ -73,6 +78,16 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _phoneEntryCubit = HomeownerPhoneEntryCubit(
+      StartHomeownerPhoneVerificationUseCase(
+        _authRepository,
+        LocalStorageService.instance,
+      ),
+      RestorePendingHomeownerAuthUseCase(LocalStorageService.instance),
+    );
+    _phoneEntrySubscription = _phoneEntryCubit.stream.listen(
+      _handlePhoneEntryStateChanged,
+    );
   }
 
   @override
@@ -105,9 +120,64 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    unawaited(_phoneEntrySubscription?.cancel());
+    _phoneEntryCubit.close();
     _phoneController.dispose();
     _verificationDialog.disposeController();
     super.dispose();
+  }
+
+  Future<void> _handlePhoneEntryStateChanged(
+    HomeownerPhoneEntryState state,
+  ) async {
+    if (!mounted) return;
+    setState(() => _isLoading = state.isLoading);
+    switch (state.status) {
+      case HomeownerPhoneEntryStatus.codeSent:
+      case HomeownerPhoneEntryStatus.restoredPending:
+        final navigation = state.navigation;
+        if (navigation == null || navigation.routeName.isEmpty) return;
+        await _showVerificationSuccess(
+          message: state.message ?? 'Continue with the OTP we sent.',
+        );
+        if (!mounted) return;
+        await _navigateToOtpVerification(
+          phoneNumber: (navigation.arguments['phoneNumber'] as String?) ?? '',
+          verificationId: navigation.arguments['verificationId'] as String?,
+          channel: (navigation.arguments['channel'] as String?) ?? 'phone',
+          sessionId: navigation.arguments['sessionId'] as String?,
+          cooldownSeconds:
+              (navigation.arguments['cooldownSeconds'] as int?) ?? 60,
+          resendAttempt:
+              (navigation.arguments['resendAttempt'] as int?) ?? 0,
+          phoneFallbackUnlocked:
+              navigation.arguments['phoneFallbackUnlocked'] == true,
+        );
+        _phoneEntryCubit.clearTransientState();
+        return;
+      case HomeownerPhoneEntryStatus.verified:
+        final resolution = state.resolution;
+        if (resolution == null) return;
+        await _handleResolvedSignInResolution(resolution);
+        _phoneEntryCubit.clearTransientState();
+        return;
+      case HomeownerPhoneEntryStatus.failure:
+        final message = state.message?.trim() ?? '';
+        if (message.isNotEmpty) {
+          setState(() => _signInError = message);
+        }
+        await _showVerificationFailure(
+          error: FirebaseAuthException(
+            code: 'operation-not-allowed',
+            message: state.message,
+          ),
+        );
+        _phoneEntryCubit.clearTransientState();
+        return;
+      case HomeownerPhoneEntryStatus.idle:
+      case HomeownerPhoneEntryStatus.loading:
+        return;
+    }
   }
 
   @override
@@ -148,6 +218,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
     _hasAcceptedTerms = true;
   }
 
+  // ignore: unused_element
   Future<void> _showVerifyingDialog() {
     return _verificationDialog.showVerifying(
       context,
@@ -156,6 +227,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
     );
   }
 
+  // ignore: unused_element
   Future<void> _startPhoneFallbackVerification({
     required String phoneNumber,
     required int cooldownSeconds,
@@ -276,98 +348,16 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
 
     final phoneNumber = '+92$_rawPhone';
     _lastRequestedChannel = preferredChannel;
-    setState(() {
-      _isLoading = true;
-      _signInError = '';
-    });
+    setState(() => _signInError = '');
     FocusScope.of(context).unfocus();
-
-    await LocalStorageService.instance.savePendingPhoneAuth(
+    await _phoneEntryCubit.sendOtp(
       phoneNumber: phoneNumber,
-      flow: _flow.value,
+      flow: _flow,
       fullName: '',
       city: '',
       allowProfileCompletion: _allowProfileCompletion,
+      preferredChannel: preferredChannel,
     );
-    try {
-      if (preferredChannel == 'phone') {
-        await LocalStorageService.instance.updatePendingPhoneAuthHybridState(
-          channel: 'phone',
-          sessionId: '',
-          cooldownSeconds: 180,
-          resendAttempt: 3,
-          phoneFallbackUnlocked: true,
-        );
-        await _startPhoneFallbackVerification(
-          phoneNumber: phoneNumber,
-          cooldownSeconds: 180,
-          resendAttempt: 3,
-        );
-        return;
-      }
-
-      final result = await _authRepository.requestHybridOtp(
-        phoneNumber: phoneNumber,
-        flow: _flow.value,
-        requestedRole: 'homeowner',
-        displayName: '',
-        preferredChannel: preferredChannel,
-      );
-      if (result.channel == 'whatsapp') {
-        await LocalStorageService.instance.updatePendingPhoneAuthHybridState(
-          channel: 'whatsapp',
-          sessionId: result.sessionId,
-          cooldownSeconds: result.cooldownSeconds,
-          resendAttempt: result.resendAttempt,
-          phoneFallbackUnlocked: false,
-          verificationId: '',
-        );
-        if (!mounted) return;
-        setState(() => _isLoading = false);
-        await _showVerificationSuccess(message: result.message);
-        await _navigateToOtpVerification(
-          phoneNumber: phoneNumber,
-          channel: 'whatsapp',
-          sessionId: result.sessionId,
-          cooldownSeconds: result.cooldownSeconds,
-          resendAttempt: result.resendAttempt,
-        );
-        return;
-      }
-
-      await LocalStorageService.instance.updatePendingPhoneAuthHybridState(
-        channel: 'phone',
-        sessionId: '',
-        cooldownSeconds: result.cooldownSeconds,
-        resendAttempt: result.resendAttempt,
-        phoneFallbackUnlocked: true,
-      );
-      await _startPhoneFallbackVerification(
-        phoneNumber: phoneNumber,
-        cooldownSeconds: result.cooldownSeconds,
-        resendAttempt: result.resendAttempt,
-      );
-    } catch (e, st) {
-      if (!mounted) return;
-      await LocalStorageService.instance.clearPendingPhoneAuth();
-      if (e is FirebaseFunctionsException) {
-        logPhoneAuthFunctionsException(
-          'login_signup_six.verifyPhoneNumber(outerCatch)',
-          e,
-          stackTrace: st,
-        );
-      } else {
-        logPhoneAuthUnexpectedError(
-          'login_signup_six.verifyPhoneNumber(outerCatch)',
-          e,
-          stackTrace: st,
-        );
-      }
-      setState(() => _isLoading = false);
-      await _showVerificationFailure(
-        error: e is FirebaseAuthException ? e : null,
-      );
-    }
   }
 
   Future<void> _navigateToOtpVerification({
@@ -397,42 +387,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
   }
 
   Future<void> _restorePendingPhoneAuthIfReady() async {
-    setState(() => _isLoading = true);
-    await _showVerifyingDialog();
-    for (final delay in const [
-      Duration(milliseconds: 400),
-      Duration(milliseconds: 1200),
-      Duration(milliseconds: 2400),
-    ]) {
-      await Future<void>.delayed(delay);
-      if (!mounted) return;
-      final pending = LocalStorageService.instance.getPendingPhoneAuth();
-      if ((pending?.hasVerificationId ?? false) ||
-          (pending?.sessionId?.isNotEmpty ?? false)) {
-        setState(() => _isLoading = false);
-        await _showVerificationSuccess(
-          message: pending?.channel == 'whatsapp'
-              ? 'Continue with the OTP we sent on WhatsApp.'
-              : 'Continue with the OTP we sent to your phone.',
-        );
-        if (!mounted) return;
-        await _navigateToOtpVerification(
-          phoneNumber: pending!.phoneNumber,
-          verificationId: pending.verificationId,
-          channel: pending.channel,
-          sessionId: pending.sessionId,
-          cooldownSeconds: pending.cooldownSeconds,
-          resendAttempt: pending.resendAttempt,
-          phoneFallbackUnlocked: pending.phoneFallbackUnlocked,
-        );
-        return;
-      }
-    }
-    if (!mounted) return;
-    setState(() => _isLoading = false);
-    if (_verificationDialog.state == PhoneVerificationUiState.verifying) {
-      await _showVerificationFailure();
-    }
+    await _phoneEntryCubit.restorePending();
   }
 
   Future<void> _showVerificationSuccess({required String message}) async {
@@ -472,6 +427,45 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
     if (!mounted) return;
     appDebugLog(
       '[PhoneAuth][login_signup_six_finalize] '
+      'status=${resolution.status.name} uid=${resolution.uid ?? "null"} '
+      'message=${resolution.message ?? "null"}',
+    );
+    switch (resolution.status) {
+      case OtpAuthResolutionStatus.signinSuccess:
+      case OtpAuthResolutionStatus.legacyMigrationCompleted:
+      case OtpAuthResolutionStatus.signupCreated:
+        await LocalStorageService.instance.clearPendingPhoneAuth();
+        await LocalStorageService.instance.setIsLoggedIn(true);
+        if (!mounted) return;
+        unawaited(FirestoreImagePrecache.warmGalleryForSignedInUser());
+        await _showVerificationSuccess(
+          message:
+              resolution.status ==
+                  OtpAuthResolutionStatus.legacyMigrationCompleted
+              ? 'We found your existing account and signed you in.'
+              : 'Your sign-in was successful.',
+        );
+        if (!mounted) return;
+        await HomeownerAuthGate.completeAuthAndResume(context);
+        return;
+      case OtpAuthResolutionStatus.signinNoAccount:
+        await _handleSigninNoAccount('+92$_rawPhone');
+        return;
+      case OtpAuthResolutionStatus.signupPhoneExists:
+      case OtpAuthResolutionStatus.phoneConflict:
+      case OtpAuthResolutionStatus.legacyMigrationRequired:
+        throw FirebaseAuthException(
+          code: 'operation-not-allowed',
+          message: friendlyOtpResolutionMessage(resolution),
+        );
+    }
+  }
+
+  Future<void> _handleResolvedSignInResolution(
+    OtpAuthResolution resolution,
+  ) async {
+    appDebugLog(
+      '[PhoneAuth][login_signup_six_handle_resolution] '
       'status=${resolution.status.name} uid=${resolution.uid ?? "null"} '
       'message=${resolution.message ?? "null"}',
     );
@@ -1001,19 +995,16 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
                                     borderRadius: BorderRadius.circular(
                                       data.sy(14),
                                     ),
-                                    onTap: canSubmit
-                                        ? () => _sendOtp()
-                                        : null,
+                                    onTap: canSubmit ? () => _sendOtp() : null,
                                     child: Center(
                                       child: _isLoading
                                           ? const SizedBox(
                                               width: 22,
                                               height: 22,
-                                              child:
-                                                  CircularProgressIndicator(
-                                                    color: Colors.white,
-                                                    strokeWidth: 2.5,
-                                                  ),
+                                              child: CircularProgressIndicator(
+                                                color: Colors.white,
+                                                strokeWidth: 2.5,
+                                              ),
                                             )
                                           : Text(
                                               'Send WhatsApp OTP',
@@ -1064,18 +1055,19 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
                                       data.sy(14),
                                     ),
                                     onTap: canSubmit
-                                        ? () => _sendOtp(preferredChannel: 'phone')
+                                        ? () => _sendOtp(
+                                            preferredChannel: 'phone',
+                                          )
                                         : null,
                                     child: Center(
                                       child: _isLoading
                                           ? const SizedBox(
                                               width: 22,
                                               height: 22,
-                                              child:
-                                                  CircularProgressIndicator(
-                                                    color: Colors.white,
-                                                    strokeWidth: 2.5,
-                                                  ),
+                                              child: CircularProgressIndicator(
+                                                color: Colors.white,
+                                                strokeWidth: 2.5,
+                                              ),
                                             )
                                           : Text(
                                               'Send Phone OTP',

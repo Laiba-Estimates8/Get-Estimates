@@ -1,0 +1,1060 @@
+import 'dart:async';
+
+import 'package:app/app/router/app_router.dart';
+import 'package:app/core/home_owner/homeowner_messaging_center.dart';
+import 'package:app/core/services/app_error_monitoring.dart';
+import 'package:app/core/services/home_owner_ai_chat_client.dart';
+import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
+import 'package:app/shared/widgets/app_message_popup.dart';
+import 'package:app/shared/widgets/firestore_image.dart';
+import 'package:app/shared/presentation/responsive_page.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+/// Support chat backed by [support_threads] / [homeownerEnsureSupportThread].
+class HomeOwnerLiveChatPage extends StatefulWidget {
+  const HomeOwnerLiveChatPage({super.key});
+
+  @override
+  State<HomeOwnerLiveChatPage> createState() => _HomeOwnerLiveChatPageState();
+}
+
+class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
+  static const _designWidth = 375.0;
+  static const _designHeight = 812.0;
+  static const _starterPrompts = <String>[
+    'Estimate a main gate 12 x 8',
+    'Show me sofa designs',
+    'What ceiling design ideas do you have?',
+    'Check price for my inspiration design',
+  ];
+
+  late final TextEditingController _messageController;
+  late final ValueNotifier<bool> _hasInputNotifier;
+  final HomeOwnerAiChatClient _aiClient = HomeOwnerAiChatClient();
+
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _messagesSub;
+  List<QueryDocumentSnapshot<Map<String, dynamic>>> _messages = [];
+  bool _primed = false;
+  bool _awaitingAiReply = false;
+
+  String _threadId = '';
+  String _chatTitle = 'Support';
+
+  @override
+  void initState() {
+    super.initState();
+    _messageController = TextEditingController();
+    _hasInputNotifier = ValueNotifier<bool>(false);
+    _messageController.addListener(_onMessageChanged);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_threadId.isNotEmpty) return;
+    final routeArgs = ModalRoute.of(context)?.settings.arguments;
+    var mode = 'support';
+    if (routeArgs is Map) {
+      final m = routeArgs['mode']?.toString().trim();
+      if (m != null && m.isNotEmpty) mode = m;
+      final t = routeArgs['title']?.toString().trim();
+      if (t != null && t.isNotEmpty) _chatTitle = t;
+    }
+    if (mode != 'support') {
+      _chatTitle = 'Support';
+    }
+    final uid = HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid;
+    if (uid == null || uid.isEmpty) return;
+    _threadId = homeownerSupportThreadDocId(uid);
+    unawaited(homeownerEnsureSupportThread(uid));
+    _attachMessagesListener();
+  }
+
+  void _attachMessagesListener() {
+    if (_threadId.isEmpty) return;
+    final q = FirebaseFirestore.instance
+        .collection('support_threads')
+        .doc(_threadId)
+        .collection('messages')
+        .orderBy('createdAt', descending: false);
+
+    _messagesSub = q.snapshots().listen((snap) {
+      final currentUid =
+          HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid ?? '';
+      final hasFreshAssistantReply =
+          snap.docs.isNotEmpty &&
+          (snap.docs.last.data()['senderId'] ?? '').toString() != currentUid;
+      if (!_primed) {
+        _primed = true;
+        setState(() {
+          _messages = snap.docs;
+          if (hasFreshAssistantReply) _awaitingAiReply = false;
+        });
+        _scrollToBottom();
+        return;
+      }
+      setState(() {
+        _messages = snap.docs;
+        if (hasFreshAssistantReply) _awaitingAiReply = false;
+      });
+      _scrollToBottom();
+    });
+  }
+
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // ListView scroll handled in build if we add controller - skip for short support chats
+    });
+  }
+
+  void _onMessageChanged() {
+    final hasInput = _messageController.text.trim().isNotEmpty;
+    if (_hasInputNotifier.value != hasInput) {
+      _hasInputNotifier.value = hasInput;
+    }
+  }
+
+  @override
+  void dispose() {
+    _messagesSub?.cancel();
+    _messageController.removeListener(_onMessageChanged);
+    _messageController.dispose();
+    _hasInputNotifier.dispose();
+    _aiClient.close();
+    super.dispose();
+  }
+
+  List<HomeOwnerAiChatMessage> _historyForAi(String uid) {
+    return _messages
+        .map((doc) {
+          final data = doc.data();
+          final senderId = (data['senderId'] ?? '').toString();
+          final text = (data['text'] ?? '').toString().trim();
+          if (text.isEmpty) return null;
+          final role = senderId == uid ? 'user' : 'assistant';
+          return HomeOwnerAiChatMessage(role: role, content: text);
+        })
+        .whereType<HomeOwnerAiChatMessage>()
+        .toList();
+  }
+
+  Future<void> _sendAiReply({
+    required String uid,
+    required String userText,
+  }) async {
+    if (_threadId.isEmpty) return;
+    final threadRef = FirebaseFirestore.instance
+        .collection('support_threads')
+        .doc(_threadId);
+    try {
+      final reply = await _aiClient.sendRichMessage(
+        history: _historyForAi(uid),
+        userMessage: userText,
+      );
+      final msgRef = threadRef.collection('messages').doc();
+      final batch = FirebaseFirestore.instance.batch();
+      batch.set(msgRef, {
+        'senderId': 'support_ai',
+        'text': reply.text,
+        if (reply.designSuggestions.isNotEmpty)
+          'designSuggestions': reply.designSuggestions
+              .map((item) => item.toJson())
+              .toList(),
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      batch.set(threadRef, {
+        'lastMessage': reply.text.length > 200
+            ? '${reply.text.substring(0, 200)}…'
+            : reply.text,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      await batch.commit();
+    } catch (e) {
+      await reportAppError(
+        screenName: 'HomeOwnerLiveChatPage',
+        operation: 'persistAiReply',
+        errorCategory: 'SupportChatAiReplyError',
+        message: 'Support AI reply persistence failed',
+        error: e,
+        stackTrace: StackTrace.current,
+        severity: ErrorSeverity.medium,
+        context: {'threadReady': _threadId.isNotEmpty},
+      );
+      final fallback =
+          e.toString().replaceFirst('Bad state: ', '').trim().isEmpty
+          ? 'Sorry, I am having trouble replying right now. Please try again in a moment.'
+          : e.toString().replaceFirst('Bad state: ', '').trim();
+      final msgRef = threadRef.collection('messages').doc();
+      await msgRef.set({
+        'senderId': 'support_ai',
+        'text': fallback,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    }
+  }
+
+  Future<void> _send() async {
+    await _sendText(_messageController.text);
+  }
+
+  Future<void> _sendText(String rawText) async {
+    final text = rawText.trim();
+    final uid = HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid;
+    if (text.isEmpty || uid == null || uid.isEmpty || _threadId.isEmpty) {
+      return;
+    }
+    _messageController.clear();
+    _hasInputNotifier.value = false;
+    setState(() {});
+
+    final threadRef = FirebaseFirestore.instance
+        .collection('support_threads')
+        .doc(_threadId);
+    final msgRef = threadRef.collection('messages').doc();
+    final batch = FirebaseFirestore.instance.batch();
+    batch.set(msgRef, {
+      'senderId': uid,
+      'text': text,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    batch.set(threadRef, {
+      'lastMessage': text.length > 200 ? '${text.substring(0, 200)}…' : text,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+    try {
+      await batch.commit();
+      if (mounted) {
+        setState(() => _awaitingAiReply = true);
+      }
+      unawaited(_sendAiReply(uid: uid, userText: text));
+    } catch (e, stackTrace) {
+      await reportAppError(
+        screenName: 'HomeOwnerLiveChatPage',
+        operation: 'sendSupportMessage',
+        errorCategory: 'SupportChatSendError',
+        message: 'Support chat message send failed',
+        error: e,
+        stackTrace: stackTrace,
+        severity: ErrorSeverity.high,
+        context: {
+          'threadReady': _threadId.isNotEmpty,
+          'messageLength': text.length,
+        },
+      );
+      if (mounted) {
+        await AppMessagePopup.show(
+          context,
+          message: 'Could not send: $e',
+          isError: true,
+        );
+      }
+    }
+  }
+
+  String _timeLabel(dynamic createdAt) {
+    if (createdAt is! Timestamp) return '';
+    return DateFormat.jm().format(createdAt.toDate().toLocal());
+  }
+
+  List<_SupportDesignSuggestion> _designSuggestionsFromMessage(
+    Map<String, dynamic> message,
+  ) {
+    final raw = message['designSuggestions'];
+    if (raw is! List) return const <_SupportDesignSuggestion>[];
+    return raw
+        .whereType<Map>()
+        .map(
+          (item) =>
+              _SupportDesignSuggestion.fromMap(Map<String, dynamic>.from(item)),
+        )
+        .where((item) => item.designId.trim().isNotEmpty)
+        .toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final uid =
+        HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid ?? '';
+    final headerIcon = Icons.support_agent_rounded;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final background = isDark
+        ? AppColors.darkBackground
+        : const Color(0xFFF0F5F3);
+    final mutedText = isDark
+        ? AppColors.darkMutedText
+        : const Color(0xFF797C7B);
+
+    return ResponsivePage(
+      designWidth: _designWidth,
+      designHeight: _designHeight,
+      backgroundColor: background,
+      statusBarForegroundColor: isDark ? Colors.white : Colors.black,
+      resizeToAvoidBottomInset: true,
+      builder: (context, data) {
+        final contentWidth = (data.width * 0.92).clamp(320.0, 860.0);
+        final horizontalInset = ((data.width - contentWidth) / 2).clamp(
+          16.0,
+          72.0,
+        );
+        if (uid.isEmpty) {
+          return Column(
+            children: [
+              _buildHeader(context, data, _chatTitle, headerIcon),
+              Expanded(
+                child: Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(data.sx(24)),
+                    child: Text(
+                      'Sign in to contact support.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: mutedText,
+                        fontSize: data.sp(14).clamp(12.0, 14.0),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        }
+
+        return Column(
+          children: [
+            _buildHeader(context, data, _chatTitle, headerIcon),
+            Expanded(
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(
+                  horizontalInset,
+                  data.sy(16),
+                  horizontalInset,
+                  data.sy(12),
+                ),
+                children: [
+                  _buildIntroCard(data),
+                  SizedBox(height: data.sy(14)),
+                  if (_messages.isEmpty) _buildStarterPrompts(data),
+                  for (final doc in _messages) ...[
+                    Padding(
+                      padding: EdgeInsets.only(bottom: data.sy(16)),
+                      child: (() {
+                        final m = doc.data();
+                        final senderId = (m['senderId'] ?? '').toString();
+                        final text = (m['text'] ?? '').toString();
+                        final designSuggestions = _designSuggestionsFromMessage(
+                          m,
+                        );
+                        final isMe = senderId == uid;
+                        return isMe
+                            ? _rightBubble(
+                                data,
+                                text,
+                                _timeLabel(m['createdAt']),
+                              )
+                            : _leftSupportBubble(
+                                data,
+                                message: text,
+                                time: _timeLabel(m['createdAt']),
+                                designSuggestions: designSuggestions,
+                              );
+                      })(),
+                    ),
+                  ],
+                  if (_awaitingAiReply)
+                    Padding(
+                      padding: EdgeInsets.only(bottom: data.sy(16)),
+                      child: _typingBubble(data),
+                    ),
+                ],
+              ),
+            ),
+            _buildComposer(data),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildHeader(
+    BuildContext context,
+    ResponsivePageData data,
+    String title,
+    IconData headerIcon,
+  ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(
+        data.sx(20),
+        data.sy(59) + 3,
+        data.sx(20),
+        data.sy(10),
+      ),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkSurface : Colors.white,
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x1F000000),
+            blurRadius: 12,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          InkWell(
+            onTap: () => Navigator.of(context).maybePop(),
+            borderRadius: BorderRadius.circular(data.sr(12)),
+            child: SizedBox(
+              width: data.sr(20),
+              height: data.sr(20),
+              child: Icon(
+                Icons.arrow_back_rounded,
+                size: data.sr(20),
+                color: isDark ? AppColors.darkText : const Color(0xFF323232),
+              ),
+            ),
+          ),
+          SizedBox(width: data.sx(12)),
+          Container(
+            width: data.sr(44),
+            height: data.sr(44),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: const Color(0xFF4A5565)),
+            ),
+            child: Icon(
+              headerIcon,
+              color: AppColors.primaryGrStart,
+              size: data.sr(24),
+            ),
+          ),
+          SizedBox(width: data.sx(12)),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: isDark
+                        ? AppColors.darkText
+                        : const Color(0xFF23323A),
+                    fontSize: data.sp(16).clamp(15.0, 16.0),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                SizedBox(height: data.sy(2)),
+                Text(
+                  'AI help for estimates, inspiration, pricing, and app guidance',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: isDark
+                        ? AppColors.darkMutedText
+                        : const Color(0xFF6C7A74),
+                    fontSize: data.sp(11).clamp(10.0, 11.0),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildIntroCard(ResponsivePageData data) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: EdgeInsets.all(data.sr(16)),
+      decoration: BoxDecoration(
+        gradient: isDark
+            ? null
+            : const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFFF9FCFA), Color(0xFFEAF4EF)],
+              ),
+        color: isDark ? AppColors.darkSurface : null,
+        borderRadius: BorderRadius.circular(data.sr(22)),
+        border: Border.all(
+          color: isDark ? AppColors.darkBorder : const Color(0xFFD8E7DE),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: EdgeInsets.symmetric(
+              horizontal: data.sx(10),
+              vertical: data.sy(6),
+            ),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? AppColors.darkSurfaceElevated
+                  : const Color(0xFFDDEDE3),
+              borderRadius: BorderRadius.circular(data.sr(999)),
+            ),
+            child: Text(
+              'Get Estimates Assistant',
+              style: TextStyle(
+                color: isDark ? AppColors.darkText : const Color(0xFF2A5B45),
+                fontSize: data.sp(11).clamp(10.0, 11.0),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          SizedBox(height: data.sy(10)),
+          Text(
+            'Ask about real PKR pricing, supported estimates, or inspiration gallery designs.',
+            style: TextStyle(
+              color: isDark ? AppColors.darkText : const Color(0xFF1E2D27),
+              fontSize: data.sp(15).clamp(14.0, 15.0),
+              fontWeight: FontWeight.w700,
+              height: 1.3,
+            ),
+          ),
+          SizedBox(height: data.sy(6)),
+          Text(
+            'I can check saved product prices, suggest matching gallery designs, and calculate main gate, ceiling, or grill estimates from dimensions.',
+            style: TextStyle(
+              color: isDark ? AppColors.darkMutedText : const Color(0xFF5F6F68),
+              fontSize: data.sp(12).clamp(11.0, 12.0),
+              fontWeight: FontWeight.w500,
+              height: 1.45,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStarterPrompts(ResponsivePageData data) {
+    return Wrap(
+      spacing: data.sx(8),
+      runSpacing: data.sy(8),
+      children: [
+        for (final prompt in _starterPrompts)
+          InkWell(
+            onTap: () => _sendText(prompt),
+            borderRadius: BorderRadius.circular(data.sr(999)),
+            child: Container(
+              padding: EdgeInsets.symmetric(
+                horizontal: data.sx(12),
+                vertical: data.sy(9),
+              ),
+              decoration: BoxDecoration(
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? AppColors.darkSurface
+                    : Colors.white,
+                borderRadius: BorderRadius.circular(data.sr(999)),
+                border: Border.all(
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? AppColors.darkBorder
+                      : const Color(0xFFD7E5DC),
+                ),
+              ),
+              child: Text(
+                prompt,
+                style: TextStyle(
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? AppColors.darkText
+                      : const Color(0xFF274337),
+                  fontSize: data.sp(12).clamp(11.0, 12.0),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _leftSupportBubble(
+    ResponsivePageData data, {
+    required String message,
+    required String time,
+    List<_SupportDesignSuggestion> designSuggestions =
+        const <_SupportDesignSuggestion>[],
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: data.sr(40),
+          height: data.sr(40),
+          decoration: BoxDecoration(
+            border: Border.all(color: const Color(0xFF4C8F70)),
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(
+            Icons.support_agent_rounded,
+            color: Color(0xFF4F9672),
+          ),
+        ),
+        SizedBox(width: data.sx(10)),
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Support',
+                style: TextStyle(
+                  color: isDark
+                      ? AppColors.darkMutedText
+                      : const Color(0xFF646464),
+                  fontSize: data.sp(14).clamp(13.0, 14.0),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              SizedBox(height: data.sy(6)),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: data.width * 0.72),
+                child: Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: data.sx(14),
+                    vertical: data.sy(12),
+                  ),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? AppColors.darkSurface
+                        : const Color(0xFFF8FCF9),
+                    border: Border.all(color: const Color(0xFFA9D1BC)),
+                    borderRadius: BorderRadius.only(
+                      topRight: Radius.circular(data.sr(22)),
+                      bottomLeft: Radius.circular(data.sr(22)),
+                      bottomRight: Radius.circular(data.sr(22)),
+                    ),
+                  ),
+                  child: Text(
+                    message,
+                    style: TextStyle(
+                      color: isDark
+                          ? AppColors.darkText
+                          : const Color(0xFF32433B),
+                      fontSize: data.sp(13).clamp(12.0, 13.0),
+                      fontWeight: FontWeight.w500,
+                      height: 1.5,
+                    ),
+                  ),
+                ),
+              ),
+              if (time.isNotEmpty) ...[
+                SizedBox(height: data.sy(6)),
+                Text(
+                  time,
+                  style: TextStyle(
+                    color: isDark
+                        ? AppColors.darkMutedText
+                        : const Color(0xFF797C7B),
+                    fontSize: data.sp(10).clamp(9.0, 10.0),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+              if (designSuggestions.isNotEmpty) ...[
+                SizedBox(height: data.sy(12)),
+                _designSuggestionStrip(data, designSuggestions),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _rightBubble(ResponsivePageData data, String text, String time) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Align(
+      alignment: Alignment.centerRight,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: data.width * 0.7),
+            child: Container(
+              padding: EdgeInsets.symmetric(
+                horizontal: data.sx(14),
+                vertical: data.sy(12),
+              ),
+              decoration: BoxDecoration(
+                gradient: isDark ? null : AppColors.primaryGrGradient,
+                color: isDark ? AppColors.darkSurfaceElevated : null,
+                borderRadius: BorderRadius.only(
+                  topLeft: Radius.circular(data.sr(22)),
+                  bottomLeft: Radius.circular(data.sr(22)),
+                  bottomRight: Radius.circular(data.sr(22)),
+                ),
+              ),
+              child: Text(
+                text,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: data.sp(13).clamp(12.0, 13.0),
+                  fontWeight: FontWeight.w600,
+                  height: 1.45,
+                ),
+              ),
+            ),
+          ),
+          if (time.isNotEmpty) ...[
+            SizedBox(height: data.sy(6)),
+            Text(
+              time,
+              style: TextStyle(
+                color: isDark
+                    ? AppColors.darkMutedText
+                    : const Color(0xFF797C7B),
+                fontSize: data.sp(10).clamp(9.0, 10.0),
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildComposer(ResponsivePageData data) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(
+        data.sx(20),
+        data.sy(14),
+        data.sx(20),
+        data.bottomOffset + data.sy(12),
+      ),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkSurface : Colors.white,
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x1A224630),
+            blurRadius: 8,
+            offset: Offset(0, -3),
+          ),
+        ],
+      ),
+      child: Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: data.sx(12),
+          vertical: data.sy(6),
+        ),
+        decoration: BoxDecoration(
+          color: isDark
+              ? AppColors.darkSurfaceElevated
+              : const Color(0xFFF8F8F8),
+          borderRadius: BorderRadius.circular(data.sr(26)),
+          border: Border.all(
+            color: isDark ? AppColors.darkBorder : const Color(0xFFE6E6E6),
+          ),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _messageController,
+                minLines: 1,
+                maxLines: 4,
+                textInputAction: TextInputAction.send,
+                onSubmitted: (_) => _send(),
+                style: TextStyle(
+                  color: isDark ? AppColors.darkText : const Color(0xFF646464),
+                  fontSize: data.sp(13).clamp(12.0, 13.0),
+                  fontWeight: FontWeight.w500,
+                  height: 1.35,
+                ),
+                decoration: InputDecoration(
+                  isDense: true,
+                  border: InputBorder.none,
+                  hintText: 'Ask about estimates, pricing, or designs',
+                  hintStyle: TextStyle(
+                    color: isDark
+                        ? AppColors.darkMutedText
+                        : const Color(0xFF797C7B),
+                    fontSize: data.sp(12).clamp(11.0, 12.0),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ),
+            SizedBox(width: data.sx(8)),
+            ValueListenableBuilder<bool>(
+              valueListenable: _hasInputNotifier,
+              builder: (context, hasInput, _) {
+                return InkWell(
+                  onTap: hasInput ? _send : null,
+                  borderRadius: BorderRadius.circular(data.sr(999)),
+                  child: Container(
+                    width: data.sr(38).clamp(36.0, 40.0),
+                    height: data.sr(38).clamp(36.0, 40.0),
+                    decoration: BoxDecoration(
+                      gradient: hasInput ? AppColors.primaryGrGradient : null,
+                      color: hasInput
+                          ? null
+                          : (isDark
+                                ? AppColors.darkSurface
+                                : const Color(0xFFE5E7EB)),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.send_rounded,
+                      color: hasInput
+                          ? Colors.white
+                          : (isDark
+                                ? AppColors.darkMutedText
+                                : const Color(0xFF9CA3AF)),
+                      size: data.sr(18),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _typingBubble(ResponsivePageData data) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: data.sr(40),
+          height: data.sr(40),
+          decoration: BoxDecoration(
+            border: Border.all(color: const Color(0xFF4C8F70)),
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(
+            Icons.support_agent_rounded,
+            color: Color(0xFF4F9672),
+          ),
+        ),
+        SizedBox(width: data.sx(10)),
+        Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: data.sx(14),
+            vertical: data.sy(12),
+          ),
+          decoration: BoxDecoration(
+            color: isDark ? AppColors.darkSurface : const Color(0xFFF8FCF9),
+            borderRadius: BorderRadius.circular(data.sr(20)),
+            border: Border.all(color: const Color(0xFFD7E5DC)),
+          ),
+          child: Text(
+            'Checking pricing and designs…',
+            style: TextStyle(
+              color: isDark ? AppColors.darkMutedText : const Color(0xFF5F6F68),
+              fontSize: data.sp(12).clamp(11.0, 12.0),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _designSuggestionStrip(
+    ResponsivePageData data,
+    List<_SupportDesignSuggestion> items,
+  ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return SizedBox(
+      height: data.sy(198).clamp(180.0, 220.0),
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: items.length,
+        separatorBuilder: (_, _) => SizedBox(width: data.sx(10)),
+        itemBuilder: (context, index) {
+          final item = items[index];
+          final imageUrl = (item.imageUrl ?? '').trim();
+          final fallback = (item.fallbackImageUrl ?? '').trim();
+          final priceLabel =
+              item.listedPricePkr != null && item.listedPricePkr! > 0
+              ? 'PKR ${item.listedPricePkr}'
+              : item.materialRatePerSqft != null &&
+                    item.materialRatePerSqft! > 0
+              ? 'PKR ${item.materialRatePerSqft!.round()} / sq ft'
+              : '';
+          return InkWell(
+            onTap: () {
+              Navigator.of(context).pushNamed(
+                AppRouter.homeOwnerInspirationProductDetails,
+                arguments: {
+                  'designId': item.designId,
+                  if (item.productId != null) 'productId': item.productId,
+                  'title': item.title,
+                  if (imageUrl.isNotEmpty) 'previewImageUrl': imageUrl,
+                  if (fallback.isNotEmpty) 'fallbackImageUrl': fallback,
+                  if (item.galleryImageUrls.isNotEmpty)
+                    'galleryImageUrls': item.galleryImageUrls,
+                  if (item.description.trim().isNotEmpty)
+                    'description': item.description,
+                },
+              );
+            },
+            borderRadius: BorderRadius.circular(data.sr(18)),
+            child: Container(
+              width: data.sx(168).clamp(150.0, 180.0),
+              decoration: BoxDecoration(
+                color: isDark ? AppColors.darkSurface : Colors.white,
+                borderRadius: BorderRadius.circular(data.sr(18)),
+                border: Border.all(
+                  color: isDark
+                      ? AppColors.darkBorder
+                      : const Color(0xFFD7E5DC),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(data.sr(18)),
+                    ),
+                    child: SizedBox(
+                      height: data.sy(104).clamp(96.0, 116.0),
+                      width: double.infinity,
+                      child: imageUrl.isEmpty
+                          ? Container(
+                              color: isDark
+                                  ? AppColors.darkSurfaceElevated
+                                  : const Color(0xFFF1F5F3),
+                            )
+                          : FirestoreImage(
+                              uri: imageUrl,
+                              fit: BoxFit.cover,
+                              fallbackUri: fallback.isEmpty ? null : fallback,
+                            ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.all(data.sr(10)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: isDark
+                                  ? AppColors.darkText
+                                  : const Color(0xFF23323A),
+                              fontSize: data.sp(12).clamp(11.0, 12.0),
+                              fontWeight: FontWeight.w700,
+                              height: 1.25,
+                            ),
+                          ),
+                          SizedBox(height: data.sy(6)),
+                          Text(
+                            [
+                              item.category,
+                              item.subcategory,
+                            ].where((e) => e.trim().isNotEmpty).join(' · '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: isDark
+                                  ? AppColors.darkMutedText
+                                  : const Color(0xFF6C7A74),
+                              fontSize: data.sp(10).clamp(9.0, 10.0),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const Spacer(),
+                          if (priceLabel.isNotEmpty)
+                            Text(
+                              priceLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: AppColors.primaryGrStart,
+                                fontSize: data.sp(11).clamp(10.0, 11.0),
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _SupportDesignSuggestion {
+  const _SupportDesignSuggestion({
+    required this.designId,
+    required this.title,
+    required this.category,
+    required this.subcategory,
+    this.productId,
+    this.imageUrl,
+    this.fallbackImageUrl,
+    this.description = '',
+    this.galleryImageUrls = const <String>[],
+    this.listedPricePkr,
+    this.materialRatePerSqft,
+  });
+
+  final String designId;
+  final String title;
+  final String category;
+  final String subcategory;
+  final String? productId;
+  final String? imageUrl;
+  final String? fallbackImageUrl;
+  final String description;
+  final List<String> galleryImageUrls;
+  final int? listedPricePkr;
+  final double? materialRatePerSqft;
+
+  factory _SupportDesignSuggestion.fromMap(Map<String, dynamic> map) {
+    final gallery =
+        (map['galleryImageUrls'] as List?)
+            ?.map((e) => e.toString())
+            .where((e) => e.trim().isNotEmpty)
+            .toList() ??
+        const <String>[];
+    return _SupportDesignSuggestion(
+      designId: (map['designId'] ?? '').toString(),
+      title: (map['title'] ?? '').toString(),
+      category: (map['category'] ?? '').toString(),
+      subcategory: (map['subcategory'] ?? '').toString(),
+      productId: (map['productId'] ?? '').toString().trim().isEmpty
+          ? null
+          : (map['productId'] ?? '').toString(),
+      imageUrl: (map['imageUrl'] ?? '').toString().trim().isEmpty
+          ? null
+          : (map['imageUrl'] ?? '').toString(),
+      fallbackImageUrl:
+          (map['fallbackImageUrl'] ?? '').toString().trim().isEmpty
+          ? null
+          : (map['fallbackImageUrl'] ?? '').toString(),
+      description: (map['description'] ?? '').toString(),
+      galleryImageUrls: gallery,
+      listedPricePkr: (map['listedPricePkr'] as num?)?.round(),
+      materialRatePerSqft: (map['materialRatePerSqft'] as num?)?.toDouble(),
+    );
+  }
+}

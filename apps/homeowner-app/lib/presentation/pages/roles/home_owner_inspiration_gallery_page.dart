@@ -10,14 +10,14 @@ import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/images/firestore_preview_aspect_ratio.dart';
-import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
-import 'package:app/presentation/widgets/firestore_image.dart';
+import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
+import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/core/home_owner/inspiration_gallery_active_query.dart';
 import 'package:app/core/home_owner/inspiration_user_visible_tags.dart';
 import 'package:app/core/home_owner/inspiration_repository.dart';
 import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
-import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
 import 'package:flutter/material.dart';
@@ -252,8 +252,7 @@ class _HomeOwnerInspirationGalleryPageState
     }
     return value
         .map(
-          (item) =>
-              item == true || item == 1 || item == 'true' || item == '1',
+          (item) => item == true || item == 1 || item == 'true' || item == '1',
         )
         .toList();
   }
@@ -2010,6 +2009,7 @@ class _HomeOwnerInspirationGalleryPageState
                                 ),
                               ),
                             ),
+
                           // if (displayFilters.isNotEmpty ||
                           //     _activeFilterCount > 0) ...[
                           //   SizedBox(height: data.sy(4)),
@@ -2163,7 +2163,6 @@ class _HomeOwnerInspirationGalleryPageState
                           //     },
                           //   ),
                           // ],
-                          
                           SizedBox(height: data.sy(6)),
                         ],
                       ),

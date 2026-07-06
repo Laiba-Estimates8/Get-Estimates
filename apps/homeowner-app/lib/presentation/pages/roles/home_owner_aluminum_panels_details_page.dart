@@ -3,11 +3,11 @@ import 'package:app/core/home_owner/aluminum_glass_color_options.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
+import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/presentation/widgets/home_owner_progress_chrome_footer.dart';
 import 'package:app/presentation/widgets/home_owner_wizard_next_button.dart';
 import 'package:app/presentation/widgets/home_owner_wizard_progress_stepper.dart';
-import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:flutter/material.dart';
 
 class HomeOwnerAluminumPanelsDetailsPage extends StatefulWidget {
@@ -74,11 +74,14 @@ class _HomeOwnerAluminumPanelsDetailsPageState
     return int.tryParse(v.toString().trim());
   }
 
-  int? _handleIndexForUi() => _readIntField(_activeDraft(), 'handleProfileIndex');
+  int? _handleIndexForUi() =>
+      _readIntField(_activeDraft(), 'handleProfileIndex');
 
   List<_ColorSwatchData> _panelSwatchesForActiveDraft() {
     final h = _handleIndexForUi();
-    return h == _importedHandleIndex ? _importedPanelColors : _defaultPanelColors;
+    return h == _importedHandleIndex
+        ? _importedPanelColors
+        : _defaultPanelColors;
   }
 
   static const _importedOnlyPanelNames = {
@@ -135,14 +138,12 @@ class _HomeOwnerAluminumPanelsDetailsPageState
       }
       final pcNow = (d['panelColor'] ?? '').toString();
       if (index == _importedHandleIndex) {
-        final allowed =
-            _importedPanelColors.map((e) => e.name).toSet();
+        final allowed = _importedPanelColors.map((e) => e.name).toSet();
         if (pcNow.isNotEmpty && !allowed.contains(pcNow)) {
           d.remove('panelColor');
         }
       } else {
-        final allowed =
-            _defaultPanelColors.map((e) => e.name).toSet();
+        final allowed = _defaultPanelColors.map((e) => e.name).toSet();
         if (pcNow.isNotEmpty && !allowed.contains(pcNow)) {
           d.remove('panelColor');
         }
@@ -158,10 +159,9 @@ class _HomeOwnerAluminumPanelsDetailsPageState
     final args = RouteArgs.fromContext(context);
     final count = RouteArgs.intValue(args, 'panelCount') ?? 1;
     _panelCount = count < 1 ? 1 : count;
-    _selectedPanelIndex =
-        (RouteArgs.intValue(args, 'selectedPanelIndex') ?? 0)
-            .clamp(0, _panelCount - 1)
-            .toInt();
+    _selectedPanelIndex = (RouteArgs.intValue(args, 'selectedPanelIndex') ?? 0)
+        .clamp(0, _panelCount - 1)
+        .toInt();
     _routeLength = RouteArgs.string(args, 'length') ?? '';
     _routeHeight = RouteArgs.string(args, 'height') ?? '';
     _estimateName = RouteArgs.string(args, 'estimateName') ?? '';
@@ -182,7 +182,8 @@ class _HomeOwnerAluminumPanelsDetailsPageState
     }
     // Empty panels inherit the previous panel’s selections (dims → aesthetics flow per tab).
     for (var i = 1; i < _panelDrafts.length; i++) {
-      if (_draftIsEmpty(_panelDrafts[i]) && !_draftIsEmpty(_panelDrafts[i - 1])) {
+      if (_draftIsEmpty(_panelDrafts[i]) &&
+          !_draftIsEmpty(_panelDrafts[i - 1])) {
         _panelDrafts[i] = _copyDraftFrom(_panelDrafts[i - 1]);
       }
     }
@@ -245,12 +246,7 @@ class _HomeOwnerAluminumPanelsDetailsPageState
                 ],
               ),
             ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: _buildFooter(data),
-            ),
+            Positioned(left: 0, right: 0, bottom: 0, child: _buildFooter(data)),
           ],
         );
       },
@@ -519,10 +515,7 @@ class _HomeOwnerAluminumPanelsDetailsPageState
       ),
       decoration: InputDecoration(
         isDense: true,
-        contentPadding: EdgeInsets.only(
-          top: data.sy(10),
-          bottom: data.sy(8),
-        ),
+        contentPadding: EdgeInsets.only(top: data.sy(10), bottom: data.sy(8)),
         border: const UnderlineInputBorder(
           borderSide: BorderSide(color: Color(0xFFD7D7D7)),
         ),
@@ -534,12 +527,7 @@ class _HomeOwnerAluminumPanelsDetailsPageState
         ),
       ),
       items: _glassTypes
-          .map(
-            (e) => DropdownMenuItem<String>(
-              value: e,
-              child: Text(e),
-            ),
-          )
+          .map((e) => DropdownMenuItem<String>(value: e, child: Text(e)))
           .toList(),
       onChanged: (v) {
         if (v == null) return;
@@ -762,8 +750,7 @@ class _HomeOwnerAluminumPanelsDetailsPageState
                 'panelCount': _panelCount,
                 'selectedPanelIndex': _selectedPanelIndex,
                 'panelDrafts': [
-                  for (final m in _panelDrafts)
-                    Map<String, dynamic>.from(m),
+                  for (final m in _panelDrafts) Map<String, dynamic>.from(m),
                 ],
                 'length': _routeLength,
                 'height': _routeHeight,
@@ -784,4 +771,3 @@ class _ColorSwatchData {
   final String name;
   final Color color;
 }
-

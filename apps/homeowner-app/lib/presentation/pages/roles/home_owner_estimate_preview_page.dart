@@ -1,12 +1,12 @@
 import 'package:app/app/router/app_router.dart';
-import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/home_owner/window_estimate_new_tab_seed.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
+import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_feature_access.dart';
+import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
-import 'package:app/presentation/widgets/app_message_popup.dart';
-import 'package:app/presentation/widgets/app_success_feedback.dart';
-import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/widgets/app_message_popup.dart';
+import 'package:app/shared/widgets/app_success_feedback.dart';
+import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/presentation/widgets/summary/home_owner_summary_image_uris.dart';
 import 'package:app/presentation/widgets/summary/home_owner_summary_product_image_preview.dart';
 import 'package:flutter/material.dart';
@@ -201,7 +201,10 @@ class _HomeOwnerEstimatePreviewPageState
           setState(() {
             final refIdx = _windowEstimatesData.isEmpty
                 ? 0
-                : _selectedWindowIndex.clamp(0, _windowEstimatesData.length - 1);
+                : _selectedWindowIndex.clamp(
+                    0,
+                    _windowEstimatesData.length - 1,
+                  );
             final newRow = _windowEstimatesData.isEmpty
                 ? Map<String, dynamic>.from(defaultEmptyWindowEstimateRow())
                 : seedNewWindowRowFromReference(_windowEstimatesData[refIdx]);
@@ -560,7 +563,7 @@ class _HomeOwnerEstimatePreviewPageState
   }
 
   Future<void> _onDeleteEstimate() async {
-    final deleted = SavedEstimatesStore.instance.deleteEstimateByDesignId(
+    final deleted = HomeownerEstimateFeatureAccess.deleteEstimate(
       widget.designId,
     );
     if (!mounted) return;

@@ -7,7 +7,7 @@ import 'package:app/core/images/firestore_data_uri_bytes_cache.dart';
 import 'package:app/core/images/firestore_image_uri_resolver.dart';
 import 'package:app/data/services/material_pricing_service.dart';
 import 'package:app/data/services/window_estimate_material_pricing.dart';
-import 'package:app/presentation/widgets/firestore_image.dart';
+import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -25,6 +25,7 @@ final class HomeOwnerEstimatePdfBuilder {
 
   static const _logoAsset = 'assets/images/home_owner_logo.png';
   static const _watermarkAsset = 'assets/images/home_owner_pdf_watermark.png';
+
   /// 90% transparent watermark (10% visible).
   static const double _watermarkOpacity = 0.1;
   static const _borderColor = PdfColor.fromInt(0xFF4C8F70);
@@ -86,7 +87,8 @@ final class HomeOwnerEstimatePdfBuilder {
           ? windowEstimates[i]
           : <String, dynamic>{};
       final windowTitle = _windowTitle(windowNames, i);
-      final hints = perWindowImageUriHints != null && i < perWindowImageUriHints.length
+      final hints =
+          perWindowImageUriHints != null && i < perWindowImageUriHints.length
           ? perWindowImageUriHints[i]
           : const <String>[];
       final product = await _loadProductContext(
@@ -99,10 +101,7 @@ final class HomeOwnerEstimatePdfBuilder {
         product.imageUris,
         maxCount: _maxGridImages,
       );
-      final specRows = _specRowsForWindow(
-        est: est,
-        materialType: materialType,
-      );
+      final specRows = _specRowsForWindow(est: est, materialType: materialType);
       final windowAmountPkr = brandKey != null
           ? WindowEstimateMaterialPricing.totalPkrForBrand(
               doc: pricingDoc,
@@ -117,7 +116,9 @@ final class HomeOwnerEstimatePdfBuilder {
       windowLines.add(
         _WindowEstimateLine(
           title: windowTitle,
-          dimensions: WindowEstimateMaterialPricing.dimensionsAreaSqFtLabel(est),
+          dimensions: WindowEstimateMaterialPricing.dimensionsAreaSqFtLabel(
+            est,
+          ),
           amountPkr: windowAmountPkr,
         ),
       );
@@ -161,8 +162,8 @@ final class HomeOwnerEstimatePdfBuilder {
                   _buildPricingBox(
                     selectionFieldLabel:
                         materialType.trim().toLowerCase() == 'upvc'
-                            ? 'Material Origin'
-                            : 'Company',
+                        ? 'Material Origin'
+                        : 'Company',
                     selectionLabel: selectionLabel,
                     amountPkr: windowAmountPkr,
                     amountCaption: count > 1
@@ -311,8 +312,9 @@ final class HomeOwnerEstimatePdfBuilder {
     final header = results[0] as ({String fullName, String contact});
     final logoBytes = results[1] as Uint8List?;
     final watermarkBytes = results[2] as Uint8List?;
-    final product = results[3]
-        as ({String title, String description, List<String> imageUris});
+    final product =
+        results[3]
+            as ({String title, String description, List<String> imageUris});
 
     final imageBytes = await _loadGridImageBytes(
       product.imageUris,
@@ -322,10 +324,10 @@ final class HomeOwnerEstimatePdfBuilder {
     final productTitleForPricing = product.title.trim().isNotEmpty
         ? product.title.trim()
         : estimateTitle.trim().isNotEmpty
-            ? estimateTitle.trim()
-            : selectionLabel.trim().isNotEmpty
-                ? selectionLabel.trim()
-                : '—';
+        ? estimateTitle.trim()
+        : selectionLabel.trim().isNotEmpty
+        ? selectionLabel.trim()
+        : '—';
 
     final doc = pw.Document();
     doc.addPage(
@@ -465,10 +467,7 @@ final class HomeOwnerEstimatePdfBuilder {
               children: [
                 pw.Text(
                   selectionFieldLabel,
-                  style: pw.TextStyle(
-                    fontSize: 10,
-                    color: PdfColors.grey700,
-                  ),
+                  style: pw.TextStyle(fontSize: 10, color: PdfColors.grey700),
                 ),
                 pw.SizedBox(height: 2),
                 pw.Text(
@@ -496,10 +495,7 @@ final class HomeOwnerEstimatePdfBuilder {
                 ),
                 pw.Text(
                   amountCaption,
-                  style: pw.TextStyle(
-                    fontSize: 10,
-                    color: PdfColors.grey700,
-                  ),
+                  style: pw.TextStyle(fontSize: 10, color: PdfColors.grey700),
                 ),
                 pw.SizedBox(height: 2),
                 pw.Text(
@@ -598,10 +594,7 @@ final class HomeOwnerEstimatePdfBuilder {
                 children: [
                   _tableCell('Total', bold: true),
                   _tableCell(''),
-                  _tableCell(
-                    _formatPkr(projectTotalPkr),
-                    bold: true,
-                  ),
+                  _tableCell(_formatPkr(projectTotalPkr), bold: true),
                 ],
               ),
             ],
@@ -689,15 +682,9 @@ final class HomeOwnerEstimatePdfBuilder {
         children: [
           pw.TextSpan(
             text: '$label: ',
-            style: pw.TextStyle(
-              fontSize: 10,
-              fontWeight: pw.FontWeight.bold,
-            ),
+            style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold),
           ),
-          pw.TextSpan(
-            text: value,
-            style: const pw.TextStyle(fontSize: 10),
-          ),
+          pw.TextSpan(text: value, style: const pw.TextStyle(fontSize: 10)),
         ],
       ),
     );
@@ -717,7 +704,10 @@ final class HomeOwnerEstimatePdfBuilder {
         } else {
           cells.add(
             pw.Padding(
-              padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+              padding: const pw.EdgeInsets.symmetric(
+                horizontal: 6,
+                vertical: 3,
+              ),
               child: pw.SizedBox(),
             ),
           );
@@ -756,18 +746,12 @@ final class HomeOwnerEstimatePdfBuilder {
         children: [
           pw.Text(
             label,
-            style: pw.TextStyle(
-              fontSize: 7.5,
-              color: PdfColors.grey700,
-            ),
+            style: pw.TextStyle(fontSize: 7.5, color: PdfColors.grey700),
           ),
           pw.SizedBox(height: 1),
           pw.Text(
             value,
-            style: pw.TextStyle(
-              fontSize: 8.5,
-              fontWeight: pw.FontWeight.bold,
-            ),
+            style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold),
           ),
         ],
       ),
@@ -791,7 +775,9 @@ final class HomeOwnerEstimatePdfBuilder {
     required String title,
     required String description,
   }) {
-    final body = description.trim().isNotEmpty ? description.trim() : 'No details';
+    final body = description.trim().isNotEmpty
+        ? description.trim()
+        : 'No details';
 
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.stretch,
@@ -841,10 +827,7 @@ final class HomeOwnerEstimatePdfBuilder {
       child: pw.Text(
         _footerAddress,
         textAlign: pw.TextAlign.center,
-        style: const pw.TextStyle(
-          fontSize: 9,
-          color: PdfColors.grey700,
-        ),
+        style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700),
       ),
     );
   }
@@ -852,8 +835,7 @@ final class HomeOwnerEstimatePdfBuilder {
   static pw.Widget _buildImageGrid(List<Uint8List> imageBytes) {
     if (imageBytes.isEmpty) return pw.SizedBox.shrink();
 
-    final contentWidth =
-        PdfPageFormat.a4.width - (_pageMargin * 2);
+    final contentWidth = PdfPageFormat.a4.width - (_pageMargin * 2);
     final cellSize =
         (contentWidth - (_imageRowGap * (_gridColumns - 1))) / _gridColumns;
 
@@ -926,10 +908,7 @@ final class HomeOwnerEstimatePdfBuilder {
       ),
       (
         label: 'Frame Color',
-        value: WindowEstimateMaterialPricing.frameColorLabel(
-          est,
-          materialType,
-        ),
+        value: WindowEstimateMaterialPricing.frameColorLabel(est, materialType),
       ),
       (
         label: 'Glazing Type',
@@ -939,17 +918,13 @@ final class HomeOwnerEstimatePdfBuilder {
         label: 'Glass Color',
         value: WindowEstimateMaterialPricing.glassColorLabel(est),
       ),
-      (
-        label: 'Frame Width',
-        value: frameW.isEmpty ? '—' : frameW,
-      ),
-      (
-        label: 'Window Type',
-        value: _openingTypeLabel(est),
-      ),
+      (label: 'Frame Width', value: frameW.isEmpty ? '—' : frameW),
+      (label: 'Window Type', value: _openingTypeLabel(est)),
       (
         label: 'Glass Type',
-        value: glassTypeRaw.isEmpty ? '—' : _glassTypeSummaryDisplay(glassTypeRaw),
+        value: glassTypeRaw.isEmpty
+            ? '—'
+            : _glassTypeSummaryDisplay(glassTypeRaw),
       ),
       (
         label: 'Glass Thickness',
@@ -1037,12 +1012,8 @@ final class HomeOwnerEstimatePdfBuilder {
     );
   }
 
-  static Future<
-      ({
-        String title,
-        String description,
-        List<String> imageUris,
-      })> _loadProductContext(
+  static Future<({String title, String description, List<String> imageUris})>
+  _loadProductContext(
     Map<String, dynamic> est, {
     List<String> imageUriHints = const [],
     List<String>? routePreviewImageAssets,
@@ -1268,8 +1239,9 @@ final class HomeOwnerEstimatePdfBuilder {
             .get(Uri.parse(downloadUrl))
             .timeout(
               const Duration(seconds: 20),
-              onTimeout: () =>
-                  throw TimeoutException('Image download timed out after 20 seconds'),
+              onTimeout: () => throw TimeoutException(
+                'Image download timed out after 20 seconds',
+              ),
             );
         if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
           return response.bodyBytes;
@@ -1289,7 +1261,6 @@ final class HomeOwnerEstimatePdfBuilder {
       return null;
     }
   }
-
 }
 
 final class _WindowEstimateLine {

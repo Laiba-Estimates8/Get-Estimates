@@ -4,7 +4,7 @@ import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:flutter/material.dart';
-import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/presentation/responsive_page.dart';
 
 class OnboardingPageTwo extends StatefulWidget {
   const OnboardingPageTwo({super.key});
@@ -90,9 +90,7 @@ class _OnboardingPageTwoState extends State<OnboardingPageTwo> {
             if (isDark)
               Positioned.fill(
                 child: IgnorePointer(
-                  child: ColoredBox(
-                    color: Color(0x42000000),
-                  ),
+                  child: ColoredBox(color: Color(0x42000000)),
                 ),
               ),
             Positioned(
@@ -106,7 +104,9 @@ class _OnboardingPageTwoState extends State<OnboardingPageTwo> {
                 errorBuilder: (context, error, stackTrace) {
                   return Container(
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular((screenHeight * 0.02).clamp(12.0, 20.0)),
+                      borderRadius: BorderRadius.circular(
+                        (screenHeight * 0.02).clamp(12.0, 20.0),
+                      ),
                       color: Colors.white.withValues(alpha: 0.15),
                     ),
                     alignment: Alignment.center,
@@ -224,9 +224,9 @@ class _OnboardingPageTwoState extends State<OnboardingPageTwo> {
                     '[STARTUP_FLOW] OnboardingPageTwo Next -> '
                     'pushReplacementNamed(${AppRouter.onboardingThree})',
                   );
-                  Navigator.of(context).pushReplacementNamed(
-                    AppRouter.onboardingThree,
-                  );
+                  Navigator.of(
+                    context,
+                  ).pushReplacementNamed(AppRouter.onboardingThree);
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.white,

@@ -4,7 +4,7 @@ import 'package:app/core/l10n/app_localizations.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
-import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/presentation/responsive_page.dart';
 
 class OnboardingPageThree extends StatefulWidget {
   const OnboardingPageThree({super.key});

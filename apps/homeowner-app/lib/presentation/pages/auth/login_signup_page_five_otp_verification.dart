@@ -12,11 +12,14 @@ import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/data/repositories/authentication_repository.dart';
+import 'package:app/features/auth/application/use_cases/resend_homeowner_otp_use_case.dart';
+import 'package:app/features/auth/application/use_cases/submit_homeowner_otp_verification_use_case.dart';
+import 'package:app/features/auth/presentation/cubit/homeowner_otp_verification_cubit.dart';
 import 'package:app/features/auth/presentation/widgets/homeowner_guest_phone_auth_sheet.dart';
 import 'package:app/features/auth/presentation/widgets/homeowner_guest_profile_completion_sheet.dart';
-import 'package:app/presentation/widgets/app_message_popup.dart';
+import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/phone_verification_status_dialog.dart';
-import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -47,6 +50,8 @@ class _LoginSignupPageFiveOtpVerificationState
       AuthenticationRepository.instance;
   final PhoneVerificationDialogController _verificationDialog =
       PhoneVerificationDialogController();
+  late final HomeownerOtpVerificationCubit _otpCubit;
+  StreamSubscription<HomeownerOtpVerificationState>? _otpSubscription;
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
   static const _otpLength = 6;
@@ -76,6 +81,14 @@ class _LoginSignupPageFiveOtpVerificationState
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _otpCubit = HomeownerOtpVerificationCubit(
+      SubmitHomeownerOtpVerificationUseCase(_authRepository),
+      ResendHomeownerOtpUseCase(
+        _authRepository,
+        LocalStorageService.instance,
+      ),
+    );
+    _otpSubscription = _otpCubit.stream.listen(_handleOtpStateChanged);
   }
 
   @override
@@ -124,6 +137,11 @@ class _LoginSignupPageFiveOtpVerificationState
     if (_routeCity.isNotEmpty) {
       SignUpFlow.instance.setCity(_routeCity);
     }
+    _otpCubit.initialize(
+      channel: _otpChannel,
+      cooldownSeconds: _secondsRemaining,
+      phoneFallbackUnlocked: _phoneFallbackUnlocked,
+    );
     _startResendTimer();
     _otpController.addListener(_onOtpTextChanged);
     _otpFocusNode.addListener(_onOtpFocusChanged);
@@ -132,6 +150,8 @@ class _LoginSignupPageFiveOtpVerificationState
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    unawaited(_otpSubscription?.cancel());
+    _otpCubit.close();
     _resendTimer?.cancel();
     _otpController.removeListener(_onOtpTextChanged);
     _otpFocusNode.removeListener(_onOtpFocusChanged);
@@ -139,6 +159,53 @@ class _LoginSignupPageFiveOtpVerificationState
     _otpFocusNode.dispose();
     _verificationDialog.disposeController();
     super.dispose();
+  }
+
+  Future<void> _handleOtpStateChanged(
+    HomeownerOtpVerificationState state,
+  ) async {
+    if (!mounted) return;
+    setState(() {
+      _isLoading = state.isLoading;
+      _secondsRemaining = state.secondsRemaining;
+      _otpChannel = state.channel;
+      _phoneFallbackUnlocked = state.phoneFallbackUnlocked;
+      _errorMessage = state.errorMessage ?? '';
+    });
+    switch (state.status) {
+      case HomeownerOtpVerificationStatus.verified:
+        final resolution = state.resolution;
+        if (resolution == null) return;
+        await _handleVerifiedResolution(resolution);
+        _otpCubit.clearTransientState();
+        return;
+      case HomeownerOtpVerificationStatus.resent:
+        final args = state.navigation?.arguments ?? const <String, Object?>{};
+        setState(() {
+          _verificationId = args['verificationId'] as String? ?? _verificationId;
+          _sessionId = args['sessionId'] as String? ?? _sessionId;
+          _otpChannel = (args['channel'] as String?) ?? _otpChannel;
+          _phoneFallbackUnlocked =
+              (args['phoneFallbackUnlocked'] as bool?) ??
+              _phoneFallbackUnlocked;
+        });
+        await _showVerificationSuccess(
+          message: state.message ?? 'A new OTP has been sent.',
+        );
+        _startResendTimer(
+          (args['cooldownSeconds'] as int?) ?? state.secondsRemaining,
+        );
+        _otpCubit.clearTransientState();
+        return;
+      case HomeownerOtpVerificationStatus.failure:
+        _clearOtp();
+        _otpCubit.clearTransientState();
+        return;
+      case HomeownerOtpVerificationStatus.idle:
+      case HomeownerOtpVerificationStatus.submitting:
+      case HomeownerOtpVerificationStatus.resendInProgress:
+        return;
+    }
   }
 
   @override
@@ -367,17 +434,40 @@ class _LoginSignupPageFiveOtpVerificationState
     }
   }
 
+  Future<void> _handleVerifiedResolution(
+    OtpAuthResolution resolution,
+  ) async {
+    switch (resolution.status) {
+      case OtpAuthResolutionStatus.signupCreated:
+      case OtpAuthResolutionStatus.signinSuccess:
+      case OtpAuthResolutionStatus.legacyMigrationCompleted:
+        await _handleSuccessfulResolution(resolution);
+        return;
+      case OtpAuthResolutionStatus.signupPhoneExists:
+        await _handleSignupPhoneExists(resolution);
+        return;
+      case OtpAuthResolutionStatus.signinNoAccount:
+        await _handleSigninNoAccount(resolution);
+        return;
+      case OtpAuthResolutionStatus.phoneConflict:
+      case OtpAuthResolutionStatus.legacyMigrationRequired:
+        throw FirebaseAuthException(
+          code: 'operation-not-allowed',
+          message: friendlyOtpResolutionMessage(resolution),
+        );
+    }
+  }
+
   Future<void> _verifyOtp() async {
-    final verificationId = _verificationId;
-    final sessionId = _sessionId;
-    if (_otpChannel == 'whatsapp' && (sessionId == null || sessionId.isEmpty)) {
+    if (_otpChannel == 'whatsapp' &&
+        (_sessionId == null || _sessionId!.isEmpty)) {
       setState(
         () => _errorMessage = 'Session expired. Please go back and resend.',
       );
       return;
     }
     if (_otpChannel != 'whatsapp' &&
-        (verificationId == null || verificationId.isEmpty)) {
+        (_verificationId == null || _verificationId!.isEmpty)) {
       setState(
         () => _errorMessage = 'Session expired. Please go back and resend.',
       );
@@ -386,67 +476,36 @@ class _LoginSignupPageFiveOtpVerificationState
 
     final otp = _otpController.text;
     if (otp.length != _otpLength) return;
-
-    setState(() {
-      _isLoading = true;
-      _errorMessage = '';
-    });
-
-    try {
-      appDebugLog(
-        '[PhoneAuth][login_signup_five_verify_otp] submitting '
-        'flow=${_flow.value} channel=$_otpChannel '
-        'verificationIdLen=${verificationId?.length ?? 0} '
-        'sessionIdLen=${sessionId?.length ?? 0} otpLen=${otp.length}',
-      );
-      if (_otpChannel == 'whatsapp') {
-        final result = await _authRepository.verifyHybridOtp(
-          sessionId: sessionId!,
-          otp: otp,
-        );
-        await _authRepository.signInWithCustomToken(result.customToken);
-      } else {
-        final credential = _authRepository.createPhoneCredential(
-          verificationId: verificationId!,
-          smsCode: otp,
-        );
-        await _authRepository.signInWithPhoneCredential(credential);
-      }
-      await _finalizeVerifiedPhoneSession();
-
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-    } on FirebaseAuthException catch (e, st) {
-      if (!mounted) return;
-      logPhoneAuthException('verifyOtp(submitSmsCode)', e, stackTrace: st);
-      _clearOtp();
-      setState(() {
-        _isLoading = false;
-        _errorMessage = friendlyPhoneOtpSubmitMessage(e);
-      });
-    } on FirebaseFunctionsException catch (e, st) {
-      if (!mounted) return;
-      logPhoneAuthFunctionsException(
-        'verifyOtp(finalizeOtpAuth)',
-        e,
-        stackTrace: st,
-      );
-      setState(() {
-        _isLoading = false;
-        _errorMessage = e.message?.trim().isNotEmpty == true
-            ? e.message!.trim()
-            : 'Account resolution failed after OTP verification.';
-      });
-    } catch (e, st) {
-      if (!mounted) return;
-      logPhoneAuthUnexpectedError('verifyOtp(non-Firebase)', e, stackTrace: st);
-      setState(() {
-        _isLoading = false;
-        _errorMessage = 'Verification failed. Please try again.';
-      });
-    }
+    await _otpCubit.verifyOtp(
+      otp: otp,
+      channel: _otpChannel,
+      phoneNumber: _phoneNumber,
+      flow: _flow,
+      fullName: _resolvedSignupFullName(),
+      city: _resolvedSignupCity(),
+      allowProfileCompletion: _allowProfileCompletion,
+      verificationId: _verificationId,
+      sessionId: _sessionId,
+    );
   }
 
+  Future<void> _resendOtpViaCubit() async {
+    final phone = _phoneNumber.isNotEmpty ? _phoneNumber : '';
+    if (phone.isEmpty) return;
+
+    _clearOtp();
+    await _otpCubit.resend(
+      phoneNumber: phone,
+      flow: _flow,
+      fullName: _resolvedSignupFullName(),
+      city: _resolvedSignupCity(),
+      allowProfileCompletion: _allowProfileCompletion,
+      phoneFallbackUnlocked: _phoneFallbackUnlocked,
+      currentChannel: _otpChannel,
+    );
+  }
+
+  // ignore: unused_element
   Future<void> _startPhoneFallbackResend({
     required String phone,
     required int cooldownSeconds,
@@ -574,6 +633,7 @@ class _LoginSignupPageFiveOtpVerificationState
     );
   }
 
+  // ignore: unused_element
   Future<void> _resendOtp() async {
     final phone = _phoneNumber.isNotEmpty ? _phoneNumber : '';
     if (phone.isEmpty) return;
@@ -684,7 +744,7 @@ class _LoginSignupPageFiveOtpVerificationState
           : () async {
               if (!mounted) return;
               appDebugLog('[PhoneAuth][login_signup_five_show_failure] retry');
-              await _resendOtp();
+              await _resendOtpViaCubit();
             },
     );
   }
@@ -1081,7 +1141,9 @@ class _LoginSignupPageFiveOtpVerificationState
                                     ),
                                   )
                                 : TextButton(
-                                    onPressed: _isLoading ? null : _resendOtp,
+                                    onPressed: _isLoading
+                                        ? null
+                                        : _resendOtpViaCubit,
                                     style: TextButton.styleFrom(
                                       padding: EdgeInsets.zero,
                                       minimumSize: Size.zero,

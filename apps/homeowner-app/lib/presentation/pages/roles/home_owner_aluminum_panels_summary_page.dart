@@ -4,17 +4,16 @@ import 'package:app/core/home_owner/home_owner_estimate_pdf_share.dart';
 import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
-import 'package:app/core/home_owner/saved_estimates_store.dart';
-import 'package:app/core/home_owner/saved_projects_store.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
+import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_feature_access.dart';
 import 'package:app/data/services/material_pricing_service.dart';
-import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
+import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
-import 'package:app/presentation/widgets/app_message_popup.dart';
-import 'package:app/presentation/widgets/app_success_feedback.dart';
+import 'package:app/shared/widgets/app_message_popup.dart';
+import 'package:app/shared/widgets/app_success_feedback.dart';
 import 'package:app/presentation/widgets/home_owner_marketplace_cta_button.dart';
-import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/presentation/widgets/summary/home_owner_summary_image_uris.dart';
 import 'package:app/presentation/widgets/summary/home_owner_summary_product_image_preview.dart';
 import 'package:app/data/services/marketplace_bid_service.dart';
@@ -87,13 +86,15 @@ class _HomeOwnerAluminumPanelsSummaryPageState
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance
-        .addPostFrameCallback((_) => _refreshMarketplacePosted());
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _refreshMarketplacePosted(),
+    );
   }
 
   Future<void> _refreshMarketplacePosted() async {
-    final posted = await MarketplaceBidService()
-        .hasActiveListingForDesign(widget.designId);
+    final posted = await MarketplaceBidService().hasActiveListingForDesign(
+      widget.designId,
+    );
     if (mounted) setState(() => _marketplacePosted = posted);
   }
 
@@ -169,7 +170,9 @@ class _HomeOwnerAluminumPanelsSummaryPageState
     return ResponsivePage(
       designWidth: HomeOwnerAluminumPanelsSummaryPage._designWidth,
       designHeight: HomeOwnerAluminumPanelsSummaryPage._designHeight,
-      backgroundColor: isDark ? AppColors.darkBackground : const Color(0xFFF0F5F3),
+      backgroundColor: isDark
+          ? AppColors.darkBackground
+          : const Color(0xFFF0F5F3),
       statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       builder: (context, data) {
         return Stack(
@@ -241,15 +244,15 @@ class _HomeOwnerAluminumPanelsSummaryPageState
                     color: _selectedPanelIndex == i
                         ? null
                         : isDark
-                            ? AppColors.darkSurface.withValues(alpha: 0.85)
-                            : Colors.white.withValues(alpha: 0.72),
+                        ? AppColors.darkSurface.withValues(alpha: 0.85)
+                        : Colors.white.withValues(alpha: 0.72),
                     borderRadius: BorderRadius.circular(data.sr(14)),
                     border: Border.all(
                       color: _selectedPanelIndex == i
                           ? Colors.transparent
                           : isDark
-                              ? AppColors.darkBorder
-                              : Colors.white.withValues(alpha: 0.6),
+                          ? AppColors.darkBorder
+                          : Colors.white.withValues(alpha: 0.6),
                     ),
                     boxShadow: const [
                       BoxShadow(
@@ -266,8 +269,8 @@ class _HomeOwnerAluminumPanelsSummaryPageState
                         color: _selectedPanelIndex == i
                             ? Colors.white
                             : isDark
-                                ? AppColors.darkText
-                                : const Color(0xFF4A5565),
+                            ? AppColors.darkText
+                            : const Color(0xFF4A5565),
                         fontWeight: FontWeight.w500,
                         fontSize: data.sp(12).clamp(11.0, 12.0),
                       ),
@@ -295,7 +298,8 @@ class _HomeOwnerAluminumPanelsSummaryPageState
   List<String> _summaryPreviewUris() {
     return homeOwnerCoalesceSummaryImageUris(
       previewImageAssets: widget.previewImageAssets,
-      single: (widget.previewImageUrl != null &&
+      single:
+          (widget.previewImageUrl != null &&
               widget.previewImageUrl!.trim().isNotEmpty)
           ? widget.previewImageUrl
           : widget.previewImageAsset,
@@ -340,10 +344,11 @@ class _HomeOwnerAluminumPanelsSummaryPageState
         final clearGlass = doc.clearGlassPkrSqft('aluminum', glassPricingInput);
         final tint = doc.glassColorAddonPkrSqft(glassPricingInput);
         final handleRate = doc.aluminumPanelHandleProfilePkrSqft(handleIdx);
-        final importedFinish = doc.aluminumWardrobeImportedPanelFinishAddonPkrSqft(
-          handleIdx,
-          panelColor,
-        );
+        final importedFinish = doc
+            .aluminumWardrobeImportedPanelFinishAddonPkrSqft(
+              handleIdx,
+              panelColor,
+            );
         final ratePerSqFt =
             panelRate + handleRate + clearGlass + tint + importedFinish;
         final total = totalAreaSqFt * ratePerSqFt;
@@ -586,8 +591,12 @@ class _HomeOwnerAluminumPanelsSummaryPageState
 
   Widget _buildBottomActions(ResponsivePageData data) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final savedEditBg = isDark ? AppColors.darkSurface : const Color(0xFFFFFFFF);
-    final savedEditBorder = isDark ? _savedEditBorderDark : _savedEditBorderLight;
+    final savedEditBg = isDark
+        ? AppColors.darkSurface
+        : const Color(0xFFFFFFFF);
+    final savedEditBorder = isDark
+        ? _savedEditBorderDark
+        : _savedEditBorderLight;
     final savedEditFg = isDark ? AppColors.darkText : const Color(0xFF000000);
     final downloadBg = isDark ? AppColors.darkSurface : Colors.white;
     if (widget.viewingSavedEstimate) {
@@ -820,7 +829,7 @@ class _HomeOwnerAluminumPanelsSummaryPageState
       }
     }
 
-    SavedEstimatesStore.instance.deleteEstimateByDesignId(widget.designId);
+    HomeownerEstimateFeatureAccess.deleteEstimate(widget.designId);
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -929,7 +938,7 @@ class _HomeOwnerAluminumPanelsSummaryPageState
   }
 
   Future<void> _saveToFirebaseAndLocal({bool triggerGlow = true}) async {
-    SavedEstimatesStore.instance.saveEstimate(
+    HomeownerEstimateFeatureAccess.saveEstimate(
       designId: widget.designId,
       title: widget.title,
       triggerGlow: triggerGlow,
@@ -980,10 +989,7 @@ class _HomeOwnerAluminumPanelsSummaryPageState
   Future<void> _saveEstimate() async {
     await _saveToFirebaseAndLocal();
     if (!mounted) return;
-    await AppSuccessFeedback.show(
-      context,
-      'Estimate saved successfully.',
-    );
+    await AppSuccessFeedback.show(context, 'Estimate saved successfully.');
   }
 
   Future<void> _downloadAndShare() async {
@@ -1004,10 +1010,12 @@ class _HomeOwnerAluminumPanelsSummaryPageState
           heightFt,
         );
         final totalAreaSqFt = perPanelAreaSqFt * _panelCount;
-        final totalPkr = (await _aluminumPanelsMarketplaceBudgetPkr()).toDouble();
+        final totalPkr = (await _aluminumPanelsMarketplaceBudgetPkr())
+            .toDouble();
         final imageUris = homeOwnerCoalesceSummaryImageUris(
           previewImageAssets: widget.previewImageAssets,
-          single: (widget.previewImageUrl != null &&
+          single:
+              (widget.previewImageUrl != null &&
                   widget.previewImageUrl!.trim().isNotEmpty)
               ? widget.previewImageUrl
               : widget.previewImageAsset,
@@ -1019,10 +1027,7 @@ class _HomeOwnerAluminumPanelsSummaryPageState
           ),
           (label: 'Material', value: 'Aluminum'),
           (label: 'Panels', value: '$_panelCount'),
-          (
-            label: 'Selected Panel',
-            value: 'Panel ${_selectedPanelIndex + 1}',
-          ),
+          (label: 'Selected Panel', value: 'Panel ${_selectedPanelIndex + 1}'),
           (label: 'Handle Profile', value: handle),
           (label: 'Glass Type', value: glassType.isEmpty ? '—' : glassType),
           (label: 'Glass Color', value: glassColor.isEmpty ? '—' : glassColor),
@@ -1113,7 +1118,7 @@ class _HomeOwnerAluminumPanelsSummaryPageState
           ...homeOwnerMarketplacePreviewPayloadFields(_summaryPreviewUris()),
         },
       );
-      SavedProjectsStore.instance.saveProject(
+      HomeownerEstimateFeatureAccess.saveProject(
         designId: widget.designId,
         title: widget.title,
         windowsText: '$_panelCount panels',
@@ -1140,10 +1145,7 @@ class _HomeOwnerAluminumPanelsSummaryPageState
       }
       if (!mounted) return;
       setState(() => _marketplacePosted = true);
-      await AppSuccessFeedback.show(
-        context,
-        'Posted in marketplace.',
-      );
+      await AppSuccessFeedback.show(context, 'Posted in marketplace.');
     } catch (e) {
       if (!mounted) return;
       await AppMessagePopup.show(

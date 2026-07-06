@@ -1,5 +1,5 @@
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:flutter/material.dart';
 
 /// Full-width CTA: posts estimate to [bid_projects] or shows disabled “posted” state.
@@ -55,9 +55,7 @@ class HomeOwnerMarketplaceCtaButton extends StatelessWidget {
                 ),
                 SizedBox(width: data.sx(10)),
                 Text(
-                  disabled
-                      ? 'Posted in Marketplace'
-                      : 'Post in Marketplace',
+                  disabled ? 'Posted in Marketplace' : 'Post in Marketplace',
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: data.sp(14).clamp(12.0, 14.0),

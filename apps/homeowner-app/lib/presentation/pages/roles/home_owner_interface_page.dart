@@ -19,11 +19,11 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/presentation/widgets/home_owner_dashboard_shell_host.dart';
-import 'package:app/presentation/widgets/home_owner_nav_bar_metrics.dart';
+import 'package:app/shared/presentation/home_owner_nav_bar_metrics.dart';
 import 'package:app/presentation/widgets/home_owner_saved_preview_grid.dart';
-import 'package:app/presentation/widgets/firestore_image.dart';
-import 'package:app/presentation/widgets/responsive_page.dart';
-import 'package:app/presentation/widgets/app_message_popup.dart';
+import 'package:app/shared/widgets/firestore_image.dart';
+import 'package:app/shared/presentation/responsive_page.dart';
+import 'package:app/shared/widgets/app_message_popup.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -613,8 +613,8 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
     if (_uid == null) return 'User';
     final fromDoc = _userDocDisplayName;
     if (fromDoc != null && fromDoc.isNotEmpty) return fromDoc;
-    final dn = HomeownerAuthSessionUseCase.instance.authenticatedUser
-        ?.displayName;
+    final dn =
+        HomeownerAuthSessionUseCase.instance.authenticatedUser?.displayName;
     if (dn != null && dn.trim().isNotEmpty) return dn.trim();
     return 'User';
   }

@@ -3,7 +3,7 @@ import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/presentation/widgets/home_owner_abstract_mint_option_card.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
-import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:flutter/material.dart';
 
 /// Wardrobe & Panels. Tiles match [HomeOwnerLetsCalculateDoorsGatePage].
@@ -18,7 +18,8 @@ class HomeOwnerWardrobePanelsPage extends StatefulWidget {
       _HomeOwnerWardrobePanelsPageState();
 }
 
-class _HomeOwnerWardrobePanelsPageState extends State<HomeOwnerWardrobePanelsPage>
+class _HomeOwnerWardrobePanelsPageState
+    extends State<HomeOwnerWardrobePanelsPage>
     with SingleTickerProviderStateMixin {
   int _selectedIndex = -1;
 
@@ -146,30 +147,32 @@ class _HomeOwnerWardrobePanelsPageState extends State<HomeOwnerWardrobePanelsPag
                         final cards = <Widget>[
                           for (int i = 0; i < _items.length; i++)
                             HomeOwnerAbstractMintOptionCard(
-                            data: data,
-                            designWidth: _buttonDesignWidth,
-                            designHeight: _buttonDesignHeight,
-                            backgroundAnimation: _bgMotion,
-                            tileIndex: i,
-                            selected: i == _selectedIndex,
-                            inRow: useHorizontalTabletLayout,
-                            onTap: () => _handleItemTap(i),
-                            label: _items[i].label,
-                            iconBuilder: (context, {
-                              required side,
-                              required selected,
-                              required maxSide,
-                            }) {
-                              final item = _items[i];
-                              return homeOwnerMintTileEmbeddedSvg(
-                                asset: item.svgAsset,
-                                side: side,
-                                selected: selected,
-                                preserveSvgColors: item.preserveSvgColors,
-                                fallbackIcon: item.fallbackIcon,
-                              );
-                            },
-                          ),
+                              data: data,
+                              designWidth: _buttonDesignWidth,
+                              designHeight: _buttonDesignHeight,
+                              backgroundAnimation: _bgMotion,
+                              tileIndex: i,
+                              selected: i == _selectedIndex,
+                              inRow: useHorizontalTabletLayout,
+                              onTap: () => _handleItemTap(i),
+                              label: _items[i].label,
+                              iconBuilder:
+                                  (
+                                    context, {
+                                    required side,
+                                    required selected,
+                                    required maxSide,
+                                  }) {
+                                    final item = _items[i];
+                                    return homeOwnerMintTileEmbeddedSvg(
+                                      asset: item.svgAsset,
+                                      side: side,
+                                      selected: selected,
+                                      preserveSvgColors: item.preserveSvgColors,
+                                      fallbackIcon: item.fallbackIcon,
+                                    );
+                                  },
+                            ),
                         ];
                         if (useHorizontalTabletLayout) {
                           return Row(

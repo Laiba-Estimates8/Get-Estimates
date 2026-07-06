@@ -1,5 +1,5 @@
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:flutter/material.dart';
 
 /// Primary / Next CTA in [HomeOwnerProgressChromeFooter] wizards. Use the same
@@ -41,7 +41,9 @@ class HomeOwnerWizardNextButton extends StatelessWidget {
           gradient: enabled ? AppColors.primaryGrGradient : null,
           color: enabled
               ? null
-              : (isDark ? AppColors.darkSurfaceElevated : const Color(0xFFE5E7EB)),
+              : (isDark
+                    ? AppColors.darkSurfaceElevated
+                    : const Color(0xFFE5E7EB)),
           borderRadius: BorderRadius.circular(r),
         ),
         child: Material(
@@ -55,7 +57,9 @@ class HomeOwnerWizardNextButton extends StatelessWidget {
                 style: TextStyle(
                   color: enabled
                       ? Colors.white
-                      : (isDark ? AppColors.darkMutedText : const Color(0xFF9CA3AF)),
+                      : (isDark
+                            ? AppColors.darkMutedText
+                            : const Color(0xFF9CA3AF)),
                   fontSize: data.sp(13).clamp(12.0, 14.0),
                   fontWeight: FontWeight.w600,
                 ),

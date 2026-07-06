@@ -1,5 +1,5 @@
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:flutter/material.dart';
 
 /// Three-step railings / main-gate wizard (category → style → dimensions).
@@ -33,7 +33,9 @@ class HomeOwnerWizardProgressStepper extends StatelessWidget {
           SizedBox(
             width: slot,
             height: slot,
-            child: Center(child: _WizardDot(index: 0, currentStep: _step, data: data)),
+            child: Center(
+              child: _WizardDot(index: 0, currentStep: _step, data: data),
+            ),
           ),
           Expanded(
             child: Container(
@@ -47,7 +49,9 @@ class HomeOwnerWizardProgressStepper extends StatelessWidget {
           SizedBox(
             width: slot,
             height: slot,
-            child: Center(child: _WizardDot(index: 1, currentStep: _step, data: data)),
+            child: Center(
+              child: _WizardDot(index: 1, currentStep: _step, data: data),
+            ),
           ),
           Expanded(
             child: Container(
@@ -61,7 +65,9 @@ class HomeOwnerWizardProgressStepper extends StatelessWidget {
           SizedBox(
             width: slot,
             height: slot,
-            child: Center(child: _WizardDot(index: 2, currentStep: _step, data: data)),
+            child: Center(
+              child: _WizardDot(index: 2, currentStep: _step, data: data),
+            ),
           ),
         ],
       ),

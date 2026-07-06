@@ -33,7 +33,8 @@ import 'package:app/presentation/pages/roles/home_owner_window_estimate_type_pag
 import 'package:app/presentation/pages/roles/home_owner_window_estimate_summary_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_estimate_preview_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_notification_page.dart';
-import 'package:app/presentation/widgets/home_owner_main_shell.dart';
+import 'package:app/app/router/homeowner_shell_route_names.dart';
+import 'package:app/features/shell/presentation/widgets/home_owner_main_shell.dart';
 import 'package:app/presentation/pages/roles/home_owner_edit_profile_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_help_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_ai_chat_page.dart';
@@ -44,9 +45,8 @@ import 'package:app/presentation/pages/roles/home_owner_checkout_payment_proof_p
 import 'package:app/presentation/pages/roles/home_owner_project_bids_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_bid_vendor_chat_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_fabricator_profile_page.dart';
-import 'package:app/presentation/widgets/homeowner_protected_route_gate.dart';
+import 'package:app/features/shell/presentation/widgets/homeowner_protected_route_gate.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
-import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
 import 'package:app/core/home_owner/home_owner_saved_tab.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
@@ -64,7 +64,7 @@ class AppRouter {
   static const loginSignupFiveOtpVerification =
       '/login-signup-5-otp-verification';
   static const loginSignupSixSignIn = '/login-signup-6-sign-in';
-  static const homeOwnerInterface = '/role/home-owner';
+  static const homeOwnerInterface = HomeownerShellRouteNames.home;
   static const homeOwnerLetsCalculate = '/role/home-owner/page-2';
   static const homeOwnerLetsCalculateDoorsGate =
       '/role/home-owner/page-2-doors-gate';
@@ -110,12 +110,13 @@ class AppRouter {
       '/role/home-owner/page-2-window-estimate-summary';
   static const homeOwnerEstimatePreview = '/role/home-owner/estimates/preview';
   static const homeOwnerNotification = '/role/home-owner/notification';
-  static const homeOwnerEstimates = '/role/home-owner/estimates';
-  static const homeOwnerProjects = '/role/home-owner/projects';
-  static const homeOwnerProfile = '/role/home-owner/profile';
+  static const homeOwnerEstimates = HomeownerShellRouteNames.saved;
+  static const homeOwnerProjects = HomeownerShellRouteNames.projects;
+  static const homeOwnerProfile = HomeownerShellRouteNames.profile;
 
   /// Arguments key when opening profile via [pushReplacementNamed] so back restores the prior tab.
-  static const String homeOwnerProfilePopRouteKey = 'profilePopRoute';
+  static const String homeOwnerProfilePopRouteKey =
+      HomeownerShellRouteNames.profilePopRouteKey;
 
   static const homeOwnerEditProfile = '/role/home-owner/profile/edit';
   static const homeOwnerHelp = '/role/home-owner/help';
@@ -519,7 +520,7 @@ class AppRouter {
               initialTabIndex: 1,
               highlightEstimateId: RouteArgs.string(
                 estArgs,
-                kHomeOwnerEstimateHighlightIdArg,
+                HomeownerShellRouteNames.estimateHighlightIdArg,
               ),
               initialSavedTab: parseHomeOwnerSavedTab(
                 RouteArgs.string(estArgs, kHomeOwnerSavedTabArg),

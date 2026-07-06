@@ -1,6 +1,6 @@
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:flutter/material.dart';
 
 /// Anchored popup to pick an estimate row icon by stable id (SVG grid, no labels).
@@ -89,9 +89,7 @@ Future<void> showEstimateFolderIconAnchorMenu({
                         data.sy(10),
                       ),
                       decoration: BoxDecoration(
-                        color: isDark
-                            ? AppColors.darkSurface
-                            : Colors.white,
+                        color: isDark ? AppColors.darkSurface : Colors.white,
                         borderRadius: BorderRadius.circular(data.sr(14)),
                         border: Border.all(
                           color: isDark
@@ -137,20 +135,24 @@ Future<void> showEstimateFolderIconAnchorMenu({
                           Expanded(
                             child: GridView.builder(
                               physics: const BouncingScrollPhysics(),
-                              itemCount: EstimateFolderIcons.pickerOptions.length,
+                              itemCount:
+                                  EstimateFolderIcons.pickerOptions.length,
                               gridDelegate:
                                   SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 3,
-                                crossAxisSpacing: data.sx(6),
-                                mainAxisSpacing: data.sy(6),
-                                childAspectRatio: 1.05,
-                              ),
+                                    crossAxisCount: 3,
+                                    crossAxisSpacing: data.sx(6),
+                                    mainAxisSpacing: data.sy(6),
+                                    childAspectRatio: 1.05,
+                                  ),
                               itemBuilder: (context, index) {
-                                final opt = EstimateFolderIcons.pickerOptions[index];
+                                final opt =
+                                    EstimateFolderIcons.pickerOptions[index];
                                 final selected = opt.id == selectedId;
                                 final iconSize = data.sr(22).clamp(18.0, 24.0);
                                 return InkWell(
-                                  borderRadius: BorderRadius.circular(data.sr(10)),
+                                  borderRadius: BorderRadius.circular(
+                                    data.sr(10),
+                                  ),
                                   onTap: () {
                                     onSelected(opt.id);
                                     Navigator.of(dialogContext).pop();
@@ -163,19 +165,20 @@ Future<void> showEstimateFolderIconAnchorMenu({
                                     decoration: BoxDecoration(
                                       color: selected
                                           ? (isDark
-                                              ? AppColors.darkSurfaceElevated
-                                              : const Color(0xFFE8EEEB))
+                                                ? AppColors.darkSurfaceElevated
+                                                : const Color(0xFFE8EEEB))
                                           : (isDark
-                                              ? AppColors.darkSurface
-                                              : const Color(0xFFF9FAFB)),
-                                      borderRadius:
-                                          BorderRadius.circular(data.sr(10)),
+                                                ? AppColors.darkSurface
+                                                : const Color(0xFFF9FAFB)),
+                                      borderRadius: BorderRadius.circular(
+                                        data.sr(10),
+                                      ),
                                       border: Border.all(
                                         color: selected
                                             ? AppColors.primaryGrStart
                                             : (isDark
-                                                ? AppColors.darkBorder
-                                                : const Color(0xFFE5E7EB)),
+                                                  ? AppColors.darkBorder
+                                                  : const Color(0xFFE5E7EB)),
                                         width: selected ? 1.5 : 1,
                                       ),
                                     ),

@@ -1,6 +1,6 @@
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
-import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
+import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:flutter/material.dart';
 
 /// Mint / sheet background — same pixel as [AppColors.background] and the home tab.
@@ -65,6 +65,7 @@ class HomeOwnerMintSheetBody extends StatelessWidget {
   });
 
   final ResponsivePageData data;
+
   /// Back button + titles (place in a horizontally padded column if needed).
   final Widget header;
   final Widget sheetChild;
@@ -102,9 +103,7 @@ class HomeOwnerMintSheetBody extends StatelessWidget {
           child: Container(
             decoration: BoxDecoration(
               color: sheetColor,
-              borderRadius: BorderRadius.vertical(
-                top: Radius.circular(radius),
-              ),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(radius)),
             ),
             clipBehavior: Clip.antiAlias,
             child: Padding(
@@ -158,14 +157,13 @@ class HomeOwnerStackedNavLayout {
   static EdgeInsets scrollBottomOnly(
     BuildContext context,
     ResponsivePageData data,
-  ) =>
-      EdgeInsets.only(
-        bottom:
-            data.homeOwnerShellNavOverlayHeight(context) +
-            (data.keyboardBottomInset > 0.5
-                ? data.keyboardBottomInset + data.sy(12)
-                : 0),
-      );
+  ) => EdgeInsets.only(
+    bottom:
+        data.homeOwnerShellNavOverlayHeight(context) +
+        (data.keyboardBottomInset > 0.5
+            ? data.keyboardBottomInset + data.sy(12)
+            : 0),
+  );
 }
 
 /// Full-bleed route with [Positioned.fill] main content and floating bottom
@@ -200,10 +198,7 @@ class HomeOwnerStackedRouteWithBottomChrome extends StatelessWidget {
             bottom: data.keyboardBottomInset > 0.5
                 ? data.keyboardBottomInset + data.sy(12)
                 : 0,
-            child: Material(
-              type: MaterialType.transparency,
-              child: bottom,
-            ),
+            child: Material(type: MaterialType.transparency, child: bottom),
           ),
         ],
       ),

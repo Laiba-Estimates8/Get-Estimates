@@ -7,10 +7,12 @@ import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/space_designer/space_designer_room_icons_base64.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/data/services/home_owner_category_backend_service.dart';
-import 'package:app/presentation/widgets/firestore_image.dart';
+import 'package:app/features/space_designer/application/usecases/load_space_rooms_usecase.dart';
+import 'package:app/features/space_designer/data/repositories/space_designer_repository_impl.dart';
+import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
-import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -130,10 +132,6 @@ class _HomeOwnerSpaceDesignerPageState
     ),
   ];
 
-  static final Map<String, _RoomItem> _defaultById = {
-    for (final r in _defaultRoomItems) r.id: r,
-  };
-
   @override
   void initState() {
     super.initState();
@@ -142,9 +140,22 @@ class _HomeOwnerSpaceDesignerPageState
 
   Future<void> _loadRoomsFromFirestore() async {
     try {
-      final config = await HomeOwnerCategoryBackendService()
-          .fetchCategoryConfig();
-      final merged = _mergeSpaceRooms(config);
+      final rooms = await LoadSpaceRoomsUseCase(
+        SpaceDesignerRepositoryImpl(HomeOwnerCategoryBackendService()),
+      )();
+      final merged = rooms
+          .map(
+            (room) => _RoomItem(
+              id: room.id,
+              label: room.label,
+              icon: room.icon,
+              iconColor: room.iconColor,
+              iconBg: room.iconBackground,
+              imageUrl: room.imageUrl,
+              iconSvgBase64: room.iconSvgBase64,
+            ),
+          )
+          .toList(growable: false);
       if (!mounted) return;
       setState(() {
         _rooms = merged;
@@ -163,103 +174,11 @@ class _HomeOwnerSpaceDesignerPageState
       });
     } catch (_) {
       if (!mounted) return;
-      setState(() => _loadingRooms = false);
+      setState(() {
+        _rooms = List<_RoomItem>.from(_defaultRoomItems);
+        _loadingRooms = false;
+      });
     }
-  }
-
-  static Color? _parseHexColor(String? raw) {
-    if (raw == null) return null;
-    var s = raw.trim();
-    if (s.isEmpty) return null;
-    if (s.startsWith('#')) s = s.substring(1);
-    if (s.length == 6) {
-      final v = int.tryParse(s, radix: 16);
-      if (v == null) return null;
-      return Color(0xFF000000 | v);
-    }
-    if (s.length == 8) {
-      final v = int.tryParse(s, radix: 16);
-      if (v == null) return null;
-      return Color(v);
-    }
-    return null;
-  }
-
-  static List<_RoomItem> _mergeSpaceRooms(Map<String, dynamic> config) {
-    final sub = config['subCategories'];
-    if (sub is! Map) {
-      return List<_RoomItem>.from(_defaultRoomItems);
-    }
-    final rawList = sub['space_designer'];
-    if (rawList is! List) {
-      return List<_RoomItem>.from(_defaultRoomItems);
-    }
-
-    final byId = <String, Map<String, dynamic>>{};
-    for (final e in rawList) {
-      if (e is Map<String, dynamic>) {
-        final id = e['id']?.toString();
-        if (id != null && id.isNotEmpty) {
-          byId[id] = e;
-        }
-      } else if (e is Map) {
-        final id = e['id']?.toString();
-        if (id != null && id.isNotEmpty) {
-          byId[id] = Map<String, dynamic>.from(e);
-        }
-      }
-    }
-
-    final defaultIds = _defaultById.keys.toSet();
-    final merged = <_RoomItem>[];
-
-    for (final def in _defaultRoomItems) {
-      final fromDb = byId[def.id];
-      final label = (fromDb?['label'] as String?)?.trim();
-      final fromDbUris = fromDb != null ? collectFirestoreImageUris(fromDb) : const <String>[];
-      final imageUrl = fromDbUris.isNotEmpty ? fromDbUris.first : '';
-      final iconColor = _parseHexColor(fromDb?['iconColor'] as String?);
-      final baseColor = iconColor ?? def.iconColor;
-      merged.add(
-        _RoomItem(
-          id: def.id,
-          label: (label != null && label.isNotEmpty) ? label : def.label,
-          icon: def.icon,
-          iconColor: baseColor,
-          iconBg: def.iconSvgBase64 != null
-              ? def.iconBg
-              : (Color.lerp(baseColor, Colors.white, 0.88) ?? def.iconBg),
-          imageUrl: imageUrl.isNotEmpty ? imageUrl : null,
-          iconSvgBase64: def.iconSvgBase64,
-        ),
-      );
-    }
-
-    for (final entry in byId.entries) {
-      final id = entry.key;
-      if (id == 'space_designer' || defaultIds.contains(id)) continue;
-      final m = entry.value;
-      final label = (m['label'] as String?)?.trim();
-      final roomUris = collectFirestoreImageUris(m);
-      final imageUrl = roomUris.isNotEmpty ? roomUris.first : '';
-      final iconColor =
-          _parseHexColor(m['iconColor'] as String?) ?? const Color(0xFF3A7057);
-      merged.add(
-        _RoomItem(
-          id: id,
-          label: (label != null && label.isNotEmpty) ? label : id,
-          icon: Icons.label_outline_rounded,
-          iconColor: iconColor,
-          iconBg:
-              Color.lerp(iconColor, Colors.white, 0.88) ??
-              const Color(0xFFF0F5F3),
-          imageUrl: imageUrl.isNotEmpty ? imageUrl : null,
-          iconSvgBase64: null,
-        ),
-      );
-    }
-
-    return merged;
   }
 
   @override
@@ -286,15 +205,13 @@ class _HomeOwnerSpaceDesignerPageState
                   Navigator.of(context).pop();
                   return;
                 }
-                Navigator.of(context).pushReplacementNamed(
-                  AppRouter.homeOwnerLetsCalculate,
-                );
+                Navigator.of(
+                  context,
+                ).pushReplacementNamed(AppRouter.homeOwnerLetsCalculate);
               },
             ),
             sheetChild: _loadingRooms
-                ? const Center(
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
+                ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
                 : ListView.separated(
                     padding: HomeOwnerStackedNavLayout.scrollBottomOnly(
                       context,
@@ -336,7 +253,6 @@ class _HomeOwnerSpaceDesignerPageState
       },
     );
   }
-
 }
 
 class _RoomCard extends StatelessWidget {
@@ -473,6 +389,7 @@ class _RoomItem {
   final Color iconColor;
   final Color iconBg;
   final String? imageUrl;
+
   /// Minified UTF-8 SVG stored as base64 (see [SpaceDesignerRoomIconsBase64]).
   final String? iconSvgBase64;
 }
