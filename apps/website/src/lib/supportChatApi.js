@@ -1,0 +1,44 @@
+const SUPPORT_CHAT_ENDPOINT = "/api/support-chat";
+
+function getSupportSessionId() {
+  if (typeof window === "undefined") return "server";
+
+  const storageKey = "ge_support_session_id";
+  const existing = window.localStorage.getItem(storageKey);
+  if (existing) return existing;
+
+  const created = `web_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+  window.localStorage.setItem(storageKey, created);
+  return created;
+}
+
+export async function sendSupportChatMessage({message, history = []}) {
+  const trimmed = message?.toString().trim() ?? "";
+  if (!trimmed) return null;
+
+  const response = await fetch(SUPPORT_CHAT_ENDPOINT, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      sessionId: getSupportSessionId(),
+      message: trimmed,
+      pageUrl: typeof window !== "undefined" ? window.location.href : "",
+      pageTitle: typeof document !== "undefined" ? document.title : "",
+      history: history
+        .slice(-6)
+        .map((entry) => ({
+          role: entry.role === "assistant" ? "assistant" : "user",
+          content: entry.content?.toString().slice(0, 300) ?? "",
+        })),
+    }),
+  });
+
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null);
+    throw new Error(payload?.error || `Support request failed (${response.status}).`);
+  }
+
+  return response.json().catch(() => null);
+}

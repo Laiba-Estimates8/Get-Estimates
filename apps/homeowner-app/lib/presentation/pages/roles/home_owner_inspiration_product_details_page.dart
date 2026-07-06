@@ -49,6 +49,8 @@ class _InspirationProductDetailsViewModel {
     this.previewImageAssets,
     this.fallbackImageUrl = '',
     this.galleryImageUrls = const <String>[],
+    this.architectureImageKinds = const <String>[],
+    this.architectureLayoutLocked = const <bool>[],
     this.description = '',
     this.displayTags = const [],
     this.materialType = 'UPVC',
@@ -90,6 +92,12 @@ class _InspirationProductDetailsViewModel {
   /// PageView can show every product image immediately — without waiting for
   /// the async `products/{id}` doc fetch in [_loadMaterialPriceFromProduct].
   final List<String> galleryImageUrls;
+
+  /// Architecture metadata aligned to [galleryImageUrls] when forwarded from
+  /// `inspiration_gallery` before the linked `products/{id}` fetch completes.
+  final List<String> architectureImageKinds;
+  final List<bool> architectureLayoutLocked;
+
   final String description;
   final List<String> displayTags;
   final String materialType;
@@ -124,6 +132,8 @@ class _InspirationProductDetailsViewModel {
       ..remove('previewImageAsset')
       ..remove('previewImageUrl')
       ..remove('previewImageAssets')
+      ..remove('architectureImageKinds')
+      ..remove('architectureLayoutLocked')
       ..remove('description')
       ..remove('displayTags')
       ..remove('homeownerEstimateName')
@@ -151,6 +161,19 @@ class _InspirationProductDetailsViewModel {
             .where((e) => e.isNotEmpty)
             .toList() ??
         const <String>[];
+    final architectureImageKinds =
+        (args['architectureImageKinds'] as List?)
+            ?.map((e) => e.toString().trim().toLowerCase())
+            .where((e) => e.isNotEmpty)
+            .toList() ??
+        const <String>[];
+    final architectureLayoutLocked =
+        (args['architectureLayoutLocked'] as List?)
+            ?.map(
+              (e) => e == true || e == 1 || e == 'true' || e == '1',
+            )
+            .toList() ??
+        const <bool>[];
     return _InspirationProductDetailsViewModel(
       designId: RouteArgs.string(args, 'designId') ?? 'metallic-silver-gate',
       productId: RouteArgs.string(args, 'productId'),
@@ -161,6 +184,8 @@ class _InspirationProductDetailsViewModel {
       previewImageAssets: RouteArgs.stringList(args, 'previewImageAssets'),
       fallbackImageUrl: fallbackImageUrl,
       galleryImageUrls: galleryImageUrls,
+      architectureImageKinds: architectureImageKinds,
+      architectureLayoutLocked: architectureLayoutLocked,
       description: RouteArgs.string(args, 'description') ?? '',
       displayTags: displayTags,
       materialType: RouteArgs.string(args, 'materialType') ?? 'UPVC',
@@ -429,10 +454,30 @@ class _HomeOwnerInspirationProductDetailsPageState
     _InspirationProductDetailsViewModel vm,
   ) {
     final out = <ArchitectureGallerySlide>[];
+    final hasForwardedArchitectureMetadata =
+        vm.architectureImageKinds.isNotEmpty ||
+        vm.architectureLayoutLocked.isNotEmpty;
     for (var i = 0; i < vm.galleryImageUrls.length; i++) {
       final full = vm.galleryImageUrls[i].trim();
       if (full.isEmpty) continue;
-      out.add(ArchitectureGallerySlide(uri: full));
+      final kind = i < vm.architectureImageKinds.length
+          ? vm.architectureImageKinds[i].trim().toLowerCase()
+          : '';
+      final locked = i < vm.architectureLayoutLocked.length
+          ? vm.architectureLayoutLocked[i]
+          : false;
+      final blurUntilPurchase =
+          kind == 'layout_plan' ||
+          (kind.isEmpty && locked) ||
+          (!hasForwardedArchitectureMetadata &&
+              _isArchitecturePlotInspirationFlow &&
+              i > 0);
+      out.add(
+        ArchitectureGallerySlide(
+          uri: full,
+          blurUntilPurchase: blurUntilPurchase,
+        ),
+      );
     }
     return out;
   }
@@ -606,25 +651,11 @@ class _HomeOwnerInspirationProductDetailsPageState
     return const [];
   }
 
-  static bool _coerceFirestoreBool(dynamic v) =>
-      v == true || v == 1 || v == 'true' || v == '1';
-
   bool _architectureLayoutBlurForRow({
     required String normalizedKind,
-    required dynamic lockedOnRow,
-    required Map<String, dynamic> wholeDoc,
-    required int alignedIndex,
   }) {
     if (normalizedKind != 'layout_plan') return false;
-    if (_coerceFirestoreBool(lockedOnRow)) return true;
-    final root = wholeDoc['architectureLayoutLocked'];
-    if (root is List &&
-        alignedIndex >= 0 &&
-        alignedIndex < root.length &&
-        _coerceFirestoreBool(root[alignedIndex])) {
-      return true;
-    }
-    return false;
+    return true;
   }
 
   List<ArchitectureGallerySlide>? _slidesFromArchitectureRootMetadata(
@@ -635,13 +666,6 @@ class _HomeOwnerInspirationProductDetailsPageState
 
     final urls = _architectureCanonicalUrlsFromProduct(data);
     if (urls.isEmpty) return null;
-
-    final locksRaw = data['architectureLayoutLocked'];
-    bool rootLockAt(int index) =>
-        locksRaw is List &&
-        index >= 0 &&
-        index < locksRaw.length &&
-        _coerceFirestoreBool(locksRaw[index]);
 
     final nKinds = kindsRaw.length;
     final pairCount = urls.length < nKinds ? urls.length : nKinds;
@@ -654,12 +678,19 @@ class _HomeOwnerInspirationProductDetailsPageState
           urls[i],
           data,
           index: i,
-          blurUntilPurchase: kind == 'layout_plan' && rootLockAt(i),
+          blurUntilPurchase: kind == 'layout_plan',
         ),
       );
     }
     for (var i = pairCount; i < urls.length; i++) {
-      slides.add(_slideFromFullUri(urls[i], data, index: i));
+      slides.add(
+        _slideFromFullUri(
+          urls[i],
+          data,
+          index: i,
+          blurUntilPurchase: i > 0,
+        ),
+      );
     }
 
     return slides.isEmpty ? null : slides;
@@ -696,9 +727,6 @@ class _HomeOwnerInspirationProductDetailsPageState
               .trim();
           final blur = _architectureLayoutBlurForRow(
             normalizedKind: kind,
-            lockedOnRow: m['lockedUntilPurchase'],
-            wholeDoc: data,
-            alignedIndex: i,
           );
           out.add(
             _slideFromFullUri(fullUri, data, index: i, blurUntilPurchase: blur),
@@ -718,7 +746,12 @@ class _HomeOwnerInspirationProductDetailsPageState
     final flat = _galleryUrlsFromProductDocument(data);
     return [
       for (var i = 0; i < flat.length; i++)
-        _slideFromFullUri(flat[i], data, index: i),
+        _slideFromFullUri(
+          flat[i],
+          data,
+          index: i,
+          blurUntilPurchase: cid == 'architecture' && i > 0,
+        ),
     ];
   }
 

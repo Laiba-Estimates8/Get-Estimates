@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/homeowner-app`.
 
 ## Latest Entries
 
+- [2026-07-05](./2026-07-05.md) - Enforced Architecture floor-plan locking in the homeowner inspiration detail viewer.
 - [2026-07-04](./2026-07-04.md) - Aligned homeowner OTP finalization with the shared canonical phone identity contract.
 - [2026-07-03](./2026-07-03.md) - Pointed the homeowner backend docs to the new shared Firebase contract tree and app-specific migration rules.
 - [2026-07-02](./2026-07-02.md) - Completed homeowner OTP-only auth, guest-first browsing, login-first guest OTP sheets, and stricter resolver-backed homeowner session hardening.

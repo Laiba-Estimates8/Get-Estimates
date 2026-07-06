@@ -4,10 +4,10 @@
 
 | Contract Area | Version | Notes |
 | --- | --- | --- |
-| `schema_version` | `2026.07.03.4` | Adds documented compatibility for fabricator verification license image uploads through the shared Storage policy |
-| `firestore_rules_version` | `2026.07.03.3` | Matches the current root `firestore.rules` baseline after the bid-response existence-read fix |
+| `schema_version` | `2026.07.05.1` | Adds the shared public/admin `blog_posts` contract and admin-panel publisher access compatibility |
+| `firestore_rules_version` | `2026.07.05.1` | Allows published website blog reads and admin-panel profile based blog draft/publish management |
 | `firestore_indexes_version` | `2026.07.03.1` | Matches current root `firestore.indexes.json` baseline |
-| `storage_policy_version` | `2026.07.03.2` | Matches the current root `storage.rules` baseline after relaxing fabricator license image content-type matching |
+| `storage_policy_version` | `2026.07.04.3` | Matches the current root `storage.rules` baseline after fabricator license owner-upload simplification |
 
 ## App Compatibility Guidance
 

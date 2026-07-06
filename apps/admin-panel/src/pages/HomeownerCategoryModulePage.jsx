@@ -762,7 +762,7 @@ function HomeownerCategoryModulePage() {
     });
   }
 
-  function ingestArchitectureImageBatch(accepted, setSlots) {
+  function ingestArchitectureImageBatch(accepted, setSlots, defaultLocked = false) {
     setSlots((current) => {
       const base = current.length;
       const additions = accepted.map((f, i) => ({
@@ -770,7 +770,7 @@ function HomeownerCategoryModulePage() {
         file: f,
         position: base + i + 1,
         previewUrl: URL.createObjectURL(f),
-        locked: false,
+        locked: defaultLocked,
       }));
       return [...current, ...additions];
     });
@@ -845,7 +845,7 @@ function HomeownerCategoryModulePage() {
     if (!accepted.length) return;
     window.clearTimeout(fileAddErrorClearTimerRef.current);
     setError("");
-    ingestArchitectureImageBatch(accepted, setArchitectureLayoutImageSlots);
+    ingestArchitectureImageBatch(accepted, setArchitectureLayoutImageSlots, true);
   }
 
   function revokeBlobPreview(slot) {

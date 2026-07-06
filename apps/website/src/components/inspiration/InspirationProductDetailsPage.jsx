@@ -12,6 +12,22 @@ import {
 } from "../../lib/seo";
 import { EstimatesNav } from "../estimates/EstimatesNav";
 
+function isLockedFloorPlanImage(imageUrl = "") {
+  const value = imageUrl.toString().trim().toLowerCase();
+  if (!value) return false;
+
+  return [
+    "ground-floor",
+    "ground_floor",
+    "groundfloor",
+    "floor-plan",
+    "floor_plan",
+    "floorplan",
+    "site-plan",
+    "site_plan",
+  ].some((token) => value.includes(token));
+}
+
 export function InspirationProductDetailsPage() {
   const [item, setItem] = useState(null);
   const [product, setProduct] = useState(null);
@@ -60,6 +76,7 @@ export function InspirationProductDetailsPage() {
     return [];
   }, [displayItem, product]);
   const activeImageUrl = images[activeImageIndex] ?? "";
+  const activeImageLocked = isLockedFloorPlanImage(activeImageUrl);
   const activeMarkupUrl =
     product?.markupImageUrlsByImage?.[activeImageUrl] ??
     displayItem?.markupImageUrlsByImage?.[activeImageUrl] ??
@@ -175,12 +192,14 @@ export function InspirationProductDetailsPage() {
                         <img
                           src={activeImageUrl}
                           alt={displayItem.title}
-                          className="inspiration-detail__hero-image"
+                          className={`inspiration-detail__hero-image${
+                            activeImageLocked ? " inspiration-detail__hero-image--locked" : ""
+                          }`}
                           draggable="false"
                           onContextMenu={preventMediaActions}
                           onDragStart={preventMediaActions}
                         />
-                        {activeMarkupUrl ? (
+                        {activeMarkupUrl && !activeImageLocked ? (
                           <img
                             src={activeMarkupUrl}
                             alt=""
@@ -190,6 +209,14 @@ export function InspirationProductDetailsPage() {
                             onDragStart={preventMediaActions}
                             aria-hidden="true"
                           />
+                        ) : null}
+                        {activeImageLocked ? (
+                          <div className="inspiration-detail__hero-lock" aria-hidden="true">
+                            <div className="inspiration-detail__hero-lock-badge">
+                              <span className="inspiration-detail__hero-lock-icon">🔒</span>
+                              <span>Floor plan locked</span>
+                            </div>
+                          </div>
                         ) : null}
                         <div className="inspiration-detail__hero-watermark" aria-hidden="true">
                           <img src="/favicon-180.png" alt="" />
@@ -230,25 +257,33 @@ export function InspirationProductDetailsPage() {
 
                 {images.length > 1 ? (
                   <div className="inspiration-detail__thumbs" aria-label="Product image thumbnails">
-                    {images.map((image, index) => (
-                      <button
-                        key={`${image}-${index}`}
-                        type="button"
-                        className={`inspiration-detail__thumb${
-                          index === activeImageIndex ? " inspiration-detail__thumb--active" : ""
-                        }`}
-                        onClick={() => setActiveImageIndex(index)}
-                        aria-label={`Show image ${index + 1}`}
-                      >
-                        <img
-                          src={image}
-                          alt=""
-                          draggable="false"
-                          onContextMenu={preventMediaActions}
-                          onDragStart={preventMediaActions}
-                        />
-                      </button>
-                    ))}
+                    {images.map((image, index) => {
+                      const thumbLocked = isLockedFloorPlanImage(image);
+                      return (
+                        <button
+                          key={`${image}-${index}`}
+                          type="button"
+                          className={`inspiration-detail__thumb${
+                            index === activeImageIndex ? " inspiration-detail__thumb--active" : ""
+                          }${thumbLocked ? " inspiration-detail__thumb--locked" : ""}`}
+                          onClick={() => setActiveImageIndex(index)}
+                          aria-label={`Show image ${index + 1}`}
+                        >
+                          <img
+                            src={image}
+                            alt=""
+                            draggable="false"
+                            onContextMenu={preventMediaActions}
+                            onDragStart={preventMediaActions}
+                          />
+                          {thumbLocked ? (
+                            <div className="inspiration-detail__thumb-lock" aria-hidden="true">
+                              <span>🔒</span>
+                            </div>
+                          ) : null}
+                        </button>
+                      );
+                    })}
                   </div>
                 ) : null}
               </div>
@@ -304,7 +339,7 @@ export function InspirationProductDetailsPage() {
             <div className="est-furn-footer__inner">
               <div className="est-furn-footer__brand">
                 <div className="est-furn-footer__logo">
-                  <img src="/logo-dark-transparent.png?v=2" alt="Get Estimates" className="est-furn-footer__logo-img" />
+                  <img src="/estimates-logo-white-text-transparent.png?v=1" alt="Get Estimates" className="est-furn-footer__logo-img" />
                 </div>
                 <p className="est-furn-footer__tagline">
                   Elegant furniture, clear estimates, and white-glove delivery for rooms that feel thoughtfully finished.

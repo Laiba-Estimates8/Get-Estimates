@@ -1,5 +1,7 @@
+import { useEffect, useMemo, useState } from "react";
 import { BLOG_POSTS } from "../../data/furnitureDemo";
 import { useScrollRevealProgress } from "../../hooks/useScrollRevealProgress";
+import { fetchPublishedBlogPosts } from "../../lib/blogPostsApi";
 
 /** Dark strip scroll-linked: slides in from right (vw). Observer on outer. */
 export function BlogSection() {
@@ -7,6 +9,49 @@ export function BlogSection() {
     endLineRatio: 0.42,
     easing: 0.36,
   });
+  const [remotePosts, setRemotePosts] = useState([]);
+
+  useEffect(() => {
+    let alive = true;
+    fetchPublishedBlogPosts()
+      .then((result) => {
+        if (!alive) return;
+        setRemotePosts(Array.isArray(result?.posts) ? result.posts.slice(0, 2) : []);
+      })
+      .catch(() => {
+        if (!alive) return;
+        setRemotePosts([]);
+      });
+
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const posts = useMemo(() => {
+    const livePosts = remotePosts.map((post) => ({
+      id: post.id || post.title,
+      title: post.title,
+      tag: (post.tag || post.topic || "Home ideas").toUpperCase(),
+      image: post.image,
+      cta: "Learn more",
+      href: "/blog",
+    }));
+
+    const fallbackPosts = BLOG_POSTS.map((post) => ({
+      ...post,
+      id: post.title,
+      cta: post.cta || "Learn more",
+      href: "/blog",
+    }));
+
+    return [...livePosts, ...fallbackPosts]
+      .filter(
+        (post, index, collection) => collection.findIndex((entry) => entry.id === post.id) === index,
+      )
+      .slice(0, 2);
+  }, [remotePosts]);
+
   const tx = (1 - progress) * 70;
   const motionStyle = {
     transform: `translateX(${tx}${slideUnit}) translateY(${(1 - progress) * 12}px) scale(${0.96 + progress * 0.04}) rotate(${(1 - progress) * 0.45}deg)`,
@@ -34,7 +79,7 @@ export function BlogSection() {
             </a>
           </div>
           <div className="est-furn-blog__cards">
-            {BLOG_POSTS.map((post) => (
+            {posts.map((post) => (
               <article key={post.title} className="est-furn-blog-card">
                 <div className="est-furn-blog-card__media">
                   {post.image ? <img src={post.image} alt={post.title} /> : null}
@@ -44,7 +89,7 @@ export function BlogSection() {
                   <h3 className="est-furn-blog-card__headline">{post.title}</h3>
                   {post.cta ? (
                     <div className="est-furn-blog-card__cta-wrap">
-                      <button type="button" className="est-furn-btn est-furn-btn--solid">
+                      <a href={post.href} className="est-furn-btn est-furn-btn--solid">
                         {post.cta}
                         <svg viewBox="0 0 24 24">
                           <path
@@ -52,7 +97,7 @@ export function BlogSection() {
                             fill="currentColor"
                           />
                         </svg>
-                      </button>
+                      </a>
                     </div>
                   ) : null}
                 </div>

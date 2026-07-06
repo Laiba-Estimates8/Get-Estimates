@@ -1,19 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { sendChatMessage } from "../../lib/groqClient";
 import { buildDesignEstimate, isDesignEstimateRequest } from "../../lib/designEstimate";
+import { sendSupportChatMessage } from "../../lib/supportChatApi";
 import "../../styles/chatbot.css";
 
 const WELCOME = {
   role: "assistant",
   content:
-    "Hi! 👋 I'm Get Estimates, your Get Estimates assistant — here 24/7. Ask me about furniture, room styling, pricing estimates, delivery, or finding the right piece for your space.",
+    "Hi! I'm the Get Estimates customer support assistant. To help you properly, what do you need today: category selection, design guidance, estimate pricing, delivery support, or help with an existing project?",
 };
 
 const SUGGESTIONS = [
-  "Help me pick a living room sofa",
-  "How do estimates work?",
-  "What categories do you have?",
-  "Delivery & returns info",
+  "I need category guidance",
+  "I want an estimate",
+  "Help me design my living room",
+  "I need delivery support",
 ];
 
 export function ChatWidget() {
@@ -21,36 +22,31 @@ export function ChatWidget() {
   const [messages, setMessages] = useState([WELCOME]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
 
   const scrollRef = useRef(null);
   const inputRef = useRef(null);
 
-  // Auto-scroll to the newest message.
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
   }, [messages, loading, open]);
 
-  // Focus the input when the panel opens.
   useEffect(() => {
     if (open) {
       inputRef.current?.focus();
     }
   }, [open]);
 
-  // Close on Escape.
   useEffect(() => {
     if (!open) return;
-    const onKey = (e) => {
-      if (e.key === "Escape") setOpen(false);
+    const onKey = (event) => {
+      if (event.key === "Escape") setOpen(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  // Allow other parts of the site to open the chat programmatically.
   useEffect(() => {
     const onOpenChat = () => setOpen(true);
     window.addEventListener("gechat:open", onOpenChat);
@@ -61,15 +57,21 @@ export function ChatWidget() {
     const trimmed = text.trim();
     if (!trimmed || loading) return;
 
-    setError("");
-    const nextHistory = [...messages, { role: "user", content: trimmed }];
+    const nextHistory = [...messages, {role: "user", content: trimmed}];
     setMessages(nextHistory);
     setInput("");
     setLoading(true);
 
     try {
-      // For home-design estimate requests, pull a real design from the
-      // Inspiration Gallery to ground the estimate and show it as a card.
+      try {
+        await sendSupportChatMessage({
+          message: trimmed,
+          history: nextHistory.filter((message) => message !== WELCOME),
+        });
+      } catch {
+        // Keep customer-facing chat responsive even if support queue sync fails.
+      }
+
       let extraContext = "";
       let design = null;
       if (isDesignEstimateRequest(trimmed)) {
@@ -81,19 +83,20 @@ export function ChatWidget() {
       }
 
       const reply = await sendChatMessage(
-        nextHistory.filter((m) => m !== WELCOME),
+        nextHistory.filter((message) => message !== WELCOME),
         trimmed,
-        { extraContext },
+        {extraContext},
       );
-      setMessages((prev) => [...prev, { role: "assistant", content: reply, design }]);
-    } catch (err) {
-      setError(err.message || "Something went wrong. Please try again.");
+
+      setMessages((prev) => [...prev, {role: "assistant", content: reply, design}]);
+    } catch (error) {
+      console.error("Customer support chat failed", error);
       setMessages((prev) => [
         ...prev,
         {
           role: "assistant",
           content:
-            "Sorry, I'm having trouble responding right now. Please try again in a moment, or email safi.operationskhirki@gmail.com.",
+            "Sorry, customer support chat is temporarily unavailable. Please try again in a moment, or contact us at hello@getestimates.pk so our team can help directly.",
         },
       ]);
     } finally {
@@ -101,18 +104,17 @@ export function ChatWidget() {
     }
   }
 
-  function handleSubmit(e) {
-    e.preventDefault();
+  function handleSubmit(event) {
+    event.preventDefault();
     submitMessage(input);
   }
 
   return (
     <div className="gechat">
-      {/* Floating launcher button */}
       <button
         type="button"
         className={`gechat__launcher${open ? " gechat__launcher--open" : ""}`}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => setOpen((value) => !value)}
         aria-label={open ? "Close chat" : "Open chat support"}
         aria-expanded={open}
       >
@@ -137,15 +139,14 @@ export function ChatWidget() {
         {!open && <span className="gechat__launcher-ping" aria-hidden="true" />}
       </button>
 
-      {/* Chat panel */}
       {open && (
         <section className="gechat__panel" role="dialog" aria-label="Get Estimates support chat">
           <header className="gechat__header">
             <div className="gechat__header-avatar" aria-hidden="true">
-              M
+              G
             </div>
             <div className="gechat__header-info">
-              <p className="gechat__header-title">Get Estimates Assistant</p>
+              <p className="gechat__header-title">Get Estimates Customer Support</p>
               <p className="gechat__header-status">
                 <span className="gechat__status-dot" aria-hidden="true" />
                 Online · replies in seconds
@@ -170,28 +171,28 @@ export function ChatWidget() {
           </header>
 
           <div className="gechat__body" ref={scrollRef}>
-            {messages.map((m, i) => (
-              <div key={i} className="gechat__row">
+            {messages.map((message, index) => (
+              <div key={index} className="gechat__row">
                 <div
-                  className={`gechat__msg gechat__msg--${m.role === "user" ? "user" : "bot"}`}
+                  className={`gechat__msg gechat__msg--${message.role === "user" ? "user" : "bot"}`}
                 >
-                  {m.content}
+                  {message.content}
                 </div>
 
-                {m.design && (
-                  <a className="gechat__design-card" href={m.design.link}>
-                    {m.design.imageUrl ? (
+                {message.design && (
+                  <a className="gechat__design-card" href={message.design.link}>
+                    {message.design.imageUrl ? (
                       <img
                         className="gechat__design-img"
-                        src={m.design.imageUrl}
-                        alt={m.design.title}
+                        src={message.design.imageUrl}
+                        alt={message.design.title}
                         loading="lazy"
                       />
                     ) : null}
                     <span className="gechat__design-info">
-                      <span className="gechat__design-cat">{m.design.categoryLabel}</span>
-                      <span className="gechat__design-title">{m.design.title}</span>
-                      <span className="gechat__design-link">View this design →</span>
+                      <span className="gechat__design-cat">{message.design.categoryLabel}</span>
+                      <span className="gechat__design-title">{message.design.title}</span>
+                      <span className="gechat__design-link">View this design {"->"}</span>
                     </span>
                   </a>
                 )}
@@ -208,29 +209,27 @@ export function ChatWidget() {
 
             {messages.length === 1 && !loading && (
               <div className="gechat__suggestions">
-                {SUGGESTIONS.map((s) => (
+                {SUGGESTIONS.map((suggestion) => (
                   <button
-                    key={s}
+                    key={suggestion}
                     type="button"
                     className="gechat__chip"
-                    onClick={() => submitMessage(s)}
+                    onClick={() => submitMessage(suggestion)}
                   >
-                    {s}
+                    {suggestion}
                   </button>
                 ))}
               </div>
             )}
           </div>
 
-          {error && <p className="gechat__error">{error}</p>}
-
           <form className="gechat__inputbar" onSubmit={handleSubmit}>
             <input
               ref={inputRef}
               type="text"
               value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask about furniture, estimates, delivery…"
+              onChange={(event) => setInput(event.target.value)}
+              placeholder="Tell me your category, room, budget, or support question..."
               aria-label="Type your message"
               maxLength={500}
             />
@@ -246,7 +245,7 @@ export function ChatWidget() {
             </button>
           </form>
 
-          <p className="gechat__footnote">Furniture, décor & estimates only · Powered by AI</p>
+          <p className="gechat__footnote">Question-led customer support for categories, inspiration, estimates and delivery · Powered by AI</p>
         </section>
       )}
     </div>
