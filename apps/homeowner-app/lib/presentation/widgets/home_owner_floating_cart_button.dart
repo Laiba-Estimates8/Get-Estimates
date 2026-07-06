@@ -2,7 +2,7 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/cart_store.dart';
 import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:flutter/material.dart';
 
 /// Floating cart button shown above [HomeOwnerBottomNav] when the cart has items.

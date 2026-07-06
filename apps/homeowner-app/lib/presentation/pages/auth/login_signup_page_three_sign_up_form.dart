@@ -3,8 +3,8 @@ import 'dart:math' as math;
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/presentation/widgets/legal_dialog.dart';
-import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/widgets/legal_dialog.dart';
+import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 

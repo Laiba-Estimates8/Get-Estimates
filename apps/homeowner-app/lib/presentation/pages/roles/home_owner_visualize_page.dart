@@ -4,11 +4,11 @@ import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/home_owner/upvc_material_origin_options.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/estimate_folder_icon_anchor_menu.dart';
-import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
+import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/presentation/widgets/home_owner_progress_chrome_footer.dart';
 import 'package:app/presentation/widgets/home_owner_wizard_next_button.dart';
 import 'package:app/presentation/widgets/home_owner_wizard_progress_stepper.dart';
-import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:flutter/material.dart';
 
 /// Homeowner **Window estimate** entry: material (+ optional estimate name), then **Next** starts
@@ -149,7 +149,9 @@ class _HomeOwnerWindowEstimatePageState
           Navigator.of(context).pop();
           return;
         }
-        Navigator.of(context).pushReplacementNamed(AppRouter.homeOwnerInterface);
+        Navigator.of(
+          context,
+        ).pushReplacementNamed(AppRouter.homeOwnerInterface);
       },
     );
   }
@@ -161,8 +163,8 @@ class _HomeOwnerWindowEstimatePageState
     final previewAsset = !hasMaterial
         ? _previewImageAsset
         : isAluminumSelected
-            ? _aluminumPreviewImageAsset
-            : _upvcPreviewImageAsset;
+        ? _aluminumPreviewImageAsset
+        : _upvcPreviewImageAsset;
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -242,8 +244,8 @@ class _HomeOwnerWindowEstimatePageState
                   !hasMaterial
                       ? 'Choose a material to see benefits and a sample preview.'
                       : isAluminumSelected
-                          ? 'Aluminum window frames offer exceptional durability, slim modern aesthetics, and cost-effective performance for any home.'
-                          : 'uPVC window frames provide superior thermal insulation, excellent soundproofing, and zero maintenance for any home.',
+                      ? 'Aluminum window frames offer exceptional durability, slim modern aesthetics, and cost-effective performance for any home.'
+                      : 'uPVC window frames provide superior thermal insulation, excellent soundproofing, and zero maintenance for any home.',
                   style: TextStyle(
                     color: isDark
                         ? AppColors.darkMutedText
@@ -314,8 +316,9 @@ class _HomeOwnerWindowEstimatePageState
               key: ValueKey<String>(
                 '${isAluminumSelected}_${isAluminumSelected ? _selectedCompany : _selectedOrigin}',
               ),
-              initialValue:
-                  isAluminumSelected ? _selectedCompany : _selectedOrigin,
+              initialValue: isAluminumSelected
+                  ? _selectedCompany
+                  : _selectedOrigin,
               isDense: true,
               menuMaxHeight: data.sy(240).clamp(180.0, 260.0),
               borderRadius: BorderRadius.circular(data.sr(12)),
@@ -349,30 +352,37 @@ class _HomeOwnerWindowEstimatePageState
                 ),
                 border: UnderlineInputBorder(
                   borderSide: BorderSide(
-                    color: isDark ? AppColors.darkBorder : const Color(0xFFD7D7D7),
+                    color: isDark
+                        ? AppColors.darkBorder
+                        : const Color(0xFFD7D7D7),
                   ),
                 ),
                 enabledBorder: UnderlineInputBorder(
                   borderSide: BorderSide(
-                    color: isDark ? AppColors.darkBorder : const Color(0xFFD7D7D7),
+                    color: isDark
+                        ? AppColors.darkBorder
+                        : const Color(0xFFD7D7D7),
                   ),
                 ),
                 focusedBorder: UnderlineInputBorder(
                   borderSide: BorderSide(
-                    color: isDark ? AppColors.darkBorder : const Color(0xFFD7D7D7),
+                    color: isDark
+                        ? AppColors.darkBorder
+                        : const Color(0xFFD7D7D7),
                   ),
                 ),
               ),
-              items: (isAluminumSelected
-                      ? kAluminumCompanyOptions
-                      : kUpvcMaterialOriginOptions)
-                  .map(
-                    (entry) => DropdownMenuItem<String>(
-                      value: entry,
-                      child: Text(entry),
-                    ),
-                  )
-                  .toList(),
+              items:
+                  (isAluminumSelected
+                          ? kAluminumCompanyOptions
+                          : kUpvcMaterialOriginOptions)
+                      .map(
+                        (entry) => DropdownMenuItem<String>(
+                          value: entry,
+                          child: Text(entry),
+                        ),
+                      )
+                      .toList(),
               onChanged: (value) {
                 if (value == null) return;
                 setState(() {
@@ -412,9 +422,8 @@ class _HomeOwnerWindowEstimatePageState
                 label: '-',
                 onTap: _windowCount > 1
                     ? () => setState(
-                          () => _windowCount =
-                              (_windowCount - 1).clamp(1, 99),
-                        )
+                        () => _windowCount = (_windowCount - 1).clamp(1, 99),
+                      )
                     : null,
               ),
               SizedBox(width: data.sx(16)),
@@ -477,7 +486,8 @@ class _HomeOwnerWindowEstimatePageState
                 child: TextField(
                   controller: _estimateNameController,
                   scrollPadding: EdgeInsets.only(
-                    bottom: MediaQuery.viewInsetsOf(context).bottom + data.sy(24),
+                    bottom:
+                        MediaQuery.viewInsetsOf(context).bottom + data.sy(24),
                   ),
                   decoration: InputDecoration(
                     hintText: 'Enter name..',
@@ -491,7 +501,9 @@ class _HomeOwnerWindowEstimatePageState
                     isCollapsed: true,
                   ),
                   style: TextStyle(
-                    color: isDark ? AppColors.darkText : const Color(0xFF1F1F39),
+                    color: isDark
+                        ? AppColors.darkText
+                        : const Color(0xFF1F1F39),
                     fontSize: data.sp(14).clamp(13.0, 14.0),
                     fontWeight: FontWeight.w400,
                   ),
@@ -599,7 +611,9 @@ class _MaterialCard extends StatelessWidget {
         padding: EdgeInsets.symmetric(vertical: data.sy(8)),
         decoration: BoxDecoration(
           color: selected
-              ? (isDark ? AppColors.darkSurfaceElevated : const Color(0xFFF0F5F3))
+              ? (isDark
+                    ? AppColors.darkSurfaceElevated
+                    : const Color(0xFFF0F5F3))
               : Colors.transparent,
           borderRadius: BorderRadius.circular(data.sr(14)),
           border: Border.all(
@@ -666,9 +680,7 @@ class _StepButton extends StatelessWidget {
           border: Border.all(
             color: isDark
                 ? AppColors.darkBorder
-                : (enabled
-                    ? const Color(0x1A000000)
-                    : const Color(0x0D000000)),
+                : (enabled ? const Color(0x1A000000) : const Color(0x0D000000)),
           ),
         ),
         child: Center(
@@ -677,7 +689,9 @@ class _StepButton extends StatelessWidget {
             style: TextStyle(
               color: enabled
                   ? (isDark ? Colors.white : const Color(0xFF0A0A0A))
-                  : (isDark ? AppColors.darkMutedText : const Color(0xFF9CA3AF)),
+                  : (isDark
+                        ? AppColors.darkMutedText
+                        : const Color(0xFF9CA3AF)),
               fontSize: data.sp(18).clamp(16.0, 18.0),
               fontWeight: FontWeight.w500,
             ),

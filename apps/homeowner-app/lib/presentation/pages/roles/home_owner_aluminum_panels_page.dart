@@ -2,13 +2,13 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/estimate_folder_icon_anchor_menu.dart';
-import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
+import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/presentation/widgets/home_owner_progress_chrome_footer.dart';
 import 'package:app/presentation/widgets/home_owner_wizard_next_button.dart';
 import 'package:app/presentation/widgets/home_owner_wizard_progress_stepper.dart';
-import 'package:app/presentation/widgets/responsive_page.dart';
-import 'package:app/presentation/widgets/feet_text_input.dart';
+import 'package:app/shared/presentation/responsive_page.dart';
+import 'package:app/shared/presentation/feet_text_input_formatter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -118,7 +118,9 @@ class _HomeOwnerAluminumPanelsPageState
       designWidth: HomeOwnerAluminumPanelsPage._designWidth,
       designHeight: HomeOwnerAluminumPanelsPage._designHeight,
       backgroundColor: HomeOwnerMintSheetColors.mintBackgroundOf(context),
-      statusBarBackgroundColor: HomeOwnerMintSheetColors.mintBackgroundOf(context),
+      statusBarBackgroundColor: HomeOwnerMintSheetColors.mintBackgroundOf(
+        context,
+      ),
       statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       resizeToAvoidBottomInset: true,
       builder: (context, data) {
@@ -127,8 +129,8 @@ class _HomeOwnerAluminumPanelsPageState
         final contentStartAtOverlay = heroHeight * 0.62;
         final topBarTop = data.sy(59);
         final topBarH = data.sy(32).clamp(30.0, 36.0);
-        final dimensionsTopSpacer = (contentStartAtOverlay - topBarTop - topBarH)
-            .clamp(0.0, 9999.0);
+        final dimensionsTopSpacer =
+            (contentStartAtOverlay - topBarTop - topBarH).clamp(0.0, 9999.0);
         final responsiveNavSpacer = (data.height * 0.24).clamp(130.0, 210.0);
         return Stack(
           children: [
@@ -182,12 +184,7 @@ class _HomeOwnerAluminumPanelsPageState
                 ],
               ),
             ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: _buildFooter(data),
-            ),
+            Positioned(left: 0, right: 0, bottom: 0, child: _buildFooter(data)),
           ],
         );
       },
@@ -384,12 +381,15 @@ class _HomeOwnerAluminumPanelsPageState
                 child: TextField(
                   controller: _estimateNameController,
                   scrollPadding: EdgeInsets.only(
-                    bottom: MediaQuery.viewInsetsOf(context).bottom + data.sy(24),
+                    bottom:
+                        MediaQuery.viewInsetsOf(context).bottom + data.sy(24),
                   ),
                   decoration: InputDecoration(
                     hintText: 'Enter name..',
                     hintStyle: TextStyle(
-                      color: isDark ? AppColors.darkMutedText : const Color(0xFF646464),
+                      color: isDark
+                          ? AppColors.darkMutedText
+                          : const Color(0xFF646464),
                       fontSize: data.sp(14).clamp(13.0, 14.0),
                       fontWeight: FontWeight.w400,
                     ),
@@ -397,7 +397,9 @@ class _HomeOwnerAluminumPanelsPageState
                     isDense: true,
                   ),
                   style: TextStyle(
-                    color: isDark ? AppColors.darkText : const Color(0xFF646464),
+                    color: isDark
+                        ? AppColors.darkText
+                        : const Color(0xFF646464),
                     fontSize: data.sp(14).clamp(13.0, 14.0),
                     fontWeight: FontWeight.w400,
                   ),
@@ -431,7 +433,9 @@ class _HomeOwnerAluminumPanelsPageState
         width: buttonSize,
         height: buttonSize,
         decoration: BoxDecoration(
-          color: isDark ? AppColors.darkSurfaceElevated : const Color(0xFFF0F5F3),
+          color: isDark
+              ? AppColors.darkSurfaceElevated
+              : const Color(0xFFF0F5F3),
           borderRadius: BorderRadius.circular(data.sr(10)),
         ),
         child: Center(
@@ -485,7 +489,9 @@ class _HomeOwnerAluminumPanelsPageState
             decoration: InputDecoration(
               hintText: hintText,
               hintStyle: TextStyle(
-                color: isDark ? AppColors.darkMutedText : const Color(0xFF9CA3AF),
+                color: isDark
+                    ? AppColors.darkMutedText
+                    : const Color(0xFF9CA3AF),
                 fontSize: data.sp(14).clamp(13.0, 14.0),
                 fontWeight: FontWeight.w400,
               ),
@@ -493,13 +499,17 @@ class _HomeOwnerAluminumPanelsPageState
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(data.sr(14)),
                 borderSide: BorderSide(
-                  color: isDark ? AppColors.darkBorder : const Color(0xFFD7D7D7),
+                  color: isDark
+                      ? AppColors.darkBorder
+                      : const Color(0xFFD7D7D7),
                 ),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(data.sr(14)),
                 borderSide: BorderSide(
-                  color: isDark ? AppColors.darkBorder : const Color(0xFFD7D7D7),
+                  color: isDark
+                      ? AppColors.darkBorder
+                      : const Color(0xFFD7D7D7),
                 ),
               ),
               focusedBorder: OutlineInputBorder(

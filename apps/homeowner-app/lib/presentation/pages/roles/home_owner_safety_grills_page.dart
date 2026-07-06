@@ -7,7 +7,7 @@ import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/presentation/widgets/home_owner_progress_chrome_footer.dart';
 import 'package:app/presentation/widgets/home_owner_wizard_progress_stepper.dart';
-import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:flutter/material.dart';
 
 /// Railings & Grills sub-options. Tiles match [HomeOwnerLetsCalculateDoorsGatePage].
@@ -115,8 +115,9 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
                     data,
                   ),
                   child: ConstrainedBox(
-                    constraints:
-                        BoxConstraints(minHeight: constraints.maxHeight),
+                    constraints: BoxConstraints(
+                      minHeight: constraints.maxHeight,
+                    ),
                     child: Builder(
                       builder: (context) {
                         final isTablet = data.width >= 700;
@@ -125,44 +126,46 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
                         final cards = <Widget>[
                           for (int i = 0; i < _items.length; i++)
                             RepaintBoundary(
-                            child: HomeOwnerAbstractMintOptionCard(
-                              data: data,
-                              designWidth: _buttonDesignWidth,
-                              designHeight: _buttonDesignHeight,
-                              backgroundAnimation: _staticMintBackground,
-                              tileIndex: i,
-                              selected: i == _selectedIndex,
-                              inRow: useHorizontalTabletLayout,
-                              onTap: () => _onChoiceTap(i, args),
-                              label: _items[i].label,
-                              iconBuilder:
-                                  (context, {
-                                    required side,
-                                    required selected,
-                                    required maxSide,
-                                  }) {
-                                final item = _items[i];
-                                if (_svgRevealStage <= i) {
-                                  return Center(
-                                    child: Icon(
-                                      item.fallbackIcon,
-                                      color: Colors.white.withValues(
-                                        alpha: 0.85,
-                                      ),
-                                      size: side * 0.45,
-                                    ),
-                                  );
-                                }
-                                return homeOwnerMintTileEmbeddedSvg(
-                                  asset: item.svgAsset,
-                                  side: side,
-                                  selected: selected,
-                                  preserveSvgColors: item.preserveSvgColors,
-                                  fallbackIcon: item.fallbackIcon,
-                                );
-                              },
+                              child: HomeOwnerAbstractMintOptionCard(
+                                data: data,
+                                designWidth: _buttonDesignWidth,
+                                designHeight: _buttonDesignHeight,
+                                backgroundAnimation: _staticMintBackground,
+                                tileIndex: i,
+                                selected: i == _selectedIndex,
+                                inRow: useHorizontalTabletLayout,
+                                onTap: () => _onChoiceTap(i, args),
+                                label: _items[i].label,
+                                iconBuilder:
+                                    (
+                                      context, {
+                                      required side,
+                                      required selected,
+                                      required maxSide,
+                                    }) {
+                                      final item = _items[i];
+                                      if (_svgRevealStage <= i) {
+                                        return Center(
+                                          child: Icon(
+                                            item.fallbackIcon,
+                                            color: Colors.white.withValues(
+                                              alpha: 0.85,
+                                            ),
+                                            size: side * 0.45,
+                                          ),
+                                        );
+                                      }
+                                      return homeOwnerMintTileEmbeddedSvg(
+                                        asset: item.svgAsset,
+                                        side: side,
+                                        selected: selected,
+                                        preserveSvgColors:
+                                            item.preserveSvgColors,
+                                        fallbackIcon: item.fallbackIcon,
+                                      );
+                                    },
+                              ),
                             ),
-                          ),
                         ];
                         if (useHorizontalTabletLayout) {
                           return Row(
@@ -213,9 +216,7 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
     return HomeOwnerProgressChromeFooter(
       data: data,
       child: Row(
-        children: [
-          HomeOwnerWizardProgressStepper(data: data, currentStep: 0),
-        ],
+        children: [HomeOwnerWizardProgressStepper(data: data, currentStep: 0)],
       ),
     );
   }
@@ -230,8 +231,7 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
       arguments: <String, dynamic>{
         ...args,
         'flowKind': RouteArgs.string(args, 'flowKind') ?? 'safetyGrills',
-        'flowLabel':
-            RouteArgs.string(args, 'flowLabel') ?? 'Railings & Grills',
+        'flowLabel': RouteArgs.string(args, 'flowLabel') ?? 'Railings & Grills',
         'materialType': RouteArgs.string(args, 'materialType') ?? 'UPVC',
         'railingsGrillsLine': choice.railingsGrillsLine,
       },

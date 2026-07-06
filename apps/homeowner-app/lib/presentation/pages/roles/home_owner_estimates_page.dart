@@ -7,10 +7,12 @@ import 'package:app/core/home_owner/saved_estimate_navigation.dart';
 import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
-import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
+import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_feature_access.dart';
+import 'package:app/features/inspiration_gallery/presentation/support/homeowner_inspiration_feature_access.dart';
+import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/presentation/widgets/home_owner_saved_preview_grid.dart';
 import 'package:app/presentation/widgets/home_owner_dashboard_shell_host.dart';
-import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -191,7 +193,7 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
     PurchasedAssetsStore.instance.assetsListenable.addListener(
       _onPurchasedAssetsChanged,
     );
-    SavedEstimatesStore.instance.clearGlow();
+    HomeownerEstimateFeatureAccess.clearSavedEstimateGlow();
   }
 
   @override
@@ -899,7 +901,7 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
   }
 
   void _toggleSavedDesign(HomeOwnerSavedDesignItem item) {
-    DesignWishlist.instance.toggle(
+    HomeownerInspirationFeatureAccess.toggleWishlist(
       designId: item.designId,
       title: item.title,
       previewImageUrl: item.previewImageUrl.trim(),

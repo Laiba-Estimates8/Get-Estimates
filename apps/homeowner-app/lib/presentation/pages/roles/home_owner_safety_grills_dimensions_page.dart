@@ -9,8 +9,8 @@ import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/presentation/widgets/home_owner_progress_chrome_footer.dart';
 import 'package:app/presentation/widgets/home_owner_wizard_next_button.dart';
 import 'package:app/presentation/widgets/home_owner_wizard_progress_stepper.dart';
-import 'package:app/presentation/widgets/responsive_page.dart';
-import 'package:app/presentation/widgets/feet_text_input.dart';
+import 'package:app/shared/presentation/responsive_page.dart';
+import 'package:app/shared/presentation/feet_text_input_formatter.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -235,8 +235,10 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
               data.sy(59),
               homeOwnerTabletInset(data),
               data.sy(24) +
-                  HomeOwnerStackedNavLayout.scrollBottomOnly(context, data)
-                      .bottom,
+                  HomeOwnerStackedNavLayout.scrollBottomOnly(
+                    context,
+                    data,
+                  ).bottom,
             ),
             child: Center(
               child: SizedBox(
@@ -548,7 +550,8 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                 child: TextField(
                   controller: _estimateNameController,
                   scrollPadding: EdgeInsets.only(
-                    bottom: MediaQuery.viewInsetsOf(context).bottom + data.sy(24),
+                    bottom:
+                        MediaQuery.viewInsetsOf(context).bottom + data.sy(24),
                   ),
                   decoration: InputDecoration(
                     hintText: 'Enter name..',
@@ -753,7 +756,10 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                                 child: TextField(
                                   controller: _consultationNoteController,
                                   scrollPadding: EdgeInsets.only(
-                                    bottom: MediaQuery.viewInsetsOf(context).bottom +
+                                    bottom:
+                                        MediaQuery.viewInsetsOf(
+                                          context,
+                                        ).bottom +
                                         data.sy(24),
                                   ),
                                   maxLines: null,

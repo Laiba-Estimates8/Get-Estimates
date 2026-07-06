@@ -7,10 +7,10 @@ import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/space_designer/space_designer_room_icons_base64.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/data/services/home_owner_category_backend_service.dart';
-import 'package:app/presentation/widgets/firestore_image.dart';
+import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
-import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -186,7 +186,9 @@ class _HomeOwnerCeilingsPageState extends State<HomeOwnerCeilingsPage> {
     return null;
   }
 
-  static List<_CeilingRoomItem> _mergeCeilingRooms(Map<String, dynamic> config) {
+  static List<_CeilingRoomItem> _mergeCeilingRooms(
+    Map<String, dynamic> config,
+  ) {
     final sub = config['subCategories'];
     if (sub is! Map) {
       return List<_CeilingRoomItem>.from(_defaultCeilingRoomItems);
@@ -217,7 +219,9 @@ class _HomeOwnerCeilingsPageState extends State<HomeOwnerCeilingsPage> {
     for (final def in _defaultCeilingRoomItems) {
       final fromDb = byId[def.id];
       final label = (fromDb?['label'] as String?)?.trim();
-      final fromDbUris = fromDb != null ? collectFirestoreImageUris(fromDb) : const <String>[];
+      final fromDbUris = fromDb != null
+          ? collectFirestoreImageUris(fromDb)
+          : const <String>[];
       final imageUrl = fromDbUris.isNotEmpty ? fromDbUris.first : '';
       final iconColor = _parseHexColor(fromDb?['iconColor'] as String?);
       final baseColor = iconColor ?? def.iconColor;
@@ -287,15 +291,13 @@ class _HomeOwnerCeilingsPageState extends State<HomeOwnerCeilingsPage> {
                   Navigator.of(context).pop();
                   return;
                 }
-                Navigator.of(context).pushReplacementNamed(
-                  AppRouter.homeOwnerInterface,
-                );
+                Navigator.of(
+                  context,
+                ).pushReplacementNamed(AppRouter.homeOwnerInterface);
               },
             ),
             sheetChild: _loadingRooms
-                ? const Center(
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
+                ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
                 : ListView.separated(
                     padding: HomeOwnerStackedNavLayout.scrollBottomOnly(
                       context,
@@ -337,7 +339,6 @@ class _HomeOwnerCeilingsPageState extends State<HomeOwnerCeilingsPage> {
       },
     );
   }
-
 }
 
 class _CeilingRoomCard extends StatelessWidget {
@@ -370,7 +371,9 @@ class _CeilingRoomCard extends StatelessWidget {
           child: Container(
             width: double.infinity,
             padding: EdgeInsets.symmetric(
-              horizontal: isTablet ? data.sx(14).clamp(14.0, 18.0) : data.sx(18),
+              horizontal: isTablet
+                  ? data.sx(14).clamp(14.0, 18.0)
+                  : data.sx(18),
               vertical: isTablet ? data.sy(14).clamp(12.0, 16.0) : data.sy(18),
             ),
             decoration: BoxDecoration(
@@ -421,7 +424,9 @@ class _CeilingRoomCard extends StatelessWidget {
                         )
                       : _buildRoomIconGlyph(data, item),
                 ),
-                SizedBox(width: isTablet ? data.sx(12).clamp(10.0, 14.0) : data.sx(16)),
+                SizedBox(
+                  width: isTablet ? data.sx(12).clamp(10.0, 14.0) : data.sx(16),
+                ),
                 Expanded(
                   child: Text(
                     item.label,
@@ -494,6 +499,7 @@ class _CeilingRoomItem {
   final Color iconColor;
   final Color iconBg;
   final String? imageUrl;
+
   /// Same minified SVG base64 as [SpaceDesignerRoomIconsBase64].
   final String? iconSvgBase64;
 }

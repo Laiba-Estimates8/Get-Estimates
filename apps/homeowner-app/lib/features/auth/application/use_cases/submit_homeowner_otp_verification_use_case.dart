@@ -1,0 +1,68 @@
+import 'package:app/core/auth/homeowner_otp_auth_flow.dart';
+import 'package:app/core/auth/otp_auth_resolution.dart';
+import 'package:app/features/auth/application/models/homeowner_otp_result.dart';
+import 'package:app/features/auth/domain/repositories/homeowner_auth_repository.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+class SubmitHomeownerOtpVerificationUseCase {
+  SubmitHomeownerOtpVerificationUseCase(this._repository);
+
+  final HomeownerAuthRepository _repository;
+
+  Future<HomeownerOtpResult> call({
+    required String otp,
+    required String channel,
+    required String phoneNumber,
+    required HomeownerOtpAuthFlow flow,
+    required String fullName,
+    required String city,
+    required bool allowProfileCompletion,
+    String? verificationId,
+    String? sessionId,
+  }) async {
+    if (channel == 'whatsapp') {
+      final resolvedSessionId = (sessionId ?? '').trim();
+      if (resolvedSessionId.isEmpty) {
+        throw FirebaseAuthException(
+          code: 'session-expired',
+          message: 'Session expired. Please go back and resend.',
+        );
+      }
+      final result = await _repository.verifyHybridOtp(
+        sessionId: resolvedSessionId,
+        otp: otp,
+      );
+      await _repository.signInWithCustomToken(result.customToken);
+    } else {
+      final resolvedVerificationId = (verificationId ?? '').trim();
+      if (resolvedVerificationId.isEmpty) {
+        throw FirebaseAuthException(
+          code: 'session-expired',
+          message: 'Session expired. Please go back and resend.',
+        );
+      }
+      final credential = _repository.createPhoneCredential(
+        verificationId: resolvedVerificationId,
+        smsCode: otp,
+      );
+      await _repository.signInWithPhoneCredential(credential);
+    }
+
+    final resolution = await _repository.finalizeOtpAuth(
+      OtpAuthFinalizeRequest(
+        flow: flow,
+        phoneE164: phoneNumber,
+        signupDraft: flow == HomeownerOtpAuthFlow.signup
+            ? OtpSignupDraft(fullName: fullName, city: city)
+            : null,
+        allowProfileCompletion:
+            flow == HomeownerOtpAuthFlow.signin && allowProfileCompletion,
+      ),
+    );
+
+    return HomeownerOtpResult(
+      message: 'OTP verified successfully.',
+      resolution: resolution,
+    );
+  }
+}

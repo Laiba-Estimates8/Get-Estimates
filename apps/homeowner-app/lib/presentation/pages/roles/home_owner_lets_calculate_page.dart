@@ -2,8 +2,9 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
-import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:flutter/material.dart';
+
 class HomeOwnerLetsCalculatePage extends StatefulWidget {
   const HomeOwnerLetsCalculatePage({super.key});
 
@@ -93,61 +94,61 @@ class _HomeOwnerLetsCalculatePageState
         return HomeOwnerFullBleedRouteBody(
           backdrop: HomeOwnerMintSheetColors.mintBackground,
           child: HomeOwnerMintSheetBody(
-          data: data,
-          sheetBottomPadding: 24,
-          header: HomeOwnerMintMessagesHeaderRow(
             data: data,
-            title: "Let's Calculate",
-            onBack: () => Navigator.of(context).maybePop(),
-          ),
-          sheetChild: SingleChildScrollView(
-            child: Column(
-              children: [
-                for (int i = 0; i < _items.length; i++) ...[
-                  _NeedEstimateCard(
-                    data: data,
-                    item: _items[i],
-                    selected: i == _selectedIndex,
-                    onTap: () {
-                      setState(() => _selectedIndex = i);
-                      if (i == 0) {
-                        Navigator.of(context).pushNamed(
-                          AppRouter.homeOwnerLetsCalculateDoorsGate,
-                        );
-                      } else if (i == 1) {
-                        Navigator.of(
-                          context,
-                        ).pushNamed(AppRouter.homeOwnerWindowEstimate);
-                      } else if (i == 2) {
-                        Navigator.of(context).pushNamed(
-                          AppRouter.homeOwnerSafetyGrills,
-                          arguments: const {
-                            'flowKind': 'safetyGrills',
-                            'flowLabel': 'Railings & Grills',
-                            'materialType': 'UPVC',
-                          },
-                        );
-                      } else if (i == 3) {
-                        Navigator.of(
-                          context,
-                        ).pushNamed(AppRouter.homeOwnerWardrobePanels);
-                      } else if (i == 4) {
-                        Navigator.of(
-                          context,
-                        ).pushNamed(AppRouter.homeOwnerSpaceDesigner);
-                      } else if (i == 5) {
-                        Navigator.of(
-                          context,
-                        ).pushNamed(AppRouter.homeOwnerCeilings);
-                      }
-                    },
-                  ),
-                  if (i != _items.length - 1) SizedBox(height: data.sy(16)),
+            sheetBottomPadding: 24,
+            header: HomeOwnerMintMessagesHeaderRow(
+              data: data,
+              title: "Let's Calculate",
+              onBack: () => Navigator.of(context).maybePop(),
+            ),
+            sheetChild: SingleChildScrollView(
+              child: Column(
+                children: [
+                  for (int i = 0; i < _items.length; i++) ...[
+                    _NeedEstimateCard(
+                      data: data,
+                      item: _items[i],
+                      selected: i == _selectedIndex,
+                      onTap: () {
+                        setState(() => _selectedIndex = i);
+                        if (i == 0) {
+                          Navigator.of(context).pushNamed(
+                            AppRouter.homeOwnerLetsCalculateDoorsGate,
+                          );
+                        } else if (i == 1) {
+                          Navigator.of(
+                            context,
+                          ).pushNamed(AppRouter.homeOwnerWindowEstimate);
+                        } else if (i == 2) {
+                          Navigator.of(context).pushNamed(
+                            AppRouter.homeOwnerSafetyGrills,
+                            arguments: const {
+                              'flowKind': 'safetyGrills',
+                              'flowLabel': 'Railings & Grills',
+                              'materialType': 'UPVC',
+                            },
+                          );
+                        } else if (i == 3) {
+                          Navigator.of(
+                            context,
+                          ).pushNamed(AppRouter.homeOwnerWardrobePanels);
+                        } else if (i == 4) {
+                          Navigator.of(
+                            context,
+                          ).pushNamed(AppRouter.homeOwnerSpaceDesigner);
+                        } else if (i == 5) {
+                          Navigator.of(
+                            context,
+                          ).pushNamed(AppRouter.homeOwnerCeilings);
+                        }
+                      },
+                    ),
+                    if (i != _items.length - 1) SizedBox(height: data.sy(16)),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
-        ),
         );
       },
     );

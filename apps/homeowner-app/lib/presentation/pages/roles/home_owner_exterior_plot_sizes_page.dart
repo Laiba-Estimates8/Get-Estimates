@@ -3,7 +3,7 @@ import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
-import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -30,9 +30,9 @@ class _HomeOwnerExteriorPlotSizesPageState
 
   /// Single source of truth: [HomeOwnerCategoryMap.architectureSubCategories].
   List<_PlotOption> get _plots => [
-        for (final c in HomeOwnerCategoryMap.architectureSubCategories)
-          _PlotOption(id: c.id, label: c.label),
-      ];
+    for (final c in HomeOwnerCategoryMap.architectureSubCategories)
+      _PlotOption(id: c.id, label: c.label),
+  ];
 
   static const Color _noteFill = Color(0xFFF0F7F7);
   static const Color _noteBorder = Color(0xFF94A3B0);

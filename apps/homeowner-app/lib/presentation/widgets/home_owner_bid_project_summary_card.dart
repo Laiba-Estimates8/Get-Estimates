@@ -8,10 +8,10 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/data/services/marketplace_bid_service.dart';
 import 'package:app/data/services/material_pricing_service.dart';
 import 'package:app/data/services/window_estimate_material_pricing.dart';
-import 'package:app/presentation/widgets/app_message_popup.dart';
+import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/home_owner_marketplace_estimate_price_card.dart'
     show bidProjectEstimatedAmountPkr;
-import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -458,7 +458,8 @@ Widget _homeOwnerProjectStatsMetric(
   return Builder(
     builder: (context) {
       final isDark = Theme.of(context).brightness == Brightness.dark;
-      final vc = valueColor ?? (isDark ? Colors.white : const Color(0xFF374151));
+      final vc =
+          valueColor ?? (isDark ? Colors.white : const Color(0xFF374151));
       final labelColor = isDark ? Colors.white : const Color(0xFF6A7282);
       final iconColor = isDark ? Colors.white : const Color(0xFF4A5565);
       return Column(
@@ -701,9 +702,7 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
                 width: data.sr(48),
                 height: data.sr(48),
                 decoration: BoxDecoration(
-                  color: isDark
-                      ? darkCardInset
-                      : const Color(0xFFF0F5F3),
+                  color: isDark ? darkCardInset : const Color(0xFFF0F5F3),
                   borderRadius: BorderRadius.circular(data.sr(10)),
                 ),
                 child: Center(
@@ -715,7 +714,9 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
                 child: Text(
                   title,
                   style: TextStyle(
-                    color: isDark ? AppColors.darkText : const Color(0xFF4A5565),
+                    color: isDark
+                        ? AppColors.darkText
+                        : const Color(0xFF4A5565),
                     fontSize: data.sp(16).clamp(14.0, 16.0),
                     fontWeight: FontWeight.w600,
                   ),
@@ -775,9 +776,7 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
               vertical: data.sy(10),
             ),
             decoration: BoxDecoration(
-              color: isDark
-                  ? const Color(0xFF2E2E2E)
-                  : const Color(0xFFF4F5F7),
+              color: isDark ? const Color(0xFF2E2E2E) : const Color(0xFFF4F5F7),
               borderRadius: BorderRadius.circular(data.sr(10)),
             ),
             child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -898,4 +897,3 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
     );
   }
 }
-

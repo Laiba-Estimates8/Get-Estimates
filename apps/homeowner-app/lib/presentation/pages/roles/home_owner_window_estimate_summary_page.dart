@@ -4,20 +4,19 @@ import 'package:app/core/auth/homeowner_auth_gate.dart';
 import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
-import 'package:app/core/home_owner/saved_estimates_store.dart';
-import 'package:app/core/home_owner/saved_projects_store.dart';
 import 'package:app/core/home_owner/window_estimate_new_tab_seed.dart';
 import 'package:app/core/home_owner/home_owner_estimate_pdf_builder.dart';
 import 'package:app/core/home_owner/home_owner_estimate_pdf_share.dart';
 import 'package:app/core/services/app_error_monitoring.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
-import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
+import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_feature_access.dart';
+import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
-import 'package:app/presentation/widgets/app_message_popup.dart';
-import 'package:app/presentation/widgets/app_success_feedback.dart';
+import 'package:app/shared/widgets/app_message_popup.dart';
+import 'package:app/shared/widgets/app_success_feedback.dart';
 import 'package:app/presentation/widgets/home_owner_marketplace_cta_button.dart';
-import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/presentation/widgets/summary/home_owner_summary_image_uris.dart';
 import 'package:app/presentation/widgets/summary/home_owner_summary_product_image_preview.dart';
 import 'package:app/data/services/marketplace_bid_service.dart';
@@ -1418,7 +1417,7 @@ class _HomeOwnerWindowEstimateSummaryPageState
   }
 
   Future<void> _saveToFirebaseAndLocal({bool triggerGlow = true}) async {
-    SavedEstimatesStore.instance.saveEstimate(
+    HomeownerEstimateFeatureAccess.saveEstimate(
       designId: widget.designId,
       title: widget.title,
       folderIconId: widget.folderIconId,
@@ -1605,7 +1604,7 @@ class _HomeOwnerWindowEstimateSummaryPageState
           ),
         },
       );
-      SavedProjectsStore.instance.saveProject(
+      HomeownerEstimateFeatureAccess.saveProject(
         designId: widget.designId,
         title: widget.title,
         windowsText: '${_windowNames.length} windows',
@@ -1798,12 +1797,12 @@ class _HomeOwnerWindowEstimateSummaryPageState
       }
     }
 
-    SavedEstimatesStore.instance.deleteEstimateByDesignId(widget.designId);
+    HomeownerEstimateFeatureAccess.deleteEstimate(widget.designId);
     if (mounted) Navigator.of(context).pop();
   }
 
   Future<void> _deleteEstimate() async {
-    final deleted = SavedEstimatesStore.instance.deleteEstimateByDesignId(
+    final deleted = HomeownerEstimateFeatureAccess.deleteEstimate(
       widget.designId,
     );
     if (!mounted) return;

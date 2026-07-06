@@ -8,14 +8,14 @@ import 'package:app/core/home_owner/user_purchased_assets_store.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
+import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
-import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/images/firestore_image_uris.dart';
 import 'package:app/presentation/widgets/summary/home_owner_full_screen_image_gallery.dart';
 import 'package:app/presentation/widgets/summary/home_owner_summary_image_tile.dart';
-import 'package:app/presentation/widgets/firestore_image.dart';
+import 'package:app/shared/widgets/firestore_image.dart';
 
 import 'dart:async' show unawaited;
 import 'dart:math' as math;
@@ -169,9 +169,7 @@ class _InspirationProductDetailsViewModel {
         const <String>[];
     final architectureLayoutLocked =
         (args['architectureLayoutLocked'] as List?)
-            ?.map(
-              (e) => e == true || e == 1 || e == 'true' || e == '1',
-            )
+            ?.map((e) => e == true || e == 1 || e == 'true' || e == '1')
             .toList() ??
         const <bool>[];
     return _InspirationProductDetailsViewModel(
@@ -651,9 +649,7 @@ class _HomeOwnerInspirationProductDetailsPageState
     return const [];
   }
 
-  bool _architectureLayoutBlurForRow({
-    required String normalizedKind,
-  }) {
+  bool _architectureLayoutBlurForRow({required String normalizedKind}) {
     if (normalizedKind != 'layout_plan') return false;
     return true;
   }
@@ -684,12 +680,7 @@ class _HomeOwnerInspirationProductDetailsPageState
     }
     for (var i = pairCount; i < urls.length; i++) {
       slides.add(
-        _slideFromFullUri(
-          urls[i],
-          data,
-          index: i,
-          blurUntilPurchase: i > 0,
-        ),
+        _slideFromFullUri(urls[i], data, index: i, blurUntilPurchase: i > 0),
       );
     }
 
@@ -725,9 +716,7 @@ class _HomeOwnerInspirationProductDetailsPageState
               .toString()
               .toLowerCase()
               .trim();
-          final blur = _architectureLayoutBlurForRow(
-            normalizedKind: kind,
-          );
+          final blur = _architectureLayoutBlurForRow(normalizedKind: kind);
           out.add(
             _slideFromFullUri(fullUri, data, index: i, blurUntilPurchase: blur),
           );

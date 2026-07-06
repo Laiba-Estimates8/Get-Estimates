@@ -6,9 +6,11 @@ import 'package:app/core/home_owner/user_purchased_assets_store.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/presentation/widgets/firestore_image.dart';
+import 'package:app/features/checkout/domain/entities/checkout_payment_card.dart';
+import 'package:app/features/checkout/presentation/support/homeowner_checkout_feature_access.dart';
+import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
-import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -16,10 +18,7 @@ import 'package:intl/intl.dart';
 /// Inset above the home indicator on checkout only — no shell bottom nav.
 double _checkoutSafeBottom(ResponsivePageData data) => data.bottomOffset;
 
-enum _CheckoutPaymentMethod {
-  bankTransfer,
-  creditDebitCard,
-}
+enum _CheckoutPaymentMethod { bankTransfer, creditDebitCard }
 
 /// Reads the cart from [CartStore.instance], lets the user adjust line
 /// quantities, pick a payment method, then place an order.
@@ -131,7 +130,7 @@ class _HomeOwnerCheckoutPageState extends State<HomeOwnerCheckoutPage> {
   }
 
   Future<void> _deleteSavedCard() async {
-    await SavedPaymentCardStore.instance.delete();
+    await HomeownerCheckoutFeatureAccess.deletePaymentCard();
     _cardNameController.clear();
     _cardNumberController.clear();
     _cardExpiryController.clear();
@@ -161,10 +160,8 @@ class _HomeOwnerCheckoutPageState extends State<HomeOwnerCheckoutPage> {
   List<CartItem> get _architectureItems =>
       _store.items.where((item) => item.isArchitecture).toList(growable: false);
 
-  int get _architectureSubtotalPkr => _architectureItems.fold(
-    0,
-    (sum, item) => sum + item.linePricePkr,
-  );
+  int get _architectureSubtotalPkr =>
+      _architectureItems.fold(0, (sum, item) => sum + item.linePricePkr);
 
   int get _nonArchitectureSubtotalPkr =>
       _store.subtotalPkr - _architectureSubtotalPkr;
@@ -228,8 +225,10 @@ class _HomeOwnerCheckoutPageState extends State<HomeOwnerCheckoutPage> {
     return _architectureItems.every((item) {
       final meta = PurchasedAssetsStore.instance.metaFor(item.id);
       return switch (term) {
-        ArchitecturePaymentTerm.term1 => meta?.hasPaidArchitectureTerm1 ?? false,
-        ArchitecturePaymentTerm.term2 => meta?.hasPaidArchitectureTerm2 ?? false,
+        ArchitecturePaymentTerm.term1 =>
+          meta?.hasPaidArchitectureTerm1 ?? false,
+        ArchitecturePaymentTerm.term2 =>
+          meta?.hasPaidArchitectureTerm2 ?? false,
       };
     });
   }
@@ -251,7 +250,10 @@ class _HomeOwnerCheckoutPageState extends State<HomeOwnerCheckoutPage> {
     return due;
   }
 
-  String _architectureTermAmountLabel(ArchitecturePaymentTerm term, int amount) {
+  String _architectureTermAmountLabel(
+    ArchitecturePaymentTerm term,
+    int amount,
+  ) {
     if (term == ArchitecturePaymentTerm.term1 &&
         _architectureTermPaid(ArchitecturePaymentTerm.term1)) {
       return 'Paid';
@@ -311,96 +313,103 @@ class _HomeOwnerCheckoutPageState extends State<HomeOwnerCheckoutPage> {
               animation: _store,
               builder: (context, _) {
                 return HomeOwnerFullBleedRouteBody(
-              backdrop: HomeOwnerMintSheetColors.mintBackground,
-              child: Stack(
-                clipBehavior: Clip.none,
-                fit: StackFit.expand,
-                children: [
-                  Positioned.fill(
-                    child: HomeOwnerMintSheetBody(
-                      data: data,
-                      sheetHorizontalPadding: 16,
-                      sheetTopPadding: 16,
-                      sheetBottomPadding: 0,
-                      header: HomeOwnerMintMessagesHeaderRow(
-                        data: data,
-                        title: 'Checkout',
-                        onBack: () => Navigator.of(context).pop(),
-                      ),
-                      sheetChild: _store.isEmpty
-                          ? _CheckoutEmptyState(data: data)
-                          : _CheckoutBody(
-                              data: data,
-                              items: _store.items,
-                              subtotalPkr: _store.subtotalPkr,
-                              architectureSubtotalPkr: _architectureSubtotalPkr,
-                              architectureTermDuePkr: _architectureTermDuePkr,
-                              hasArchitectureItems: _hasArchitectureItems,
-                              hasPhysicalItems: _hasPhysicalItems,
-                              nonArchitectureSubtotalPkr: _nonArchitectureSubtotalPkr,
-                              architectureTermAmounts:
-                                  architecturePaymentTermAmounts(
-                                    _architectureSubtotalPkr,
+                  backdrop: HomeOwnerMintSheetColors.mintBackground,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    fit: StackFit.expand,
+                    children: [
+                      Positioned.fill(
+                        child: HomeOwnerMintSheetBody(
+                          data: data,
+                          sheetHorizontalPadding: 16,
+                          sheetTopPadding: 16,
+                          sheetBottomPadding: 0,
+                          header: HomeOwnerMintMessagesHeaderRow(
+                            data: data,
+                            title: 'Checkout',
+                            onBack: () => Navigator.of(context).pop(),
+                          ),
+                          sheetChild: _store.isEmpty
+                              ? _CheckoutEmptyState(data: data)
+                              : _CheckoutBody(
+                                  data: data,
+                                  items: _store.items,
+                                  subtotalPkr: _store.subtotalPkr,
+                                  architectureSubtotalPkr:
+                                      _architectureSubtotalPkr,
+                                  architectureTermDuePkr:
+                                      _architectureTermDuePkr,
+                                  hasArchitectureItems: _hasArchitectureItems,
+                                  hasPhysicalItems: _hasPhysicalItems,
+                                  nonArchitectureSubtotalPkr:
+                                      _nonArchitectureSubtotalPkr,
+                                  architectureTermAmounts:
+                                      architecturePaymentTermAmounts(
+                                        _architectureSubtotalPkr,
+                                      ),
+                                  selectedArchitectureTerm:
+                                      _selectedArchitectureTerm,
+                                  onArchitectureTermSelected:
+                                      _onArchitectureTermSelected,
+                                  architectureTerm1Paid: _architectureTermPaid(
+                                    ArchitecturePaymentTerm.term1,
                                   ),
-                              selectedArchitectureTerm:
-                                  _selectedArchitectureTerm,
-                              onArchitectureTermSelected: _onArchitectureTermSelected,
-                              architectureTerm1Paid: _architectureTermPaid(
-                                ArchitecturePaymentTerm.term1,
-                              ),
-                              architectureTerm2Paid: _architectureTermPaid(
-                                ArchitecturePaymentTerm.term2,
-                              ),
-                              term2Selectable: _term2Selectable,
-                              architectureTermAmountLabel:
-                                  _architectureTermAmountLabel,
-                              architectureSummaryAmountLabel:
-                                  _architectureSummaryAmountLabel,
-                              deliveryFeePkr: _deliveryFee,
-                              preTaxTotalPkr: _preTaxTotalPkr,
-                              taxPkr: _taxPkr,
-                              taxSummaryLabel: _taxSummaryLabel,
-                              selectedPaymentMethod: _selectedPaymentMethod,
-                              cardNameController: _cardNameController,
-                              cardNumberController: _cardNumberController,
-                              cardExpiryController: _cardExpiryController,
-                              cardCvcController: _cardCvcController,
-                              savedCard:
-                                  SavedPaymentCardStore.instance.savedCard,
-                              savedCardSelected: _savedCardSelected,
-                              onDeleteSavedCard: _deleteSavedCard,
-                              onSelectSavedCard: _applySavedCardIfAvailable,
-                              grandTotalPkr: _grandTotal,
-                              onPaymentMethodSelected: (method) {
-                                setState(() => _selectedPaymentMethod = method);
-                                if (method ==
-                                    _CheckoutPaymentMethod.creditDebitCard) {
-                                  _applySavedCardIfAvailable();
-                                }
-                              },
-                              onIncrement: (id) => _store.increment(id),
-                              onDecrement: (id) => _store.decrement(id),
-                              onRemove: _confirmRemove,
-                              formatPkr: _formatPkr,
-                            ),
-                    ),
-                  ),
-                  if (_store.isNotEmpty)
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      child: _PlaceOrderBar(
-                        data: data,
-                        totalLabel: _formatPkr(_grandTotal),
-                        itemCount: _store.totalQuantity,
-                        placing: _placingOrder,
-                        onPlace: _placeOrder,
+                                  architectureTerm2Paid: _architectureTermPaid(
+                                    ArchitecturePaymentTerm.term2,
+                                  ),
+                                  term2Selectable: _term2Selectable,
+                                  architectureTermAmountLabel:
+                                      _architectureTermAmountLabel,
+                                  architectureSummaryAmountLabel:
+                                      _architectureSummaryAmountLabel,
+                                  deliveryFeePkr: _deliveryFee,
+                                  preTaxTotalPkr: _preTaxTotalPkr,
+                                  taxPkr: _taxPkr,
+                                  taxSummaryLabel: _taxSummaryLabel,
+                                  selectedPaymentMethod: _selectedPaymentMethod,
+                                  cardNameController: _cardNameController,
+                                  cardNumberController: _cardNumberController,
+                                  cardExpiryController: _cardExpiryController,
+                                  cardCvcController: _cardCvcController,
+                                  savedCard:
+                                      SavedPaymentCardStore.instance.savedCard,
+                                  savedCardSelected: _savedCardSelected,
+                                  onDeleteSavedCard: _deleteSavedCard,
+                                  onSelectSavedCard: _applySavedCardIfAvailable,
+                                  grandTotalPkr: _grandTotal,
+                                  onPaymentMethodSelected: (method) {
+                                    setState(
+                                      () => _selectedPaymentMethod = method,
+                                    );
+                                    if (method ==
+                                        _CheckoutPaymentMethod
+                                            .creditDebitCard) {
+                                      _applySavedCardIfAvailable();
+                                    }
+                                  },
+                                  onIncrement: (id) => _store.increment(id),
+                                  onDecrement: (id) => _store.decrement(id),
+                                  onRemove: _confirmRemove,
+                                  formatPkr: _formatPkr,
+                                ),
+                        ),
                       ),
-                    ),
-                ],
-              ),
-            );
+                      if (_store.isNotEmpty)
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: _PlaceOrderBar(
+                            data: data,
+                            totalLabel: _formatPkr(_grandTotal),
+                            itemCount: _store.totalQuantity,
+                            placing: _placingOrder,
+                            onPlace: _placeOrder,
+                          ),
+                        ),
+                    ],
+                  ),
+                );
               },
             );
           },
@@ -462,15 +471,18 @@ class _HomeOwnerCheckoutPageState extends State<HomeOwnerCheckoutPage> {
       final cardError = _validateCardDetails();
       if (cardError != null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(cardError), duration: const Duration(seconds: 2)),
+          SnackBar(
+            content: Text(cardError),
+            duration: const Duration(seconds: 2),
+          ),
         );
         return;
       }
       setState(() => _placingOrder = true);
       await Future<void>.delayed(const Duration(milliseconds: 800));
       if (!mounted) return;
-      await SavedPaymentCardStore.instance.save(
-        SavedPaymentCard(
+      await HomeownerCheckoutFeatureAccess.savePaymentCard(
+        CheckoutPaymentCard(
           nameOnCard: _cardNameController.text.trim(),
           cardNumber: _cardNumberController.text.trim(),
           expiry: _cardExpiryController.text.trim(),
@@ -478,7 +490,7 @@ class _HomeOwnerCheckoutPageState extends State<HomeOwnerCheckoutPage> {
         ),
       );
       if (!mounted) return;
-      await PurchasedAssetsStore.instance.addFromCheckoutItems(
+      await HomeownerCheckoutFeatureAccess.completeCheckoutOrder(
         _store.items,
         architectureTermPaid: _hasArchitectureItems
             ? _selectedArchitectureTerm
@@ -494,7 +506,8 @@ class _HomeOwnerCheckoutPageState extends State<HomeOwnerCheckoutPage> {
         ),
       );
       Navigator.of(context).popUntil(
-        (route) => route.settings.name == AppRouter.homeOwnerInterface ||
+        (route) =>
+            route.settings.name == AppRouter.homeOwnerInterface ||
             route.isFirst,
       );
       return;
@@ -689,11 +702,10 @@ class _CheckoutBody extends StatelessWidget {
             title: 'Credit/Debit card',
             subtitle: 'Pay securely with your card',
             icon: Icons.credit_card_outlined,
-            selected: selectedPaymentMethod ==
-                _CheckoutPaymentMethod.creditDebitCard,
-            onTap: () => onPaymentMethodSelected(
-              _CheckoutPaymentMethod.creditDebitCard,
-            ),
+            selected:
+                selectedPaymentMethod == _CheckoutPaymentMethod.creditDebitCard,
+            onTap: () =>
+                onPaymentMethodSelected(_CheckoutPaymentMethod.creditDebitCard),
           ),
           if (selectedPaymentMethod == _CheckoutPaymentMethod.bankTransfer) ...[
             SizedBox(height: data.sy(10)),
@@ -1091,7 +1103,8 @@ class _ArchitecturePaymentTermsCard extends StatelessWidget {
   final bool term1Paid;
   final bool term2Paid;
   final bool term2Selectable;
-  final String Function(ArchitecturePaymentTerm term, int amount) termAmountLabel;
+  final String Function(ArchitecturePaymentTerm term, int amount)
+  termAmountLabel;
 
   bool _termSelectable(ArchitecturePaymentTerm term) {
     return switch (term) {
@@ -1964,11 +1977,7 @@ class _SummaryCard extends StatelessWidget {
               ),
             ),
           ] else
-            _SummaryRow(
-              data: data,
-              label: 'Subtotal',
-              value: termAmountLabel,
-            ),
+            _SummaryRow(data: data, label: 'Subtotal', value: termAmountLabel),
           SizedBox(height: data.sy(10)),
           _SummaryRow(
             data: data,
@@ -2030,9 +2039,7 @@ class _SummaryRow extends StatelessWidget {
         Text(
           value,
           style: TextStyle(
-            color: isTotal
-                ? AppColors.primaryGrStart
-                : const Color(0xFF0A0A0A),
+            color: isTotal ? AppColors.primaryGrStart : const Color(0xFF0A0A0A),
             fontWeight: FontWeight.w700,
             fontSize: data.sp(isTotal ? 16 : 13).clamp(11.5, 17.0),
           ),
@@ -2155,7 +2162,9 @@ class _PrimaryGradientButton extends StatelessWidget {
           child: Container(
             height: data.sy(shrinkWrap ? 44 : 48).clamp(40.0, 52.0),
             padding: shrinkWrap
-                ? EdgeInsets.symmetric(horizontal: data.sx(12).clamp(10.0, 14.0))
+                ? EdgeInsets.symmetric(
+                    horizontal: data.sx(12).clamp(10.0, 14.0),
+                  )
                 : null,
             decoration: BoxDecoration(
               gradient: AppColors.primaryGrGradient,

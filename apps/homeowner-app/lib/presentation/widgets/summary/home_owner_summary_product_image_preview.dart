@@ -1,5 +1,5 @@
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/presentation/widgets/summary/home_owner_full_screen_image_gallery.dart';
 import 'package:app/presentation/widgets/summary/home_owner_summary_image_uris.dart';
 import 'package:app/presentation/widgets/summary/home_owner_summary_image_tile.dart';

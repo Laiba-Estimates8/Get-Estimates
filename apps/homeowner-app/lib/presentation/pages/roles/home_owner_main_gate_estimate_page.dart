@@ -4,16 +4,15 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
-import 'package:app/core/home_owner/saved_estimates_store.dart';
-import 'package:app/core/home_owner/saved_projects_store.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
-import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
+import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_feature_access.dart';
+import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
-import 'package:app/presentation/widgets/app_message_popup.dart';
-import 'package:app/presentation/widgets/app_success_feedback.dart';
+import 'package:app/shared/widgets/app_message_popup.dart';
+import 'package:app/shared/widgets/app_success_feedback.dart';
 import 'package:app/presentation/widgets/home_owner_marketplace_cta_button.dart';
-import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/presentation/widgets/summary/home_owner_summary_image_uris.dart';
 import 'package:app/presentation/widgets/summary/home_owner_summary_product_image_preview.dart';
 import 'package:app/data/services/marketplace_bid_service.dart';
@@ -195,7 +194,9 @@ class _HomeOwnerMainGateEstimatePageState
     return ResponsivePage(
       designWidth: HomeOwnerMainGateEstimatePage._designWidth,
       designHeight: HomeOwnerMainGateEstimatePage._designHeight,
-      backgroundColor: isDark ? AppColors.darkBackground : const Color(0xFFF5F5F5),
+      backgroundColor: isDark
+          ? AppColors.darkBackground
+          : const Color(0xFFF5F5F5),
       statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       builder: (context, data) {
         return Stack(
@@ -442,8 +443,12 @@ class _HomeOwnerMainGateEstimatePageState
   Widget _buildBottomActions(ResponsivePageData data) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final outlineSurface = isDark ? AppColors.darkSurface : Colors.white;
-    final outlineBorder = isDark ? AppColors.darkBorder : const Color(0xFF4C8F70);
-    final outlineForeground = isDark ? AppColors.darkText : const Color(0xFF4C8F70);
+    final outlineBorder = isDark
+        ? AppColors.darkBorder
+        : const Color(0xFF4C8F70);
+    final outlineForeground = isDark
+        ? AppColors.darkText
+        : const Color(0xFF4C8F70);
     if (widget.viewingSavedEstimate) {
       final pillR = data.sr(18).clamp(16.0, 22.0);
       final actionH = data.sy(50).clamp(46.0, 54.0);
@@ -679,7 +684,7 @@ class _HomeOwnerMainGateEstimatePageState
       }
     }
 
-    SavedEstimatesStore.instance.deleteEstimateByDesignId(_designId);
+    HomeownerEstimateFeatureAccess.deleteEstimate(_designId);
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -744,7 +749,9 @@ class _HomeOwnerMainGateEstimatePageState
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final backgroundColor = isDark ? AppColors.darkSurface : Colors.white;
     final borderColor = isDark ? AppColors.darkBorder : const Color(0xFF4C8F70);
-    final foregroundColor = isDark ? AppColors.darkText : const Color(0xFF4C8F70);
+    final foregroundColor = isDark
+        ? AppColors.darkText
+        : const Color(0xFF4C8F70);
     final size = data.sy(46).clamp(42.0, 46.0);
     return SizedBox(
       width: data.sx(96).clamp(86.0, 102.0),
@@ -798,7 +805,7 @@ class _HomeOwnerMainGateEstimatePageState
         : widget.estimateName.trim();
 
     final preview = widget.previewImageAsset?.trim();
-    SavedEstimatesStore.instance.saveEstimate(
+    HomeownerEstimateFeatureAccess.saveEstimate(
       designId: _designId,
       title: title,
       folderIconId: widget.folderIconId,
@@ -982,7 +989,7 @@ class _HomeOwnerMainGateEstimatePageState
           ),
         },
       );
-      SavedProjectsStore.instance.saveProject(
+      HomeownerEstimateFeatureAccess.saveProject(
         designId: _designId,
         title: title,
         windowsText: 'Main gate',

@@ -1,7 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:app/core/utils/app_debug_log.dart';
-import 'package:app/presentation/widgets/app_message_popup.dart';
+import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
@@ -62,8 +62,8 @@ Future<void> homeOwnerShareEstimatePdf(
     final safeName = filename.trim().isEmpty
         ? 'estimate.pdf'
         : filename.endsWith('.pdf')
-            ? filename
-            : '$filename.pdf';
+        ? filename
+        : '$filename.pdf';
 
     await Printing.sharePdf(bytes: bytes, filename: safeName);
   } catch (e, st) {

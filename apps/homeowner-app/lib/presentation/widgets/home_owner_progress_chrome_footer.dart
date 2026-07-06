@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/presentation/widgets/home_owner_nav_bar_metrics.dart';
-import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/presentation/home_owner_nav_bar_metrics.dart';
+import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:flutter/material.dart';
 
 /// Shared bottom chrome for multi-step homeowner flows (progress dots + actions).

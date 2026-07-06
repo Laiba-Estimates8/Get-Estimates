@@ -5,18 +5,19 @@ import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/core/home_owner/window_estimate_new_tab_seed.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
+import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/presentation/widgets/home_owner_progress_chrome_footer.dart';
 import 'package:app/presentation/widgets/home_owner_wizard_next_button.dart';
 import 'package:app/presentation/widgets/home_owner_wizard_progress_stepper.dart';
-import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:flutter/material.dart';
+
 /// Per-window selections on the type step (each tab has its own draft).
 class _WindowTypeDraft {
   _WindowTypeDraft.fresh()
-      : windowTypeIndex = null,
-        panelCount = 0,
-        hasMesh = null;
+    : windowTypeIndex = null,
+      panelCount = 0,
+      hasMesh = null;
 
   int? windowTypeIndex;
   int panelCount;
@@ -78,7 +79,10 @@ class _HomeOwnerWindowEstimateTypePageState
       _perWindowDrafts.add(_WindowTypeDraft.fresh());
     }
     if (_perWindowDrafts.length > _windowNames.length) {
-      _perWindowDrafts.removeRange(_windowNames.length, _perWindowDrafts.length);
+      _perWindowDrafts.removeRange(
+        _windowNames.length,
+        _perWindowDrafts.length,
+      );
     }
     if (_selectedWindowIndex >= _windowNames.length) {
       _selectedWindowIndex = _windowNames.length - 1;
@@ -130,8 +134,9 @@ class _HomeOwnerWindowEstimateTypePageState
     if (enFlow != null && enFlow.trim().isNotEmpty) {
       _estimateNameFromFlow = enFlow.trim();
     }
-    _folderIconFromFlowId =
-        EstimateFolderIcons.resolvedIdFromArgumentsMap(args);
+    _folderIconFromFlowId = EstimateFolderIcons.resolvedIdFromArgumentsMap(
+      args,
+    );
     final selIdx = RouteArgs.intValue(args, 'selectedWindowIndex');
     if (selIdx != null && _windowNames.isNotEmpty) {
       _selectedWindowIndex = selIdx.clamp(0, _windowNames.length - 1);
@@ -182,9 +187,11 @@ class _HomeOwnerWindowEstimateTypePageState
   /// When reopening the step, align drafts with any `window_type_id` already on rows.
   void _hydrateTypeDraftsFromFlowEstimates() {
     _ensureDraftsLength();
-    for (var i = 0;
-        i < _windowEstimatesForFlow.length && i < _perWindowDrafts.length;
-        i++) {
+    for (
+      var i = 0;
+      i < _windowEstimatesForFlow.length && i < _perWindowDrafts.length;
+      i++
+    ) {
       final m = _windowEstimatesForFlow[i];
       final idx = _windowTypeIndexFromFlowId(
         (m['window_type_id'] ?? '').toString(),
@@ -309,8 +316,9 @@ class _HomeOwnerWindowEstimateTypePageState
             border: Border.all(
               color: selected
                   ? Colors.transparent
-                  : (isDark ? AppColors.darkBorder : Colors.white)
-                        .withValues(alpha: isDark ? 1 : 0.6),
+                  : (isDark ? AppColors.darkBorder : Colors.white).withValues(
+                      alpha: isDark ? 1 : 0.6,
+                    ),
             ),
             boxShadow: const [
               BoxShadow(
@@ -357,7 +365,9 @@ class _HomeOwnerWindowEstimateTypePageState
             ),
             borderRadius: BorderRadius.circular(data.sr(14)),
             border: Border.all(
-              color: isDark ? AppColors.darkBorder : Colors.white.withValues(alpha: 0.6),
+              color: isDark
+                  ? AppColors.darkBorder
+                  : Colors.white.withValues(alpha: 0.6),
             ),
             boxShadow: const [
               BoxShadow(
@@ -423,7 +433,8 @@ class _HomeOwnerWindowEstimateTypePageState
       'selectedWindowIndex': safeIndex,
       'materialType': _materialType,
       'popToTypeWithEstimates': true,
-      if (_estimateNameFromFlow.isNotEmpty) 'estimateName': _estimateNameFromFlow,
+      if (_estimateNameFromFlow.isNotEmpty)
+        'estimateName': _estimateNameFromFlow,
       'folderIconId': _folderIconFromFlowId,
     };
     final row = merged[safeIndex];
@@ -443,10 +454,9 @@ class _HomeOwnerWindowEstimateTypePageState
       final fmo = (first['material_origin'] ?? '').toString().trim();
       if (fmo.isNotEmpty) args['materialOrigin'] = fmo;
     }
-    final result = await Navigator.of(context).pushNamed(
-      AppRouter.homeOwnerWindowEstimateDetails,
-      arguments: args,
-    );
+    final result = await Navigator.of(
+      context,
+    ).pushNamed(AppRouter.homeOwnerWindowEstimateDetails, arguments: args);
     if (!mounted) return;
     if (result is Map) {
       final raw = result['windowEstimates'];
@@ -610,16 +620,16 @@ class _HomeOwnerWindowEstimateTypePageState
               SizedBox(width: data.sx(16)),
               SizedBox(
                 width: data.sx(64).clamp(56.0, 64.0),
-              child: Text(
-                _d.panelCount < 1 ? '—' : '${_d.panelCount}',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Theme.of(context).brightness == Brightness.dark
-                      ? AppColors.darkText
-                      : const Color(0xFF0A0A0A),
-                  fontSize: data.sp(30).clamp(24.0, 30.0),
-                  fontWeight: FontWeight.w500,
-                ),
+                child: Text(
+                  _d.panelCount < 1 ? '—' : '${_d.panelCount}',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? AppColors.darkText
+                        : const Color(0xFF0A0A0A),
+                    fontSize: data.sp(30).clamp(24.0, 30.0),
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
               SizedBox(width: data.sx(16)),
@@ -744,8 +754,7 @@ class _HomeOwnerWindowEstimateTypePageState
                 'materialType': _materialType,
                 'flowKind': 'windowEstimate',
                 'selectedWindowIndex': _selectedWindowIndex,
-                'windowTypeId':
-                    _windowTypeIdForIndex(_d.windowTypeIndex) ?? '',
+                'windowTypeId': _windowTypeIdForIndex(_d.windowTypeIndex) ?? '',
                 'windowPanelCount': _d.panelCount,
                 if (_estimateNameFromFlow.isNotEmpty)
                   'estimateName': _estimateNameFromFlow,
@@ -794,8 +803,8 @@ class _HomeOwnerWindowEstimateTypePageState
             color: selected
                 ? const Color(0xFF4C8F70)
                 : (Theme.of(context).brightness == Brightness.dark
-                    ? AppColors.darkBorder
-                    : const Color(0xFFD7D7D7)),
+                      ? AppColors.darkBorder
+                      : const Color(0xFFD7D7D7)),
           ),
         ),
         child: Column(
@@ -810,10 +819,8 @@ class _HomeOwnerWindowEstimateTypePageState
                   Colors.white,
                   BlendMode.srcIn,
                 ),
-                placeholderBuilder: (_) => SizedBox(
-                  width: data.sr(30),
-                  height: data.sr(24),
-                ),
+                placeholderBuilder: (_) =>
+                    SizedBox(width: data.sr(30), height: data.sr(24)),
               )
             else
               Icon(
@@ -925,8 +932,7 @@ class _StepButton extends StatelessWidget {
               : (isDark ? AppColors.darkSurface : const Color(0xFFF3F4F6)),
           borderRadius: BorderRadius.circular(data.sr(8)),
           border: Border.all(
-            color: enabled                ? const Color(0x1A000000)
-                : const Color(0x0D000000),
+            color: enabled ? const Color(0x1A000000) : const Color(0x0D000000),
           ),
         ),
         child: Center(
@@ -1010,8 +1016,7 @@ class _YesNoToggle extends StatelessWidget {
               duration: const Duration(milliseconds: 180),
               curve: Curves.easeOut,
               alignment: settled
-                  ? (yesSelected                      ? Alignment.centerRight
-                      : Alignment.centerLeft)
+                  ? (yesSelected ? Alignment.centerRight : Alignment.centerLeft)
                   : Alignment.center,
               child: Container(
                 width: thumbSize,

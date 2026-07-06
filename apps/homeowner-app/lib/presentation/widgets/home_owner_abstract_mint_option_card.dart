@@ -3,13 +3,10 @@ import 'dart:math' as math;
 import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
-import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:flutter/material.dart';
 
-Color _mintTileIconTintFor(
-  BuildContext context, {
-  required bool selected,
-}) {
+Color _mintTileIconTintFor(BuildContext context, {required bool selected}) {
   if (selected) return Colors.white;
   return HomeOwnerMintSheetColors.isDark(context)
       ? AppColors.darkText
@@ -71,10 +68,7 @@ Widget homeOwnerMintTileEmbeddedSvg({
                 fit: BoxFit.contain,
                 colorFilter: preserveSvgColors
                     ? null
-                    : ColorFilter.mode(
-                        iconTint,
-                        BlendMode.srcIn,
-                      ),
+                    : ColorFilter.mode(iconTint, BlendMode.srcIn),
                 placeholderBuilder: (context) =>
                     SizedBox(width: side, height: side),
               );
@@ -90,10 +84,7 @@ Widget homeOwnerMintTileEmbeddedSvg({
           fit: BoxFit.contain,
           colorFilter: preserveSvgColors
               ? null
-              : ColorFilter.mode(
-                  iconTint,
-                  BlendMode.srcIn,
-                ),
+              : ColorFilter.mode(iconTint, BlendMode.srcIn),
           placeholderBuilder: (context) => SizedBox(width: side, height: side),
         ),
       );
@@ -226,10 +217,7 @@ class HomeOwnerAbstractTilePainter extends CustomPainter {
     final baseY = size.height * 0.42;
     wave.moveTo(0, baseY);
     for (var x = 0.0; x <= size.width; x += 3) {
-      wave.lineTo(
-        x,
-        baseY + math.sin(u + x / 48) * (size.height * 0.028),
-      );
+      wave.lineTo(x, baseY + math.sin(u + x / 48) * (size.height * 0.028));
     }
     wave.lineTo(size.width, size.height);
     wave.lineTo(0, size.height);
@@ -266,8 +254,10 @@ class HomeOwnerAbstractMintOptionCard extends StatelessWidget {
     required this.label,
     required this.iconBuilder,
     this.iconOffset = Offset.zero,
+
     /// >1.0 enlarges artwork when the SVG’s viewBox has lots of padding (e.g. wide or narrow compositions).
     this.iconScale = 1.0,
+
     /// When true the card fills the width given by its parent (e.g. an
     /// [Expanded] inside a tablet [Row]) instead of clamping to a centered
     /// fraction of the screen width.
@@ -298,8 +288,8 @@ class HomeOwnerAbstractMintOptionCard extends StatelessWidget {
     final cardWidth = inRow
         ? double.infinity
         : isTablet
-            ? (data.width * 0.58).clamp(320.0, 560.0)
-            : double.infinity;
+        ? (data.width * 0.58).clamp(320.0, 560.0)
+        : double.infinity;
     final effectiveIconScale = isTablet ? iconScale * 0.9 : iconScale;
     return Align(
       alignment: Alignment.center,
@@ -354,8 +344,9 @@ class HomeOwnerAbstractMintOptionCard extends StatelessWidget {
                                 final maxSide = isTablet
                                     ? data.sr(180).clamp(132.0, 190.0)
                                     : data.sr(220).clamp(175.0, 248.0);
-                                final side = (c.maxHeight * (isTablet ? 0.84 : 0.94))
-                                    .clamp(isTablet ? 72.0 : 88.0, maxSide);
+                                final side =
+                                    (c.maxHeight * (isTablet ? 0.84 : 0.94))
+                                        .clamp(isTablet ? 72.0 : 88.0, maxSide);
                                 final built = iconBuilder(
                                   context,
                                   side: side,
@@ -402,10 +393,13 @@ class HomeOwnerAbstractMintOptionCard extends StatelessWidget {
                                 ? null
                                 : [
                                     Shadow(
-                                      color: (dark
-                                              ? Colors.black
-                                              : const Color(0x1A000000))
-                                          .withValues(alpha: dark ? 0.28 : 0.10),
+                                      color:
+                                          (dark
+                                                  ? Colors.black
+                                                  : const Color(0x1A000000))
+                                              .withValues(
+                                                alpha: dark ? 0.28 : 0.10,
+                                              ),
                                       blurRadius: 2,
                                       offset: Offset(0, 0.5),
                                     ),

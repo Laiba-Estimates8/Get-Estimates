@@ -1,5 +1,5 @@
 import 'package:app/core/auth/otp_auth_resolution.dart';
-import 'package:app/presentation/widgets/legal_dialog.dart';
+import 'package:app/shared/widgets/legal_dialog.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 

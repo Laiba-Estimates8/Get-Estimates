@@ -1,4 +1,4 @@
-import 'package:app/presentation/widgets/firestore_image.dart';
+import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/summary/home_owner_summary_image_uris.dart';
 import 'package:flutter/material.dart';
 
