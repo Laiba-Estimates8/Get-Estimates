@@ -2,7 +2,7 @@ import 'package:app/app/router/homeowner_shell_route_names.dart';
 import 'package:app/features/auth/application/models/homeowner_auth_access.dart';
 import 'package:app/features/auth/presentation/navigation/homeowner_auth_gate.dart';
 import 'package:app/core/home_owner/saved_estimates_store.dart';
-import 'package:app/core/home_owner/saved_projects_store.dart';
+import 'package:app/features/projects/data/stores/saved_projects_store.dart';
 import 'package:app/features/shell/presentation/navigation/home_owner_nav_tab.dart';
 import 'package:flutter/material.dart';
 

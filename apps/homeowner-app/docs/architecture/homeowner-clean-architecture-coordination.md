@@ -188,6 +188,16 @@ Stop and realign before continuing if:
 ## Handoff
 
 - Chat: Codex GPT-5
+- Lane: Lane A - Auth
+- Completed: created feature-owned auth page entry points under `features/auth/presentation/pages`, cut `app_router.dart` over to those feature-owned auth pages, reduced the legacy auth pages under `lib/presentation/pages/auth/` to thin wrappers, and kept `features/auth` as the canonical owner for the auth flow
+- Remaining: `core/auth/synthetic_auth_email.dart` and `core/auth/retired_quick_sign_in_cleanup.dart` still remain as explicitly leftover utilities, and the legacy auth wrapper files can be deleted only after the broader legacy presentation cleanup is ready to remove them completely
+- Files changed: `apps/homeowner-app/lib/features/auth/**`, `apps/homeowner-app/lib/presentation/pages/auth/**`, `apps/homeowner-app/lib/app/router/app_router.dart`, and the auth-lane coordination record
+- Verification: `rg -n "package:app/presentation/pages/auth/|presentation/pages/auth/" apps/homeowner-app/lib` returned no live imports; `dart analyze apps/homeowner-app/lib/features/auth apps/homeowner-app/lib/presentation/pages/auth apps/homeowner-app/lib/core/auth apps/homeowner-app/lib/app/router/app_router.dart apps/homeowner-app/lib/core/storage/local_storage_service.dart apps/homeowner-app/lib/presentation/pages/onboarding/splash_page.dart apps/homeowner-app/lib/features/profile/presentation/pages/homeowner_profile_page.dart apps/homeowner-app/lib/features/profile/presentation/pages/homeowner_edit_profile_page.dart apps/homeowner-app/lib/features/estimates/windows/presentation/pages/homeowner_window_estimate_summary_page.dart apps/homeowner-app/lib/features/estimates/safety_grills/presentation/pages/homeowner_safety_grills_estimate_page.dart apps/homeowner-app/lib/presentation/pages/roles/home_owner_help_page.dart`
+- Follow-up for next chat: remove the legacy auth wrapper files only as part of the broader presentation-folder deletion wave, and revisit the two leftover auth utility files when their downstream owners are ready
+
+## Handoff
+
+- Chat: Codex GPT-5
 - Lane: Lane B - Shared UI Extraction
 - Completed: Created the homeowner `lib/shared/` baseline, moved reusable responsive/layout helpers plus the shared feet formatter into `shared/presentation`, moved shared feedback, legal, image, and header widgets into `shared/widgets`, and updated homeowner imports to the new shared paths
 - Remaining: Leave `phone_verification_status_dialog.dart`, `homeowner_auth_required_dialog.dart`, `estimates_logo_lockup.dart`, and shell-specific widgets in legacy locations until their owning lanes migrate them or confirm broader reuse
@@ -249,10 +259,10 @@ Stop and realign before continuing if:
 
 - Chat: Codex GPT-5
 - Lane: Legacy Deletion And Final Cleanup
-- Completed: Audited the final deletion gates against the homeowner legacy-deletion plan, verified the live import graph, verified the router still points at legacy onboarding/auth/role pages, and documented the exact blockers instead of forcing unsafe folder deletion
-- Remaining: Cut router targets over from `presentation/pages/**` and `screens/**`, replace live `presentation/widgets/**` compatibility imports in feature pages, remove live `data/**` imports from feature/core/main entry points, and finish redistributing business-owned files from `core/auth/` and `core/home_owner/`
+- Completed: Audited the final deletion gates against the homeowner legacy-deletion plan, verified the live import graph, cut the router over to multiple existing feature-owned pages, replaced several feature imports to use canonical shell widgets directly, and documented the remaining exact blockers instead of forcing unsafe folder deletion
+- Remaining: Cut the last router targets over from legacy onboarding/auth/help/edit-profile/debug pages and the placeholder role page, replace the remaining live `presentation/widgets/**` compatibility imports in feature pages, remove the remaining live `data/**` imports from feature/core/main entry points, and finish redistributing business-owned files from `core/auth/` and `core/home_owner/`
 - Files changed: `apps/homeowner-app/docs/architecture/homeowner-final-migration-and-legacy-deletion-plan.md`, coordination doc, homeowner changelog, and repo-wide changelog
-- Verification: Ran import searches for `package:app/presentation/`, `package:app/data/`, and `package:app/screens/`; audited `app_router.dart`; ran a targeted analyzer pass on the current blocker files and got `No issues found!`
+- Verification: Ran import searches for `package:app/presentation/`, `package:app/data/`, and `package:app/screens/`; audited `app_router.dart`; ran targeted analyzer passes before and after the router/import cutover and got `No issues found!`; current blocker counts are 112 live `presentation` imports, 23 live `data` imports, 1 live `screens` import, and 13 legacy route imports inside `app_router.dart`
 - Follow-up for next chat: Do not delete any legacy homeowner folders until the blocker counts in the deletion plan are driven to zero and the remaining compatibility adapters are removed
 
 ## Handoff
@@ -284,3 +294,43 @@ Stop and realign before continuing if:
 - Files changed: `apps/homeowner-app/lib/features/estimates/**`, `apps/homeowner-app/lib/features/checkout/**`, legacy estimate/checkout role-page wrappers under `apps/homeowner-app/lib/presentation/pages/roles/**`, compatibility helper exports under `apps/homeowner-app/lib/data/services/**` and `apps/homeowner-app/lib/core/home_owner/**`, coordination doc, homeowner changelog, and repo-wide changelog
 - Verification: Ran `flutter analyze` in `apps/homeowner-app`; the pass is now down to one unrelated pre-existing info in `lib/presentation/widgets/home_owner_bid_project_summary_card.dart` and no estimate/checkout migration errors remain
 - Follow-up for next chat: Delete the estimate/checkout wrapper and export compatibility layer after direct imports and router ownership are ready, then continue reducing remaining business helpers that still live outside feature slices
+
+## Handoff
+
+- Chat: Codex GPT-5
+- Lane: Lane E - Estimates, Checkout, Projects, Space Designer, Inspiration
+- Completed: Removed the remaining inspiration gallery, inspiration product-details, AI chat, and space-designer wrapper pages under `lib/presentation/pages/roles/`; removed the old `core/home_owner` inspiration compatibility exports after repointing the last live imports to `features/inspiration_gallery`; and kept the feature-owned pages plus inspiration helpers as the only remaining canonical owners for this slice
+- Remaining: The feature-owned inspiration and home-surface pages still contain sizable inline UI state, but that no longer blocks ownership cleanup or wrapper deletion; any deeper Cubit/state extraction can happen later as a refinement task instead of a migration blocker
+- Files changed: `apps/homeowner-app/lib/features/inspiration_gallery/**`, `apps/homeowner-app/lib/features/ai_chat/**`, `apps/homeowner-app/lib/features/space_designer/**`, `apps/homeowner-app/lib/presentation/pages/roles/home_owner_interface_page.dart`, `apps/homeowner-app/lib/features/estimates/saved_estimates/presentation/pages/homeowner_estimates_page.dart`, `apps/homeowner-app/lib/main.dart`, deleted legacy role-page wrappers, deleted old `core/home_owner` inspiration helper exports, coordination doc, homeowner changelog, and repo-wide changelog
+- Verification: Ran a clean import search for the deleted inspiration/AI chat/space-designer wrapper paths plus the deleted `core/home_owner` inspiration helper paths, then ran `dart analyze` on the touched homeowner feature, interface, estimate, main, and technical files; analyzer returned `No issues found!`
+- Follow-up for next chat: Keep future cleanup focused on remaining legacy folders that still have live imports; this inspiration/AI chat/space-designer slice no longer needs compatibility adapters
+
+## Handoff
+
+- Chat: Codex GPT-5
+- Lane: Lane D and Lane E cleanup seam
+- Completed: Removed the remaining homeowner profile, notifications, messaging, and projects wrapper role pages after direct imports and router references were fully cut over to the feature-owned files; removed the leftover `core/home_owner` compatibility exports for notification navigation, messaging center ownership, and saved-projects storage; and kept the feature-owned pages, repositories, and stores as the only canonical owners for this communication-and-account slice
+- Remaining: `features/bid_projects/**` still owns its own follow-up cleanup and the broader final migration still has separate legacy folders to retire, but this profile/notifications/messaging/projects wrapper layer no longer blocks deletion work
+- Files changed: `apps/homeowner-app/lib/app/router/app_router.dart`, `apps/homeowner-app/lib/core/services/notification_service.dart`, `apps/homeowner-app/lib/features/messaging/**`, `apps/homeowner-app/lib/features/projects/**`, `apps/homeowner-app/lib/features/shell/**`, touched estimate summary pages that imported the old notification helper, deleted role-page wrappers under `apps/homeowner-app/lib/presentation/pages/roles/`, deleted compatibility exports under `apps/homeowner-app/lib/core/home_owner/`, coordination doc, homeowner changelog, and repo-wide changelog
+- Verification: Ran an import search for the deleted role-page wrapper paths and deleted `core/home_owner` compatibility files; search returned clean. Ran targeted `dart analyze` on the touched homeowner feature, router, shell, estimate, interface, bid-project, and technical files; analyzer returned `No issues found!`
+- Follow-up for next chat: Keep future cleanup focused on still-live legacy imports elsewhere in homeowner; this communication-and-account slice should now import only the canonical feature-owned files
+
+## Handoff
+
+- Chat: Codex GPT-5
+- Lane: Lane E - Estimate And Checkout Cleanup Follow-Through
+- Completed: Moved saved-estimate route selection, route arguments, and date formatting into `features/estimates/shared/presentation/support/`, repointed the remaining saved-estimate consumers away from `core/home_owner/`, cut the last estimate feature file off a legacy role-page import, and deleted the now-unreferenced estimate and checkout wrapper pages under `apps/homeowner-app/lib/presentation/pages/roles/`
+- Remaining: Estimate pricing adapters in `apps/homeowner-app/lib/data/services/**` still have live technical consumers outside the migrated estimate feature, and broader `core/home_owner/**` business-helper classification still remains for the final legacy-deletion wave
+- Files changed: `apps/homeowner-app/lib/features/estimates/shared/presentation/support/saved_estimate_navigation.dart`, `apps/homeowner-app/lib/features/estimates/saved_estimates/presentation/pages/homeowner_estimates_page.dart`, `apps/homeowner-app/lib/features/estimates/ceilings/presentation/pages/homeowner_ceilings_dimensions_page.dart`, `apps/homeowner-app/lib/presentation/pages/roles/home_owner_interface_page.dart`, deleted estimate/checkout wrapper role pages under `apps/homeowner-app/lib/presentation/pages/roles/`, deleted `apps/homeowner-app/lib/core/home_owner/saved_estimate_navigation.dart`, coordination doc, homeowner changelog, repo-wide changelog, and the final deletion plan
+- Verification: Import search for the deleted wrapper paths and deleted `core/home_owner/saved_estimate_navigation.dart` returned clean. Targeted `dart analyze` across homeowner estimates, checkout, router, and the touched legacy host page reported only the same unrelated pre-existing info in `apps/homeowner-app/lib/presentation/widgets/home_owner_bid_project_summary_card.dart:793`
+- Follow-up for next chat: Keep deleting legacy homeowner folders only after the remaining `data/**`, `screens/**`, router, and `core/home_owner/**` blockers are cleared; this estimate/checkout wrapper layer no longer needs compatibility adapters
+
+## Handoff
+
+- Chat: Codex GPT-5
+- Lane: Legacy Deletion And Final Cleanup
+- Completed: Re-audited the homeowner deletion gates against the final migration plan, fixed the broken edit-profile router target so targeted verification can run cleanly, and refreshed the deletion-plan evidence with the current router/import/file counts instead of forcing unsafe folder deletion
+- Remaining: The deletion gates are still not met; router imports still point at legacy onboarding, help, placeholder, fabricator, and debug pages, while live feature imports still depend on `presentation/**`, `data/**`, `screens/**`, and business-heavy `core/home_owner/**` paths
+- Files changed: `apps/homeowner-app/lib/app/router/app_router.dart`, `apps/homeowner-app/docs/architecture/homeowner-final-migration-and-legacy-deletion-plan.md`, coordination doc, homeowner changelog, and repo-wide changelog
+- Verification: Ran `flutter analyze lib/app/router/app_router.dart lib/main.dart lib/core/images/firestore_image_precache.dart lib/features/shell/presentation/widgets/home_owner_main_shell.dart lib/features/auth/presentation/widgets/homeowner_guest_phone_auth_sheet.dart lib/features/profile/data/repositories/homeowner_profile_repository.dart lib/features/space_designer/data/repositories/space_designer_repository_impl.dart lib/features/space_designer/presentation/pages/home_owner_space_designer_page.dart lib/features/estimates/shared/presentation/support/homeowner_estimate_pdf_builder.dart lib/core/services/home_owner_ai_estimate_assistant.dart`; analyzer returned `No issues found!`
+- Follow-up for next chat: Do not delete any homeowner legacy folders yet; first cut the router off the remaining onboarding/help/placeholder/fabricator/debug imports, replace the remaining legacy widget and data imports with canonical feature/shared/core owners, then rerun the deletion-gate searches

@@ -8,7 +8,7 @@ import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/inspiration_gallery/data/stores/design_wishlist_store.dart';
 import 'package:app/features/inspiration_gallery/domain/support/inspiration_user_visible_tags.dart';
-import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
+import 'package:app/features/shell/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/images/firestore_image_uris.dart';
 import 'package:app/presentation/widgets/summary/home_owner_full_screen_image_gallery.dart';

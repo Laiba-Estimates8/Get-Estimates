@@ -58,17 +58,18 @@ apps/homeowner-app/lib/
 
 ## Current Blockers To Deletion
 
-As of the `2026-07-06` cleanup audit, the deletion gates are still blocked by live code dependencies, not just by leftover files on disk.
+As of the latest `2026-07-06` cleanup audit, the deletion gates are still blocked by live code dependencies, not just by leftover files on disk.
 
-- 71 files still remain in `lib/presentation/`
+- 67 files still remain in `lib/presentation/`
 - 7 files still remain in `lib/data/`
 - 10 files still remain in `lib/core/auth/`
-- 30 files still remain in `lib/core/home_owner/`
+- 26 files still remain in `lib/core/home_owner/`
 - 1 file still remains in `lib/screens/`
-- `rg "package:app/presentation/" apps/homeowner-app/lib` still returns 157 live imports
-- `rg "package:app/data/" apps/homeowner-app/lib` still returns 33 live imports
-- `rg "package:app/screens/" apps/homeowner-app/lib` still returns 1 live import
-- `apps/homeowner-app/lib/app/router/app_router.dart` still carries 45 legacy imports to `presentation/pages/**` or `screens/**`
+- `rg -l "package:app/presentation/" apps/homeowner-app/lib -g "*.dart"` still returns 46 live importing files
+- `rg -l "package:app/data/" apps/homeowner-app/lib -g "*.dart"` still returns 20 live importing files
+- `rg -l "package:app/screens/" apps/homeowner-app/lib -g "*.dart"` still returns 1 live importing file
+- `apps/homeowner-app/lib/app/router/app_router.dart` still carries 12 legacy imports to `presentation/pages/**` or `screens/**`
+- A targeted analyzer pass across the active blocker files succeeds now, but the router and import deletion gates are still not met
 
 ## Deletion Gate Status On 2026-07-06
 
@@ -76,27 +77,30 @@ The gates for final legacy deletion are **not** met yet.
 
 ### Gate Failure 1 - Router Still Targets Legacy Presentation
 
-`apps/homeowner-app/lib/app/router/app_router.dart` still imports onboarding, auth, role, and debug screens from:
+`apps/homeowner-app/lib/app/router/app_router.dart` still imports onboarding pages, selected role pages, the fabricator role page, and the debug screen from:
 
 - `package:app/presentation/pages/onboarding/**`
-- `package:app/presentation/pages/auth/**`
-- `package:app/presentation/pages/roles/**`
+- `package:app/presentation/pages/roles/fabricator_interface_page.dart`
+- `package:app/presentation/pages/roles/home_owner_home_browse_placeholder_page.dart`
+- `package:app/presentation/pages/roles/home_owner_help_page.dart`
 - `package:app/screens/test_watermark_screen.dart`
 
-This means route registration has not been cut over to feature-owned presentation surfaces yet.
+Auth and edit-profile route targets are already cut over, but route registration has still not been fully cut over to feature-owned presentation surfaces yet.
 
 ### Gate Failure 2 - Feature And Core Code Still Depend On Legacy `presentation/`
 
 Live feature/core imports still point at legacy presentation files, including:
 
-- `features/shell/presentation/widgets/home_owner_main_shell.dart` -> legacy role pages and `presentation/widgets/home_owner_floating_cart_button.dart`
-- `features/notifications/presentation/pages/homeowner_notification_page.dart` -> legacy shell widgets
-- `features/messaging/presentation/pages/homeowner_chat_threads_page.dart` -> legacy shell widgets
-- `features/profile/presentation/pages/homeowner_profile_page.dart` -> legacy shell host adapter
-- `features/bid_projects/presentation/pages/**` -> legacy marketplace and shell widgets
-- `features/auth/presentation/widgets/homeowner_guest_phone_auth_sheet.dart` -> `presentation/widgets/phone_verification_status_dialog.dart`
+- `features/shell/presentation/widgets/home_owner_main_shell.dart` -> legacy home interface page and `presentation/widgets/home_owner_floating_cart_button.dart`
+- `features/bid_projects/presentation/pages/**` -> legacy marketplace pricing, summary, and mint-sheet widgets
+- `features/projects/presentation/pages/homeowner_projects_page.dart` -> legacy bid summary and mint-sheet widgets
+- `features/notifications/presentation/pages/homeowner_notification_page.dart` -> legacy mint-sheet widget
+- `features/messaging/presentation/pages/**` -> legacy mint-sheet widget
+- `features/checkout/presentation/pages/**` -> legacy mint-sheet widget
+- large parts of `features/estimates/**` -> legacy wizard, bottom-nav, CTA, summary, and mint-sheet widgets
+- `features/auth/presentation/pages/**` and `features/auth/presentation/widgets/homeowner_guest_phone_auth_sheet.dart` -> `presentation/widgets/phone_verification_status_dialog.dart`
 
-This means compatibility adapters and widget cutovers are still active.
+This means compatibility adapters and widget cutovers are still active across several feature slices.
 
 ### Gate Failure 3 - Feature And Core Code Still Depend On Legacy `data/`
 
@@ -104,17 +108,18 @@ Live feature/core imports still point at legacy data files, including:
 
 - `main.dart` and `core/images/firestore_image_precache.dart` -> `data/services/firebase_initializer.dart`
 - `features/auth/**` and `features/profile/**` -> `data/repositories/authentication_repository.dart`
-- `features/space_designer/**` -> `data/services/home_owner_category_backend_service.dart`
-- `core/home_owner/home_owner_estimate_pdf_builder.dart` and `core/services/home_owner_ai_estimate_assistant.dart` -> legacy pricing services
+- `features/space_designer/**` and `features/estimates/ceilings/**` -> `data/services/home_owner_category_backend_service.dart`
+- estimate summary surfaces and bid-project widgets -> `data/services/marketplace_bid_service.dart`
+- `core/services/home_owner_ai_estimate_assistant.dart` -> legacy pricing service export paths
 
 This means `lib/data/` is still serving live production paths and cannot be deleted.
 
 ### Gate Failure 4 - Business Logic Still Lives In `core/auth/` And `core/home_owner/`
 
-The current cleanup audit still found business-owned files under:
+The current cleanup audit still found live business ownership or business-facing compatibility surfaces under:
 
-- `core/auth/` for homeowner auth flow support and OTP orchestration helpers
-- `core/home_owner/` for estimate PDF generation, saved-state stores, notification navigation, inspiration helpers, and other homeowner feature behavior
+- `core/auth/` for `synthetic_auth_email.dart`, `retired_quick_sign_in_cleanup.dart`, and compatibility entry points that still bridge active auth consumers
+- `core/home_owner/` for estimate configuration/options, saved-navigation state, notification navigation, messaging helpers, shell tab helpers, and other homeowner feature behavior that still has 50 live imports across the app
 
 These files still need classification into feature-owned or technical-only destinations before deletion is safe.
 
@@ -128,23 +133,25 @@ Until those legacy imports are replaced with canonical `features/**` or `shared/
 
 ### Phase 1 - Finish Auth Ownership
 
-- move remaining guest-auth sheet orchestration fully behind feature Cubits and use cases
-- move auth support types out of `core/auth/` when they are business-owned
-- leave only truly technical session/bootstrap concerns outside the feature if absolutely required
+- Mostly complete already.
+- Remaining work:
+  - move router targets and live imports off `lib/presentation/pages/auth/**`
+  - delete legacy auth pages only after import searches and targeted analyzer checks are clean
+  - remove the compatibility adapter in `lib/data/repositories/authentication_repository.dart` when no live caller still depends on it
+  - classify the remaining `core/auth/synthetic_auth_email.dart` and `core/auth/retired_quick_sign_in_cleanup.dart` files into final owners or leave them as explicitly temporary leftovers until their downstream lanes finish
 
 Exit gate:
 
 - `lib/presentation/pages/auth/` is either deleted or reduced to temporary export adapters only
 - `core/auth/` no longer owns business flow orchestration
+- only the explicitly accepted leftover auth utilities remain outside `features/auth`
 
 ### Phase 2 - Finish Profile, Notifications, Messaging, And Projects
 
-- move remaining role pages into:
-  - `features/profile/presentation/pages/`
-  - `features/notifications/presentation/pages/`
-  - `features/messaging/presentation/pages/`
-  - `features/projects/presentation/pages/`
-- move store and repository behavior out of `core/home_owner/`
+- Mostly complete already.
+- Remaining work:
+  - remove the wrapper role pages after router/import cutover
+  - continue shrinking any remaining business-owned helpers from `core/home_owner/`
 
 Exit gate:
 
@@ -152,10 +159,10 @@ Exit gate:
 
 ### Phase 3 - Finish Inspiration, AI Chat, And Space Designer
 
-- move homeowner inspiration pages to `features/inspiration_gallery/presentation/`
-- move AI chat page to `features/ai_chat/presentation/`
-- move space designer page to `features/space_designer/presentation/`
-- move business repositories and helpers out of `core/home_owner/` and `core/services/` when they are feature-owned
+- Mostly complete already.
+- Remaining work:
+  - remove the wrapper pages and compatibility exports after live imports converge
+  - keep trimming copied legacy page state where it still behaves like legacy presentation
 
 Exit gate:
 
@@ -163,21 +170,16 @@ Exit gate:
 
 ### Phase 4 - Finish Checkout And Estimate Features
 
-- create or complete feature slices for:
-  - `estimates/windows`
-  - `estimates/main_gate`
-  - `estimates/safety_grills`
-  - `estimates/aluminum_panels`
-  - `estimates/ceilings`
-  - `estimates/wardrobe_panels`
-  - `estimates/preview`
-  - `estimates/saved_estimates`
-- move estimate pricing, estimate storage, estimate preview, and estimate PDF responsibilities to feature-owned layers
-- move checkout pages and remaining checkout support to `features/checkout/`
+- The feature-owned destinations now exist and much of the cutover work is done.
+- Remaining work:
+  - keep estimate and checkout ownership inside `features/estimates/**` and `features/checkout/**` now that the legacy role-page wrappers are deleted
+  - remove the remaining estimate and checkout dependencies from old `lib/data/services/**` compatibility files
+  - finish the broader `core/home_owner/**` business-helper classification that still touches estimate-adjacent support concerns
+  - finish classifying estimate PDF and pricing helpers into feature-owned or technical-only destinations
 
 Exit gate:
 
-- estimate role pages no longer own the feature logic
+- estimate and checkout role-page wrappers are gone
 - estimate data calls no longer come from `lib/data/services/`
 
 ### Phase 5 - Finish Shared And Technical Classification
@@ -236,6 +238,16 @@ Before deleting any legacy folder, verify:
 7. delete business-owned leftovers from `core/home_owner/`
 8. delete `lib/presentation/` only when empty
 
+## High-Signal Remaining Worklist
+
+If a team wants the shortest real path to final deletion, the next tasks should be:
+
+1. Cut `app_router.dart` off legacy auth, onboarding, role, and debug page imports
+2. Replace the remaining live `presentation/widgets/**` imports in feature pages with `features/shell/**`, `shared/**`, or feature-local widgets
+3. Replace the remaining live `data/**` imports in `main.dart`, auth/profile, space designer, PDF/pricing, and other blocker files
+4. Finish the final `core/home_owner/**` business-helper classification
+5. Run import-search gates again and only then delete wrappers and folders
+
 ## Verification Standard
 
 At minimum, after each migration slice:
@@ -253,11 +265,11 @@ Before final legacy deletion:
 
 ## Cleanup Audit Evidence On 2026-07-06
 
-- Import search confirmed 157 live `presentation` imports, 33 live `data` imports, and 1 live `screens` import under `apps/homeowner-app/lib`
-- Route audit confirmed `app_router.dart` still imports 45 legacy route targets from `presentation/pages/**` or `screens/**`
-- Targeted analyzer pass across the active blocker files completed successfully:
-  `dart analyze lib/app/router/app_router.dart lib/features/shell/presentation/widgets/home_owner_main_shell.dart lib/features/auth/presentation/widgets/homeowner_guest_phone_auth_sheet.dart lib/features/auth/application/use_cases/homeowner_auth_session_use_case.dart lib/features/notifications/presentation/pages/homeowner_notification_page.dart lib/features/messaging/presentation/pages/homeowner_chat_threads_page.dart lib/features/profile/presentation/pages/homeowner_profile_page.dart lib/features/profile/data/repositories/homeowner_profile_repository.dart lib/features/bid_projects/presentation/pages/homeowner_project_bids_page.dart lib/features/bid_projects/presentation/pages/homeowner_bid_vendor_chat_page.dart lib/features/space_designer/data/repositories/space_designer_repository_impl.dart lib/core/home_owner/home_owner_estimate_pdf_builder.dart lib/core/services/home_owner_ai_estimate_assistant.dart lib/core/images/firestore_image_precache.dart lib/main.dart`
-- That targeted analyzer run returned `No issues found!`
+- Import search confirmed 105 live `presentation` imports, 23 live `data` imports, and 1 live `screens` import under `apps/homeowner-app/lib`
+- Route audit confirmed `app_router.dart` still imports 7 legacy route targets from `presentation/pages/**` or `screens/**`
+- Targeted analyzer pass across the current estimate/checkout cleanup seam completed with one unrelated pre-existing info:
+  `dart analyze apps/homeowner-app/lib/features/estimates apps/homeowner-app/lib/features/checkout apps/homeowner-app/lib/presentation/pages/roles/home_owner_interface_page.dart apps/homeowner-app/lib/app/router/app_router.dart apps/homeowner-app/lib/presentation/widgets/home_owner_bid_project_summary_card.dart`
+- That targeted analyzer run reported only the same unrelated pre-existing info in `apps/homeowner-app/lib/presentation/widgets/home_owner_bid_project_summary_card.dart:793`
 
 ## Definition Of Done
 

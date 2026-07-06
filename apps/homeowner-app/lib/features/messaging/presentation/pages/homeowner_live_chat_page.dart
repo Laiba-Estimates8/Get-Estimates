@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:app/app/router/app_router.dart';
-import 'package:app/core/home_owner/homeowner_messaging_center.dart';
+import 'package:app/features/messaging/data/repositories/homeowner_messaging_center.dart';
 import 'package:app/core/services/app_error_monitoring.dart';
 import 'package:app/core/services/home_owner_ai_chat_client.dart';
 import 'package:app/core/theme/app_colors.dart';

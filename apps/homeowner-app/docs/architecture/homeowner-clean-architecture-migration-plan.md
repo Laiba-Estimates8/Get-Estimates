@@ -26,7 +26,7 @@ The homeowner app already has part of the target direction:
 - `lib/features/auth`
 - `lib/features/bid_projects`
 - `lib/features/shell`
-- initial slices under `features/profile`, `features/notifications`, `features/projects`, `features/messaging`, `features/inspiration_gallery`, `features/ai_chat`, `features/checkout`, `features/space_designer`, and `features/estimates/shared`
+- active slices under `features/profile`, `features/notifications`, `features/projects`, `features/messaging`, `features/inspiration_gallery`, `features/ai_chat`, `features/checkout`, `features/space_designer`, and `features/estimates/**`
 
 The homeowner app also still has legacy structure that conflicts with the target:
 
@@ -39,7 +39,7 @@ This means the safest path is staged migration, not rewrite.
 
 ## Migration Status Snapshot
 
-Status on `2026-07-06`:
+Status on `2026-07-06` after the latest auth and feature-lane cutovers:
 
 - Partially migrated
 - Not ready for legacy-folder deletion
@@ -55,8 +55,41 @@ Confirmed remaining legacy footprint:
 Meaning:
 
 - The migration direction is working
-- The migration is not complete
+- Most major homeowner features now have a feature-owned destination
+- The migration is not complete because router ownership, legacy imports, and compatibility wrappers still exist
 - Legacy folders must not be deleted yet
+
+## What Is Already Substantially Complete
+
+These slices now have meaningful feature ownership in place and should be treated as cleanup-and-cutover work, not as first-time migrations:
+
+- Auth:
+  - feature-owned repository, use cases, Cubits, support models, and auth gate exist
+  - guest auth sheet now uses the same feature-owned view-model path as the main auth screens
+  - `core/auth/` is reduced mostly to compatibility exports plus a small set of leftover utilities
+- Shared UI:
+  - reusable shared presentation and widget helpers now live under `lib/shared/`
+- Shell:
+  - homeowner shell route names, shell navigation, and shell widgets have a feature-owned home under `features/shell`
+- Communication and account:
+  - profile, notifications, messaging, and projects have feature-owned pages and data/state seams
+  - several legacy role pages are now wrappers
+- Inspiration, AI chat, and space designer:
+  - page ownership and several business helpers have already moved into feature folders
+- Estimates and checkout:
+  - feature-owned estimate and checkout destinations now exist and the main cutover work has started or landed for those surfaces
+
+## What Still Actually Blocks Completion
+
+At this stage, the remaining migration work is less about creating new feature folders and more about deleting the old ownership safely.
+
+The main blockers are:
+
+- `app_router.dart` still points to many legacy `presentation/pages/**` and `screens/**` targets
+- live imports still point at `lib/presentation/**`, `lib/data/**`, and `lib/screens/**`
+- compatibility wrappers still exist by design under legacy presentation and some `core/` and `data/` paths
+- a small set of auth and homeowner utilities still live outside the final feature owners
+- `core/home_owner/` still needs final technical-versus-business classification
 
 ## Architecture Rules To Follow
 
@@ -131,10 +164,12 @@ apps/homeowner-app/lib/
 
 ### Phase 3 - Auth Slice Stabilization
 
-- Complete `features/auth` so homeowner auth is no longer split between `lib/presentation/pages/auth`, `lib/data/repositories/authentication_repository.dart`, and `lib/core/auth`.
-- Create explicit auth domain contracts, use cases, repository implementation, and presentation state layer.
-- Move session recovery, OTP flow orchestration, and auth resolution logic out of generic `core/auth` unless the remaining code is purely technical.
-- Finish cutover before starting broad downstream feature migrations.
+- Completed in large part.
+- Remaining auth work is now:
+  - add feature-owned auth page entry points if needed
+  - cut router/import ownership away from `lib/presentation/pages/auth/`
+  - retire the compatibility adapter in `lib/data/repositories/authentication_repository.dart` when no longer needed
+  - classify or relocate the remaining non-feature auth utilities such as synthetic email and retired quick-sign-in cleanup when their downstream owners are ready
 
 ### Phase 4 - Shared UI And Utility Extraction
 
@@ -145,23 +180,18 @@ apps/homeowner-app/lib/
 
 ### Phase 5 - Shell And Homeowner Surface Slices
 
-- Introduce `features/shell` for dashboard shell, bottom navigation, protected route behavior, and homeowner main shell composition.
-- Introduce `features/profile`, `features/notifications`, `features/messaging`, and `features/projects` from the current role pages.
-- Move each page and its supporting state/store logic into its owning feature.
+- Mostly completed.
+- Remaining work is:
+  - replace the remaining live imports that still point at legacy shell widgets or role-page wrappers
+  - move router targets from legacy page files to feature-owned page files directly
 
 ### Phase 6 - Estimate Domain Split
 
-- Break the large homeowner estimate flow into feature sub-slices similar to the fabricator estimate layout.
-- Candidate estimate sub-features:
-  - `windows`
-  - `main_gate`
-  - `safety_grills`
-  - `aluminum_panels`
-  - `ceilings`
-  - `wardrobe_panels`
-  - `preview`
-  - `saved_estimates`
-- Move pricing services, estimate stores, PDF generation, and saved-estimate flows behind feature-owned contracts and data layers.
+- Feature-owned estimate destinations now exist.
+- Remaining work is:
+  - finish direct-import cleanup so legacy estimate role-page wrappers can be deleted
+  - finish removing estimate dependencies from old `lib/data/services/**` and `core/home_owner/**` compatibility layers
+  - verify estimate PDF and pricing helpers end up under the right feature-owned or technical-only destination
 
 ### Phase 7 - Bid Projects And Marketplace Alignment
 
@@ -171,9 +201,10 @@ apps/homeowner-app/lib/
 
 ### Phase 8 - Inspiration, AI Chat, And Space Designer
 
-- Create dedicated ownership for inspiration gallery, AI chat, and space designer flows.
-- Move repositories, stores, and interaction state into feature layers.
-- Keep image caching, generic storage, and technical clients in `core/` only when they are truly reusable and non-business-specific.
+- Mostly completed.
+- Remaining work is:
+  - remove wrapper/export layers after direct imports converge
+  - continue trimming inline page state where it still behaves like copied legacy presentation
 
 ### Phase 9 - Legacy Retirement
 
@@ -184,6 +215,15 @@ apps/homeowner-app/lib/
   - business-heavy areas of `lib/core/home_owner`
   - business-heavy areas of `lib/core/auth`
 - Remove temporary adapters after each feature cutover is stable.
+
+## Final Stretch Priorities
+
+The correct priority order for the current state is:
+
+1. Router cutover from legacy auth, onboarding, role, and debug pages to feature-owned pages
+2. Replace live `presentation/**`, `data/**`, and `screens/**` imports with canonical `features/**`, `shared/**`, or technical `core/**` imports
+3. Remove compatibility adapters and wrapper files only after import searches are clean
+4. Delete legacy folders in the safe order defined by the final migration plan
 
 ## Workstream Inventory
 
@@ -243,7 +283,8 @@ A homeowner feature slice is migrated when:
 
 ## Immediate Next Steps
 
-1. Use the whole-app audit document to confirm what is still legacy.
-2. Use the final migration and legacy-deletion plan to complete the remaining feature moves.
-3. Do not delete `lib/data/`, `lib/presentation/`, `lib/screens/`, `core/auth`, or `core/home_owner` until the deletion gates are met.
-4. Use the final migration prompt pack to run the remaining feature cutovers in controlled lanes.
+1. Use the final migration and legacy-deletion plan as the active execution checklist.
+2. Treat auth as a cleanup-and-router-cutover lane, not as a first-pass architecture lane.
+3. Focus the next remaining work on bid-project cleanup, router ownership, legacy import removal, and final compatibility-wrapper deletion.
+4. Do not delete `lib/data/`, `lib/presentation/`, `lib/screens/`, `core/auth`, or `core/home_owner` until the deletion gates are met.
+5. Use the updated final migration prompt pack to run the remaining cleanup lanes in controlled order.

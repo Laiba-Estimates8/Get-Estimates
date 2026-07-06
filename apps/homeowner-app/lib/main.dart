@@ -3,7 +3,6 @@
 // applies if any route uses theme-driven transitions. See app_router.dart.
 import 'package:app/app/app.dart';
 import 'package:app/core/home_owner/cart_store.dart';
-import 'package:app/core/home_owner/design_wishlist.dart';
 import 'package:app/core/home_owner/saved_payment_card_store.dart';
 import 'package:app/core/home_owner/user_purchased_assets_store.dart';
 import 'package:app/core/home_owner/embedded_svg_warmup.dart';
@@ -13,7 +12,8 @@ import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/theme/app_theme_controller.dart';
 import 'package:app/core/utils/app_debug_log.dart';
-import 'package:app/data/services/firebase_initializer.dart';
+import 'package:app/core/services/firebase_initializer.dart';
+import 'package:app/features/inspiration_gallery/data/stores/design_wishlist_store.dart';
 import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'dart:async';

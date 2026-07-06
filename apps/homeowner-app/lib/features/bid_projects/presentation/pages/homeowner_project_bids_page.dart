@@ -9,7 +9,7 @@ import 'package:app/features/bid_projects/domain/usecases/reject_bid_usecase.dar
 import 'package:app/features/bid_projects/domain/usecases/watch_bid_project_view_usecase.dart';
 import 'package:app/features/bid_projects/presentation/cubit/homeowner_bid_project_bids_cubit.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
-import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
+import 'package:app/features/shell/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/home_owner_marketplace_estimate_price_card.dart';
 import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';

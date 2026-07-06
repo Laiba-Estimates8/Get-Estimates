@@ -1,6 +1,6 @@
 import 'package:app/core/storage/local_storage_service.dart';
-import 'package:app/data/repositories/authentication_repository.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
+import 'package:app/features/auth/data/repositories/homeowner_auth_repository_impl.dart';
 import 'package:app/features/profile/domain/entities/fabricator_profile_data.dart';
 import 'package:app/features/profile/domain/entities/homeowner_profile_data.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
@@ -11,15 +11,15 @@ class HomeownerProfileRepository {
   HomeownerProfileRepository({
     FirebaseFirestore? firestore,
     FirebaseAuth? auth,
-    AuthenticationRepository? authenticationRepository,
+    HomeownerAuthRepositoryImpl? authenticationRepository,
   }) : _firestore = firestore ?? FirebaseFirestore.instance,
        _auth = auth ?? FirebaseAuth.instance,
        _authenticationRepository =
-           authenticationRepository ?? AuthenticationRepository.instance;
+           authenticationRepository ?? HomeownerAuthRepositoryImpl();
 
   final FirebaseFirestore _firestore;
   final FirebaseAuth _auth;
-  final AuthenticationRepository _authenticationRepository;
+  final HomeownerAuthRepositoryImpl _authenticationRepository;
 
   Stream<HomeownerProfileData?> watchCurrentProfile() {
     final user = HomeownerAuthSessionUseCase.instance.authenticatedUser;

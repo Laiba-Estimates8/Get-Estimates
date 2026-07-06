@@ -3,9 +3,9 @@ import 'package:app/features/auth/presentation/navigation/homeowner_auth_gate.da
 import 'package:app/core/home_owner/home_owner_saved_tab.dart';
 import 'package:app/core/home_owner/home_tab_reselect_scroll.dart';
 import 'package:app/core/home_owner/saved_estimates_store.dart';
-import 'package:app/core/home_owner/saved_projects_store.dart';
 import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
 import 'package:app/features/estimates/saved_estimates/presentation/pages/homeowner_estimates_page.dart';
+import 'package:app/features/projects/data/stores/saved_projects_store.dart';
 import 'package:app/features/projects/presentation/pages/homeowner_projects_page.dart';
 import 'package:app/features/profile/presentation/pages/homeowner_profile_page.dart';
 import 'package:app/features/shell/presentation/navigation/home_owner_nav_tab.dart';

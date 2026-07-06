@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:app/features/auth/application/models/homeowner_auth_access.dart';
 import 'package:app/core/storage/local_storage_service.dart';
-import 'package:app/data/repositories/authentication_repository.dart';
+import 'package:app/features/auth/data/repositories/homeowner_auth_repository_impl.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 class HomeownerAuthSessionUseCase {
@@ -16,8 +16,8 @@ class HomeownerAuthSessionUseCase {
   static final HomeownerAuthSessionUseCase instance =
       HomeownerAuthSessionUseCase._();
 
-  final AuthenticationRepository _authRepository =
-      AuthenticationRepository.instance;
+  final HomeownerAuthRepositoryImpl _authRepository =
+      HomeownerAuthRepositoryImpl();
   final LocalStorageService _storage = LocalStorageService.instance;
   final StreamController<User?> _authenticatedUserController =
       StreamController<User?>.broadcast();

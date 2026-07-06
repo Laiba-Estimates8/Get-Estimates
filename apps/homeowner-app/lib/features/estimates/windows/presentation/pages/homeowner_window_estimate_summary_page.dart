@@ -3,7 +3,7 @@ import 'package:app/features/auth/application/models/homeowner_auth_access.dart'
 import 'package:app/features/auth/presentation/navigation/homeowner_auth_gate.dart';
 import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
-import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
+import 'package:app/features/notifications/application/homeowner_notification_navigation.dart';
 import 'package:app/core/home_owner/window_estimate_new_tab_seed.dart';
 import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_pdf_builder.dart';
 import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_pdf_share.dart';

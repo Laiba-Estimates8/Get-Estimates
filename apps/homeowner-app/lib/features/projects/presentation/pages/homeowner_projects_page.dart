@@ -9,7 +9,7 @@ import 'package:app/features/projects/data/repositories/firestore_homeowner_proj
 import 'package:app/features/projects/domain/entities/homeowner_project.dart';
 import 'package:app/features/projects/presentation/cubit/homeowner_projects_cubit.dart';
 import 'package:app/presentation/widgets/home_owner_bid_project_summary_card.dart';
-import 'package:app/presentation/widgets/home_owner_dashboard_shell_host.dart';
+import 'package:app/features/shell/presentation/widgets/home_owner_dashboard_shell_host.dart';
 import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
