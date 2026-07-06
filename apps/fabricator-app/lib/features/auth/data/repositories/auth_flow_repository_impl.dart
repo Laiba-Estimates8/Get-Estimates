@@ -32,6 +32,11 @@ class AuthFlowRepositoryImpl implements AuthFlowRepository {
     required String fullName,
     String city = '',
     bool allowProfileCompletion = false,
+    String channel = 'phone',
+    String? sessionId,
+    int cooldownSeconds = 60,
+    int resendAttempt = 0,
+    bool phoneFallbackUnlocked = false,
   }) {
     return _localDataSource.savePendingPhoneVerification(
       phoneNumber: phoneNumber,
@@ -39,6 +44,11 @@ class AuthFlowRepositoryImpl implements AuthFlowRepository {
       fullName: fullName,
       city: city,
       allowProfileCompletion: allowProfileCompletion,
+      channel: channel,
+      sessionId: sessionId,
+      cooldownSeconds: cooldownSeconds,
+      resendAttempt: resendAttempt,
+      phoneFallbackUnlocked: phoneFallbackUnlocked,
     );
   }
 
@@ -50,6 +60,25 @@ class AuthFlowRepositoryImpl implements AuthFlowRepository {
   @override
   Future<void> updatePendingPhoneVerificationId(String verificationId) {
     return _localDataSource.updatePendingPhoneVerificationId(verificationId);
+  }
+
+  @override
+  Future<void> updatePendingPhoneVerificationHybridState({
+    String? channel,
+    String? sessionId,
+    int? cooldownSeconds,
+    int? resendAttempt,
+    bool? phoneFallbackUnlocked,
+    String? verificationId,
+  }) {
+    return _localDataSource.updatePendingPhoneVerificationHybridState(
+      channel: channel,
+      sessionId: sessionId,
+      cooldownSeconds: cooldownSeconds,
+      resendAttempt: resendAttempt,
+      phoneFallbackUnlocked: phoneFallbackUnlocked,
+      verificationId: verificationId,
+    );
   }
 
   @override

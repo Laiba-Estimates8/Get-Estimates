@@ -24,6 +24,8 @@ import 'package:flutter/services.dart';
 enum HomeownerGuestAuthSheetStep { phone, otp, profile }
 
 class HomeownerGuestPhoneAuthSheet extends StatefulWidget {
+  static const int defaultInitialResendSeconds = 60;
+
   const HomeownerGuestPhoneAuthSheet({
     super.key,
     required this.hostContext,
@@ -32,6 +34,10 @@ class HomeownerGuestPhoneAuthSheet extends StatefulWidget {
     this.initialStep = HomeownerGuestAuthSheetStep.phone,
     this.initialPhoneNumber,
     this.initialVerificationId,
+    this.initialSessionId,
+    this.initialChannel = 'phone',
+    this.initialCooldownSeconds = defaultInitialResendSeconds,
+    this.initialPhoneFallbackUnlocked = false,
   });
 
   final BuildContext hostContext;
@@ -40,16 +46,23 @@ class HomeownerGuestPhoneAuthSheet extends StatefulWidget {
   final HomeownerGuestAuthSheetStep initialStep;
   final String? initialPhoneNumber;
   final String? initialVerificationId;
+  final String? initialSessionId;
+  final String initialChannel;
+  final int initialCooldownSeconds;
+  final bool initialPhoneFallbackUnlocked;
 
   static Future<bool?> show(
     BuildContext context, {
     required BuildContext hostContext,
     required String title,
     required String message,
-    HomeownerGuestAuthSheetStep initialStep =
-        HomeownerGuestAuthSheetStep.phone,
+    HomeownerGuestAuthSheetStep initialStep = HomeownerGuestAuthSheetStep.phone,
     String? initialPhoneNumber,
     String? initialVerificationId,
+    String? initialSessionId,
+    String initialChannel = 'phone',
+    int initialCooldownSeconds = defaultInitialResendSeconds,
+    bool initialPhoneFallbackUnlocked = false,
   }) {
     return showModalBottomSheet<bool>(
       context: context,
@@ -65,6 +78,10 @@ class HomeownerGuestPhoneAuthSheet extends StatefulWidget {
         initialStep: initialStep,
         initialPhoneNumber: initialPhoneNumber,
         initialVerificationId: initialVerificationId,
+        initialSessionId: initialSessionId,
+        initialChannel: initialChannel,
+        initialCooldownSeconds: initialCooldownSeconds,
+        initialPhoneFallbackUnlocked: initialPhoneFallbackUnlocked,
       ),
     );
   }
@@ -102,7 +119,10 @@ class _HomeownerGuestPhoneAuthSheetState
 
   HomeownerGuestAuthSheetStep _step = HomeownerGuestAuthSheetStep.phone;
   String? _verificationId;
+  String? _sessionId;
   String _phoneNumber = '';
+  String _otpChannel = 'phone';
+  bool _phoneFallbackUnlocked = false;
   String? _selectedCity;
   bool _hasAcceptedTerms = true;
   bool _isLoading = false;
@@ -164,7 +184,10 @@ class _HomeownerGuestPhoneAuthSheetState
     WidgetsBinding.instance.addObserver(this);
     _step = widget.initialStep;
     _verificationId = widget.initialVerificationId;
+    _sessionId = widget.initialSessionId;
     _phoneNumber = widget.initialPhoneNumber?.trim() ?? '';
+    _otpChannel = widget.initialChannel;
+    _phoneFallbackUnlocked = widget.initialPhoneFallbackUnlocked;
     if (_phoneNumber.isNotEmpty) {
       final digits = _phoneNumber.replaceAll(RegExp(r'[^0-9]'), '');
       final localDigits = digits.startsWith('92') && digits.length >= 12
@@ -175,7 +198,7 @@ class _HomeownerGuestPhoneAuthSheetState
           : localDigits;
     }
     if (_step == HomeownerGuestAuthSheetStep.otp) {
-      _startResendTimer();
+      _startResendTimer(widget.initialCooldownSeconds);
     }
     _otpController.addListener(_onOtpChanged);
   }
@@ -244,9 +267,9 @@ class _HomeownerGuestPhoneAuthSheetState
     }
   }
 
-  void _startResendTimer() {
+  void _startResendTimer([int? seconds]) {
     _resendTimer?.cancel();
-    _secondsRemaining = _initialResendSeconds;
+    _secondsRemaining = seconds ?? _initialResendSeconds;
     _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) {
         timer.cancel();
@@ -316,9 +339,7 @@ class _HomeownerGuestPhoneAuthSheetState
     await HomeownerAuthGate.completeAuthAndResume(widget.hostContext);
   }
 
-  Future<void> _handleSigninResolution(
-    OtpAuthResolution resolution,
-  ) async {
+  Future<void> _handleSigninResolution(OtpAuthResolution resolution) async {
     appDebugLog(
       '[PhoneAuth][guest_auth_sheet] signin resolution '
       'status=${resolution.status.name} '
@@ -377,116 +398,49 @@ class _HomeownerGuestPhoneAuthSheetState
       city: '',
       allowProfileCompletion: true,
     );
-    if (!mounted) return;
-    await _showVerifyingDialog();
-
     try {
-      final stopwatch = Stopwatch()..start();
-      logVerifyPhoneNumberRequest('guest_auth_sheet_get_otp', phoneNumber);
-      logPhoneAuthAttemptContext(
-        phase: 'guest_auth_sheet_get_otp',
+      final result = await _authRepository.requestHybridOtp(
         phoneNumber: phoneNumber,
         flow: HomeownerOtpAuthFlow.signin.value,
-        currentUser: _authRepository.currentUser,
+        requestedRole: 'homeowner',
       );
-      await _authRepository.verifyPhoneNumber(
+      if (result.channel == 'whatsapp') {
+        await LocalStorageService.instance.updatePendingPhoneAuthHybridState(
+          channel: 'whatsapp',
+          sessionId: result.sessionId,
+          cooldownSeconds: result.cooldownSeconds,
+          resendAttempt: result.resendAttempt,
+          phoneFallbackUnlocked: false,
+          verificationId: '',
+        );
+        if (!mounted) return;
+        _startResendTimer(result.cooldownSeconds);
+        setState(() {
+          _verificationId = null;
+          _sessionId = result.sessionId;
+          _otpChannel = 'whatsapp';
+          _phoneFallbackUnlocked = false;
+          _step = HomeownerGuestAuthSheetStep.otp;
+          _isLoading = false;
+          _otpError = '';
+        });
+        await _verificationDialog.showSuccess(context, message: result.message);
+        if (!mounted) return;
+        await _focusOtpField();
+        return;
+      }
+
+      await LocalStorageService.instance.updatePendingPhoneAuthHybridState(
+        channel: 'phone',
+        sessionId: '',
+        cooldownSeconds: result.cooldownSeconds,
+        resendAttempt: result.resendAttempt,
+        phoneFallbackUnlocked: true,
+      );
+      await _startPhoneFallbackFlow(
         phoneNumber: phoneNumber,
-        timeout: const Duration(seconds: 60),
-        verificationCompleted: (PhoneAuthCredential credential) async {
-          logPhoneAuthCallback(
-            'guest_auth_sheet.verifyPhoneNumber(verificationCompleted)',
-            elapsedMs: stopwatch.elapsedMilliseconds,
-          );
-          if (!mounted) return;
-          try {
-            await _authRepository.signInWithPhoneCredential(credential);
-            final resolution = await _authRepository.finalizeOtpAuth(
-              OtpAuthFinalizeRequest(
-                flow: HomeownerOtpAuthFlow.signin,
-                phoneE164: phoneNumber,
-                allowProfileCompletion: true,
-              ),
-            );
-            if (!mounted) return;
-            setState(() => _isLoading = false);
-            await _handleSigninResolution(
-              OtpAuthResolution(
-                status: resolution.status,
-                phoneE164: phoneNumber,
-                uid: resolution.uid,
-                customToken: resolution.customToken,
-                message: resolution.message,
-              ),
-            );
-          } catch (error, stackTrace) {
-            if (!mounted) return;
-            if (error is FirebaseAuthException) {
-              logPhoneAuthException(
-                'guest_auth_sheet.verifyPhoneNumber(verificationCompleted)',
-                error,
-                stackTrace: stackTrace,
-              );
-            }
-            await _clearGuestAuthState();
-            setState(() => _isLoading = false);
-            await _showVerificationFailure(
-              error: error is FirebaseAuthException ? error : null,
-            );
-          }
-        },
-        verificationFailed: (FirebaseAuthException error) async {
-          logPhoneAuthCallback(
-            'guest_auth_sheet.verifyPhoneNumber(verificationFailed)',
-            elapsedMs: stopwatch.elapsedMilliseconds,
-          );
-          if (!mounted) return;
-          logPhoneAuthException(
-            'guest_auth_sheet.verifyPhoneNumber(verificationFailed)',
-            error,
-            stackTrace: StackTrace.current,
-          );
-          await _clearGuestAuthState();
-          setState(() {
-            _isLoading = false;
-            _phoneError = friendlyPhoneAuthVerificationMessage(error);
-          });
-          await _showVerificationFailure(error: error);
-        },
-        codeSent: (String verificationId, int? resendToken) async {
-          await LocalStorageService.instance
-              .updatePendingPhoneAuthVerificationId(verificationId);
-          logPhoneAuthCallback(
-            'guest_auth_sheet.verifyPhoneNumber(codeSent)',
-            elapsedMs: stopwatch.elapsedMilliseconds,
-            verificationId: verificationId,
-            resendToken: resendToken,
-          );
-          if (!mounted) return;
-          _startResendTimer();
-          setState(() {
-            _verificationId = verificationId;
-            _step = HomeownerGuestAuthSheetStep.otp;
-            _isLoading = false;
-            _otpError = '';
-          });
-          await _verificationDialog.showSuccess(
-            context,
-            message: 'We sent an OTP to your phone number.',
-          );
-          if (!mounted) return;
-          await _focusOtpField();
-        },
-        codeAutoRetrievalTimeout: (_) async {
-          logPhoneAuthCallback(
-            'guest_auth_sheet.verifyPhoneNumber(codeAutoRetrievalTimeout)',
-            elapsedMs: stopwatch.elapsedMilliseconds,
-          );
-          if (!mounted) return;
-          setState(() => _isLoading = false);
-          if (_verificationDialog.state == PhoneVerificationUiState.verifying) {
-            await _showVerificationFailure();
-          }
-        },
+        cooldownSeconds: result.cooldownSeconds,
+        resendAttempt: result.resendAttempt,
       );
     } catch (error, stackTrace) {
       if (error is FirebaseAuthException) {
@@ -513,7 +467,13 @@ class _HomeownerGuestPhoneAuthSheetState
   Future<void> _verifyOtp() async {
     if (!_canSubmitOtp) return;
     final verificationId = _verificationId;
-    if (verificationId == null || verificationId.isEmpty) {
+    final sessionId = _sessionId;
+    if (_otpChannel == 'whatsapp' && (sessionId == null || sessionId.isEmpty)) {
+      setState(() => _otpError = 'Session expired. Please resend OTP.');
+      return;
+    }
+    if (_otpChannel != 'whatsapp' &&
+        (verificationId == null || verificationId.isEmpty)) {
       setState(() => _otpError = 'Session expired. Please resend OTP.');
       return;
     }
@@ -524,17 +484,27 @@ class _HomeownerGuestPhoneAuthSheetState
     });
 
     try {
-      final credential = _authRepository.createPhoneCredential(
-        verificationId: verificationId,
-        smsCode: _otpController.text,
-      );
       appDebugLog(
         '[PhoneAuth][guest_auth_sheet.verifyOtp] submitting '
         'phone=${_phoneNumber.isEmpty ? "empty" : "${_phoneNumber.substring(0, 4)}***"} '
-        'verificationIdLen=${verificationId.length} '
+        'channel=$_otpChannel '
+        'verificationIdLen=${verificationId?.length ?? 0} '
+        'sessionIdLen=${sessionId?.length ?? 0} '
         'otpLen=${_otpController.text.length}',
       );
-      await _authRepository.signInWithPhoneCredential(credential);
+      if (_otpChannel == 'whatsapp') {
+        final result = await _authRepository.verifyHybridOtp(
+          sessionId: sessionId!,
+          otp: _otpController.text,
+        );
+        await _authRepository.signInWithCustomToken(result.customToken);
+      } else {
+        final credential = _authRepository.createPhoneCredential(
+          verificationId: verificationId!,
+          smsCode: _otpController.text,
+        );
+        await _authRepository.signInWithPhoneCredential(credential);
+      }
       final resolution = await _authRepository.finalizeOtpAuth(
         OtpAuthFinalizeRequest(
           flow: HomeownerOtpAuthFlow.signin,
@@ -610,71 +580,59 @@ class _HomeownerGuestPhoneAuthSheetState
       city: '',
       allowProfileCompletion: true,
     );
-    if (!mounted) return;
-    await _showVerifyingDialog();
-
     try {
-      final stopwatch = Stopwatch()..start();
-      logVerifyPhoneNumberRequest('guest_auth_sheet_resend', _phoneNumber);
-      await _authRepository.verifyPhoneNumber(
-        phoneNumber: _phoneNumber,
-        timeout: const Duration(seconds: 60),
-        verificationCompleted: (PhoneAuthCredential credential) async {
-          logPhoneAuthCallback(
-            'guest_auth_sheet.resend(verificationCompleted)',
-            elapsedMs: stopwatch.elapsedMilliseconds,
+      if (_otpChannel == 'whatsapp' && !_phoneFallbackUnlocked) {
+        final result = await _authRepository.requestHybridOtp(
+          phoneNumber: _phoneNumber,
+          flow: HomeownerOtpAuthFlow.signin.value,
+          requestedRole: 'homeowner',
+        );
+        if (result.channel == 'whatsapp') {
+          await LocalStorageService.instance.updatePendingPhoneAuthHybridState(
+            channel: 'whatsapp',
+            sessionId: result.sessionId,
+            cooldownSeconds: result.cooldownSeconds,
+            resendAttempt: result.resendAttempt,
+            phoneFallbackUnlocked: false,
+            verificationId: '',
           );
           if (!mounted) return;
-          try {
-            await _authRepository.signInWithPhoneCredential(credential);
-            final resolution = await _authRepository.finalizeOtpAuth(
-              OtpAuthFinalizeRequest(
-                flow: HomeownerOtpAuthFlow.signin,
-                phoneE164: _phoneNumber,
-                allowProfileCompletion: true,
-              ),
-            );
-            if (!mounted) return;
-            setState(() => _isLoading = false);
-            await _handleSigninResolution(resolution);
-          } catch (error) {
-            await _clearGuestAuthState();
-            if (!mounted) return;
-            setState(() => _isLoading = false);
-            await _showVerificationFailure(
-              error: error is FirebaseAuthException ? error : null,
-            );
-          }
-        },
-        verificationFailed: (FirebaseAuthException error) async {
-          if (!mounted) return;
-          await _clearGuestAuthState();
+          _startResendTimer(result.cooldownSeconds);
           setState(() {
-            _isLoading = false;
-            _otpError = friendlyPhoneAuthVerificationMessage(error);
-          });
-          await _showVerificationFailure(error: error);
-        },
-        codeSent: (String verificationId, int? resendToken) async {
-          await LocalStorageService.instance
-              .updatePendingPhoneAuthVerificationId(verificationId);
-          if (!mounted) return;
-          _startResendTimer();
-          setState(() {
-            _verificationId = verificationId;
+            _verificationId = null;
+            _sessionId = result.sessionId;
+            _otpChannel = 'whatsapp';
+            _phoneFallbackUnlocked = false;
             _isLoading = false;
           });
           await _verificationDialog.showSuccess(
             context,
-            message: 'A new OTP has been sent.',
+            message: result.message,
           );
           if (!mounted) return;
           await _focusOtpField(clearFirst: true);
-        },
-        codeAutoRetrievalTimeout: (_) async {
-          if (!mounted) return;
-          setState(() => _isLoading = false);
-        },
+          return;
+        }
+
+        await LocalStorageService.instance.updatePendingPhoneAuthHybridState(
+          channel: 'phone',
+          sessionId: '',
+          cooldownSeconds: result.cooldownSeconds,
+          resendAttempt: result.resendAttempt,
+          phoneFallbackUnlocked: true,
+        );
+        await _startPhoneFallbackFlow(
+          phoneNumber: _phoneNumber,
+          cooldownSeconds: result.cooldownSeconds,
+          resendAttempt: result.resendAttempt,
+        );
+        return;
+      }
+
+      await _startPhoneFallbackFlow(
+        phoneNumber: _phoneNumber,
+        cooldownSeconds: 180,
+        resendAttempt: 3,
       );
     } catch (error) {
       await _clearGuestAuthState();
@@ -803,6 +761,96 @@ class _HomeownerGuestPhoneAuthSheetState
     );
   }
 
+  Future<void> _startPhoneFallbackFlow({
+    required String phoneNumber,
+    required int cooldownSeconds,
+    required int resendAttempt,
+  }) async {
+    if (!mounted) return;
+    await _showVerifyingDialog();
+    final stopwatch = Stopwatch()..start();
+    logVerifyPhoneNumberRequest('guest_auth_sheet_phone_fallback', phoneNumber);
+    await _authRepository.verifyPhoneNumber(
+      phoneNumber: phoneNumber,
+      timeout: const Duration(seconds: 60),
+      verificationCompleted: (PhoneAuthCredential credential) async {
+        logPhoneAuthCallback(
+          'guest_auth_sheet.verifyPhoneNumber(verificationCompleted)',
+          elapsedMs: stopwatch.elapsedMilliseconds,
+        );
+        if (!mounted) return;
+        try {
+          await _authRepository.signInWithPhoneCredential(credential);
+          final resolution = await _authRepository.finalizeOtpAuth(
+            OtpAuthFinalizeRequest(
+              flow: HomeownerOtpAuthFlow.signin,
+              phoneE164: phoneNumber,
+              allowProfileCompletion: true,
+            ),
+          );
+          if (!mounted) return;
+          setState(() => _isLoading = false);
+          await _handleSigninResolution(
+            OtpAuthResolution(
+              status: resolution.status,
+              phoneE164: phoneNumber,
+              uid: resolution.uid,
+              customToken: resolution.customToken,
+              message: resolution.message,
+            ),
+          );
+        } catch (error) {
+          await _clearGuestAuthState();
+          if (!mounted) return;
+          setState(() => _isLoading = false);
+          await _showVerificationFailure(
+            error: error is FirebaseAuthException ? error : null,
+          );
+        }
+      },
+      verificationFailed: (FirebaseAuthException error) async {
+        if (!mounted) return;
+        await _clearGuestAuthState();
+        setState(() {
+          _isLoading = false;
+          _otpError = friendlyPhoneAuthVerificationMessage(error);
+        });
+        await _showVerificationFailure(error: error);
+      },
+      codeSent: (String verificationId, int? resendToken) async {
+        await LocalStorageService.instance.updatePendingPhoneAuthHybridState(
+          channel: 'phone',
+          sessionId: '',
+          cooldownSeconds: cooldownSeconds,
+          resendAttempt: resendAttempt,
+          phoneFallbackUnlocked: true,
+          verificationId: verificationId,
+        );
+        if (!mounted) return;
+        _startResendTimer(cooldownSeconds);
+        setState(() {
+          _verificationId = verificationId;
+          _sessionId = null;
+          _otpChannel = 'phone';
+          _phoneFallbackUnlocked = true;
+          _step = HomeownerGuestAuthSheetStep.otp;
+          _isLoading = false;
+        });
+        await _verificationDialog.showSuccess(
+          context,
+          message:
+              'WhatsApp attempts are used. A new OTP has been sent to your phone.',
+        );
+        if (!mounted) return;
+        await _focusOtpField(clearFirst: true);
+      },
+      codeAutoRetrievalTimeout: (_) async {
+        if (!mounted) return;
+        setState(() => _isLoading = false);
+      },
+    );
+  }
+
   Future<void> _handleBack() async {
     if (_isLoading) return;
     switch (_step) {
@@ -816,6 +864,9 @@ class _HomeownerGuestPhoneAuthSheetState
         setState(() {
           _step = HomeownerGuestAuthSheetStep.phone;
           _verificationId = null;
+          _sessionId = null;
+          _otpChannel = 'phone';
+          _phoneFallbackUnlocked = false;
           _otpController.clear();
           _otpError = '';
         });
@@ -880,7 +931,9 @@ class _HomeownerGuestPhoneAuthSheetState
     final subtitle = switch (_step) {
       HomeownerGuestAuthSheetStep.phone => widget.message,
       HomeownerGuestAuthSheetStep.otp =>
-        'Enter the 6-digit code sent to $_maskedPhone. You will only continue after verification succeeds.',
+        _otpChannel == 'whatsapp'
+            ? 'Enter the 6-digit code sent on WhatsApp to $_maskedPhone. You will only continue after verification succeeds.'
+            : 'Enter the 6-digit code sent to $_maskedPhone. You will only continue after verification succeeds.',
       HomeownerGuestAuthSheetStep.profile =>
         'We verified $_maskedPhone. Add your name and city to finish creating your homeowner account.',
     };
@@ -998,7 +1051,9 @@ class _HomeownerGuestPhoneAuthSheetState
                 child: Text(
                   '+92',
                   style: TextStyle(
-                    color: isDark ? AppColors.darkText : const Color(0xFF252233),
+                    color: isDark
+                        ? AppColors.darkText
+                        : const Color(0xFF252233),
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -1133,7 +1188,8 @@ class _HomeownerGuestPhoneAuthSheetState
               fontWeight: FontWeight.w500,
             ),
           ),
-          // commented for future use
+
+        // commented for future use
         // const SizedBox(height: 10),
         // Container(
         //   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -1157,7 +1213,6 @@ class _HomeownerGuestPhoneAuthSheetState
         //     ),
         //   ),
         // ),
-       
         const SizedBox(height: 16),
         _buildPrimaryButton(
           label: 'Verify OTP',
@@ -1169,8 +1224,10 @@ class _HomeownerGuestPhoneAuthSheetState
           onPressed: _isLoading || _secondsRemaining > 0 ? null : _resendOtp,
           child: Text(
             _secondsRemaining > 0
-                ? 'Resend OTP in ${_secondsRemaining}s'
-                : 'Resend OTP',
+                ? '${_otpChannel == 'whatsapp' ? 'Resend on WhatsApp' : 'Resend by phone'} in ${_secondsRemaining}s'
+                : (_otpChannel == 'whatsapp'
+                      ? 'Resend on WhatsApp'
+                      : 'Resend by phone'),
           ),
         ),
       ],
@@ -1196,10 +1253,8 @@ class _HomeownerGuestPhoneAuthSheetState
           initialValue: _selectedCity,
           items: _pakistanCities
               .map(
-                (city) => DropdownMenuItem<String>(
-                  value: city,
-                  child: Text(city),
-                ),
+                (city) =>
+                    DropdownMenuItem<String>(value: city, child: Text(city)),
               )
               .toList(),
           onChanged: (value) => setState(() => _selectedCity = value),
@@ -1242,7 +1297,9 @@ class _HomeownerGuestPhoneAuthSheetState
           materialTapTargetSize: compact
               ? MaterialTapTargetSize.shrinkWrap
               : MaterialTapTargetSize.padded,
-          visualDensity: compact ? VisualDensity.compact : VisualDensity.standard,
+          visualDensity: compact
+              ? VisualDensity.compact
+              : VisualDensity.standard,
           onChanged: (value) {
             setState(() => _hasAcceptedTerms = value ?? false);
           },
@@ -1253,7 +1310,9 @@ class _HomeownerGuestPhoneAuthSheetState
             child: Text.rich(
               TextSpan(
                 style: TextStyle(
-                  color: isDark ? AppColors.darkMutedText : const Color(0xFF5B6472),
+                  color: isDark
+                      ? AppColors.darkMutedText
+                      : const Color(0xFF5B6472),
                   height: compact ? 1.25 : 1.35,
                   fontSize: compact ? 12.5 : null,
                 ),
@@ -1365,7 +1424,9 @@ class _HomeownerGuestPhoneAuthSheetState
                 children: [
                   _buildHeader(context),
                   SizedBox(
-                    height: _step == HomeownerGuestAuthSheetStep.phone ? 12 : 14,
+                    height: _step == HomeownerGuestAuthSheetStep.phone
+                        ? 12
+                        : 14,
                   ),
                   Container(
                     width: double.infinity,
@@ -1390,10 +1451,11 @@ class _HomeownerGuestPhoneAuthSheetState
                         HomeownerGuestAuthSheetStep.phone => _buildPhoneStep(
                           context,
                         ),
-                        HomeownerGuestAuthSheetStep.otp => _buildOtpStep(context),
-                        HomeownerGuestAuthSheetStep.profile => _buildProfileStep(
+                        HomeownerGuestAuthSheetStep.otp => _buildOtpStep(
                           context,
                         ),
+                        HomeownerGuestAuthSheetStep.profile =>
+                          _buildProfileStep(context),
                       },
                     ),
                   ),

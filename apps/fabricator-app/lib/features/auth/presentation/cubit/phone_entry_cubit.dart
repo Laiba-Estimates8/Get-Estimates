@@ -7,7 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 enum PhoneEntryStatus {
   idle,
-  sendingOtp,
+  requestingOtp,
   codeSent,
   verified,
   restoringPending,
@@ -48,7 +48,7 @@ class PhoneEntryState {
   final AuthNavigationResult? navigation;
 
   bool get isBusy =>
-      status == PhoneEntryStatus.sendingOtp ||
+      status == PhoneEntryStatus.requestingOtp ||
       status == PhoneEntryStatus.restoringPending;
 
   bool get canSend => phoneDigits.length == 10 && agreed && !isBusy;
@@ -129,7 +129,7 @@ class PhoneEntryCubit extends Cubit<PhoneEntryState> {
     final phoneNumber = '+92${state.phoneDigits}';
     emit(
       state.copyWith(
-        status: PhoneEntryStatus.sendingOtp,
+        status: PhoneEntryStatus.requestingOtp,
         clearMessage: true,
         clearNavigation: true,
       ),

@@ -11,6 +11,11 @@ class SavePendingPhoneVerificationUseCase {
     required String fullName,
     String city = '',
     bool allowProfileCompletion = false,
+    String channel = 'phone',
+    String? sessionId,
+    int cooldownSeconds = 60,
+    int resendAttempt = 0,
+    bool phoneFallbackUnlocked = false,
   }) {
     return _repository.savePendingPhoneVerification(
       phoneNumber: phoneNumber,
@@ -18,6 +23,11 @@ class SavePendingPhoneVerificationUseCase {
       fullName: fullName,
       city: city,
       allowProfileCompletion: allowProfileCompletion,
+      channel: channel,
+      sessionId: sessionId,
+      cooldownSeconds: cooldownSeconds,
+      resendAttempt: resendAttempt,
+      phoneFallbackUnlocked: phoneFallbackUnlocked,
     );
   }
 }

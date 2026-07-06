@@ -12,6 +12,11 @@ class PendingPhoneAuthSession {
     required this.city,
     required this.startedAtMs,
     required this.allowProfileCompletion,
+    this.channel = 'phone',
+    this.sessionId,
+    this.cooldownSeconds = 60,
+    this.resendAttempt = 0,
+    this.phoneFallbackUnlocked = false,
     this.verificationId,
   });
 
@@ -21,6 +26,11 @@ class PendingPhoneAuthSession {
   final String city;
   final int startedAtMs;
   final bool allowProfileCompletion;
+  final String channel;
+  final String? sessionId;
+  final int cooldownSeconds;
+  final int resendAttempt;
+  final bool phoneFallbackUnlocked;
   final String? verificationId;
 
   bool get hasVerificationId => verificationId?.isNotEmpty ?? false;
@@ -32,6 +42,11 @@ class PendingPhoneAuthSession {
       if (fullName.isNotEmpty) 'fullName': fullName,
       if (city.isNotEmpty) 'city': city,
       if (allowProfileCompletion) 'allowProfileCompletion': true,
+      'channel': channel,
+      if (sessionId?.isNotEmpty ?? false) 'sessionId': sessionId,
+      'cooldownSeconds': cooldownSeconds,
+      'resendAttempt': resendAttempt,
+      if (phoneFallbackUnlocked) 'phoneFallbackUnlocked': true,
       if (hasVerificationId) 'verificationId': verificationId,
       'restoredPhoneAuth': true,
     };
@@ -60,6 +75,15 @@ class LocalStorageService {
   static const String _kPendingPhoneAuthCity = 'pendingPhoneAuth.city';
   static const String _kPendingPhoneAuthVerificationId =
       'pendingPhoneAuth.verificationId';
+  static const String _kPendingPhoneAuthChannel = 'pendingPhoneAuth.channel';
+  static const String _kPendingPhoneAuthSessionId =
+      'pendingPhoneAuth.sessionId';
+  static const String _kPendingPhoneAuthCooldownSeconds =
+      'pendingPhoneAuth.cooldownSeconds';
+  static const String _kPendingPhoneAuthResendAttempt =
+      'pendingPhoneAuth.resendAttempt';
+  static const String _kPendingPhoneAuthPhoneFallbackUnlocked =
+      'pendingPhoneAuth.phoneFallbackUnlocked';
   static const String _kPendingPhoneAuthStartedAt =
       'pendingPhoneAuth.startedAt';
   static const String _kPendingPhoneAuthAllowProfileCompletion =
@@ -101,6 +125,11 @@ class LocalStorageService {
     required String fullName,
     String city = '',
     bool allowProfileCompletion = false,
+    String channel = 'phone',
+    String? sessionId,
+    int cooldownSeconds = 60,
+    int resendAttempt = 0,
+    bool phoneFallbackUnlocked = false,
   }) async {
     await ensureInitialized();
     await _prefs!.setString(_kPendingPhoneAuthPhone, phoneNumber);
@@ -110,6 +139,18 @@ class LocalStorageService {
     await _prefs!.setBool(
       _kPendingPhoneAuthAllowProfileCompletion,
       allowProfileCompletion,
+    );
+    await _prefs!.setString(_kPendingPhoneAuthChannel, channel);
+    if (sessionId?.trim().isNotEmpty ?? false) {
+      await _prefs!.setString(_kPendingPhoneAuthSessionId, sessionId!.trim());
+    } else {
+      await _prefs!.remove(_kPendingPhoneAuthSessionId);
+    }
+    await _prefs!.setInt(_kPendingPhoneAuthCooldownSeconds, cooldownSeconds);
+    await _prefs!.setInt(_kPendingPhoneAuthResendAttempt, resendAttempt);
+    await _prefs!.setBool(
+      _kPendingPhoneAuthPhoneFallbackUnlocked,
+      phoneFallbackUnlocked,
     );
     await _prefs!.remove(_kPendingPhoneAuthVerificationId);
     await _prefs!.setInt(
@@ -126,6 +167,49 @@ class LocalStorageService {
     await _prefs!.setString(_kPendingPhoneAuthVerificationId, verificationId);
   }
 
+  Future<void> updatePendingPhoneAuthHybridState({
+    String? channel,
+    String? sessionId,
+    int? cooldownSeconds,
+    int? resendAttempt,
+    bool? phoneFallbackUnlocked,
+    String? verificationId,
+  }) async {
+    await ensureInitialized();
+    if (channel != null && channel.trim().isNotEmpty) {
+      await _prefs!.setString(_kPendingPhoneAuthChannel, channel.trim());
+    }
+    if (sessionId != null) {
+      if (sessionId.trim().isEmpty) {
+        await _prefs!.remove(_kPendingPhoneAuthSessionId);
+      } else {
+        await _prefs!.setString(_kPendingPhoneAuthSessionId, sessionId.trim());
+      }
+    }
+    if (cooldownSeconds != null) {
+      await _prefs!.setInt(_kPendingPhoneAuthCooldownSeconds, cooldownSeconds);
+    }
+    if (resendAttempt != null) {
+      await _prefs!.setInt(_kPendingPhoneAuthResendAttempt, resendAttempt);
+    }
+    if (phoneFallbackUnlocked != null) {
+      await _prefs!.setBool(
+        _kPendingPhoneAuthPhoneFallbackUnlocked,
+        phoneFallbackUnlocked,
+      );
+    }
+    if (verificationId != null) {
+      if (verificationId.trim().isEmpty) {
+        await _prefs!.remove(_kPendingPhoneAuthVerificationId);
+      } else {
+        await _prefs!.setString(
+          _kPendingPhoneAuthVerificationId,
+          verificationId.trim(),
+        );
+      }
+    }
+  }
+
   PendingPhoneAuthSession? getPendingPhoneAuth() {
     final phoneNumber = _prefs?.getString(_kPendingPhoneAuthPhone) ?? '';
     final startedAtMs = _prefs?.getInt(_kPendingPhoneAuthStartedAt) ?? 0;
@@ -138,6 +222,12 @@ class LocalStorageService {
       city: _prefs?.getString(_kPendingPhoneAuthCity) ?? '',
       allowProfileCompletion:
           _prefs?.getBool(_kPendingPhoneAuthAllowProfileCompletion) ?? false,
+      channel: _prefs?.getString(_kPendingPhoneAuthChannel) ?? 'phone',
+      sessionId: _prefs?.getString(_kPendingPhoneAuthSessionId),
+      cooldownSeconds: _prefs?.getInt(_kPendingPhoneAuthCooldownSeconds) ?? 60,
+      resendAttempt: _prefs?.getInt(_kPendingPhoneAuthResendAttempt) ?? 0,
+      phoneFallbackUnlocked:
+          _prefs?.getBool(_kPendingPhoneAuthPhoneFallbackUnlocked) ?? false,
       verificationId: _prefs?.getString(_kPendingPhoneAuthVerificationId),
       startedAtMs: startedAtMs,
     );
@@ -158,6 +248,11 @@ class LocalStorageService {
     await _prefs!.remove(_kPendingPhoneAuthFullName);
     await _prefs!.remove(_kPendingPhoneAuthCity);
     await _prefs!.remove(_kPendingPhoneAuthAllowProfileCompletion);
+    await _prefs!.remove(_kPendingPhoneAuthChannel);
+    await _prefs!.remove(_kPendingPhoneAuthSessionId);
+    await _prefs!.remove(_kPendingPhoneAuthCooldownSeconds);
+    await _prefs!.remove(_kPendingPhoneAuthResendAttempt);
+    await _prefs!.remove(_kPendingPhoneAuthPhoneFallbackUnlocked);
     await _prefs!.remove(_kPendingPhoneAuthVerificationId);
     await _prefs!.remove(_kPendingPhoneAuthStartedAt);
   }

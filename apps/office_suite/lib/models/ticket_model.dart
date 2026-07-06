@@ -5,10 +5,12 @@ class TicketModel {
   TicketModel({
     required this.id,
     this.homeownerId,
+    this.fabricatorId,
     required this.subject,
     required this.statusKey,
     required this.preview,
     this.threadType,
+    this.requesterRole,
     this.messages = const [],
     this.assignedTo,
     this.bidId,
@@ -22,6 +24,9 @@ class TicketModel {
   /// From `support_threads.homeownerId` when present.
   final String? homeownerId;
 
+  /// From `support_threads.fabricatorId` when present.
+  final String? fabricatorId;
+
   final String subject;
 
   /// Normalized lowercase: open | pending | resolved | closed | in progress (legacy)
@@ -31,6 +36,7 @@ class TicketModel {
   final String preview;
 
   final String? threadType;
+  final String? requesterRole;
 
   /// Legacy embedded messages (usually empty — real messages live in subcollection).
   final List<Map<String, dynamic>> messages;
@@ -50,12 +56,69 @@ class TicketModel {
   /// Back-compat: CX code compared to `Open`, `In Progress`, …
   String get status => statusLabel;
 
+  bool get isFabricatorSupport =>
+      threadType == 'fabricator_support' ||
+      (fabricatorId?.trim().isNotEmpty ?? false) ||
+      id.startsWith('fabricator_support_');
+
+  bool get isHomeownerSupport =>
+      threadType == 'homeowner_support' ||
+      (homeownerId?.trim().isNotEmpty ?? false) ||
+      id.startsWith('homeowner_support_');
+
+  String get requesterId {
+    if (isFabricatorSupport) {
+      return fabricatorId?.trim().isNotEmpty == true
+          ? fabricatorId!.trim()
+          : _requesterFromIdPrefix(id, 'fabricator_support_');
+    }
+    if (isHomeownerSupport) {
+      return homeownerId?.trim().isNotEmpty == true
+          ? homeownerId!.trim()
+          : _requesterFromIdPrefix(id, 'homeowner_support_');
+    }
+    return '';
+  }
+
+  String get queueLabel {
+    if (isFabricatorSupport) return 'Fabricator Support';
+    if (isHomeownerSupport) return 'Homeowner Support';
+    if (threadType == 'cx_desk') return 'CX Desk';
+    return 'Support';
+  }
+
+  String get requesterLabel {
+    if (isFabricatorSupport) return 'Fabricator';
+    if (isHomeownerSupport) return 'Homeowner';
+    final normalizedRole = requesterRole?.trim().toLowerCase() ?? '';
+    if (normalizedRole.isNotEmpty) {
+      return normalizedRole
+          .split('_')
+          .map((part) =>
+              part.isEmpty ? part : '${part[0].toUpperCase()}${part.substring(1)}')
+          .join(' ');
+    }
+    return 'Customer';
+  }
+
+  String get requesterSummary {
+    final requester = requesterId;
+    if (requester.isEmpty) return requesterLabel;
+    return '$requesterLabel • ${_shortUid(requester)}';
+  }
+
   static String ticketCodeFromDocId(String docId) {
     const pref = 'homeowner_support_';
+    const fabricatorPref = 'fabricator_support_';
     if (docId.startsWith(pref)) {
       final u = docId.substring(pref.length);
       if (u.length <= 12) return 'SUP-${u.toUpperCase()}';
       return 'SUP-${u.substring(0, 8).toUpperCase()}…';
+    }
+    if (docId.startsWith(fabricatorPref)) {
+      final u = docId.substring(fabricatorPref.length);
+      if (u.length <= 12) return 'FAB-${u.toUpperCase()}';
+      return 'FAB-${u.substring(0, 8).toUpperCase()}…';
     }
     if (docId.length <= 14) return 'SUP-${docId.toUpperCase()}';
     return 'SUP-${docId.substring(0, 10).toUpperCase()}…';
@@ -92,14 +155,17 @@ class TicketModel {
         (data['lastMessage'] ?? data['preview'] ?? '').toString().trim();
     final rawSubject = data['subject'];
     final subjTrim = rawSubject?.toString().trim() ?? '';
+    final threadType = data['threadType']?.toString();
     return TicketModel(
       id: doc.id,
       homeownerId: data['homeownerId']?.toString(),
+      fabricatorId: data['fabricatorId']?.toString(),
       subject:
-          subjTrim.isNotEmpty ? subjTrim : 'Support Request',
+          subjTrim.isNotEmpty ? subjTrim : _defaultSubject(threadType, doc.id),
       statusKey: normalizeStatusKey(data['status']),
       preview: last.isEmpty ? 'No messages yet' : last,
-      threadType: data['threadType']?.toString(),
+      threadType: threadType,
+      requesterRole: data['requesterRole']?.toString(),
       messages:
           List<Map<String, dynamic>>.from(data['messages'] ?? const []),
       assignedTo: data['assignedTo']?.toString(),
@@ -109,5 +175,30 @@ class TicketModel {
       updatedAt: (data['updatedAt'] as Timestamp?)?.toDate() ??
           DateTime.fromMillisecondsSinceEpoch(0),
     );
+  }
+
+  static String _defaultSubject(String? threadType, String docId) {
+    if (threadType == 'fabricator_support' ||
+        docId.startsWith('fabricator_support_')) {
+      return 'Fabricator Support';
+    }
+    if (threadType == 'homeowner_support' ||
+        docId.startsWith('homeowner_support_')) {
+      return 'Homeowner Support';
+    }
+    if (threadType == 'cx_desk') {
+      return 'CX Desk Ticket';
+    }
+    return 'Support Request';
+  }
+
+  static String _requesterFromIdPrefix(String docId, String prefix) {
+    if (!docId.startsWith(prefix)) return '';
+    return docId.substring(prefix.length).trim();
+  }
+
+  static String _shortUid(String uid) {
+    if (uid.length <= 10) return uid;
+    return '${uid.substring(0, 6)}…${uid.substring(uid.length - 4)}';
   }
 }

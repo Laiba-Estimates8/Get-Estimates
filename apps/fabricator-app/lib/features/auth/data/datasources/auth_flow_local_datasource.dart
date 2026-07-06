@@ -37,6 +37,11 @@ class AuthFlowLocalDataSource {
     required String fullName,
     String city = '',
     bool allowProfileCompletion = false,
+    String channel = 'phone',
+    String? sessionId,
+    int cooldownSeconds = 60,
+    int resendAttempt = 0,
+    bool phoneFallbackUnlocked = false,
   }) {
     return _localStorageService.savePendingPhoneAuth(
       phoneNumber: phoneNumber,
@@ -44,6 +49,11 @@ class AuthFlowLocalDataSource {
       fullName: fullName,
       city: city,
       allowProfileCompletion: allowProfileCompletion,
+      channel: channel,
+      sessionId: sessionId,
+      cooldownSeconds: cooldownSeconds,
+      resendAttempt: resendAttempt,
+      phoneFallbackUnlocked: phoneFallbackUnlocked,
     );
   }
 
@@ -59,6 +69,11 @@ class AuthFlowLocalDataSource {
       city: session.city,
       startedAtMs: session.startedAtMs,
       allowProfileCompletion: session.allowProfileCompletion,
+      channel: session.channel,
+      cooldownSeconds: session.cooldownSeconds,
+      resendAttempt: session.resendAttempt,
+      phoneFallbackUnlocked: session.phoneFallbackUnlocked,
+      sessionId: session.sessionId,
       verificationId: session.verificationId,
     );
   }
@@ -66,6 +81,24 @@ class AuthFlowLocalDataSource {
   Future<void> updatePendingPhoneVerificationId(String verificationId) {
     return _localStorageService.updatePendingPhoneAuthVerificationId(
       verificationId,
+    );
+  }
+
+  Future<void> updatePendingPhoneVerificationHybridState({
+    String? channel,
+    String? sessionId,
+    int? cooldownSeconds,
+    int? resendAttempt,
+    bool? phoneFallbackUnlocked,
+    String? verificationId,
+  }) {
+    return _localStorageService.updatePendingPhoneAuthHybridState(
+      channel: channel,
+      sessionId: sessionId,
+      cooldownSeconds: cooldownSeconds,
+      resendAttempt: resendAttempt,
+      phoneFallbackUnlocked: phoneFallbackUnlocked,
+      verificationId: verificationId,
     );
   }
 

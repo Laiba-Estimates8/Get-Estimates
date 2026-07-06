@@ -23,10 +23,14 @@ class OtpVerificationState {
     required this.status,
     required this.otpCode,
     required this.secondsRemaining,
+    required this.channel,
+    required this.cooldownSeconds,
+    required this.phoneFallbackUnlocked,
     this.errorMessage,
     this.infoMessage,
     this.navigation,
     this.verificationId,
+    this.sessionId,
     this.phoneNumber = '',
     this.flow = 'phone-signup',
     this.fullNameOverride = '',
@@ -38,15 +42,22 @@ class OtpVerificationState {
         status: OtpVerificationStatus.idle,
         otpCode: '',
         secondsRemaining: 60,
+        channel: 'phone',
+        cooldownSeconds: 60,
+        phoneFallbackUnlocked: false,
       );
 
   final OtpVerificationStatus status;
   final String otpCode;
   final int secondsRemaining;
+  final String channel;
+  final int cooldownSeconds;
+  final bool phoneFallbackUnlocked;
   final String? errorMessage;
   final String? infoMessage;
   final AuthNavigationResult? navigation;
   final String? verificationId;
+  final String? sessionId;
   final String phoneNumber;
   final String flow;
   final String fullNameOverride;
@@ -73,19 +84,28 @@ class OtpVerificationState {
     AuthNavigationResult? navigation,
     bool clearNavigation = false,
     String? verificationId,
+    String? sessionId,
     String? phoneNumber,
     String? flow,
     String? fullNameOverride,
     bool? allowGuestProfileCompletion,
+    String? channel,
+    int? cooldownSeconds,
+    bool? phoneFallbackUnlocked,
   }) {
     return OtpVerificationState(
       status: status ?? this.status,
       otpCode: otpCode ?? this.otpCode,
       secondsRemaining: secondsRemaining ?? this.secondsRemaining,
+      channel: channel ?? this.channel,
+      cooldownSeconds: cooldownSeconds ?? this.cooldownSeconds,
+      phoneFallbackUnlocked:
+          phoneFallbackUnlocked ?? this.phoneFallbackUnlocked,
       errorMessage: clearError ? null : errorMessage ?? this.errorMessage,
       infoMessage: clearInfo ? null : infoMessage ?? this.infoMessage,
       navigation: clearNavigation ? null : navigation ?? this.navigation,
       verificationId: verificationId ?? this.verificationId,
+      sessionId: sessionId ?? this.sessionId,
       phoneNumber: phoneNumber ?? this.phoneNumber,
       flow: flow ?? this.flow,
       fullNameOverride: fullNameOverride ?? this.fullNameOverride,
@@ -109,28 +129,36 @@ class OtpVerificationCubit extends Cubit<OtpVerificationState> {
 
   void initialize({
     String? verificationId,
+    String? sessionId,
     String phoneNumber = '',
     String flow = 'phone-signup',
     String fullNameOverride = '',
     bool allowGuestProfileCompletion = false,
+    String channel = 'phone',
+    int cooldownSeconds = 60,
+    bool phoneFallbackUnlocked = false,
   }) {
     _resendTimer?.cancel();
     emit(
       state.copyWith(
         status: OtpVerificationStatus.idle,
         verificationId: verificationId,
+        sessionId: sessionId,
         phoneNumber: phoneNumber,
         flow: flow,
         fullNameOverride: fullNameOverride,
         allowGuestProfileCompletion: allowGuestProfileCompletion,
+        channel: channel,
+        cooldownSeconds: cooldownSeconds,
+        phoneFallbackUnlocked: phoneFallbackUnlocked,
         otpCode: '',
-        secondsRemaining: 60,
+        secondsRemaining: cooldownSeconds,
         clearError: true,
         clearInfo: true,
         clearNavigation: true,
       ),
     );
-    _startResendTimer();
+    _startResendTimer(cooldownSeconds);
   }
 
   void updateOtpCode(String rawValue) {
@@ -147,7 +175,8 @@ class OtpVerificationCubit extends Cubit<OtpVerificationState> {
 
   Future<void> verifyOtp() async {
     final verificationId = state.verificationId;
-    if (verificationId == null || verificationId.isEmpty) {
+    if (state.channel != 'whatsapp' &&
+        (verificationId == null || verificationId.isEmpty)) {
       emit(
         state.copyWith(
           status: OtpVerificationStatus.failure,
@@ -166,10 +195,12 @@ class OtpVerificationCubit extends Cubit<OtpVerificationState> {
       ),
     );
     final result = await _submitOtpVerification(
-      verificationId: verificationId,
+      verificationId: verificationId ?? '',
       smsCode: state.otpCode,
       phoneNumber: state.phoneNumber,
       draft: _loadDraft(),
+      channel: state.channel,
+      sessionId: state.sessionId,
       fullNameOverride: state.fullNameOverride,
       allowGuestProfileCompletion: state.allowGuestProfileCompletion,
     );
@@ -210,22 +241,36 @@ class OtpVerificationCubit extends Cubit<OtpVerificationState> {
       phoneNumber: state.phoneNumber,
       flow: state.flow,
       draft: _loadDraft(),
+      currentChannel: state.channel,
       fullNameOverride: state.fullNameOverride,
       allowGuestProfileCompletion: state.allowGuestProfileCompletion,
+      phoneFallbackUnlocked: state.phoneFallbackUnlocked,
     );
     result.when(
       success: (value) {
+        final args = value.navigation.arguments ?? const <String, dynamic>{};
         final nextVerificationId =
-            value.navigation.arguments?['verificationId'] as String? ??
-            state.verificationId;
+            args['verificationId'] as String? ?? state.verificationId;
+        final nextSessionId = args['sessionId'] as String? ?? state.sessionId;
+        final nextChannel = (args['channel'] as String?) ?? state.channel;
+        final nextCooldown =
+            (args['cooldownSeconds'] as int?) ?? state.cooldownSeconds;
+        final nextPhoneFallbackUnlocked =
+            (args['phoneFallbackUnlocked'] as bool?) ??
+            state.phoneFallbackUnlocked;
         emit(
           state.copyWith(
             status: OtpVerificationStatus.resendSuccess,
             infoMessage: value.message,
             verificationId: nextVerificationId,
+            sessionId: nextSessionId,
+            channel: nextChannel,
+            cooldownSeconds: nextCooldown,
+            phoneFallbackUnlocked: nextPhoneFallbackUnlocked,
+            secondsRemaining: nextCooldown,
           ),
         );
-        _startResendTimer();
+        _startResendTimer(nextCooldown);
       },
       failure: (failure) {
         emit(
@@ -249,8 +294,11 @@ class OtpVerificationCubit extends Cubit<OtpVerificationState> {
     );
   }
 
-  void _startResendTimer() {
+  void _startResendTimer([int? seconds]) {
     _resendTimer?.cancel();
+    if (seconds != null && state.secondsRemaining != seconds) {
+      emit(state.copyWith(secondsRemaining: seconds));
+    }
     _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (isClosed) {
         timer.cancel();
