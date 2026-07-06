@@ -345,3 +345,25 @@ Why:
 Related migration record:
 
 - [2026-07-04-010-shared-firebase-functions-home-consolidation.md](./migrations/2026-07-04-010-shared-firebase-functions-home-consolidation.md)
+
+## 2026-07-05 - Blog Publishing Admin Panel Permission Alignment
+
+- `schema_version`: `2026.07.05.1`
+- `firestore_rules_version`: `2026.07.05.1`
+- `firestore_indexes_version`: `2026.07.03.1`
+- `storage_policy_version`: `2026.07.04.3`
+
+What changed:
+
+- added the shared `blog_posts` collection contract for public website blog publishing
+- allowed public reads only for published blog posts
+- aligned draft, publish, update, and delete access with recognized admin-panel profiles, including accounts marked with `isAdmin`, `adminPanel`, `adminScope: admin_panel`, `portal: admin_panel`, or an allowed `adminPanelRole`
+
+Why:
+
+- the admin Blog Manager route could open for valid admin-panel users, but Firestore could still deny `blog_posts` reads and writes when the user's profile used admin-panel flags instead of one of the narrower role strings
+- the website needs public read access to published posts while draft content remains protected
+
+Related migration record:
+
+- [2026-07-05-001-blog-publishing-admin-panel-permission-alignment.md](./migrations/2026-07-05-001-blog-publishing-admin-panel-permission-alignment.md)

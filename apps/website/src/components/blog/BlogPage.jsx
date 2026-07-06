@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FOOTER } from "../../data/furnitureDemo";
 import {
   getBlogStructuredData,
@@ -6,6 +6,7 @@ import {
   getWebPageStructuredData,
   setSeo,
 } from "../../lib/seo";
+import { fetchPublishedBlogPosts } from "../../lib/blogPostsApi";
 import { EstimatesNav } from "../estimates/EstimatesNav";
 
 const FEATURED_STORY = {
@@ -120,6 +121,25 @@ export function BlogPage() {
   const [activeStory, setActiveStory] = useState(null);
   const [commentsByStory, setCommentsByStory] = useState({});
   const [commentForm, setCommentForm] = useState({ name: "", email: "", comment: "" });
+  const [remotePosts, setRemotePosts] = useState([]);
+  const [blogLoading, setBlogLoading] = useState(true);
+  const [blogError, setBlogError] = useState("");
+
+  const { hasRemotePosts, featuredStory, stories, allStories } = useMemo(() => {
+    const hasPosts = remotePosts.length > 0;
+    const featured = (hasPosts && (remotePosts.find((post) => post.featured) || remotePosts[0])) || FEATURED_STORY;
+    const list = hasPosts
+      ? (remotePosts.length === 1 ? remotePosts : remotePosts.filter((post) => post.id !== featured.id))
+      : STORIES;
+    return {
+      hasRemotePosts: hasPosts,
+      featuredStory: featured,
+      stories: list,
+      allStories: [featured, ...list].filter(
+        (post, index, collection) => collection.findIndex((entry) => entry.id === post.id) === index,
+      ),
+    };
+  }, [remotePosts]);
 
   useEffect(() => {
     setSeo({
@@ -150,10 +170,31 @@ export function BlogPage() {
           image: "/home-furnishing.jpg",
           type: "Blog",
         }),
-        getBlogStructuredData({ posts: [FEATURED_STORY, ...STORIES] }),
+        getBlogStructuredData({ posts: allStories }),
       ],
     });
     window.scrollTo(0, 0);
+  }, [allStories]);
+
+  useEffect(() => {
+    let alive = true;
+    fetchPublishedBlogPosts()
+      .then((result) => {
+        if (!alive) return;
+        setRemotePosts(result.posts || []);
+        setBlogError(result.error || "");
+      })
+      .catch((error) => {
+        if (!alive) return;
+        setBlogError(String(error?.message || error || "Could not load published blog posts."));
+      })
+      .finally(() => {
+        if (!alive) return;
+        setBlogLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -176,13 +217,13 @@ export function BlogPage() {
   }, [activeStory]);
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
-  const visibleStories = STORIES.filter((story) => {
+  const visibleStories = stories.filter((story) => {
     if (!normalizedQuery) {
       return true;
     }
 
     return [story.title, story.topic, story.tag, story.excerpt].some((value) =>
-      value.toLowerCase().includes(normalizedQuery),
+      String(value ?? "").toLowerCase().includes(normalizedQuery),
     );
   });
 
@@ -254,9 +295,9 @@ export function BlogPage() {
         <section className="blog-page__banner" id="featured">
           <div className="blog-page__banner-inner">
             <div className="blog-page__banner-copy">
-              <p className="blog-page__banner-kicker">{FEATURED_STORY.badge}</p>
-              <h1 className="blog-page__banner-title">{FEATURED_STORY.title}</h1>
-              <p className="blog-page__banner-text">{FEATURED_STORY.excerpt}</p>
+              <p className="blog-page__banner-kicker">{featuredStory.badge || featuredStory.tag || "Featured story"}</p>
+              <h1 className="blog-page__banner-title">{featuredStory.title}</h1>
+              <p className="blog-page__banner-text">{featuredStory.excerpt}</p>
               <div className="blog-page__banner-actions">
                 <a href="#stories" className="blog-page__cta blog-page__cta--solid">
                   Browse stories
@@ -273,11 +314,11 @@ export function BlogPage() {
             </div>
             <div className="blog-page__banner-card">
               <div className="blog-page__banner-media">
-                <img src={FEATURED_STORY.image} alt={FEATURED_STORY.title} />
+                <img src={featuredStory.image} alt={featuredStory.title} />
               </div>
               <div className="blog-page__banner-meta">
-                <span>{FEATURED_STORY.tag}</span>
-                <span>{FEATURED_STORY.meta}</span>
+                <span>{featuredStory.tag}</span>
+                <span>{featuredStory.meta}</span>
               </div>
             </div>
           </div>
@@ -289,9 +330,16 @@ export function BlogPage() {
               <p className="blog-page__section-kicker">Latest reads</p>
               <h2 className="blog-page__section-title">Fresh ideas for every corner of the home</h2>
               <p className="blog-page__section-sub">
-                {visibleStories.length} {visibleStories.length === 1 ? "story" : "stories"} ready to explore.
+                {blogLoading
+                  ? "Loading published stories..."
+                  : `${visibleStories.length} ${visibleStories.length === 1 ? "story" : "stories"} ready to explore.`}
               </p>
             </div>
+            {blogError && !hasRemotePosts ? (
+              <div className="blog-page__empty">
+                <p>Showing editorial starter stories while the live blog feed is unavailable.</p>
+              </div>
+            ) : null}
 
             {visibleStories.length ? (
               <div className="blog-page__grid">
@@ -329,7 +377,7 @@ export function BlogPage() {
           <div className="est-furn-footer__inner">
             <div className="est-furn-footer__brand">
               <div className="est-furn-footer__logo">
-                <img src="/logo-dark-transparent.png?v=2" alt="Get Estimates" className="est-furn-footer__logo-img" />
+                <img src="/estimates-logo-white-text-transparent.png?v=1" alt="Get Estimates" className="est-furn-footer__logo-img" />
               </div>
               <p className="est-furn-footer__tagline">
                 Elegant furniture, clear estimates, and white-glove delivery for rooms that feel thoughtfully finished.
@@ -462,7 +510,7 @@ export function BlogPage() {
               <p className="blog-page__modal-excerpt">{activeStory.excerpt}</p>
 
               <div className="blog-page__modal-copy">
-                {activeStory.body.map((paragraph) => (
+                {(activeStory.body || []).map((paragraph) => (
                   <p key={paragraph}>{paragraph}</p>
                 ))}
               </div>

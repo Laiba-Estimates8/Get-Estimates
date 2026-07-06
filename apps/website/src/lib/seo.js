@@ -4,7 +4,7 @@ const BRAND_NAME = "Get Estimates";
 const BRAND_ALTERNATE_NAME = "Murad Furnihome";
 const BRAND_DESCRIPTION =
   "Get Estimates helps homeowners browse furniture, live design inspiration, and estimate-ready home project ideas for doors, windows, wardrobes, ceilings, furnishing, marble, tiles, and room design.";
-const BRAND_EMAIL = "laiba.getestimates.pk@gmail.com";
+const BRAND_EMAIL = "hello@getestimates.pk";
 const SOCIAL_PROFILES = [
   "https://www.facebook.com/getestimates.pk/",
   "https://www.instagram.com/getestimates.pk/",

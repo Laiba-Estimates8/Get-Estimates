@@ -96,7 +96,7 @@ async function sendContactEmail({ contactEmail, formData, projectTypeLabel, budg
 }
 
 export function ContactSection() {
-  const contactEmail = "laiba.getestimates.pk@gmail.com";
+  const contactEmail = "hello@getestimates.pk";
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -160,7 +160,7 @@ export function ContactSection() {
       setHasAgreed(false);
       setSubmitMessage({
         type: "success",
-        text: "Your message was sent successfully to laiba.getestimates.pk@gmail.com.",
+        text: "Your message was sent successfully to hello@getestimates.pk.",
       });
     } catch (error) {
       setSubmitMessage({

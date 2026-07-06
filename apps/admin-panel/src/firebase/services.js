@@ -1501,6 +1501,7 @@ export async function uploadGalleryImage(file, metadata = {}) {
 
 const INSPIRATION_GALLERY_COLLECTION = "inspiration_gallery";
 const PRODUCT_DRAFTS_COLLECTION = "product_drafts";
+const BLOG_POSTS_COLLECTION = "blog_posts";
 
 function currentAdminActorMeta() {
   const user = auth.currentUser;
@@ -1513,6 +1514,130 @@ function currentAdminActorMeta() {
     createdByEmail: email,
     createdByName: displayName,
   };
+}
+
+function slugifyBlogPostId(value) {
+  return String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 90);
+}
+
+function readBlogPostDateMs(value) {
+  if (!value) return 0;
+  if (typeof value?.toMillis === "function") return value.toMillis();
+  if (typeof value === "string") {
+    const parsed = Date.parse(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+  return 0;
+}
+
+function normalizeBlogPostDoc(snapshot) {
+  const data = snapshot.data() ?? {};
+  const body = Array.isArray(data.body)
+    ? data.body.map((p) => String(p ?? "").trim()).filter(Boolean)
+    : String(data.bodyText ?? "")
+        .split(/\n{2,}/)
+        .map((p) => p.trim())
+        .filter(Boolean);
+  return {
+    id: snapshot.id,
+    slug: String(data.slug ?? snapshot.id).trim(),
+    title: String(data.title ?? "").trim(),
+    excerpt: String(data.excerpt ?? "").trim(),
+    topic: String(data.topic ?? "").trim(),
+    tag: String(data.tag ?? data.topic ?? "").trim(),
+    imageUrl: String(data.imageUrl ?? "").trim(),
+    status: String(data.status ?? "draft").trim().toLowerCase() === "published" ? "published" : "draft",
+    featured: Boolean(data.featured),
+    meta: String(data.meta ?? "").trim(),
+    body,
+    bodyText: body.join("\n\n"),
+    publishedAt: data.publishedAt ?? null,
+    updatedAt: data.updatedAt ?? null,
+    createdAt: data.createdAt ?? null,
+    sortMs: readBlogPostDateMs(data.publishedAt) || readBlogPostDateMs(data.updatedAt) || readBlogPostDateMs(data.createdAt),
+  };
+}
+
+export async function listBlogPosts(maxItems = 200) {
+  const cap = Math.max(1, Math.min(Number(maxItems) || 200, 500));
+  let snapshot;
+  try {
+    snapshot = await getDocs(query(collection(db, BLOG_POSTS_COLLECTION), orderBy("updatedAt", "desc"), limit(cap)));
+  } catch {
+    snapshot = await getDocs(query(collection(db, BLOG_POSTS_COLLECTION), limit(cap)));
+  }
+  return snapshot.docs.map(normalizeBlogPostDoc).sort((a, b) => b.sortMs - a.sortMs);
+}
+
+export async function saveBlogPost(input = {}, existingId = "") {
+  const title = String(input.title ?? "").trim();
+  if (!title) throw new Error("Blog title is required.");
+
+  const slug = slugifyBlogPostId(input.slug || title);
+  if (!slug) throw new Error("Blog slug is required.");
+
+  const status = String(input.status ?? "draft").trim().toLowerCase() === "published" ? "published" : "draft";
+  const body = Array.isArray(input.body)
+    ? input.body.map((p) => String(p ?? "").trim()).filter(Boolean)
+    : String(input.bodyText ?? "")
+        .split(/\n{2,}/)
+        .map((p) => p.trim())
+        .filter(Boolean);
+  if (status === "published" && body.length === 0) {
+    throw new Error("Published blog posts need body content.");
+  }
+
+  const docId = slugifyBlogPostId(existingId) || slug;
+  const actorMeta = currentAdminActorMeta();
+  const refDoc = doc(db, BLOG_POSTS_COLLECTION, docId);
+  const existing = await getDoc(refDoc);
+  const now = serverTimestamp();
+  const wasPublished = String(existing.data()?.status ?? "").toLowerCase() === "published";
+
+  const payload = {
+    slug,
+    title,
+    excerpt: String(input.excerpt ?? "").trim(),
+    topic: String(input.topic ?? "").trim() || "Home ideas",
+    tag: String(input.tag ?? input.topic ?? "").trim() || "Home ideas",
+    imageUrl: String(input.imageUrl ?? "").trim(),
+    status,
+    featured: Boolean(input.featured),
+    meta: String(input.meta ?? "").trim() || `${Math.max(1, Math.ceil(body.join(" ").split(/\s+/).filter(Boolean).length / 180))} min read`,
+    body,
+    bodyText: body.join("\n\n"),
+    updatedAt: now,
+    updatedBy: actorMeta.createdBy,
+    updatedByUid: actorMeta.createdByUid,
+    updatedByEmail: actorMeta.createdByEmail,
+    updatedByName: actorMeta.createdByName,
+    ...(existing.exists() ? {} : { createdAt: now, ...actorMeta }),
+    ...(status === "published" && !wasPublished ? { publishedAt: now } : {}),
+  };
+
+  await setDoc(refDoc, payload, { merge: true });
+
+  if (existingId && existingId !== docId) {
+    const oldRef = doc(db, BLOG_POSTS_COLLECTION, existingId);
+    const oldSnap = await getDoc(oldRef);
+    if (oldSnap.exists()) {
+      await deleteDoc(oldRef);
+    }
+  }
+
+  return { id: docId, ...payload };
+}
+
+export async function deleteBlogPost(postId) {
+  const id = String(postId ?? "").trim();
+  if (!id) throw new Error("Missing blog post id.");
+  await deleteDoc(doc(db, BLOG_POSTS_COLLECTION, id));
 }
 
 /**

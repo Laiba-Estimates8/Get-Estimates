@@ -26,6 +26,7 @@
 - `inspiration_gallery`
 - `products`
 - `categories`
+- published `blog_posts`
 - selected auth/session state through Firebase Auth
 
 ## Main Shared Collections Write

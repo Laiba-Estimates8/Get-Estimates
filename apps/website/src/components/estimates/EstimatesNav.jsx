@@ -42,6 +42,9 @@ export function EstimatesNav({ currentPath = "/" }) {
   const [scrolled, setScrolled] = useState(isInnerPage);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [navSearchQuery, setNavSearchQuery] = useState(() => readGallerySearchQuery());
+  const logoSrc = !scrolled && !isInnerPage
+    ? "/estimates-logo-white-text-transparent.png?v=1"
+    : "/Asset 1.png?v=2";
 
   useEffect(() => {
     const fn = () => setScrolled(isInnerPage || window.scrollY > 120);
@@ -128,7 +131,7 @@ export function EstimatesNav({ currentPath = "/" }) {
           aria-label="Get Estimates – Home"
           onClick={currentPath === "/" ? closeMobileMenu : undefined}
         >
-          <img src="/Asset 1.png?v=2" alt="Get Estimates" width={210} height={40} />
+          <img src={logoSrc} alt="Get Estimates" width={210} height={40} />
         </a>
 
         {/* Desktop Centre links */}
