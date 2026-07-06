@@ -2010,159 +2010,160 @@ class _HomeOwnerInspirationGalleryPageState
                                 ),
                               ),
                             ),
-                          if (displayFilters.isNotEmpty ||
-                              _activeFilterCount > 0) ...[
-                            SizedBox(height: data.sy(4)),
-                            Builder(
-                              builder: (ctx) {
-                                final appliedSet = _appliedAdvancedFilters
-                                    .map((l) => l.toLowerCase())
-                                    .toSet();
+                          // if (displayFilters.isNotEmpty ||
+                          //     _activeFilterCount > 0) ...[
+                          //   SizedBox(height: data.sy(4)),
+                          //   Builder(
+                          //     builder: (ctx) {
+                          //       final appliedSet = _appliedAdvancedFilters
+                          //           .map((l) => l.toLowerCase())
+                          //           .toSet();
 
-                                final seen = <String>{};
-                                final ordered =
-                                    <({String label, bool selected})>[];
+                          //       final seen = <String>{};
+                          //       final ordered =
+                          //           <({String label, bool selected})>[];
 
-                                for (final applied in _appliedAdvancedFilters) {
-                                  final key = applied.toLowerCase();
-                                  if (seen.contains(key)) continue;
-                                  seen.add(key);
-                                  final canonical = displayFilters.firstWhere(
-                                    (f) => f.toLowerCase() == key,
-                                    orElse: () => applied,
-                                  );
-                                  ordered.add((
-                                    label: canonical,
-                                    selected: true,
-                                  ));
-                                }
+                          //       for (final applied in _appliedAdvancedFilters) {
+                          //         final key = applied.toLowerCase();
+                          //         if (seen.contains(key)) continue;
+                          //         seen.add(key);
+                          //         final canonical = displayFilters.firstWhere(
+                          //           (f) => f.toLowerCase() == key,
+                          //           orElse: () => applied,
+                          //         );
+                          //         ordered.add((
+                          //           label: canonical,
+                          //           selected: true,
+                          //         ));
+                          //       }
 
-                                if (_activeFilter != 'All' &&
-                                    isInspirationUserVisibleTag(
-                                      _activeFilter,
-                                    ) &&
-                                    !seen.contains(
-                                      _activeFilter.toLowerCase(),
-                                    )) {
-                                  seen.add(_activeFilter.toLowerCase());
-                                  ordered.add((
-                                    label: _activeFilter,
-                                    selected: true,
-                                  ));
-                                }
+                          //       if (_activeFilter != 'All' &&
+                          //           isInspirationUserVisibleTag(
+                          //             _activeFilter,
+                          //           ) &&
+                          //           !seen.contains(
+                          //             _activeFilter.toLowerCase(),
+                          //           )) {
+                          //         seen.add(_activeFilter.toLowerCase());
+                          //         ordered.add((
+                          //           label: _activeFilter,
+                          //           selected: true,
+                          //         ));
+                          //       }
 
-                                for (final filter in displayFilters) {
-                                  if (!isInspirationUserVisibleTag(filter)) {
-                                    continue;
-                                  }
-                                  final key = filter.toLowerCase();
-                                  if (seen.contains(key)) continue;
-                                  seen.add(key);
-                                  ordered.add((label: filter, selected: false));
-                                }
+                          //       for (final filter in displayFilters) {
+                          //         if (!isInspirationUserVisibleTag(filter)) {
+                          //           continue;
+                          //         }
+                          //         final key = filter.toLowerCase();
+                          //         if (seen.contains(key)) continue;
+                          //         seen.add(key);
+                          //         ordered.add((label: filter, selected: false));
+                          //       }
 
-                                Widget chip({
-                                  required String label,
-                                  required bool selected,
-                                  required VoidCallback onTap,
-                                }) {
-                                  final isDark =
-                                      Theme.of(context).brightness ==
-                                      Brightness.dark;
-                                  return Padding(
-                                    padding: EdgeInsets.only(right: data.sx(8)),
-                                    child: InkWell(
-                                      onTap: onTap,
-                                      borderRadius: BorderRadius.circular(
-                                        data.sr(20),
-                                      ),
-                                      child: Container(
-                                        padding: EdgeInsets.symmetric(
-                                          horizontal: homeOwnerTabletInset(
-                                            data,
-                                          ),
-                                        ),
-                                        decoration: BoxDecoration(
-                                          gradient: selected
-                                              ? AppColors.primaryGrGradient
-                                              : null,
-                                          color: selected
-                                              ? null
-                                              : (isDark
-                                                    ? darkHeaderSurface
-                                                    : Colors.white),
-                                          borderRadius: BorderRadius.circular(
-                                            data.sr(20),
-                                          ),
-                                          border: Border.all(
-                                            color: selected
-                                                ? Colors.transparent
-                                                : (isDark
-                                                      ? AppColors.darkBorder
-                                                      : const Color(
-                                                          0xFFE5E5E5,
-                                                        )),
-                                          ),
-                                        ),
-                                        child: Center(
-                                          child: Text(
-                                            label,
-                                            style: TextStyle(
-                                              color: selected
-                                                  ? Colors.white
-                                                  : (isDark
-                                                        ? AppColors
-                                                              .darkMutedText
-                                                        : const Color(
-                                                            0xFF646464,
-                                                          )),
-                                              fontWeight: FontWeight.w500,
-                                              fontSize: data
-                                                  .sp(13)
-                                                  .clamp(11.0, 13.0),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                }
+                          //       Widget chip({
+                          //         required String label,
+                          //         required bool selected,
+                          //         required VoidCallback onTap,
+                          //       }) {
+                          //         final isDark =
+                          //             Theme.of(context).brightness ==
+                          //             Brightness.dark;
+                          //         return Padding(
+                          //           padding: EdgeInsets.only(right: data.sx(8)),
+                          //           child: InkWell(
+                          //             onTap: onTap,
+                          //             borderRadius: BorderRadius.circular(
+                          //               data.sr(20),
+                          //             ),
+                          //             child: Container(
+                          //               padding: EdgeInsets.symmetric(
+                          //                 horizontal: homeOwnerTabletInset(
+                          //                   data,
+                          //                 ),
+                          //               ),
+                          //               decoration: BoxDecoration(
+                          //                 gradient: selected
+                          //                     ? AppColors.primaryGrGradient
+                          //                     : null,
+                          //                 color: selected
+                          //                     ? null
+                          //                     : (isDark
+                          //                           ? darkHeaderSurface
+                          //                           : Colors.white),
+                          //                 borderRadius: BorderRadius.circular(
+                          //                   data.sr(20),
+                          //                 ),
+                          //                 border: Border.all(
+                          //                   color: selected
+                          //                       ? Colors.transparent
+                          //                       : (isDark
+                          //                             ? AppColors.darkBorder
+                          //                             : const Color(
+                          //                                 0xFFE5E5E5,
+                          //                               )),
+                          //                 ),
+                          //               ),
+                          //               child: Center(
+                          //                 child: Text(
+                          //                   label,
+                          //                   style: TextStyle(
+                          //                     color: selected
+                          //                         ? Colors.white
+                          //                         : (isDark
+                          //                               ? AppColors
+                          //                                     .darkMutedText
+                          //                               : const Color(
+                          //                                   0xFF646464,
+                          //                                 )),
+                          //                     fontWeight: FontWeight.w500,
+                          //                     fontSize: data
+                          //                         .sp(13)
+                          //                         .clamp(11.0, 13.0),
+                          //                   ),
+                          //                 ),
+                          //               ),
+                          //             ),
+                          //           ),
+                          //         );
+                          //       }
 
-                                return SizedBox(
-                                  height: data.sy(38).clamp(34.0, 42.0),
-                                  child: ListView(
-                                    scrollDirection: Axis.horizontal,
-                                    physics: const ClampingScrollPhysics(),
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: data.sx(8),
-                                    ),
-                                    children: ordered.map((entry) {
-                                      final isApplied = appliedSet.contains(
-                                        entry.label.toLowerCase(),
-                                      );
-                                      final isActive =
-                                          entry.label == _activeFilter;
-                                      return chip(
-                                        label: entry.label,
-                                        selected: entry.selected,
-                                        onTap: () {
-                                          if (isApplied) {
-                                            _removeAdvancedFilter(entry.label);
-                                          } else {
-                                            setState(
-                                              () => _activeFilter = isActive
-                                                  ? 'All'
-                                                  : entry.label,
-                                            );
-                                          }
-                                        },
-                                      );
-                                    }).toList(),
-                                  ),
-                                );
-                              },
-                            ),
-                          ],
+                          //       return SizedBox(
+                          //         height: data.sy(38).clamp(34.0, 42.0),
+                          //         child: ListView(
+                          //           scrollDirection: Axis.horizontal,
+                          //           physics: const ClampingScrollPhysics(),
+                          //           padding: EdgeInsets.symmetric(
+                          //             horizontal: data.sx(8),
+                          //           ),
+                          //           children: ordered.map((entry) {
+                          //             final isApplied = appliedSet.contains(
+                          //               entry.label.toLowerCase(),
+                          //             );
+                          //             final isActive =
+                          //                 entry.label == _activeFilter;
+                          //             return chip(
+                          //               label: entry.label,
+                          //               selected: entry.selected,
+                          //               onTap: () {
+                          //                 if (isApplied) {
+                          //                   _removeAdvancedFilter(entry.label);
+                          //                 } else {
+                          //                   setState(
+                          //                     () => _activeFilter = isActive
+                          //                         ? 'All'
+                          //                         : entry.label,
+                          //                   );
+                          //                 }
+                          //               },
+                          //             );
+                          //           }).toList(),
+                          //         ),
+                          //       );
+                          //     },
+                          //   ),
+                          // ],
+                          
                           SizedBox(height: data.sy(6)),
                         ],
                       ),
