@@ -31,6 +31,8 @@ import 'package:app/features/auth/domain/usecases/create_phone_credential_usecas
 import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
 import 'package:app/features/auth/domain/usecases/load_fabricator_verification_draft_usecase.dart';
 import 'package:app/features/auth/domain/usecases/load_pending_phone_verification_usecase.dart';
+import 'package:app/features/auth/domain/usecases/finalize_verified_otp_session_usecase.dart';
+import 'package:app/features/auth/domain/usecases/request_hybrid_otp_usecase.dart';
 import 'package:app/features/auth/domain/usecases/resolve_post_auth_route_usecase.dart';
 import 'package:app/features/auth/domain/usecases/reset_non_fabricator_auth_session_usecase.dart';
 import 'package:app/features/auth/domain/usecases/resolve_startup_target_usecase.dart';
@@ -38,9 +40,12 @@ import 'package:app/features/auth/domain/usecases/save_auth_sign_up_draft_usecas
 import 'package:app/features/auth/domain/usecases/save_fabricator_verification_draft_usecase.dart';
 import 'package:app/features/auth/domain/usecases/save_pending_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/set_auth_logged_in_usecase.dart';
+import 'package:app/features/auth/domain/usecases/sign_in_with_custom_token_usecase.dart';
 import 'package:app/features/auth/domain/usecases/sign_in_with_phone_password_usecase.dart';
 import 'package:app/features/auth/domain/usecases/submit_fabricator_verification_usecase.dart';
+import 'package:app/features/auth/domain/usecases/update_pending_phone_verification_hybrid_state_usecase.dart';
 import 'package:app/features/auth/domain/usecases/update_pending_phone_verification_usecase.dart';
+import 'package:app/features/auth/domain/usecases/verify_hybrid_otp_usecase.dart';
 import 'package:app/features/auth/domain/usecases/verify_phone_number_usecase.dart';
 import 'package:app/features/auth/presentation/cubit/auth_sign_in_cubit.dart';
 import 'package:app/features/auth/presentation/cubit/fabricator_verification_cubit.dart';
@@ -156,6 +161,15 @@ void registerAuthDependencies(GetIt getIt) {
       () => UpdatePendingPhoneVerificationUseCase(getIt<AuthFlowRepository>()),
     );
   }
+  if (!getIt.isRegistered<UpdatePendingPhoneVerificationHybridStateUseCase>()) {
+    getIt.registerLazySingleton<
+      UpdatePendingPhoneVerificationHybridStateUseCase
+    >(
+      () => UpdatePendingPhoneVerificationHybridStateUseCase(
+        getIt<AuthFlowRepository>(),
+      ),
+    );
+  }
   if (!getIt.isRegistered<ClearFabricatorVerificationDraftUseCase>()) {
     getIt.registerLazySingleton<ClearFabricatorVerificationDraftUseCase>(
       () => ClearFabricatorVerificationDraftUseCase(
@@ -197,6 +211,21 @@ void registerAuthDependencies(GetIt getIt) {
       () => VerifyPhoneNumberUseCase(getIt<AuthSessionRepository>()),
     );
   }
+  if (!getIt.isRegistered<RequestHybridOtpUseCase>()) {
+    getIt.registerLazySingleton<RequestHybridOtpUseCase>(
+      () => RequestHybridOtpUseCase(getIt<AuthSessionRepository>()),
+    );
+  }
+  if (!getIt.isRegistered<VerifyHybridOtpUseCase>()) {
+    getIt.registerLazySingleton<VerifyHybridOtpUseCase>(
+      () => VerifyHybridOtpUseCase(getIt<AuthSessionRepository>()),
+    );
+  }
+  if (!getIt.isRegistered<SignInWithCustomTokenUseCase>()) {
+    getIt.registerLazySingleton<SignInWithCustomTokenUseCase>(
+      () => SignInWithCustomTokenUseCase(getIt<AuthSessionRepository>()),
+    );
+  }
   if (!getIt.isRegistered<CreatePhoneCredentialUseCase>()) {
     getIt.registerLazySingleton<CreatePhoneCredentialUseCase>(
       () => CreatePhoneCredentialUseCase(getIt<AuthSessionRepository>()),
@@ -205,6 +234,11 @@ void registerAuthDependencies(GetIt getIt) {
   if (!getIt.isRegistered<CompletePhoneVerificationUseCase>()) {
     getIt.registerLazySingleton<CompletePhoneVerificationUseCase>(
       () => CompletePhoneVerificationUseCase(getIt<AuthSessionRepository>()),
+    );
+  }
+  if (!getIt.isRegistered<FinalizeVerifiedOtpSessionUseCase>()) {
+    getIt.registerLazySingleton<FinalizeVerifiedOtpSessionUseCase>(
+      () => FinalizeVerifiedOtpSessionUseCase(getIt<AuthSessionRepository>()),
     );
   }
   if (!getIt.isRegistered<SubmitFabricatorVerificationUseCase>()) {
@@ -250,6 +284,7 @@ void registerAuthDependencies(GetIt getIt) {
       () => StartPhoneVerificationUseCase(
         getIt<SaveAuthSignUpDraftUseCase>(),
         getIt<SavePendingPhoneVerificationUseCase>(),
+        getIt<RequestHybridOtpUseCase>(),
         getIt<VerifyPhoneNumberUseCase>(),
         getIt<CompletePhoneVerificationUseCase>(),
         getIt<ClearPendingPhoneVerificationUseCase>(),
@@ -272,6 +307,9 @@ void registerAuthDependencies(GetIt getIt) {
       () => SubmitOtpVerificationUseCase(
         getIt<CreatePhoneCredentialUseCase>(),
         getIt<CompletePhoneVerificationUseCase>(),
+        getIt<VerifyHybridOtpUseCase>(),
+        getIt<SignInWithCustomTokenUseCase>(),
+        getIt<FinalizeVerifiedOtpSessionUseCase>(),
         getIt<ClearPendingPhoneVerificationUseCase>(),
         getIt<SetAuthLoggedInUseCase>(),
         getIt<ResolvePostAuthRouteUseCase>(),
@@ -282,12 +320,14 @@ void registerAuthDependencies(GetIt getIt) {
     getIt.registerLazySingleton<ResendPhoneOtpUseCase>(
       () => ResendPhoneOtpUseCase(
         getIt<SavePendingPhoneVerificationUseCase>(),
+        getIt<RequestHybridOtpUseCase>(),
         getIt<VerifyPhoneNumberUseCase>(),
         getIt<CompletePhoneVerificationUseCase>(),
         getIt<ClearPendingPhoneVerificationUseCase>(),
         getIt<SetAuthLoggedInUseCase>(),
         getIt<ResolvePostAuthRouteUseCase>(),
         getIt<UpdatePendingPhoneVerificationUseCase>(),
+        getIt<UpdatePendingPhoneVerificationHybridStateUseCase>(),
       ),
     );
   }

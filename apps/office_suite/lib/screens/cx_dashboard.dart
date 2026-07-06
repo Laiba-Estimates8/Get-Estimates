@@ -124,7 +124,7 @@ class _CXHomeView extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Customer Tickets',
+                      const Text('Support Tickets',
                           style: TextStyle(
                               fontWeight: FontWeight.bold, fontSize: 16)),
                       FilledButton.icon(
@@ -213,6 +213,11 @@ class _TicketCard extends StatelessWidget {
             const SizedBox(height: 2),
             Text(ticket.subject,
                 style: const TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 2),
+            Text(
+              '${ticket.queueLabel} • ${ticket.requesterSummary}',
+              style: TextStyle(fontSize: 11, color: Colors.grey[700]),
+            ),
           ],
         ),
         subtitle: Padding(
@@ -338,6 +343,19 @@ class _ChatScreenState extends State<_ChatScreen> {
                           const SizedBox(height: 4),
                           Row(
                             children: [
+                              Expanded(
+                                child: Text(
+                                  '${widget.ticket.queueLabel} • ${widget.ticket.requesterSummary}',
+                                  style: const TextStyle(
+                                      fontSize: 12, color: Colors.grey),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
                               const Text(
                                 'Status:',
                                 style: TextStyle(
@@ -380,13 +398,16 @@ class _ChatScreenState extends State<_ChatScreen> {
                 final docs = mSnap.data!.docs;
                 if (docs.isEmpty) {
                   return const Center(
-                    child: Text('No messages yet. Start the conversation.'),
+                    child: Text('No messages yet. Start the support conversation.'),
                   );
                 }
                 return ListView.builder(
                   padding: const EdgeInsets.all(12),
                   itemCount: docs.length,
-                  itemBuilder: (context, i) => _MessageBubble(doc: docs[i]),
+                  itemBuilder: (context, i) => _MessageBubble(
+                    doc: docs[i],
+                    ticket: widget.ticket,
+                  ),
                 );
               },
             ),
@@ -436,8 +457,9 @@ class _ChatScreenState extends State<_ChatScreen> {
 }
 
 class _MessageBubble extends StatelessWidget {
-  const _MessageBubble({required this.doc});
+  const _MessageBubble({required this.doc, required this.ticket});
   final QueryDocumentSnapshot<Map<String, dynamic>> doc;
+  final TicketModel ticket;
 
   @override
   Widget build(BuildContext context) {
@@ -457,6 +479,7 @@ class _MessageBubble extends StatelessWidget {
 
     final myUid = FirebaseAuth.instance.currentUser?.uid ?? '';
     final isCx = senderId.isNotEmpty && senderId == myUid;
+    final senderLabel = isCx ? 'CX Agent' : ticket.requesterLabel;
 
     return Align(
       alignment: isCx ? Alignment.centerRight : Alignment.centerLeft,
@@ -481,7 +504,7 @@ class _MessageBubble extends StatelessWidget {
             Text(text,
                 style: TextStyle(color: isCx ? Colors.white : Colors.black87)),
             const SizedBox(height: 4),
-            Text('${isCx ? 'CX Agent' : 'Customer'}$timeSuffix',
+            Text('$senderLabel$timeSuffix',
                 style: TextStyle(
                     fontSize: 10,
                     color: isCx ? Colors.white60 : Colors.grey.shade600)),

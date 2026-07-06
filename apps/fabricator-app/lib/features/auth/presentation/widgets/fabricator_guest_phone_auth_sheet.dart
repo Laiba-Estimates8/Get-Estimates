@@ -103,7 +103,11 @@ class _FabricatorGuestPhoneAuthSheetState
   bool _submittingProfile = false;
   String? _selectedCity;
   String? _verificationId;
+  String? _sessionId;
   String _phoneNumber = '';
+  String _otpChannel = 'phone';
+  int _otpCooldownSeconds = 60;
+  bool _phoneFallbackUnlocked = false;
   String _profileError = '';
 
   static const List<String> _pakistanCities = [
@@ -159,7 +163,13 @@ class _FabricatorGuestPhoneAuthSheetState
       }
     }
     _verificationId = pending?.verificationId;
-    _step = _verificationId != null && _verificationId!.isNotEmpty
+    _sessionId = pending?.sessionId;
+    _otpChannel = pending?.channel ?? 'phone';
+    _otpCooldownSeconds = pending?.cooldownSeconds ?? 60;
+    _phoneFallbackUnlocked = pending?.phoneFallbackUnlocked ?? false;
+    _step =
+        _verificationId != null && _verificationId!.isNotEmpty ||
+            (_sessionId != null && _sessionId!.isNotEmpty)
         ? FabricatorGuestAuthSheetStep.otp
         : FabricatorGuestAuthSheetStep.phone;
     _phoneCubit.initialize(
@@ -169,9 +179,13 @@ class _FabricatorGuestPhoneAuthSheetState
     );
     _otpCubit.initialize(
       verificationId: _verificationId,
+      sessionId: _sessionId,
       phoneNumber: _phoneNumber,
       fullNameOverride: draft.fullName,
       allowGuestProfileCompletion: true,
+      channel: _otpChannel,
+      cooldownSeconds: _otpCooldownSeconds,
+      phoneFallbackUnlocked: _phoneFallbackUnlocked,
     );
     _otpController.addListener(_handleOtpVisualStateChanged);
     _otpFocusNode.addListener(_handleOtpVisualStateChanged);
@@ -206,23 +220,34 @@ class _FabricatorGuestPhoneAuthSheetState
     PhoneEntryState state,
   ) async {
     switch (state.status) {
-      case PhoneEntryStatus.sendingOtp:
       case PhoneEntryStatus.restoringPending:
         await _verificationDialog.showVerifying(
           context,
           message: _kInitialVerificationMessage,
         );
         break;
+      case PhoneEntryStatus.requestingOtp:
+        return;
       case PhoneEntryStatus.codeSent:
       case PhoneEntryStatus.restoredPending:
         final args = state.navigation?.arguments ?? const <String, dynamic>{};
         _verificationId = args['verificationId'] as String?;
+        _sessionId = args['sessionId'] as String?;
         _phoneNumber = (args['phoneNumber'] as String?) ?? _phoneNumber;
+        _otpChannel = (args['channel'] as String?) ?? _otpChannel;
+        _otpCooldownSeconds =
+            (args['cooldownSeconds'] as int?) ?? _otpCooldownSeconds;
+        _phoneFallbackUnlocked =
+            (args['phoneFallbackUnlocked'] as bool?) ?? _phoneFallbackUnlocked;
         _otpCubit.initialize(
           verificationId: _verificationId,
+          sessionId: _sessionId,
           phoneNumber: _phoneNumber,
           fullNameOverride: _fullNameController.text.trim(),
           allowGuestProfileCompletion: true,
+          channel: _otpChannel,
+          cooldownSeconds: _otpCooldownSeconds,
+          phoneFallbackUnlocked: _phoneFallbackUnlocked,
         );
         if (!mounted) return;
         setState(() {
@@ -258,19 +283,24 @@ class _FabricatorGuestPhoneAuthSheetState
   ) async {
     switch (state.status) {
       case OtpVerificationStatus.resendInProgress:
-        await _verificationDialog.showVerifying(
-          context,
-          message: _kInitialVerificationMessage,
-        );
+        if (state.channel == 'phone') {
+          await _verificationDialog.showVerifying(
+            context,
+            message: _kInitialVerificationMessage,
+          );
+        }
         return;
       case OtpVerificationStatus.resendSuccess:
         if (state.verificationId != null && state.verificationId!.isNotEmpty) {
           _verificationId = state.verificationId;
         }
+        _sessionId = state.sessionId;
+        _otpChannel = state.channel;
+        _otpCooldownSeconds = state.cooldownSeconds;
+        _phoneFallbackUnlocked = state.phoneFallbackUnlocked;
         await _verificationDialog.showSuccess(
           context,
-          message:
-              state.infoMessage ?? 'A new OTP has been sent to your phone.',
+          message: state.infoMessage ?? _otpSuccessMessage(state.channel),
         );
         _otpCubit.clearTransientState();
         return;
@@ -294,6 +324,32 @@ class _FabricatorGuestPhoneAuthSheetState
       case OtpVerificationStatus.submitting:
         return;
     }
+  }
+
+  String _otpSuccessMessage(String channel) {
+    return channel == 'whatsapp'
+        ? 'A new OTP has been sent to your WhatsApp number.'
+        : 'A new OTP has been sent to your phone.';
+  }
+
+  String _otpInstructionText() {
+    final destination = _otpChannel == 'whatsapp'
+        ? 'WhatsApp number'
+        : 'phone number';
+    if (_otpChannel == 'phone' && _phoneFallbackUnlocked) {
+      return 'Enter the 6-digit code sent to your $destination. WhatsApp resend attempts are already used for this session.';
+    }
+    return 'Enter the 6-digit code sent to your $destination.';
+  }
+
+  String _resendButtonText(OtpVerificationState state) {
+    if (state.secondsRemaining > 0) {
+      final target = state.channel == 'whatsapp' ? 'WhatsApp' : 'phone';
+      return 'Resend via $target in ${state.secondsRemaining}s';
+    }
+    return state.channel == 'whatsapp'
+        ? 'Resend on WhatsApp'
+        : 'Resend by phone';
   }
 
   Future<void> _handleVerifiedNavigation(
@@ -743,7 +799,7 @@ class _FabricatorGuestPhoneAuthSheetState
                         switch (_step) {
                           FabricatorGuestAuthSheetStep.phone => widget.message,
                           FabricatorGuestAuthSheetStep.otp =>
-                            'Enter the 6-digit code sent to $_phoneNumber.',
+                            _otpInstructionText(),
                           FabricatorGuestAuthSheetStep.profile =>
                             'We verified $_phoneNumber. Add your name and city to create your fabricator account.',
                         },
@@ -996,11 +1052,7 @@ class _FabricatorGuestPhoneAuthSheetState
                                                 state.isLoading
                                             ? null
                                             : _otpCubit.resendOtp,
-                                        child: Text(
-                                          state.secondsRemaining > 0
-                                              ? 'Resend OTP in ${state.secondsRemaining}s'
-                                              : 'Resend OTP',
-                                        ),
+                                        child: Text(_resendButtonText(state)),
                                       ),
                                     ],
                                   );
