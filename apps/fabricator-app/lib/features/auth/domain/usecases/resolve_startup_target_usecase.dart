@@ -62,8 +62,12 @@ class ResolveStartupTargetUseCase {
         uid: firebaseUser.uid,
       );
       target = switch (accessState) {
-        FabricatorAuthAccessState.guest ||
-        FabricatorAuthAccessState.pendingOtp ||
+        FabricatorAuthAccessState.guest => const StartupTarget(
+          route: AppRouter.fabricatorInterface,
+        ),
+        FabricatorAuthAccessState.pendingOtp => const StartupTarget(
+          route: AppRouter.fabricatorInterface,
+        ),
         FabricatorAuthAccessState.verificationRequired => const StartupTarget(
           route: AppRouter.fabricatorInterface,
           arguments: <String, dynamic>{'showVerificationRequiredSheet': true},

@@ -134,13 +134,19 @@ Required indexes:
 | `qr_users/{userId}` | QR user root | website, admin-panel | app-private | direct | no | User id |
 | `qr_users/{userId}/scans/{scanId}` | QR scan events | website, admin-panel | app-private | nested | no | User-scoped scan id |
 | `social_calendar_designs/{designId}` | Social calendar assets | admin-panel | app-private | direct | no | Design id |
-| `social_daily_platform_links/{dateKey}` | Legacy daily social link planner | admin-panel | legacy | direct | no | Day key |
+| `social_daily_platform_links/{dateKey}` | Legacy daily social link planner | admin-panel | legacy; public read/create/update | direct | no | Day key |
 | `social_content_planner_days/{dateKey}` | Current social planner data | admin-panel | stable | direct | no | Day key |
-| `social_reporter_weekly/{uid}/weeks/{weekKey}` | Weekly reporter compliance | admin-panel, office_suite support | stable | nested | no | User and week key |
-| `social_reporter_monthly/{uid}/months/{monthKey}` | Monthly reporter compliance | admin-panel, office_suite support | stable | nested | no | User and month key |
+| `social_reporter_weekly/{uid}/weeks/{weekKey}` | Weekly reporter compliance | admin-panel, office_suite support | stable; public read/create/update | nested | no | User and week key |
+| `social_reporter_monthly/{uid}/months/{monthKey}` | Monthly reporter compliance | admin-panel, office_suite support | stable; public read/create/update | nested | no | User and month key |
 | `social_reporter_settings/{uid}` | Reporter settings | admin-panel | stable | direct | no | User id |
 | `system_settings/{docId}` | Shared system settings | admin-panel, office_suite | stable | direct | no | Settings doc id |
 | `api_integrations/{docId}` | Integration configuration | admin-panel, office_suite | stable | direct | no | Integration id |
+
+### Social Content Planner Day Shape
+
+`social_content_planner_days/{dateKey}` stores a day-level `contentType` for the calendar dropdown. Supported day-level values are `videos`, `reels`, `statics`, `day_off`, `event`, and `custom`; when `contentType` is `custom`, `customContentText` stores the reporter-entered label. The document also stores `sections.videos`, `sections.reels`, and `sections.statics`. Each section can include legacy slot-one fields (`imageUrl`, `imagePath`, `ideaText`) plus `submissions[]`, where each item stores one planned content submission with `imageUrls`, `imagePaths`, and `ideaText`. Edited idea submissions can include `editedAt`, `editedByUid`, `editedByName`, and `editCount` so admins can identify changed reporter ideas. Legacy single-image fields (`imageUrl`, `imagePath`) remain supported as first-image fallbacks. Planner day reads, creates, and updates are intentionally open at the rules layer so the admin-panel reporter/admin workflow is not blocked by delayed custom role claims; delete remains restricted to admin/support users.
+
+`social_daily_platform_links`, `social_reporter_weekly`, and `social_reporter_monthly` also allow read/create/update at the rules layer for the Social Media Tracking reporter workflow so legacy checklist and PDF submission paths are not blocked by delayed custom role claims. Deletes remain restricted to admin/support users.
 
 ## Office Suite Operations
 

@@ -292,6 +292,7 @@ class FabricatorBottomNav extends StatelessWidget {
                                 title: 'Log in to open your profile',
                                 message:
                                     'Enter your phone number to open your fabricator profile and settings.',
+                                allowVerificationRequired: true,
                               ).then((result) {
                                 if (!context.mounted ||
                                     result !=

@@ -79,6 +79,7 @@ class OtpAuthFinalizeRequest {
   Map<String, Object?> toMap() => {
     'flow': flow.value,
     'phoneE164': phoneE164,
+    'requestedRole': 'homeOwner',
     if (signupDraft != null) 'profileDraft': signupDraft!.toMap(),
     if (allowProfileCompletion) 'allowProfileCompletion': true,
   };

@@ -5,6 +5,7 @@ import 'package:app/features/bid_projects/data/models/bid_project_listing_record
 import 'package:app/features/bid_projects/domain/policies/bid_project_access_policy.dart';
 import 'package:app/features/bid_projects/domain/entities/bid_project_models.dart';
 import 'package:app/features/bid_projects/domain/repositories/bid_projects_repository.dart';
+import 'package:app/shared/config/fabricator_category_map.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -193,33 +194,11 @@ class FirestoreFabricatorBidProjectsRepository
   }
 
   String _tradeTypeFromLegacyCategoryId(String categoryId) {
-    switch (categoryId) {
-      case 'safety_grills':
-      case 'doors_gate':
-      case 'railings_grills':
-      case 'main_gate':
-        return 'iron_steel';
-      case 'windows':
-      case 'wardrobe_panels':
-        return 'aluminum_upvc';
-      case 'ceilings':
-        return 'ceilings';
-      default:
-        return '';
-    }
-  }
-
-  String _tradeTypeFromFabricatedWorkCategory(String categoryCode) {
-    switch (categoryCode.trim()) {
-      case 'FWC-1':
-        return 'iron_steel';
-      case 'FWC-2':
-        return 'aluminum_upvc';
-      case 'FWC-3':
-        return 'ceilings';
-      default:
-        return '';
-    }
+    final code = FabricatorCategoryMap.workCategoryCodeForEstimateContext(
+      scope: categoryId,
+      categoryId: categoryId,
+    );
+    return FabricatorCategoryMap.tradeTypeForWorkCategoryCode(code);
   }
 
   String _normalizedTradeTypeFromData(Map<String, dynamic> data) {
@@ -227,22 +206,40 @@ class FirestoreFabricatorBidProjectsRepository
         (data['fabricatedWorkCategoryCode'] ?? data['workCategoryCode'] ?? '')
             .toString()
             .trim();
-    final fabricatedCategoryTrade = _tradeTypeFromFabricatedWorkCategory(
-      fabricatedWorkCategoryCode,
-    );
+    final fabricatedCategoryTrade =
+        FabricatorCategoryMap.tradeTypeForWorkCategoryCode(
+          fabricatedWorkCategoryCode,
+        );
     if (fabricatedCategoryTrade.isNotEmpty) {
       return fabricatedCategoryTrade;
     }
     final fabricatorType = (data['fabricatorType'] ?? '').toString().trim();
     if (fabricatorType == 'iron_steel' ||
         fabricatorType == 'aluminum_upvc' ||
+        fabricatorType == 'wood' ||
         fabricatorType == 'ceilings') {
       return fabricatorType;
     }
-    final categoryId = (data['categoryId'] ?? data['scope'] ?? '')
-        .toString()
-        .trim();
-    return _tradeTypeFromLegacyCategoryId(categoryId);
+    final categoryId = (data['categoryId'] ?? '').toString().trim();
+    final scope = (data['scope'] ?? '').toString().trim();
+    final estimatePayload = Map<String, dynamic>.from(
+      (data['estimatePayload'] as Map?)?.cast<String, dynamic>() ?? const {},
+    );
+    final flowLabel = (estimatePayload['flowLabel'] ?? '').toString().trim();
+    final resolvedCode =
+        FabricatorCategoryMap.workCategoryCodeForEstimateContext(
+          scope: scope,
+          flowLabel: flowLabel,
+          categoryId: categoryId,
+        );
+    final resolvedTradeType =
+        FabricatorCategoryMap.tradeTypeForWorkCategoryCode(resolvedCode);
+    if (resolvedTradeType.isNotEmpty) {
+      return resolvedTradeType;
+    }
+    return _tradeTypeFromLegacyCategoryId(
+      categoryId.isNotEmpty ? categoryId : scope,
+    );
   }
 
   bool _vendorMatchesAllowedTaxonomy({
@@ -535,8 +532,7 @@ class FirestoreFabricatorBidProjectsRepository
           .orderBy('createdAt', descending: true)
           .snapshots()
           .asyncMap((snapshot) async {
-            final latestByProject =
-                <String, FabricatorBidProjectResponse>{};
+            final latestByProject = <String, FabricatorBidProjectResponse>{};
             final projectById = <String, Map<String, dynamic>>{};
             for (final doc in snapshot.docs) {
               final projectId = doc.id;
@@ -568,7 +564,8 @@ class FirestoreFabricatorBidProjectsRepository
             final cards = <FabricatorSubmittedBidProject>[];
             for (final entry in latestByProject.entries) {
               try {
-                final project = projectById[entry.key] ?? await _projectData(entry.key);
+                final project =
+                    projectById[entry.key] ?? await _projectData(entry.key);
                 final response = entry.value;
                 final scope = (project['scope'] ?? '').toString().trim();
                 final payload = Map<String, dynamic>.from(

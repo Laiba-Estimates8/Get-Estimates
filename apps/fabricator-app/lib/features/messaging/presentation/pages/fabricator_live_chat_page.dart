@@ -23,6 +23,12 @@ class FabricatorLiveChatPage extends StatefulWidget {
 class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
+  static const _starterPrompts = <String>[
+    'My verification submission is stuck.',
+    'I need help with fabricator bids.',
+    'How do I update my business profile?',
+    'My support messages are not loading.',
+  ];
 
   late final TextEditingController _messageController;
   late final ValueNotifier<bool> _hasInputNotifier;
@@ -78,6 +84,13 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
     _messageController.clear();
     _hasInputNotifier.value = false;
     await context.read<LiveChatCubit>().send(text);
+  }
+
+  void _prefillMessage(String text) {
+    _messageController
+      ..text = text
+      ..selection = TextSelection.collapsed(offset: text.length);
+    _hasInputNotifier.value = text.trim().isNotEmpty;
   }
 
   String _timeLabel(DateTime? createdAt) {
@@ -150,34 +163,37 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
                   children: [
                     _buildHeader(context, data, _chatTitle, headerIcon),
                     Expanded(
-                      child: ListView.builder(
+                      child: ListView(
                         padding: EdgeInsets.fromLTRB(
                           data.sx(20),
                           data.sy(16),
                           data.sx(20),
                           data.sy(12),
                         ),
-                        itemCount: snapshot.messages.length,
-                        itemBuilder: (context, index) {
-                          final message = snapshot.messages[index];
-                          final isMe =
-                              message.senderId == snapshot.currentUserId;
-                          return Padding(
-                            padding: EdgeInsets.only(bottom: data.sy(16)),
-                            child: isMe
-                                ? _rightBubble(
-                                    data,
-                                    message.text,
-                                    _timeLabel(message.createdAt),
-                                  )
-                                : _leftSupportBubble(
-                                    context,
-                                    data,
-                                    message: message.text,
-                                    time: _timeLabel(message.createdAt),
-                                  ),
-                          );
-                        },
+                        children: [
+                          _buildIntroCard(context, data),
+                          SizedBox(height: data.sy(14)),
+                          if (snapshot.messages.isEmpty) ...[
+                            _buildStarterPrompts(data),
+                            SizedBox(height: data.sy(8)),
+                          ],
+                          for (final message in snapshot.messages)
+                            Padding(
+                              padding: EdgeInsets.only(bottom: data.sy(16)),
+                              child: message.senderId == snapshot.currentUserId
+                                  ? _rightBubble(
+                                      data,
+                                      message.text,
+                                      _timeLabel(message.createdAt),
+                                    )
+                                  : _leftSupportBubble(
+                                      context,
+                                      data,
+                                      message: message.text,
+                                      time: _timeLabel(message.createdAt),
+                                    ),
+                            ),
+                        ],
                       ),
                     ),
                     _buildComposer(context, data, state.sending),
@@ -291,6 +307,126 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildIntroCard(BuildContext context, ResponsivePageData data) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(data.sx(16)),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkSurface : Colors.white,
+        borderRadius: BorderRadius.circular(data.sr(18)),
+        border: Border.all(
+          color: isDark ? AppColors.darkBorder : const Color(0xFFE2ECE6),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: data.sr(38),
+                height: data.sr(38),
+                decoration: const BoxDecoration(
+                  gradient: AppColors.primaryGrGradient,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.support_agent_rounded,
+                  color: Colors.white,
+                ),
+              ),
+              SizedBox(width: data.sx(12)),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Fabricator support',
+                      style: TextStyle(
+                        color: isDark ? AppColors.darkText : const Color(0xFF24352D),
+                        fontSize: data.sp(15).clamp(14.0, 16.0),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    SizedBox(height: data.sy(2)),
+                    Text(
+                      'Chat with the Get Estimates CX team about verification, bids, or account issues.',
+                      style: TextStyle(
+                        color: isDark
+                            ? AppColors.darkMutedText
+                            : const Color(0xFF66746D),
+                        fontSize: data.sp(11).clamp(10.0, 12.0),
+                        height: 1.45,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStarterPrompts(ResponsivePageData data) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Start with a quick prompt',
+          style: TextStyle(
+            color: isDark ? AppColors.darkMutedText : const Color(0xFF66746D),
+            fontSize: data.sp(12).clamp(11.0, 12.0),
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        SizedBox(height: data.sy(10)),
+        Wrap(
+          spacing: data.sx(8),
+          runSpacing: data.sy(8),
+          children: _starterPrompts
+              .map(
+                (prompt) => InkWell(
+                  onTap: () => _prefillMessage(prompt),
+                  borderRadius: BorderRadius.circular(data.sr(999)),
+                  child: Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: data.sx(12),
+                      vertical: data.sy(9),
+                    ),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? AppColors.darkSurface
+                          : const Color(0xFFF5FAF7),
+                      borderRadius: BorderRadius.circular(data.sr(999)),
+                      border: Border.all(
+                        color: isDark
+                            ? AppColors.darkBorder
+                            : const Color(0xFFD6E7DD),
+                      ),
+                    ),
+                    child: Text(
+                      prompt,
+                      style: TextStyle(
+                        color: isDark
+                            ? AppColors.darkText
+                            : const Color(0xFF355344),
+                        fontSize: data.sp(11).clamp(10.0, 11.0),
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ),
+              )
+              .toList(growable: false),
+        ),
+      ],
     );
   }
 

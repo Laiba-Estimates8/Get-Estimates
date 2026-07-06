@@ -149,6 +149,8 @@ String friendlyPhoneOtpSubmitMessage(FirebaseAuthException e) {
       return 'This number is already on another account. Sign in with that account or use a different number.';
     case 'provider-already-linked':
       return 'This phone is already linked. Continue to the app or sign in again.';
+    case 'phone-conflict':
+      return 'This phone number is already linked to another GetEstimates account. Please use the original account or contact support.';
     default:
       return friendlyPhoneAuthMessage(e.code, e.message);
   }

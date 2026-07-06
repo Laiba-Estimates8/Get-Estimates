@@ -11,6 +11,7 @@ import 'package:app/features/messaging/presentation/cubit/live_chat_cubit.dart';
 import 'package:app/features/messaging/presentation/cubit/messages_cubit.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:get_it/get_it.dart';
 
 void registerMessagingDependencies(GetIt getIt) {
@@ -24,6 +25,7 @@ void registerMessagingDependencies(GetIt getIt) {
       () => MessagingRemoteDataSource(
         getIt<FirebaseAuth>(),
         getIt<FirebaseFirestore>(),
+        FirebaseFunctions.instance,
       ),
     );
   }

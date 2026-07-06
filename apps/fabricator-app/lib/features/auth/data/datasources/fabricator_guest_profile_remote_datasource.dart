@@ -1,3 +1,4 @@
+import 'package:app/core/fabricator/fabricator_account_state.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -46,20 +47,29 @@ class FabricatorGuestProfileRemoteDataSource {
 
     final payload = <String, dynamic>{
       'uid': user.uid,
-      'role': 'fabricator',
       'fullName': fullName,
       'name': fullName,
       'city': city,
       'phoneNumber': phoneNumber,
       'phone': phoneNumber,
+      'roles': mergeStoredRolesForWrite(
+        existing,
+        addRoles: const <String>['fabricator'],
+      ),
       'updatedAt': FieldValue.serverTimestamp(),
     };
+
+    final prevRole = (existing['role'] ?? '').toString().trim();
+    if (prevRole.isEmpty) {
+      payload['role'] = 'fabricator';
+    }
 
     if (!isApproved && !isPending) {
       payload['accountStatus'] = 'verification_required';
       payload['verificationStatus'] = 'not_submitted';
     }
     if (!snapshot.exists) {
+      payload['role'] = 'fabricator';
       payload['createdAt'] = FieldValue.serverTimestamp();
     }
 
