@@ -13,7 +13,7 @@ import 'package:app/features/inspiration_gallery/data/datasources/inspiration_ga
 import 'package:app/features/inspiration_gallery/data/repositories/inspiration_gallery_session_repository.dart';
 import 'package:app/features/inspiration_gallery/data/stores/design_wishlist_store.dart';
 import 'package:app/features/inspiration_gallery/domain/support/inspiration_user_visible_tags.dart';
-import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
+import 'package:app/features/shell/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/shared/widgets/firestore_image.dart';

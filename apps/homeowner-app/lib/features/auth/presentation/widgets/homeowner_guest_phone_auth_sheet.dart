@@ -4,13 +4,13 @@ import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
-import 'package:app/data/repositories/authentication_repository.dart';
 import 'package:app/features/auth/application/use_cases/complete_homeowner_guest_profile_use_case.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/features/auth/application/use_cases/resend_homeowner_otp_use_case.dart';
 import 'package:app/features/auth/application/use_cases/restore_pending_homeowner_auth_use_case.dart';
 import 'package:app/features/auth/application/use_cases/start_homeowner_phone_verification_use_case.dart';
 import 'package:app/features/auth/application/use_cases/submit_homeowner_otp_verification_use_case.dart';
+import 'package:app/features/auth/data/repositories/homeowner_auth_repository_impl.dart';
 import 'package:app/features/auth/domain/models/homeowner_otp_auth_flow.dart';
 import 'package:app/features/auth/domain/models/otp_auth_resolution.dart';
 import 'package:app/features/auth/presentation/cubit/homeowner_guest_profile_completion_cubit.dart';
@@ -21,9 +21,9 @@ import 'package:app/features/auth/presentation/navigation/homeowner_auth_gate.da
 import 'package:app/features/auth/presentation/support/otp_auth_resolution_messages.dart';
 import 'package:app/features/auth/presentation/support/phone_auth_error_messages.dart';
 import 'package:app/features/auth/presentation/widgets/pakistan_phone_formatter.dart';
+import 'package:app/features/auth/presentation/widgets/phone_verification_status_dialog.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/shared/widgets/legal_dialog.dart';
-import 'package:app/presentation/widgets/phone_verification_status_dialog.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -110,8 +110,8 @@ class _HomeownerGuestPhoneAuthSheetState
   static const int _otpLength = 6;
   static const int _initialResendSeconds = 60;
 
-  final AuthenticationRepository _authRepository =
-      AuthenticationRepository.instance;
+  final HomeownerAuthRepositoryImpl _authRepository =
+      HomeownerAuthRepositoryImpl();
   final HomeownerAuthSessionUseCase _session =
       HomeownerAuthSessionUseCase.instance;
   final TextEditingController _phoneController = TextEditingController();

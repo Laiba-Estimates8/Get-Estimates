@@ -25,7 +25,7 @@ String savedEstimateDetailRoute(Map<String, dynamic> doc) {
   return AppRouter.homeOwnerWindowEstimateSummary;
 }
 
-/// Opens the same saved-estimate detail screen as Saved → My Estimates (Edit / Delete / Download row).
+/// Opens the same saved-estimate detail screen as Saved -> My Estimates.
 Map<String, dynamic> savedEstimateOpenArguments(
   Map<String, dynamic> doc, {
   String? firestoreDocId,

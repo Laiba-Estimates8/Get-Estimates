@@ -4,7 +4,7 @@ import 'package:app/features/ai_chat/application/usecases/send_ai_chat_message_u
 import 'package:app/features/ai_chat/data/repositories/ai_chat_repository_impl.dart';
 import 'package:app/features/ai_chat/domain/repositories/ai_chat_repository.dart';
 import 'package:app/features/ai_chat/presentation/cubit/ai_chat_cubit.dart';
-import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
+import 'package:app/features/shell/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
 import 'package:flutter/material.dart';
@@ -106,7 +106,9 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
                       child: HomeOwnerBackTitleHeaderRow(
                         data: data,
                         title: 'AI Assistant',
-                        foregroundColor: isDark ? AppColors.darkText : Colors.black,
+                        foregroundColor: isDark
+                            ? AppColors.darkText
+                            : Colors.black,
                         onBack: () => Navigator.of(context).maybePop(),
                       ),
                     ),
@@ -124,7 +126,9 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
                           Container(
                             padding: EdgeInsets.all(data.sr(16)),
                             decoration: BoxDecoration(
-                              color: isDark ? AppColors.darkSurface : Colors.white,
+                              color: isDark
+                                  ? AppColors.darkSurface
+                                  : Colors.white,
                               borderRadius: BorderRadius.circular(data.sr(18)),
                             ),
                             child: Column(
@@ -257,10 +261,9 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
                                           color: isDark
                                               ? AppColors.darkText
                                               : const Color(0xFF111827),
-                                          fontSize: data.sp(13).clamp(
-                                            12.0,
-                                            13.0,
-                                          ),
+                                          fontSize: data
+                                              .sp(13)
+                                              .clamp(12.0, 13.0),
                                           fontWeight: FontWeight.w500,
                                         ),
                                       ),
@@ -299,7 +302,9 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
                             data.sy(8),
                           ),
                           decoration: BoxDecoration(
-                            color: isDark ? AppColors.darkSurface : Colors.white,
+                            color: isDark
+                                ? AppColors.darkSurface
+                                : Colors.white,
                             borderRadius: BorderRadius.circular(data.sr(20)),
                           ),
                           child: Row(
@@ -334,7 +339,9 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
                               SizedBox(width: data.sx(8)),
                               InkWell(
                                 onTap: state.loading ? null : _submitMessage,
-                                borderRadius: BorderRadius.circular(data.sr(18)),
+                                borderRadius: BorderRadius.circular(
+                                  data.sr(18),
+                                ),
                                 child: Container(
                                   width: data.sr(38).clamp(36.0, 40.0),
                                   height: data.sr(38).clamp(36.0, 40.0),

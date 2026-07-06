@@ -1,4 +1,4 @@
-import 'package:app/presentation/pages/roles/home_owner_safety_grills_dimensions_page.dart';
+import 'package:app/features/estimates/safety_grills/presentation/pages/homeowner_safety_grills_dimensions_page.dart';
 
 /// Ceilings flow — dimensions step (length × width ceiling area).
 ///

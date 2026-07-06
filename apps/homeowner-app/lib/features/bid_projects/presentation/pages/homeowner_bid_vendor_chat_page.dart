@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:app/core/home_owner/bid_chat_image_encode.dart';
 import 'package:app/core/home_owner/bid_chat_incoming_feedback.dart';
-import 'package:app/core/home_owner/homeowner_messaging_center.dart';
+import 'package:app/features/messaging/data/repositories/homeowner_messaging_center.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/services/app_error_monitoring.dart';
 import 'package:app/core/theme/app_colors.dart';

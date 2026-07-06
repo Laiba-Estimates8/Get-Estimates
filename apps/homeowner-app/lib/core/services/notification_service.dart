@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
-import 'package:app/core/home_owner/homeowner_messaging_center.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/firebase_options.dart';
+import 'package:app/features/messaging/data/repositories/homeowner_messaging_center.dart';
+import 'package:app/features/notifications/application/homeowner_notification_navigation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
 import 'package:firebase_auth/firebase_auth.dart';

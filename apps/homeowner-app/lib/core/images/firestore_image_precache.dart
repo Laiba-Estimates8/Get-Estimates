@@ -1,7 +1,7 @@
 import 'package:app/core/images/firestore_data_uri_bytes_cache.dart';
 import 'package:app/core/images/firestore_image_uri_resolver.dart';
 import 'package:app/core/images/firestore_image_uris.dart';
-import 'package:app/data/services/firebase_initializer.dart';
+import 'package:app/core/services/firebase_initializer.dart';
 import 'package:app/features/inspiration_gallery/data/datasources/inspiration_gallery_remote_data_source.dart';
 import 'package:app/features/inspiration_gallery/data/repositories/inspiration_gallery_session_repository.dart';
 import 'package:cached_network_image/cached_network_image.dart';

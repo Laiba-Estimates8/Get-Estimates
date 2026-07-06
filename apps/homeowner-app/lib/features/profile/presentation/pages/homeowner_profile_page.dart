@@ -21,7 +21,8 @@ class HomeownerProfilePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => HomeownerProfileCubit(HomeownerProfileRepository())..start(),
+      create: (_) =>
+          HomeownerProfileCubit(HomeownerProfileRepository())..start(),
       child: const _HomeownerProfileView(),
     );
   }
@@ -69,7 +70,9 @@ class _HomeownerProfileView extends StatelessWidget {
     String? popRoute;
     if (args is Map) {
       final route = args[AppRouter.homeOwnerProfilePopRouteKey];
-      if (route is String && route.isNotEmpty && route != AppRouter.homeOwnerProfile) {
+      if (route is String &&
+          route.isNotEmpty &&
+          route != AppRouter.homeOwnerProfile) {
         popRoute = route;
       }
     }
@@ -98,7 +101,11 @@ class _HomeownerProfileView extends StatelessWidget {
       listenWhen: (previous, current) => previous.error != current.error,
       listener: (context, state) async {
         if (state.error != null && state.error!.isNotEmpty) {
-          await AppMessagePopup.show(context, message: state.error!, isError: true);
+          await AppMessagePopup.show(
+            context,
+            message: state.error!,
+            isError: true,
+          );
         }
       },
       child: PopScope(
@@ -170,15 +177,20 @@ class _HomeownerProfileView extends StatelessWidget {
                                 SizedBox(width: data.sx(16)),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         name,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
-                                          color: isDark ? AppColors.darkText : Colors.black,
-                                          fontSize: data.sp(18).clamp(16.0, 20.0),
+                                          color: isDark
+                                              ? AppColors.darkText
+                                              : Colors.black,
+                                          fontSize: data
+                                              .sp(18)
+                                              .clamp(16.0, 20.0),
                                           fontWeight: FontWeight.w600,
                                         ),
                                       ),
@@ -190,13 +202,17 @@ class _HomeownerProfileView extends StatelessWidget {
                                         ),
                                         decoration: BoxDecoration(
                                           gradient: AppColors.primaryGrGradient,
-                                          borderRadius: BorderRadius.circular(data.sr(8)),
+                                          borderRadius: BorderRadius.circular(
+                                            data.sr(8),
+                                          ),
                                         ),
                                         child: Text(
                                           'Home Owner',
                                           style: TextStyle(
                                             color: Colors.white,
-                                            fontSize: data.sp(12).clamp(10.0, 12.0),
+                                            fontSize: data
+                                                .sp(12)
+                                                .clamp(10.0, 12.0),
                                             fontWeight: FontWeight.w500,
                                           ),
                                         ),
@@ -205,12 +221,14 @@ class _HomeownerProfileView extends StatelessWidget {
                                   ),
                                 ),
                                 InkWell(
-                                  onTap: () => Navigator.of(context).pushNamed(
-                                    AppRouter.homeOwnerEditProfile,
-                                  ),
+                                  onTap: () => Navigator.of(
+                                    context,
+                                  ).pushNamed(AppRouter.homeOwnerEditProfile),
                                   child: Icon(
                                     Icons.edit_outlined,
-                                    color: isDark ? AppColors.darkText : Colors.black,
+                                    color: isDark
+                                        ? AppColors.darkText
+                                        : Colors.black,
                                     size: data.sr(18),
                                   ),
                                 ),
@@ -221,14 +239,18 @@ class _HomeownerProfileView extends StatelessWidget {
                               children: [
                                 Icon(
                                   Icons.phone_outlined,
-                                  color: isDark ? AppColors.darkText : Colors.black,
+                                  color: isDark
+                                      ? AppColors.darkText
+                                      : Colors.black,
                                   size: data.sr(16),
                                 ),
                                 SizedBox(width: data.sx(12)),
                                 Text(
                                   phone,
                                   style: TextStyle(
-                                    color: isDark ? AppColors.darkText : Colors.black,
+                                    color: isDark
+                                        ? AppColors.darkText
+                                        : Colors.black,
                                     fontSize: data.sp(14).clamp(12.0, 14.0),
                                   ),
                                 ),
@@ -251,15 +273,22 @@ class _HomeownerProfileView extends StatelessWidget {
                             Text(
                               'Choose how the app looks across all screens.',
                               style: TextStyle(
-                                color: isDark ? AppColors.darkMutedText : const Color(0xFF6A7282),
+                                color: isDark
+                                    ? AppColors.darkMutedText
+                                    : const Color(0xFF6A7282),
                                 fontSize: data.sp(12).clamp(11.0, 12.0),
                               ),
                             ),
                             SizedBox(height: data.sy(16)),
                             ValueListenableBuilder<ThemeMode>(
-                              valueListenable: AppThemeController.instance.themeModeNotifier,
+                              valueListenable:
+                                  AppThemeController.instance.themeModeNotifier,
                               builder: (context, themeMode, child) {
-                                return _themeModeSelector(context, data, themeMode);
+                                return _themeModeSelector(
+                                  context,
+                                  data,
+                                  themeMode,
+                                );
                               },
                             ),
                           ],
@@ -282,7 +311,9 @@ class _HomeownerProfileView extends StatelessWidget {
                               icon: Icons.help_outline,
                               title: 'FAQ',
                               subtitle: 'Frequently asked questions',
-                              onTap: () => Navigator.of(context).pushNamed(AppRouter.homeOwnerHelp),
+                              onTap: () => Navigator.of(
+                                context,
+                              ).pushNamed(AppRouter.homeOwnerHelp),
                             ),
                             Divider(
                               color: isDark
@@ -296,7 +327,9 @@ class _HomeownerProfileView extends StatelessWidget {
                               icon: Icons.chat_bubble_outline,
                               title: 'Contact Support',
                               subtitle: 'Get help from our team',
-                              onTap: () => Navigator.of(context).pushNamed(AppRouter.homeOwnerLiveChat),
+                              onTap: () => Navigator.of(
+                                context,
+                              ).pushNamed(AppRouter.homeOwnerLiveChat),
                             ),
                           ],
                         ),
@@ -314,15 +347,21 @@ class _HomeownerProfileView extends StatelessWidget {
                               data: data,
                               icon: Icons.logout,
                               label: 'Logout',
-                              labelColor: isDark ? AppColors.darkText : Colors.black,
-                              onTap: state.processing ? null : () => _confirmLogout(context),
+                              labelColor: isDark
+                                  ? AppColors.darkText
+                                  : Colors.black,
+                              onTap: state.processing
+                                  ? null
+                                  : () => _confirmLogout(context),
                             ),
                             _simpleActionRow(
                               data: data,
                               icon: Icons.delete_outline,
                               label: 'Delete Account',
                               labelColor: Colors.red,
-                              onTap: state.processing ? null : () => _confirmDeleteAccount(context),
+                              onTap: state.processing
+                                  ? null
+                                  : () => _confirmDeleteAccount(context),
                             ),
                           ],
                         ),
@@ -356,7 +395,11 @@ class _HomeownerProfileView extends StatelessWidget {
   }
 
   Widget _avatar(ResponsivePageData data, String name) {
-    final parts = name.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((e) => e.isNotEmpty)
+        .toList();
     var initials = 'U';
     if (parts.isNotEmpty) {
       initials = parts.first.substring(0, 1).toUpperCase();
@@ -403,7 +446,11 @@ class _HomeownerProfileView extends StatelessWidget {
     );
   }
 
-  Widget _sectionTitle(BuildContext context, ResponsivePageData data, String title) {
+  Widget _sectionTitle(
+    BuildContext context,
+    ResponsivePageData data,
+    String title,
+  ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Text(
       title,
@@ -439,8 +486,17 @@ class _HomeownerProfileView extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: TextStyle(color: color, fontWeight: FontWeight.w500)),
-                  Text(subtitle, style: TextStyle(color: color, fontSize: data.sp(12).clamp(11.0, 12.0))),
+                  Text(
+                    title,
+                    style: TextStyle(color: color, fontWeight: FontWeight.w500),
+                  ),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      color: color,
+                      fontSize: data.sp(12).clamp(11.0, 12.0),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -469,7 +525,13 @@ class _HomeownerProfileView extends StatelessWidget {
             children: [
               Icon(icon, color: labelColor, size: data.sr(16)),
               SizedBox(width: data.sx(20)),
-              Text(label, style: TextStyle(color: labelColor, fontWeight: FontWeight.w500)),
+              Text(
+                label,
+                style: TextStyle(
+                  color: labelColor,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
             ],
           ),
         ),
@@ -483,7 +545,9 @@ class _HomeownerProfileView extends StatelessWidget {
     ThemeMode selectedMode,
   ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final shellColor = isDark ? const Color(0xFF2F2F2F) : const Color(0xFFEAF0ED);
+    final shellColor = isDark
+        ? const Color(0xFF2F2F2F)
+        : const Color(0xFFEAF0ED);
     final shellBorder = isDark ? AppColors.darkBorder : AppColors.border;
     final selectedIndex = switch (selectedMode) {
       ThemeMode.light => 0,
@@ -519,11 +583,41 @@ class _HomeownerProfileView extends StatelessWidget {
               ),
               Row(
                 children: [
-                  Expanded(child: _themeChip(context, data, 'Light', 'Bright', Icons.light_mode_rounded, ThemeMode.light, selectedMode)),
+                  Expanded(
+                    child: _themeChip(
+                      context,
+                      data,
+                      'Light',
+                      'Bright',
+                      Icons.light_mode_rounded,
+                      ThemeMode.light,
+                      selectedMode,
+                    ),
+                  ),
                   SizedBox(width: data.sx(6)),
-                  Expanded(child: _themeChip(context, data, 'Dark', 'Night', Icons.dark_mode_rounded, ThemeMode.dark, selectedMode)),
+                  Expanded(
+                    child: _themeChip(
+                      context,
+                      data,
+                      'Dark',
+                      'Night',
+                      Icons.dark_mode_rounded,
+                      ThemeMode.dark,
+                      selectedMode,
+                    ),
+                  ),
                   SizedBox(width: data.sx(6)),
-                  Expanded(child: _themeChip(context, data, 'Auto', 'Device', Icons.brightness_auto_rounded, ThemeMode.system, selectedMode)),
+                  Expanded(
+                    child: _themeChip(
+                      context,
+                      data,
+                      'Auto',
+                      'Device',
+                      Icons.brightness_auto_rounded,
+                      ThemeMode.system,
+                      selectedMode,
+                    ),
+                  ),
                 ],
               ),
             ],
@@ -554,12 +648,32 @@ class _HomeownerProfileView extends StatelessWidget {
           children: [
             Icon(
               icon,
-              color: isSelected ? Colors.white : (isDark ? AppColors.darkText : const Color(0xFF253238)),
+              color: isSelected
+                  ? Colors.white
+                  : (isDark ? AppColors.darkText : const Color(0xFF253238)),
             ),
             SizedBox(height: data.sy(6)),
-            Text(label, style: TextStyle(color: isSelected ? Colors.white : (isDark ? AppColors.darkText : const Color(0xFF111827)), fontWeight: FontWeight.w700)),
+            Text(
+              label,
+              style: TextStyle(
+                color: isSelected
+                    ? Colors.white
+                    : (isDark ? AppColors.darkText : const Color(0xFF111827)),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
             SizedBox(height: data.sy(2)),
-            Text(subtitle, style: TextStyle(color: isSelected ? Colors.white.withValues(alpha: 0.84) : (isDark ? AppColors.darkMutedText : const Color(0xFF6B7280)), fontSize: data.sp(10).clamp(9.0, 10.5))),
+            Text(
+              subtitle,
+              style: TextStyle(
+                color: isSelected
+                    ? Colors.white.withValues(alpha: 0.84)
+                    : (isDark
+                          ? AppColors.darkMutedText
+                          : const Color(0xFF6B7280)),
+                fontSize: data.sp(10).clamp(9.0, 10.5),
+              ),
+            ),
           ],
         ),
       ),

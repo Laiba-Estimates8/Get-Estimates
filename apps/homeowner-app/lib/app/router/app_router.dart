@@ -2,11 +2,11 @@ import 'package:app/presentation/pages/onboarding/splash_page.dart';
 import 'package:app/screens/test_watermark_screen.dart';
 import 'package:app/presentation/pages/onboarding/onboarding_page_two.dart';
 import 'package:app/presentation/pages/onboarding/onboarding_page_three.dart';
-import 'package:app/presentation/pages/auth/login_signup_page_one.dart';
-import 'package:app/presentation/pages/auth/login_signup_page_three_sign_up_form.dart';
-import 'package:app/presentation/pages/auth/login_signup_page_four_phone_number.dart';
-import 'package:app/presentation/pages/auth/login_signup_page_five_otp_verification.dart';
-import 'package:app/presentation/pages/auth/login_signup_page_six_sign_in.dart';
+import 'package:app/features/auth/presentation/pages/login_signup_page_one.dart';
+import 'package:app/features/auth/presentation/pages/login_signup_page_three_sign_up_form.dart';
+import 'package:app/features/auth/presentation/pages/login_signup_page_four_phone_number.dart';
+import 'package:app/features/auth/presentation/pages/login_signup_page_five_otp_verification.dart';
+import 'package:app/features/auth/presentation/pages/login_signup_page_six_sign_in.dart';
 import 'package:app/presentation/pages/roles/fabricator_interface_page.dart';
 import 'package:app/features/estimates/main_gate/presentation/pages/homeowner_lets_calculate_page.dart';
 import 'package:app/features/estimates/main_gate/presentation/pages/homeowner_lets_calculate_doors_gate_page.dart';
@@ -35,7 +35,7 @@ import 'package:app/features/estimates/preview/presentation/pages/homeowner_esti
 import 'package:app/features/notifications/presentation/pages/homeowner_notification_page.dart';
 import 'package:app/app/router/homeowner_shell_route_names.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_main_shell.dart';
-import 'package:app/presentation/pages/roles/home_owner_edit_profile_page.dart';
+import 'package:app/features/profile/presentation/pages/homeowner_edit_profile_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_help_page.dart';
 import 'package:app/features/ai_chat/presentation/pages/home_owner_ai_chat_page.dart';
 import 'package:app/features/messaging/presentation/pages/homeowner_live_chat_page.dart';
@@ -556,7 +556,7 @@ class AppRouter {
           child: _protectedHomeownerRoute(
             routeName: homeOwnerEditProfile,
             arguments: settings.arguments,
-            child: const HomeOwnerEditProfilePage(),
+            child: const HomeownerEditProfilePage(),
           ),
           settings: settings,
         );

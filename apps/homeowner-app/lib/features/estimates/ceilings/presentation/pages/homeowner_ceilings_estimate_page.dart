@@ -3,7 +3,7 @@ import 'package:app/features/estimates/shared/presentation/support/homeowner_est
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
-import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
+import 'package:app/features/notifications/application/homeowner_notification_navigation.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_feature_access.dart';

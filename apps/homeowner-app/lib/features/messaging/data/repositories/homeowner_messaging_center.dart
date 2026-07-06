@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'package:app/core/home_owner/bid_chat_image_encode.dart';
 import 'package:app/core/home_owner/bid_chat_incoming_feedback.dart';
-import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
+import 'package:app/features/notifications/application/homeowner_notification_navigation.dart';
 import 'package:app/core/services/notification_service.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';

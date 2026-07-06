@@ -14,10 +14,10 @@ Every prompt assumes the agent must read:
 - `apps/homeowner-app/docs/architecture/homeowner-final-migration-and-legacy-deletion-plan.md`
 - `apps/homeowner-app/docs/architecture/homeowner-clean-architecture-coordination.md`
 
-## Prompt 1 - Finish Auth And Remove Legacy Auth Pages
+## Prompt 1 - Final Auth Cleanup And Legacy Auth Page Removal
 
 ```md
-Complete the homeowner auth migration so the app can remove the remaining legacy auth presentation and business-flow ownership.
+Complete the final homeowner auth cleanup so the app can remove the remaining legacy auth presentation and compatibility ownership.
 
 Scope:
 - `apps/homeowner-app/lib/features/auth/**`
@@ -31,19 +31,20 @@ Do not edit:
 - shared Firebase rules, indexes, or backend contracts
 
 Required outcomes:
-- move remaining guest-auth sheet orchestration behind feature Cubits and use cases
-- move business-owned auth support types out of `core/auth`
-- reduce or remove legacy auth pages from `lib/presentation/pages/auth`
-- keep the app running with temporary adapters only where absolutely necessary
+- keep the existing feature-owned auth repository, use cases, Cubits, guest sheet flow, and support models as the canonical path
+- move router targets and live imports away from `lib/presentation/pages/auth`
+- remove or reduce the remaining legacy auth pages from `lib/presentation/pages/auth`
+- retire compatibility code only where the cutover is proven clean
+- leave `core/auth` with only clearly-justified leftover technical or temporary utility files
 - update the coordination file and changelogs
 
 Do not delete legacy files until import searches and targeted analyzer checks are clean.
 ```
 
-## Prompt 2 - Finish Communication And Account Features
+## Prompt 2 - Remove Communication And Account Wrappers
 
 ```md
-Complete the migration of homeowner profile, notifications, messaging, and projects so their remaining legacy role pages can be removed.
+Complete the final cleanup of homeowner profile, notifications, messaging, and projects so their wrapper role pages and leftover business-owned helpers can be removed safely.
 
 Scope:
 - `apps/homeowner-app/lib/features/profile/**`
@@ -58,17 +59,17 @@ Do not edit:
 - Firebase rules, indexes, or backend contracts
 
 Required outcomes:
-- move remaining role pages into feature-owned presentation folders
-- keep Firebase/data access inside feature repositories and data layers
-- remove or reduce business-owned helpers from `core/home_owner`
-- prepare the legacy role pages for deletion with compatibility checks
+- keep the current feature-owned pages and repositories as the canonical owners
+- remove remaining wrapper role pages only after router/import cutover is ready
+- remove or reduce leftover business-owned helpers from `core/home_owner`
+- verify that no live route or import still depends on the deleted wrapper paths
 - update coordination and changelogs
 ```
 
-## Prompt 3 - Finish Inspiration, AI Chat, And Space Designer
+## Prompt 3 - Remove Inspiration, AI Chat, And Space Designer Wrappers
 
 ```md
-Complete the migration of homeowner inspiration gallery, AI chat, and space designer flows to their final feature-owned clean-architecture structure.
+Complete the final cleanup of homeowner inspiration gallery, AI chat, and space designer now that their feature-owned destinations exist.
 
 Scope:
 - `apps/homeowner-app/lib/features/inspiration_gallery/**`
@@ -83,17 +84,17 @@ Do not edit:
 - shared Firebase contracts unless separately approved
 
 Required outcomes:
-- move pages and state to feature-owned presentation folders
-- move repositories and business helpers into feature-owned data/domain/application layers
+- keep the existing feature-owned pages and helpers as the canonical owners
+- remove remaining wrapper pages and compatibility exports only after import searches are clean
 - leave only technical SDK/client infrastructure in `core/`
-- prepare the old legacy pages and helpers for deletion
+- reduce copied legacy inline page state where it still blocks clean ownership
 - update coordination and changelogs
 ```
 
-## Prompt 4 - Finish Estimate And Checkout Migration
+## Prompt 4 - Final Estimate And Checkout Cleanup
 
 ```md
-Complete the homeowner estimate and checkout migration so the app can delete the remaining legacy estimate role pages and old `lib/data/services` estimate helpers.
+Complete the final estimate and checkout cleanup so the app can delete the remaining legacy estimate role-page wrappers and old compatibility helpers.
 
 Scope:
 - `apps/homeowner-app/lib/features/estimates/**`
@@ -107,19 +108,20 @@ Do not edit:
 - shared Firebase contracts unless separately approved
 
 Required outcomes:
-- split the estimate domain into feature-owned estimate sub-slices aligned with `ARCHITECTURE.md`
-- move pricing, preview, saved-estimate, checkout, and PDF responsibilities to feature-owned layers
-- reduce reliance on `lib/data/services/` and `core/home_owner/`
-- prepare estimate and checkout legacy pages for deletion
+- keep the current feature-owned estimate and checkout slices as the canonical owners
+- finish direct-import cleanup so wrappers under legacy role pages can be deleted
+- reduce or remove remaining estimate and checkout reliance on `lib/data/services/` and `core/home_owner/`
+- classify pricing, preview, saved-estimate, checkout, and PDF responsibilities into final feature-owned or technical-only homes
 - update coordination and changelogs
 ```
 
-## Prompt 5 - Legacy Deletion And Final Cleanup
+## Prompt 5 - Router Cutover, Legacy Deletion, And Final Cleanup
 
 ```md
 Perform the final homeowner clean-architecture cleanup and delete the legacy folder structure only after all migration gates in `apps/homeowner-app/docs/architecture/homeowner-final-migration-and-legacy-deletion-plan.md` are satisfied.
 
 Scope:
+- `apps/homeowner-app/lib/app/router/**`
 - `apps/homeowner-app/lib/presentation/**`
 - `apps/homeowner-app/lib/data/**`
 - `apps/homeowner-app/lib/screens/**`
@@ -131,8 +133,9 @@ Do not edit:
 - unrelated apps
 
 Required outcomes:
+- verify router targets are already cut over from legacy auth, onboarding, role, and debug pages
 - verify there are no live imports to legacy folders
-- verify router targets and feature imports are already cut over
+- verify canonical feature/shared/core imports are already in place
 - delete legacy folders in safe order only when allowed
 - remove temporary compatibility adapters
 - run targeted analyzer checks and any broader verification needed

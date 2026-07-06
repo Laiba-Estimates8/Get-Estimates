@@ -1,6 +1,6 @@
 import 'package:app/core/images/firestore_image_uris.dart';
 import 'package:app/core/space_designer/space_designer_room_icons_base64.dart';
-import 'package:app/data/services/home_owner_category_backend_service.dart';
+import 'package:app/features/estimates/shared/data/services/home_owner_category_backend_service.dart';
 import 'package:app/features/space_designer/domain/entities/space_room.dart';
 import 'package:app/features/space_designer/domain/repositories/space_designer_repository.dart';
 import 'package:flutter/material.dart';
