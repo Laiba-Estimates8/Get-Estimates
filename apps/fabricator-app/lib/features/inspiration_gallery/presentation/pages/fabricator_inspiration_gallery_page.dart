@@ -526,55 +526,58 @@ class _FabricatorInspirationGalleryPageState
                             ),
                           ),
                         ),
-                      if (displayFilters.isNotEmpty ||
-                          _activeFilterCount > 0) ...[
-                        SizedBox(height: data.sy(4)),
-                        SizedBox(
-                          height: data.sy(38).clamp(34.0, 42.0),
-                          child: ListView(
-                            scrollDirection: Axis.horizontal,
-                            physics: const ClampingScrollPhysics(),
-                            padding: EdgeInsets.symmetric(
-                              horizontal: data.sx(8),
-                            ),
-                            children: [
-                              for (final label in _appliedAdvancedFilters)
-                                _topChip(
-                                  context,
-                                  data,
-                                  label: label,
-                                  selected: true,
-                                  onTap: () => _removeAdvancedFilter(label),
-                                ),
-                              if (_activeFilter != 'All' &&
-                                  !_appliedAdvancedFilters.contains(
-                                    _activeFilter,
-                                  ))
-                                _topChip(
-                                  context,
-                                  data,
-                                  label: _activeFilter,
-                                  selected: true,
-                                  onTap: _galleryCubit.clearQuickFilter,
-                                ),
-                              for (final filter in displayFilters)
-                                if (filter != 'All' &&
-                                    !_appliedAdvancedFilters.contains(filter) &&
-                                    filter != _activeFilter &&
-                                    isInspirationUserVisibleTag(filter))
-                                  _topChip(
-                                    context,
-                                    data,
-                                    label: filter,
-                                    selected: false,
-                                    onTap: () =>
-                                        _galleryCubit.selectQuickFilter(filter),
-                                  ),
-                            ],
-                          ),
-                        ),
-                      ],
+                        // filter row can be used in future
+                      // if (displayFilters.isNotEmpty ||
+                      //     _activeFilterCount > 0) ...[
+                      //   SizedBox(height: data.sy(4)),
+                      //   SizedBox(
+                      //     height: data.sy(38).clamp(34.0, 42.0),
+                      //     child: ListView(
+                      //       scrollDirection: Axis.horizontal,
+                      //       physics: const ClampingScrollPhysics(),
+                      //       padding: EdgeInsets.symmetric(
+                      //         horizontal: data.sx(8),
+                      //       ),
+                      //       children: [
+                      //         for (final label in _appliedAdvancedFilters)
+                      //           _topChip(
+                      //             context,
+                      //             data,
+                      //             label: label,
+                      //             selected: true,
+                      //             onTap: () => _removeAdvancedFilter(label),
+                      //           ),
+                      //         if (_activeFilter != 'All' &&
+                      //             !_appliedAdvancedFilters.contains(
+                      //               _activeFilter,
+                      //             ))
+                      //           _topChip(
+                      //             context,
+                      //             data,
+                      //             label: _activeFilter,
+                      //             selected: true,
+                      //             onTap: _galleryCubit.clearQuickFilter,
+                      //           ),
+                      //         for (final filter in displayFilters)
+                      //           if (filter != 'All' &&
+                      //               !_appliedAdvancedFilters.contains(filter) &&
+                      //               filter != _activeFilter &&
+                      //               isInspirationUserVisibleTag(filter))
+                      //             _topChip(
+                      //               context,
+                      //               data,
+                      //               label: filter,
+                      //               selected: false,
+                      //               onTap: () =>
+                      //                   _galleryCubit.selectQuickFilter(filter),
+                      //             ),
+                      //       ],
+                      //     ),
+                      //   ),
+                      // ],
                       SizedBox(height: data.sy(6)),
+                    
+                    
                     ],
                   ),
                 ),
