@@ -71,9 +71,7 @@ class OtpVerificationState {
 
   bool get canConfirm =>
       otpCode.length == 6 &&
-      ((channel == 'whatsapp' &&
-              sessionId != null &&
-              sessionId!.isNotEmpty) ||
+      ((channel == 'whatsapp' && sessionId != null && sessionId!.isNotEmpty) ||
           (channel != 'whatsapp' &&
               verificationId != null &&
               verificationId!.isNotEmpty)) &&
@@ -205,6 +203,7 @@ class OtpVerificationCubit extends Cubit<OtpVerificationState> {
         verificationId: verificationId ?? '',
         smsCode: state.otpCode,
         phoneNumber: state.phoneNumber,
+        flow: state.flow,
         draft: _loadDraft(),
         channel: state.channel,
         sessionId: state.sessionId,

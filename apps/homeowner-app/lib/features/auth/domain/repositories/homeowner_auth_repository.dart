@@ -1,4 +1,5 @@
 import 'package:app/features/auth/domain/models/hybrid_otp_result.dart';
+import 'package:app/features/auth/domain/models/homeowner_otp_auth_flow.dart';
 import 'package:app/features/auth/domain/models/otp_auth_resolution.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -28,6 +29,11 @@ abstract class HomeownerAuthRepository {
   Future<HybridOtpVerificationResult> verifyHybridOtp({
     required String sessionId,
     required String otp,
+    required String phoneNumber,
+    required HomeownerOtpAuthFlow flow,
+    required String fullName,
+    required String city,
+    required bool allowProfileCompletion,
   });
 
   Future<UserCredential> signInWithCustomToken(String token);
