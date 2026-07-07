@@ -174,6 +174,11 @@ class _HomeownerGuestPhoneAuthSheetState
       _hasAcceptedTerms &&
       !_isLoading;
 
+  bool _isPhoneActionLoading(String channel) =>
+      _isLoading &&
+      _step == HomeownerGuestAuthSheetStep.phone &&
+      _entryPreferredChannel == channel;
+
   String? get _nameError {
     if (!_attemptedProfileSubmit) return null;
     if (_fullNameController.text.trim().isEmpty) {
@@ -908,6 +913,7 @@ class _HomeownerGuestPhoneAuthSheetState
             label: 'Send WhatsApp OTP',
             isEnabled: _canSendPhone,
             onTap: () => _submitPhone(),
+            isLoading: _isPhoneActionLoading('whatsapp'),
           ),
           const SizedBox(height: 10),
         ],
@@ -916,6 +922,7 @@ class _HomeownerGuestPhoneAuthSheetState
             label: 'Send Phone OTP',
             isEnabled: _canSendPhone,
             onTap: () => _submitPhone(preferredChannel: 'phone'),
+            isLoading: _isPhoneActionLoading('phone'),
           ),
       ],
     );
@@ -1168,6 +1175,7 @@ class _HomeownerGuestPhoneAuthSheetState
     required String label,
     required bool isEnabled,
     required VoidCallback onTap,
+    bool isLoading = false,
   }) {
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -1188,7 +1196,7 @@ class _HomeownerGuestPhoneAuthSheetState
           child: SizedBox(
             height: 52,
             child: Center(
-              child: _isLoading
+              child: isLoading
                   ? const SizedBox(
                       width: 22,
                       height: 22,

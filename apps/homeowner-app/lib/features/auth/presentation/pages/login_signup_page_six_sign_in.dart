@@ -72,6 +72,9 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
   bool get _canSend =>
       _rawPhone.length == 10 && _hasAcceptedTerms && !_isLoading;
 
+  bool _isSendOtpLoading(String channel) =>
+      _isLoading && _lastRequestedChannel == channel;
+
   @override
   void initState() {
     super.initState();
@@ -983,7 +986,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
                                     ),
                                     onTap: canSubmit ? () => _sendOtp() : null,
                                     child: Center(
-                                      child: _isLoading
+                                      child: _isSendOtpLoading('whatsapp')
                                           ? const SizedBox(
                                               width: 22,
                                               height: 22,
@@ -1046,7 +1049,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
                                           )
                                         : null,
                                     child: Center(
-                                      child: _isLoading
+                                      child: _isSendOtpLoading('phone')
                                           ? const SizedBox(
                                               width: 22,
                                               height: 22,

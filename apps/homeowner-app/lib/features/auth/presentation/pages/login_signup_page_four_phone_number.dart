@@ -159,6 +159,9 @@ class _LoginSignupPageFourPhoneNumberState
 
   bool get _canSend => _rawDigits.length == 10 && _agreed && !_isLoading;
 
+  bool _isSendOtpLoading(String channel) =>
+      _isLoading && _lastRequestedChannel == channel;
+
   void _prefillPhoneNumber(String phoneNumber) {
     final digits = phoneNumber.replaceAll(RegExp(r'\D'), '');
     final localDigits = digits.startsWith('92') && digits.length >= 12
@@ -792,14 +795,25 @@ class _LoginSignupPageFourPhoneNumberState
                                 borderRadius: BorderRadius.circular(data.sr(6)),
                                 onTap: _canSend ? () => _sendOtp() : null,
                                 child: Center(
-                                  child: Text(
-                                    'Send WhatsApp OTP',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: data.sp(16).clamp(12.0, 16.0),
-                                    ),
-                                  ),
+                                  child: _isSendOtpLoading('whatsapp')
+                                      ? const SizedBox(
+                                          width: 22,
+                                          height: 22,
+                                          child: CircularProgressIndicator(
+                                            color: Colors.white,
+                                            strokeWidth: 2.5,
+                                          ),
+                                        )
+                                      : Text(
+                                          'Send WhatsApp OTP',
+                                          style: TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: data
+                                                .sp(16)
+                                                .clamp(12.0, 16.0),
+                                          ),
+                                        ),
                                 ),
                               ),
                             ),
@@ -841,14 +855,25 @@ class _LoginSignupPageFourPhoneNumberState
                                     ? () => _sendOtp(preferredChannel: 'phone')
                                     : null,
                                 child: Center(
-                                  child: Text(
-                                    'Send Phone OTP',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: data.sp(16).clamp(12.0, 16.0),
-                                    ),
-                                  ),
+                                  child: _isSendOtpLoading('phone')
+                                      ? const SizedBox(
+                                          width: 22,
+                                          height: 22,
+                                          child: CircularProgressIndicator(
+                                            color: Colors.white,
+                                            strokeWidth: 2.5,
+                                          ),
+                                        )
+                                      : Text(
+                                          'Send Phone OTP',
+                                          style: TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: data
+                                                .sp(16)
+                                                .clamp(12.0, 16.0),
+                                          ),
+                                        ),
                                 ),
                               ),
                             ),
