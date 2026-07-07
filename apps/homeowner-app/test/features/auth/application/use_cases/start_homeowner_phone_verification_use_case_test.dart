@@ -150,6 +150,11 @@ class _FakeHomeownerAuthRepository implements HomeownerAuthRepository {
   Future<HybridOtpVerificationResult> verifyHybridOtp({
     required String sessionId,
     required String otp,
+    required String phoneNumber,
+    required HomeownerOtpAuthFlow flow,
+    required String fullName,
+    required String city,
+    required bool allowProfileCompletion,
   }) {
     throw UnimplementedError();
   }

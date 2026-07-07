@@ -1,3 +1,5 @@
+import 'package:app/features/auth/domain/models/otp_auth_resolution.dart';
+
 class HybridOtpRequestResult {
   const HybridOtpRequestResult({
     required this.channel,
@@ -19,12 +21,16 @@ class HybridOtpRequestResult {
 
 class HybridOtpVerificationResult {
   const HybridOtpVerificationResult({
-    required this.customToken,
     required this.phoneE164,
     required this.message,
+    this.customToken,
+    this.resolution,
   });
 
-  final String customToken;
+  final String? customToken;
   final String phoneE164;
   final String message;
+  final OtpAuthResolution? resolution;
+
+  bool get hasCustomToken => customToken?.trim().isNotEmpty == true;
 }

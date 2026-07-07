@@ -4,6 +4,7 @@ import 'package:app/core/router/app_router.dart';
 import 'package:app/features/auth/application/models/auth_navigation_result.dart';
 import 'package:app/features/auth/application/support/phone_auth_error_messages.dart';
 import 'package:app/features/auth/domain/entities/auth_sign_up_draft.dart';
+import 'package:app/features/auth/domain/entities/phone_verification_completion.dart';
 import 'package:app/features/auth/domain/usecases/clear_pending_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/complete_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/create_phone_credential_usecase.dart';
@@ -39,6 +40,7 @@ class SubmitOtpVerificationUseCase {
     required String verificationId,
     required String smsCode,
     required String phoneNumber,
+    required String flow,
     required AuthSignUpDraft draft,
     String channel = 'phone',
     String? sessionId,
@@ -54,8 +56,10 @@ class SubmitOtpVerificationUseCase {
               sessionId: sessionId,
               smsCode: smsCode,
               phoneNumber: phoneNumber,
+              flow: flow,
               fullName: fullName,
               draft: draft,
+              allowGuestProfileCompletion: allowGuestProfileCompletion,
             )
           : await _completePhoneVerification(
               credential: _createPhoneCredential(
@@ -101,8 +105,10 @@ class SubmitOtpVerificationUseCase {
     required String? sessionId,
     required String smsCode,
     required String phoneNumber,
+    required String flow,
     required String fullName,
     required AuthSignUpDraft draft,
+    required bool allowGuestProfileCompletion,
   }) async {
     final resolvedSessionId = (sessionId ?? '').trim();
     if (resolvedSessionId.isEmpty) {
@@ -114,8 +120,37 @@ class SubmitOtpVerificationUseCase {
     final verification = await _verifyHybridOtp(
       sessionId: resolvedSessionId,
       otp: smsCode,
+      phoneNumber: phoneNumber,
+      flow: flow,
+      allowProfileCompletion: allowGuestProfileCompletion,
+      fullName: fullName.isEmpty ? null : fullName,
+      city: draft.city.trim().isEmpty ? null : draft.city.trim(),
     );
-    await _signInWithCustomToken(verification.customToken);
+    if (verification.hasCustomToken) {
+      await _signInWithCustomToken(verification.customToken!);
+    }
+    if (verification.status == 'signup_created' ||
+        verification.status == 'signin_success' ||
+        verification.status == 'legacy_migration_completed' ||
+        (verification.status == 'signin_no_account' &&
+            allowGuestProfileCompletion)) {
+      return PhoneVerificationCompletion(
+        hadExistingAccount: verification.hadExistingAccount,
+      );
+    }
+    if (verification.status == 'signin_no_account') {
+      throw FirebaseAuthException(
+        code: 'no-current-user',
+        message: 'This phone session could not be finalized. Please try again.',
+      );
+    }
+    if (verification.status == 'phone_conflict' ||
+        verification.status == 'signup_phone_exists') {
+      throw FirebaseAuthException(
+        code: 'phone-conflict',
+        message: verification.message,
+      );
+    }
     return _finalizeVerifiedOtpSession(
       phoneNumber: phoneNumber,
       fullNameFromSignup: fullName.isEmpty ? null : fullName,

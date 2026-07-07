@@ -9,7 +9,20 @@ class VerifyHybridOtpUseCase {
   Future<HybridOtpVerificationResult> call({
     required String sessionId,
     required String otp,
+    required String phoneNumber,
+    required String flow,
+    required bool allowProfileCompletion,
+    String? fullName,
+    String? city,
   }) {
-    return _repository.verifyHybridOtp(sessionId: sessionId, otp: otp);
+    return _repository.verifyHybridOtp(
+      sessionId: sessionId,
+      otp: otp,
+      phoneNumber: phoneNumber,
+      flow: flow,
+      allowProfileCompletion: allowProfileCompletion,
+      fullName: fullName,
+      city: city,
+    );
   }
 }
