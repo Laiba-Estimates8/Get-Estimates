@@ -18,6 +18,11 @@ abstract class HomeownerBidProjectsRepositoryContract {
     required String vendorId,
   });
 
+  Stream<HomeownerBidChatContext?> watchBidChatContext({
+    required String bidProjectId,
+    required String vendorId,
+  });
+
   Future<void> sendBidChatMessage({
     required String bidProjectId,
     required String vendorId,
@@ -25,5 +30,12 @@ abstract class HomeownerBidProjectsRepositoryContract {
     String messageType,
     String imageBase64,
     String imageMime,
+  });
+
+  Stream<String?> watchFabricatorAvatarUri(String vendorId);
+
+  Future<List<String>> loadSavedEstimateImageUrisForDesign({
+    required String designId,
+    String? homeownerId,
   });
 }

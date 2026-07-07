@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:app/core/images/firestore_image_uris.dart';
 import 'package:app/features/bid_projects/domain/entities/bid_project_models.dart';
 import 'package:app/features/bid_projects/domain/repositories/bid_projects_repository.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
+import 'package:app/shared/widgets/summary/home_owner_summary_image_uris.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 
@@ -365,6 +367,63 @@ class FirestoreHomeownerBidProjectsRepository
   }
 
   @override
+  Stream<HomeownerBidChatContext?> watchBidChatContext({
+    required String bidProjectId,
+    required String vendorId,
+  }) {
+    late final StreamController<HomeownerBidChatContext?> controller;
+    StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? projectSub;
+    StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? responsesSub;
+    Map<String, dynamic>? latestProject;
+    Map<String, dynamic>? latestResponse;
+
+    void emitCombined() {
+      final projectData = latestProject;
+      final responseData = latestResponse;
+      if (projectData == null || responseData == null) {
+        controller.add(null);
+        return;
+      }
+      controller.add(
+        HomeownerBidChatContext(
+          projectData: projectData,
+          responseData: responseData,
+        ),
+      );
+    }
+
+    controller = StreamController<HomeownerBidChatContext?>.broadcast(
+      onListen: () {
+        projectSub = _firestore
+            .collection('bid_projects')
+            .doc(bidProjectId)
+            .snapshots()
+            .listen((snapshot) {
+              latestProject = snapshot.data();
+              emitCombined();
+            }, onError: controller.addError);
+        responsesSub = _firestore
+            .collection('bid_projects')
+            .doc(bidProjectId)
+            .collection('responses')
+            .where('vendorId', isEqualTo: vendorId)
+            .snapshots()
+            .listen((snapshot) {
+              final doc = snapshot.docs.isEmpty ? null : snapshot.docs.first;
+              latestResponse = doc?.data();
+              emitCombined();
+            }, onError: controller.addError);
+      },
+      onCancel: () async {
+        await projectSub?.cancel();
+        await responsesSub?.cancel();
+      },
+    );
+
+    return controller.stream;
+  }
+
+  @override
   Future<void> sendBidChatMessage({
     required String bidProjectId,
     required String vendorId,
@@ -401,6 +460,47 @@ class FirestoreHomeownerBidProjectsRepository
       lastMessage: text.trim().isNotEmpty ? text.trim() : 'Photo',
       lastMessageType: messageType,
       lastSenderId: uid,
+    );
+  }
+
+  @override
+  Stream<String?> watchFabricatorAvatarUri(String vendorId) {
+    if (vendorId.trim().isEmpty) {
+      return Stream<String?>.value(null);
+    }
+    return _firestore.collection('fabricators').doc(vendorId).snapshots().map((
+      snapshot,
+    ) {
+      final uri = resolveFirestoreImageUri(snapshot.data())?.trim() ?? '';
+      return uri.isEmpty ? null : uri;
+    });
+  }
+
+  @override
+  Future<List<String>> loadSavedEstimateImageUrisForDesign({
+    required String designId,
+    String? homeownerId,
+  }) async {
+    final trimmedDesignId = designId.trim();
+    if (trimmedDesignId.isEmpty) return const <String>[];
+
+    final uid = homeownerId?.trim().isNotEmpty == true
+        ? homeownerId!.trim()
+        : HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid;
+    if (uid == null || uid.isEmpty) return const <String>[];
+
+    final snapshot = await _firestore
+        .collection('saved_estimates')
+        .doc('${uid}_$trimmedDesignId')
+        .get();
+    final data = snapshot.data();
+    if (data == null) return const <String>[];
+
+    return homeOwnerCoalesceSummaryImageUris(
+      previewImageAssets: data['previewImageAssets'] is List
+          ? List<dynamic>.from(data['previewImageAssets'] as List)
+          : null,
+      single: data['previewImageAsset']?.toString(),
     );
   }
 }

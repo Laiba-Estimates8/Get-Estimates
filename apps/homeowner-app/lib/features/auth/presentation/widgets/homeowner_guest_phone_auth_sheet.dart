@@ -1,6 +1,5 @@
 import 'dart:async' show StreamSubscription, Timer, unawaited;
 
-import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/features/auth/application/use_cases/complete_homeowner_guest_profile_use_case.dart';
@@ -9,6 +8,7 @@ import 'package:app/features/auth/application/use_cases/resend_homeowner_otp_use
 import 'package:app/features/auth/application/use_cases/restore_pending_homeowner_auth_use_case.dart';
 import 'package:app/features/auth/application/use_cases/start_homeowner_phone_verification_use_case.dart';
 import 'package:app/features/auth/application/use_cases/submit_homeowner_otp_verification_use_case.dart';
+import 'package:app/features/auth/data/datasources/homeowner_auth_local_data_source.dart';
 import 'package:app/features/auth/data/repositories/homeowner_auth_repository_impl.dart';
 import 'package:app/features/auth/domain/models/homeowner_otp_auth_flow.dart';
 import 'package:app/features/auth/domain/models/otp_auth_resolution.dart';
@@ -24,7 +24,6 @@ import 'package:app/features/auth/presentation/widgets/phone_verification_status
 import 'package:app/features/inspiration_gallery/data/support/inspiration_gallery_image_warmup.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/shared/widgets/legal_dialog.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -175,6 +174,11 @@ class _HomeownerGuestPhoneAuthSheetState
       _hasAcceptedTerms &&
       !_isLoading;
 
+  bool _isPhoneActionLoading(String channel) =>
+      _isLoading &&
+      _step == HomeownerGuestAuthSheetStep.phone &&
+      _entryPreferredChannel == channel;
+
   String? get _nameError {
     if (!_attemptedProfileSubmit) return null;
     if (_fullNameController.text.trim().isEmpty) {
@@ -196,15 +200,12 @@ class _HomeownerGuestPhoneAuthSheetState
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _phoneEntryCubit = HomeownerPhoneEntryCubit(
-      StartHomeownerPhoneVerificationUseCase(
-        _authRepository,
-        LocalStorageService.instance,
-      ),
-      RestorePendingHomeownerAuthUseCase(LocalStorageService.instance),
+      StartHomeownerPhoneVerificationUseCase(_authRepository),
+      RestorePendingHomeownerAuthUseCase(),
     );
     _otpCubit = HomeownerOtpVerificationCubit(
       SubmitHomeownerOtpVerificationUseCase(_authRepository),
-      ResendHomeownerOtpUseCase(_authRepository, LocalStorageService.instance),
+      ResendHomeownerOtpUseCase(_authRepository),
     );
     _profileCubit = HomeownerGuestProfileCompletionCubit(
       CompleteHomeownerGuestProfileUseCase(_authRepository),
@@ -336,7 +337,7 @@ class _HomeownerGuestPhoneAuthSheetState
 
   Future<void> _clearGuestAuthState() async {
     await _session.clearResolverAuthenticated();
-    await LocalStorageService.instance.clearPendingPhoneAuth();
+    await HomeownerAuthLocalDataSource.instance.clearPendingPhoneAuth();
   }
 
   Future<void> _handlePhoneEntryStateChanged(
@@ -386,12 +387,7 @@ class _HomeownerGuestPhoneAuthSheetState
         _phoneEntryCubit.clearTransientState();
         return;
       case HomeownerPhoneEntryStatus.failure:
-        await _showVerificationFailure(
-          error: FirebaseAuthException(
-            code: 'operation-not-allowed',
-            message: state.message,
-          ),
-        );
+        await _showVerificationFailure(error: Exception(state.message));
         _phoneEntryCubit.clearTransientState();
         return;
       case HomeownerPhoneEntryStatus.idle:
@@ -509,11 +505,7 @@ class _HomeownerGuestPhoneAuthSheetState
           ? 'We found your existing account and signed you in.'
           : 'Your sign-in was successful.',
     );
-    await Future<void>.delayed(const Duration(milliseconds: 1200));
-    if (!mounted) return;
-    Navigator.of(context).pop(true);
-    if (!widget.hostContext.mounted) return;
-    await HomeownerAuthGate.completeAuthAndResume(widget.hostContext);
+    await _finishSuccessfulAuthCloseAndResume();
   }
 
   Future<void> _handleProfileCreationSuccess() async {
@@ -525,9 +517,21 @@ class _HomeownerGuestPhoneAuthSheetState
       context,
       message: 'Your account has been created successfully.',
     );
-    await Future<void>.delayed(const Duration(milliseconds: 1200));
+    await _finishSuccessfulAuthCloseAndResume();
+  }
+
+  Future<void> _finishSuccessfulAuthCloseAndResume() async {
+    await Future<void>.delayed(
+      PhoneVerificationDialogController.defaultSuccessVisibleDuration,
+    );
+    await _verificationDialog.dismiss();
     if (!mounted) return;
+    appDebugLog(
+      '[PhoneAuth][guest_auth_sheet] success cleanup '
+      'closing sheet before resume',
+    );
     Navigator.of(context).pop(true);
+    await Future<void>.delayed(const Duration(milliseconds: 260));
     if (!widget.hostContext.mounted) return;
     await HomeownerAuthGate.completeAuthAndResume(widget.hostContext);
   }
@@ -546,7 +550,7 @@ class _HomeownerGuestPhoneAuthSheetState
         await _handleExistingAccountSuccess(resolution);
         return;
       case OtpAuthResolutionStatus.signinNoAccount:
-        await LocalStorageService.instance.clearPendingPhoneAuth();
+        await HomeownerAuthLocalDataSource.instance.clearPendingPhoneAuth();
         if (!mounted) return;
         setState(() {
           _step = HomeownerGuestAuthSheetStep.profile;
@@ -657,7 +661,7 @@ class _HomeownerGuestPhoneAuthSheetState
     );
   }
 
-  Future<void> _showVerificationFailure({FirebaseAuthException? error}) async {
+  Future<void> _showVerificationFailure({Object? error}) async {
     if (!mounted) return;
     await _verificationDialog.showFailure(
       context,
@@ -917,6 +921,7 @@ class _HomeownerGuestPhoneAuthSheetState
             label: 'Send WhatsApp OTP',
             isEnabled: _canSendPhone,
             onTap: () => _submitPhone(),
+            isLoading: _isPhoneActionLoading('whatsapp'),
           ),
           const SizedBox(height: 10),
         ],
@@ -925,6 +930,7 @@ class _HomeownerGuestPhoneAuthSheetState
             label: 'Send Phone OTP',
             isEnabled: _canSendPhone,
             onTap: () => _submitPhone(preferredChannel: 'phone'),
+            isLoading: _isPhoneActionLoading('phone'),
           ),
       ],
     );
@@ -1177,6 +1183,7 @@ class _HomeownerGuestPhoneAuthSheetState
     required String label,
     required bool isEnabled,
     required VoidCallback onTap,
+    bool isLoading = false,
   }) {
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -1197,7 +1204,7 @@ class _HomeownerGuestPhoneAuthSheetState
           child: SizedBox(
             height: 52,
             child: Center(
-              child: _isLoading
+              child: isLoading
                   ? const SizedBox(
                       width: 22,
                       height: 22,

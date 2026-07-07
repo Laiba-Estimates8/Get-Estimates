@@ -11,6 +11,7 @@ const auth = admin.auth();
 type OtpAuthFlow = "signup" | "signin";
 type PublicRequestedRole = "homeOwner" | "fabricator";
 type VerifiedPhoneSessionSource = "phone" | "whatsapp_otp";
+type AppCheckStatus = "present" | "missing_or_invalid";
 
 type OtpResolutionStatus =
   | "signup_created"
@@ -41,6 +42,15 @@ interface ResolveOtpAuthResultResponse {
   uid?: string;
   customToken?: string;
   message?: string;
+}
+
+export interface ResolveVerifiedOtpAuthParams {
+  callerUid: string;
+  phoneE164: string;
+  requestedRole: PublicRequestedRole;
+  flow: OtpAuthFlow;
+  allowProfileCompletion?: boolean;
+  profileDraft?: ProfileDraft;
 }
 
 interface UpsertCanonicalUserDocParams {
@@ -80,14 +90,59 @@ function trimOrEmpty(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
+function valueTail(value: unknown, length = 6): string {
+  const trimmed = trimOrEmpty(value);
+  return trimmed ? trimmed.slice(-length) : "";
+}
+
+function resolveContextAppCheckStatus(
+  context: functions.https.CallableContext,
+): AppCheckStatus {
+  return trimOrEmpty(context.app?.appId) ? "present" : "missing_or_invalid";
+}
+
+function buildOtpAuthLogContext(params: {
+  functionName: "resolveOtpAuthResult" | "resolveVerifiedOtpAuth";
+  requestedRole?: PublicRequestedRole;
+  flow?: OtpAuthFlow;
+  phoneE164?: string;
+  callerUid?: string;
+  source?: VerifiedPhoneSessionSource;
+  status?: string;
+  appCheckStatus?: AppCheckStatus;
+  details?: Record<string, unknown>;
+}): Record<string, unknown> {
+  return {
+    functionName: params.functionName,
+    requestedRole: params.requestedRole,
+    flow: params.flow,
+    phoneTail: valueTail(params.phoneE164, 4),
+    callerUidTail: valueTail(params.callerUid),
+    source: params.source,
+    status: params.status,
+    appCheckStatus: params.appCheckStatus,
+    ...(params.details || {}),
+  };
+}
+
 function normalizeRoleKey(raw: string): string {
-  return raw.trim().toLowerCase().replace(/[_\-\s]+/g, "");
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/[_\-\s]+/g, "");
 }
 
 function normalizeRequestedRole(raw: unknown): PublicRequestedRole {
-  return normalizeRoleKey(trimOrEmpty(raw)) === "fabricator" ?
-    FABRICATOR_ROLE :
-    HOMEOWNER_ROLE;
+  return normalizeRoleKey(trimOrEmpty(raw)) === "fabricator"
+    ? FABRICATOR_ROLE
+    : HOMEOWNER_ROLE;
+}
+
+function normalizeFlow(raw: unknown): OtpAuthFlow {
+  const value = trimOrEmpty(raw)
+    .toLowerCase()
+    .replace(/[_\-\s]+/g, "");
+  return value.includes("signin") ? "signin" : "signup";
 }
 
 function canonicalRequestedRoleValue(role: PublicRequestedRole): string {
@@ -96,18 +151,26 @@ function canonicalRequestedRoleValue(role: PublicRequestedRole): string {
 
 function isApprovedFabricatorUser(data: Record<string, unknown>): boolean {
   const accountStatus = trimOrEmpty(data["accountStatus"]).toLowerCase();
-  const verificationStatus = trimOrEmpty(data["verificationStatus"]).toLowerCase();
-  return accountStatus === "active" ||
+  const verificationStatus = trimOrEmpty(
+    data["verificationStatus"],
+  ).toLowerCase();
+  return (
+    accountStatus === "active" ||
     accountStatus === "approved" ||
-    verificationStatus === "approved";
+    verificationStatus === "approved"
+  );
 }
 
 function isPendingFabricatorUser(data: Record<string, unknown>): boolean {
   const accountStatus = trimOrEmpty(data["accountStatus"]).toLowerCase();
-  const verificationStatus = trimOrEmpty(data["verificationStatus"]).toLowerCase();
-  return accountStatus === "verification_pending" ||
+  const verificationStatus = trimOrEmpty(
+    data["verificationStatus"],
+  ).toLowerCase();
+  return (
+    accountStatus === "verification_pending" ||
     accountStatus === "pending" ||
-    verificationStatus === "pending";
+    verificationStatus === "pending"
+  );
 }
 
 function mergeStoredRoles(
@@ -153,7 +216,9 @@ function mergeStoredRoles(
   return merged;
 }
 
-function sourceFromUserRecord(userRecord: admin.auth.UserRecord | null): string {
+function sourceFromUserRecord(
+  userRecord: admin.auth.UserRecord | null,
+): string {
   if (!userRecord) return "manual";
   const providerIds = userRecord.providerData.map((item) => item.providerId);
   if (providerIds.includes("phone")) return "phone";
@@ -182,7 +247,7 @@ async function writePhoneIndex(
       source,
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     },
-    {merge: true},
+    { merge: true },
   );
 }
 
@@ -190,7 +255,7 @@ async function cleanupTempUser(tempUid: string): Promise<void> {
   try {
     await auth.deleteUser(tempUid);
   } catch (error) {
-    functions.logger.warn("cleanupTempUser failed", {tempUid, error});
+    functions.logger.warn("cleanupTempUser failed", { tempUid, error });
   }
 }
 
@@ -247,8 +312,8 @@ async function upsertCanonicalUserDoc(
     }
   }
 
-  await ref.set(payload, {merge: true});
-  return {existedBefore: snap.exists, data: existing};
+  await ref.set(payload, { merge: true });
+  return { existedBefore: snap.exists, data: existing };
 }
 
 async function ensureFabricatorRoleDocs(params: {
@@ -269,7 +334,7 @@ async function ensureFabricatorRoleDocs(params: {
     payload.createdAt = admin.firestore.FieldValue.serverTimestamp();
   }
 
-  await ref.set(payload, {merge: true});
+  await ref.set(payload, { merge: true });
 }
 
 async function attachPhoneToLegacyUser(
@@ -279,7 +344,7 @@ async function attachPhoneToLegacyUser(
   try {
     const userRecord = await auth.getUser(targetUid);
     try {
-      await auth.updateUser(targetUid, {phoneNumber: phoneE164});
+      await auth.updateUser(targetUid, { phoneNumber: phoneE164 });
       return await auth.getUser(targetUid);
     } catch (error) {
       functions.logger.warn("attachPhoneToLegacyUser update failed", {
@@ -340,7 +405,7 @@ async function resolveLegacySignin(params: {
 
 function ensureAuthenticatedPhoneCaller(
   context: functions.https.CallableContext,
-): {uid: string; phoneE164: string; source: VerifiedPhoneSessionSource} {
+): { uid: string; phoneE164: string; source: VerifiedPhoneSessionSource } {
   const authContext = context.auth;
   if (!authContext) {
     throw new functions.https.HttpsError(
@@ -350,22 +415,28 @@ function ensureAuthenticatedPhoneCaller(
   }
   const tempUid = authContext.uid;
   const tokenPhone = trimOrEmpty(authContext.token.phone_number);
-  const verifiedPhoneClaim = trimOrEmpty(authContext.token.verified_phone_number);
+  const verifiedPhoneClaim = trimOrEmpty(
+    authContext.token.verified_phone_number,
+  );
   const otpVerified = authContext.token.otp_verified === true;
   const provider =
     authContext.token.firebase &&
     typeof authContext.token.firebase === "object" &&
-    "sign_in_provider" in authContext.token.firebase ?
-      String(authContext.token.firebase.sign_in_provider) :
-      "";
+    "sign_in_provider" in authContext.token.firebase
+      ? String(authContext.token.firebase.sign_in_provider)
+      : "";
   const phoneE164 = normalizePhoneE164(tokenPhone);
   if (phoneE164 && provider === "phone") {
-    return {uid: tempUid, phoneE164, source: "phone"};
+    return { uid: tempUid, phoneE164, source: "phone" };
   }
 
   const customVerifiedPhone = normalizePhoneE164(verifiedPhoneClaim);
   if (otpVerified && customVerifiedPhone) {
-    return {uid: tempUid, phoneE164: customVerifiedPhone, source: "whatsapp_otp"};
+    return {
+      uid: tempUid,
+      phoneE164: customVerifiedPhone,
+      source: "whatsapp_otp",
+    };
   }
 
   if (!phoneE164 || provider !== "phone") {
@@ -374,7 +445,7 @@ function ensureAuthenticatedPhoneCaller(
       "A recent verified OTP session is required.",
     );
   }
-  return {uid: tempUid, phoneE164, source: "phone"};
+  return { uid: tempUid, phoneE164, source: "phone" };
 }
 
 async function resolveFabricatorOtpAuth(params: {
@@ -393,7 +464,11 @@ async function resolveFabricatorOtpAuth(params: {
     };
   }
 
-  if (!params.indexSnap.exists || !params.targetUid || params.targetUid === params.callerUid) {
+  if (
+    !params.indexSnap.exists ||
+    !params.targetUid ||
+    params.targetUid === params.callerUid
+  ) {
     const upsertResult = await upsertCanonicalUserDoc({
       uid: params.callerUid,
       phoneE164: params.phoneE164,
@@ -428,120 +503,237 @@ async function resolveFabricatorOtpAuth(params: {
   });
 }
 
-export const resolveOtpAuthResult = functions.https.onCall(async (data, context) => {
-  const caller = ensureAuthenticatedPhoneCaller(context);
-  const requestedRole = normalizeRequestedRole(data && data.requestedRole);
-  const flowRaw = trimOrEmpty(data && data.flow);
-  const flow: OtpAuthFlow = flowRaw === "signin" ? "signin" : "signup";
-  const allowProfileCompletion = Boolean(data && data.allowProfileCompletion);
-  const requestedPhone = normalizePhoneE164(trimOrEmpty(data && data.phoneE164));
-  if (requestedPhone == null || requestedPhone !== caller.phoneE164) {
-    throw new functions.https.HttpsError(
-      "invalid-argument",
-      "Phone number mismatch for verified session.",
-    );
-  }
-
-  const profileDraftRaw = (data && data.profileDraft) || {};
-  const profileDraft: ProfileDraft = {
-    fullName: trimOrEmpty(profileDraftRaw.fullName),
-    city: trimOrEmpty(profileDraftRaw.city),
-  };
-
-  const indexSnap = await readPhoneIndex(caller.phoneE164);
+export async function resolveVerifiedOtpAuth(
+  params: ResolveVerifiedOtpAuthParams,
+): Promise<ResolveOtpAuthResultResponse> {
+  const allowProfileCompletion = Boolean(params.allowProfileCompletion);
+  const profileDraft = params.profileDraft || {};
+  functions.logger.info(
+    "resolveVerifiedOtpAuth.start",
+    buildOtpAuthLogContext({
+      functionName: "resolveVerifiedOtpAuth",
+      requestedRole: params.requestedRole,
+      flow: params.flow,
+      phoneE164: params.phoneE164,
+      callerUid: params.callerUid,
+      source: "whatsapp_otp",
+      status: "started",
+      details: {
+        allowProfileCompletion,
+      },
+    }),
+  );
+  const indexSnap = await readPhoneIndex(params.phoneE164);
   const indexData = (indexSnap.data() || {}) as PhoneIndexRecord;
   const targetUid = trimOrEmpty(indexData.uid);
 
-  if (requestedRole === FABRICATOR_ROLE) {
-    return resolveFabricatorOtpAuth({
-      callerUid: caller.uid,
-      phoneE164: caller.phoneE164,
-      indexSnap,
-      indexData,
-      targetUid,
-      profileDraft,
-    });
+  const logResolution = (
+    result: ResolveOtpAuthResultResponse,
+  ): ResolveOtpAuthResultResponse => {
+    functions.logger.info(
+      "resolveVerifiedOtpAuth.result",
+      buildOtpAuthLogContext({
+        functionName: "resolveVerifiedOtpAuth",
+        requestedRole: params.requestedRole,
+        flow: params.flow,
+        phoneE164: params.phoneE164,
+        callerUid: params.callerUid,
+        source: "whatsapp_otp",
+        status: result.status,
+        details: {
+          resolvedUidTail: valueTail(result.uid),
+          indexedUidTail: valueTail(targetUid),
+          indexStatus:
+            indexData.status || (indexSnap.exists ? "active" : "missing"),
+        },
+      }),
+    );
+    return result;
+  };
+
+  if (params.requestedRole === FABRICATOR_ROLE) {
+    return logResolution(
+      await resolveFabricatorOtpAuth({
+        callerUid: params.callerUid,
+        phoneE164: params.phoneE164,
+        indexSnap,
+        indexData,
+        targetUid,
+        profileDraft,
+      }),
+    );
   }
 
   if (indexSnap.exists && indexData.status === "conflict") {
-    return {
+    return logResolution({
       status: "phone_conflict",
-      phoneE164: caller.phoneE164,
+      phoneE164: params.phoneE164,
       message: "Multiple accounts already use this phone number.",
-    } as ResolveOtpAuthResultResponse;
+    } as ResolveOtpAuthResultResponse);
   }
 
-  if (flow === "signup") {
-    if (!indexSnap.exists || !targetUid || targetUid === caller.uid) {
+  if (params.flow === "signup") {
+    if (!indexSnap.exists || !targetUid || targetUid === params.callerUid) {
       await upsertCanonicalUserDoc({
-        uid: caller.uid,
-        phoneE164: caller.phoneE164,
+        uid: params.callerUid,
+        phoneE164: params.phoneE164,
         requestedRole: HOMEOWNER_ROLE,
         draft: profileDraft,
       });
-      const userRecord = await auth.getUser(caller.uid);
+      const userRecord = await auth.getUser(params.callerUid);
       await writePhoneIndex(
-        caller.phoneE164,
-        caller.uid,
+        params.phoneE164,
+        params.callerUid,
         sourceFromUserRecord(userRecord),
       );
-      return {
+      return logResolution({
         status: "signup_created",
-        phoneE164: caller.phoneE164,
-        uid: caller.uid,
-      } as ResolveOtpAuthResultResponse;
+        phoneE164: params.phoneE164,
+        uid: params.callerUid,
+      } as ResolveOtpAuthResultResponse);
     }
 
-    await cleanupTempUser(caller.uid);
-    return {
+    await cleanupTempUser(params.callerUid);
+    return logResolution({
       status: "signup_phone_exists",
-      phoneE164: caller.phoneE164,
+      phoneE164: params.phoneE164,
       uid: targetUid,
       message: "An account already exists for this phone number.",
-    } as ResolveOtpAuthResultResponse;
+    } as ResolveOtpAuthResultResponse);
   }
 
   if (!indexSnap.exists || !targetUid) {
     if (!allowProfileCompletion) {
-      await cleanupTempUser(caller.uid);
+      await cleanupTempUser(params.callerUid);
     }
-    return {
+    return logResolution({
       status: "signin_no_account",
-      phoneE164: caller.phoneE164,
+      phoneE164: params.phoneE164,
+      uid: allowProfileCompletion ? params.callerUid : undefined,
       message: "No account exists for this phone number yet.",
-    } as ResolveOtpAuthResultResponse;
+    } as ResolveOtpAuthResultResponse);
   }
 
-  if (targetUid === caller.uid) {
-    const userDoc = await db.collection("users").doc(caller.uid).get();
+  if (targetUid === params.callerUid) {
+    const userDoc = await db.collection("users").doc(params.callerUid).get();
     if (!userDoc.exists) {
       if (!allowProfileCompletion) {
-        await cleanupTempUser(caller.uid);
+        await cleanupTempUser(params.callerUid);
       }
-      return {
+      return logResolution({
         status: "signin_no_account",
-        phoneE164: caller.phoneE164,
+        phoneE164: params.phoneE164,
+        uid: allowProfileCompletion ? params.callerUid : undefined,
         message: "No homeowner profile exists for this phone number yet.",
-      } as ResolveOtpAuthResultResponse;
+      } as ResolveOtpAuthResultResponse);
     }
     await upsertCanonicalUserDoc({
-      uid: caller.uid,
-      phoneE164: caller.phoneE164,
+      uid: params.callerUid,
+      phoneE164: params.phoneE164,
       requestedRole: HOMEOWNER_ROLE,
       preserveExisting: true,
     });
-    return {
+    return logResolution({
       status: "signin_success",
-      phoneE164: caller.phoneE164,
-      uid: caller.uid,
-    } as ResolveOtpAuthResultResponse;
+      phoneE164: params.phoneE164,
+      uid: params.callerUid,
+    } as ResolveOtpAuthResultResponse);
   }
 
-  return resolveLegacySignin({
-    targetUid,
-    tempUid: caller.uid,
-    phoneE164: caller.phoneE164,
-    indexData,
-    requestedRole: HOMEOWNER_ROLE,
-  });
-});
+  return logResolution(
+    await resolveLegacySignin({
+      targetUid,
+      tempUid: params.callerUid,
+      phoneE164: params.phoneE164,
+      indexData,
+      requestedRole: HOMEOWNER_ROLE,
+    }),
+  );
+}
+
+export const resolveOtpAuthResult = functions.https.onCall(
+  async (data, context) => {
+    const caller = ensureAuthenticatedPhoneCaller(context);
+    const requestedRole = normalizeRequestedRole(data && data.requestedRole);
+    const flow = normalizeFlow(data && data.flow);
+    const allowProfileCompletion = Boolean(data && data.allowProfileCompletion);
+    const appCheckStatus = resolveContextAppCheckStatus(context);
+    const requestedPhone = normalizePhoneE164(
+      trimOrEmpty(data && data.phoneE164),
+    );
+
+    functions.logger.info(
+      "resolveOtpAuthResult.start",
+      buildOtpAuthLogContext({
+        functionName: "resolveOtpAuthResult",
+        requestedRole,
+        flow,
+        phoneE164: requestedPhone ?? caller.phoneE164,
+        callerUid: caller.uid,
+        source: caller.source,
+        status: "requested",
+        appCheckStatus,
+        details: {
+          allowProfileCompletion,
+        },
+      }),
+    );
+
+    if (requestedPhone == null || requestedPhone !== caller.phoneE164) {
+      functions.logger.warn(
+        "resolveOtpAuthResult.phone_mismatch",
+        buildOtpAuthLogContext({
+          functionName: "resolveOtpAuthResult",
+          requestedRole,
+          flow,
+          phoneE164: caller.phoneE164,
+          callerUid: caller.uid,
+          source: caller.source,
+          status: "phone_mismatch",
+          appCheckStatus,
+          details: {
+            requestedPhoneTail: valueTail(requestedPhone, 4),
+          },
+        }),
+      );
+      throw new functions.https.HttpsError(
+        "invalid-argument",
+        "Phone number mismatch for verified session.",
+      );
+    }
+
+    const profileDraftRaw = (data && data.profileDraft) || {};
+    const profileDraft: ProfileDraft = {
+      fullName: trimOrEmpty(profileDraftRaw.fullName),
+      city: trimOrEmpty(profileDraftRaw.city),
+    };
+
+    const resolution = await resolveVerifiedOtpAuth({
+      callerUid: caller.uid,
+      phoneE164: caller.phoneE164,
+      requestedRole,
+      flow,
+      allowProfileCompletion,
+      profileDraft,
+    });
+
+    functions.logger.info(
+      "resolveOtpAuthResult.success",
+      buildOtpAuthLogContext({
+        functionName: "resolveOtpAuthResult",
+        requestedRole,
+        flow,
+        phoneE164: caller.phoneE164,
+        callerUid: caller.uid,
+        source: caller.source,
+        status: resolution.status,
+        appCheckStatus,
+        details: {
+          resolvedUidTail: valueTail(resolution.uid),
+        },
+      }),
+    );
+
+    return resolution;
+  },
+);

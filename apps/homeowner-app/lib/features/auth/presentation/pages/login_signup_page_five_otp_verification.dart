@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:app/app/router/app_router.dart';
-import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/features/auth/application/models/sign_up_flow.dart';
 import 'package:app/features/auth/application/use_cases/resend_homeowner_otp_use_case.dart';
 import 'package:app/features/auth/application/use_cases/submit_homeowner_otp_verification_use_case.dart';
+import 'package:app/features/auth/data/datasources/homeowner_auth_local_data_source.dart';
 import 'package:app/features/auth/data/repositories/homeowner_auth_repository_impl.dart';
 import 'package:app/features/auth/domain/models/homeowner_otp_auth_flow.dart';
 import 'package:app/features/auth/domain/models/otp_auth_resolution.dart';
@@ -20,8 +20,6 @@ import 'package:app/features/auth/presentation/widgets/phone_verification_status
 import 'package:app/features/inspiration_gallery/data/support/inspiration_gallery_image_warmup.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
-import 'package:cloud_functions/cloud_functions.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -83,7 +81,7 @@ class _LoginSignupPageFiveOtpVerificationState
     WidgetsBinding.instance.addObserver(this);
     _otpCubit = HomeownerOtpVerificationCubit(
       SubmitHomeownerOtpVerificationUseCase(_authRepository),
-      ResendHomeownerOtpUseCase(_authRepository, LocalStorageService.instance),
+      ResendHomeownerOtpUseCase(_authRepository),
     );
     _otpSubscription = _otpCubit.stream.listen(_handleOtpStateChanged);
   }
@@ -113,7 +111,8 @@ class _LoginSignupPageFiveOtpVerificationState
       _secondsRemaining =
           (args['cooldownSeconds'] as int?) ?? _initialResendSeconds;
     } else {
-      final pending = LocalStorageService.instance.getPendingPhoneAuth();
+      final pending = HomeownerAuthLocalDataSource.instance
+          .getPendingPhoneAuth();
       if ((pending?.hasVerificationId ?? false) ||
           (pending?.sessionId?.isNotEmpty ?? false)) {
         _verificationId = pending!.verificationId;
@@ -311,8 +310,8 @@ class _LoginSignupPageFiveOtpVerificationState
   }
 
   Future<void> _handleSuccessfulResolution(OtpAuthResolution resolution) async {
-    await LocalStorageService.instance.clearPendingPhoneAuth();
-    await LocalStorageService.instance.setIsLoggedIn(true);
+    await HomeownerAuthLocalDataSource.instance.clearPendingPhoneAuth();
+    await HomeownerAuthLocalDataSource.instance.setIsLoggedIn(true);
     if (!mounted) return;
     unawaited(warmInspirationGalleryForSignedInUser());
     final successMessage =
@@ -355,7 +354,7 @@ class _LoginSignupPageFiveOtpVerificationState
       return;
     }
 
-    await LocalStorageService.instance.clearPendingPhoneAuth();
+    await HomeownerAuthLocalDataSource.instance.clearPendingPhoneAuth();
     if (!mounted) return;
     final draft = await HomeownerGuestProfileCompletionSheet.show(
       context,
@@ -363,7 +362,7 @@ class _LoginSignupPageFiveOtpVerificationState
     );
     if (draft == null) {
       await _authRepository.discardCurrentPhoneAuthSession();
-      await LocalStorageService.instance.setIsLoggedIn(false);
+      await HomeownerAuthLocalDataSource.instance.setIsLoggedIn(false);
       if (!mounted) return;
       Navigator.of(
         context,
@@ -390,7 +389,7 @@ class _LoginSignupPageFiveOtpVerificationState
       case OtpAuthResolutionStatus.phoneConflict:
       case OtpAuthResolutionStatus.legacyMigrationRequired:
         await _authRepository.discardCurrentPhoneAuthSession();
-        await LocalStorageService.instance.setIsLoggedIn(false);
+        await HomeownerAuthLocalDataSource.instance.setIsLoggedIn(false);
         if (!mounted) return;
         await AppMessagePopup.show(
           context,
@@ -425,10 +424,7 @@ class _LoginSignupPageFiveOtpVerificationState
         return;
       case OtpAuthResolutionStatus.phoneConflict:
       case OtpAuthResolutionStatus.legacyMigrationRequired:
-        throw FirebaseAuthException(
-          code: 'operation-not-allowed',
-          message: friendlyOtpResolutionMessage(resolution),
-        );
+        throw Exception(friendlyOtpResolutionMessage(resolution));
     }
   }
 
@@ -447,10 +443,7 @@ class _LoginSignupPageFiveOtpVerificationState
         return;
       case OtpAuthResolutionStatus.phoneConflict:
       case OtpAuthResolutionStatus.legacyMigrationRequired:
-        throw FirebaseAuthException(
-          code: 'operation-not-allowed',
-          message: friendlyOtpResolutionMessage(resolution),
-        );
+        throw Exception(friendlyOtpResolutionMessage(resolution));
     }
   }
 
@@ -523,7 +516,7 @@ class _LoginSignupPageFiveOtpVerificationState
     await _authRepository.verifyPhoneNumber(
       phoneNumber: phone,
       timeout: const Duration(seconds: 60),
-      verificationCompleted: (PhoneAuthCredential credential) async {
+      verificationCompleted: (credential) async {
         logPhoneAuthCallback(
           'resend.verifyPhoneNumber(verificationCompleted)',
           elapsedMs: stopwatch.elapsedMilliseconds,
@@ -534,41 +527,38 @@ class _LoginSignupPageFiveOtpVerificationState
           await _finalizeVerifiedPhoneSession();
           if (!mounted) return;
           setState(() => _isLoading = false);
-        } on FirebaseAuthException catch (e, st) {
-          if (!mounted) return;
-          logPhoneAuthException(
-            'resend.verifyPhoneNumber(verificationCompleted)',
-            e,
-            stackTrace: st,
-          );
-          setState(() => _isLoading = false);
-          await _showVerificationFailure(error: e);
-        } on FirebaseFunctionsException catch (e, st) {
-          if (!mounted) return;
-          logPhoneAuthFunctionsException(
-            'resend.verifyPhoneNumber(verificationCompleted)',
-            e,
-            stackTrace: st,
-          );
-          setState(() => _isLoading = false);
-          await _showVerificationFailure();
         } catch (e, st) {
           if (!mounted) return;
-          logPhoneAuthUnexpectedError(
-            'resend.verifyPhoneNumber(verificationCompleted)',
-            e,
-            stackTrace: st,
-          );
+          if (isFirebaseAuthException(e)) {
+            logPhoneAuthException(
+              'resend.verifyPhoneNumber(verificationCompleted)',
+              e,
+              stackTrace: st,
+            );
+          } else if (isFirebaseFunctionsException(e)) {
+            logPhoneAuthFunctionsException(
+              'resend.verifyPhoneNumber(verificationCompleted)',
+              e,
+              stackTrace: st,
+            );
+          } else {
+            logPhoneAuthUnexpectedError(
+              'resend.verifyPhoneNumber(verificationCompleted)',
+              e,
+              stackTrace: st,
+            );
+          }
           setState(() => _isLoading = false);
-          await _showVerificationFailure();
+          await _showVerificationFailure(error: e);
         }
       },
-      verificationFailed: (FirebaseAuthException e) async {
+      verificationFailed: (e) async {
         logPhoneAuthCallback(
           'resend.verifyPhoneNumber(verificationFailed)',
           elapsedMs: stopwatch.elapsedMilliseconds,
         );
-        if (e.code == 'missing-recaptcha-token') {
+        final errorDetails = PhoneAuthErrorDetails.from(e);
+        if (errorDetails.code == 'missing-recaptcha-token') {
           appDebugLog(
             '[PhoneAuth] resend missing-recaptcha-token diagnostics: '
             'debugMode=$kDebugMode flow=${_flow.value} '
@@ -576,7 +566,7 @@ class _LoginSignupPageFiveOtpVerificationState
           );
         }
         if (!mounted) return;
-        await LocalStorageService.instance.clearPendingPhoneAuth();
+        await HomeownerAuthLocalDataSource.instance.clearPendingPhoneAuth();
         logPhoneAuthException(
           'resend.verifyPhoneNumber(verificationFailed)',
           e,
@@ -586,14 +576,15 @@ class _LoginSignupPageFiveOtpVerificationState
         await _showVerificationFailure(error: e);
       },
       codeSent: (String verificationId, int? resendToken) async {
-        await LocalStorageService.instance.updatePendingPhoneAuthHybridState(
-          channel: 'phone',
-          sessionId: '',
-          cooldownSeconds: cooldownSeconds,
-          resendAttempt: resendAttempt,
-          phoneFallbackUnlocked: true,
-          verificationId: verificationId,
-        );
+        await HomeownerAuthLocalDataSource.instance
+            .updatePendingPhoneAuthHybridState(
+              channel: 'phone',
+              sessionId: '',
+              cooldownSeconds: cooldownSeconds,
+              resendAttempt: resendAttempt,
+              phoneFallbackUnlocked: true,
+              verificationId: verificationId,
+            );
         logPhoneAuthCallback(
           'resend.verifyPhoneNumber(codeSent)',
           elapsedMs: stopwatch.elapsedMilliseconds,
@@ -639,7 +630,7 @@ class _LoginSignupPageFiveOtpVerificationState
       _errorMessage = '';
       _isLoading = true;
     });
-    await LocalStorageService.instance.savePendingPhoneAuth(
+    await HomeownerAuthLocalDataSource.instance.savePendingPhoneAuth(
       phoneNumber: phone,
       flow: _flow.value,
       fullName: _resolvedSignupFullName(),
@@ -655,14 +646,15 @@ class _LoginSignupPageFiveOtpVerificationState
           displayName: _resolvedSignupFullName(),
         );
         if (result.channel == 'whatsapp') {
-          await LocalStorageService.instance.updatePendingPhoneAuthHybridState(
-            channel: 'whatsapp',
-            sessionId: result.sessionId,
-            cooldownSeconds: result.cooldownSeconds,
-            resendAttempt: result.resendAttempt,
-            phoneFallbackUnlocked: false,
-            verificationId: '',
-          );
+          await HomeownerAuthLocalDataSource.instance
+              .updatePendingPhoneAuthHybridState(
+                channel: 'whatsapp',
+                sessionId: result.sessionId,
+                cooldownSeconds: result.cooldownSeconds,
+                resendAttempt: result.resendAttempt,
+                phoneFallbackUnlocked: false,
+                verificationId: '',
+              );
           if (!mounted) return;
           setState(() {
             _verificationId = null;
@@ -677,13 +669,14 @@ class _LoginSignupPageFiveOtpVerificationState
           return;
         }
 
-        await LocalStorageService.instance.updatePendingPhoneAuthHybridState(
-          channel: 'phone',
-          sessionId: '',
-          cooldownSeconds: result.cooldownSeconds,
-          resendAttempt: result.resendAttempt,
-          phoneFallbackUnlocked: true,
-        );
+        await HomeownerAuthLocalDataSource.instance
+            .updatePendingPhoneAuthHybridState(
+              channel: 'phone',
+              sessionId: '',
+              cooldownSeconds: result.cooldownSeconds,
+              resendAttempt: result.resendAttempt,
+              phoneFallbackUnlocked: true,
+            );
         await _startPhoneFallbackResend(
           phone: phone,
           cooldownSeconds: result.cooldownSeconds,
@@ -699,8 +692,8 @@ class _LoginSignupPageFiveOtpVerificationState
       );
     } catch (e, st) {
       if (!mounted) return;
-      await LocalStorageService.instance.clearPendingPhoneAuth();
-      if (e is FirebaseFunctionsException) {
+      await HomeownerAuthLocalDataSource.instance.clearPendingPhoneAuth();
+      if (isFirebaseFunctionsException(e)) {
         logPhoneAuthFunctionsException(
           'resend.verifyPhoneNumber(outerCatch)',
           e,
@@ -715,7 +708,7 @@ class _LoginSignupPageFiveOtpVerificationState
       }
       setState(() => _isLoading = false);
       await _showVerificationFailure(
-        error: e is FirebaseAuthException ? e : null,
+        error: isFirebaseAuthException(e) ? e : null,
       );
     }
   }
@@ -726,9 +719,11 @@ class _LoginSignupPageFiveOtpVerificationState
     await Future<void>.delayed(_kVerificationSuccessDelay);
   }
 
-  Future<void> _showVerificationFailure({FirebaseAuthException? error}) async {
+  Future<void> _showVerificationFailure({Object? error}) async {
     if (!mounted) return;
-    final isRateLimited = error?.code == 'too-many-requests';
+    final isRateLimited =
+        error != null &&
+        PhoneAuthErrorDetails.from(error).code == 'too-many-requests';
     await _verificationDialog.showFailure(
       context,
       title: isRateLimited ? 'Too many requests' : 'Verification failed',

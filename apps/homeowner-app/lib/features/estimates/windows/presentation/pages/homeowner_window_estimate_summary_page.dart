@@ -3,13 +3,12 @@ import 'package:app/shared/models/homeowner_auth_access.dart';
 import 'package:app/features/auth/presentation/navigation/homeowner_auth_gate.dart';
 import 'package:app/shared/widgets/embedded_svg_picture.dart';
 import 'package:app/shared/widgets/estimate_folder_icons.dart';
-import 'package:app/features/notifications/domain/entities/homeowner_notification_payload.dart';
 import 'package:app/features/estimates/windows/presentation/support/window_estimate_new_tab_seed.dart';
-import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_pdf_builder.dart';
+import 'package:app/features/estimates/shared/data/services/homeowner_estimate_pdf_builder.dart';
 import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_pdf_share.dart';
-import 'package:app/core/services/app_error_monitoring.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
+import 'package:app/features/estimates/shared/data/services/saved_estimate_cloud_service.dart';
 import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_feature_access.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_bottom_nav.dart';
@@ -22,9 +21,6 @@ import 'package:app/shared/widgets/summary/home_owner_summary_product_image_prev
 import 'package:app/features/bid_projects/data/services/marketplace_bid_service.dart';
 import 'package:app/features/estimates/shared/data/services/material_pricing_service.dart';
 import 'package:app/features/estimates/shared/data/services/window_estimate_material_pricing.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -1423,55 +1419,21 @@ class _HomeOwnerWindowEstimateSummaryPageState
       folderIconId: widget.folderIconId,
       triggerGlow: triggerGlow,
     );
-    final user = FirebaseAuth.instance.currentUser;
-    if (user != null) {
-      try {
-        final docId = '${user.uid}_${widget.designId}';
-        await FirebaseFirestore.instance
-            .collection('saved_estimates')
-            .doc(docId)
-            .set({
-              'userId': user.uid,
-              'designId': widget.designId,
-              'title': widget.title,
-              'type': 'Windows',
-              'materialType': widget.materialType,
-              'windowEstimates': _windowEstimatesData,
-              'folderIconId': widget.folderIconId,
-              'updatedAt': FieldValue.serverTimestamp(),
-              'createdAt': FieldValue.serverTimestamp(),
-            }, SetOptions(merge: true));
-        await FirebaseFirestore.instance.collection('notifications').add({
-          'targetUserId': user.uid,
-          'title': 'Estimate Saved',
-          'message':
-              'Your estimate "${widget.title}" has been saved to My Estimates.',
-          'createdAt': FieldValue.serverTimestamp(),
-          'isRead': false,
-          'type': 'success',
-          kHomeownerNotificationActionKey: homeownerNotificationActionValue(
-            HomeownerNotificationAction.estimateSaved,
-          ),
-          'savedEstimateDocId': docId,
-          'designId': widget.designId,
-        });
-      } catch (e, stackTrace) {
-        await reportAppError(
-          screenName: 'HomeOwnerWindowEstimateSummaryPage',
-          operation: 'saveEstimateToFirestore',
-          errorCategory: 'SavedEstimateWriteError',
-          message: 'Window estimate save failed',
-          error: e,
-          stackTrace: stackTrace,
-          severity: ErrorSeverity.high,
-          context: {
-            'windowCount': _windowNames.length,
-            'materialType': widget.materialType,
-          },
-        );
-        appDebugLog('Firebase save error: $e');
-      }
-    }
+    await const SavedEstimateCloudService().saveEstimate(
+      designId: widget.designId,
+      title: widget.title,
+      folderIconId: widget.folderIconId,
+      screenName: 'HomeOwnerWindowEstimateSummaryPage',
+      errorContext: {
+        'windowCount': _windowNames.length,
+        'materialType': widget.materialType,
+      },
+      payload: {
+        'type': 'Windows',
+        'materialType': widget.materialType,
+        'windowEstimates': _windowEstimatesData,
+      },
+    );
   }
 
   HomeownerAuthIntent _currentAuthIntent({String? message}) {
@@ -1534,31 +1496,10 @@ class _HomeOwnerWindowEstimateSummaryPageState
 
   /// Same budget rule as marketplace summary / [HomeOwnerMarketplaceWindowsBidCard].
   Future<int> _windowsMarketplaceBudgetPkr() async {
-    final snap = await FirebaseFirestore.instance
-        .collection('app_config')
-        .doc('material_pricing')
-        .get();
-    final doc = MaterialPricingDoc.fromFirestore(snap.data());
-    final brandKey = WindowEstimateMaterialPricing.selectedBrandKeyForWindows(
-      widget.materialType,
-      _windowEstimatesData,
+    return const SavedEstimateCloudService().windowsMarketplaceBudgetPkr(
+      materialType: widget.materialType,
+      windowEstimates: _windowEstimatesData,
     );
-    if (brandKey != null && _windowEstimatesData.isNotEmpty) {
-      final total =
-          WindowEstimateMaterialPricing.totalPkrAcrossWindowsForBrandKey(
-            doc: doc,
-            materialType: widget.materialType,
-            windowEstimates: _windowEstimatesData,
-            brandKey: brandKey,
-          );
-      if (total > 0) return total.round();
-    }
-    var sum = 0.0;
-    for (final e in _windowEstimatesData) {
-      final t = e['total'];
-      if (t is num) sum += t.toDouble();
-    }
-    return sum.round();
   }
 
   Future<void> _postInMarketplace() async {
@@ -1611,54 +1552,16 @@ class _HomeOwnerWindowEstimateSummaryPageState
         title: widget.title,
         windowsText: '${_windowNames.length} windows',
       );
-      final user = FirebaseAuth.instance.currentUser;
-      if (user != null) {
-        try {
-          final estimateDocId = '${user.uid}_${widget.designId}';
-          await FirebaseFirestore.instance.collection('notifications').add({
-            'targetUserId': user.uid,
-            'title': 'Project Posted',
-            'message':
-                'Your project "${widget.title}" is now live in the Marketplace. Fabricators can bid for 7 days.',
-            'createdAt': FieldValue.serverTimestamp(),
-            'isRead': false,
-            'type': 'info',
-            kHomeownerNotificationActionKey: homeownerNotificationActionValue(
-              HomeownerNotificationAction.projectPosted,
-            ),
-            'savedEstimateDocId': estimateDocId,
-            'designId': widget.designId,
-          });
-        } catch (e, stackTrace) {
-          await reportAppError(
-            screenName: 'HomeOwnerWindowEstimateSummaryPage',
-            operation: 'postMarketplaceNotification',
-            errorCategory: 'MarketplaceNotificationWriteError',
-            message: 'Marketplace post notification write failed',
-            error: e,
-            stackTrace: stackTrace,
-            severity: ErrorSeverity.medium,
-          );
-          appDebugLog('Firebase notification error: $e');
-        }
-      }
+      await const SavedEstimateCloudService().notifyProjectPosted(
+        designId: widget.designId,
+        title: widget.title,
+        screenName: 'HomeOwnerWindowEstimateSummaryPage',
+      );
       if (!mounted) return;
       setState(() => _marketplacePosted = true);
       await AppSuccessFeedback.show(context, 'Posted in marketplace.');
     } catch (e, stackTrace) {
-      await reportAppError(
-        screenName: 'HomeOwnerWindowEstimateSummaryPage',
-        operation: 'postEstimateInMarketplace',
-        errorCategory: 'MarketplaceBidPostError',
-        message: 'Window estimate marketplace post failed',
-        error: e,
-        stackTrace: stackTrace,
-        severity: ErrorSeverity.high,
-        context: {
-          'windowCount': _windowNames.length,
-          'materialType': widget.materialType,
-        },
-      );
+      appDebugLog('Window estimate marketplace post failed: $e\n$stackTrace');
       if (!mounted) return;
       await AppMessagePopup.show(
         context,
@@ -1767,30 +1670,14 @@ class _HomeOwnerWindowEstimateSummaryPageState
     );
     if (ok != true || !mounted) return;
 
-    final user = FirebaseAuth.instance.currentUser;
     final docId = widget.savedEstimateFirestoreDocId?.trim();
     try {
-      if (docId != null && docId.isNotEmpty) {
-        await FirebaseFirestore.instance
-            .collection('saved_estimates')
-            .doc(docId)
-            .delete();
-      } else if (user != null) {
-        await FirebaseFirestore.instance
-            .collection('saved_estimates')
-            .doc('${user.uid}_${widget.designId}')
-            .delete();
-      }
-    } catch (e, stackTrace) {
-      await reportAppError(
+      await const SavedEstimateCloudService().deleteEstimate(
+        designId: widget.designId,
+        savedEstimateFirestoreDocId: docId,
         screenName: 'HomeOwnerWindowEstimateSummaryPage',
-        operation: 'deleteSavedEstimateFromFirestore',
-        errorCategory: 'SavedEstimateDeleteError',
-        message: 'Saved estimate cloud delete failed',
-        error: e,
-        stackTrace: stackTrace,
-        severity: ErrorSeverity.high,
       );
+    } catch (e) {
       appDebugLog('Delete saved estimate error: $e');
       if (mounted) {
         await AppMessagePopup.show(

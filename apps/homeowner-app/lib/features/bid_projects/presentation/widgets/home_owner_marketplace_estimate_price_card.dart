@@ -2,12 +2,11 @@ import 'package:app/features/estimates/shared/domain/support/upvc_material_origi
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/estimates/shared/data/services/material_pricing_service.dart';
 import 'package:app/features/estimates/shared/data/services/window_estimate_material_pricing.dart';
+import 'package:app/features/bid_projects/data/repositories/firestore_bid_projects_repository.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/shared/widgets/summary/home_owner_full_screen_image_gallery.dart';
 import 'package:app/shared/widgets/summary/home_owner_summary_image_tile.dart';
 import 'package:app/shared/widgets/summary/home_owner_summary_image_uris.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -274,7 +273,7 @@ class HomeOwnerMarketplaceProductImagesCollapsible extends StatefulWidget {
 
 class _HomeOwnerMarketplaceProductImagesCollapsibleState
     extends State<HomeOwnerMarketplaceProductImagesCollapsible> {
-  static const _fallbackAsset = 'assets/images/frame_12.png';
+  static const _fallbackAsset = 'assets/images/placeholder_image.png';
 
   bool _expanded = false;
   List<String> _imageUris = const [];
@@ -309,29 +308,17 @@ class _HomeOwnerMarketplaceProductImagesCollapsibleState
   Future<void> _loadImagesFromSavedEstimate() async {
     final designId = widget.designId?.trim() ?? '';
     if (designId.isEmpty || _loadingFallback) return;
-    final uid = widget.homeownerId?.trim().isNotEmpty == true
-        ? widget.homeownerId!.trim()
-        : FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null || uid.isEmpty) return;
 
     setState(() => _loadingFallback = true);
     try {
-      final snap = await FirebaseFirestore.instance
-          .collection('saved_estimates')
-          .doc('${uid}_$designId')
-          .get();
+      final uris = await FirestoreHomeownerBidProjectsRepository.instance
+          .loadSavedEstimateImageUrisForDesign(
+            designId: designId,
+            homeownerId: widget.homeownerId,
+          );
       if (!mounted) return;
-      if (snap.exists) {
-        final data = snap.data() ?? {};
-        final uris = homeOwnerCoalesceSummaryImageUris(
-          previewImageAssets: data['previewImageAssets'] is List
-              ? List<dynamic>.from(data['previewImageAssets'] as List)
-              : null,
-          single: data['previewImageAsset']?.toString(),
-        );
-        if (uris.isNotEmpty) {
-          setState(() => _imageUris = uris);
-        }
+      if (uris.isNotEmpty) {
+        setState(() => _imageUris = uris);
       }
     } catch (_) {
       // Best-effort; collapsible still works without images.

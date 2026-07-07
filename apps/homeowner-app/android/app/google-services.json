@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "420021739984-ak6v70vc6ng26cmuhf2hrdohnso2fcs2.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "app.getestimates.fb",
+            "certificate_hash": "173e7ff340542cf2859eaab78ed867d9c46ddb58"
+          }
+        },
+        {
           "client_id": "420021739984-5cofivn9g9u3pi03n9nf6jj963sh2vs8.apps.googleusercontent.com",
           "client_type": 3
         }

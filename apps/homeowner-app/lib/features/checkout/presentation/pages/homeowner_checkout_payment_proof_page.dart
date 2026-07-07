@@ -1,14 +1,13 @@
 import 'dart:io' show File;
 
 import 'package:app/core/navigation/route_args.dart';
-import 'package:app/core/services/app_error_monitoring.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/checkout/data/services/checkout_payment_proof_error_reporter.dart';
 import 'package:app/features/checkout/domain/entities/checkout_cart_item.dart';
 import 'package:app/features/checkout/domain/support/architecture_payment_terms.dart';
 import 'package:app/features/checkout/presentation/support/homeowner_checkout_feature_access.dart';
 import 'package:app/shared/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
-import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -169,18 +168,11 @@ class _HomeOwnerCheckoutPaymentProofPageState
       if (!mounted) return;
       Navigator.of(context).pop();
     } catch (error, stackTrace) {
-      await reportAppError(
-        screenName: 'HomeOwnerCheckoutPaymentProofPage',
-        operation: 'submitPaymentProof',
-        errorCategory: 'PaymentProofSubmissionError',
-        message: 'Payment proof submission failed',
+      await CheckoutPaymentProofErrorReporter.reportSubmissionFailure(
         error: error,
         stackTrace: stackTrace,
-        severity: ErrorSeverity.high,
-        context: {
-          'hasSelectedProof': _imagePath != null,
-          'itemCount': widget.itemCount,
-        },
+        hasSelectedProof: _imagePath != null,
+        itemCount: widget.itemCount,
       );
       if (!mounted) return;
       setState(() => _submitting = false);

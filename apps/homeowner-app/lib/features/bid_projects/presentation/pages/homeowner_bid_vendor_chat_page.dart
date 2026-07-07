@@ -6,7 +6,6 @@ import 'package:app/features/messaging/data/support/bid_chat_image_encode.dart';
 import 'package:app/features/messaging/data/support/bid_chat_incoming_feedback.dart';
 import 'package:app/features/messaging/data/repositories/homeowner_messaging_center.dart';
 import 'package:app/core/navigation/route_args.dart';
-import 'package:app/core/services/app_error_monitoring.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/features/bid_projects/data/repositories/firestore_bid_projects_repository.dart';
@@ -15,9 +14,6 @@ import 'package:app/features/bid_projects/presentation/widgets/home_owner_market
     show bidProjectEstimatedAmountPkr;
 import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
@@ -137,21 +133,7 @@ class _HomeOwnerBidVendorChatPageState
         vendorId: _vendorId,
         text: text,
       );
-    } catch (e, stackTrace) {
-      await reportAppError(
-        screenName: 'HomeOwnerBidVendorChatPage',
-        operation: 'sendVendorChatMessage',
-        errorCategory: 'VendorChatSendError',
-        message: 'Bid vendor chat message send failed',
-        error: e,
-        stackTrace: stackTrace,
-        severity: ErrorSeverity.high,
-        context: {
-          'hasBidProjectId': _bidProjectId.isNotEmpty,
-          'hasVendorId': _vendorId.isNotEmpty,
-          'messageLength': text.length,
-        },
-      );
+    } catch (e) {
       if (mounted) {
         await AppMessagePopup.show(
           context,
@@ -206,20 +188,7 @@ class _HomeOwnerBidVendorChatPageState
         imageMime: 'image/jpeg',
         imageBase64: b64,
       );
-    } catch (e, stackTrace) {
-      await reportAppError(
-        screenName: 'HomeOwnerBidVendorChatPage',
-        operation: 'sendVendorChatPhoto',
-        errorCategory: 'VendorChatPhotoSendError',
-        message: 'Bid vendor chat photo send failed',
-        error: e,
-        stackTrace: stackTrace,
-        severity: ErrorSeverity.high,
-        context: {
-          'hasBidProjectId': _bidProjectId.isNotEmpty,
-          'hasVendorId': _vendorId.isNotEmpty,
-        },
-      );
+    } catch (e) {
       if (mounted) {
         await AppMessagePopup.show(
           context,
@@ -235,26 +204,6 @@ class _HomeOwnerBidVendorChatPageState
   String _timeLabel(DateTime? createdAt) {
     if (createdAt == null) return '';
     return DateFormat.jm().format(createdAt);
-  }
-
-  QueryDocumentSnapshot<Map<String, dynamic>>? _latestResponseDoc(
-    List<QueryDocumentSnapshot<Map<String, dynamic>>>? docs,
-  ) {
-    if (docs == null || docs.isEmpty) return null;
-    QueryDocumentSnapshot<Map<String, dynamic>>? best;
-    Timestamp? bestTs;
-    for (final d in docs) {
-      final ca = d.data()['createdAt'];
-      if (ca is! Timestamp) {
-        best ??= d;
-        continue;
-      }
-      if (bestTs == null || ca.toDate().isAfter(bestTs.toDate())) {
-        bestTs = ca;
-        best = d;
-      }
-    }
-    return best ?? docs.first;
   }
 
   String _formatPkr(int v) => 'PKR ${_pkrFmt.format(v)}';
@@ -463,7 +412,7 @@ class _HomeOwnerBidVendorChatPageState
 
   @override
   Widget build(BuildContext context) {
-    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final uid = HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid ?? '';
 
     return ResponsivePage(
       designWidth: _designWidth,
@@ -503,166 +452,145 @@ class _HomeOwnerBidVendorChatPageState
           children: [
             _buildHeader(context, data, _peerTitle),
             Expanded(
-              child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-                stream: FirebaseFirestore.instance
-                    .collection('bid_projects')
-                    .doc(_bidProjectId)
-                    .snapshots(),
-                builder: (context, projectSnap) {
-                  return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                    stream: FirebaseFirestore.instance
-                        .collection('bid_projects')
-                        .doc(_bidProjectId)
-                        .collection('responses')
-                        .where('vendorId', isEqualTo: _vendorId)
-                        .snapshots(),
-                    builder: (context, responseSnap) {
-                      final project = projectSnap.data?.data();
-                      final responseDoc = _latestResponseDoc(
-                        responseSnap.data?.docs,
-                      );
-                      final response = responseDoc?.data();
+              child: StreamBuilder<HomeownerBidChatContext?>(
+                stream: FirestoreHomeownerBidProjectsRepository.instance
+                    .watchBidChatContext(
+                      bidProjectId: _bidProjectId,
+                      vendorId: _vendorId,
+                    ),
+                builder: (context, contextSnap) {
+                  final chatContext = contextSnap.data;
+                  final project = chatContext?.projectData;
+                  final response = chatContext?.responseData;
 
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (project != null &&
-                              response != null &&
-                              !_proposalCardCollapsed)
-                            Padding(
-                              padding: EdgeInsets.fromLTRB(
-                                data.sx(20),
-                                data.sy(12),
-                                data.sx(20),
-                                0,
-                              ),
-                              child: _buildProposalSummaryCard(
-                                data,
-                                project: project,
-                                response: response,
-                                onCollapse: () => setState(
-                                  () => _proposalCardCollapsed = true,
-                                ),
-                              ),
-                            ),
-                          if (project != null &&
-                              response != null &&
-                              _proposalCardCollapsed)
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: Padding(
-                                padding: EdgeInsets.fromLTRB(
-                                  data.sx(12),
-                                  data.sy(6),
-                                  data.sx(12),
-                                  0,
-                                ),
-                                child: TextButton.icon(
-                                  onPressed: () => setState(
-                                    () => _proposalCardCollapsed = false,
-                                  ),
-                                  icon: Icon(
-                                    Icons.receipt_long_rounded,
-                                    size: data.sr(18),
-                                    color: AppColors.primaryGrStart,
-                                  ),
-                                  label: Text(
-                                    'Show proposal summary',
-                                    style: TextStyle(
-                                      color: AppColors.primaryGrStart,
-                                      fontSize: data.sp(13).clamp(12.0, 13.0),
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          Expanded(
-                            child: _messages.isEmpty
-                                ? Center(
-                                    child: Padding(
-                                      padding: EdgeInsets.all(data.sx(24)),
-                                      child: Text(
-                                        response == null
-                                            ? 'No proposal from this fabricator yet.\nYou can still send a message.'
-                                            : 'No messages yet.\nSay hello or ask a question about the proposal.',
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          color: const Color(0xFF8C95A3),
-                                          fontSize: data
-                                              .sp(14)
-                                              .clamp(12.0, 14.0),
-                                          height: 1.45,
-                                        ),
-                                      ),
-                                    ),
-                                  )
-                                : ListView.builder(
-                                    controller: _scroll,
-                                    padding: EdgeInsets.fromLTRB(
-                                      data.sx(20),
-                                      data.sy(12),
-                                      data.sx(20),
-                                      data.sy(10),
-                                    ),
-                                    itemCount: _messages.length,
-                                    itemBuilder: (context, i) {
-                                      final message = _messages[i];
-                                      final senderId = message.senderId;
-                                      final rawText = message.text;
-                                      final b64 = message.imageBase64;
-                                      final isImage =
-                                          message.messageType ==
-                                              kBidChatMessageTypeImage &&
-                                          b64.isNotEmpty;
-                                      Uint8List? imageBytes;
-                                      if (isImage) {
-                                        try {
-                                          imageBytes = base64Decode(b64);
-                                        } catch (_) {}
-                                      }
-                                      final hideCaption =
-                                          isImage &&
-                                          rawText.trim() ==
-                                              kBidChatImagePlaceholderText;
-                                      final textForBubble = hideCaption
-                                          ? ''
-                                          : rawText;
-                                      final isMe = senderId == uid;
-                                      final showName = !isMe;
-                                      return Padding(
-                                        padding: EdgeInsets.only(
-                                          bottom: data.sy(20),
-                                        ),
-                                        child: isMe
-                                            ? _rightBubble(
-                                                data,
-                                                text:
-                                                    textForBubble.trim().isEmpty
-                                                    ? null
-                                                    : textForBubble,
-                                                imageBytes: imageBytes,
-                                                time: _timeLabel(
-                                                  message.createdAt,
-                                                ),
-                                              )
-                                            : _leftBubble(
-                                                data,
-                                                message: textForBubble,
-                                                imageBytes: imageBytes,
-                                                showAvatar: true,
-                                                showName: showName,
-                                                time: _timeLabel(
-                                                  message.createdAt,
-                                                ),
-                                              ),
-                                      );
-                                    },
-                                  ),
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (project != null &&
+                          response != null &&
+                          !_proposalCardCollapsed)
+                        Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            data.sx(20),
+                            data.sy(12),
+                            data.sx(20),
+                            0,
                           ),
-                        ],
-                      );
-                    },
+                          child: _buildProposalSummaryCard(
+                            data,
+                            project: project,
+                            response: response,
+                            onCollapse: () =>
+                                setState(() => _proposalCardCollapsed = true),
+                          ),
+                        ),
+                      if (project != null &&
+                          response != null &&
+                          _proposalCardCollapsed)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              data.sx(12),
+                              data.sy(6),
+                              data.sx(12),
+                              0,
+                            ),
+                            child: TextButton.icon(
+                              onPressed: () => setState(
+                                () => _proposalCardCollapsed = false,
+                              ),
+                              icon: Icon(
+                                Icons.receipt_long_rounded,
+                                size: data.sr(18),
+                                color: AppColors.primaryGrStart,
+                              ),
+                              label: Text(
+                                'Show proposal summary',
+                                style: TextStyle(
+                                  color: AppColors.primaryGrStart,
+                                  fontSize: data.sp(13).clamp(12.0, 13.0),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      Expanded(
+                        child: _messages.isEmpty
+                            ? Center(
+                                child: Padding(
+                                  padding: EdgeInsets.all(data.sx(24)),
+                                  child: Text(
+                                    response == null
+                                        ? 'No proposal from this fabricator yet.\nYou can still send a message.'
+                                        : 'No messages yet.\nSay hello or ask a question about the proposal.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: const Color(0xFF8C95A3),
+                                      fontSize: data.sp(14).clamp(12.0, 14.0),
+                                      height: 1.45,
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : ListView.builder(
+                                controller: _scroll,
+                                padding: EdgeInsets.fromLTRB(
+                                  data.sx(20),
+                                  data.sy(12),
+                                  data.sx(20),
+                                  data.sy(10),
+                                ),
+                                itemCount: _messages.length,
+                                itemBuilder: (context, i) {
+                                  final message = _messages[i];
+                                  final senderId = message.senderId;
+                                  final rawText = message.text;
+                                  final b64 = message.imageBase64;
+                                  final isImage =
+                                      message.messageType ==
+                                          kBidChatMessageTypeImage &&
+                                      b64.isNotEmpty;
+                                  Uint8List? imageBytes;
+                                  if (isImage) {
+                                    try {
+                                      imageBytes = base64Decode(b64);
+                                    } catch (_) {}
+                                  }
+                                  final hideCaption =
+                                      isImage &&
+                                      rawText.trim() ==
+                                          kBidChatImagePlaceholderText;
+                                  final textForBubble = hideCaption
+                                      ? ''
+                                      : rawText;
+                                  final isMe = senderId == uid;
+                                  final showName = !isMe;
+                                  return Padding(
+                                    padding: EdgeInsets.only(bottom: data.sy(20)),
+                                    child: isMe
+                                        ? _rightBubble(
+                                            data,
+                                            text: textForBubble.trim().isEmpty
+                                                ? null
+                                                : textForBubble,
+                                            imageBytes: imageBytes,
+                                            time: _timeLabel(message.createdAt),
+                                          )
+                                        : _leftBubble(
+                                            data,
+                                            message: textForBubble,
+                                            imageBytes: imageBytes,
+                                            showAvatar: true,
+                                            showName: showName,
+                                            time: _timeLabel(message.createdAt),
+                                          ),
+                                  );
+                                },
+                              ),
+                      ),
+                    ],
                   );
                 },
               ),

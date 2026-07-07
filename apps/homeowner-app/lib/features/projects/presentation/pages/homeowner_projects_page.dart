@@ -13,8 +13,6 @@ import 'package:app/features/shell/presentation/widgets/home_owner_dashboard_she
 import 'package:app/shared/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
@@ -24,9 +22,7 @@ class HomeownerProjectsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final repository = FirestoreHomeownerProjectsRepository(
-      FirebaseFirestore.instance,
-    );
+    final repository = FirestoreHomeownerProjectsRepository.instance;
     return BlocProvider(
       create: (_) => HomeownerProjectsCubit(
         WatchHomeownerProjectsUseCase(repository),
@@ -120,12 +116,15 @@ class _HomeownerProjectsViewState extends State<_HomeownerProjectsView> {
                 ),
                 SizedBox(height: data.sy(16)),
                 Expanded(
-                  child: StreamBuilder<User?>(
-                    stream: HomeownerAuthSessionUseCase
-                        .instance
-                        .authenticatedUserChanges,
+                  child: StreamBuilder<String?>(
+                    stream: HomeownerAuthSessionUseCase.instance
+                        .authenticatedUserChanges
+                        .map((user) => user?.uid),
                     initialData:
-                        HomeownerAuthSessionUseCase.instance.authenticatedUser,
+                        HomeownerAuthSessionUseCase
+                            .instance
+                            .authenticatedUser
+                            ?.uid,
                     builder: (context, authSnap) {
                       if (authSnap.hasError) {
                         return _ProjectsMessageView(
@@ -137,7 +136,7 @@ class _HomeownerProjectsViewState extends State<_HomeownerProjectsView> {
                         return _ProjectsLoadingView(data: data);
                       }
 
-                      final uid = authSnap.data?.uid;
+                      final uid = authSnap.data;
                       if (uid == null || uid.isEmpty) {
                         _activeHomeownerId = null;
                         return _ProjectsMessageView(

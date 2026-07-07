@@ -48,6 +48,20 @@ Widget _defaultNetworkLoading() => const Center(
   ),
 );
 
+const String _kDefaultImagePlaceholderAsset =
+    'assets/images/placeholder_image.png';
+
+Widget _defaultImagePlaceholder({
+  double? width,
+  double? height,
+  BoxFit fit = BoxFit.cover,
+}) => Image.asset(
+  _kDefaultImagePlaceholderAsset,
+  width: width,
+  height: height,
+  fit: fit,
+);
+
 // ─── gs:// resolver ───────────────────────────────────────────────────────────
 
 /// Resolves a `gs://` URL to an https download URL, then renders it via
@@ -115,9 +129,10 @@ class _GsUriImageState extends State<_GsUriImage> {
   Widget build(BuildContext context) {
     if (_failed) {
       return widget.placeholder ??
-          ColoredBox(
-            color: Colors.grey.shade200,
-            child: const Icon(Icons.broken_image_outlined),
+          _defaultImagePlaceholder(
+            width: widget.width,
+            height: widget.height,
+            fit: widget.fit,
           );
     }
     if (_httpsUrl == null) {
@@ -137,9 +152,10 @@ class _GsUriImageState extends State<_GsUriImage> {
           widget.progressPlaceholder ?? _defaultNetworkLoading(),
       errorWidget: (_, url, err) =>
           widget.placeholder ??
-          ColoredBox(
-            color: Colors.grey.shade200,
-            child: const Icon(Icons.broken_image_outlined),
+          _defaultImagePlaceholder(
+            width: widget.width,
+            height: widget.height,
+            fit: widget.fit,
           ),
     );
   }
@@ -212,13 +228,19 @@ class _DataUriImageState extends State<_DataUriImage> {
   Widget build(BuildContext context) {
     if (_failed) {
       return widget.placeholder ??
-          ColoredBox(
-            color: Colors.grey.shade200,
-            child: const Icon(Icons.broken_image_outlined),
+          _defaultImagePlaceholder(
+            width: widget.width,
+            height: widget.height,
+            fit: widget.fit,
           );
     }
     if (_bytes == null) {
-      return widget.placeholder ?? ColoredBox(color: Colors.grey.shade200);
+      return widget.placeholder ??
+          _defaultImagePlaceholder(
+            width: widget.width,
+            height: widget.height,
+            fit: widget.fit,
+          );
     }
     return Image.memory(
       _bytes!,
@@ -279,12 +301,7 @@ class FirestoreImage extends StatelessWidget {
     final u = uri?.trim() ?? '';
     if (u.isEmpty) {
       return placeholder ??
-          ColoredBox(
-            color: Colors.grey.shade200,
-            child: const Center(
-              child: Icon(Icons.image_not_supported_outlined),
-            ),
-          );
+          _defaultImagePlaceholder(width: width, height: height, fit: fit);
     }
 
     // FIX 2: forward tile-sized decode cache to CachedNetworkImage / Image.memory.
@@ -335,50 +352,18 @@ class FirestoreImage extends StatelessWidget {
         placeholder: (_, url) =>
             progressPlaceholder ?? _defaultNetworkLoading(),
         errorWidget: (_, url, err) {
-          // FIX 6: thumbnail 404 → retry once with full-size imageUrl.
-          final fb = fallbackUri?.trim() ?? '';
-          if (fb.isNotEmpty && fb != u && u.contains('/thumbnails/')) {
-            return FirestoreImage(
-              uri: fb,
-              fit: fit,
-              width: width,
-              height: height,
-              placeholder: placeholder,
-              progressPlaceholder: progressPlaceholder,
-              fadeInDuration: fadeInDuration,
-              fadeOutDuration: fadeOutDuration,
-              memCacheWidth: memCacheWidth,
-              memCacheHeight: memCacheHeight,
-            );
-          }
           return placeholder ??
-              ColoredBox(
-                color: Colors.grey.shade200,
-                child: const Icon(Icons.broken_image_outlined),
+              _defaultImagePlaceholder(
+                width: width,
+                height: height,
+                fit: fit,
               );
         },
       );
     }
 
     // ── unrecognised scheme (fallback) ────────────────────────────────────────
-    return Image.network(
-      u,
-      fit: fit,
-      width: width,
-      height: height,
-      cacheWidth: memW,
-      cacheHeight: memH,
-      headers: const {'Accept': 'image/*'},
-      loadingBuilder: (context, child, progress) {
-        if (progress == null) return child;
-        return progressPlaceholder ?? _defaultNetworkLoading();
-      },
-      errorBuilder: (_, url, err) =>
-          placeholder ??
-          ColoredBox(
-            color: Colors.grey.shade200,
-            child: const Icon(Icons.broken_image_outlined),
-          ),
-    );
+    return placeholder ??
+        _defaultImagePlaceholder(width: width, height: height, fit: fit);
   }
 }

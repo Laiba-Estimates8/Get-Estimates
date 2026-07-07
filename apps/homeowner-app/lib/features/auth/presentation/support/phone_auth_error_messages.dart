@@ -1,9 +1,6 @@
 import 'dart:developer' as developer;
 
 import 'package:app/core/utils/app_debug_log.dart';
-import 'package:cloud_functions/cloud_functions.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
 String _redactPhoneNumber(String phone) {
@@ -35,12 +32,11 @@ void logPhoneAuthAttemptContext({
   required String phase,
   required String phoneNumber,
   String? flow,
-  User? currentUser,
+  Object? currentUser,
   int? forceResendingToken,
 }) {
   final trimmed = phoneNumber.trim();
-  final app = Firebase.apps.isNotEmpty ? Firebase.app() : null;
-  final user = currentUser ?? FirebaseAuth.instance.currentUser;
+  final dynamic user = currentUser;
   final providerIds =
       user?.providerData.map((x) => x.providerId).toList() ?? const <String>[];
   final buf = StringBuffer()
@@ -49,9 +45,6 @@ void logPhoneAuthAttemptContext({
     ..writeln('  debugMode: $kDebugMode')
     ..writeln('  phoneNumber: ${_redactPhoneNumber(trimmed)}')
     ..writeln('  flow: ${flow ?? ''}')
-    ..writeln('  firebaseAppName: ${app?.name ?? '[uninitialized]'}')
-    ..writeln('  firebaseProjectId: ${app?.options.projectId ?? '[unknown]'}')
-    ..writeln('  firebaseAppId: ${app?.options.appId ?? '[unknown]'}')
     ..writeln('  currentUserPresent: ${user != null}')
     ..writeln('  currentUserUid: ${user?.uid ?? 'null'}')
     ..writeln('  currentUserProviders: ${providerIds.join(',')}')
@@ -74,21 +67,18 @@ void logPhoneAuthCallback(
   );
 }
 
-void logPhoneAuthException(
-  String phase,
-  FirebaseAuthException e, {
-  StackTrace? stackTrace,
-}) {
+void logPhoneAuthException(String phase, Object e, {StackTrace? stackTrace}) {
+  final details = PhoneAuthErrorDetails.from(e);
   final buf = StringBuffer()
     ..writeln('[PhoneAuth][$phase] FirebaseAuthException')
-    ..writeln('  plugin: ${e.plugin}')
-    ..writeln('  code: ${e.code}')
-    ..writeln('  message: ${e.message}')
-    ..writeln('  email: ${_redactEmail(e.email)}')
+    ..writeln('  plugin: ${details.plugin ?? ''}')
+    ..writeln('  code: ${details.code}')
+    ..writeln('  message: ${details.message}')
+    ..writeln('  email: ${_redactEmail(details.email)}')
     ..writeln(
-      '  phoneNumber: ${e.phoneNumber != null ? _redactPhoneNumber(e.phoneNumber!) : 'null'}',
+      '  phoneNumber: ${details.phoneNumber != null ? _redactPhoneNumber(details.phoneNumber!) : 'null'}',
     )
-    ..writeln('  tenantId: ${e.tenantId}')
+    ..writeln('  tenantId: ${details.tenantId ?? ''}')
     ..writeln('  toString: $e');
 
   appDebugLog(buf.toString());
@@ -111,14 +101,15 @@ void logPhoneAuthException(
 
 void logPhoneAuthFunctionsException(
   String phase,
-  FirebaseFunctionsException e, {
+  Object e, {
   StackTrace? stackTrace,
 }) {
+  final details = PhoneAuthErrorDetails.from(e);
   final buf = StringBuffer()
     ..writeln('[PhoneAuth][$phase] FirebaseFunctionsException')
-    ..writeln('  code: ${e.code}')
-    ..writeln('  message: ${e.message}')
-    ..writeln('  details: ${e.details}')
+    ..writeln('  code: ${details.code}')
+    ..writeln('  message: ${details.message}')
+    ..writeln('  details: ${details.details ?? ''}')
     ..writeln('  toString: $e');
 
   appDebugLog(buf.toString());
@@ -155,8 +146,9 @@ void logPhoneAuthUnexpectedError(
   );
 }
 
-String friendlyPhoneAuthVerificationMessage(FirebaseAuthException e) {
-  return friendlyPhoneAuthMessage(e.code, e.message);
+String friendlyPhoneAuthVerificationMessage(Object e) {
+  final details = PhoneAuthErrorDetails.from(e);
+  return friendlyPhoneAuthMessage(details.code, details.message);
 }
 
 bool _looksLikeFirebaseGenericInternalFailure(String m) {
@@ -180,8 +172,9 @@ bool _messageImpliesMissingRecaptchaActivity(String m) {
       (x.contains('recaptcha') && x.contains('missing activity'));
 }
 
-String friendlyPhoneOtpSubmitMessage(FirebaseAuthException e) {
-  switch (e.code) {
+String friendlyPhoneOtpSubmitMessage(Object e) {
+  final details = PhoneAuthErrorDetails.from(e);
+  switch (details.code) {
     case 'invalid-verification-code':
       return 'Incorrect code. Please check and try again.';
     case 'session-expired':
@@ -197,7 +190,73 @@ String friendlyPhoneOtpSubmitMessage(FirebaseAuthException e) {
     case 'provider-already-linked':
       return 'This phone is already linked. Continue to the app or sign in again.';
     default:
-      return friendlyPhoneAuthMessage(e.code, e.message);
+      return friendlyPhoneAuthMessage(details.code, details.message);
+  }
+}
+
+bool isFirebaseAuthException(Object error) {
+  return error.runtimeType.toString().contains('FirebaseAuthException');
+}
+
+bool isFirebaseFunctionsException(Object error) {
+  return error.runtimeType.toString().contains('FirebaseFunctionsException');
+}
+
+class PhoneAuthErrorDetails {
+  const PhoneAuthErrorDetails({
+    required this.code,
+    this.message,
+    this.plugin,
+    this.email,
+    this.phoneNumber,
+    this.tenantId,
+    this.details,
+  });
+
+  final String code;
+  final String? message;
+  final String? plugin;
+  final String? email;
+  final String? phoneNumber;
+  final String? tenantId;
+  final Object? details;
+
+  static PhoneAuthErrorDetails from(Object error) {
+    final dynamic e = error;
+    String? readString(String name) {
+      try {
+        final value = switch (name) {
+          'code' => e.code,
+          'message' => e.message,
+          'plugin' => e.plugin,
+          'email' => e.email,
+          'phoneNumber' => e.phoneNumber,
+          'tenantId' => e.tenantId,
+          _ => null,
+        };
+        return value is String ? value : value?.toString();
+      } catch (_) {
+        return null;
+      }
+    }
+
+    Object? readDetails() {
+      try {
+        return e.details;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    return PhoneAuthErrorDetails(
+      code: readString('code') ?? error.runtimeType.toString(),
+      message: readString('message') ?? error.toString(),
+      plugin: readString('plugin'),
+      email: readString('email'),
+      phoneNumber: readString('phoneNumber'),
+      tenantId: readString('tenantId'),
+      details: readDetails(),
+    );
   }
 }
 

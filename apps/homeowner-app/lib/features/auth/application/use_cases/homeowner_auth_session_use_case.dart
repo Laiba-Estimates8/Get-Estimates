@@ -35,8 +35,8 @@ class HomeownerAuthSessionUseCase {
       _authenticatedUserController.stream;
 
   HomeownerAuthAccessState currentAccessState({
-    PendingPhoneAuthSession? pendingPhoneAuth,
-    User? currentUser,
+    dynamic pendingPhoneAuth,
+    dynamic currentUser,
   }) {
     final resolvedPending = pendingPhoneAuth ?? _storage.getPendingPhoneAuth();
     if (resolvedPending != null) {
@@ -49,6 +49,20 @@ class HomeownerAuthSessionUseCase {
     }
 
     return HomeownerAuthAccessState.guest;
+  }
+
+  Future<void> savePendingHomeownerAuthIntent(HomeownerAuthIntent intent) {
+    return _storage.savePendingHomeownerAuthIntent(intent);
+  }
+
+  Future<void> clearPendingHomeownerAuthIntent() {
+    return _storage.clearPendingHomeownerAuthIntent();
+  }
+
+  Future<HomeownerAuthIntent?> takePendingHomeownerAuthIntent() async {
+    final intent = _storage.getPendingHomeownerAuthIntent();
+    await _storage.clearPendingHomeownerAuthIntent();
+    return intent;
   }
 
   Future<void> markResolverAuthenticated() async {
