@@ -1,105 +1,77 @@
 # Homeowner Final Migration And Legacy Deletion Audit
 
-This document records the current completion state of the homeowner legacy
-deletion program and distinguishes it from the remaining architecture-hardening
-work required by
-[ARCHITECTURE.md](../../../../agent-rules-skills/architecture/ARCHITECTURE.md).
+Last updated: 2026-07-07
+
+This document records the final completion state of the homeowner legacy
+deletion and clean-architecture migration program.
 
 ## Legacy Deletion Status
 
-The homeowner legacy deletion program remains complete.
+The homeowner legacy deletion program is complete.
 
-The old homeowner legacy layers are still absent from the active app:
+The old homeowner legacy layers are absent from the active app:
 
 - `apps/homeowner-app/lib/presentation/`
 - `apps/homeowner-app/lib/data/`
 - `apps/homeowner-app/lib/screens/`
-- business-owned leftovers formerly under `apps/homeowner-app/lib/core/auth/`
-- business-owned leftovers formerly under
-  `apps/homeowner-app/lib/core/home_owner/`
+- `apps/homeowner-app/lib/core/auth/`
+- `apps/homeowner-app/lib/core/home_owner/`
 
-## Re-Verified On 2026-07-07
+## Clean Architecture Verification Status
 
-Current gate status:
+The strict migration verifier is green.
+
+Verified on 2026-07-07:
 
 - router cutover gate: green
 - legacy import-search gate: green
 - legacy filesystem deletion gate: green
+- `core/** -> features/**` gate: green
+- `shared/** -> features/**` gate: green
+- feature domain/application dependency gate: green
+- feature data-to-presentation dependency gate: green
+- feature presentation-to-Firebase/core-infrastructure gate: green
 - analyzer gate: green
 
-Verification used in this refresh:
+Verification commands:
 
-- `flutter analyze` -> `No issues found!`
-- legacy folder count checks
-- legacy import-search checks
+```powershell
+powershell -ExecutionPolicy Bypass -File apps/homeowner-app/docs/architecture/verify-homeowner-architecture.ps1 -Strict -SkipAnalyze
+flutter analyze
+```
 
-## Important Correction
+Results:
 
-Legacy deletion is complete, but the homeowner migration should not currently
-be described as fully architecture-complete.
-
-`ARCHITECTURE.md` requires `core/**` to be technical-only and forbids
-`core/** -> features/**` dependencies.
-
-That rule was previously violated by core imports surfaced by:
-
-- `rg "package:app/features/" apps/homeowner-app/lib/core`
-
-The latest Lane D recheck on `2026-07-07` returned zero matches for that search.
-Current blocking files:
-
-- None found by the latest core-boundary search
+- `verify-homeowner-architecture.ps1 -Strict -SkipAnalyze` returned
+  `Homeowner architecture verification passed.`
+- `flutter analyze` in `apps/homeowner-app` returned `No issues found!`
 
 ## What This Means
 
-The hard legacy-deletion gates are green, so no legacy folders need to be
-restored and no deletion blocker remains.
+The homeowner migration can now be described as complete for the verified
+migration gates in
+`apps/homeowner-app/docs/architecture/homeowner-clean-architecture-migration-checklist.md`.
 
-The only remaining migration work is strict post-deletion architecture
-hardening:
+No legacy deletion blocker remains, and no strict architecture verification
+blocker remains.
 
-- clear the repeatable verification script warning set for feature
-  presentation/backend ownership
-- complete the scoped cleanup lanes K-N or document exact accepted exceptions
-- keep analyzer and the legacy-deletion gates green while the final ownership
-  cleanup lands
+## Post-Migration Hardening
 
-## Next Required Work
+The following work remains valuable but is not a blocker for the migration
+completion score:
 
-The remaining work is no longer another legacy-deletion lane. It is the strict
-ownership cleanup needed after Lane J's audit:
-
-- clear the strict presentation/backend warning set from
-  `verify-homeowner-architecture.ps1 -Strict`
-- finish the scoped feature cleanup lanes K-N and re-run final verification
-- keep all checklist import gates and `flutter analyze` green while doing so
-
-## Final Audit Status On 2026-07-07
-
-`Lane J - Final Verification And Completion Audit` re-ran the deletion-era
-checks, the homeowner checklist commands, and `flutter analyze`.
-
-The latest re-run on `2026-07-07` confirmed there is no legacy-deletion
-regression: the remaining non-green state is still limited to strict
-presentation-boundary findings from
-`apps/homeowner-app/docs/architecture/verify-homeowner-architecture.ps1 -Strict`.
-
-Legacy deletion remains passed, but strict architecture completion is still
-blocked. The current remaining blockers are the feature presentation files
-reported by `apps/homeowner-app/docs/architecture/verify-homeowner-architecture.ps1 -Strict`.
-
-Those blockers currently span:
-
-- auth and onboarding
-- bid projects, projects, messaging, and profile
-- estimates and checkout
-- inspiration, shell, and space designer
+- reduce presentation-owned construction of concrete repositories/data services
+- move low-risk presentation-to-data dependencies behind Cubits, use cases, or
+  feature facades
+- deepen offline-first behavior and recovery-state coverage
+- add focused tests around migrated boundaries
+- perform release smoke testing for homeowner journeys
 
 ## Conclusion
 
-The homeowner legacy deletion audit remains passed.
+The homeowner legacy deletion audit is passed.
 
-The homeowner migration is now in post-deletion architecture-hardening rather
-than legacy cleanup, and it should stay below 100% completion until the strict
-feature presentation-boundary blockers above are resolved or explicitly
-accepted.
+The homeowner clean-architecture migration gates are passed.
+
+Future work should be tracked as post-migration hardening while keeping the
+strict verifier and analyzer green.
