@@ -58,10 +58,9 @@ restored and no deletion blocker remains.
 The only remaining migration work is strict post-deletion architecture
 hardening:
 
-- re-home or explicitly accept direct backend reads still present in `app/**`
-  and `shared/**`
 - clear the repeatable verification script warning set for feature
   presentation/backend ownership
+- complete the scoped cleanup lanes K-N or document exact accepted exceptions
 - keep analyzer and the legacy-deletion gates green while the final ownership
   cleanup lands
 
@@ -70,9 +69,9 @@ hardening:
 The remaining work is no longer another legacy-deletion lane. It is the strict
 ownership cleanup needed after Lane J's audit:
 
-- clear or explicitly accept the app/shared backend-owner exceptions
 - clear the strict presentation/backend warning set from
   `verify-homeowner-architecture.ps1 -Strict`
+- finish the scoped feature cleanup lanes K-N and re-run final verification
 - keep all checklist import gates and `flutter analyze` green while doing so
 
 ## Final Audit Status On 2026-07-07
@@ -81,16 +80,15 @@ ownership cleanup needed after Lane J's audit:
 checks, the homeowner checklist commands, and `flutter analyze`.
 
 Legacy deletion remains passed, but strict architecture completion is still
-blocked. The current remaining blockers are:
+blocked. The current remaining blockers are the feature presentation files
+reported by `apps/homeowner-app/docs/architecture/verify-homeowner-architecture.ps1 -Strict`.
 
-- `apps/homeowner-app/lib/app/notifications/homeowner_notification_navigation.dart`
-  still performs Firestore and FirebaseAuth reads from `app/**`
-- `apps/homeowner-app/lib/app/startup/splash_page.dart` still reads FirebaseAuth
-  during startup
-- `apps/homeowner-app/lib/shared/data/inspiration/active_inspiration_firestore_source.dart`
-  still performs Firestore reads from `shared/**`
-- `apps/homeowner-app/docs/architecture/verify-homeowner-architecture.ps1`
-  still reports presentation-layer infrastructure/backend warnings
+Those blockers currently span:
+
+- auth and onboarding
+- bid projects, projects, messaging, and profile
+- estimates and checkout
+- inspiration, shell, and space designer
 
 ## Conclusion
 
@@ -98,4 +96,5 @@ The homeowner legacy deletion audit remains passed.
 
 The homeowner migration is now in post-deletion architecture-hardening rather
 than legacy cleanup, and it should stay below 100% completion until the strict
-ownership blockers above are resolved or explicitly accepted.
+feature presentation-boundary blockers above are resolved or explicitly
+accepted.

@@ -193,6 +193,16 @@ Stop and update this file before continuing if:
 - Blockers: Must avoid router/startup ownership, shared Firebase contracts, broad UI rewrites, and any auth cleanup that grows beyond safe contract-level edits
 - Status: In progress
 
+## Active Claim
+
+- Chat: Chat 4 / Codex GPT-5
+- Lane: Lane I - Architecture Verification Script
+- Scope: repo-local homeowner architecture verification script and documentation only under `apps/homeowner-app/docs/architecture/`, plus coordination doc and changelogs
+- Shared touchpoints claimed: `apps/homeowner-app/docs/architecture/homeowner-clean-architecture-migration-checklist.md` and coordination doc only
+- Planned files: checklist/doc truth-sync if needed, coordination doc, homeowner changelog, repo-wide changelog
+- Blockers: Must not edit homeowner feature implementation files, Firebase rules/indexes/storage policy/backend contracts, or dependency manifests
+- Status: In progress
+
 ## Handoff
 
 - Chat: Codex GPT-5
@@ -414,7 +424,7 @@ Stop and update this file before continuing if:
 - Shared touchpoints claimed: `apps/homeowner-app/lib/shared/models/aluminum_company_options.dart`
 - Planned files: `apps/homeowner-app/lib/shared/models/home_owner_category_map.dart`, `apps/homeowner-app/lib/shared/models/aluminum_company_options.dart`, `apps/homeowner-app/lib/features/estimates/shared/domain/support/aluminum_company_options.dart`, coordination doc, homeowner changelog, repo-wide changelog
 - Blockers: Must not edit core, router/startup, notifications, messaging, shared Firebase contracts, or unrelated estimate behavior
-- Status: In progress
+- Status: Completed
 
 ## Handoff
 
@@ -479,3 +489,68 @@ Stop and update this file before continuing if:
 - Verification: `rg -n "package:app/(presentation|data|screens|core/auth|core/home_owner)/" apps/homeowner-app/lib apps/homeowner-app/test` returned zero; `rg -n "package:app/features/" apps/homeowner-app/lib/core` returned zero; `rg -n "package:app/features/" apps/homeowner-app/lib/shared` returned zero; the checklist router/domain-data/presentation boundary `rg` commands returned zero; `flutter analyze` returned `No issues found!`; `powershell -ExecutionPolicy Bypass -File apps/homeowner-app/docs/architecture/verify-homeowner-architecture.ps1` completed with warnings; `powershell -ExecutionPolicy Bypass -File apps/homeowner-app/docs/architecture/verify-homeowner-architecture.ps1 -Strict -SkipAnalyze` failed on the current feature presentation warning set
 - Success gate status: Blocked on strict architecture completion; passed for the legacy-import, shared-import, core-import, router, checklist boundary, and analyzer gates
 - Follow-up for next chat: treat the homeowner legacy migration as complete but keep strict architecture completion below 100% until the remaining backend ownership and presentation-boundary warnings are resolved or explicitly accepted
+
+## Active Claim
+
+- Chat: Chat 2 / Codex GPT-5
+- Lane: Lane G - App And Shared Backend Ownership Review
+- Scope: `apps/homeowner-app/lib/app/notifications/homeowner_notification_navigation.dart`, `apps/homeowner-app/lib/app/startup/splash_page.dart`, `apps/homeowner-app/lib/shared/data/inspiration/active_inspiration_firestore_source.dart`, and the smallest needed feature-owned notification data support to keep backend reads out of `app/**` and `shared/**`
+- Shared touchpoints claimed: none beyond the scoped files above
+- Planned files: coordination doc, homeowner changelog, repo-wide changelog
+- Blockers: Must not reopen `core/**`, must not add any `shared/** -> features/**` dependency, and must keep auth changes limited to startup/session access cleanup
+- Status: Completed
+
+## Handoff
+
+- Chat: Chat 2 / Codex GPT-5
+- Lane: Lane G - App And Shared Backend Ownership Review
+- Completed: re-verified that the scoped backend ownership cleanup is still intact; `app/notifications/homeowner_notification_navigation.dart` remains a compatibility export, `app/startup/splash_page.dart` keeps Firebase work limited to bootstrap sequencing plus auth/session-boundary coordination, and `shared/data/inspiration/active_inspiration_firestore_source.dart` remains absent
+- Remaining: none inside Lane G scope; any remaining strict architecture blockers now live in feature presentation layers rather than the scoped `app/**` or `shared/**` owners
+- Files changed: `apps/homeowner-app/docs/architecture/homeowner-clean-architecture-coordination.md`, homeowner changelog, repo-wide changelog
+- Verification: `rg -n "FirebaseFirestore|FirebaseAuth" apps/homeowner-app/lib/app apps/homeowner-app/lib/shared` returned zero; `rg -n "package:app/features/" apps/homeowner-app/lib/shared` returned zero; `rg -n "package:app/features/" apps/homeowner-app/lib/core` returned zero; `flutter analyze` in `apps/homeowner-app` returned `No issues found!`
+- Success gate status: Passed
+- Follow-up for next chat: keep future homeowner backend reads inside feature-owned repositories/data sources or explicit startup/bootstrap technical owners only
+
+## Handoff
+
+- Chat: Chat 3 / Codex GPT-5
+- Lane: Lane H - Feature Layer Contract Audit
+- Completed: reran the feature boundary checks from the homeowner architecture checklist, removed the one data-layer dependency on shared presentation/widgets by repointing `features/profile/data/repositories/homeowner_profile_repository.dart` to the technical Firestore image URI helper, and kept `flutter analyze` green
+- Remaining domain/application blockers: `features/auth/domain/repositories/homeowner_auth_repository.dart`, `features/auth/application/use_cases/submit_homeowner_otp_verification_use_case.dart`, `features/auth/application/use_cases/homeowner_auth_session_use_case.dart`, `features/auth/application/use_cases/start_homeowner_phone_verification_use_case.dart`, `features/auth/application/use_cases/restore_pending_homeowner_auth_use_case.dart`, `features/auth/application/use_cases/resend_homeowner_otp_use_case.dart`, and `features/notifications/application/homeowner_notification_navigation.dart`
+- Remaining presentation blockers: `features/space_designer/presentation/pages/home_owner_space_designer_page.dart`, `features/checkout/presentation/pages/homeowner_checkout_payment_proof_page.dart`, `features/onboarding/presentation/pages/onboarding_page_two.dart`, `features/onboarding/presentation/pages/onboarding_page_three.dart`, `features/shell/presentation/pages/home_owner_home_page.dart`, `features/messaging/presentation/pages/homeowner_live_chat_page.dart`, `features/profile/presentation/pages/homeowner_fabricator_profile_page.dart`, `features/projects/presentation/pages/homeowner_projects_page.dart`, `features/projects/presentation/widgets/home_owner_bid_project_summary_card.dart`, `features/bid_projects/presentation/pages/homeowner_project_bids_page.dart`, `features/bid_projects/presentation/pages/homeowner_bid_vendor_chat_page.dart`, `features/bid_projects/presentation/widgets/home_owner_marketplace_estimate_price_card.dart`, `features/inspiration_gallery/presentation/pages/home_owner_inspiration_gallery_page.dart`, `features/inspiration_gallery/presentation/pages/home_owner_inspiration_product_details_page.dart`, `features/estimates/aluminum_panels/presentation/pages/homeowner_aluminum_panels_summary_page.dart`, `features/estimates/ceilings/presentation/pages/homeowner_ceilings_page.dart`, `features/estimates/ceilings/presentation/pages/homeowner_ceilings_estimate_page.dart`, `features/estimates/main_gate/presentation/pages/homeowner_main_gate_estimate_page.dart`, `features/estimates/safety_grills/presentation/pages/homeowner_safety_grills_estimate_page.dart`, `features/estimates/saved_estimates/presentation/pages/homeowner_estimates_page.dart`, `features/estimates/windows/presentation/pages/homeowner_window_estimate_summary_page.dart`, `features/estimates/shared/presentation/support/saved_estimate_navigation.dart`, `features/estimates/shared/presentation/support/homeowner_estimate_pdf_builder.dart`, `features/auth/presentation/navigation/homeowner_auth_gate.dart`, `features/auth/presentation/support/phone_auth_error_messages.dart`, `features/auth/presentation/widgets/homeowner_guest_phone_auth_sheet.dart`, `features/auth/presentation/pages/login_signup_page_one.dart`, `features/auth/presentation/pages/login_signup_page_four_phone_number.dart`, `features/auth/presentation/pages/login_signup_page_five_otp_verification.dart`, and `features/auth/presentation/pages/login_signup_page_six_sign_in.dart`
+- Files changed: `apps/homeowner-app/lib/features/profile/data/repositories/homeowner_profile_repository.dart`, coordination doc, homeowner changelog, and repo-wide changelog
+- Verification: domain/application boundary search still reports the exact blockers listed above; data-to-presentation boundary search now returns zero; presentation-to-Firebase/core-infrastructure search still reports the exact blockers listed above; `flutter analyze` in `apps/homeowner-app` returned `No issues found!`
+- Success gate status: Partially passed; data-to-presentation and analyzer gates passed, but strict domain/application and presentation boundary gates remain blocked by broader feature-owner refactors
+- Follow-up for next chat: split auth repository/use-case Firebase and storage ownership behind data/application abstractions, move notification navigation out of application or behind an app/presentation boundary, and rehome presentation Firebase/core-infrastructure calls behind feature data/application owners before running strict Lane I verification
+
+## Active Claim
+
+- Chat: Chat 5 / Codex GPT-5
+- Lane: Lane J - Final Verification And Completion Audit
+- Scope: coordination doc, migration checklist doc, migration plan docs, changelogs, and final verification commands only
+- Shared touchpoints claimed: documentation files only
+- Planned files: coordination doc, migration checklist doc, migration plan docs, homeowner changelog, repo-wide changelog
+- Blockers: Must not mark the migration 100% complete while `verify-homeowner-architecture.ps1 -Strict` still fails or while the new strict cleanup lanes K-N remain incomplete
+- Status: Completed
+
+## Handoff
+
+- Chat: Chat 5 / Codex GPT-5
+- Lane: Lane J - Final Verification And Completion Audit
+- Completed: re-ran the homeowner final verification commands after the latest Lane G recheck, reconciled the migration docs to the real current worktree, and confirmed the legacy import gates, `core/** -> features/**` gate, `shared/** -> features/**` gate, and `flutter analyze` are all green
+- Remaining: the migration still cannot be marked 100% aligned with `ARCHITECTURE.md` because `verify-homeowner-architecture.ps1 -Strict -SkipAnalyze` still fails on feature presentation-layer Firebase/core-infrastructure imports, and the scoped cleanup lanes K-N have not yet handed off as complete
+- Files changed: `apps/homeowner-app/docs/architecture/homeowner-clean-architecture-coordination.md`, `apps/homeowner-app/docs/architecture/homeowner-clean-architecture-migration-checklist.md`, `apps/homeowner-app/docs/architecture/homeowner-clean-architecture-migration-plan.md`, `apps/homeowner-app/docs/architecture/homeowner-final-migration-and-legacy-deletion-plan.md`, `apps/homeowner-app/docs/architecture/homeowner-clean-architecture-audit-2026-07-06.md`, homeowner changelog, repo-wide changelog
+- Verification: `rg -n "package:app/(presentation|data|screens|core/auth|core/home_owner)/" apps/homeowner-app/lib apps/homeowner-app/test` returned zero matches; `rg -n "package:app/features/" apps/homeowner-app/lib/core` returned zero matches; `rg -n "package:app/features/" apps/homeowner-app/lib/shared` returned zero matches; `powershell -ExecutionPolicy Bypass -File apps/homeowner-app/docs/architecture/verify-homeowner-architecture.ps1 -Strict -SkipAnalyze` failed on the current presentation-boundary warning set; `flutter analyze` in `apps/homeowner-app` returned `No issues found!`
+- Success gate status: Blocked on strict presentation-boundary verification; passed for the legacy/core/shared import and analyzer gates
+- Follow-up for next chat: run Lanes K-N against the strict-script file list, then re-run Lane J and update the checklist to 100% only if `verify-homeowner-architecture.ps1 -Strict` and `flutter analyze` are both green in the same worktree
+
+## Handoff
+
+- Chat: Chat 4 / Codex GPT-5
+- Lane: Lane I - Architecture Verification Script
+- Completed: re-ran the existing repo-root homeowner architecture verification script in default, `-SkipAnalyze`, and `-Strict -SkipAnalyze` modes; confirmed the PowerShell entry point already covers every required gate; and refreshed the doc trail so it no longer implies the full script is blocked by analyzer failures
+- Remaining: no Lane I script or documentation blocker remains; the only remaining failures are the intentional strict-mode presentation-boundary findings surfaced by the script
+- Files changed: `apps/homeowner-app/docs/architecture/homeowner-clean-architecture-coordination.md`, homeowner changelog, repo-wide changelog
+- Verification: `powershell -ExecutionPolicy Bypass -File apps/homeowner-app/docs/architecture/verify-homeowner-architecture.ps1 -SkipAnalyze` ran successfully from `E:\Get-Estimates` and completed with warnings; `powershell -ExecutionPolicy Bypass -File apps/homeowner-app/docs/architecture/verify-homeowner-architecture.ps1 -Strict -SkipAnalyze` failed on the current presentation-boundary warning set as intended; `powershell -ExecutionPolicy Bypass -File apps/homeowner-app/docs/architecture/verify-homeowner-architecture.ps1` ran successfully from `E:\Get-Estimates` and `flutter analyze` returned `No issues found!`
+- Success gate status: Passed
+- Follow-up for next chat: use `verify-homeowner-architecture.ps1 -Strict` as the final completion gate after the remaining presentation-boundary lanes hand off

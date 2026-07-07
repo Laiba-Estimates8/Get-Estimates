@@ -19,7 +19,7 @@ import gate:
 - `rg "package:app/features/" apps/homeowner-app/lib/core` -> `0` matches
 
 The final Lane J audit has now run, and architecture completion remains blocked
-until the remaining strict boundary blockers are cleared.
+until the remaining strict presentation-boundary blockers are cleared.
 
 ## What Is Complete
 
@@ -76,17 +76,17 @@ imports:
 checklist commands and `flutter analyze`.
 
 Those command gates are green, but final architecture completion is still
-blocked by stricter ownership issues surfaced by the repeatable verification
-script and direct code review:
+blocked by the strict ownership issues surfaced by
+`apps/homeowner-app/docs/architecture/verify-homeowner-architecture.ps1 -Strict`.
 
-- `apps/homeowner-app/lib/app/notifications/homeowner_notification_navigation.dart`
-  still performs Firestore and FirebaseAuth reads from `app/**`
-- `apps/homeowner-app/lib/app/startup/splash_page.dart` still reads FirebaseAuth
-  during startup
-- `apps/homeowner-app/lib/shared/data/inspiration/active_inspiration_firestore_source.dart`
-  still performs Firestore reads from `shared/**`
-- `apps/homeowner-app/docs/architecture/verify-homeowner-architecture.ps1`
-  still reports presentation-layer infrastructure/backend warnings
+The app/shared backend-owner exceptions that previously blocked completion have
+already been re-homed. The remaining blockers now sit in feature presentation
+layers across:
+
+- auth and onboarding
+- bid projects, projects, messaging, and profile
+- estimates and checkout
+- inspiration, shell, and space designer
 
 Because of those blockers, the homeowner app should not yet be marked 100%
 aligned with `ARCHITECTURE.md`.
@@ -145,8 +145,9 @@ all of these are true at the same time:
 4. `flutter analyze` returns `No issues found!`
 5. `apps/homeowner-app/docs/architecture/verify-homeowner-architecture.ps1 -Strict`
    finishes clean
-6. app/shared backend ownership exceptions are re-homed or explicitly accepted
-   in the migration docs
+6. app/shared backend ownership exceptions stay green
+7. the scoped strict-boundary cleanup lanes K-N have either passed or
+   documented exact accepted exceptions
 
 ## Final Target Structure
 
@@ -182,5 +183,5 @@ apps/homeowner-app/lib/
 ## Honest Conclusion
 
 The homeowner app is complete from a legacy-deletion perspective, but it still
-has strict architecture-hardening work left before it fully matches the
-`ARCHITECTURE.md` rule set.
+has strict feature presentation-boundary hardening left before it fully matches
+the `ARCHITECTURE.md` rule set.

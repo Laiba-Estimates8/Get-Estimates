@@ -1,9 +1,9 @@
 import 'package:app/core/storage/local_storage_service.dart';
+import 'package:app/core/images/firestore_image_uris.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/features/auth/data/repositories/homeowner_auth_repository_impl.dart';
 import 'package:app/features/profile/domain/entities/fabricator_profile_data.dart';
 import 'package:app/features/profile/domain/entities/homeowner_profile_data.dart';
-import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 

@@ -18,8 +18,8 @@ Strict architecture completion: **90%**
 The major legacy migration is complete. The repeatable architecture checks now
 run from the repo root, app/shared/core import gates are green, and
 `flutter analyze` is green. The migration is not yet 100% because strict
-presentation-boundary warnings still remain and final Lane J cannot mark full
-completion until they are resolved or explicitly accepted.
+presentation-boundary warnings still remain, and the scoped cleanup lanes for
+those warnings have not yet handed off cleanly.
 
 ## Current Verification Snapshot
 
@@ -108,8 +108,8 @@ Additional architecture review notes:
   `apps/homeowner-app/lib/features/shell/presentation/pages/home_owner_home_page.dart`,
   `apps/homeowner-app/lib/features/space_designer/presentation/pages/home_owner_space_designer_page.dart`
 - Final completion should stay below 100% until the app/shared backend
-  ownership gate and strict presentation-boundary warnings are both green or
-  explicitly accepted in the docs.
+  ownership gate remains green and the strict presentation-boundary warnings
+  are cleared or explicitly accepted in the docs.
 
 ## Gate Checklist
 
@@ -154,11 +154,11 @@ Additional architecture review notes:
 
 ## Remaining Work To Reach 100%
 
-1. Move presentation-layer Firebase and technical core infrastructure imports
-   behind feature data/application boundaries.
-2. Re-run final Lane J verification after the cleanup lanes hand off cleanly.
-3. Update migration docs and changelogs only after the final strict gates are
-   green.
+1. Complete Lanes K-N so the strict script stops reporting feature
+   presentation-layer Firebase and technical core infrastructure imports.
+2. Re-run final Lane J verification after those lanes hand off cleanly.
+3. Update the checklist percentage to 100% only when `verify-homeowner-architecture.ps1 -Strict`
+   and `flutter analyze` are both green in the same worktree.
 
 ## Next Five Chat Migration Prompts
 
