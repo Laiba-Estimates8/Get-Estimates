@@ -1207,7 +1207,19 @@
   }
 
   .img-modal-preview-text {
-    @apply m-0 text-sm leading-7 text-[var(--admin-text-muted)];
+    @apply m-0 flex flex-col gap-3 text-sm leading-7 text-[var(--admin-text-muted)];
+  }
+
+  .img-modal-preview-description-section {
+    @apply m-0;
+  }
+
+  .img-modal-preview-description-heading {
+    @apply m-0 mb-1 text-sm font-extrabold leading-5 text-black;
+  }
+
+  .img-modal-preview-description-section p {
+    @apply m-0;
   }
 
   .img-modal-preview-price {

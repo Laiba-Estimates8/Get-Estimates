@@ -7,6 +7,7 @@ import {
   getHomeownerCategoriesAdminView,
   uploadProductDraftImage,
 } from "../firebase/services";
+import ProductPreviewDescription from "./ProductPreviewDescription.jsx";
 import { toFriendlyError } from "../utils/format";
 
 function moveDraftImageOrder(list, fromIndex, toIndex) {
@@ -946,7 +947,7 @@ export default function DraftModule() {
                     ) : null}
                   </div>
                 ) : null}
-                <p className="img-modal-preview-text">{previewItem.description || "No description provided yet."}</p>
+                <ProductPreviewDescription text={previewItem.description} />
                 {Array.isArray(previewItem.tags) && previewItem.tags.length ? (
                   <div className="img-modal-preview-tag-row">
                     {previewItem.tags.slice(0, 6).map((tag, idx) => (

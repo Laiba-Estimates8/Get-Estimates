@@ -1,32 +1,32 @@
 export const HOME_FAQS = [
   {
-    question: "How do I get an estimate?",
+    question: "What is Get Estimates?",
     answer:
-      "Share your room type, measurements, preferred style, budget, and timeline through the contact form. The team reviews your details and follows up with the next step.",
+      "Get Estimates is a home construction app that gives instant cost estimates for windows, ceilings, gates, wardrobe panels, railings, and more - while connecting you with verified local vendors.",
   },
   {
-    question: "Is the inspiration gallery live?",
+    question: "Is Get Estimates free for homeowners?",
     answer:
-      "Yes. The gallery pulls current published media from the backend, including gallery and product images, then falls back to curated examples if the live feed is unavailable.",
+      "Yes, completely free. You can create estimates, explore designs, save projects, and receive vendor bids without any charges.",
   },
   {
-    question: "Can I request help for a custom design?",
+    question: "Which categories support instant estimates?",
     answer:
-      "Yes. You can ask for support with rooms, wardrobes, panels, ceilings, doors, windows, grills, and broader space planning.",
+      "You can get instant estimates for:\n\n- Windows\n- Main Gates\n- Entrance Doors\n- Room Doors\n- Railings & Grills\n- Wardrobe Aluminum Panels\n- Ceilings",
   },
   {
-    question: "Do you provide delivery or installation?",
+    question: "Why do some categories not show estimates?",
     answer:
-      "Delivery, assembly, and installation depend on the selected product and project location. Availability is confirmed during the estimate or order process.",
+      "Some sections are for inspiration only. You can explore and save designs, but estimates are not available for categories like kitchen wardrobes, furniture, and room designs.",
   },
   {
-    question: "How quickly will someone respond?",
+    question: "Are app estimates final prices?",
     answer:
-      "Most website inquiries are reviewed within 24 hours. Larger projects may take longer if the team needs to verify scope, media, or pricing.",
+      "No. Estimates are market-based approximations. Final pricing depends on site conditions and the vendor's official quotation.",
   },
   {
-    question: "Do I need an account to browse?",
+    question: "How can I hire a vendor?",
     answer:
-      "No. You can browse the homepage, live inspiration gallery, blog, and FAQs without signing in.",
+      "After creating an estimate, post it to the marketplace. Verified vendors will send bids, and you can compare prices, ratings, and previous work before hiring.",
   },
 ];
