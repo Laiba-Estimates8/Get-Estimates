@@ -1,5 +1,5 @@
 import 'package:app/app/debug/test_watermark_screen.dart';
-import 'package:app/features/onboarding/presentation/pages/splash_page.dart';
+import 'package:app/app/startup/splash_page.dart';
 import 'package:app/features/onboarding/presentation/pages/onboarding_page_two.dart';
 import 'package:app/features/onboarding/presentation/pages/onboarding_page_three.dart';
 import 'package:app/features/auth/presentation/pages/login_signup_page_one.dart';
@@ -7,7 +7,7 @@ import 'package:app/features/auth/presentation/pages/login_signup_page_three_sig
 import 'package:app/features/auth/presentation/pages/login_signup_page_four_phone_number.dart';
 import 'package:app/features/auth/presentation/pages/login_signup_page_five_otp_verification.dart';
 import 'package:app/features/auth/presentation/pages/login_signup_page_six_sign_in.dart';
-import 'package:app/features/shell/presentation/pages/fabricator_interface_page.dart';
+import 'package:app/features/fabricator_hub/presentation/pages/fabricator_interface_page.dart';
 import 'package:app/features/estimates/main_gate/presentation/pages/homeowner_lets_calculate_page.dart';
 import 'package:app/features/estimates/main_gate/presentation/pages/homeowner_lets_calculate_doors_gate_page.dart';
 import 'package:app/features/estimates/wardrobe_panels/presentation/pages/homeowner_wardrobe_panels_page.dart';
@@ -36,7 +36,7 @@ import 'package:app/features/notifications/presentation/pages/homeowner_notifica
 import 'package:app/app/router/homeowner_shell_route_names.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_main_shell.dart';
 import 'package:app/features/profile/presentation/pages/homeowner_edit_profile_page.dart';
-import 'package:app/features/shell/presentation/pages/home_owner_help_page.dart';
+import 'package:app/features/help/presentation/pages/home_owner_help_page.dart';
 import 'package:app/features/ai_chat/presentation/pages/home_owner_ai_chat_page.dart';
 import 'package:app/features/messaging/presentation/pages/homeowner_live_chat_page.dart';
 import 'package:app/features/messaging/presentation/pages/homeowner_chat_threads_page.dart';
@@ -47,7 +47,7 @@ import 'package:app/features/bid_projects/presentation/pages/homeowner_bid_vendo
 import 'package:app/features/profile/presentation/pages/homeowner_fabricator_profile_page.dart';
 import 'package:app/features/shell/presentation/widgets/homeowner_protected_route_gate.dart';
 import 'package:app/shared/widgets/estimate_folder_icons.dart';
-import 'package:app/features/shell/presentation/navigation/home_owner_saved_tab.dart';
+import 'package:app/app/router/home_owner_saved_tab.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
 import 'package:flutter/foundation.dart';

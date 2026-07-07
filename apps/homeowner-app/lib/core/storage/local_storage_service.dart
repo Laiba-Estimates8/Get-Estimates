@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:app/features/auth/application/models/homeowner_auth_access.dart';
+import 'package:app/shared/models/homeowner_auth_access.dart';
 
 class PendingPhoneAuthSession {
   const PendingPhoneAuthSession({

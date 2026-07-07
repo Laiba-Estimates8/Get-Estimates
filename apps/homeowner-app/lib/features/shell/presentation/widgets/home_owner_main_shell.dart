@@ -1,4 +1,4 @@
-import 'package:app/features/auth/application/models/homeowner_auth_access.dart';
+import 'package:app/shared/models/homeowner_auth_access.dart';
 import 'package:app/features/auth/presentation/navigation/homeowner_auth_gate.dart';
 import 'package:app/features/estimates/shared/data/stores/saved_estimates_store.dart';
 import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
@@ -7,7 +7,7 @@ import 'package:app/features/projects/data/stores/saved_projects_store.dart';
 import 'package:app/features/projects/presentation/pages/homeowner_projects_page.dart';
 import 'package:app/features/profile/presentation/pages/homeowner_profile_page.dart';
 import 'package:app/features/shell/presentation/navigation/home_owner_nav_tab.dart';
-import 'package:app/features/shell/presentation/navigation/home_owner_saved_tab.dart';
+import 'package:app/app/router/home_owner_saved_tab.dart';
 import 'package:app/features/shell/presentation/navigation/home_tab_reselect_scroll.dart';
 import 'package:app/features/shell/presentation/navigation/home_owner_shell_navigation.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_bottom_nav.dart';

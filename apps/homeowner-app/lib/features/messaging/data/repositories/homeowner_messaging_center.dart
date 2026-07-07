@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'package:app/features/messaging/data/support/bid_chat_image_encode.dart';
 import 'package:app/features/messaging/data/support/bid_chat_incoming_feedback.dart';
-import 'package:app/features/notifications/application/homeowner_notification_navigation.dart';
+import 'package:app/features/notifications/domain/entities/homeowner_notification_payload.dart';
 import 'package:app/core/services/notification_service.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
@@ -545,12 +545,11 @@ class HomeownerMessagingCenter extends ChangeNotifier {
       NotificationService.instance.showInboundChatNotification(
         title: peerName,
         body: body,
-        data: {
-          kHomeOwnerNotificationAction: kNotificationActionFabricatorChat,
-          'bidProjectId': bidProjectId,
-          'vendorId': vendorId,
-          'peerTitle': peerName,
-        },
+        data: HomeownerNotificationPayload.fabricatorChat(
+          bidProjectId: bidProjectId,
+          vendorId: vendorId,
+          peerTitle: peerName,
+        ),
       ),
     );
   }
@@ -618,7 +617,7 @@ class HomeownerMessagingCenter extends ChangeNotifier {
       NotificationService.instance.showInboundChatNotification(
         title: 'Support',
         body: body,
-        data: {kHomeOwnerNotificationAction: kNotificationActionSupportChat},
+        data: HomeownerNotificationPayload.supportChat(),
       ),
     );
   }

@@ -8,7 +8,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:app/app/app.dart';
-import 'package:app/features/onboarding/presentation/pages/splash_page.dart';
+import 'package:app/app/startup/splash_page.dart';
 
 void main() {
   testWidgets('Shows splash page', (WidgetTester tester) async {

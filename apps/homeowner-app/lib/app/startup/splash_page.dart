@@ -1,7 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:app/app/router/app_router.dart';
-import 'package:app/features/auth/application/models/homeowner_auth_access.dart';
+import 'package:app/shared/models/homeowner_auth_access.dart';
 import 'package:app/features/auth/presentation/navigation/homeowner_auth_gate.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';

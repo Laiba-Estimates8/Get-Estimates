@@ -165,12 +165,22 @@ Stop and update this file before continuing if:
 ## Active Claim
 
 - Chat: Codex GPT-5
-- Lane: Lane 2 - Shell And Home Surface
-- Scope: `apps/homeowner-app/lib/features/shell/**`, `apps/homeowner-app/lib/presentation/pages/roles/home_owner_interface_page.dart`, and shell-facing helpers in `apps/homeowner-app/lib/core/home_owner/**`
-- Shared touchpoints claimed: `apps/homeowner-app/lib/features/shell/presentation/widgets/home_owner_main_shell.dart`, `apps/homeowner-app/lib/presentation/pages/roles/home_owner_interface_page.dart`
-- Planned files: shell-owned home surface page/widget destinations, shell helper imports, coordination doc, homeowner changelog, repo-wide changelog
-- Blockers: Must avoid router ownership changes and avoid touching bid-project pricing widgets
+- Lane: Lane A - Core Boundary Cleanup
+- Scope: `apps/homeowner-app/lib/core/images/firestore_image_precache.dart`, `apps/homeowner-app/lib/core/storage/local_storage_service.dart`, `apps/homeowner-app/lib/core/services/notification_service.dart`, and `apps/homeowner-app/lib/core/services/home_owner_ai_estimate_assistant.dart`
+- Shared touchpoints claimed: `apps/homeowner-app/lib/shared/**` or `apps/homeowner-app/lib/app/**` only if needed to remove `core/** -> features/**` imports without recreating legacy ownership
+- Planned files: the four scoped core files, any minimal new `shared/**` or `app/**` owners required by the cleanup, coordination doc, homeowner changelog, repo-wide changelog
+- Blockers: Must avoid unrelated feature rewrites, must not reopen legacy folder ownership, and must document any new shared owner before broadening scope further
 - Status: Completed
+
+## Active Claim
+
+- Chat: Chat 2 / Codex GPT-5
+- Lane: Lane B - Shared/App Rehoming Support
+- Scope: new neutral destination owners under `apps/homeowner-app/lib/shared/**` and `apps/homeowner-app/lib/app/**` that Lane A can import to remove `core/** -> features/**` leakage without editing Lane A's four claimed `core/**` files from this lane
+- Shared touchpoints claimed: `apps/homeowner-app/lib/app/notifications/homeowner_notification_navigation.dart`, `apps/homeowner-app/lib/app/startup/homeowner_messaging_bootstrap.dart`, `apps/homeowner-app/lib/shared/data/inspiration/**`, and `apps/homeowner-app/lib/shared/pricing/material_pricing_document.dart`
+- Planned files: the new app/shared owner files above, coordination doc, homeowner changelog, repo-wide changelog
+- Blockers: Must not edit Lane A's claimed `core/**` files, must keep `shared/**` free of `features/**` imports, and must avoid feature-internal rewrites beyond minimal owner extraction support
+- Status: In progress
 
 ## Handoff
 
@@ -226,3 +236,140 @@ Stop and update this file before continuing if:
 - Verification: `rg` searches for `package:app/presentation/`, `package:app/data/`, `package:app/screens/`, `package:app/core/home_owner/`, and `package:app/core/auth/` returned clean across homeowner `lib/` and `test/`; `flutter analyze` returned `No issues found!`; `flutter test test/data/services/marketplace_bid_service_category_test.dart` and `flutter test test/widget_test.dart` both passed
 - Success gate status: Passed
 - Follow-up for next chat: treat the homeowner migration as complete and keep future changes inside the canonical owners only
+
+## Handoff
+
+- Chat: Codex GPT-5
+- Lane: Lane A - Core Boundary Cleanup Planning Refresh
+- Completed: re-checked the homeowner app against `ARCHITECTURE.md`, confirmed `flutter analyze` is still clean, and corrected the migration docs so they no longer overstate completion beyond the still-open `core/** -> features/**` boundary violations
+- Remaining: execute the actual core-boundary cleanup so `rg "package:app/features/" apps/homeowner-app/lib/core` returns zero
+- Files changed: `apps/homeowner-app/docs/architecture/homeowner-clean-architecture-migration-plan.md`, `apps/homeowner-app/docs/architecture/homeowner-final-migration-and-legacy-deletion-plan.md`, coordination doc, homeowner changelog, and repo-wide changelog
+- Verification: `flutter analyze` returned `No issues found!`; `rg "package:app/features/" apps/homeowner-app/lib/core` still returned matches in `core/storage/local_storage_service.dart`, `core/images/firestore_image_precache.dart`, `core/services/notification_service.dart`, and `core/services/home_owner_ai_estimate_assistant.dart`
+- Success gate status: Not yet passed
+- Follow-up for next chat: run the new `Lane A - Core Boundary Cleanup` prompt from the migration plan and do not mark the migration fully architecture-complete until the core import gate is zero
+
+## Handoff
+
+- Chat: Codex GPT-5
+- Lane: Lane A - Core Boundary Cleanup
+- Completed: removed all homeowner `core/** -> features/**` imports by moving auth-intent ownership to `shared/models`, moving signed-in inspiration image warmup into the inspiration feature, inverting notification routing/bootstrap through runtime hooks configured from startup, and re-homing the AI chat client plus estimate assistant under `features/ai_chat/data/services/`
+- Remaining: Lane A itself is complete; any next step is broader migration follow-through outside this lane rather than remaining `core/**` cleanup
+- Files changed: `apps/homeowner-app/lib/core/images/firestore_image_precache.dart`, `apps/homeowner-app/lib/core/storage/local_storage_service.dart`, `apps/homeowner-app/lib/core/services/notification_service.dart`, `apps/homeowner-app/lib/shared/models/homeowner_auth_access.dart`, `apps/homeowner-app/lib/features/auth/application/models/homeowner_auth_access.dart`, `apps/homeowner-app/lib/features/inspiration_gallery/data/support/inspiration_gallery_image_warmup.dart`, `apps/homeowner-app/lib/features/ai_chat/data/services/home_owner_ai_chat_client.dart`, `apps/homeowner-app/lib/features/ai_chat/data/services/home_owner_ai_estimate_assistant.dart`, `apps/homeowner-app/lib/main.dart`, the related auth/ai-chat/live-chat/estimate page imports, coordination doc, homeowner changelog, and repo-wide changelog
+- Verification: `rg "package:app/features/" apps/homeowner-app/lib/core` returned zero; `flutter analyze` in `apps/homeowner-app` returned `No issues found!`
+- Success gate status: Passed
+- Follow-up for next chat: treat the homeowner `core/**` import gate as green and keep future behavior in `app/**`, `features/**`, or `shared/**` so `core/**` stays technical-only
+
+## Active Claim
+
+- Chat: Codex GPT-5
+- Lane: Lane E - Final Verification And Merge Audit
+- Scope: coordination doc, migration docs, changelogs, and final verification only after implementation lanes complete
+- Shared touchpoints claimed: coordination doc only
+- Planned files: `apps/homeowner-app/docs/architecture/homeowner-clean-architecture-coordination.md`, homeowner changelog, repo-wide changelog; migration docs only if final verification status changes
+- Blockers: Lane A core-boundary cleanup is still red, so final `rg "package:app/features/" apps/homeowner-app/lib/core` and `flutter analyze` success gates must not be marked complete yet
+- Status: Blocked pending implementation lanes
+
+## Handoff
+
+- Chat: Codex GPT-5
+- Lane: Lane E - Final Verification And Merge Audit
+- Completed: read the required rule stack and coordination state, claimed the final audit lane, checked the lane handoff record for overlap and gate status, and confirmed final verification cannot be marked complete yet
+- Remaining: wait for implementation lanes to hand off cleanly, especially Lane A core-boundary cleanup; then run the final `core -> features` boundary search and `flutter analyze`
+- Files changed: `apps/homeowner-app/docs/architecture/homeowner-clean-architecture-coordination.md`, homeowner changelog, repo-wide changelog
+- Verification: final verification was intentionally not run as a completion gate because Lane A is still marked `Not yet passed`; existing coordination evidence shows the blocker is `core/** -> features/**` imports in `local_storage_service.dart`, `firestore_image_precache.dart`, `notification_service.dart`, and `home_owner_ai_estimate_assistant.dart`
+- Success gate status: Blocked
+- Follow-up for next chat: finish Lane A before asking Lane E to run final verification; do not mark the homeowner migration architecture-complete until `rg "package:app/features/" apps/homeowner-app/lib/core` returns zero and `flutter analyze` returns `No issues found!`
+
+## Active Claim
+
+- Chat: Codex GPT-5
+- Lane: Lane D - AI Chat And Estimate Assistant Ownership
+- Scope: `apps/homeowner-app/lib/features/ai_chat/**`, AI estimate-assistant feature ownership, and minimal supporting estimate/inspiration feature imports needed to remove assistant business behavior from `core/**`
+- Shared touchpoints claimed: `apps/homeowner-app/lib/core/services/home_owner_ai_estimate_assistant.dart` only for removing or replacing the old core-owned assistant surface after feature ownership lands
+- Planned files: feature-owned AI assistant files, AI chat repository/use case wiring if needed, coordination doc, homeowner changelog, and repo-wide changelog
+- Blockers: Must not alter unrelated router ownership, shared Firebase contracts, or Lane A core files beyond the claimed assistant touchpoint
+- Status: In progress
+
+## Active Claim
+
+- Chat: Codex GPT-5
+- Lane: Lane C - Messaging And Notification Ownership Follow-Through
+- Scope: `apps/homeowner-app/lib/features/messaging/**`, `apps/homeowner-app/lib/features/notifications/**`, and app-level notification routing targets only if needed and coordinated
+- Shared touchpoints claimed: None
+- Planned files: feature-owned notification payload/support model, messaging center imports, notification navigation/page follow-through, coordination doc, homeowner changelog, repo-wide changelog
+- Blockers: Must not edit Lane A claimed core files and must avoid unrelated feature areas
+- Status: Completed
+
+## Handoff
+
+- Chat: Codex GPT-5
+- Lane: Lane C - Messaging And Notification Ownership Follow-Through
+- Completed: extracted the homeowner notification payload/action contract into a canonical notifications feature-owned model, repointed messaging listeners to that payload contract instead of importing the notifications navigation function file, and updated notifications navigation plus notification-page styling to use the same shared feature-owned payload owner
+- Remaining: Lane A still owns the actual `core/** -> features/**` cleanup in `notification_service.dart`; this lane only completed the feature-side follow-through needed so that future core cutover no longer depends on cross-feature constants living in the navigation file
+- Files changed: `apps/homeowner-app/lib/features/notifications/domain/entities/homeowner_notification_payload.dart`, `apps/homeowner-app/lib/features/notifications/application/homeowner_notification_navigation.dart`, `apps/homeowner-app/lib/features/notifications/presentation/pages/homeowner_notification_page.dart`, `apps/homeowner-app/lib/features/messaging/data/repositories/homeowner_messaging_center.dart`, coordination doc, homeowner changelog, and repo-wide changelog
+- Verification: `flutter analyze lib/features/messaging lib/features/notifications` returned `No issues found!`; `rg -n "features/notifications/application/homeowner_notification_navigation\.dart" apps/homeowner-app/lib/features/messaging` returned zero, confirming messaging no longer depends on the notifications navigation function file for payload constants
+- Success gate status: Passed for the feature-side follow-through scope
+- Follow-up for next chat: keep future notification payload shape changes in the notifications feature-owned payload model, and let Lane A switch the core notification service onto the final canonical owner without reopening feature-side constant duplication
+
+## Active Claim
+
+- Chat: Codex GPT-5
+- Lane: Lane E - Final Verification And Merge Audit
+- Scope: coordination doc, migration docs, changelogs, and final verification only after Lanes A-D finish
+- Shared touchpoints claimed: coordination doc only
+- Planned files: coordination doc, migration docs if status needs correction, homeowner changelog, repo-wide changelog
+- Blockers: Lane A is still marked `Not yet passed`, and Lane D is currently in progress on `apps/homeowner-app/lib/core/services/home_owner_ai_estimate_assistant.dart`, which is also one of the Lane A core-boundary blocker files
+- Status: Blocked pending implementation handoffs
+
+## Handoff
+
+- Chat: Codex GPT-5
+- Lane: Lane E - Final Verification And Merge Audit
+- Completed: re-read the required rule stack and current coordination state, re-claimed the final audit lane, reviewed Lanes A-D plus the previous deletion handoffs, and confirmed final verification cannot be run as a completion gate yet
+- Remaining: wait for Lane A and the currently active Lane D to hand off cleanly; confirm the `home_owner_ai_estimate_assistant.dart` touchpoint has a single completed owner before final verification
+- Files changed: coordination doc, homeowner changelog, repo-wide changelog, migration status docs
+- Verification: final completion checks were intentionally not run because implementation lanes are not all green; current blockers are Lane A `core/** -> features/**` cleanup not passed and Lane D in progress on a Lane A blocker touchpoint
+- Success gate status: Blocked
+- Follow-up for next chat: finish Lane A and Lane D, then ask Lane E to run `rg "package:app/features/" apps/homeowner-app/lib/core` and `flutter analyze`; do not mark the homeowner migration architecture-complete before both checks pass
+
+## Active Claim Update
+
+- Chat: Codex GPT-5
+- Lane: Lane D - AI Chat And Estimate Assistant Ownership
+- Added shared touchpoint: `apps/homeowner-app/lib/core/services/home_owner_ai_chat_client.dart`
+- Reason: the AI chat client currently imports the core-owned estimate assistant, which imports estimates and inspiration feature code; moving the client and assistant together keeps `core/**` technical-only without leaving a core-to-feature compatibility adapter.
+- Status: In progress
+
+## Active Claim
+
+- Chat: Codex GPT-5
+- Lane: Lane E - Final Verification And Merge Audit
+- Scope: coordination doc, migration docs, changelogs, and final verification only after implementation lanes complete
+- Shared touchpoints claimed: coordination doc only
+- Planned files: coordination doc, migration docs if status needs correction, homeowner changelog, repo-wide changelog
+- Blockers: Lane A is still recorded as `Not yet passed`; Lane B, Lane C, and Lane D still have active in-progress claims without completed handoffs; Lane D is still working on `home_owner_ai_estimate_assistant.dart` and `home_owner_ai_chat_client.dart`, which are part of the core-boundary cleanup area
+- Status: Blocked pending implementation handoffs
+
+## Handoff
+
+- Chat: Codex GPT-5
+- Lane: Lane E - Final Verification And Merge Audit
+- Completed: re-read the required rule stack, reviewed the latest coordination state, re-claimed the final audit lane, and confirmed the merge audit cannot run final completion checks yet because active implementation lanes have not handed off cleanly
+- Remaining: wait for Lane A, Lane B, Lane C, and Lane D to either pass or record their exact blockers; then run the final `rg "package:app/features/" apps/homeowner-app/lib/core` and `flutter analyze` gates
+- Files changed: coordination doc, migration docs, homeowner changelog, repo-wide changelog
+- Verification: final completion checks were intentionally not run because implementation lane status is still red/in progress; current blockers are Lane A `Not yet passed`, Lane B `In progress`, Lane C `In progress`, and Lane D `In progress`
+- Success gate status: Blocked
+- Follow-up for next chat: complete or explicitly block the active implementation lanes before asking Lane E to mark the homeowner migration architecture-complete
+
+## Handoff
+
+- Chat: Codex GPT-5
+- Lane: Lane D - AI Chat And Estimate Assistant Ownership
+- Completed: moved the homeowner AI chat client and estimate assistant out of `core/services/**` into the feature-owned AI chat data service layer, updated the AI chat repository/page and live-support chat page to use the new feature-owned client, and removed the core-owned assistant surface that imported estimates and inspiration feature code
+- Remaining: no Lane D implementation blocker remains; the broader core-boundary gate still has unrelated `notification_service.dart` feature imports for Lane A/Lane C coordination
+- Canonical import for Lane A: replace any stale `package:app/core/services/home_owner_ai_chat_client.dart` import with `package:app/features/ai_chat/data/services/home_owner_ai_chat_client.dart`
+- Canonical import for Lane A: replace any stale `package:app/core/services/home_owner_ai_estimate_assistant.dart` import with `package:app/features/ai_chat/data/services/home_owner_ai_estimate_assistant.dart`
+- Files changed: `apps/homeowner-app/lib/features/ai_chat/data/services/**`, AI chat repository/page consumers, `apps/homeowner-app/lib/features/messaging/presentation/pages/homeowner_live_chat_page.dart`, coordination doc, homeowner changelog, and repo-wide changelog
+- Verification: `flutter analyze lib/features/ai_chat lib/features/messaging/presentation/pages/homeowner_live_chat_page.dart` returned `No issues found!`; targeted `dart analyze` on the moved services and direct consumers returned `No issues found!`; `rg -n "package:app/core/services/home_owner_ai_(chat_client|estimate_assistant)|home_owner_ai_(chat_client|estimate_assistant)" apps/homeowner-app/lib apps/homeowner-app/test` found only the new feature-owned paths
+- Success gate status: Passed for Lane D
+- Follow-up for next chat: Lane A can remove `home_owner_ai_estimate_assistant.dart` from its blocker list; the remaining `core/** -> features/**` hits are outside the AI chat assistant ownership lane

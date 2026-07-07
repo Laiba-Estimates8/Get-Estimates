@@ -1,4 +1,4 @@
-import 'package:app/core/services/home_owner_ai_chat_client.dart';
+import 'package:app/features/ai_chat/data/services/home_owner_ai_chat_client.dart';
 import 'package:app/features/estimates/shared/data/services/material_pricing_service.dart';
 import 'package:app/features/inspiration_gallery/data/datasources/inspiration_gallery_remote_data_source.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';

@@ -1,6 +1,6 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/storage/local_storage_service.dart';
-import 'package:app/features/auth/application/models/homeowner_auth_access.dart';
+import 'package:app/shared/models/homeowner_auth_access.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/features/auth/presentation/widgets/homeowner_guest_phone_auth_sheet.dart';
 import 'package:firebase_auth/firebase_auth.dart';

@@ -1,107 +1,107 @@
 # Homeowner Final Migration And Legacy Deletion Audit
 
-This document records the true completion status of the homeowner clean-architecture migration.
+This document records the current completion state of the homeowner legacy
+deletion program and distinguishes it from the remaining architecture-hardening
+work required by
+[ARCHITECTURE.md](../../../../agent-rules-skills/architecture/ARCHITECTURE.md).
 
-It follows [ARCHITECTURE.md](../../../../agent-rules-skills/architecture/ARCHITECTURE.md) and the repo Flutter rules.
+## Legacy Deletion Status
 
-## Final Status
+The homeowner legacy deletion program remains complete.
 
-As of `2026-07-06`, the final homeowner legacy deletion is complete.
-
-The following legacy areas have been removed:
+The old homeowner legacy layers are still absent from the active app:
 
 - `apps/homeowner-app/lib/presentation/`
 - `apps/homeowner-app/lib/data/`
 - `apps/homeowner-app/lib/screens/`
-- business-owned leftovers in `apps/homeowner-app/lib/core/auth/`
-- business-owned leftovers in `apps/homeowner-app/lib/core/home_owner/`
+- business-owned leftovers formerly under `apps/homeowner-app/lib/core/auth/`
+- business-owned leftovers formerly under
+  `apps/homeowner-app/lib/core/home_owner/`
 
-The remaining homeowner code now resolves through canonical `app/**`, `features/**`, `shared/**`, and technical-only `core/**` ownership.
+## Re-Verified On 2026-07-07
 
-## Completion Audit
+Current gate status:
 
-### Router Cutover
+- router cutover gate: green
+- legacy import-search gate: green
+- legacy filesystem deletion gate: green
+- analyzer gate: green
 
-`apps/homeowner-app/lib/app/router/app_router.dart` no longer imports:
+Verification used in this refresh:
 
-- `package:app/presentation/pages/**`
-- `package:app/screens/**`
+- `flutter analyze` -> `No issues found!`
+- legacy folder count checks
+- legacy import-search checks
 
-All active route targets now point at canonical feature-owned or app-owned files.
+## Important Correction
 
-### Import Search Gates
+Legacy deletion is complete, but the homeowner migration should not currently
+be described as fully architecture-complete.
 
-The final import searches are clean across homeowner `lib/` and `test/`:
+`ARCHITECTURE.md` requires `core/**` to be technical-only and forbids
+`core/** -> features/**` dependencies.
 
-- `package:app/presentation/` -> zero matches
-- `package:app/data/` -> zero matches
-- `package:app/screens/` -> zero matches
-- `package:app/core/home_owner/` -> zero matches
-- `package:app/core/auth/` -> zero matches
+That rule was previously violated by core imports surfaced by:
 
-### Filesystem Audit
+- `rg "package:app/features/" apps/homeowner-app/lib/core`
 
-The legacy folders are now absent:
+The latest Lane D recheck on `2026-07-07` returned zero matches for that search.
+Current blocking files:
 
-- `apps/homeowner-app/lib/presentation` -> deleted
-- `apps/homeowner-app/lib/data` -> deleted
-- `apps/homeowner-app/lib/screens` -> deleted
-- `apps/homeowner-app/lib/core/auth` -> deleted
-- `apps/homeowner-app/lib/core/home_owner` -> deleted
+- None found by the latest core-boundary search
 
-### Ownership Outcome
+## What This Means
 
-The final cleanup completed these last ownership moves:
+The hard legacy-deletion gates are green, so no legacy folders need to be
+restored and no deletion blocker remains.
 
-- router/startup pages now live under `app/**` and `features/onboarding/**`
-- shell/home surfaces now live under `features/shell/**`
-- shared reusable homeowner widgets now live under `shared/**`
-- estimate-specific shared UI/support now lives under `features/estimates/shared/**`
-- bid-project pricing and summary widgets now live under `features/bid_projects/**` and `features/projects/**`
-- auth dialog/support ownership now lives under `features/auth/**`
-- legacy data-service ownership now lives under canonical feature or technical owners
+The only remaining migration work is final audit reconciliation:
 
-## Verification
+- confirm active implementation lanes have clean handoffs
+- re-run the final `core/** -> features/**` search
+- keep analyzer clean after the ownership cleanup
 
-### Import Searches
+## Next Required Lane
 
-Verified clean:
+The remaining migration lane is:
 
-- `rg "package:app/presentation/" apps/homeowner-app/lib apps/homeowner-app/test`
-- `rg "package:app/data/" apps/homeowner-app/lib apps/homeowner-app/test`
-- `rg "package:app/screens/" apps/homeowner-app/lib apps/homeowner-app/test`
-- `rg "package:app/core/home_owner/" apps/homeowner-app/lib apps/homeowner-app/test`
-- `rg "package:app/core/auth/" apps/homeowner-app/lib apps/homeowner-app/test`
+- `Lane E - Final Verification And Merge Audit`
 
-### Analyzer
+Exit gate:
 
-Ran:
+- `rg "package:app/features/" apps/homeowner-app/lib/core` returns zero
+- `flutter analyze` returns `No issues found!`
 
-`flutter analyze`
+## Final Audit Status On 2026-07-07
 
-Result:
+`Lane E - Final Verification And Merge Audit` is blocked, not passed.
 
-- `No issues found!`
+The final audit lane reviewed the current coordination state and found:
 
-### Tests
+- the legacy deletion program remains complete
+- the strict architecture completion gate still needs a fresh final audit after
+  implementation handoffs are reconciled
+- `Lane B - Shared/App Rehoming Support` is still recorded as in progress
+- `Lane C - Messaging And Notification Ownership Follow-Through` is still
+  recorded as in progress
+- `Lane D - AI Chat And Estimate Assistant Ownership` has since handed off as
+  passed and removed the AI assistant blocker from `core/**`
 
-Ran:
+## Latest Lane E Re-Audit On 2026-07-07
 
-- `flutter test test/data/services/marketplace_bid_service_category_test.dart`
-- `flutter test test/widget_test.dart`
+Lane E rechecked the coordination file and kept the final audit blocked.
 
-Result:
+Final completion checks were intentionally not run because the coordination
+record still shows active implementation ownership for Lanes A-D. The migration
+must not be marked architecture-complete until those lanes hand off cleanly and
+the final gates pass:
 
-- both test runs passed
+- `rg "package:app/features/" apps/homeowner-app/lib/core`
+- `flutter analyze`
 
-## Definition Of Done
+## Conclusion
 
-The homeowner migration completion criteria are now satisfied:
+The homeowner legacy deletion audit remains passed.
 
-- all legacy deletion gates are green
-- legacy folders are deleted
-- compatibility wrappers are removed from the deleted legacy structure
-- router cutover is complete
-- homeowner analyzer verification is clean
-- representative homeowner tests pass
-- documentation and changelogs reflect the finished state
+The homeowner migration is now in post-deletion architecture-hardening rather
+than legacy cleanup.

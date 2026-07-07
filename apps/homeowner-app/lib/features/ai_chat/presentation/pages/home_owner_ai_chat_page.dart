@@ -1,7 +1,7 @@
-import 'package:app/core/services/home_owner_ai_chat_client.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/ai_chat/application/usecases/send_ai_chat_message_usecase.dart';
 import 'package:app/features/ai_chat/data/repositories/ai_chat_repository_impl.dart';
+import 'package:app/features/ai_chat/data/services/home_owner_ai_chat_client.dart';
 import 'package:app/features/ai_chat/domain/repositories/ai_chat_repository.dart';
 import 'package:app/features/ai_chat/presentation/cubit/ai_chat_cubit.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_bottom_nav.dart';

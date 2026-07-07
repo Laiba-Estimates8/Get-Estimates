@@ -9,11 +9,13 @@ import 'package:app/shared/widgets/embedded_svg_warmup.dart';
 import 'package:app/features/auth/data/support/retired_quick_sign_in_cleanup.dart';
 import 'package:app/core/services/notification_service.dart';
 import 'package:app/core/storage/local_storage_service.dart';
-import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/theme/app_theme_controller.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/core/services/firebase_initializer.dart';
+import 'package:app/features/inspiration_gallery/data/support/inspiration_gallery_image_warmup.dart';
 import 'package:app/features/inspiration_gallery/data/stores/design_wishlist_store.dart';
+import 'package:app/features/messaging/data/repositories/homeowner_messaging_center.dart';
+import 'package:app/features/notifications/application/homeowner_notification_navigation.dart';
 import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'dart:async';
@@ -82,6 +84,12 @@ Future<void> main() async {
       await AppThemeController.instance.ensureInitialized();
       await _initializeErrorMonitoring(appName: 'GetEstimates-Homeowner');
       _configureErrorHandlers();
+      NotificationService.instance.configureHomeownerHooks(
+        routeFromPayload: navigateFromHomeOwnerNotificationPayload,
+        ensureMessagingCenterStarted: () {
+          HomeownerMessagingCenter.instance.ensureStarted();
+        },
+      );
       // Phase 2.2: FCM background handler must be registered AFTER
       // `Firebase.initializeApp()` has resolved.
       FirebaseMessaging.onBackgroundMessage(
@@ -106,7 +114,7 @@ Future<void> main() async {
       }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         unawaited(warmEmbeddedSvgsForHomeOwnerShell());
-        unawaited(FirestoreImagePrecache.warmGalleryForSignedInUser());
+        unawaited(warmInspirationGalleryForSignedInUser());
         unawaited(RetiredQuickSignInCleanup.run());
       });
 

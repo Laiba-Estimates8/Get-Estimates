@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/homeowner-app`.
 
 ## Latest Entries
 
+- [2026-07-07](./2026-07-07.md) - Corrected the homeowner migration docs to reflect the remaining core-boundary cleanup lane.
 - [2026-07-06](./2026-07-06.md) - Started the homeowner estimates and remaining-features clean-architecture migration lane.
 - [2026-07-05](./2026-07-05.md) - Enforced Architecture floor-plan locking in the homeowner inspiration detail viewer.
 - [2026-07-04](./2026-07-04.md) - Aligned homeowner OTP finalization with the shared canonical phone identity contract.

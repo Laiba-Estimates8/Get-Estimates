@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:app/app/router/app_router.dart';
-import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
@@ -18,6 +17,7 @@ import 'package:app/features/auth/presentation/support/phone_auth_error_messages
 import 'package:app/features/auth/presentation/widgets/homeowner_guest_phone_auth_sheet.dart';
 import 'package:app/features/auth/presentation/widgets/homeowner_guest_profile_completion_sheet.dart';
 import 'package:app/features/auth/presentation/widgets/phone_verification_status_dialog.dart';
+import 'package:app/features/inspiration_gallery/data/support/inspiration_gallery_image_warmup.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:cloud_functions/cloud_functions.dart';
@@ -314,7 +314,7 @@ class _LoginSignupPageFiveOtpVerificationState
     await LocalStorageService.instance.clearPendingPhoneAuth();
     await LocalStorageService.instance.setIsLoggedIn(true);
     if (!mounted) return;
-    unawaited(FirestoreImagePrecache.warmGalleryForSignedInUser());
+    unawaited(warmInspirationGalleryForSignedInUser());
     final successMessage =
         resolution.status == OtpAuthResolutionStatus.legacyMigrationCompleted
         ? 'We found your existing account and signed you in.'
