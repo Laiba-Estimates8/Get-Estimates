@@ -64,21 +64,19 @@ The legacy deletion and cleanup lanes are green:
 - final deletion and legacy verification: passed
 
 The strict post-deletion architecture audit is still blocked by the remaining
-checklist issues:
+checklist issue:
 
-- direct backend reads still exist in `app/**` and `shared/**`
 - the repeatable architecture verification script still reports
   presentation-layer backend/infrastructure warnings
 
 ## Remaining Migration Blockers
 
-The current strict architecture blockers are:
+The current strict architecture blockers are the feature presentation files
+currently surfaced by
+`apps/homeowner-app/docs/architecture/verify-homeowner-architecture.ps1 -Strict`.
 
-- `apps/homeowner-app/lib/app/notifications/homeowner_notification_navigation.dart`
-- `apps/homeowner-app/lib/app/startup/splash_page.dart`
-- `apps/homeowner-app/lib/shared/data/inspiration/active_inspiration_firestore_source.dart`
-- the feature presentation warning set currently surfaced by
-  `apps/homeowner-app/docs/architecture/verify-homeowner-architecture.ps1`
+The previously documented app/shared backend-owner blockers have been cleared
+and should no longer be treated as open migration work.
 
 ## Verification Used For This Refresh
 
