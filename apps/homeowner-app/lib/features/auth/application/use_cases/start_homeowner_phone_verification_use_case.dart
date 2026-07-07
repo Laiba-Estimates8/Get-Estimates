@@ -10,7 +10,10 @@ import 'package:app/features/auth/domain/repositories/homeowner_auth_repository.
 import 'package:firebase_auth/firebase_auth.dart';
 
 class StartHomeownerPhoneVerificationUseCase {
-  StartHomeownerPhoneVerificationUseCase(this._repository, this._storage);
+  StartHomeownerPhoneVerificationUseCase(
+    this._repository, [
+    LocalStorageService? storage,
+  ]) : _storage = storage ?? LocalStorageService.instance;
 
   final HomeownerAuthRepository _repository;
   final LocalStorageService _storage;
@@ -93,14 +96,11 @@ class StartHomeownerPhoneVerificationUseCase {
       resendAttempt: result.resendAttempt,
       phoneFallbackUnlocked: true,
     );
-    return _startPhoneFallbackVerification(
-      phoneNumber: phoneNumber,
-      flow: flow,
-      fullName: fullName,
-      city: city,
-      allowProfileCompletion: allowProfileCompletion,
-      cooldownSeconds: result.cooldownSeconds,
-      resendAttempt: result.resendAttempt,
+    await _storage.clearPendingPhoneAuth();
+    return HomeownerPhoneEntryResult(
+      message: result.message.trim().isNotEmpty
+          ? '${result.message.trim()} Use Phone OTP to continue.'
+          : 'WhatsApp OTP is unavailable right now. Use Phone OTP to continue.',
     );
   }
 

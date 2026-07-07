@@ -31,8 +31,21 @@ class SubmitHomeownerOtpVerificationUseCase {
       final result = await _repository.verifyHybridOtp(
         sessionId: resolvedSessionId,
         otp: otp,
+        phoneNumber: phoneNumber,
+        flow: flow,
+        fullName: fullName,
+        city: city,
+        allowProfileCompletion: allowProfileCompletion,
       );
-      await _repository.signInWithCustomToken(result.customToken);
+      if (result.hasCustomToken) {
+        await _repository.signInWithCustomToken(result.customToken!);
+      }
+      if (result.resolution != null) {
+        return HomeownerOtpResult(
+          message: result.message,
+          resolution: result.resolution,
+        );
+      }
     } else {
       final resolvedVerificationId = (verificationId ?? '').trim();
       if (resolvedVerificationId.isEmpty) {

@@ -4,7 +4,8 @@ import 'package:app/features/auth/application/models/homeowner_auth_navigation_t
 import 'package:app/features/auth/application/models/homeowner_phone_entry_result.dart';
 
 class RestorePendingHomeownerAuthUseCase {
-  RestorePendingHomeownerAuthUseCase(this._storage);
+  RestorePendingHomeownerAuthUseCase([LocalStorageService? storage])
+    : _storage = storage ?? LocalStorageService.instance;
 
   final LocalStorageService _storage;
 

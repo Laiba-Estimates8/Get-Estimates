@@ -161,27 +161,39 @@ class AuthenticationRepository implements AuthSessionRepository {
   Future<HybridOtpVerificationResult> verifyHybridOtp({
     required String sessionId,
     required String otp,
+    required String phoneNumber,
+    required String flow,
+    required bool allowProfileCompletion,
+    String? fullName,
+    String? city,
   }) async {
     final callable = FirebaseFunctions.instance.httpsCallable(
       'verifyHybridOtp',
     );
     final response = await callable.call<Map<String, dynamic>>(
-      <String, dynamic>{'sessionId': sessionId.trim(), 'otp': otp.trim()},
+      <String, dynamic>{
+        'sessionId': sessionId.trim(),
+        'otp': otp.trim(),
+        'phoneE164': phoneNumber.trim(),
+        'requestedRole': 'fabricator',
+        'flow': flow.trim(),
+        if (allowProfileCompletion) 'allowProfileCompletion': true,
+        'profileDraft': <String, dynamic>{
+          'fullName': (fullName ?? '').trim(),
+          'city': (city ?? '').trim(),
+        },
+      },
     );
     final data = Map<String, dynamic>.from(response.data);
-    final customToken = (data['customToken'] as String? ?? '').trim();
-    if (customToken.isEmpty) {
-      throw FirebaseAuthException(
-        code: 'internal-error',
-        message: 'The WhatsApp OTP response did not include a sign-in token.',
-      );
-    }
+    final customToken = (data['customToken'] as String?)?.trim();
     return HybridOtpVerificationResult(
-      customToken: customToken,
       phoneE164: (data['phoneE164'] as String? ?? '').trim(),
       message: (data['message'] as String?)?.trim().isNotEmpty == true
           ? (data['message'] as String).trim()
           : 'WhatsApp OTP verified successfully.',
+      status: (data['status'] as String? ?? '').trim(),
+      customToken: customToken,
+      uid: (data['uid'] as String?)?.trim(),
     );
   }
 

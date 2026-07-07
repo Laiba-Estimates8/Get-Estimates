@@ -8,21 +8,18 @@ import 'package:app/shared/widgets/estimate_folder_icons.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/inspiration_gallery/data/stores/design_wishlist_store.dart';
+import 'package:app/features/inspiration_gallery/data/support/inspiration_gallery_presentation_support.dart';
 import 'package:app/features/inspiration_gallery/domain/support/inspiration_user_visible_tags.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_bottom_nav.dart';
-import 'package:app/core/images/firestore_image_precache.dart';
-import 'package:app/core/images/firestore_image_uris.dart';
 import 'package:app/shared/widgets/summary/home_owner_full_screen_image_gallery.dart';
 import 'package:app/shared/widgets/summary/home_owner_summary_image_tile.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
-import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
 
 import 'dart:async' show unawaited;
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
@@ -311,12 +308,10 @@ class _HomeOwnerInspirationProductDetailsPageState
     if (designId.isEmpty) return null;
 
     try {
-      final snap = await FirebaseFirestore.instance
-          .collection('inspiration_gallery')
-          .doc(designId)
-          .get()
-          .timeout(_kFirestoreProductFetchTimeout);
-      final pid = (snap.data()?['productId'] ?? '').toString().trim();
+      final data = await fetchInspirationGalleryDocumentData(
+        designId,
+      ).timeout(_kFirestoreProductFetchTimeout);
+      final pid = (data?['productId'] ?? '').toString().trim();
       return pid.isEmpty ? null : pid;
     } catch (_) {
       return null;
@@ -486,7 +481,7 @@ class _HomeOwnerInspirationProductDetailsPageState
     double logicalSize = _kHeroCarouselLogicalHeight,
   }) async {
     if (!mounted) return;
-    await FirestoreImagePrecache.warmUris(
+    await warmInspirationGalleryUris(
       context,
       uris,
       limit: _kPrecacheAllSlidesLimit,
@@ -504,7 +499,7 @@ class _HomeOwnerInspirationProductDetailsPageState
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(
-        FirestoreImagePrecache.warmWindow(
+        warmInspirationGalleryWindow(
           context,
           uris,
           centerIndex: index,
@@ -535,12 +530,9 @@ class _HomeOwnerInspirationProductDetailsPageState
       final pid = await _resolveLinkedProductId();
       if (pid == null || pid.isEmpty) return;
 
-      final snap = await FirebaseFirestore.instance
-          .collection('products')
-          .doc(pid)
-          .get()
-          .timeout(_kFirestoreProductFetchTimeout);
-      final data = snap.data();
+      final data = await fetchInspirationProductDocumentData(
+        pid,
+      ).timeout(_kFirestoreProductFetchTimeout);
       if (!mounted || data == null) return;
 
       final price = _materialPriceFromProductDoc(data);
@@ -609,7 +601,7 @@ class _HomeOwnerInspirationProductDetailsPageState
       }
     }
 
-    final primary = resolveFirestoreImageUri(data)?.trim();
+    final primary = resolveInspirationPrimaryImageUri(data)?.trim();
     if (out.isEmpty) {
       if (primary != null && primary.isNotEmpty) {
         out.add(primary);
@@ -618,7 +610,7 @@ class _HomeOwnerInspirationProductDetailsPageState
       if (primary != null &&
           primary.isNotEmpty &&
           !out.contains(primary) &&
-          !isFirestoreResizedThumbnailUri(primary)) {
+          !isInspirationResizedThumbnailUri(primary)) {
         out.insert(0, primary);
       }
     }
@@ -1092,7 +1084,7 @@ class _HomeOwnerInspirationProductDetailsPageState
                         height: double.infinity,
                         memCacheWidth: memPx,
                         memCacheHeight: memPx,
-                        fallbackAsset: 'assets/images/frame_12.png',
+                        fallbackAsset: 'assets/images/placeholder_image.png',
                       ),
                     ),
                   );
@@ -1494,7 +1486,7 @@ class _HomeOwnerInspirationProductDetailsPageState
                           height: double.infinity,
                           memCacheWidth: memPx,
                           memCacheHeight: memPx,
-                          fallbackAsset: 'assets/images/frame_12.png',
+                          fallbackAsset: 'assets/images/placeholder_image.png',
                         );
                         if (slide != null && _blurLayoutSlide(slide)) {
                           tile = Stack(
@@ -1623,7 +1615,7 @@ class _HomeOwnerInspirationProductDetailsPageState
                         fit: BoxFit.cover,
                         width: double.infinity,
                         height: double.infinity,
-                        fallbackAsset: 'assets/images/frame_12.png',
+                        fallbackAsset: 'assets/images/placeholder_image.png',
                       ),
                     ),
                   ),

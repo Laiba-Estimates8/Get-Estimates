@@ -2,10 +2,10 @@ import * as crypto from "crypto";
 
 import * as admin from "firebase-admin";
 import * as functionsV1 from "firebase-functions/v1";
-import {onCall, HttpsError} from "firebase-functions/v2/https";
-import {defineSecret} from "firebase-functions/params";
+import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { defineSecret } from "firebase-functions/params";
 
-import {normalizePhoneE164} from "./otp_auth";
+import { normalizePhoneE164, resolveVerifiedOtpAuth } from "./otp_auth";
 
 if (!admin.apps.length) {
   admin.initializeApp();
@@ -43,18 +43,31 @@ interface OtpSessionRecord {
   requestedRole?: string;
   recipientName?: string;
   flow?: string;
+  channel?: HybridOtpChannel;
   consumed?: boolean;
   status?: string;
   expiresAt?: FirebaseFirestore.Timestamp;
   attemptNumber?: number;
 }
 
+type AppCheckStatus = "present" | "missing_or_invalid";
+
 function trimOrEmpty(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
 function isTestingModeEnabled(): boolean {
-  return trimOrEmpty(process.env.WHATSAPP_OTP_TESTING).toLowerCase() === TESTING_TRUE;
+  return (
+    trimOrEmpty(process.env.WHATSAPP_OTP_TESTING).toLowerCase() === TESTING_TRUE
+  );
+}
+
+function isFlagEnabled(raw: unknown, defaultValue = true): boolean {
+  const value = trimOrEmpty(raw).toLowerCase();
+  if (!value) return defaultValue;
+  if (["true", "1", "yes", "on"].includes(value)) return true;
+  if (["false", "0", "no", "off"].includes(value)) return false;
+  return defaultValue;
 }
 
 function resolveWhatsappConfig(): {
@@ -72,7 +85,9 @@ function resolveWhatsappConfig(): {
   if (testingMode) {
     const hashSecret = trimOrEmpty(process.env.WHATSAPP_TEST_OTP_HASH_SECRET);
     const accessToken = trimOrEmpty(process.env.WHATSAPP_TEST_ACCESS_TOKEN);
-    const phoneNumberId = trimOrEmpty(process.env.WHATSAPP_TEST_PHONE_NUMBER_ID);
+    const phoneNumberId = trimOrEmpty(
+      process.env.WHATSAPP_TEST_PHONE_NUMBER_ID,
+    );
     const templateName =
       trimOrEmpty(process.env.WHATSAPP_TEST_TEMPLATE_NAME) ||
       "otp_verification";
@@ -123,9 +138,13 @@ function resolveWhatsappConfig(): {
     phoneNumberId:
       phoneNumberId || trimOrEmpty(WHATSAPP_PHONE_NUMBER_ID.value()),
     templateName:
-      templateName || trimOrEmpty(WHATSAPP_OTP_TEMPLATE.value()) || "otp_verification",
+      templateName ||
+      trimOrEmpty(WHATSAPP_OTP_TEMPLATE.value()) ||
+      "otp_verification",
     templateLanguage:
-      templateLanguage || trimOrEmpty(WHATSAPP_TEMPLATE_LANG.value()) || "en_US",
+      templateLanguage ||
+      trimOrEmpty(WHATSAPP_TEMPLATE_LANG.value()) ||
+      "en_US",
     testRecipientName: "GetEstimates User",
     configSource:
       hashSecret && accessToken && phoneNumberId ? "env" : "secrets",
@@ -133,12 +152,17 @@ function resolveWhatsappConfig(): {
 }
 
 function normalizeRequestedRole(raw: unknown): "homeOwner" | "fabricator" {
-  const value = trimOrEmpty(raw).toLowerCase().replace(/[_\-\s]+/g, "");
+  const value = trimOrEmpty(raw)
+    .toLowerCase()
+    .replace(/[_\-\s]+/g, "");
   return value === "fabricator" ? "fabricator" : "homeOwner";
 }
 
 function normalizeFlow(raw: unknown): "signup" | "signin" {
-  return trimOrEmpty(raw).toLowerCase() === "signin" ? "signin" : "signup";
+  const value = trimOrEmpty(raw)
+    .toLowerCase()
+    .replace(/[_\-\s]+/g, "");
+  return value.includes("signin") ? "signin" : "signup";
 }
 
 function normalizeGenericPhoneE164(raw: unknown): string {
@@ -158,6 +182,55 @@ function maskPhoneForDisplay(phoneE164: string): string {
   const digits = phoneE164.replace(/\D/g, "");
   if (digits.length <= 4) return phoneE164;
   return `+${digits.slice(0, digits.length - 4).replace(/\d/g, "*")}${digits.slice(-4)}`;
+}
+
+function shouldBypassOtpLimit(params: { channel: HybridOtpChannel }): boolean {
+  if (params.channel === "whatsapp") {
+    return !isFlagEnabled(process.env.ENABLE_LIMIT_OTP_WHATSAPP, true);
+  }
+
+  return !isFlagEnabled(process.env.ENABLE_LIMIT_OTP_PHONE, true);
+}
+
+function valueTail(value: unknown, length = 6): string {
+  const trimmed = trimOrEmpty(value);
+  return trimmed ? trimmed.slice(-length) : "";
+}
+
+function resolveCallableAppCheckStatus(request: {
+  app?: { appId?: string };
+}): AppCheckStatus {
+  return trimOrEmpty(request.app?.appId) ? "present" : "missing_or_invalid";
+}
+
+function buildOtpLogContext(params: {
+  functionName: "requestHybridOtp" | "verifyHybridOtp";
+  requestedRole?: "homeOwner" | "fabricator";
+  flow?: "signup" | "signin";
+  channel?: HybridOtpChannel;
+  phoneE164?: string;
+  sessionId?: string;
+  callerUid?: string;
+  status?: string;
+  appCheckStatus?: AppCheckStatus;
+  attemptNumber?: number;
+  testingMode?: boolean;
+  details?: Record<string, unknown>;
+}): Record<string, unknown> {
+  return {
+    functionName: params.functionName,
+    requestedRole: params.requestedRole,
+    flow: params.flow,
+    channel: params.channel,
+    phoneTail: valueTail(params.phoneE164, 4),
+    sessionTail: valueTail(params.sessionId),
+    callerUidTail: valueTail(params.callerUid),
+    status: params.status,
+    appCheckStatus: params.appCheckStatus,
+    attemptNumber: params.attemptNumber,
+    testingMode: params.testingMode,
+    ...(params.details || {}),
+  };
 }
 
 function roleLabelFor(requestedRole: "homeOwner" | "fabricator"): string {
@@ -240,7 +313,7 @@ function buildWhatsappTemplateBodyParameters(params: {
   otp: string;
   expiryLabel: string;
   recipientName: string;
-}): Array<{type: "text"; text: string}> {
+}): Array<{ type: "text"; text: string }> {
   const templateName = trimOrEmpty(params.templateName).toLowerCase();
   if (templateName === "jaspers_market_order_confirmation_v1") {
     return [
@@ -329,7 +402,7 @@ async function sendWhatsappOtp(params: {
   try {
     payload = JSON.parse(responseText) as Record<string, unknown>;
   } catch (_) {
-    payload = {rawBody: responseText};
+    payload = { rawBody: responseText };
   }
 
   functionsV1.logger.info("WhatsApp API response", {
@@ -345,25 +418,38 @@ async function sendWhatsappOtp(params: {
       status: response.status,
       body: payload,
     });
-    throw new HttpsError(
-      "internal",
-      "WhatsApp OTP delivery failed.",
-      {
-        status: response.status,
-        body: payload,
-      },
-    );
+    throw new HttpsError("internal", "WhatsApp OTP delivery failed.", {
+      status: response.status,
+      body: payload,
+    });
   }
   return payload;
 }
 
-async function createVerifiedOtpCustomToken(phoneE164: string): Promise<string> {
+async function createVerifiedOtpTempSession(phoneE164: string): Promise<{
+  uid: string;
+  customToken: string;
+}> {
   const tempUser = await auth.createUser({});
-  return auth.createCustomToken(tempUser.uid, {
+  const customToken = await auth.createCustomToken(tempUser.uid, {
     otp_verified: true,
     otp_channel: "whatsapp",
     verified_phone_number: phoneE164,
   });
+  functionsV1.logger.info(
+    "verifyHybridOtp.verified_temp_session_created",
+    buildOtpLogContext({
+      functionName: "verifyHybridOtp",
+      channel: "whatsapp",
+      phoneE164,
+      callerUid: tempUser.uid,
+      status: "temp_session_created",
+    }),
+  );
+  return {
+    uid: tempUser.uid,
+    customToken,
+  };
 }
 
 function isCustomTokenSigningPermissionError(error: unknown): boolean {
@@ -371,13 +457,17 @@ function isCustomTokenSigningPermissionError(error: unknown): boolean {
   const record = error as {
     code?: string;
     message?: string;
-    errorInfo?: {code?: string; message?: string};
+    errorInfo?: { code?: string; message?: string };
   };
   const code = trimOrEmpty(record.code || record.errorInfo?.code).toLowerCase();
-  const message = trimOrEmpty(record.message || record.errorInfo?.message).toLowerCase();
-  return code === "auth/insufficient-permission" ||
+  const message = trimOrEmpty(
+    record.message || record.errorInfo?.message,
+  ).toLowerCase();
+  return (
+    code === "auth/insufficient-permission" ||
     message.includes("iam.serviceaccounts.signblob") ||
-    message.includes("service account token creator");
+    message.includes("service account token creator")
+  );
 }
 
 export const requestHybridOtp = onCall(
@@ -396,18 +486,62 @@ export const requestHybridOtp = onCall(
     const requestedRole = normalizeRequestedRole(request.data?.requestedRole);
     const recipientName = buildWhatsappRecipientLabel({
       requestedRole,
-      providedName: request.data?.displayName ?? request.data?.profileDraft?.fullName,
+      providedName:
+        request.data?.displayName ?? request.data?.profileDraft?.fullName,
       phoneE164,
     });
     const flow = normalizeFlow(request.data?.flow);
-    const stateKey = buildStateKey({phoneE164, requestedRole, flow});
+    const appCheckStatus = resolveCallableAppCheckStatus(request);
+    const bypassWhatsappAttemptLimit = shouldBypassOtpLimit({
+      channel: "whatsapp",
+    });
+    const bypassPhoneOtpLimit = shouldBypassOtpLimit({
+      channel: "phone",
+    });
+    const stateKey = buildStateKey({ phoneE164, requestedRole, flow });
     const stateRef = db.collection(OTP_STATE_COLLECTION).doc(stateKey);
+
+    functionsV1.logger.info(
+      "requestHybridOtp.start",
+      buildOtpLogContext({
+        functionName: "requestHybridOtp",
+        requestedRole,
+        flow,
+        channel: "whatsapp",
+        phoneE164,
+        appCheckStatus,
+        testingMode: whatsappConfig.testingMode,
+        details: {
+          bypassWhatsappAttemptLimit,
+          bypassPhoneOtpLimit,
+        },
+      }),
+    );
 
     const now = Date.now();
     const stateSnap = await stateRef.get();
     const state = (stateSnap.data() || {}) as DeliveryStateRecord;
     const cooldownEndsAtMs = state.cooldownEndsAt?.toMillis() ?? 0;
-    if (cooldownEndsAtMs > now) {
+    if (!bypassWhatsappAttemptLimit && cooldownEndsAtMs > now) {
+      functionsV1.logger.warn(
+        "requestHybridOtp.cooldown_blocked",
+        buildOtpLogContext({
+          functionName: "requestHybridOtp",
+          requestedRole,
+          flow,
+          channel: state.lastChannel ?? "whatsapp",
+          phoneE164,
+          sessionId: state.lastSessionId ?? undefined,
+          status: "cooldown_blocked",
+          appCheckStatus,
+          details: {
+            cooldownRemainingSeconds: Math.max(
+              1,
+              Math.ceil((cooldownEndsAtMs - now) / 1000),
+            ),
+          },
+        }),
+      );
       throw new HttpsError(
         "failed-precondition",
         "Please wait before requesting another OTP.",
@@ -422,27 +556,70 @@ export const requestHybridOtp = onCall(
     }
 
     const whatsappAttempts = state.whatsappAttempts ?? 0;
-    if (whatsappAttempts >= MAX_WHATSAPP_ATTEMPTS) {
+    if (
+      !bypassWhatsappAttemptLimit &&
+      whatsappAttempts >= MAX_WHATSAPP_ATTEMPTS
+    ) {
       await stateRef.set(
         {
           whatsappAttempts,
           lastChannel: "phone",
-          cooldownEndsAt: admin.firestore.Timestamp.fromMillis(
-            now + PHONE_RESEND_LOCK_SECONDS * 1000,
-          ),
+          cooldownEndsAt: bypassPhoneOtpLimit
+            ? null
+            : admin.firestore.Timestamp.fromMillis(
+                now + PHONE_RESEND_LOCK_SECONDS * 1000,
+              ),
           updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         },
-        {merge: true},
+        { merge: true },
+      );
+      functionsV1.logger.info(
+        "requestHybridOtp.phone_fallback_selected",
+        buildOtpLogContext({
+          functionName: "requestHybridOtp",
+          requestedRole,
+          flow,
+          channel: "phone",
+          phoneE164,
+          sessionId: state.lastSessionId ?? undefined,
+          status: "phone_fallback",
+          appCheckStatus,
+          attemptNumber: whatsappAttempts + 1,
+          details: {
+            bypassPhoneOtpLimit,
+          },
+        }),
       );
       return {
         channel: "phone" as const,
         resendAttempt: whatsappAttempts + 1,
-        cooldownSeconds: PHONE_RESEND_LOCK_SECONDS,
+        cooldownSeconds: bypassPhoneOtpLimit ? 0 : PHONE_RESEND_LOCK_SECONDS,
         message: buildOtpDeliveredMessage({
           channel: "phone",
           requestedRole,
         }),
       };
+    }
+
+    if (bypassWhatsappAttemptLimit) {
+      functionsV1.logger.info(
+        "requestHybridOtp.attempt_limit_bypassed",
+        buildOtpLogContext({
+          functionName: "requestHybridOtp",
+          requestedRole,
+          flow,
+          channel: "whatsapp",
+          phoneE164,
+          sessionId: state.lastSessionId ?? undefined,
+          status: "attempt_limit_bypassed",
+          appCheckStatus,
+          attemptNumber: whatsappAttempts + 1,
+          testingMode: whatsappConfig.testingMode,
+          details: {
+            bypassPhoneOtpLimit,
+          },
+        }),
+      );
     }
 
     const sessionRef = db.collection(OTP_SESSION_COLLECTION).doc();
@@ -498,7 +675,23 @@ export const requestHybridOtp = onCall(
           ),
           updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         },
-        {merge: true},
+        { merge: true },
+      );
+
+      functionsV1.logger.info(
+        "requestHybridOtp.success",
+        buildOtpLogContext({
+          functionName: "requestHybridOtp",
+          requestedRole,
+          flow,
+          channel: "whatsapp",
+          phoneE164,
+          sessionId,
+          status: "sent",
+          appCheckStatus,
+          attemptNumber: whatsappAttempts + 1,
+          testingMode: whatsappConfig.testingMode,
+        }),
       );
 
       return {
@@ -520,6 +713,25 @@ export const requestHybridOtp = onCall(
         errorMessage:
           error instanceof Error ? error.message : "WhatsApp delivery failed.",
       });
+      functionsV1.logger.error(
+        "requestHybridOtp.failed",
+        buildOtpLogContext({
+          functionName: "requestHybridOtp",
+          requestedRole,
+          flow,
+          channel: "whatsapp",
+          phoneE164,
+          sessionId,
+          status: "failed",
+          appCheckStatus,
+          attemptNumber: whatsappAttempts + 1,
+          testingMode: whatsappConfig.testingMode,
+          details: {
+            errorMessage:
+              error instanceof Error ? error.message : "Unknown delivery error",
+          },
+        }),
+      );
       throw error;
     }
   },
@@ -533,6 +745,14 @@ export const verifyHybridOtp = onCall(
     const whatsappConfig = resolveWhatsappConfig();
     const sessionId = trimOrEmpty(request.data?.sessionId);
     const otp = trimOrEmpty(request.data?.otp);
+    const appCheckStatus = resolveCallableAppCheckStatus(request);
+    const allowProfileCompletion = Boolean(
+      request.data?.allowProfileCompletion,
+    );
+    const profileDraft = {
+      fullName: trimOrEmpty(request.data?.profileDraft?.fullName),
+      city: trimOrEmpty(request.data?.profileDraft?.city),
+    };
     if (!sessionId || !otp) {
       throw new HttpsError(
         "invalid-argument",
@@ -540,26 +760,76 @@ export const verifyHybridOtp = onCall(
       );
     }
 
+    functionsV1.logger.info(
+      "verifyHybridOtp.start",
+      buildOtpLogContext({
+        functionName: "verifyHybridOtp",
+        sessionId,
+        status: "requested",
+        appCheckStatus,
+        testingMode: whatsappConfig.testingMode,
+        details: {
+          allowProfileCompletion,
+        },
+      }),
+    );
+
     const sessionRef = db.collection(OTP_SESSION_COLLECTION).doc(sessionId);
     const sessionSnap = await sessionRef.get();
     if (!sessionSnap.exists) {
+      functionsV1.logger.warn(
+        "verifyHybridOtp.session_not_found",
+        buildOtpLogContext({
+          functionName: "verifyHybridOtp",
+          sessionId,
+          status: "session_not_found",
+          appCheckStatus,
+        }),
+      );
       throw new HttpsError("not-found", "OTP session not found.");
     }
 
     const session = sessionSnap.data() as OtpSessionRecord;
-    if (session.consumed) {
-      throw new HttpsError("failed-precondition", "This OTP was already used.");
-    }
-
     const phoneE164 = normalizeGenericPhoneE164(session.phoneE164);
     const requestedRole = normalizeRequestedRole(session.requestedRole);
     const flow = normalizeFlow(session.flow);
+    const channel = session.channel ?? "whatsapp";
+    if (session.consumed) {
+      functionsV1.logger.warn(
+        "verifyHybridOtp.already_consumed",
+        buildOtpLogContext({
+          functionName: "verifyHybridOtp",
+          requestedRole,
+          flow,
+          channel,
+          phoneE164,
+          sessionId,
+          status: "already_consumed",
+          appCheckStatus,
+        }),
+      );
+      throw new HttpsError("failed-precondition", "This OTP was already used.");
+    }
+
     const expiresAtMs = session.expiresAt?.toMillis() ?? 0;
     if (!expiresAtMs || expiresAtMs < Date.now()) {
       await sessionRef.update({
         status: "expired",
         expiredAt: admin.firestore.FieldValue.serverTimestamp(),
       });
+      functionsV1.logger.warn(
+        "verifyHybridOtp.expired",
+        buildOtpLogContext({
+          functionName: "verifyHybridOtp",
+          requestedRole,
+          flow,
+          channel,
+          phoneE164,
+          sessionId,
+          status: "expired",
+          appCheckStatus,
+        }),
+      );
       throw new HttpsError("deadline-exceeded", "This OTP has expired.");
     }
 
@@ -573,17 +843,47 @@ export const verifyHybridOtp = onCall(
         status: "invalid_attempt",
         lastInvalidAttemptAt: admin.firestore.FieldValue.serverTimestamp(),
       });
+      functionsV1.logger.warn(
+        "verifyHybridOtp.invalid_code",
+        buildOtpLogContext({
+          functionName: "verifyHybridOtp",
+          requestedRole,
+          flow,
+          channel,
+          phoneE164,
+          sessionId,
+          status: "invalid_code",
+          appCheckStatus,
+        }),
+      );
       throw new HttpsError("permission-denied", "The OTP is incorrect.");
     }
 
-    let customToken: string;
+    let verifiedSession: { uid: string; customToken: string };
     try {
-      customToken = await createVerifiedOtpCustomToken(phoneE164);
+      verifiedSession = await createVerifiedOtpTempSession(phoneE164);
     } catch (error) {
-      functionsV1.logger.error("createVerifiedOtpCustomToken failed", {
+      functionsV1.logger.error("createVerifiedOtpTempSession failed", {
         phoneTail: phoneE164.replace(/\D/g, "").slice(-4),
         error,
       });
+      functionsV1.logger.error(
+        "verifyHybridOtp.temp_session_failed",
+        buildOtpLogContext({
+          functionName: "verifyHybridOtp",
+          requestedRole,
+          flow,
+          channel,
+          phoneE164,
+          sessionId,
+          status: "temp_session_failed",
+          appCheckStatus,
+          details: {
+            errorMessage:
+              error instanceof Error ? error.message : "Unknown token error",
+          },
+        }),
+      );
       if (isCustomTokenSigningPermissionError(error)) {
         throw new HttpsError(
           "failed-precondition",
@@ -592,27 +892,115 @@ export const verifyHybridOtp = onCall(
       }
       throw error;
     }
+
+    const resolution = await resolveVerifiedOtpAuth({
+      callerUid: verifiedSession.uid,
+      phoneE164,
+      requestedRole,
+      flow,
+      allowProfileCompletion,
+      profileDraft,
+    });
+
+    functionsV1.logger.info(
+      "verifyHybridOtp.resolved",
+      buildOtpLogContext({
+        functionName: "verifyHybridOtp",
+        requestedRole,
+        flow,
+        channel,
+        phoneE164,
+        sessionId,
+        callerUid: verifiedSession.uid,
+        status: resolution.status,
+        appCheckStatus,
+        details: {
+          resolvedUidTail: valueTail(resolution.uid),
+          allowProfileCompletion,
+          returnedCustomToken: Boolean(verifiedSession.customToken),
+        },
+      }),
+    );
+
+    const resolvedCustomToken =
+      trimOrEmpty(resolution.customToken) || verifiedSession.customToken;
+    const shouldReturnSignInToken =
+      resolution.status === "signup_created" ||
+      resolution.status === "signin_success" ||
+      resolution.status === "legacy_migration_completed" ||
+      (resolution.status === "signin_no_account" && allowProfileCompletion);
+
     await sessionRef.update({
       consumed: true,
       status: "verified",
       verifiedAt: admin.firestore.FieldValue.serverTimestamp(),
     });
 
-    const stateKey = buildStateKey({phoneE164, requestedRole, flow});
-    await db.collection(OTP_STATE_COLLECTION).doc(stateKey).delete().catch((error) => {
-      functionsV1.logger.warn("verifyHybridOtp state cleanup failed", {
-        stateKey,
-        error,
+    const stateKey = buildStateKey({ phoneE164, requestedRole, flow });
+    await db
+      .collection(OTP_STATE_COLLECTION)
+      .doc(stateKey)
+      .delete()
+      .catch((error) => {
+        functionsV1.logger.warn("verifyHybridOtp state cleanup failed", {
+          stateKey,
+          error,
+        });
+        functionsV1.logger.warn(
+          "verifyHybridOtp.state_cleanup_failed",
+          buildOtpLogContext({
+            functionName: "verifyHybridOtp",
+            requestedRole,
+            flow,
+            channel,
+            phoneE164,
+            sessionId,
+            callerUid: verifiedSession.uid,
+            status: "state_cleanup_failed",
+            appCheckStatus,
+            details: {
+              stateKey,
+              errorMessage:
+                error instanceof Error
+                  ? error.message
+                  : "Unknown cleanup error",
+            },
+          }),
+        );
       });
-    });
+
+    functionsV1.logger.info(
+      "verifyHybridOtp.success",
+      buildOtpLogContext({
+        functionName: "verifyHybridOtp",
+        requestedRole,
+        flow,
+        channel,
+        phoneE164,
+        sessionId,
+        callerUid: verifiedSession.uid,
+        status: "verified",
+        appCheckStatus,
+        testingMode: whatsappConfig.testingMode,
+        details: {
+          returnedStatus: resolution.status,
+          signInTokenReturned: shouldReturnSignInToken,
+        },
+      }),
+    );
 
     return {
       ok: true,
       channel: "whatsapp" as const,
       phoneE164,
-      customToken,
-      message: buildOtpVerifiedMessage(requestedRole),
+      customToken: shouldReturnSignInToken ? resolvedCustomToken : null,
+      status: resolution.status,
+      uid: resolution.uid ?? verifiedSession.uid,
+      message:
+        trimOrEmpty(resolution.message) ||
+        buildOtpVerifiedMessage(requestedRole),
       testingMode: whatsappConfig.testingMode,
+      allowProfileCompletion,
     };
   },
 );

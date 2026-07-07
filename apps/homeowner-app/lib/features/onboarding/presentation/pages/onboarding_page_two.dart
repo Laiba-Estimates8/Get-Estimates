@@ -1,8 +1,8 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/l10n/app_localizations.dart';
-import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
+import 'package:app/features/onboarding/data/datasources/onboarding_local_data_source.dart';
 import 'package:flutter/material.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 
@@ -132,9 +132,8 @@ class _OnboardingPageTwoState extends State<OnboardingPageTwo> {
                       'setHasSeenOnboarding(true) then '
                       'pushReplacementNamed(${AppRouter.loginSignupOne})',
                     );
-                    await LocalStorageService.instance.setHasSeenOnboarding(
-                      true,
-                    );
+                    await OnboardingLocalDataSource.instance
+                        .setHasSeenOnboarding(true);
                     if (!context.mounted) return;
                     Navigator.of(
                       context,

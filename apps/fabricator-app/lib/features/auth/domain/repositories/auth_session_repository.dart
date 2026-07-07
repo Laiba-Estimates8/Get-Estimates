@@ -38,6 +38,11 @@ abstract class AuthSessionRepository {
   Future<HybridOtpVerificationResult> verifyHybridOtp({
     required String sessionId,
     required String otp,
+    required String phoneNumber,
+    required String flow,
+    required bool allowProfileCompletion,
+    String? fullName,
+    String? city,
   });
 
   Future<UserCredential> signInWithCustomToken(String token);

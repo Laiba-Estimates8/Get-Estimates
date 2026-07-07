@@ -46,6 +46,20 @@ Widget _defaultNetworkLoading() => const Center(
   ),
 );
 
+const String _kDefaultImagePlaceholderAsset =
+    'assets/images/placeholder_image.png';
+
+Widget _defaultImagePlaceholder({
+  double? width,
+  double? height,
+  BoxFit fit = BoxFit.cover,
+}) => Image.asset(
+  _kDefaultImagePlaceholderAsset,
+  width: width,
+  height: height,
+  fit: fit,
+);
+
 class _GsUriImage extends StatefulWidget {
   const _GsUriImage({
     required this.gsUri,
@@ -109,9 +123,10 @@ class _GsUriImageState extends State<_GsUriImage> {
   Widget build(BuildContext context) {
     if (_failed) {
       return widget.placeholder ??
-          ColoredBox(
-            color: Colors.grey.shade200,
-            child: const Icon(Icons.broken_image_outlined),
+          _defaultImagePlaceholder(
+            width: widget.width,
+            height: widget.height,
+            fit: widget.fit,
           );
     }
     if (_httpsUrl == null) {
@@ -131,9 +146,10 @@ class _GsUriImageState extends State<_GsUriImage> {
           widget.progressPlaceholder ?? _defaultNetworkLoading(),
       errorWidget: (context, url, error) =>
           widget.placeholder ??
-          ColoredBox(
-            color: Colors.grey.shade200,
-            child: const Icon(Icons.broken_image_outlined),
+          _defaultImagePlaceholder(
+            width: widget.width,
+            height: widget.height,
+            fit: widget.fit,
           ),
     );
   }
@@ -202,13 +218,19 @@ class _DataUriImageState extends State<_DataUriImage> {
   Widget build(BuildContext context) {
     if (_failed) {
       return widget.placeholder ??
-          ColoredBox(
-            color: Colors.grey.shade200,
-            child: const Icon(Icons.broken_image_outlined),
+          _defaultImagePlaceholder(
+            width: widget.width,
+            height: widget.height,
+            fit: widget.fit,
           );
     }
     if (_bytes == null) {
-      return widget.placeholder ?? const ColoredBox(color: Colors.grey);
+      return widget.placeholder ??
+          _defaultImagePlaceholder(
+            width: widget.width,
+            height: widget.height,
+            fit: widget.fit,
+          );
     }
     return Image.memory(
       _bytes!,
@@ -220,9 +242,10 @@ class _DataUriImageState extends State<_DataUriImage> {
       gaplessPlayback: true,
       errorBuilder: (context, error, stackTrace) =>
           widget.placeholder ??
-          ColoredBox(
-            color: Colors.grey.shade200,
-            child: const Icon(Icons.broken_image_outlined),
+          _defaultImagePlaceholder(
+            width: widget.width,
+            height: widget.height,
+            fit: widget.fit,
           ),
     );
   }
@@ -258,7 +281,8 @@ class FirestoreImage extends StatelessWidget {
   Widget build(BuildContext context) {
     final trimmed = uri.trim();
     if (trimmed.isEmpty) {
-      return placeholder ?? const SizedBox.shrink();
+      return placeholder ??
+          _defaultImagePlaceholder(width: width, height: height, fit: fit);
     }
 
     final (computedWidth, computedHeight) = _decodeCachePixelDimensions(
@@ -309,29 +333,17 @@ class FirestoreImage extends StatelessWidget {
         placeholder: (context, url) =>
             progressPlaceholder ?? _defaultNetworkLoading(),
         errorWidget: (context, url, error) {
-          final fallback = fallbackUri?.trim() ?? '';
-          if (fallback.isNotEmpty && fallback != trimmed) {
-            return FirestoreImage(
-              uri: fallback,
-              fit: fit,
-              width: width,
-              height: height,
-              placeholder: placeholder,
-              progressPlaceholder: progressPlaceholder,
-              memCacheWidth: memW,
-              memCacheHeight: memH,
-              fadeInDuration: Duration.zero,
-            );
-          }
           return placeholder ??
-              ColoredBox(
-                color: Colors.grey.shade200,
-                child: const Icon(Icons.broken_image_outlined),
+              _defaultImagePlaceholder(
+                width: width,
+                height: height,
+                fit: fit,
               );
         },
       );
     }
 
-    return placeholder ?? const SizedBox.shrink();
+    return placeholder ??
+        _defaultImagePlaceholder(width: width, height: height, fit: fit);
   }
 }

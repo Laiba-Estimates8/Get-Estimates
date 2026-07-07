@@ -1,5 +1,8 @@
 # Bid Projects And Proposals Flow
 
+Current completion and remaining hardening work is tracked in
+[`bid-proposal-flow-status-2026-07-07.md`](./bid-proposal-flow-status-2026-07-07.md).
+
 ## Scope
 
 This document describes the supported bid and proposal journey between:

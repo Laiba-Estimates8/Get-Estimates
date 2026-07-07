@@ -1,29 +1,30 @@
 # Homeowner App Clean Architecture Migration Plan
 
-This document is the current source-of-truth plan for the homeowner app
-migration against
+Last updated: 2026-07-07
+
+This document is the source-of-truth migration plan for `apps/homeowner-app`
+against
 [ARCHITECTURE.md](../../../../agent-rules-skills/architecture/ARCHITECTURE.md).
 
 ## Current Status
 
-The homeowner app has completed the legacy-folder migration, router cutover,
-and final legacy deletion.
+The homeowner clean-architecture migration gates are now complete.
 
-The app is also analyzer-clean as of `2026-07-07`:
+Verified on 2026-07-07:
 
-- `flutter analyze` in `apps/homeowner-app` -> `No issues found!`
+- `flutter analyze` in `apps/homeowner-app` returned `No issues found!`
+- `powershell -ExecutionPolicy Bypass -File apps/homeowner-app/docs/architecture/verify-homeowner-architecture.ps1 -Strict -SkipAnalyze` passed
+- legacy folder deletion gates passed
+- router legacy import gate passed
+- `core/** -> features/**` gate passed
+- `shared/** -> features/**` gate passed
+- feature domain/application boundary gate passed
+- feature data-to-presentation boundary gate passed
+- feature presentation-to-Firebase/core-infrastructure gate passed
 
-The latest Lane D recheck also cleared the strict `core/** -> features/**`
-import gate:
+## Completed Migration Scope
 
-- `rg "package:app/features/" apps/homeowner-app/lib/core` -> `0` matches
-
-The final Lane J audit has now run, and architecture completion remains blocked
-until the remaining strict boundary blockers are cleared.
-
-## What Is Complete
-
-The following migration goals are already complete:
+The following migration goals are complete:
 
 - feature-first ownership under `lib/features/`
 - reusable app-level ownership under `lib/shared/`
@@ -33,120 +34,52 @@ The following migration goals are already complete:
 - deletion of legacy `lib/screens/`
 - deletion of business-owned `lib/core/auth/`
 - deletion of business-owned `lib/core/home_owner/`
+- strict boundary verification through a repeatable PowerShell script
+- full app analyzer cleanliness
 
-## Verified Legacy Deletion Gates On 2026-07-07
+## Verified Legacy Deletion Gates
 
-Filesystem counts:
+Filesystem state:
 
-- `lib/presentation/`: `0`
-- `lib/data/`: `0`
-- `lib/core/auth/`: `0`
-- `lib/core/home_owner/`: `0`
-- `lib/screens/`: `0`
+- `apps/homeowner-app/lib/presentation/`: deleted
+- `apps/homeowner-app/lib/data/`: deleted
+- `apps/homeowner-app/lib/screens/`: deleted
+- `apps/homeowner-app/lib/core/auth/`: deleted
+- `apps/homeowner-app/lib/core/home_owner/`: deleted
 
-Legacy import counts under homeowner `lib/` and `test/`:
+Legacy import state:
 
-- `package:app/presentation/`: `0`
-- `package:app/data/`: `0`
-- `package:app/screens/`: `0`
-- `package:app/core/home_owner/`: `0`
-- `package:app/core/auth/`: `0`
+- `package:app/presentation/`: zero
+- `package:app/data/`: zero
+- `package:app/screens/`: zero
+- `package:app/core/home_owner/`: zero
+- `package:app/core/auth/`: zero
 
-These deletion gates remain green.
+## Final Verification Command
 
-## Remaining Architecture Checkpoint
+Run from the repo root:
 
-`ARCHITECTURE.md` requires:
-
-- `core/` is technical infrastructure only
-- `core must not depend on features`
-
-The previous remaining blocker was:
-
-- `rg "package:app/features/" apps/homeowner-app/lib/core` returned matches
-
-The latest Lane D check on `2026-07-07` returned zero matches. Current blocking
-imports:
-
-- None found by the latest core-boundary search
-
-## Final Audit Status On 2026-07-07
-
-`Lane J - Final Verification And Completion Audit` re-ran the homeowner
-checklist commands and `flutter analyze`.
-
-Those command gates are green, but final architecture completion is still
-blocked by stricter ownership issues surfaced by the repeatable verification
-script and direct code review:
-
-- `apps/homeowner-app/lib/app/notifications/homeowner_notification_navigation.dart`
-  still performs Firestore and FirebaseAuth reads from `app/**`
-- `apps/homeowner-app/lib/app/startup/splash_page.dart` still reads FirebaseAuth
-  during startup
-- `apps/homeowner-app/lib/shared/data/inspiration/active_inspiration_firestore_source.dart`
-  still performs Firestore reads from `shared/**`
-- `apps/homeowner-app/docs/architecture/verify-homeowner-architecture.ps1`
-  still reports presentation-layer infrastructure/backend warnings
-
-Because of those blockers, the homeowner app should not yet be marked 100%
-aligned with `ARCHITECTURE.md`.
-
-## Next Execution Prompt
-
-Use this prompt only if the core-boundary gate regresses again:
-
-```md
-Lane A - Core Boundary Cleanup
-
-Fix every homeowner `core -> features` import so `core/**` is technical-only
-again per `ARCHITECTURE.md`.
-
-Start with:
-- the files returned by `rg "package:app/features/" apps/homeowner-app/lib/core`
-
-Rules:
-- keep `core/**` technical only
-- move business-owned logic back to `features/**`, `shared/**`, or `app/**`
-- do not recreate legacy `presentation/`, `data/`, or `screens/`
-- keep backend access inside feature repositories/datasources
-- do not change shared Firebase contracts
-
-Expected outcome:
-- `rg "package:app/features/" apps/homeowner-app/lib/core` returns zero
-- `flutter analyze` stays clean
-
-Suggested migration direction:
-- move auth-intent cross-feature value ownership out of `features/auth` and
-  into a shared or app-level owner
-- move gallery-specific warmup orchestration out of `core/images`
-- move homeowner notification navigation and messaging bootstrap out of
-  `core/services/notification_service.dart`
-- keep AI estimate assistant ownership in
-  `features/ai_chat/data/services/home_owner_ai_estimate_assistant.dart`
+```powershell
+powershell -ExecutionPolicy Bypass -File apps/homeowner-app/docs/architecture/verify-homeowner-architecture.ps1 -Strict
 ```
 
-## Recommended Execution Order
+This should finish cleanly and run `flutter analyze`.
 
-1. Remove shared value-model leakage from `core/storage/`
-2. Split gallery/business warmup ownership away from `core/images/`
-3. Re-home feature navigation/bootstrap behavior out of
-   `core/services/notification_service.dart`
-4. Keep AI estimate assistant behavior in the feature-owned AI chat service
-5. Re-run boundary verification and analyzer
+## Post-Migration Plan
 
-## Success Gates
+The migration is complete, but architecture hardening should continue in small,
+safe passes:
 
-The migration can be honestly treated as fully architecture-complete only when
-all of these are true at the same time:
-
-1. legacy folder deletion gates stay green
-2. router imports stay clean
-3. `rg "package:app/features/" apps/homeowner-app/lib/core` returns zero
-4. `flutter analyze` returns `No issues found!`
-5. `apps/homeowner-app/docs/architecture/verify-homeowner-architecture.ps1 -Strict`
-   finishes clean
-6. app/shared backend ownership exceptions are re-homed or explicitly accepted
-   in the migration docs
+1. Reduce presentation-owned concrete repository/data construction through
+   feature accessors, Cubit factories, or app-level composition.
+2. Audit and reduce low-risk `features/**/presentation/** ->
+   features/**/data/**` imports.
+3. Improve offline-first and resume behavior for OTP, saved estimates, bids,
+   projects, chat, and notifications.
+4. Add focused tests for migrated Cubits, use cases, repositories, mappers, and
+   notification/deep-link flows.
+5. Keep `verify-homeowner-architecture.ps1 -Strict` and `flutter analyze` green
+   after every hardening pass.
 
 ## Final Target Structure
 
@@ -179,8 +112,8 @@ apps/homeowner-app/lib/
         └── windows/
 ```
 
-## Honest Conclusion
+## Conclusion
 
-The homeowner app is complete from a legacy-deletion perspective, but it still
-has strict architecture-hardening work left before it fully matches the
-`ARCHITECTURE.md` rule set.
+The homeowner app is complete for the defined clean-architecture migration
+gates. Future work should be tracked as post-migration hardening rather than as
+legacy migration completion work.

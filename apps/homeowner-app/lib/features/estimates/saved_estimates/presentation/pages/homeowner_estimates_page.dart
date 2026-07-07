@@ -2,6 +2,7 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/app/router/home_owner_saved_tab.dart';
 import 'package:app/shared/widgets/estimate_folder_icons.dart';
 import 'package:app/features/checkout/data/stores/user_purchased_assets_store.dart';
+import 'package:app/features/estimates/shared/data/services/saved_estimate_cloud_service.dart';
 import 'package:app/features/estimates/shared/data/stores/saved_estimates_store.dart';
 import 'package:app/features/estimates/shared/presentation/support/saved_estimate_navigation.dart';
 import 'package:app/features/inspiration_gallery/data/stores/design_wishlist_store.dart';
@@ -13,8 +14,6 @@ import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/shared/widgets/home_owner_saved_preview_grid.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_dashboard_shell_host.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -104,15 +103,17 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
 
   /// Survives tab switches within the same app session (see [HomeOwnerMainShell]
   /// [IndexedStack]) so the list does not flash a spinner while Firestore catches up.
-  static List<QueryDocumentSnapshot<Object?>>? _sessionFirestoreCache;
+  static List<CloudSavedEstimate>? _sessionFirestoreCache;
   static String? _sessionFirestoreCacheUid;
 
   /// One-shot [.get] runs in parallel with [snapshots] so we do not sit forever on
   /// a stalled listener (Android/FlutterFire edge cases).
   String? _savedEstOneShotUid;
-  QuerySnapshot? _savedEstOneShot;
+  List<CloudSavedEstimate>? _savedEstOneShot;
   Object? _savedEstOneShotError;
   bool _savedEstOneShotComplete = false;
+  final SavedEstimateCloudService _cloudEstimates =
+      const SavedEstimateCloudService();
 
   void _onWishlistChanged() {
     if (mounted) setState(() {});
@@ -175,12 +176,9 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
     });
   }
 
-  void _rememberFirestoreDocs(
-    String uid,
-    List<QueryDocumentSnapshot<Object?>> docs,
-  ) {
+  void _rememberFirestoreDocs(String uid, List<CloudSavedEstimate> docs) {
     _sessionFirestoreCacheUid = uid;
-    _sessionFirestoreCache = List<QueryDocumentSnapshot<Object?>>.from(docs);
+    _sessionFirestoreCache = List<CloudSavedEstimate>.from(docs);
   }
 
   @override
@@ -514,7 +512,7 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                   onFavoriteTap: _toggleSavedDesign,
                                 ),
                               ),
-                      _EstimatesPrimaryTab.estimates => StreamBuilder<User?>(
+                      _EstimatesPrimaryTab.estimates => StreamBuilder<dynamic>(
                         stream: HomeownerAuthSessionUseCase
                             .instance
                             .authenticatedUserChanges,
@@ -659,10 +657,8 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                             _savedEstOneShot = null;
                             _savedEstOneShotError = null;
                             _savedEstOneShotComplete = false;
-                            FirebaseFirestore.instance
-                                .collection('saved_estimates')
-                                .where('userId', isEqualTo: uid)
-                                .get()
+                            _cloudEstimates
+                                .fetchSavedEstimates(uid)
                                 .then((s) {
                                   if (mounted && _savedEstOneShotUid == uid) {
                                     setState(() {
@@ -681,18 +677,10 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                   }
                                 });
                           }
-                          return StreamBuilder<QuerySnapshot>(
-                            stream: FirebaseFirestore.instance
-                                .collection('saved_estimates')
-                                .where('userId', isEqualTo: uid)
-                                .snapshots(),
+                          return StreamBuilder<List<CloudSavedEstimate>>(
+                            stream: _cloudEstimates.watchSavedEstimates(uid),
                             builder: (context, snap) {
                               Widget buildErr(Object? err) {
-                                final extra = (kDebugMode && err != null)
-                                    ? (err is FirebaseException
-                                          ? '\n$err\n(${err.code})'
-                                          : '\n$err')
-                                    : '';
                                 return Center(
                                   child: Padding(
                                     padding: EdgeInsets.symmetric(
@@ -700,7 +688,7 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                     ),
                                     child: Text(
                                       'Could not load saved estimates. '
-                                      'Check your connection and try again.$extra',
+                                      'Check your connection and try again.',
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
                                         color: mutedText,
@@ -713,13 +701,12 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                               }
 
                               final oneShot = _savedEstOneShot;
-                              final List<QueryDocumentSnapshot<Object?>>
-                              rawDocs;
+                              final List<CloudSavedEstimate> rawDocs;
                               if (snap.hasData) {
-                                rawDocs = snap.data!.docs;
+                                rawDocs = snap.data!;
                                 _rememberFirestoreDocs(uid, rawDocs);
                               } else if (oneShot != null) {
-                                rawDocs = oneShot.docs;
+                                rawDocs = oneShot;
                                 _rememberFirestoreDocs(uid, rawDocs);
                               } else if (_sessionFirestoreCacheUid == uid &&
                                   _sessionFirestoreCache != null) {
@@ -740,31 +727,10 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                 if (_savedEstOneShotError != null) {
                                   return buildErr(_savedEstOneShotError);
                                 }
-                                rawDocs = <QueryDocumentSnapshot<Object?>>[];
+                                rawDocs = <CloudSavedEstimate>[];
                               }
-                              final sorted = [...rawDocs]
-                                ..sort((a, b) {
-                                  final aTs =
-                                      (a.data()
-                                              as Map<
-                                                String,
-                                                dynamic
-                                              >)['updatedAt']
-                                          as Timestamp?;
-                                  final bTs =
-                                      (b.data()
-                                              as Map<
-                                                String,
-                                                dynamic
-                                              >)['updatedAt']
-                                          as Timestamp?;
-                                  if (aTs == null && bTs == null) return 0;
-                                  if (aTs == null) return 1;
-                                  if (bTs == null) return -1;
-                                  return bTs.compareTo(aTs);
-                                });
-                              final filtered = sorted.where((doc) {
-                                final d = doc.data() as Map<String, dynamic>;
+                              final filtered = rawDocs.where((doc) {
+                                final d = doc.data;
                                 final t = (d['title'] ?? '')
                                     .toString()
                                     .toLowerCase();
@@ -785,12 +751,9 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                               if (highlightRaw != null &&
                                   highlightRaw.isNotEmpty) {
                                 final idx = filtered.indexWhere((doc) {
-                                  final d = doc.data() as Map<String, dynamic>;
-                                  final designId = (d['designId'] ?? doc.id)
-                                      .toString();
                                   return _rowMatchesHighlight(
                                     highlightRaw,
-                                    designId,
+                                    doc.designId,
                                     doc.id,
                                     uid,
                                   );
@@ -820,9 +783,7 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                     SizedBox(height: data.sy(12)),
                                 itemBuilder: (context, index) {
                                   final doc = filtered[index];
-                                  final d = doc.data() as Map<String, dynamic>;
-                                  final ts = d['updatedAt'] as Timestamp?;
-                                  final date = formatSavedEstimateListDate(ts);
+                                  final d = doc.data;
                                   return _EstimateCard(
                                     data: data,
                                     shouldPulseHighlight:
@@ -832,7 +793,7 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                           d['designId']?.toString() ?? doc.id,
                                       title:
                                           d['title']?.toString() ?? 'Estimate',
-                                      dateText: date,
+                                      dateText: doc.dateText,
                                       folderIconId:
                                           EstimateFolderIcons.resolvedIdFromFirestoreMap(
                                             d,

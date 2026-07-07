@@ -3,14 +3,11 @@ import 'dart:async' show unawaited;
 import 'package:app/app/router/app_router.dart';
 import 'package:app/shared/models/home_owner_category_map.dart';
 import 'package:app/shared/widgets/estimate_folder_icons.dart';
-import 'package:app/core/services/app_error_monitoring.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/core/images/firestore_image_precache.dart';
-import 'package:app/core/images/firestore_preview_aspect_ratio.dart';
-import 'package:app/features/inspiration_gallery/data/datasources/inspiration_gallery_remote_data_source.dart';
 import 'package:app/features/inspiration_gallery/data/repositories/inspiration_gallery_session_repository.dart';
+import 'package:app/features/inspiration_gallery/data/support/inspiration_gallery_presentation_support.dart';
 import 'package:app/features/inspiration_gallery/data/stores/design_wishlist_store.dart';
 import 'package:app/features/inspiration_gallery/domain/support/inspiration_user_visible_tags.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_bottom_nav.dart';
@@ -18,8 +15,6 @@ import 'package:app/shared/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 
@@ -847,18 +842,18 @@ class _HomeOwnerInspirationGalleryPageState
 
   /// Parses raw Firestore gallery docs into [_GalleryItemData] (hero tile only; no product batch).
   List<_GalleryItemData> _buildRawGalleryItems(
-    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+    List<InspirationDocumentRecord> docs,
   ) {
     return docs
         .map((doc) {
-          final data = doc.data();
+          final data = doc.data;
           final targetApps = _readStringList(data['targetApps']);
           final visibleToHomeowner =
               targetApps.isEmpty || targetApps.contains('homeowner');
           if (!visibleToHomeowner) return null;
 
           final title = (data['title'] ?? '').toString().trim();
-          final galleryImageUrls = collectFirestoreImageUris(data);
+          final galleryImageUrls = collectInspirationGalleryImageUris(data);
           // FIX 1/6: hero tile uses small thumbnail; full-size URL is retained as a
           // 404-fallback for [FirestoreImage] in case the resize extension hasn't
           // finished writing the thumbnail yet.
@@ -895,7 +890,7 @@ class _HomeOwnerInspirationGalleryPageState
             subCategory: (data['subCategory'] ?? '').toString().trim(),
             subCategoryId: subCategoryId,
             productId: (data['productId'] ?? '').toString().trim(),
-            initialAspectRatio: kPortraitPreviewAspectRatio,
+            initialAspectRatio: inspirationPortraitPreviewAspectRatio,
           );
         })
         .whereType<_GalleryItemData>()
@@ -903,18 +898,18 @@ class _HomeOwnerInspirationGalleryPageState
   }
 
   List<_GalleryItemData> _buildProductGalleryItems(
-    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+    List<InspirationDocumentRecord> docs,
   ) {
     return docs
         .map((doc) {
-          final data = doc.data();
+          final data = doc.data;
           final targetApps = _readStringList(data['targetApps']);
           final visibleToHomeowner =
               targetApps.isEmpty || targetApps.contains('homeowner');
           if (!visibleToHomeowner) return null;
 
           final title = (data['title'] ?? data['name'] ?? '').toString().trim();
-          final galleryImageUrls = collectFirestoreImageUris(data);
+          final galleryImageUrls = collectInspirationGalleryImageUris(data);
           final hero = InspirationRepository.heroAndFallbackForGalleryTile(
             data,
             galleryImageUrls,
@@ -952,7 +947,7 @@ class _HomeOwnerInspirationGalleryPageState
             subCategory: (data['subCategory'] ?? '').toString().trim(),
             subCategoryId: subCategoryId,
             productId: doc.id,
-            initialAspectRatio: kPortraitPreviewAspectRatio,
+            initialAspectRatio: inspirationPortraitPreviewAspectRatio,
           );
         })
         .whereType<_GalleryItemData>()
@@ -1226,7 +1221,7 @@ class _HomeOwnerInspirationGalleryPageState
           .toList(growable: false);
       appDebugLog('[Gallery] starting precache of ${uris.length} images');
       unawaited(
-        FirestoreImagePrecache.warmUris(context, uris, limit: 30)
+        warmInspirationGalleryUris(context, uris, limit: 30)
             .then(
               (_) => appDebugLog(
                 '[Gallery] precache complete in ~${loadSw?.elapsedMilliseconds ?? 0}ms',
@@ -1251,7 +1246,7 @@ class _HomeOwnerInspirationGalleryPageState
     if (!forceRefresh &&
         !_isArchitectureGalleryRoute &&
         InspirationRepository.hasFreshSessionCache) {
-      final cached = interleaveInspirationGalleryByCategory(
+      final cached = interleaveInspirationCategoryItems(
         _galleryItemsFromRepository(),
         (item) =>
             item.categoryId.trim().isNotEmpty ? item.categoryId : item.category,
@@ -1269,7 +1264,7 @@ class _HomeOwnerInspirationGalleryPageState
         _error = '';
       });
 
-      final sources = await fetchActiveInspirationSources(
+      final sources = await fetchActiveInspirationDocumentSet(
         forceRefresh: forceRefresh,
       );
       final galleryDocs = sources.galleryDocs;
@@ -1284,7 +1279,7 @@ class _HomeOwnerInspirationGalleryPageState
           .map((e) => e.productId.trim())
           .where((e) => e.isNotEmpty)
           .toSet();
-      final rawMapped = interleaveInspirationGalleryByCategory(
+      final rawMapped = interleaveInspirationCategoryItems(
         <_GalleryItemData>[
           ...galleryMapped,
           ...productMapped.where((e) => !seenProductIds.contains(e.productId)),
@@ -1297,24 +1292,18 @@ class _HomeOwnerInspirationGalleryPageState
       _applyLoadedItems(rawMapped, applyPending: true);
     } catch (e, st) {
       appDebugLog('Inspiration gallery load failed: $e\n$st');
-      await reportAppError(
-        screenName: 'HomeOwnerInspirationGalleryPage',
-        operation: 'loadInspirationGallery',
-        errorCategory: 'InspirationGalleryLoadError',
-        message: 'Inspiration gallery load failed',
-        error: e,
-        stackTrace: st,
-        severity: ErrorSeverity.medium,
-        context: {'forceRefresh': forceRefresh},
+      await reportInspirationGalleryLoadError(
+        e,
+        st,
+        forceRefresh: forceRefresh,
       );
       if (!mounted) return;
       setState(() {
         _loading = false;
-        if (e is FirebaseException && e.code == 'failed-precondition') {
+        if (isInspirationGalleryFailedPrecondition(e)) {
           _error =
               'Search index is still building. Try again in a few minutes, or ask your admin to deploy Firestore indexes.';
-        } else if (e is FirebaseException &&
-            (e.code == 'permission-denied' || e.code == 'unauthenticated')) {
+        } else if (isInspirationGalleryAccessDenied(e)) {
           _error = 'You do not have access to the inspiration gallery.';
         } else {
           _error = 'Failed to load inspiration gallery.';
@@ -2384,15 +2373,15 @@ class _GalleryCard extends StatelessWidget {
     final fallbackUri = (item.fallbackImageUrl ?? '').trim();
 
     return FutureBuilder<double>(
-      future: resolveFirestorePreviewAspectRatio(
+      future: resolveInspirationPreviewAspectRatio(
         preferredImageUri ?? '',
         fallbackUri: fallbackUri,
       ),
       initialData: item.initialAspectRatio,
       builder: (context, snapshot) {
         final ratio = (snapshot.data ?? item.initialAspectRatio).clamp(
-          kPortraitPreviewAspectRatio,
-          kSquarePreviewAspectRatio,
+          inspirationPortraitPreviewAspectRatio,
+          inspirationSquarePreviewAspectRatio,
         );
         final memPx = (tileWidth * MediaQuery.devicePixelRatioOf(context))
             .round();
@@ -2495,7 +2484,7 @@ class _GalleryItemData {
     this.architectureImageKinds = const [],
     this.architectureLayoutLocked = const [],
     this.productId = '',
-    this.initialAspectRatio = kPortraitPreviewAspectRatio,
+    this.initialAspectRatio = inspirationPortraitPreviewAspectRatio,
   });
 
   final String id;

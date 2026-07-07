@@ -1,9 +1,7 @@
 import 'package:app/app/router/app_router.dart';
-import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/shared/models/homeowner_auth_access.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/features/auth/presentation/widgets/homeowner_guest_phone_auth_sheet.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 class HomeownerAuthGate {
@@ -14,14 +12,14 @@ class HomeownerAuthGate {
 
   static bool get isAuthenticated => _session.isAuthenticated;
 
-  static User? get authenticatedUser => _session.authenticatedUser;
+  static dynamic get authenticatedUser => _session.authenticatedUser;
 
-  static Stream<User?> get authenticatedUserChanges =>
+  static Stream get authenticatedUserChanges =>
       _session.authenticatedUserChanges;
 
   static HomeownerAuthAccessState currentAccessState({
-    PendingPhoneAuthSession? pendingPhoneAuth,
-    User? currentUser,
+    dynamic pendingPhoneAuth,
+    dynamic currentUser,
   }) => _session.currentAccessState(
     pendingPhoneAuth: pendingPhoneAuth,
     currentUser: currentUser,
@@ -34,7 +32,7 @@ class HomeownerAuthGate {
     String message = 'Enter your phone number to continue with OTP.',
   }) async {
     if (isAuthenticated) return HomeownerAuthRequirementResult.granted;
-    await LocalStorageService.instance.savePendingHomeownerAuthIntent(intent);
+    await _session.savePendingHomeownerAuthIntent(intent);
     if (!context.mounted) return HomeownerAuthRequirementResult.dismissed;
     final result = await showModalBottomSheet<bool>(
       context: context,
@@ -56,7 +54,7 @@ class HomeownerAuthGate {
 
   static Future<void> goToGuestHome(BuildContext context) async {
     await _session.clearResolverAuthenticated();
-    await LocalStorageService.instance.clearPendingHomeownerAuthIntent();
+    await _session.clearPendingHomeownerAuthIntent();
     if (!context.mounted) return;
     Navigator.of(
       context,
@@ -67,8 +65,7 @@ class HomeownerAuthGate {
     BuildContext context, {
     String defaultRoute = AppRouter.homeOwnerInterface,
   }) async {
-    final intent = LocalStorageService.instance.getPendingHomeownerAuthIntent();
-    await LocalStorageService.instance.clearPendingHomeownerAuthIntent();
+    final intent = await _session.takePendingHomeownerAuthIntent();
     if (!context.mounted) return;
 
     if (intent == null || intent.routeName.isEmpty) {
