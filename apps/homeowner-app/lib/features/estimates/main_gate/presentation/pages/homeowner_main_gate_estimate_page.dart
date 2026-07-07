@@ -1,11 +1,11 @@
-import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_pdf_builder.dart';
+import 'package:app/features/estimates/shared/data/services/homeowner_estimate_pdf_builder.dart';
 import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_pdf_share.dart';
 import 'package:app/app/router/app_router.dart';
 import 'package:app/shared/widgets/embedded_svg_picture.dart';
 import 'package:app/shared/widgets/estimate_folder_icons.dart';
-import 'package:app/features/notifications/domain/entities/homeowner_notification_payload.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
+import 'package:app/features/estimates/shared/data/services/saved_estimate_cloud_service.dart';
 import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_feature_access.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_bottom_nav.dart';
@@ -17,8 +17,6 @@ import 'package:app/shared/widgets/summary/home_owner_summary_image_uris.dart';
 import 'package:app/shared/widgets/summary/home_owner_summary_product_image_preview.dart';
 import 'package:app/features/bid_projects/data/services/marketplace_bid_service.dart';
 import 'package:app/features/estimates/shared/data/services/material_estimate_pricing_subscription.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -659,20 +657,13 @@ class _HomeOwnerMainGateEstimatePageState
     );
     if (ok != true || !mounted) return;
 
-    final user = FirebaseAuth.instance.currentUser;
     final docId = widget.savedEstimateFirestoreDocId?.trim();
     try {
-      if (docId != null && docId.isNotEmpty) {
-        await FirebaseFirestore.instance
-            .collection('saved_estimates')
-            .doc(docId)
-            .delete();
-      } else if (user != null) {
-        await FirebaseFirestore.instance
-            .collection('saved_estimates')
-            .doc('${user.uid}_$_designId')
-            .delete();
-      }
+      await const SavedEstimateCloudService().deleteEstimate(
+        designId: _designId,
+        savedEstimateFirestoreDocId: docId,
+        screenName: 'HomeOwnerMainGateEstimatePage',
+      );
     } catch (e) {
       appDebugLog('Delete saved estimate error: $e');
       if (mounted) {
@@ -822,74 +813,47 @@ class _HomeOwnerMainGateEstimatePageState
       materialPricePerSqft: _ratePerSqft,
     );
 
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return true;
-
     final length = _parseDimension(widget.lengthText);
     final height = _parseDimension(widget.heightText);
     final areaSqft = length * height;
     final ratePerSqft = _ratePerSqft;
     final total = areaSqft * ratePerSqft;
 
-    try {
-      final docId = '${user.uid}_$_designId';
-      final payload = <String, dynamic>{
-        'userId': user.uid,
-        'designId': _designId,
-        'title': title,
-        'type': flowLabel,
-        'lengthText': widget.lengthText,
-        'heightText': widget.heightText,
-        'pillarOption': widget.pillarOption,
-        'total': total,
-        'materialPricePerSqft': ratePerSqft,
-        'updatedAt': FieldValue.serverTimestamp(),
-        'createdAt': FieldValue.serverTimestamp(),
-      };
-      EstimateFolderIcons.putFolderIconId(payload, widget.folderIconId);
-      final pImg = widget.previewImageAsset?.trim();
-      if (pImg != null && pImg.isNotEmpty) {
-        payload['previewImageAsset'] = pImg;
-      }
-      final pMulti = widget.previewImageAssets;
-      if (pMulti != null && pMulti.isNotEmpty) {
-        payload['previewImageAssets'] = pMulti;
-      }
-      final pid = widget.productId?.trim();
-      if (pid != null && pid.isNotEmpty) {
-        payload['productId'] = pid;
-      }
-      await FirebaseFirestore.instance
-          .collection('saved_estimates')
-          .doc(docId)
-          .set(payload, SetOptions(merge: true));
-
-      await FirebaseFirestore.instance.collection('notifications').add({
-        'targetUserId': user.uid,
-        'title': 'Estimate Saved',
-        'message': 'Your estimate "$title" has been saved to My Estimates.',
-        'createdAt': FieldValue.serverTimestamp(),
-        'isRead': false,
-        'type': 'success',
-        kHomeownerNotificationActionKey: homeownerNotificationActionValue(
-          HomeownerNotificationAction.estimateSaved,
-        ),
-        'savedEstimateDocId': docId,
-        'designId': _designId,
-      });
-      return true;
-    } catch (e) {
-      appDebugLog('Firebase save error: $e');
-      return false;
+    final payload = <String, dynamic>{
+      'type': flowLabel,
+      'lengthText': widget.lengthText,
+      'heightText': widget.heightText,
+      'pillarOption': widget.pillarOption,
+      'total': total,
+      'materialPricePerSqft': ratePerSqft,
+    };
+    final pImg = widget.previewImageAsset?.trim();
+    if (pImg != null && pImg.isNotEmpty) {
+      payload['previewImageAsset'] = pImg;
     }
+    final pMulti = widget.previewImageAssets;
+    if (pMulti != null && pMulti.isNotEmpty) {
+      payload['previewImageAssets'] = pMulti;
+    }
+    final pid = widget.productId?.trim();
+    if (pid != null && pid.isNotEmpty) {
+      payload['productId'] = pid;
+    }
+    final result = await const SavedEstimateCloudService().saveEstimate(
+      designId: _designId,
+      title: title,
+      payload: payload,
+      folderIconId: widget.folderIconId,
+      screenName: 'HomeOwnerMainGateEstimatePage',
+    );
+    return result.status != SavedEstimateCloudStatus.failure;
   }
 
   Future<void> _saveEstimate() async {
     if (!_ensureRateReadyForActions()) return;
     final cloudOk = await _saveEstimateToFirebaseAndLocal();
     if (!mounted) return;
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) {
+    if (!const SavedEstimateCloudService().isSignedIn) {
       await AppMessagePopup.show(
         context,
         message:
@@ -996,28 +960,11 @@ class _HomeOwnerMainGateEstimatePageState
         title: title,
         windowsText: 'Main gate',
       );
-      final user = FirebaseAuth.instance.currentUser;
-      if (user != null) {
-        try {
-          final estimateDocId = '${user.uid}_$_designId';
-          await FirebaseFirestore.instance.collection('notifications').add({
-            'targetUserId': user.uid,
-            'title': 'Project Posted',
-            'message':
-                'Your project "$title" is now live in the Marketplace. Fabricators can bid for 7 days.',
-            'createdAt': FieldValue.serverTimestamp(),
-            'isRead': false,
-            'type': 'info',
-            kHomeownerNotificationActionKey: homeownerNotificationActionValue(
-              HomeownerNotificationAction.projectPosted,
-            ),
-            'savedEstimateDocId': estimateDocId,
-            'designId': _designId,
-          });
-        } catch (e) {
-          appDebugLog('Firebase notification error: $e');
-        }
-      }
+      await const SavedEstimateCloudService().notifyProjectPosted(
+        designId: _designId,
+        title: title,
+        screenName: 'HomeOwnerMainGateEstimatePage',
+      );
       if (!mounted) return;
       setState(() => _marketplacePosted = true);
       await AppSuccessFeedback.show(context, 'Posted in marketplace.');

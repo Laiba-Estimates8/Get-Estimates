@@ -1,16 +1,14 @@
 import 'dart:async';
 
 import 'package:app/app/router/app_router.dart';
-import 'package:app/core/services/app_error_monitoring.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/features/ai_chat/data/services/home_owner_ai_chat_client.dart';
 import 'package:app/features/messaging/data/repositories/homeowner_messaging_center.dart';
+import 'package:app/features/messaging/data/repositories/homeowner_support_chat_repository.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -35,9 +33,11 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
   late final TextEditingController _messageController;
   late final ValueNotifier<bool> _hasInputNotifier;
   final HomeOwnerAiChatClient _aiClient = HomeOwnerAiChatClient();
+  final HomeownerSupportChatRepository _supportChatRepository =
+      HomeownerSupportChatRepository();
 
-  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _messagesSub;
-  List<QueryDocumentSnapshot<Map<String, dynamic>>> _messages = [];
+  StreamSubscription<List<HomeownerSupportChatMessage>>? _messagesSub;
+  List<HomeownerSupportChatMessage> _messages = [];
   bool _primed = false;
   bool _awaitingAiReply = false;
 
@@ -76,29 +76,24 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
 
   void _attachMessagesListener() {
     if (_threadId.isEmpty) return;
-    final q = FirebaseFirestore.instance
-        .collection('support_threads')
-        .doc(_threadId)
-        .collection('messages')
-        .orderBy('createdAt', descending: false);
-
-    _messagesSub = q.snapshots().listen((snap) {
+    _messagesSub = _supportChatRepository.watchMessages(_threadId).listen((
+      messages,
+    ) {
       final currentUid =
           HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid ?? '';
       final hasFreshAssistantReply =
-          snap.docs.isNotEmpty &&
-          (snap.docs.last.data()['senderId'] ?? '').toString() != currentUid;
+          messages.isNotEmpty && messages.last.senderId != currentUid;
       if (!_primed) {
         _primed = true;
         setState(() {
-          _messages = snap.docs;
+          _messages = messages;
           if (hasFreshAssistantReply) _awaitingAiReply = false;
         });
         _scrollToBottom();
         return;
       }
       setState(() {
-        _messages = snap.docs;
+        _messages = messages;
         if (hasFreshAssistantReply) _awaitingAiReply = false;
       });
       _scrollToBottom();
@@ -130,10 +125,9 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
 
   List<HomeOwnerAiChatMessage> _historyForAi(String uid) {
     return _messages
-        .map((doc) {
-          final data = doc.data();
-          final senderId = (data['senderId'] ?? '').toString();
-          final text = (data['text'] ?? '').toString().trim();
+        .map((message) {
+          final senderId = message.senderId;
+          final text = message.text.trim();
           if (text.isEmpty) return null;
           final role = senderId == uid ? 'user' : 'assistant';
           return HomeOwnerAiChatMessage(role: role, content: text);
@@ -147,53 +141,24 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
     required String userText,
   }) async {
     if (_threadId.isEmpty) return;
-    final threadRef = FirebaseFirestore.instance
-        .collection('support_threads')
-        .doc(_threadId);
     try {
       final reply = await _aiClient.sendRichMessage(
         history: _historyForAi(uid),
         userMessage: userText,
       );
-      final msgRef = threadRef.collection('messages').doc();
-      final batch = FirebaseFirestore.instance.batch();
-      batch.set(msgRef, {
-        'senderId': 'support_ai',
-        'text': reply.text,
-        if (reply.designSuggestions.isNotEmpty)
-          'designSuggestions': reply.designSuggestions
-              .map((item) => item.toJson())
-              .toList(),
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-      batch.set(threadRef, {
-        'lastMessage': reply.text.length > 200
-            ? '${reply.text.substring(0, 200)}…'
-            : reply.text,
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-      await batch.commit();
-    } catch (e) {
-      await reportAppError(
-        screenName: 'HomeOwnerLiveChatPage',
-        operation: 'persistAiReply',
-        errorCategory: 'SupportChatAiReplyError',
-        message: 'Support AI reply persistence failed',
-        error: e,
-        stackTrace: StackTrace.current,
-        severity: ErrorSeverity.medium,
-        context: {'threadReady': _threadId.isNotEmpty},
+      await _supportChatRepository.persistAiReply(
+        threadId: _threadId,
+        reply: reply,
       );
+    } catch (error) {
       final fallback =
-          e.toString().replaceFirst('Bad state: ', '').trim().isEmpty
+          error.toString().replaceFirst('Bad state: ', '').trim().isEmpty
           ? 'Sorry, I am having trouble replying right now. Please try again in a moment.'
-          : e.toString().replaceFirst('Bad state: ', '').trim();
-      final msgRef = threadRef.collection('messages').doc();
-      await msgRef.set({
-        'senderId': 'support_ai',
-        'text': fallback,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
+          : error.toString().replaceFirst('Bad state: ', '').trim();
+      await _supportChatRepository.persistFallbackAiReply(
+        threadId: _threadId,
+        fallbackText: fallback,
+      );
     }
   }
 
@@ -211,40 +176,17 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
     _hasInputNotifier.value = false;
     setState(() {});
 
-    final threadRef = FirebaseFirestore.instance
-        .collection('support_threads')
-        .doc(_threadId);
-    final msgRef = threadRef.collection('messages').doc();
-    final batch = FirebaseFirestore.instance.batch();
-    batch.set(msgRef, {
-      'senderId': uid,
-      'text': text,
-      'createdAt': FieldValue.serverTimestamp(),
-    });
-    batch.set(threadRef, {
-      'lastMessage': text.length > 200 ? '${text.substring(0, 200)}…' : text,
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
     try {
-      await batch.commit();
+      await _supportChatRepository.sendUserMessage(
+        threadId: _threadId,
+        senderId: uid,
+        text: text,
+      );
       if (mounted) {
         setState(() => _awaitingAiReply = true);
       }
       unawaited(_sendAiReply(uid: uid, userText: text));
-    } catch (e, stackTrace) {
-      await reportAppError(
-        screenName: 'HomeOwnerLiveChatPage',
-        operation: 'sendSupportMessage',
-        errorCategory: 'SupportChatSendError',
-        message: 'Support chat message send failed',
-        error: e,
-        stackTrace: stackTrace,
-        severity: ErrorSeverity.high,
-        context: {
-          'threadReady': _threadId.isNotEmpty,
-          'messageLength': text.length,
-        },
-      );
+    } catch (e) {
       if (mounted) {
         await AppMessagePopup.show(
           context,
@@ -255,24 +197,9 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
     }
   }
 
-  String _timeLabel(dynamic createdAt) {
-    if (createdAt is! Timestamp) return '';
-    return DateFormat.jm().format(createdAt.toDate().toLocal());
-  }
-
-  List<_SupportDesignSuggestion> _designSuggestionsFromMessage(
-    Map<String, dynamic> message,
-  ) {
-    final raw = message['designSuggestions'];
-    if (raw is! List) return const <_SupportDesignSuggestion>[];
-    return raw
-        .whereType<Map>()
-        .map(
-          (item) =>
-              _SupportDesignSuggestion.fromMap(Map<String, dynamic>.from(item)),
-        )
-        .where((item) => item.designId.trim().isNotEmpty)
-        .toList();
+  String _timeLabel(DateTime? createdAt) {
+    if (createdAt == null) return '';
+    return DateFormat.jm().format(createdAt.toLocal());
   }
 
   @override
@@ -338,27 +265,24 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
                   _buildIntroCard(data),
                   SizedBox(height: data.sy(14)),
                   if (_messages.isEmpty) _buildStarterPrompts(data),
-                  for (final doc in _messages) ...[
+                  for (final message in _messages) ...[
                     Padding(
                       padding: EdgeInsets.only(bottom: data.sy(16)),
                       child: (() {
-                        final m = doc.data();
-                        final senderId = (m['senderId'] ?? '').toString();
-                        final text = (m['text'] ?? '').toString();
-                        final designSuggestions = _designSuggestionsFromMessage(
-                          m,
-                        );
+                        final senderId = message.senderId;
+                        final text = message.text;
+                        final designSuggestions = message.designSuggestions;
                         final isMe = senderId == uid;
                         return isMe
                             ? _rightBubble(
                                 data,
                                 text,
-                                _timeLabel(m['createdAt']),
+                                _timeLabel(message.createdAt),
                               )
                             : _leftSupportBubble(
                                 data,
                                 message: text,
-                                time: _timeLabel(m['createdAt']),
+                                time: _timeLabel(message.createdAt),
                                 designSuggestions: designSuggestions,
                               );
                       })(),
@@ -583,8 +507,8 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
     ResponsivePageData data, {
     required String message,
     required String time,
-    List<_SupportDesignSuggestion> designSuggestions =
-        const <_SupportDesignSuggestion>[],
+    List<HomeownerSupportChatDesignSuggestion> designSuggestions =
+        const <HomeownerSupportChatDesignSuggestion>[],
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Row(
@@ -869,7 +793,7 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
 
   Widget _designSuggestionStrip(
     ResponsivePageData data,
-    List<_SupportDesignSuggestion> items,
+    List<HomeownerSupportChatDesignSuggestion> items,
   ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return SizedBox(
@@ -998,63 +922,6 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
           );
         },
       ),
-    );
-  }
-}
-
-class _SupportDesignSuggestion {
-  const _SupportDesignSuggestion({
-    required this.designId,
-    required this.title,
-    required this.category,
-    required this.subcategory,
-    this.productId,
-    this.imageUrl,
-    this.fallbackImageUrl,
-    this.description = '',
-    this.galleryImageUrls = const <String>[],
-    this.listedPricePkr,
-    this.materialRatePerSqft,
-  });
-
-  final String designId;
-  final String title;
-  final String category;
-  final String subcategory;
-  final String? productId;
-  final String? imageUrl;
-  final String? fallbackImageUrl;
-  final String description;
-  final List<String> galleryImageUrls;
-  final int? listedPricePkr;
-  final double? materialRatePerSqft;
-
-  factory _SupportDesignSuggestion.fromMap(Map<String, dynamic> map) {
-    final gallery =
-        (map['galleryImageUrls'] as List?)
-            ?.map((e) => e.toString())
-            .where((e) => e.trim().isNotEmpty)
-            .toList() ??
-        const <String>[];
-    return _SupportDesignSuggestion(
-      designId: (map['designId'] ?? '').toString(),
-      title: (map['title'] ?? '').toString(),
-      category: (map['category'] ?? '').toString(),
-      subcategory: (map['subcategory'] ?? '').toString(),
-      productId: (map['productId'] ?? '').toString().trim().isEmpty
-          ? null
-          : (map['productId'] ?? '').toString(),
-      imageUrl: (map['imageUrl'] ?? '').toString().trim().isEmpty
-          ? null
-          : (map['imageUrl'] ?? '').toString(),
-      fallbackImageUrl:
-          (map['fallbackImageUrl'] ?? '').toString().trim().isEmpty
-          ? null
-          : (map['fallbackImageUrl'] ?? '').toString(),
-      description: (map['description'] ?? '').toString(),
-      galleryImageUrls: gallery,
-      listedPricePkr: (map['listedPricePkr'] as num?)?.round(),
-      materialRatePerSqft: (map['materialRatePerSqft'] as num?)?.toDouble(),
     );
   }
 }

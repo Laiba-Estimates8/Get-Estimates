@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
 import 'package:app/features/auth/application/models/sign_up_flow.dart';
-import 'package:app/core/services/notification_service.dart';
+import 'package:app/features/auth/data/support/homeowner_auth_notification_initializer.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/shared/widgets/legal_dialog.dart';
@@ -34,7 +34,7 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
 
   Future<void> _initializeNotifications() async {
     try {
-      await NotificationService.instance.initialize();
+      await HomeownerAuthNotificationInitializer.instance.initialize();
     } catch (e, st) {
       appDebugLog(
         "[STARTUP_FLOW] LoginSignupPageOne NotificationService.init failed: $e",

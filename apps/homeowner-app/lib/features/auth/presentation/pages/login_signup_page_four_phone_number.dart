@@ -1,10 +1,10 @@
 import 'dart:async' show StreamSubscription, unawaited;
 
 import 'package:app/app/router/app_router.dart';
-import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/features/auth/application/models/sign_up_flow.dart';
 import 'package:app/features/auth/application/use_cases/restore_pending_homeowner_auth_use_case.dart';
 import 'package:app/features/auth/application/use_cases/start_homeowner_phone_verification_use_case.dart';
+import 'package:app/features/auth/data/datasources/homeowner_auth_local_data_source.dart';
 import 'package:app/features/auth/data/repositories/homeowner_auth_repository_impl.dart';
 import 'package:app/features/auth/domain/models/homeowner_otp_auth_flow.dart';
 import 'package:app/features/auth/domain/models/otp_auth_resolution.dart';
@@ -19,8 +19,6 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
-import 'package:cloud_functions/cloud_functions.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -72,11 +70,8 @@ class _LoginSignupPageFourPhoneNumberState
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _phoneEntryCubit = HomeownerPhoneEntryCubit(
-      StartHomeownerPhoneVerificationUseCase(
-        _authRepository,
-        LocalStorageService.instance,
-      ),
-      RestorePendingHomeownerAuthUseCase(LocalStorageService.instance),
+      StartHomeownerPhoneVerificationUseCase(_authRepository),
+      RestorePendingHomeownerAuthUseCase(),
     );
     _phoneEntrySubscription = _phoneEntryCubit.stream.listen(
       _handlePhoneEntryStateChanged,
@@ -151,12 +146,7 @@ class _LoginSignupPageFourPhoneNumberState
         _phoneEntryCubit.clearTransientState();
         return;
       case HomeownerPhoneEntryStatus.failure:
-        await _showVerificationFailure(
-          error: FirebaseAuthException(
-            code: 'operation-not-allowed',
-            message: state.message,
-          ),
-        );
+        await _showVerificationFailure(error: Exception(state.message));
         _phoneEntryCubit.clearTransientState();
         return;
       case HomeownerPhoneEntryStatus.idle:
@@ -247,7 +237,7 @@ class _LoginSignupPageFourPhoneNumberState
     await _authRepository.verifyPhoneNumber(
       phoneNumber: phoneNumber,
       timeout: const Duration(seconds: 60),
-      verificationCompleted: (PhoneAuthCredential credential) async {
+      verificationCompleted: (credential) async {
         logPhoneAuthCallback(
           'verifyPhoneNumber(verificationCompleted)',
           elapsedMs: stopwatch.elapsedMilliseconds,
@@ -271,13 +261,13 @@ class _LoginSignupPageFourPhoneNumberState
         } catch (e, st) {
           if (!mounted) return;
           setState(() => _isLoading = false);
-          if (e is FirebaseAuthException) {
+          if (isFirebaseAuthException(e)) {
             logPhoneAuthException(
               'verificationCompleted(auto-verify)',
               e,
               stackTrace: st,
             );
-          } else if (e is FirebaseFunctionsException) {
+          } else if (isFirebaseFunctionsException(e)) {
             logPhoneAuthFunctionsException(
               'verificationCompleted(auto-verify)',
               e,
@@ -293,12 +283,13 @@ class _LoginSignupPageFourPhoneNumberState
           await _showVerificationFailure();
         }
       },
-      verificationFailed: (FirebaseAuthException e) async {
+      verificationFailed: (e) async {
         logPhoneAuthCallback(
           'verifyPhoneNumber(verificationFailed)',
           elapsedMs: stopwatch.elapsedMilliseconds,
         );
-        if (e.code == 'missing-recaptcha-token') {
+        final errorDetails = PhoneAuthErrorDetails.from(e);
+        if (errorDetails.code == 'missing-recaptcha-token') {
           appDebugLog(
             '[PhoneAuth] missing-recaptcha-token diagnostics: '
             'debugMode=$kDebugMode flow=${_flow.value} currentUserPresent=${_authRepository.currentUser != null} '
@@ -306,7 +297,7 @@ class _LoginSignupPageFourPhoneNumberState
           );
         }
         if (!mounted) return;
-        await LocalStorageService.instance.clearPendingPhoneAuth();
+        await HomeownerAuthLocalDataSource.instance.clearPendingPhoneAuth();
         logPhoneAuthException(
           'verifyPhoneNumber(verificationFailed)',
           e,
@@ -316,14 +307,15 @@ class _LoginSignupPageFourPhoneNumberState
         await _showVerificationFailure(error: e);
       },
       codeSent: (String verificationId, int? resendToken) async {
-        await LocalStorageService.instance.updatePendingPhoneAuthHybridState(
-          channel: 'phone',
-          sessionId: '',
-          cooldownSeconds: cooldownSeconds,
-          resendAttempt: resendAttempt,
-          phoneFallbackUnlocked: true,
-          verificationId: verificationId,
-        );
+        await HomeownerAuthLocalDataSource.instance
+            .updatePendingPhoneAuthHybridState(
+              channel: 'phone',
+              sessionId: '',
+              cooldownSeconds: cooldownSeconds,
+              resendAttempt: resendAttempt,
+              phoneFallbackUnlocked: true,
+              verificationId: verificationId,
+            );
         logPhoneAuthCallback(
           'verifyPhoneNumber(codeSent)',
           elapsedMs: stopwatch.elapsedMilliseconds,
@@ -400,8 +392,8 @@ class _LoginSignupPageFourPhoneNumberState
       case OtpAuthResolutionStatus.signupCreated:
       case OtpAuthResolutionStatus.signinSuccess:
       case OtpAuthResolutionStatus.legacyMigrationCompleted:
-        await LocalStorageService.instance.clearPendingPhoneAuth();
-        await LocalStorageService.instance.setIsLoggedIn(true);
+        await HomeownerAuthLocalDataSource.instance.clearPendingPhoneAuth();
+        await HomeownerAuthLocalDataSource.instance.setIsLoggedIn(true);
         if (!mounted) return;
         unawaited(warmInspirationGalleryForSignedInUser());
         await _showVerificationSuccess(
@@ -415,7 +407,7 @@ class _LoginSignupPageFourPhoneNumberState
         await HomeownerAuthGate.completeAuthAndResume(context);
         return;
       case OtpAuthResolutionStatus.signupPhoneExists:
-        await LocalStorageService.instance.clearPendingPhoneAuth();
+        await HomeownerAuthLocalDataSource.instance.clearPendingPhoneAuth();
         if (!mounted) return;
         await AppMessagePopup.show(
           context,
@@ -431,16 +423,15 @@ class _LoginSignupPageFourPhoneNumberState
       case OtpAuthResolutionStatus.signinNoAccount:
       case OtpAuthResolutionStatus.phoneConflict:
       case OtpAuthResolutionStatus.legacyMigrationRequired:
-        throw FirebaseAuthException(
-          code: 'operation-not-allowed',
-          message: friendlyOtpResolutionMessage(resolution),
-        );
+        throw Exception(friendlyOtpResolutionMessage(resolution));
     }
   }
 
-  Future<void> _showVerificationFailure({FirebaseAuthException? error}) async {
+  Future<void> _showVerificationFailure({Object? error}) async {
     if (!mounted) return;
-    final isRateLimited = error?.code == 'too-many-requests';
+    final isRateLimited =
+        error != null &&
+        PhoneAuthErrorDetails.from(error).code == 'too-many-requests';
     await _verificationDialog.showFailure(
       context,
       title: isRateLimited ? 'Too many requests' : 'Verification failed',

@@ -5,6 +5,7 @@ import 'dart:ui';
 import 'package:app/app/router/app_router.dart';
 import 'package:app/shared/widgets/estimate_folder_icons.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/bid_projects/domain/entities/bid_project_models.dart';
 import 'package:app/features/bid_projects/data/services/marketplace_bid_service.dart';
 import 'package:app/features/estimates/shared/data/services/material_pricing_service.dart';
 import 'package:app/features/estimates/shared/data/services/window_estimate_material_pricing.dart';
@@ -12,7 +13,6 @@ import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/features/bid_projects/presentation/widgets/home_owner_marketplace_estimate_price_card.dart'
     show bidProjectEstimatedAmountPkr;
 import 'package:app/shared/presentation/responsive_page.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -22,9 +22,9 @@ bool isHomeOwnerBidProjectListingOpen(Map<String, dynamic> d) {
   if (accepted.isNotEmpty) return false;
   final status = (d['status'] ?? 'Live').toString().toLowerCase();
   if (status == 'closed' || status == 'cancelled') return false;
-  final exp = d['expiresAt'];
-  if (exp is! Timestamp) return false;
-  return exp.toDate().isAfter(DateTime.now());
+  final exp = homeownerBidDateTime(d['expiresAt']);
+  if (exp == null) return false;
+  return exp.isAfter(DateTime.now());
 }
 
 bool bidProjectHasAcceptedBid(Map<String, dynamic> d) {
@@ -35,9 +35,9 @@ bool bidProjectHasAcceptedBid(Map<String, dynamic> d) {
 /// Listing window ended without the homeowner accepting a fabricator bid.
 bool bidProjectExpiredWithoutAcceptance(Map<String, dynamic> d) {
   if (bidProjectHasAcceptedBid(d)) return false;
-  final exp = d['expiresAt'];
-  if (exp is! Timestamp) return false;
-  return !exp.toDate().isAfter(DateTime.now());
+  final exp = homeownerBidDateTime(d['expiresAt']);
+  if (exp == null) return false;
+  return !exp.isAfter(DateTime.now());
 }
 
 Widget _folderIconWidgetForBid(Map<String, dynamic> d, {required double size}) {
@@ -84,9 +84,9 @@ String _detailLineFromBidProject(Map<String, dynamic> d) {
   }
 }
 
-String _postedAgo(Timestamp? ts) {
-  if (ts == null) return '—';
-  final t = ts.toDate();
+String _postedAgo(DateTime? createdAt) {
+  if (createdAt == null) return '—';
+  final t = createdAt;
   final diff = DateTime.now().difference(t);
   if (diff.inMinutes < 1) return 'Just now';
   if (diff.inHours < 1) return '${diff.inMinutes} min ago';
@@ -98,11 +98,11 @@ String _postedAgo(Timestamp? ts) {
 /// Synthetic listing “views”: +2 per tick, tick length10–15 min (stable per doc id),
 /// capped at [syntheticViewCap] on the document (42–58) or a deterministic fallback.
 int bidProjectSyntheticDisplayViews(Map<String, dynamic> d, String docId) {
-  final created = d['createdAt'];
-  if (created is! Timestamp) return 0;
+  final created = homeownerBidDateTime(d['createdAt']);
+  if (created == null) return 0;
   final cap = _syntheticViewCapFromDoc(d, docId);
   final periodMin = 10 + (docId.hashCode.abs() % 6);
-  final minutes = DateTime.now().difference(created.toDate()).inMinutes;
+  final minutes = DateTime.now().difference(created).inMinutes;
   if (minutes < 0) return 0;
   final ticks = minutes ~/ periodMin;
   return min(cap, ticks * 2);
@@ -554,7 +554,7 @@ class _ProjectRemainingTimeBanner extends StatefulWidget {
   });
 
   final ResponsivePageData data;
-  final Timestamp expiresAt;
+  final DateTime expiresAt;
 
   @override
   State<_ProjectRemainingTimeBanner> createState() =>
@@ -570,7 +570,7 @@ class _ProjectRemainingTimeBannerState
     super.initState();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
-      final end = widget.expiresAt.toDate();
+      final end = widget.expiresAt;
       if (!end.isAfter(DateTime.now())) {
         _timer?.cancel();
         _timer = null;
@@ -587,7 +587,7 @@ class _ProjectRemainingTimeBannerState
 
   @override
   Widget build(BuildContext context) {
-    final end = widget.expiresAt.toDate();
+    final end = widget.expiresAt;
     final valueText = _formatRemainingTimeValue(end);
     final valueColor = _bidClosingCountdownColor(end);
     final d = widget.data;
@@ -644,7 +644,6 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
   const HomeOwnerBidProjectSummaryCard({
     super.key,
     required this.data,
-    this.doc,
     this.projectData,
     this.projectId,
     this.bidCountOverride,
@@ -652,12 +651,11 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
     required this.showClosedTab,
     this.showViewBidButton = true,
   }) : assert(
-         doc != null || (projectData != null && projectId != null),
-         'Provide either doc or projectData + projectId.',
+         projectData != null && projectId != null,
+         'Provide projectData and projectId.',
        );
 
   final ResponsivePageData data;
-  final DocumentSnapshot<Map<String, dynamic>>? doc;
   final Map<String, dynamic>? projectData;
   final String? projectId;
   final int? bidCountOverride;
@@ -670,15 +668,15 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final darkCardInset = const Color(0xFF2F2F2F);
     final darkCard = const Color(0xFF3A3A3A);
-    final d = doc?.data() ?? projectData ?? <String, dynamic>{};
-    final effectiveProjectId = doc?.id ?? projectId ?? '';
+    final d = projectData ?? <String, dynamic>{};
+    final effectiveProjectId = projectId ?? '';
     final rawTitle = (d['projectTitle'] ?? '').toString().trim();
     final detail = _detailLineFromBidProject(d);
     final title = rawTitle.isNotEmpty ? rawTitle : detail;
     final isOpen = isHomeOwnerBidProjectListingOpen(d);
     final statusLabel = showClosedTab ? 'Closed' : (isOpen ? 'Open' : 'Closed');
-    final created = d['createdAt'] as Timestamp?;
-    final expiresAt = d['expiresAt'] as Timestamp?;
+    final created = homeownerBidDateTime(d['createdAt']);
+    final expiresAt = homeownerBidDateTime(d['expiresAt']);
     final hasAccepted = bidProjectHasAcceptedBid(d);
     final expiredNoAccept = bidProjectExpiredWithoutAcceptance(d);
 
@@ -789,41 +787,33 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
               color: isDark ? const Color(0xFF2E2E2E) : const Color(0xFFF4F5F7),
               borderRadius: BorderRadius.circular(data.sr(10)),
             ),
-            child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-              stream: doc?.reference.collection('responses').snapshots(),
-              builder: (context, rSnap) {
-                final n = doc != null
-                    ? (rSnap.data?.docs.length ?? 0)
-                    : (bidCountOverride ?? 0);
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    Expanded(
-                      child: _homeOwnerProjectStatsMetric(
-                        data,
-                        label: 'Responses',
-                        value: '$n',
-                        icon: Icons.chat_bubble_outline,
-                      ),
-                    ),
-                    Expanded(
-                      child: _SyntheticViewsMetric(
-                        data: data,
-                        projectData: d,
-                        docId: effectiveProjectId,
-                      ),
-                    ),
-                    Expanded(
-                      child: _homeOwnerProjectStatsMetric(
-                        data,
-                        label: 'Posted',
-                        value: _postedAgo(created),
-                      ),
-                    ),
-                  ],
-                );
-              },
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                Expanded(
+                  child: _homeOwnerProjectStatsMetric(
+                    data,
+                    label: 'Responses',
+                    value: '${bidCountOverride ?? 0}',
+                    icon: Icons.chat_bubble_outline,
+                  ),
+                ),
+                Expanded(
+                  child: _SyntheticViewsMetric(
+                    data: data,
+                    projectData: d,
+                    docId: effectiveProjectId,
+                  ),
+                ),
+                Expanded(
+                  child: _homeOwnerProjectStatsMetric(
+                    data,
+                    label: 'Posted',
+                    value: _postedAgo(created),
+                  ),
+                ),
+              ],
             ),
           ),
           SizedBox(height: data.sy(12)),
