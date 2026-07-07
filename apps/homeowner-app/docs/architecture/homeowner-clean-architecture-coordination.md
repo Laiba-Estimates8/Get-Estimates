@@ -7,6 +7,7 @@ Read this file before making any homeowner migration change.
 ## Source Of Truth Inputs
 
 - Master plan: [homeowner-clean-architecture-migration-plan.md](./homeowner-clean-architecture-migration-plan.md)
+- Migration checklist: [homeowner-clean-architecture-migration-checklist.md](./homeowner-clean-architecture-migration-checklist.md)
 - Final deletion plan: [homeowner-final-migration-and-legacy-deletion-plan.md](./homeowner-final-migration-and-legacy-deletion-plan.md)
 - Target standard: [ARCHITECTURE.md](../../../../agent-rules-skills/architecture/ARCHITECTURE.md)
 - Repo Flutter rules: [flutter-architecture-rules.md](../../../../agent-rules-skills/getestimates-master-rules/references/flutter-architecture-rules.md)
