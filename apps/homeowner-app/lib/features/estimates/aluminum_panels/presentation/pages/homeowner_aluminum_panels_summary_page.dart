@@ -57,7 +57,7 @@ class HomeOwnerAluminumPanelsSummaryPage extends StatefulWidget {
 
 class _HomeOwnerAluminumPanelsSummaryPageState
     extends State<HomeOwnerAluminumPanelsSummaryPage> {
-  static const _fallbackPreviewImageAsset = 'assets/images/frame_12.png';
+  static const _fallbackPreviewImageAsset = 'assets/images/placeholder_image.png';
   static final _pkrNumberFormat = NumberFormat.decimalPattern();
 
   static const _savedEditBorderLight = Color(0xFFE0E0E0);

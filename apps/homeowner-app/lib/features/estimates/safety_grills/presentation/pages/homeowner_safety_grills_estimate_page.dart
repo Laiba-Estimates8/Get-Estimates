@@ -78,7 +78,7 @@ class HomeOwnerSafetyGrillsEstimatePage extends StatefulWidget {
 
 class _HomeOwnerSafetyGrillsEstimatePageState
     extends State<HomeOwnerSafetyGrillsEstimatePage> {
-  static const _fallbackPreviewImageAsset = 'assets/images/frame_12.png';
+  static const _fallbackPreviewImageAsset = 'assets/images/placeholder_image.png';
   static const _defaultPricePerSqft = 15.0;
   static const _adminPricingLineId = 'railings_grills.default';
 

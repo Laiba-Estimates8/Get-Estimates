@@ -87,7 +87,7 @@ class HomeOwnerMainGateEstimatePage extends StatefulWidget {
 
 class _HomeOwnerMainGateEstimatePageState
     extends State<HomeOwnerMainGateEstimatePage> {
-  static const _fallbackPreviewImageAsset = 'assets/images/frame_12.png';
+  static const _fallbackPreviewImageAsset = 'assets/images/placeholder_image.png';
   static const _defaultPricePerSqft = 15.0;
   static const _adminPricingLineId = 'main_gates.default';
 

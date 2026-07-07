@@ -12,7 +12,7 @@ class HomeOwnerSummaryProductImagePreview extends StatefulWidget {
     super.key,
     required this.data,
     this.imageUris = const [],
-    this.fallbackAsset = 'assets/images/frame_12.png',
+    this.fallbackAsset = 'assets/images/placeholder_image.png',
     this.title = 'Preview',
     this.showOuterFrame = true,
     this.frameBackground = const Color(0xFFF0F5F3),

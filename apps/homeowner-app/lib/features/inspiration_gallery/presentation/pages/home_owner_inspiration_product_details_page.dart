@@ -1084,7 +1084,7 @@ class _HomeOwnerInspirationProductDetailsPageState
                         height: double.infinity,
                         memCacheWidth: memPx,
                         memCacheHeight: memPx,
-                        fallbackAsset: 'assets/images/frame_12.png',
+                        fallbackAsset: 'assets/images/placeholder_image.png',
                       ),
                     ),
                   );
@@ -1486,7 +1486,7 @@ class _HomeOwnerInspirationProductDetailsPageState
                           height: double.infinity,
                           memCacheWidth: memPx,
                           memCacheHeight: memPx,
-                          fallbackAsset: 'assets/images/frame_12.png',
+                          fallbackAsset: 'assets/images/placeholder_image.png',
                         );
                         if (slide != null && _blurLayoutSlide(slide)) {
                           tile = Stack(
@@ -1615,7 +1615,7 @@ class _HomeOwnerInspirationProductDetailsPageState
                         fit: BoxFit.cover,
                         width: double.infinity,
                         height: double.infinity,
-                        fallbackAsset: 'assets/images/frame_12.png',
+                        fallbackAsset: 'assets/images/placeholder_image.png',
                       ),
                     ),
                   ),

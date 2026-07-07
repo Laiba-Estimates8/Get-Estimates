@@ -273,7 +273,7 @@ class HomeOwnerMarketplaceProductImagesCollapsible extends StatefulWidget {
 
 class _HomeOwnerMarketplaceProductImagesCollapsibleState
     extends State<HomeOwnerMarketplaceProductImagesCollapsible> {
-  static const _fallbackAsset = 'assets/images/frame_12.png';
+  static const _fallbackAsset = 'assets/images/placeholder_image.png';
 
   bool _expanded = false;
   List<String> _imageUris = const [];

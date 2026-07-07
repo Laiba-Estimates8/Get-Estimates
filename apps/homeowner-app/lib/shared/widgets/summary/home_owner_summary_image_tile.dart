@@ -11,7 +11,7 @@ class HomeOwnerSummaryImageTile extends StatelessWidget {
     this.width,
     this.height,
     this.fit = BoxFit.cover,
-    this.fallbackAsset = 'assets/images/frame_12.png',
+    this.fallbackAsset = 'assets/images/placeholder_image.png',
     this.showNetworkProgress = true,
     this.progressPlaceholder,
     this.fallbackUri,
