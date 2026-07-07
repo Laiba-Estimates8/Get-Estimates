@@ -1,10 +1,13 @@
 import 'package:app/app/app_navigator.dart';
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/utils/app_debug_log.dart';
+import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
+import 'package:app/features/notifications/data/repositories/homeowner_notifications_repository.dart';
 import 'package:app/features/notifications/domain/entities/homeowner_notification_payload.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+
+final HomeownerNotificationsRepository _notificationsRepository =
+    HomeownerNotificationsRepository();
 
 Future<String?> resolveEstimateSavedHighlightId(
   String userId,
@@ -19,17 +22,10 @@ Future<String?> resolveEstimateSavedHighlightId(
   final message = (data['message'] ?? data['body'] ?? '').toString();
   final quoted = _extractQuotedEstimateTitle(message);
   if (quoted == null || quoted.isEmpty) return null;
-
-  final query = await FirebaseFirestore.instance
-      .collection('saved_estimates')
-      .where('userId', isEqualTo: userId)
-      .limit(40)
-      .get();
-  for (final doc in query.docs) {
-    final title = (doc.data()['title'] ?? '').toString();
-    if (title == quoted) return doc.id;
-  }
-  return null;
+  return _notificationsRepository.findSavedEstimateIdByTitle(
+    userId: userId,
+    title: quoted,
+  );
 }
 
 Future<void> navigateFromHomeOwnerNotificationPayload(
@@ -37,7 +33,7 @@ Future<void> navigateFromHomeOwnerNotificationPayload(
 ) async {
   Future<void> attempt() async {
     final context = AppNavigator.key.currentContext;
-    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final uid = HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid;
     if (context == null || !context.mounted) {
       appDebugLog(
         '[navigateFromHomeOwnerNotificationPayload] no navigator context',

@@ -8,7 +8,6 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/core/services/firebase_initializer.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
@@ -103,22 +102,17 @@ class _SplashPageState extends State<SplashPage>
         }
       }
 
-      // Phase 2.3: do not touch `FirebaseAuth.instance` until
-      // `Firebase.initializeApp()` has resolved. The timeout keeps the
-      // splash from stalling forever if init somehow never completes;
-      // the catch block below handles a missing FirebaseAuth instance by
-      // gracefully falling back to the onboarding/login route.
+      // Splash owns bootstrap sequencing only: wait for Firebase startup, then
+      // delegate auth/session interpretation to the auth session boundary.
       await FirebaseInitializer.firebaseReady.timeout(
         const Duration(seconds: 5),
         onTimeout: () {},
       );
       if (!mounted) return target;
 
-      final firebaseUser = FirebaseAuth.instance.currentUser;
       await HomeownerAuthSessionUseCase.instance.synchronizeWithCurrentUser();
       final accessState = HomeownerAuthGate.currentAccessState(
         pendingPhoneAuth: storage.getPendingPhoneAuth(),
-        currentUser: firebaseUser,
       );
 
       if (!seenOnboarding) {
@@ -157,7 +151,7 @@ class _SplashPageState extends State<SplashPage>
           : 'guest-home';
       appDebugLog(
         '[STARTUP_FLOW] SplashPage: hasSeenOnboarding=$seenOnboarding '
-        'firebaseUser=${firebaseUser != null} -> $targetLabel',
+        'accessState=$accessState -> $targetLabel',
       );
     } catch (e, st) {
       appDebugLog('[STARTUP_FLOW] SplashPage._resolveTargetRoute failed: $e');

@@ -55,53 +55,47 @@ Current blocking files:
 The hard legacy-deletion gates are green, so no legacy folders need to be
 restored and no deletion blocker remains.
 
-The only remaining migration work is final audit reconciliation:
+The only remaining migration work is strict post-deletion architecture
+hardening:
 
-- confirm active implementation lanes have clean handoffs
-- re-run the final `core/** -> features/**` search
-- keep analyzer clean after the ownership cleanup
+- re-home or explicitly accept direct backend reads still present in `app/**`
+  and `shared/**`
+- clear the repeatable verification script warning set for feature
+  presentation/backend ownership
+- keep analyzer and the legacy-deletion gates green while the final ownership
+  cleanup lands
 
-## Next Required Lane
+## Next Required Work
 
-The remaining migration lane is:
+The remaining work is no longer another legacy-deletion lane. It is the strict
+ownership cleanup needed after Lane J's audit:
 
-- `Lane E - Final Verification And Merge Audit`
-
-Exit gate:
-
-- `rg "package:app/features/" apps/homeowner-app/lib/core` returns zero
-- `flutter analyze` returns `No issues found!`
+- clear or explicitly accept the app/shared backend-owner exceptions
+- clear the strict presentation/backend warning set from
+  `verify-homeowner-architecture.ps1 -Strict`
+- keep all checklist import gates and `flutter analyze` green while doing so
 
 ## Final Audit Status On 2026-07-07
 
-`Lane E - Final Verification And Merge Audit` is blocked, not passed.
+`Lane J - Final Verification And Completion Audit` re-ran the deletion-era
+checks, the homeowner checklist commands, and `flutter analyze`.
 
-The final audit lane reviewed the current coordination state and found:
+Legacy deletion remains passed, but strict architecture completion is still
+blocked. The current remaining blockers are:
 
-- the legacy deletion program remains complete
-- the strict architecture completion gate still needs a fresh final audit after
-  implementation handoffs are reconciled
-- `Lane B - Shared/App Rehoming Support` is still recorded as in progress
-- `Lane C - Messaging And Notification Ownership Follow-Through` is still
-  recorded as in progress
-- `Lane D - AI Chat And Estimate Assistant Ownership` has since handed off as
-  passed and removed the AI assistant blocker from `core/**`
-
-## Latest Lane E Re-Audit On 2026-07-07
-
-Lane E rechecked the coordination file and kept the final audit blocked.
-
-Final completion checks were intentionally not run because the coordination
-record still shows active implementation ownership for Lanes A-D. The migration
-must not be marked architecture-complete until those lanes hand off cleanly and
-the final gates pass:
-
-- `rg "package:app/features/" apps/homeowner-app/lib/core`
-- `flutter analyze`
+- `apps/homeowner-app/lib/app/notifications/homeowner_notification_navigation.dart`
+  still performs Firestore and FirebaseAuth reads from `app/**`
+- `apps/homeowner-app/lib/app/startup/splash_page.dart` still reads FirebaseAuth
+  during startup
+- `apps/homeowner-app/lib/shared/data/inspiration/active_inspiration_firestore_source.dart`
+  still performs Firestore reads from `shared/**`
+- `apps/homeowner-app/docs/architecture/verify-homeowner-architecture.ps1`
+  still reports presentation-layer infrastructure/backend warnings
 
 ## Conclusion
 
 The homeowner legacy deletion audit remains passed.
 
 The homeowner migration is now in post-deletion architecture-hardening rather
-than legacy cleanup.
+than legacy cleanup, and it should stay below 100% completion until the strict
+ownership blockers above are resolved or explicitly accepted.

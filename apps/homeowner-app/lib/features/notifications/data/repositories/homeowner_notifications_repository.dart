@@ -67,6 +67,27 @@ class HomeownerNotificationsRepository {
     }
   }
 
+  Future<String?> findSavedEstimateIdByTitle({
+    required String userId,
+    required String title,
+  }) async {
+    final normalizedTitle = title.trim();
+    if (normalizedTitle.isEmpty) return null;
+
+    final query = await _firestore
+        .collection('saved_estimates')
+        .where('userId', isEqualTo: userId)
+        .limit(40)
+        .get();
+    for (final doc in query.docs) {
+      final savedTitle = (doc.data()['title'] ?? '').toString().trim();
+      if (savedTitle == normalizedTitle) {
+        return doc.id;
+      }
+    }
+    return null;
+  }
+
   HomeownerNotificationItem _mapDoc(String id, Map<String, dynamic> data) {
     return HomeownerNotificationItem(
       id: id,

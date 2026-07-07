@@ -2,6 +2,7 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/shared/widgets/embedded_svg_picture.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/checkout/domain/entities/checkout_cart_item.dart';
 import 'package:app/features/checkout/data/stores/cart_store.dart';
 import 'package:app/features/checkout/data/stores/saved_payment_card_store.dart';
 import 'package:app/features/checkout/data/stores/user_purchased_assets_store.dart';

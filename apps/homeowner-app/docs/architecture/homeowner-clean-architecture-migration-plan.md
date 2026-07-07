@@ -18,8 +18,8 @@ import gate:
 
 - `rg "package:app/features/" apps/homeowner-app/lib/core` -> `0` matches
 
-Final architecture completion still needs a dedicated Lane E audit after the
-active implementation handoffs are reconciled.
+The final Lane J audit has now run, and architecture completion remains blocked
+until the remaining strict boundary blockers are cleared.
 
 ## What Is Complete
 
@@ -72,44 +72,28 @@ imports:
 
 ## Final Audit Status On 2026-07-07
 
-`Lane E - Final Verification And Merge Audit` is still required.
+`Lane J - Final Verification And Completion Audit` re-ran the homeowner
+checklist commands and `flutter analyze`.
 
-The legacy deletion lanes are green, and the latest core-boundary search is
-green, but final architecture completion should not be claimed until
-implementation handoffs are reconciled and Lane E re-runs the final checks:
+Those command gates are green, but final architecture completion is still
+blocked by stricter ownership issues surfaced by the repeatable verification
+script and direct code review:
 
-- `Lane B - Shared/App Rehoming Support` is still marked `In progress`
-- `Lane C - Messaging And Notification Ownership Follow-Through` is still marked `In progress`
-- `Lane D - AI Chat And Estimate Assistant Ownership` has handed off as passed
-- Lane E must re-read the latest handoffs before marking the migration
-  architecture-complete
+- `apps/homeowner-app/lib/app/notifications/homeowner_notification_navigation.dart`
+  still performs Firestore and FirebaseAuth reads from `app/**`
+- `apps/homeowner-app/lib/app/startup/splash_page.dart` still reads FirebaseAuth
+  during startup
+- `apps/homeowner-app/lib/shared/data/inspiration/active_inspiration_firestore_source.dart`
+  still performs Firestore reads from `shared/**`
+- `apps/homeowner-app/docs/architecture/verify-homeowner-architecture.ps1`
+  still reports presentation-layer infrastructure/backend warnings
 
-Final checks for Lane E:
-
-- `rg "package:app/features/" apps/homeowner-app/lib/core`
-- `flutter analyze`
-
-## Latest Lane E Re-Audit On 2026-07-07
-
-Lane E re-read the rule stack and coordination record again and did not run the
-final completion gates. The audit remains blocked because active implementation
-claims are still open and there is no completed handoff showing that Lanes A-D
-are all green.
-
-Current blockers from that earlier audit:
-
-- Lane A has not passed the core-boundary cleanup gate yet
-- Lane B has no completed handoff
-- Lane C has no completed handoff
-- Lane D is still in progress on the AI chat and estimate-assistant ownership
-  files that overlap the remaining core-boundary cleanup area
-
-Lane D has since handed off cleanly and removed the AI assistant blocker from
-`core/**`.
+Because of those blockers, the homeowner app should not yet be marked 100%
+aligned with `ARCHITECTURE.md`.
 
 ## Next Execution Prompt
 
-Use this prompt only if Lane E finds the core-boundary gate has regressed:
+Use this prompt only if the core-boundary gate regresses again:
 
 ```md
 Lane A - Core Boundary Cleanup
@@ -159,6 +143,10 @@ all of these are true at the same time:
 2. router imports stay clean
 3. `rg "package:app/features/" apps/homeowner-app/lib/core` returns zero
 4. `flutter analyze` returns `No issues found!`
+5. `apps/homeowner-app/docs/architecture/verify-homeowner-architecture.ps1 -Strict`
+   finishes clean
+6. app/shared backend ownership exceptions are re-homed or explicitly accepted
+   in the migration docs
 
 ## Final Target Structure
 
@@ -194,5 +182,5 @@ apps/homeowner-app/lib/
 ## Honest Conclusion
 
 The homeowner app is complete from a legacy-deletion perspective, but it still
-has one architecture-hardening lane left before it fully matches the strict
+has strict architecture-hardening work left before it fully matches the
 `ARCHITECTURE.md` rule set.

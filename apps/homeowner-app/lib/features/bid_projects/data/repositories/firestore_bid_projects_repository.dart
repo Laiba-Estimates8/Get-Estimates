@@ -4,7 +4,6 @@ import 'package:app/features/bid_projects/domain/entities/bid_project_models.dar
 import 'package:app/features/bid_projects/domain/repositories/bid_projects_repository.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 class FirestoreHomeownerBidProjectsRepository
@@ -85,9 +84,9 @@ class FirestoreHomeownerBidProjectsRepository
         : (customerBudget == 0
               ? 0.0
               : (differenceValue / customerBudget) * 100);
-    final differenceColor = quote <= customerBudget
-        ? const Color(0xFF00A63E)
-        : const Color(0xFFC2410C);
+    final differenceColorValue = quote <= customerBudget
+        ? 0xFF00A63E
+        : 0xFFC2410C;
     final createdAt = homeownerBidDateTime(map['createdAt']);
     final proposal = (map['proposalText'] ?? '').toString().trim();
     final verified =
@@ -108,7 +107,7 @@ class FirestoreHomeownerBidProjectsRepository
       differencePercent: differencePercent,
       differenceText:
           '${_pkrFormat.format(differenceValue)} PKR (${differencePercent.toStringAsFixed(1)}%)',
-      differenceColor: differenceColor,
+      differenceColorValue: differenceColorValue,
       proposal: proposal.isEmpty
           ? 'No proposal description was provided.'
           : proposal,

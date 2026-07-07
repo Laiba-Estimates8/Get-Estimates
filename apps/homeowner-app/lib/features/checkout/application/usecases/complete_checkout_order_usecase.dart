@@ -1,5 +1,5 @@
+import 'package:app/features/checkout/domain/entities/checkout_cart_item.dart';
 import 'package:app/features/checkout/domain/repositories/checkout_order_repository.dart';
-import 'package:app/features/checkout/data/stores/cart_store.dart';
 import 'package:app/features/checkout/domain/support/architecture_payment_terms.dart';
 
 class CompleteCheckoutOrderUseCase {

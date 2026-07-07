@@ -4,7 +4,6 @@ import 'package:app/features/bid_projects/domain/usecases/accept_bid_usecase.dar
 import 'package:app/features/bid_projects/domain/usecases/reject_bid_usecase.dart';
 import 'package:app/features/bid_projects/domain/usecases/watch_bid_project_view_usecase.dart';
 import 'package:app/features/bid_projects/presentation/cubit/homeowner_bid_project_bids_cubit.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -76,7 +75,7 @@ class _FakeHomeownerBidProjectsRepository
     differenceValue: 30000,
     differencePercent: 13.6,
     differenceText: '30,000 PKR (13.6%)',
-    differenceColor: const Color(0xFFC2410C),
+    differenceColorValue: 0xFFC2410C,
     proposal: 'We can complete this in seven days.',
     submittedText: 'Submitted just now',
     submittedShortText: 'Just now',

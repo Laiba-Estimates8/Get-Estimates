@@ -7,29 +7,49 @@ This checklist tracks the homeowner app migration against
 
 ## Current Completion
 
-Overall architecture completion: **85%**
+Overall architecture completion: **86%**
 
-Score basis: 17 of 20 migration gates are currently green.
+Score basis: 18 of 21 migration gates are currently green.
 
 Legacy deletion completion: **100%**
 
-Strict architecture completion: **85%**
+Strict architecture completion: **86%**
 
-The homeowner app is analyzer-clean and the major legacy migration is complete.
-The remaining work is final architecture hardening, not legacy-folder deletion.
+The major legacy migration is complete. The repeatable architecture checks now
+run from the repo root, every checklist `rg` command is green, and
+`flutter analyze` is green, but the worktree is not yet final-audit clean
+because strict boundary warnings still remain.
 
 ## Current Verification Snapshot
 
-Commands run on 2026-07-07:
+Architecture verification entry point from the repo root:
 
 ```powershell
-rg -n "package:app/(presentation|data|screens|core/auth|core/home_owner)/" apps/homeowner-app/lib apps/homeowner-app/test
-rg -n "package:app/features/" apps/homeowner-app/lib/core
-rg -n "package:app/features/" apps/homeowner-app/lib/shared
-rg -n "package:app/(data|presentation|screens)/" apps/homeowner-app/lib/app/router/app_router.dart
-rg -n "package:app/(features/.*/data|features/.*/presentation|core/)|package:flutter|cloud_firestore|firebase_|flutter_bloc|bloc/" apps/homeowner-app/lib/features -g "domain/**/*.dart" -g "application/**/*.dart"
-rg -n "package:app/features/.*/presentation" apps/homeowner-app/lib/features -g "data/**/*.dart"
-rg -n "package:app/(core/network|core/persistence|core/sync|core/services|core/storage|core/images)" apps/homeowner-app/lib/features -g "presentation/**/*.dart"
+powershell -ExecutionPolicy Bypass -File apps/homeowner-app/docs/architecture/verify-homeowner-architecture.ps1
+```
+
+Strict CI/final-gate mode from the repo root:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File apps/homeowner-app/docs/architecture/verify-homeowner-architecture.ps1 -Strict
+```
+
+Fast boundary-only mode when `flutter analyze` is being run separately:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File apps/homeowner-app/docs/architecture/verify-homeowner-architecture.ps1 -SkipAnalyze
+```
+
+Commands encoded by the script on 2026-07-07:
+
+```powershell
+rg -n 'package:app/(presentation|data|screens|core/auth|core/home_owner)/' apps/homeowner-app/lib apps/homeowner-app/test
+rg -n 'package:app/(data|presentation|screens)/' apps/homeowner-app/lib/app/router/app_router.dart
+rg -n 'package:app/features/' apps/homeowner-app/lib/core
+rg -n 'package:app/features/' apps/homeowner-app/lib/shared
+rg -n '(package:app/features/[^''";]+/(data|presentation)/|package:app/core/|package:(flutter|flutter_bloc|bloc|dio|http)/|cloud_firestore|cloud_functions|firebase_|firebase_auth|firebase_storage|shared_preferences|sqflite)' apps/homeowner-app/lib/features -g '**/domain/**/*.dart' -g '**/application/**/*.dart'
+rg -n 'package:app/(features/[^''";]+/presentation|shared/(widgets|presentation))/' apps/homeowner-app/lib/features -g '**/data/**/*.dart'
+rg -n '(package:app/core/(database|images|network|persistence|services|storage|sync)/|package:(cloud_firestore|cloud_functions|firebase_auth|firebase_storage|shared_preferences)/|firebase_)' apps/homeowner-app/lib/features -g '**/presentation/**/*.dart'
 flutter analyze
 ```
 
@@ -38,25 +58,65 @@ Results:
 - Legacy folder import search: passed
 - Router legacy import search: passed
 - `core/** -> features/**` search: passed
+- `shared/** -> features/**` search: passed
 - Domain/application dependency search: passed
 - Data-to-presentation dependency search: passed
-- Presentation-to-core-infrastructure spot check: passed
 - `flutter analyze`: passed with `No issues found!`
-- `shared/** -> features/**` search: failed with one known hit:
-  `apps/homeowner-app/lib/shared/models/home_owner_category_map.dart`
+- Presentation-to-Firebase/core-infrastructure check: warning in default mode,
+  failure in `-Strict` mode because current presentation files still import
+  Firebase and core infrastructure directly
+- Repeatable verification script: runs successfully from the repo root and
+  reports the current strict-boundary warning set
 
 Additional architecture review notes:
 
 - `apps/homeowner-app/lib/app/notifications/homeowner_notification_navigation.dart`
-  currently performs Firebase reads from `app/**`
-- `apps/homeowner-app/lib/app/startup/splash_page.dart` reads FirebaseAuth
-  during startup
+  still performs Firebase reads from `app/**` despite the earlier Lane G
+  handoff claiming this had been cut over
+- `apps/homeowner-app/lib/app/startup/splash_page.dart` still reads FirebaseAuth
+  during startup despite the earlier Lane G handoff claiming startup now flowed
+  fully through the auth session boundary
 - `apps/homeowner-app/lib/shared/data/inspiration/active_inspiration_firestore_source.dart`
-  performs Firestore reads from `shared/**`
-- These direct backend calls are analyzer-clean, but should be reviewed against
-  the strict `ARCHITECTURE.md` ownership rule that backend access belongs in
-  feature data sources or technical infrastructure, not app UI/setup helpers or
-  shared domain/UI helpers
+  still exists and performs Firestore reads from `shared/**` despite the
+  earlier Lane G handoff claiming this file had been deleted
+- The current strict architecture blockers surfaced by the script are
+  presentation-layer imports of Firebase packages and technical core
+  infrastructure.
+- The latest `verify-homeowner-architecture.ps1 -Strict -SkipAnalyze` run
+  failed on these exact presentation files:
+  `apps/homeowner-app/lib/features/auth/presentation/navigation/homeowner_auth_gate.dart`,
+  `apps/homeowner-app/lib/features/auth/presentation/pages/login_signup_page_one.dart`,
+  `apps/homeowner-app/lib/features/auth/presentation/pages/login_signup_page_four_phone_number.dart`,
+  `apps/homeowner-app/lib/features/auth/presentation/pages/login_signup_page_five_otp_verification.dart`,
+  `apps/homeowner-app/lib/features/auth/presentation/pages/login_signup_page_six_sign_in.dart`,
+  `apps/homeowner-app/lib/features/auth/presentation/support/phone_auth_error_messages.dart`,
+  `apps/homeowner-app/lib/features/auth/presentation/widgets/homeowner_guest_phone_auth_sheet.dart`,
+  `apps/homeowner-app/lib/features/bid_projects/presentation/pages/homeowner_bid_vendor_chat_page.dart`,
+  `apps/homeowner-app/lib/features/bid_projects/presentation/pages/homeowner_project_bids_page.dart`,
+  `apps/homeowner-app/lib/features/bid_projects/presentation/widgets/home_owner_marketplace_estimate_price_card.dart`,
+  `apps/homeowner-app/lib/features/checkout/presentation/pages/homeowner_checkout_payment_proof_page.dart`,
+  `apps/homeowner-app/lib/features/estimates/aluminum_panels/presentation/pages/homeowner_aluminum_panels_summary_page.dart`,
+  `apps/homeowner-app/lib/features/estimates/ceilings/presentation/pages/homeowner_ceilings_page.dart`,
+  `apps/homeowner-app/lib/features/estimates/ceilings/presentation/pages/homeowner_ceilings_estimate_page.dart`,
+  `apps/homeowner-app/lib/features/estimates/main_gate/presentation/pages/homeowner_main_gate_estimate_page.dart`,
+  `apps/homeowner-app/lib/features/estimates/safety_grills/presentation/pages/homeowner_safety_grills_estimate_page.dart`,
+  `apps/homeowner-app/lib/features/estimates/saved_estimates/presentation/pages/homeowner_estimates_page.dart`,
+  `apps/homeowner-app/lib/features/estimates/shared/presentation/support/homeowner_estimate_pdf_builder.dart`,
+  `apps/homeowner-app/lib/features/estimates/shared/presentation/support/saved_estimate_navigation.dart`,
+  `apps/homeowner-app/lib/features/estimates/windows/presentation/pages/homeowner_window_estimate_summary_page.dart`,
+  `apps/homeowner-app/lib/features/inspiration_gallery/presentation/pages/home_owner_inspiration_gallery_page.dart`,
+  `apps/homeowner-app/lib/features/inspiration_gallery/presentation/pages/home_owner_inspiration_product_details_page.dart`,
+  `apps/homeowner-app/lib/features/messaging/presentation/pages/homeowner_live_chat_page.dart`,
+  `apps/homeowner-app/lib/features/onboarding/presentation/pages/onboarding_page_two.dart`,
+  `apps/homeowner-app/lib/features/onboarding/presentation/pages/onboarding_page_three.dart`,
+  `apps/homeowner-app/lib/features/profile/presentation/pages/homeowner_fabricator_profile_page.dart`,
+  `apps/homeowner-app/lib/features/projects/presentation/pages/homeowner_projects_page.dart`,
+  `apps/homeowner-app/lib/features/projects/presentation/widgets/home_owner_bid_project_summary_card.dart`,
+  `apps/homeowner-app/lib/features/shell/presentation/pages/home_owner_home_page.dart`,
+  `apps/homeowner-app/lib/features/space_designer/presentation/pages/home_owner_space_designer_page.dart`
+- Final completion should stay below 100% until the app/shared backend
+  ownership exceptions and strict presentation-boundary warnings are resolved
+  or explicitly accepted in the docs.
 
 ## Gate Checklist
 
@@ -78,7 +138,7 @@ Additional architecture review notes:
 - [x] Router no longer imports legacy `presentation/pages/**` or `screens/**`
 - [x] `core/**` has zero imports from `features/**`
 - [x] `core/auth` and `core/home_owner` no longer own feature business logic
-- [ ] `shared/**` has zero imports from `features/**`
+- [x] `shared/**` has zero imports from `features/**`
 - [ ] `app/**` and `shared/**` direct Firebase/backend reads are reviewed and
   re-homed or explicitly documented as accepted technical exceptions
 
@@ -88,27 +148,28 @@ Additional architecture review notes:
   data, presentation, and technical core imports in the current spot check
 - [x] Feature data layers are free from presentation imports in the current spot
   check
-- [x] Feature presentation layers are free from direct technical core
-  infrastructure imports in the current spot check
-- [ ] Architecture boundary enforcement is documented as a repeatable script or
+- [ ] Feature presentation layers are free from direct Firebase and technical
+  core infrastructure imports
+- [x] Architecture boundary enforcement is documented as a repeatable script or
   CI gate, not only manual `rg` checks
 
 ### Verification Gates
 
 - [x] `flutter analyze` returns `No issues found!`
-- [ ] Final Lane E audit has re-run all gates after the remaining hardening
+- [ ] Final Lane J audit has re-run all gates after the remaining hardening
   lanes complete and has marked the migration complete in the coordination file
 
 ## Remaining Work To Reach 100%
 
-1. Remove the remaining `shared/** -> features/**` import.
-2. Review direct Firebase/backend calls in `app/**` and `shared/**`, then move
+1. Review direct Firebase/backend calls in `app/**` and `shared/**`, then move
    them behind feature data sources, app-level abstractions, or technical core
-   services as appropriate.
-3. Add a repeatable architecture boundary verification script or documented
-   command block that future chats and CI can run.
-4. Re-run final Lane E verification after the cleanup lanes hand off cleanly.
-5. Update migration docs and changelogs only after the final gates are green.
+   services as appropriate, or explicitly document them as accepted technical
+   exceptions.
+2. Move presentation-layer Firebase and technical core infrastructure imports
+   behind feature data/application boundaries.
+3. Re-run final Lane J verification after the cleanup lanes hand off cleanly.
+4. Update migration docs and changelogs only after the final strict gates are
+   green.
 
 ## Five Chat Migration Prompts
 
