@@ -86,7 +86,7 @@ class HomeOwnerCeilingsEstimatePage extends StatefulWidget {
 
 class _HomeOwnerCeilingsEstimatePageState
     extends State<HomeOwnerCeilingsEstimatePage> {
-  static const _fallbackPreviewImageAsset = 'assets/images/frame_12.png';
+  static const _fallbackPreviewImageAsset = 'assets/images/placeholder_image.png';
   static const _defaultPricePerSqft = 15.0;
   static const _adminPricingLineId = 'ceilings.default';
 

@@ -144,7 +144,7 @@ class _FabricatorInspirationProductDetailsPageState
       images: _galleryImages,
       initialIndex: _activeImageIndex,
       title: w.title,
-      fallbackAsset: 'assets/images/frame_12.png',
+      fallbackAsset: 'assets/images/placeholder_image.png',
     );
   }
 
@@ -358,7 +358,7 @@ class _FabricatorInspirationProductDetailsPageState
                     height: double.infinity,
                     memCacheWidth: memPx,
                     memCacheHeight: memPx,
-                    fallbackAsset: 'assets/images/frame_12.png',
+                    fallbackAsset: 'assets/images/placeholder_image.png',
                   );
                 },
               ),
@@ -808,7 +808,7 @@ class _FabricatorSummaryImageTile extends StatelessWidget {
     this.width,
     this.height,
     this.fit = BoxFit.cover,
-    this.fallbackAsset = 'assets/images/frame_12.png',
+    this.fallbackAsset = 'assets/images/placeholder_image.png',
     this.showNetworkProgress = true,
     this.progressPlaceholder,
     this.fallbackUri,
@@ -886,7 +886,7 @@ class _FabricatorFullScreenImageGallery extends StatefulWidget {
     required this.images,
     required this.initialIndex,
     required this.title,
-    this.fallbackAsset = 'assets/images/frame_12.png',
+    this.fallbackAsset = 'assets/images/placeholder_image.png',
   });
 
   final List<String> images;
@@ -899,7 +899,7 @@ class _FabricatorFullScreenImageGallery extends StatefulWidget {
     required List<String> images,
     int initialIndex = 0,
     String title = 'Preview',
-    String fallbackAsset = 'assets/images/frame_12.png',
+    String fallbackAsset = 'assets/images/placeholder_image.png',
   }) {
     var list = List<String>.from(images)..removeWhere((s) => s.trim().isEmpty);
     if (list.isEmpty) {

@@ -44,7 +44,7 @@ class HomeOwnerFullScreenImageGallery extends StatefulWidget {
     required this.images,
     this.initialIndex = 0,
     this.title = 'Preview',
-    this.fallbackAsset = 'assets/images/frame_12.png',
+    this.fallbackAsset = 'assets/images/placeholder_image.png',
     this.blurredSlideMask,
   });
 
@@ -61,7 +61,7 @@ class HomeOwnerFullScreenImageGallery extends StatefulWidget {
     required List<String> images,
     int initialIndex = 0,
     String title = 'Preview',
-    String fallbackAsset = 'assets/images/frame_12.png',
+    String fallbackAsset = 'assets/images/placeholder_image.png',
     List<bool>? blurredSlideMask,
   }) {
     var list = List<String>.from(images)..removeWhere((s) => s.trim().isEmpty);
