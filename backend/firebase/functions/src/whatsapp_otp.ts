@@ -184,21 +184,7 @@ function maskPhoneForDisplay(phoneE164: string): string {
   return `+${digits.slice(0, digits.length - 4).replace(/\d/g, "*")}${digits.slice(-4)}`;
 }
 
-function resolveOtpLimitTriggerPhone(): string {
-  return (
-    normalizePhoneE164(trimOrEmpty(process.env.OTP_LIMIT_TRIGGER_PHONE)) || ""
-  );
-}
-
-function shouldBypassOtpLimit(params: {
-  phoneE164: string;
-  channel: HybridOtpChannel;
-}): boolean {
-  const triggerPhone = resolveOtpLimitTriggerPhone();
-  if (!triggerPhone || params.phoneE164 !== triggerPhone) {
-    return false;
-  }
-
+function shouldBypassOtpLimit(params: { channel: HybridOtpChannel }): boolean {
   if (params.channel === "whatsapp") {
     return !isFlagEnabled(process.env.ENABLE_LIMIT_OTP_WHATSAPP, true);
   }
@@ -507,11 +493,9 @@ export const requestHybridOtp = onCall(
     const flow = normalizeFlow(request.data?.flow);
     const appCheckStatus = resolveCallableAppCheckStatus(request);
     const bypassWhatsappAttemptLimit = shouldBypassOtpLimit({
-      phoneE164,
       channel: "whatsapp",
     });
     const bypassPhoneOtpLimit = shouldBypassOtpLimit({
-      phoneE164,
       channel: "phone",
     });
     const stateKey = buildStateKey({ phoneE164, requestedRole, flow });
@@ -528,7 +512,6 @@ export const requestHybridOtp = onCall(
         appCheckStatus,
         testingMode: whatsappConfig.testingMode,
         details: {
-          otpLimitTriggerPhoneTail: valueTail(resolveOtpLimitTriggerPhone(), 4),
           bypassWhatsappAttemptLimit,
           bypassPhoneOtpLimit,
         },
