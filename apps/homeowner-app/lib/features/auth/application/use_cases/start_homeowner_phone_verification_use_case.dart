@@ -96,14 +96,11 @@ class StartHomeownerPhoneVerificationUseCase {
       resendAttempt: result.resendAttempt,
       phoneFallbackUnlocked: true,
     );
-    return _startPhoneFallbackVerification(
-      phoneNumber: phoneNumber,
-      flow: flow,
-      fullName: fullName,
-      city: city,
-      allowProfileCompletion: allowProfileCompletion,
-      cooldownSeconds: result.cooldownSeconds,
-      resendAttempt: result.resendAttempt,
+    await _storage.clearPendingPhoneAuth();
+    return HomeownerPhoneEntryResult(
+      message: result.message.trim().isNotEmpty
+          ? '${result.message.trim()} Use Phone OTP to continue.'
+          : 'WhatsApp OTP is unavailable right now. Use Phone OTP to continue.',
     );
   }
 
