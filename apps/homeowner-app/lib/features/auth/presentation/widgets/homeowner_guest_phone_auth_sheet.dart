@@ -505,11 +505,7 @@ class _HomeownerGuestPhoneAuthSheetState
           ? 'We found your existing account and signed you in.'
           : 'Your sign-in was successful.',
     );
-    await Future<void>.delayed(const Duration(milliseconds: 1200));
-    if (!mounted) return;
-    Navigator.of(context).pop(true);
-    if (!widget.hostContext.mounted) return;
-    await HomeownerAuthGate.completeAuthAndResume(widget.hostContext);
+    await _finishSuccessfulAuthCloseAndResume();
   }
 
   Future<void> _handleProfileCreationSuccess() async {
@@ -521,9 +517,21 @@ class _HomeownerGuestPhoneAuthSheetState
       context,
       message: 'Your account has been created successfully.',
     );
-    await Future<void>.delayed(const Duration(milliseconds: 1200));
+    await _finishSuccessfulAuthCloseAndResume();
+  }
+
+  Future<void> _finishSuccessfulAuthCloseAndResume() async {
+    await Future<void>.delayed(
+      PhoneVerificationDialogController.defaultSuccessVisibleDuration,
+    );
+    await _verificationDialog.dismiss();
     if (!mounted) return;
+    appDebugLog(
+      '[PhoneAuth][guest_auth_sheet] success cleanup '
+      'closing sheet before resume',
+    );
     Navigator.of(context).pop(true);
+    await Future<void>.delayed(const Duration(milliseconds: 260));
     if (!widget.hostContext.mounted) return;
     await HomeownerAuthGate.completeAuthAndResume(widget.hostContext);
   }
