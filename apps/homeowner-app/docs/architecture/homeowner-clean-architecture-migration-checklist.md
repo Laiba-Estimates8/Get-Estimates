@@ -7,18 +7,19 @@ This checklist tracks the homeowner app migration against
 
 ## Current Completion
 
-Overall architecture completion: **86%**
+Overall architecture completion: **90%**
 
-Score basis: 18 of 21 migration gates are currently green.
+Score basis: 19 of 21 migration gates are currently green.
 
 Legacy deletion completion: **100%**
 
-Strict architecture completion: **86%**
+Strict architecture completion: **90%**
 
 The major legacy migration is complete. The repeatable architecture checks now
-run from the repo root, every checklist `rg` command is green, and
-`flutter analyze` is green, but the worktree is not yet final-audit clean
-because strict boundary warnings still remain.
+run from the repo root, app/shared/core import gates are green, and
+`flutter analyze` is green. The migration is not yet 100% because strict
+presentation-boundary warnings still remain and final Lane J cannot mark full
+completion until they are resolved or explicitly accepted.
 
 ## Current Verification Snapshot
 
@@ -59,6 +60,7 @@ Results:
 - Router legacy import search: passed
 - `core/** -> features/**` search: passed
 - `shared/** -> features/**` search: passed
+- Direct Firebase/backend reads in `app/**` and `shared/**`: passed
 - Domain/application dependency search: passed
 - Data-to-presentation dependency search: passed
 - `flutter analyze`: passed with `No issues found!`
@@ -70,15 +72,6 @@ Results:
 
 Additional architecture review notes:
 
-- `apps/homeowner-app/lib/app/notifications/homeowner_notification_navigation.dart`
-  still performs Firebase reads from `app/**` despite the earlier Lane G
-  handoff claiming this had been cut over
-- `apps/homeowner-app/lib/app/startup/splash_page.dart` still reads FirebaseAuth
-  during startup despite the earlier Lane G handoff claiming startup now flowed
-  fully through the auth session boundary
-- `apps/homeowner-app/lib/shared/data/inspiration/active_inspiration_firestore_source.dart`
-  still exists and performs Firestore reads from `shared/**` despite the
-  earlier Lane G handoff claiming this file had been deleted
 - The current strict architecture blockers surfaced by the script are
   presentation-layer imports of Firebase packages and technical core
   infrastructure.
@@ -115,8 +108,8 @@ Additional architecture review notes:
   `apps/homeowner-app/lib/features/shell/presentation/pages/home_owner_home_page.dart`,
   `apps/homeowner-app/lib/features/space_designer/presentation/pages/home_owner_space_designer_page.dart`
 - Final completion should stay below 100% until the app/shared backend
-  ownership exceptions and strict presentation-boundary warnings are resolved
-  or explicitly accepted in the docs.
+  ownership gate and strict presentation-boundary warnings are both green or
+  explicitly accepted in the docs.
 
 ## Gate Checklist
 
@@ -139,7 +132,7 @@ Additional architecture review notes:
 - [x] `core/**` has zero imports from `features/**`
 - [x] `core/auth` and `core/home_owner` no longer own feature business logic
 - [x] `shared/**` has zero imports from `features/**`
-- [ ] `app/**` and `shared/**` direct Firebase/backend reads are reviewed and
+- [x] `app/**` and `shared/**` direct Firebase/backend reads are reviewed and
   re-homed or explicitly documented as accepted technical exceptions
 
 ### Feature Clean Architecture Gates
@@ -161,17 +154,13 @@ Additional architecture review notes:
 
 ## Remaining Work To Reach 100%
 
-1. Review direct Firebase/backend calls in `app/**` and `shared/**`, then move
-   them behind feature data sources, app-level abstractions, or technical core
-   services as appropriate, or explicitly document them as accepted technical
-   exceptions.
-2. Move presentation-layer Firebase and technical core infrastructure imports
+1. Move presentation-layer Firebase and technical core infrastructure imports
    behind feature data/application boundaries.
-3. Re-run final Lane J verification after the cleanup lanes hand off cleanly.
-4. Update migration docs and changelogs only after the final strict gates are
+2. Re-run final Lane J verification after the cleanup lanes hand off cleanly.
+3. Update migration docs and changelogs only after the final strict gates are
    green.
 
-## Five Chat Migration Prompts
+## Next Five Chat Migration Prompts
 
 Use these prompts in separate chats. Each chat must read:
 
@@ -188,138 +177,128 @@ Each chat must claim its lane in
 before editing and must update the homeowner and repo-wide changelogs before
 finishing.
 
-### Prompt 1 - Shared Boundary Cleanup
+### Prompt 1 - Auth And Onboarding Presentation Boundary
 
 ```md
-You are Chat 1 working Lane F - Shared Boundary Cleanup for `apps/homeowner-app`.
+You are Chat 1 working Lane K - Auth And Onboarding Presentation Boundary for `apps/homeowner-app`.
 
 Goal:
-Make `shared/**` independent from `features/**` according to `ARCHITECTURE.md`.
+Remove direct Firebase and technical core imports from auth/onboarding presentation files according to `ARCHITECTURE.md`.
 
 Scope:
-- `apps/homeowner-app/lib/shared/models/home_owner_category_map.dart`
-- canonical destination files under `apps/homeowner-app/lib/features/estimates/**`
-- consumer imports that currently use the shared category map
+- `apps/homeowner-app/lib/features/auth/presentation/**`
+- `apps/homeowner-app/lib/features/onboarding/presentation/**`
+- auth feature application/data/domain destinations needed for presentation cutover
 - coordination doc and changelogs
 
 Do not edit:
-- `apps/homeowner-app/lib/core/**`
+- estimate, bid project, messaging, shell, inspiration, or space designer features
+- `apps/homeowner-app/lib/core/**` except deleting an import from presentation consumers
 - router/startup files
-- notification or messaging features
 - shared Firebase rules, indexes, storage policy, or backend contracts
 
 Required outcomes:
-- remove the import from `shared/models/home_owner_category_map.dart` to `features/estimates/**`
-- either move the category map into the owning estimates feature or move the referenced options into a neutral shared value owner
-- keep `shared/**` free of all `package:app/features/` imports
-- preserve existing estimate category behavior
+- move FirebaseAuth, Cloud Functions, Firebase Core, notification-service, and local-storage presentation usage behind auth/onboarding Cubits, use cases, data sources, repositories, or startup/session abstractions
+- keep auth/onboarding UI behavior stable
+- do not reintroduce `core/** -> features/**` or `shared/** -> features/**`
 
 Success gates:
-- `rg -n "package:app/features/" apps/homeowner-app/lib/shared` returns zero
+- `powershell -ExecutionPolicy Bypass -File apps/homeowner-app/docs/architecture/verify-homeowner-architecture.ps1 -Strict -SkipAnalyze` no longer reports auth/onboarding presentation files
 - `flutter analyze` returns `No issues found!`
 ```
 
-### Prompt 2 - App And Shared Backend Ownership Review
+### Prompt 2 - Bid Projects, Projects, Messaging, Profile Presentation Boundary
 
 ```md
-You are Chat 2 working Lane G - App And Shared Backend Ownership Review for `apps/homeowner-app`.
+You are Chat 2 working Lane L - Bid Projects, Projects, Messaging, Profile Presentation Boundary for `apps/homeowner-app`.
 
 Goal:
-Review and clean up direct Firebase/backend reads in `app/**` and `shared/**`
-so backend access follows `ARCHITECTURE.md` data-layer ownership.
+Remove direct Firebase and technical core imports from bid project, project, messaging, and profile presentation files.
 
 Scope:
-- `apps/homeowner-app/lib/app/notifications/homeowner_notification_navigation.dart`
-- `apps/homeowner-app/lib/app/startup/splash_page.dart`
-- `apps/homeowner-app/lib/shared/data/inspiration/active_inspiration_firestore_source.dart`
-- feature-owned destination data sources/repositories only where needed
+- `apps/homeowner-app/lib/features/bid_projects/presentation/**`
+- `apps/homeowner-app/lib/features/projects/presentation/**`
+- `apps/homeowner-app/lib/features/messaging/presentation/**`
+- `apps/homeowner-app/lib/features/profile/presentation/**`
+- matching feature application/data/domain files needed to preserve behavior
 - coordination doc and changelogs
 
 Do not edit:
-- `apps/homeowner-app/lib/core/**` unless a tiny technical abstraction is required and claimed
-- unrelated estimate page UI
-- auth UI flow beyond import rewiring
+- auth/onboarding, estimates, shell, inspiration, or space designer presentation files
+- router/startup files
+- `apps/homeowner-app/lib/core/**` except removing presentation imports
 - shared Firebase rules, indexes, storage policy, or backend contracts
 
 Required outcomes:
-- move notification estimate lookup behind a feature data/application boundary or an app-level abstraction that does not make route/navigation code own Firestore queries
-- review startup FirebaseAuth usage and document whether it is bootstrap-technical or should use an auth/session reader abstraction
-- move inspiration Firestore source out of `shared/**` if it is business-owned, or document the accepted technical exception clearly
-- keep user-visible behavior stable
+- move Cloud Firestore, FirebaseAuth, and app-error-monitoring usage behind feature repositories/use cases/Cubits or safe presentation-facing abstractions
+- keep vendor chat, project bids, project cards, live chat, and fabricator profile behavior stable
+- document any intentionally accepted presentation exception instead of hiding it
 
 Success gates:
+- strict script no longer reports the scoped presentation files
 - `flutter analyze` returns `No issues found!`
-- any remaining Firebase usage in `app/**` or `shared/**` is documented with a clear architecture reason
 - no new `core/** -> features/**` or `shared/** -> features/**` dependency is introduced
 ```
 
-### Prompt 3 - Feature Layer Contract Audit
+### Prompt 3 - Estimates And Checkout Presentation Boundary
 
 ```md
-You are Chat 3 working Lane H - Feature Layer Contract Audit for `apps/homeowner-app`.
+You are Chat 3 working Lane M - Estimates And Checkout Presentation Boundary for `apps/homeowner-app`.
 
 Goal:
-Audit feature clean-architecture boundaries and fix small violations without broad rewrites.
+Remove direct Firebase and technical core imports from estimate and checkout presentation files.
 
 Scope:
-- `apps/homeowner-app/lib/features/**/domain/**`
-- `apps/homeowner-app/lib/features/**/application/**`
-- `apps/homeowner-app/lib/features/**/data/**`
-- `apps/homeowner-app/lib/features/**/presentation/**` import-only fixes where needed
+- `apps/homeowner-app/lib/features/estimates/**/presentation/**`
+- `apps/homeowner-app/lib/features/checkout/presentation/**`
+- matching estimates/checkout application/data/domain files needed to preserve behavior
 - coordination doc and changelogs
 
 Do not edit:
-- router/startup ownership
+- auth/onboarding, bid projects, projects, messaging, profile, shell, inspiration, or space designer presentation files
+- router/startup files
 - shared Firebase rules, indexes, storage policy, or backend contracts
-- broad UI rewrites or feature redesigns
 
 Required outcomes:
-- domain/application layers remain free of Flutter, Firebase, BLoC, data, presentation, and technical core imports
-- data layers do not import presentation
-- presentation layers do not call Firebase, Firestore, Storage, SharedPreferences, or technical core data services directly
-- any violation that is too large to fix safely is documented as an exact blocker
+- move Firestore, FirebaseAuth, PDF/image core cache helpers, and app-error-monitoring usage behind estimate/checkout data/application boundaries or safe presentation-facing abstractions
+- keep saved estimates, estimate summaries, payment proof, and PDF behavior stable
+- split work incrementally and document any file too large to safely finish
 
 Success gates:
-- run the boundary `rg` commands listed in the checklist doc
+- strict script no longer reports scoped estimates/checkout presentation files
 - `flutter analyze` returns `No issues found!`
-- coordination handoff lists any remaining exact files, or says none
+- no new `core/** -> features/**` or `shared/** -> features/**` dependency is introduced
 ```
 
-### Prompt 4 - Architecture Verification Script
+### Prompt 4 - Inspiration, Shell, And Space Designer Presentation Boundary
 
 ```md
-You are Chat 4 working Lane I - Architecture Verification Script for `apps/homeowner-app`.
+You are Chat 4 working Lane N - Inspiration, Shell, And Space Designer Presentation Boundary for `apps/homeowner-app`.
 
 Goal:
-Make the architecture checks repeatable so future chats and CI do not rely on manual memory.
+Remove direct Firebase and technical core imports from inspiration, shell, and space designer presentation files.
 
 Scope:
-- a repo-local script or markdown command block under `apps/homeowner-app/docs/architecture/`
-- optional lightweight script under an existing scripts/tools folder if the repo already has one
-- migration checklist doc
+- `apps/homeowner-app/lib/features/inspiration_gallery/presentation/**`
+- `apps/homeowner-app/lib/features/shell/presentation/**`
+- `apps/homeowner-app/lib/features/space_designer/presentation/**`
+- matching feature application/data/domain files needed to preserve behavior
 - coordination doc and changelogs
 
 Do not edit:
-- homeowner feature implementation files
+- auth/onboarding, bid projects, projects, messaging, profile, estimates, or checkout presentation files
+- router/startup files
 - Firebase rules, indexes, storage policy, or backend contracts
-- pubspec dependencies unless the repo already has an architecture lint tool configured
 
 Required outcomes:
-- document or implement a repeatable command set for:
-  - legacy import gates
-  - `core/** -> features/**`
-  - `shared/** -> features/**`
-  - domain/application dependency checks
-  - data-to-presentation checks
-  - presentation-to-Firebase/core-infrastructure checks
-  - `flutter analyze`
-- keep the command set Windows/PowerShell friendly
-- update the checklist with the verification entry point
+- move Firestore and core image/cache/monitoring helper imports behind feature data/application boundaries or safe presentation-facing abstractions
+- keep inspiration gallery, product details, shell/home, ceilings browse, and space designer behavior stable
+- document exact blockers if any large UI/data coupling cannot be safely resolved
 
 Success gates:
-- the documented commands run from `E:\Get-Estimates`
+- strict script no longer reports scoped inspiration/shell/space-designer presentation files
 - `flutter analyze` returns `No issues found!`
-- no implementation files are changed
+- no new `core/** -> features/**` or `shared/** -> features/**` dependency is introduced
 ```
 
 ### Prompt 5 - Final Verification And Completion Audit
