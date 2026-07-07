@@ -79,6 +79,11 @@ ownership cleanup needed after Lane J's audit:
 `Lane J - Final Verification And Completion Audit` re-ran the deletion-era
 checks, the homeowner checklist commands, and `flutter analyze`.
 
+The latest re-run on `2026-07-07` confirmed there is no legacy-deletion
+regression: the remaining non-green state is still limited to strict
+presentation-boundary findings from
+`apps/homeowner-app/docs/architecture/verify-homeowner-architecture.ps1 -Strict`.
+
 Legacy deletion remains passed, but strict architecture completion is still
 blocked. The current remaining blockers are the feature presentation files
 reported by `apps/homeowner-app/docs/architecture/verify-homeowner-architecture.ps1 -Strict`.

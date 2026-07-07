@@ -1,9 +1,10 @@
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/profile/data/repositories/homeowner_profile_repository.dart';
+import 'package:app/features/profile/domain/entities/fabricator_profile_data.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 class HomeOwnerFabricatorProfilePage extends StatelessWidget {
@@ -11,6 +12,8 @@ class HomeOwnerFabricatorProfilePage extends StatelessWidget {
 
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
+  static final HomeownerProfileRepository _repository =
+      HomeownerProfileRepository();
 
   @override
   Widget build(BuildContext context) {
@@ -74,68 +77,29 @@ class HomeOwnerFabricatorProfilePage extends StatelessWidget {
                   ),
                 )
               else
-                StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-                  stream: FirebaseFirestore.instance
-                      .collection('fabricators')
-                      .doc(vendorId)
-                      .snapshots(),
+                StreamBuilder<FabricatorProfileData?>(
+                  stream: _repository.watchFabricatorProfile(
+                    vendorId: vendorId,
+                    fallbackName: fallbackName,
+                    fallbackCompany: fallbackCompany,
+                    fallbackAvatarUrl: fallbackAvatarUrl,
+                  ),
                   builder: (context, snap) {
-                    final m = snap.data?.data() ?? const <String, dynamic>{};
-                    final name = _firstNonEmpty([
-                      m['fullName'],
-                      m['name'],
-                      m['displayName'],
-                      fallbackName,
-                    ], fallback: 'Fabricator');
-                    final company = _firstNonEmpty([
-                      m['companyName'],
-                      m['businessName'],
-                      m['vendorCompany'],
-                      fallbackCompany,
-                    ]);
-                    final role = _firstNonEmpty([
-                      m['profession'],
-                      m['trade'],
-                      m['roleLabel'],
-                    ], fallback: 'Architect & Designer');
-                    final city = _firstNonEmpty([
-                      m['city'],
-                      m['location'],
-                      m['address'],
-                    ]);
-                    final phone = _firstNonEmpty([
-                      m['phoneNumber'],
-                      m['phone'],
-                    ]);
-                    final email = _firstNonEmpty([m['email']]);
-                    final about = _firstNonEmpty(
-                      [m['bio'], m['about'], m['description']],
-                      fallback:
-                          'Professional fabricator available for residential and commercial projects, with a focus on quality finishing and practical site solutions.',
-                    );
-                    final avatarUrl = _firstNonEmpty([
-                      resolveFirestoreImageUri(m),
-                      m['photoURL'],
-                      m['profileImageUrl'],
-                      m['profileImage'],
-                      m['avatarUrl'],
-                      fallbackAvatarUrl,
-                    ]);
-                    final ratingValue = _numFromAny(
-                      m['rating'] ?? m['ratings'] ?? m['averageRating'],
-                    );
-                    final jobsValue = _intFromAny(
-                      m['completedProjects'] ??
-                          m['completedJobs'] ??
-                          m['jobsCompleted'] ??
-                          m['totalSales'],
-                    );
-                    final productsValue = _intFromAny(
-                      m['productsCount'] ?? m['totalProducts'] ?? m['products'],
-                    );
-                    final totalViewsValue = _intFromAny(
-                      m['totalViews'] ?? m['views'] ?? m['profileViews'],
-                    );
+                    final profile = snap.data;
+                    final name = profile?.name ?? 'Fabricator';
+                    final company = profile?.company ?? '';
+                    final role = profile?.role ?? 'Architect & Designer';
+                    final city = profile?.city ?? '';
+                    final phone = profile?.phone ?? '';
+                    final email = profile?.email ?? '';
+                    final about =
+                        profile?.about ??
+                        'Professional fabricator available for residential and commercial projects, with a focus on quality finishing and practical site solutions.';
+                    final avatarUrl = profile?.avatarUrl ?? fallbackAvatarUrl;
+                    final ratingValue = profile?.ratingValue ?? 0;
+                    final jobsValue = profile?.jobsValue ?? 0;
+                    final productsValue = profile?.productsValue ?? 0;
+                    final totalViewsValue = profile?.totalViewsValue ?? 0;
                     final recentProducts = _recentProductsFor(name, company);
 
                     return Column(
@@ -167,25 +131,6 @@ class HomeOwnerFabricatorProfilePage extends StatelessWidget {
         );
       },
     );
-  }
-
-  static String _firstNonEmpty(List<dynamic> values, {String fallback = ''}) {
-    for (final value in values) {
-      final text = (value ?? '').toString().trim();
-      if (text.isNotEmpty) return text;
-    }
-    return fallback;
-  }
-
-  static double _numFromAny(dynamic value) {
-    if (value is num) return value.toDouble();
-    return double.tryParse('${value ?? ''}') ?? 0;
-  }
-
-  static int _intFromAny(dynamic value) {
-    if (value is int) return value;
-    if (value is num) return value.round();
-    return int.tryParse('${value ?? ''}') ?? 0;
   }
 
   List<_RecentProductRow> _recentProductsFor(String name, String company) {

@@ -120,6 +120,27 @@ class _FakeHomeownerBidProjectsRepository
   }
 
   @override
+  Stream<HomeownerBidChatContext?> watchBidChatContext({
+    required String bidProjectId,
+    required String vendorId,
+  }) {
+    return const Stream<HomeownerBidChatContext?>.empty();
+  }
+
+  @override
+  Stream<String?> watchFabricatorAvatarUri(String vendorId) {
+    return const Stream<String?>.empty();
+  }
+
+  @override
+  Future<List<String>> loadSavedEstimateImageUrisForDesign({
+    required String designId,
+    String? homeownerId,
+  }) async {
+    return const <String>[];
+  }
+
+  @override
   Stream<HomeownerBidProjectView?> watchBidProjectView(String bidProjectId) {
     return Stream.value(
       HomeownerBidProjectView(

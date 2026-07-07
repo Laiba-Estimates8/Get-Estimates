@@ -21,6 +21,10 @@ import gate:
 The final Lane J audit has now run, and architecture completion remains blocked
 until the remaining strict presentation-boundary blockers are cleared.
 
+The latest Lane J re-run on `2026-07-07` confirmed that this is still the only
+remaining non-green gate: legacy imports, router, `core/**`, `shared/**`, and
+full app analysis all remain green in the same worktree.
+
 ## What Is Complete
 
 The following migration goals are already complete:

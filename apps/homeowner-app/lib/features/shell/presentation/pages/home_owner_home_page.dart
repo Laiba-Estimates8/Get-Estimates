@@ -7,17 +7,17 @@ import 'package:app/shared/widgets/embedded_svg_picture.dart';
 import 'package:app/features/shell/presentation/navigation/home_tab_reselect_scroll.dart';
 import 'package:app/shared/models/home_owner_category_map.dart';
 import 'package:app/app/router/home_owner_saved_tab.dart';
-import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/features/messaging/data/repositories/homeowner_messaging_center.dart';
 import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
 import 'package:app/features/checkout/data/stores/user_purchased_assets_store.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
-import 'package:app/features/inspiration_gallery/data/datasources/inspiration_gallery_remote_data_source.dart';
 import 'package:app/features/inspiration_gallery/data/repositories/inspiration_gallery_session_repository.dart';
+import 'package:app/features/inspiration_gallery/data/support/inspiration_gallery_presentation_support.dart';
 import 'package:app/features/inspiration_gallery/data/stores/design_wishlist_store.dart';
 import 'package:app/features/estimates/shared/presentation/support/saved_estimate_navigation.dart';
+import 'package:app/features/shell/data/support/homeowner_dashboard_support.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_dashboard_shell_host.dart';
 import 'package:app/shared/presentation/home_owner_nav_bar_metrics.dart';
 import 'package:app/shared/widgets/home_owner_saved_preview_grid.dart';
@@ -25,37 +25,15 @@ import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart'
     show
         ValueListenable,
-        compute,
         defaultTargetPlatform,
         kIsWeb,
         TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart'
     show RenderRepaintBoundary, ScrollCacheExtent;
-
-/// Background-isolate sort: document ids, newest [updatedAt] first (nulls last).
-List<String> _sortSavedEstimateDocIdsByUpdatedAt(
-  Map<String, List<dynamic>> payload,
-) {
-  final ids = List<String>.from(payload['ids']!);
-  final millisRaw = List<dynamic>.from(payload['millis']!);
-  final millis = millisRaw.map((e) => e as int?).toList();
-  final order = List<int>.generate(ids.length, (i) => i);
-  order.sort((a, b) {
-    final ma = millis[a];
-    final mb = millis[b];
-    if (ma == null && mb == null) return 0;
-    if (ma == null) return 1;
-    if (mb == null) return -1;
-    return mb.compareTo(ma);
-  });
-  return [for (final i in order) ids[i]];
-}
 
 /// When `false`, the hero promo pill + badge ([_HeroNavSizedBox]) are not built.
 const bool _kShowHeroPromoBanner = false;
@@ -109,20 +87,19 @@ class EstimateTileData {
   final VoidCallback onView;
 
   static EstimateTileData fromSnapshot(
-    QueryDocumentSnapshot<Map<String, dynamic>> doc,
+    HomeownerSavedEstimateRecord record,
     VoidCallback onView,
   ) {
-    final d = doc.data();
+    final d = record.data;
     final rawTitle = d['title']?.toString() ?? 'Estimate';
     final displayTitle = _titleCaseEstimateTitle(rawTitle);
     final lower = rawTitle.toLowerCase();
     final useBuilding =
         lower.contains('residential') || lower.contains('commercial');
-    final ts = d['updatedAt'] as Timestamp?;
     return EstimateTileData(
-      designId: d['designId']?.toString() ?? doc.id,
+      designId: d['designId']?.toString() ?? record.firestoreDocId,
       title: displayTitle,
-      dateLabel: formatSavedEstimateListDate(ts),
+      dateLabel: formatSavedEstimateListDate(d['updatedAt']),
       useBuildingIcon: useBuilding,
       onView: onView,
     );
@@ -285,20 +262,21 @@ class _HomeOwnerDashboardScroll extends StatefulWidget {
 
 class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
     with SingleTickerProviderStateMixin {
-  StreamSubscription<User?>? _authSub;
-  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _estimatesSub;
-  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _userProfileSub;
-  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _notifSub;
+  final HomeownerDashboardSupport _dashboardSupport =
+      HomeownerDashboardSupport();
+  StreamSubscription<Object?>? _authSub;
+  StreamSubscription<List<HomeownerSavedEstimateRecord>>? _estimatesSub;
+  StreamSubscription<String?>? _userProfileSub;
+  StreamSubscription<bool>? _notifSub;
   String? _uid;
   String? _userDocDisplayName;
   bool _notifHasUnread = false;
-  List<QueryDocumentSnapshot<Map<String, dynamic>>> _sortedEstimates = [];
+  List<HomeownerSavedEstimateRecord> _sortedEstimates = [];
   bool _estimatesWaiting = false;
 
   /// Firestore is still the source of truth, but this avoids an empty list flash when
   /// the home tab is re-created (tab dispose) and the same user returns before a new snapshot.
-  static List<QueryDocumentSnapshot<Map<String, dynamic>>>?
-  _sessionSavedEstimatesCache;
+  static List<HomeownerSavedEstimateRecord>? _sessionSavedEstimatesCache;
   static String? _sessionSavedEstimatesCacheUid;
 
   /// Heavy sections (estimator carousel, "My Estimates" list) mount after the route
@@ -419,7 +397,7 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
     anim.addStatusListener(_entryRouteStatusListener!);
   }
 
-  void _onAuthChanged(User? user) {
+  void _onAuthChanged(dynamic user) {
     final nextUid = user?.uid;
     if (nextUid == _uid) return;
     _estimatesSub?.cancel();
@@ -440,9 +418,7 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
       } else if (_sessionSavedEstimatesCacheUid == nextUid &&
           _sessionSavedEstimatesCache != null) {
         _sortedEstimates =
-            List<QueryDocumentSnapshot<Map<String, dynamic>>>.from(
-              _sessionSavedEstimatesCache!,
-            );
+            List<HomeownerSavedEstimateRecord>.from(_sessionSavedEstimatesCache!);
         _estimatesWaiting = false;
       } else {
         _sortedEstimates = [];
@@ -451,32 +427,10 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
     });
     if (nextUid == null) return;
 
-    _userProfileSub = FirebaseFirestore.instance
-        .collection('users')
-        .doc(nextUid)
-        .snapshots()
-        .listen(
-          (snap) {
+    _userProfileSub = _dashboardSupport.watchUserDisplayName(nextUid).listen(
+          (displayName) {
             if (!mounted) return;
-            if (!snap.exists) {
-              setState(() => _userDocDisplayName = null);
-              return;
-            }
-            final userData = snap.data();
-            if (userData == null) {
-              setState(() => _userDocDisplayName = null);
-              return;
-            }
-            final n =
-                (userData['fullName'] ??
-                        userData['name'] ??
-                        userData['firstName'])
-                    ?.toString();
-            setState(
-              () => _userDocDisplayName = (n != null && n.trim().isNotEmpty)
-                  ? n.trim()
-                  : null,
-            );
+            setState(() => _userDocDisplayName = displayName);
           },
           onError: (Object e) {
             if (mounted) {
@@ -486,16 +440,10 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
           },
         );
 
-    _notifSub = FirebaseFirestore.instance
-        .collection('notifications')
-        .where('targetUserId', isEqualTo: nextUid)
-        .where('isRead', isEqualTo: false)
-        .limit(1)
-        .snapshots()
-        .listen(
-          (snap) {
+    _notifSub = _dashboardSupport.watchHasUnreadNotifications(nextUid).listen(
+          (hasUnread) {
             if (mounted) {
-              setState(() => _notifHasUnread = snap.docs.isNotEmpty);
+              setState(() => _notifHasUnread = hasUnread);
             }
           },
           onError: (Object e) {
@@ -506,13 +454,9 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
           },
         );
 
-    _estimatesSub = FirebaseFirestore.instance
-        .collection('saved_estimates')
-        .where('userId', isEqualTo: nextUid)
-        .snapshots()
-        .listen(
-          (snap) {
-            unawaited(_applySavedEstimatesSnapshot(snap));
+    _estimatesSub = _dashboardSupport.watchSavedEstimates(nextUid).listen(
+          (records) {
+            _applySavedEstimates(records);
           },
           onError: (_) {
             if (mounted) setState(() => _estimatesWaiting = false);
@@ -520,28 +464,21 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
         );
 
     unawaited(
-      FirebaseFirestore.instance
-          .collection('saved_estimates')
-          .where('userId', isEqualTo: nextUid)
-          .get()
-          .then(
-            (s) {
-              if (!mounted || _uid != nextUid) return;
-              unawaited(_applySavedEstimatesSnapshot(s));
-            },
-            onError: (Object e) {
-              if (!mounted || _uid != nextUid) return;
-              appDebugLog('saved_estimates get fallback: $e');
-            },
-          ),
+      _dashboardSupport.fetchSavedEstimates(nextUid).then(
+        (records) {
+          if (!mounted || _uid != nextUid) return;
+          _applySavedEstimates(records);
+        },
+        onError: (Object e) {
+          if (!mounted || _uid != nextUid) return;
+          appDebugLog('saved_estimates get fallback: $e');
+        },
+      ),
     );
   }
 
-  Future<void> _applySavedEstimatesSnapshot(
-    QuerySnapshot<Map<String, dynamic>> snap,
-  ) async {
-    final raw = snap.docs;
-    if (raw.isEmpty) {
+  void _applySavedEstimates(List<HomeownerSavedEstimateRecord> records) {
+    if (records.isEmpty) {
       if (!mounted) return;
       setState(() {
         _sortedEstimates = [];
@@ -553,27 +490,14 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
       });
       return;
     }
-    final payload = <String, List<dynamic>>{
-      'ids': [for (final d in raw) d.id],
-      'millis': [
-        for (final d in raw)
-          (d.data()['updatedAt'] as Timestamp?)?.millisecondsSinceEpoch,
-      ],
-    };
-    final orderedIds = await compute(
-      _sortSavedEstimateDocIdsByUpdatedAt,
-      payload,
-    );
     if (!mounted) return;
-    final byId = {for (final d in raw) d.id: d};
     setState(() {
-      _sortedEstimates = [for (final id in orderedIds) byId[id]!];
+      _sortedEstimates = List<HomeownerSavedEstimateRecord>.from(records);
       _estimatesWaiting = false;
       if (_uid != null) {
-        _sessionSavedEstimatesCache =
-            List<QueryDocumentSnapshot<Map<String, dynamic>>>.from(
-              _sortedEstimates,
-            );
+        _sessionSavedEstimatesCache = List<HomeownerSavedEstimateRecord>.from(
+          _sortedEstimates,
+        );
         _sessionSavedEstimatesCacheUid = _uid;
       }
     });
@@ -3543,50 +3467,7 @@ class _EstimatorCardState extends State<_EstimatorCard>
 
   Future<void> _loadRandomGallerySlides() async {
     try {
-      final sources = await fetchActiveInspirationSources();
-      final docs = [...sources.galleryDocs, ...sources.productDocs];
-
-      final urls = docs
-          .map((doc) => MapEntry(doc, doc.data()))
-          .where((entry) {
-            final data = entry.value;
-            final targetApps = data['targetApps'];
-            if (targetApps is! List) return true;
-            final normalized = targetApps
-                .map((e) => e.toString().trim().toLowerCase())
-                .where((e) => e.isNotEmpty)
-                .toSet();
-            if (normalized.isNotEmpty && !normalized.contains('homeowner')) {
-              return false;
-            }
-            final categoryId = (data['categoryId'] ?? '').toString().trim();
-            final tags = data['tags'] is List
-                ? (data['tags'] as List)
-                      .map((e) => e.toString().trim())
-                      .where((e) => e.isNotEmpty)
-                      .toList()
-                : <String>[];
-            return !inspirationRowIsArchitectureCategory(
-              categoryId: categoryId,
-              allTags: tags,
-            );
-          })
-          .map((entry) {
-            final data = entry.value;
-            final galleryUris = collectFirestoreImageUris(data);
-            final hero = InspirationRepository.heroAndFallbackForGalleryTile(
-              data,
-              galleryUris,
-            );
-            final fullSizeUri = hero.fallbackUri.trim();
-            if (fullSizeUri.isNotEmpty) {
-              return fullSizeUri;
-            }
-            return hero.displayUri.trim();
-          })
-          .where((url) => url.isNotEmpty)
-          .toSet()
-          .toList();
+      final urls = await fetchHomeownerInspirationCarouselSlideUris();
 
       if (!mounted) return;
       if (urls.isEmpty) {
@@ -3617,7 +3498,7 @@ class _EstimatorCardState extends State<_EstimatorCard>
       _configureAutoSlide();
       if (mounted) {
         unawaited(
-          FirestoreImagePrecache.warmUris(
+          warmInspirationGalleryUris(
             context,
             urls,
             limit: 12,
@@ -3930,17 +3811,20 @@ class _EstimateListTile extends StatelessWidget {
   const _EstimateListTile({required this.data, required this.document});
 
   final ResponsivePageData data;
-  final QueryDocumentSnapshot<Map<String, dynamic>> document;
+  final HomeownerSavedEstimateRecord document;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final tile = EstimateTileData.fromSnapshot(document, () {
       if (!context.mounted) return;
-      final d = document.data();
+      final d = document.data;
       Navigator.of(context).pushNamed(
         savedEstimateDetailRoute(d),
-        arguments: savedEstimateOpenArguments(d, firestoreDocId: document.id),
+        arguments: savedEstimateOpenArguments(
+          d,
+          firestoreDocId: document.firestoreDocId,
+        ),
       );
     });
     return Container(

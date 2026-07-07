@@ -1,11 +1,11 @@
 import 'package:app/app/router/app_router.dart';
-import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_pdf_builder.dart';
+import 'package:app/features/estimates/shared/data/services/homeowner_estimate_pdf_builder.dart';
 import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_pdf_share.dart';
 import 'package:app/shared/widgets/embedded_svg_picture.dart';
 import 'package:app/shared/widgets/estimate_folder_icons.dart';
-import 'package:app/features/notifications/domain/entities/homeowner_notification_payload.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
+import 'package:app/features/estimates/shared/data/services/saved_estimate_cloud_service.dart';
 import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_feature_access.dart';
 import 'package:app/features/estimates/shared/data/services/material_pricing_service.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
@@ -17,8 +17,6 @@ import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/shared/widgets/summary/home_owner_summary_image_uris.dart';
 import 'package:app/shared/widgets/summary/home_owner_summary_product_image_preview.dart';
 import 'package:app/features/bid_projects/data/services/marketplace_bid_service.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:intl/intl.dart';
@@ -804,20 +802,13 @@ class _HomeOwnerAluminumPanelsSummaryPageState
     );
     if (ok != true || !mounted) return;
 
-    final user = FirebaseAuth.instance.currentUser;
     final docId = widget.savedEstimateFirestoreDocId?.trim();
     try {
-      if (docId != null && docId.isNotEmpty) {
-        await FirebaseFirestore.instance
-            .collection('saved_estimates')
-            .doc(docId)
-            .delete();
-      } else if (user != null) {
-        await FirebaseFirestore.instance
-            .collection('saved_estimates')
-            .doc('${user.uid}_${widget.designId}')
-            .delete();
-      }
+      await const SavedEstimateCloudService().deleteEstimate(
+        designId: widget.designId,
+        savedEstimateFirestoreDocId: docId,
+        screenName: 'HomeOwnerAluminumPanelsSummaryPage',
+      );
     } catch (e) {
       appDebugLog('Delete saved estimate error: $e');
       if (mounted) {
@@ -943,49 +934,24 @@ class _HomeOwnerAluminumPanelsSummaryPageState
       title: widget.title,
       triggerGlow: triggerGlow,
     );
-    final user = FirebaseAuth.instance.currentUser;
-    if (user != null) {
-      try {
-        final docId = '${user.uid}_${widget.designId}';
-        final estPayload = <String, dynamic>{
-          'userId': user.uid,
-          'designId': widget.designId,
-          'title': widget.title,
-          'type': widget.flowLabel,
-          'lengthText': _lengthText,
-          'heightText': _heightText,
-          'panelCount': _panelCount,
-          'panelDrafts': _panelDrafts,
-          if ((widget.previewImageUrl ?? '').trim().isNotEmpty)
-            'previewImageUrl': widget.previewImageUrl!.trim(),
-          if ((widget.previewImageAsset ?? '').trim().isNotEmpty)
-            'previewImageAsset': widget.previewImageAsset!.trim(),
-          'updatedAt': FieldValue.serverTimestamp(),
-          'createdAt': FieldValue.serverTimestamp(),
-        };
-        EstimateFolderIcons.putFolderIconId(estPayload, _folderIconId);
-        await FirebaseFirestore.instance
-            .collection('saved_estimates')
-            .doc(docId)
-            .set(estPayload, SetOptions(merge: true));
-        await FirebaseFirestore.instance.collection('notifications').add({
-          'targetUserId': user.uid,
-          'title': 'Estimate Saved',
-          'message':
-              'Your estimate "${widget.title}" has been saved to My Estimates.',
-          'createdAt': FieldValue.serverTimestamp(),
-          'isRead': false,
-          'type': 'success',
-          kHomeownerNotificationActionKey: homeownerNotificationActionValue(
-            HomeownerNotificationAction.estimateSaved,
-          ),
-          'savedEstimateDocId': docId,
-          'designId': widget.designId,
-        });
-      } catch (e) {
-        appDebugLog('Firebase save error: $e');
-      }
-    }
+    final estPayload = <String, dynamic>{
+      'type': widget.flowLabel,
+      'lengthText': _lengthText,
+      'heightText': _heightText,
+      'panelCount': _panelCount,
+      'panelDrafts': _panelDrafts,
+      if ((widget.previewImageUrl ?? '').trim().isNotEmpty)
+        'previewImageUrl': widget.previewImageUrl!.trim(),
+      if ((widget.previewImageAsset ?? '').trim().isNotEmpty)
+        'previewImageAsset': widget.previewImageAsset!.trim(),
+    };
+    await const SavedEstimateCloudService().saveEstimate(
+      designId: widget.designId,
+      title: widget.title,
+      payload: estPayload,
+      folderIconId: _folderIconId,
+      screenName: 'HomeOwnerAluminumPanelsSummaryPage',
+    );
   }
 
   Future<void> _saveEstimate() async {
@@ -1056,39 +1022,12 @@ class _HomeOwnerAluminumPanelsSummaryPageState
 
   /// Matches [_buildFigmaSummaryCardLive] total (admin material pricing).
   Future<int> _aluminumPanelsMarketplaceBudgetPkr() async {
-    final snap = await FirebaseFirestore.instance
-        .collection('app_config')
-        .doc('material_pricing')
-        .get();
-    final doc = MaterialPricingDoc.fromFirestore(snap.data());
-    final lengthFt = _parseDimension(_lengthText);
-    final heightFt = _parseDimension(_heightText);
-    final perPanelAreaSqFt = MaterialPricingDoc.rectAreaSqFtFromFeet(
-      lengthFt,
-      heightFt,
+    return const SavedEstimateCloudService().aluminumPanelsMarketplaceBudgetPkr(
+      lengthText: _lengthText,
+      heightText: _heightText,
+      panelCount: _panelCount,
+      activeDraft: _activeDraft(),
     );
-    final totalAreaSqFt = perPanelAreaSqFt * _panelCount;
-    final draft = _activeDraft();
-    final handleIdx = _readIntField(draft, 'handleProfileIndex');
-    final glassType = (draft['glassType'] ?? '').toString().trim();
-    final glassColor = (draft['glassColor'] ?? '').toString().trim();
-    final panelColor = (draft['panelColor'] ?? '').toString().trim();
-    final glassPricingInput = <String, dynamic>{
-      'glass_type': glassType.isEmpty ? 'Non Tempered' : glassType,
-      'glass_color': glassColor.isEmpty ? 'Clear' : glassColor,
-    };
-    final panelRate = doc.rateFor('wardrobe_panels.aluminum');
-    final clearGlass = doc.clearGlassPkrSqft('aluminum', glassPricingInput);
-    final tint = doc.glassColorAddonPkrSqft(glassPricingInput);
-    final handleRate = doc.aluminumPanelHandleProfilePkrSqft(handleIdx);
-    final importedFinish = doc.aluminumWardrobeImportedPanelFinishAddonPkrSqft(
-      handleIdx,
-      panelColor,
-    );
-    final ratePerSqFt =
-        panelRate + handleRate + clearGlass + tint + importedFinish;
-    final total = totalAreaSqFt * ratePerSqFt;
-    return total.round();
   }
 
   Future<void> _postInMarketplace() async {
@@ -1125,28 +1064,11 @@ class _HomeOwnerAluminumPanelsSummaryPageState
         title: widget.title,
         windowsText: '$_panelCount panels',
       );
-      final user = FirebaseAuth.instance.currentUser;
-      if (user != null) {
-        try {
-          final estimateDocId = '${user.uid}_${widget.designId}';
-          await FirebaseFirestore.instance.collection('notifications').add({
-            'targetUserId': user.uid,
-            'title': 'Project Posted',
-            'message':
-                'Your project "${widget.title}" is now live in the Marketplace. Fabricators can bid for 7 days.',
-            'createdAt': FieldValue.serverTimestamp(),
-            'isRead': false,
-            'type': 'info',
-            kHomeownerNotificationActionKey: homeownerNotificationActionValue(
-              HomeownerNotificationAction.projectPosted,
-            ),
-            'savedEstimateDocId': estimateDocId,
-            'designId': widget.designId,
-          });
-        } catch (e) {
-          appDebugLog('Firebase notification error: $e');
-        }
-      }
+      await const SavedEstimateCloudService().notifyProjectPosted(
+        designId: widget.designId,
+        title: widget.title,
+        screenName: 'HomeOwnerAluminumPanelsSummaryPage',
+      );
       if (!mounted) return;
       setState(() => _marketplacePosted = true);
       await AppSuccessFeedback.show(context, 'Posted in marketplace.');

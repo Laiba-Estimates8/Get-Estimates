@@ -29,6 +29,10 @@ Current result: `flutter analyze` is green, strict architecture verification is
 still red only because feature presentation files import Firebase packages or
 technical `core/**` helpers directly.
 
+Latest Lane J re-run on `2026-07-07`: legacy import gates, `core/** ->
+features/**`, `shared/** -> features/**`, and the default verification script
+all stayed green; only strict presentation-boundary verification remained red.
+
 Architecture verification entry point from the repo root:
 
 ```powershell
@@ -163,7 +167,9 @@ Additional architecture review notes:
 
 1. Complete Lanes K-N so the strict script stops reporting feature
    presentation-layer Firebase and technical core infrastructure imports.
-2. Re-run final Lane J verification after those lanes hand off cleanly.
+2. Re-run final Lane J verification after those lanes hand off cleanly and
+   `verify-homeowner-architecture.ps1 -Strict` stops reporting the current
+   presentation-boundary file list.
 3. Update the checklist percentage to 100% only when `verify-homeowner-architecture.ps1 -Strict`
    and `flutter analyze` are both green in the same worktree.
 

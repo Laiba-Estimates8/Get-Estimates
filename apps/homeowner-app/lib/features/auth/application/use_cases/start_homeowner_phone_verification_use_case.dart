@@ -10,7 +10,10 @@ import 'package:app/features/auth/domain/repositories/homeowner_auth_repository.
 import 'package:firebase_auth/firebase_auth.dart';
 
 class StartHomeownerPhoneVerificationUseCase {
-  StartHomeownerPhoneVerificationUseCase(this._repository, this._storage);
+  StartHomeownerPhoneVerificationUseCase(
+    this._repository, [
+    LocalStorageService? storage,
+  ]) : _storage = storage ?? LocalStorageService.instance;
 
   final HomeownerAuthRepository _repository;
   final LocalStorageService _storage;

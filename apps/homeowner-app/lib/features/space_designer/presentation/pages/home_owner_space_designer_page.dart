@@ -3,13 +3,10 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:app/app/router/app_router.dart';
-import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/space_designer/space_designer_room_icons_base64.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/features/estimates/shared/data/services/home_owner_category_backend_service.dart';
-import 'package:app/features/space_designer/application/usecases/load_space_rooms_usecase.dart';
-import 'package:app/features/space_designer/data/repositories/space_designer_repository_impl.dart';
 import 'package:app/features/space_designer/domain/entities/space_room.dart';
+import 'package:app/features/space_designer/data/support/space_designer_presentation_support.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/shared/widgets/home_owner_mint_sheet_layout.dart';
@@ -141,9 +138,7 @@ class _HomeOwnerSpaceDesignerPageState
 
   Future<void> _loadRoomsFromFirestore() async {
     try {
-      final rooms = await LoadSpaceRoomsUseCase(
-        SpaceDesignerRepositoryImpl(HomeOwnerCategoryBackendService()),
-      )();
+      final rooms = await loadSpaceDesignerRooms();
       final merged = rooms.map(_roomItemFromEntity).toList(growable: false);
       if (!mounted) return;
       setState(() {
@@ -152,14 +147,7 @@ class _HomeOwnerSpaceDesignerPageState
       });
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        unawaited(
-          FirestoreImagePrecache.warmUris(
-            context,
-            merged.map((r) => r.imageUrl ?? ''),
-            limit: 16,
-            logicalTileSize: 120,
-          ),
-        );
+        unawaited(warmSpaceDesignerRoomImages(context, rooms));
       });
     } catch (_) {
       if (!mounted) return;

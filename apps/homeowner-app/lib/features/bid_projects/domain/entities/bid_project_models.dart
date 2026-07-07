@@ -95,6 +95,16 @@ class HomeownerBidProjectView {
   final List<HomeownerBidResponse> responses;
 }
 
+class HomeownerBidChatContext {
+  const HomeownerBidChatContext({
+    required this.projectData,
+    required this.responseData,
+  });
+
+  final Map<String, dynamic> projectData;
+  final Map<String, dynamic> responseData;
+}
+
 class HomeownerBidChatMessage {
   const HomeownerBidChatMessage({
     required this.id,

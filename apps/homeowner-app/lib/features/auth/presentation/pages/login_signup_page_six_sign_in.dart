@@ -2,12 +2,12 @@ import 'dart:async' show StreamSubscription, unawaited;
 import 'dart:math' as math;
 
 import 'package:app/app/router/app_router.dart';
-import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/features/auth/application/models/sign_up_flow.dart';
 import 'package:app/features/auth/application/use_cases/restore_pending_homeowner_auth_use_case.dart';
 import 'package:app/features/auth/application/use_cases/start_homeowner_phone_verification_use_case.dart';
+import 'package:app/features/auth/data/datasources/homeowner_auth_local_data_source.dart';
 import 'package:app/features/auth/data/repositories/homeowner_auth_repository_impl.dart';
 import 'package:app/features/auth/domain/models/homeowner_otp_auth_flow.dart';
 import 'package:app/features/auth/domain/models/otp_auth_resolution.dart';
@@ -23,8 +23,6 @@ import 'package:app/features/inspiration_gallery/data/support/inspiration_galler
 import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/shared/widgets/legal_dialog.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
-import 'package:cloud_functions/cloud_functions.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -79,11 +77,8 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _phoneEntryCubit = HomeownerPhoneEntryCubit(
-      StartHomeownerPhoneVerificationUseCase(
-        _authRepository,
-        LocalStorageService.instance,
-      ),
-      RestorePendingHomeownerAuthUseCase(LocalStorageService.instance),
+      StartHomeownerPhoneVerificationUseCase(_authRepository),
+      RestorePendingHomeownerAuthUseCase(),
     );
     _phoneEntrySubscription = _phoneEntryCubit.stream.listen(
       _handlePhoneEntryStateChanged,
@@ -110,7 +105,8 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
         });
       }
     } else {
-      final pending = LocalStorageService.instance.getPendingPhoneAuth();
+      final pending = HomeownerAuthLocalDataSource.instance
+          .getPendingPhoneAuth();
       if (pending != null) {
         _allowProfileCompletion = pending.allowProfileCompletion;
       }
@@ -165,12 +161,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
         if (message.isNotEmpty) {
           setState(() => _signInError = message);
         }
-        await _showVerificationFailure(
-          error: FirebaseAuthException(
-            code: 'operation-not-allowed',
-            message: state.message,
-          ),
-        );
+        await _showVerificationFailure(error: Exception(state.message));
         _phoneEntryCubit.clearTransientState();
         return;
       case HomeownerPhoneEntryStatus.idle:
@@ -248,7 +239,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
     await _authRepository.verifyPhoneNumber(
       phoneNumber: phoneNumber,
       timeout: const Duration(seconds: 60),
-      verificationCompleted: (PhoneAuthCredential credential) async {
+      verificationCompleted: (credential) async {
         logPhoneAuthCallback(
           'login_signup_six.verifyPhoneNumber(verificationCompleted)',
           elapsedMs: stopwatch.elapsedMilliseconds,
@@ -260,7 +251,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
           await _finalizeVerifiedSession();
         } catch (e, st) {
           if (!mounted) return;
-          if (e is FirebaseFunctionsException) {
+          if (isFirebaseFunctionsException(e)) {
             logPhoneAuthFunctionsException(
               'login_signup_six.verifyPhoneNumber(verificationCompleted)',
               e,
@@ -277,19 +268,20 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
           await _showVerificationFailure();
         }
       },
-      verificationFailed: (FirebaseAuthException e) async {
+      verificationFailed: (e) async {
         logPhoneAuthCallback(
           'login_signup_six.verifyPhoneNumber(verificationFailed)',
           elapsedMs: stopwatch.elapsedMilliseconds,
         );
-        if (e.code == 'missing-recaptcha-token') {
+        final errorDetails = PhoneAuthErrorDetails.from(e);
+        if (errorDetails.code == 'missing-recaptcha-token') {
           appDebugLog(
             '[PhoneAuth] login_signup_six missing-recaptcha-token diagnostics: '
             'debugMode=$kDebugMode currentUserPresent=${_authRepository.currentUser != null}',
           );
         }
         if (!mounted) return;
-        await LocalStorageService.instance.clearPendingPhoneAuth();
+        await HomeownerAuthLocalDataSource.instance.clearPendingPhoneAuth();
         logPhoneAuthException(
           'login_signup_six.verifyPhoneNumber(verificationFailed)',
           e,
@@ -299,14 +291,15 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
         await _showVerificationFailure(error: e);
       },
       codeSent: (String verificationId, int? resendToken) async {
-        await LocalStorageService.instance.updatePendingPhoneAuthHybridState(
-          channel: 'phone',
-          sessionId: '',
-          cooldownSeconds: cooldownSeconds,
-          resendAttempt: resendAttempt,
-          phoneFallbackUnlocked: true,
-          verificationId: verificationId,
-        );
+        await HomeownerAuthLocalDataSource.instance
+            .updatePendingPhoneAuthHybridState(
+              channel: 'phone',
+              sessionId: '',
+              cooldownSeconds: cooldownSeconds,
+              resendAttempt: resendAttempt,
+              phoneFallbackUnlocked: true,
+              verificationId: verificationId,
+            );
         logPhoneAuthCallback(
           'login_signup_six.verifyPhoneNumber(codeSent)',
           elapsedMs: stopwatch.elapsedMilliseconds,
@@ -395,7 +388,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
     await Future<void>.delayed(const Duration(milliseconds: 1200));
   }
 
-  Future<void> _showVerificationFailure({FirebaseAuthException? error}) async {
+  Future<void> _showVerificationFailure({Object? error}) async {
     if (!mounted) return;
     await _verificationDialog.showFailure(
       context,
@@ -433,8 +426,8 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
       case OtpAuthResolutionStatus.signinSuccess:
       case OtpAuthResolutionStatus.legacyMigrationCompleted:
       case OtpAuthResolutionStatus.signupCreated:
-        await LocalStorageService.instance.clearPendingPhoneAuth();
-        await LocalStorageService.instance.setIsLoggedIn(true);
+        await HomeownerAuthLocalDataSource.instance.clearPendingPhoneAuth();
+        await HomeownerAuthLocalDataSource.instance.setIsLoggedIn(true);
         if (!mounted) return;
         unawaited(warmInspirationGalleryForSignedInUser());
         await _showVerificationSuccess(
@@ -453,10 +446,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
       case OtpAuthResolutionStatus.signupPhoneExists:
       case OtpAuthResolutionStatus.phoneConflict:
       case OtpAuthResolutionStatus.legacyMigrationRequired:
-        throw FirebaseAuthException(
-          code: 'operation-not-allowed',
-          message: friendlyOtpResolutionMessage(resolution),
-        );
+        throw Exception(friendlyOtpResolutionMessage(resolution));
     }
   }
 
@@ -472,8 +462,8 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
       case OtpAuthResolutionStatus.signinSuccess:
       case OtpAuthResolutionStatus.legacyMigrationCompleted:
       case OtpAuthResolutionStatus.signupCreated:
-        await LocalStorageService.instance.clearPendingPhoneAuth();
-        await LocalStorageService.instance.setIsLoggedIn(true);
+        await HomeownerAuthLocalDataSource.instance.clearPendingPhoneAuth();
+        await HomeownerAuthLocalDataSource.instance.setIsLoggedIn(true);
         if (!mounted) return;
         unawaited(warmInspirationGalleryForSignedInUser());
         await _showVerificationSuccess(
@@ -492,10 +482,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
       case OtpAuthResolutionStatus.signupPhoneExists:
       case OtpAuthResolutionStatus.phoneConflict:
       case OtpAuthResolutionStatus.legacyMigrationRequired:
-        throw FirebaseAuthException(
-          code: 'operation-not-allowed',
-          message: friendlyOtpResolutionMessage(resolution),
-        );
+        throw Exception(friendlyOtpResolutionMessage(resolution));
     }
   }
 
@@ -503,7 +490,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
 
   Future<void> _handleSigninNoAccount(String phoneNumber) async {
     if (!_allowProfileCompletion) {
-      await LocalStorageService.instance.clearPendingPhoneAuth();
+      await HomeownerAuthLocalDataSource.instance.clearPendingPhoneAuth();
       if (!mounted) return;
       await AppMessagePopup.show(
         context,
@@ -518,7 +505,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
       return;
     }
 
-    await LocalStorageService.instance.clearPendingPhoneAuth();
+    await HomeownerAuthLocalDataSource.instance.clearPendingPhoneAuth();
     if (!mounted) return;
     final draft = await HomeownerGuestProfileCompletionSheet.show(
       context,
@@ -526,7 +513,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
     );
     if (draft == null) {
       await _authRepository.discardCurrentPhoneAuthSession();
-      await LocalStorageService.instance.setIsLoggedIn(false);
+      await HomeownerAuthLocalDataSource.instance.setIsLoggedIn(false);
       if (!mounted) return;
       Navigator.of(
         context,
@@ -546,7 +533,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
       case OtpAuthResolutionStatus.signupCreated:
       case OtpAuthResolutionStatus.signinSuccess:
       case OtpAuthResolutionStatus.legacyMigrationCompleted:
-        await LocalStorageService.instance.setIsLoggedIn(true);
+        await HomeownerAuthLocalDataSource.instance.setIsLoggedIn(true);
         if (!mounted) return;
         unawaited(warmInspirationGalleryForSignedInUser());
         await _showVerificationSuccess(
@@ -560,7 +547,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
       case OtpAuthResolutionStatus.phoneConflict:
       case OtpAuthResolutionStatus.legacyMigrationRequired:
         await _authRepository.discardCurrentPhoneAuthSession();
-        await LocalStorageService.instance.setIsLoggedIn(false);
+        await HomeownerAuthLocalDataSource.instance.setIsLoggedIn(false);
         if (!mounted) return;
         await AppMessagePopup.show(
           context,

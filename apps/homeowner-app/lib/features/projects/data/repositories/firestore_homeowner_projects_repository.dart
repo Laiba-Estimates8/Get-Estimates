@@ -4,7 +4,11 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 class FirestoreHomeownerProjectsRepository
     implements HomeownerProjectsRepository {
-  FirestoreHomeownerProjectsRepository(this._firestore);
+  FirestoreHomeownerProjectsRepository([FirebaseFirestore? firestore])
+    : _firestore = firestore ?? FirebaseFirestore.instance;
+
+  static final FirestoreHomeownerProjectsRepository instance =
+      FirestoreHomeownerProjectsRepository();
 
   final FirebaseFirestore _firestore;
 

@@ -3,10 +3,10 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:app/app/router/app_router.dart';
-import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/space_designer/space_designer_room_icons_base64.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/estimates/shared/data/services/home_owner_category_backend_service.dart';
+import 'package:app/features/estimates/shared/data/services/estimate_image_warmup_service.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/shared/widgets/home_owner_mint_sheet_layout.dart';
@@ -154,7 +154,7 @@ class _HomeOwnerCeilingsPageState extends State<HomeOwnerCeilingsPage> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         unawaited(
-          FirestoreImagePrecache.warmUris(
+          EstimateImageWarmupService.warmUris(
             context,
             merged.map((r) => r.imageUrl ?? ''),
             limit: 16,

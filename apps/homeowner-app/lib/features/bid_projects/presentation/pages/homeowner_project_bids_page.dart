@@ -2,6 +2,7 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/shared/widgets/embedded_svg_picture.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/features/bid_projects/data/repositories/firestore_bid_projects_repository.dart';
 import 'package:app/features/bid_projects/domain/entities/bid_project_models.dart';
 import 'package:app/features/bid_projects/domain/usecases/accept_bid_usecase.dart';
@@ -15,8 +16,6 @@ import 'package:app/shared/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -124,7 +123,7 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
       );
     }
 
-    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final uid = HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid;
     if (uid == null) {
       return Center(
         child: Text(
@@ -1052,13 +1051,11 @@ class _BidFabricatorAvatar extends StatelessWidget {
         child: _avatarFallback(_initialsForName(bid.bidderName)),
       );
     }
-    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance
-          .collection('fabricators')
-          .doc(bid.vendorId)
-          .snapshots(),
+    return StreamBuilder<String?>(
+      stream: FirestoreHomeownerBidProjectsRepository.instance
+          .watchFabricatorAvatarUri(bid.vendorId),
       builder: (context, snap) {
-        final uri = resolveFirestoreImageUri(snap.data?.data())?.trim() ?? '';
+        final uri = (snap.data ?? '').trim();
         return _avatarShell(
           data,
           child: uri.isNotEmpty

@@ -1,6 +1,5 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/shared/widgets/estimate_folder_icons.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// Route name for opening a saved estimate detail screen (matches Estimates tab).
 String savedEstimateDetailRoute(Map<String, dynamic> doc) {
@@ -160,9 +159,15 @@ Map<String, dynamic> savedEstimateDetailArguments(Map<String, dynamic> doc) {
 }
 
 /// Formats Firestore [updatedAt] for estimate list rows.
-String formatSavedEstimateListDate(Timestamp? updatedAt) {
+String formatSavedEstimateListDate(Object? updatedAt) {
   if (updatedAt == null) return '';
-  final date = updatedAt.toDate();
+  final dynamic timestamp = updatedAt;
+  final DateTime date;
+  try {
+    date = timestamp.toDate() as DateTime;
+  } catch (_) {
+    return '';
+  }
   const months = <String>[
     'Jan',
     'Feb',
