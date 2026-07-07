@@ -3,6 +3,7 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/features/notifications/data/repositories/homeowner_notifications_repository.dart';
 import 'package:app/features/notifications/domain/entities/homeowner_notification_item.dart';
+import 'package:app/features/notifications/domain/entities/homeowner_notification_payload.dart';
 import 'package:app/features/notifications/presentation/cubit/homeowner_notifications_cubit.dart';
 import 'package:app/features/notifications/application/homeowner_notification_navigation.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_bottom_nav.dart';
@@ -120,7 +121,8 @@ class HomeownerNotificationPage extends StatelessWidget {
     final message = item.message.toLowerCase();
     final action = item.action;
 
-    if (action == 'bid_received' ||
+    if (parseHomeownerNotificationAction(action) ==
+            HomeownerNotificationAction.bidReceived ||
         title.contains('new bid') ||
         message.contains('submitted a bid')) {
       return (

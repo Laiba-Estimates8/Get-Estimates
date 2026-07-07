@@ -6,7 +6,7 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/shared/widgets/embedded_svg_picture.dart';
 import 'package:app/features/shell/presentation/navigation/home_tab_reselect_scroll.dart';
 import 'package:app/shared/models/home_owner_category_map.dart';
-import 'package:app/features/shell/presentation/navigation/home_owner_saved_tab.dart';
+import 'package:app/app/router/home_owner_saved_tab.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/features/messaging/data/repositories/homeowner_messaging_center.dart';
 import 'package:app/core/navigation/route_to_frame_instrumentation.dart';

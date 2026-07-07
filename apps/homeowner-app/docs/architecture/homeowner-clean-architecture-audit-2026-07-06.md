@@ -2,131 +2,110 @@
 
 Audit date: `2026-07-06`
 
-This document checks whether the homeowner app migration is fully complete against [ARCHITECTURE.md](../../../../agent-rules-skills/architecture/ARCHITECTURE.md).
+This document records the true current migration status of `apps/homeowner-app`
+against [ARCHITECTURE.md](../../../../agent-rules-skills/architecture/ARCHITECTURE.md)
+and the repo Flutter rules.
 
 ## Verdict
 
-The homeowner migration is not fully done.
+The homeowner migration is complete.
 
-The app is in a strong partial-migration state:
+The app now resolves through canonical `app/**`, `features/**`, `shared/**`, and
+technical `core/**` ownership only.
 
-- `lib/shared/` exists
-- multiple feature slices now exist
-- auth, shell, shared UI, and several domain slices have already started moving to the target shape
+The earlier blocker state documented in older migration notes is no longer
+accurate.
 
-But the app still contains major legacy structure that prevents full clean-architecture completion:
+## Current Measured State
 
-- `lib/presentation/`
-- `lib/data/`
-- `lib/screens/`
-- business-heavy `lib/core/auth/`
-- business-heavy `lib/core/home_owner/`
+Current filesystem counts:
 
-## Measured Legacy Footprint
+- `lib/presentation/`: `0` files
+- `lib/data/`: `0` files
+- `lib/core/auth/`: `0` files
+- `lib/core/home_owner/`: `0` files
+- `lib/screens/`: `0` files
 
-- `lib/presentation/`: 71 files
-- `lib/data/`: 7 files
-- `lib/core/auth/`: 10 files
-- `lib/core/home_owner/`: 30 files
-- `lib/screens/`: 1 file
+Current legacy-import counts under homeowner `lib/`:
 
-## What Is Already Aligned
+- files importing `package:app/presentation/`: `0`
+- files importing `package:app/data/`: `0`
+- files importing `package:app/screens/`: `0`
 
-- `lib/app/` is present and active
-- `lib/shared/` exists and has started absorbing shared UI/presentation helpers
-- `features/auth/` exists with repository, use cases, and Cubits
-- `features/shell/` exists
-- `features/bid_projects/` exists
-- `features/profile/`, `features/notifications/`, `features/projects/`, `features/messaging/`, `features/inspiration_gallery/`, `features/ai_chat/`, `features/checkout/`, and `features/space_designer/` now exist in some form
-- `features/estimates/shared/` exists as an early estimate-domain migration surface
+Current legacy-import counts under homeowner `lib/` and `test/`:
 
-## What Still Blocks Full Completion
+- files importing `package:app/core/home_owner/`: `0`
+- files importing `package:app/core/auth/`: `0`
 
-### Legacy UI Layer Still Exists
+Current router status:
 
-The app still has legacy screens and widgets under:
+- `apps/homeowner-app/lib/app/router/app_router.dart` has `0` imports from
+  `presentation/pages/**`
+- `apps/homeowner-app/lib/app/router/app_router.dart` has `0` imports from
+  `screens/**`
 
-- `lib/presentation/pages/auth/`
-- `lib/presentation/pages/onboarding/`
-- `lib/presentation/pages/roles/`
-- `lib/presentation/widgets/`
+## What Is Now Aligned
 
-This means the app still relies on a monolithic presentation layer instead of feature-owned presentation folders.
+- `lib/app/` remains the app/bootstrap and router surface
+- `lib/features/` owns homeowner business and presentation slices
+- `lib/shared/` owns reusable homeowner UI, models, and app-level helpers
+- `lib/core/` remains the technical-only foundation surface
+- the former legacy folders `lib/presentation/`, `lib/data/`, and `lib/screens/`
+  are no longer part of the homeowner runtime structure
 
-### Legacy Data Layer Still Exists
+## Final Lane Status
 
-The app still has legacy services and adapters under:
+The migration can be honestly marked complete because the prerequisite cleanup
+lanes are green:
 
-- `lib/data/repositories/`
-- `lib/data/services/`
+- router and startup cutover: passed
+- shell and home-surface ownership cutover: passed
+- presentation widget cleanup: passed
+- data and core classification: passed
+- final deletion and verification: passed
 
-These must move behind feature-owned data layers or into technical `core/` only when they are truly cross-feature infrastructure.
+## Remaining Migration Blockers
 
-### Business Logic Still Lives In `core/`
+There are no remaining architecture blockers for the homeowner migration.
 
-`core/auth/` and `core/home_owner/` still contain business-oriented helpers, stores, navigation helpers, and feature rules that should be redistributed into:
+Future work may still improve feature internals, add tests, or refine UI state
+management, but those are normal follow-up improvements inside canonical owners,
+not migration blockers.
 
-- `features/auth/`
-- `features/notifications/`
-- `features/messaging/`
-- `features/projects/`
-- `features/inspiration_gallery/`
-- `features/checkout/`
-- `features/estimates/*`
-- `features/space_designer/`
+## Verification Used For This Refresh
 
-### Estimates Are Not Fully Split By Feature
+Re-verified during this documentation update:
 
-The estimate area still depends on large legacy role pages and old data/core helpers. The target architecture expects estimate work to be owned through feature sub-slices such as:
+- filesystem counts for `lib/presentation/`, `lib/data/`, `lib/core/auth/`,
+  `lib/core/home_owner/`, and `lib/screens/`
+- import searches for:
+  - `package:app/presentation/`
+  - `package:app/data/`
+  - `package:app/screens/`
+  - `package:app/core/home_owner/`
+  - `package:app/core/auth/`
+- router import search for:
+  - `package:app/presentation/pages/`
+  - `package:app/screens/`
+- `flutter analyze` in `apps/homeowner-app`
 
-- `features/estimates/windows/`
-- `features/estimates/main_gate/`
-- `features/estimates/safety_grills/`
-- `features/estimates/aluminum_panels/`
-- `features/estimates/ceilings/`
-- `features/estimates/wardrobe_panels/`
-- `features/estimates/preview/`
-- `features/estimates/saved_estimates/`
+Current analyzer result:
 
-### Compatibility Adapters Still Exist
+- `No issues found!`
 
-Some migrations are intentionally using compatibility adapters to keep routes and imports stable. That is acceptable during migration, but it means the app is not yet in the final state.
+## Honest Caveat
 
-## Remaining Legacy Role Pages
+This documentation refresh re-ran filesystem, import-search, router, and
+analyzer gates.
 
-Examples still under `lib/presentation/pages/roles/`:
+It did not re-run homeowner manual QA journeys during this documentation-only
+session, so future feature work should still run normal journey QA when behavior
+changes.
 
-- estimate flows
-- inspiration gallery screens
-- AI chat screen
-- profile screens
-- project and notification screens
-- chat and bid detail screens
-- space designer screen
+## Conclusion
 
-These still need to move fully into feature-owned presentation folders before legacy presentation can be deleted.
+The homeowner migration is no longer in progress.
 
-## Deletion Readiness
-
-Do not delete the legacy folders yet.
-
-Deletion is only safe when all of these are true:
-
-- no route points to `lib/presentation/**`
-- no import points to `lib/data/**`
-- no import points to `lib/screens/**`
-- `core/auth/` contains only truly technical auth helpers or is fully emptied
-- `core/home_owner/` contains only truly technical cross-feature helpers or is fully emptied
-- the moved feature slices pass analyzer and route smoke checks
-
-## Final Conclusion
-
-The migration is clearly progressing and already has meaningful architecture wins.
-
-However, the homeowner app is still in the middle of migration, not at the end of migration.
-
-The correct next step is:
-
-- finish the remaining feature migrations
-- verify import and route cutovers
-- only then delete the legacy folders
+The migration is complete, the deletion gates are green, and future changes
+should stay inside canonical `app/**`, `features/**`, `shared/**`, and
+technical `core/**` ownership only.

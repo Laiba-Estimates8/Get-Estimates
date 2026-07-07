@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:app/features/auth/application/models/homeowner_auth_access.dart';
+import 'package:app/shared/models/homeowner_auth_access.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/features/auth/data/repositories/homeowner_auth_repository_impl.dart';
 import 'package:firebase_auth/firebase_auth.dart';

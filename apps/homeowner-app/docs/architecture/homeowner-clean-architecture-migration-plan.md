@@ -1,104 +1,164 @@
 # Homeowner App Clean Architecture Migration Plan
 
-This document is the source of truth for moving `apps/homeowner-app` to the target structure defined in [ARCHITECTURE.md](../../../../agent-rules-skills/architecture/ARCHITECTURE.md).
+This document is the current source-of-truth plan for the homeowner app
+migration against
+[ARCHITECTURE.md](../../../../agent-rules-skills/architecture/ARCHITECTURE.md).
 
-## Goal
+## Current Status
 
-Finish the homeowner migration all the way to the target clean architecture end state:
+The homeowner app has completed the legacy-folder migration, router cutover,
+and final legacy deletion.
 
-- feature-based ownership under `lib/features/`
-- technical-only `lib/core/`
-- reusable app-wide code under `lib/shared/`
-- no active production dependency on legacy `lib/presentation/`, `lib/data/`, or `lib/screens/`
+The app is also analyzer-clean as of `2026-07-07`:
 
-## Real Status On 2026-07-06
+- `flutter analyze` in `apps/homeowner-app` -> `No issues found!`
 
-The homeowner migration is in the final cleanup phase, not the early migration phase.
+The latest Lane D recheck also cleared the strict `core/** -> features/**`
+import gate:
 
-Current measured blocker counts:
+- `rg "package:app/features/" apps/homeowner-app/lib/core` -> `0` matches
 
-- `lib/presentation/`: 12 files
-- `lib/data/`: 4 files
-- `lib/core/auth/`: 10 files
-- `lib/core/home_owner/`: 22 files
-- `lib/screens/`: 0 files on disk, but 1 legacy `screens` import still exists in the router
-- live files importing `package:app/presentation/`: 42
-- live files importing `package:app/data/`: 4
-- live files importing `package:app/screens/`: 1
-- legacy route imports still present in `app_router.dart`: 7
+Final architecture completion still needs a dedicated Lane E audit after the
+active implementation handoffs are reconciled.
 
-This means:
+## What Is Complete
 
-- the migration is much closer to completion than the earlier docs described
-- most feature destinations already exist
-- the remaining work is now a controlled final cutover and deletion program
-- the app is still not 100 percent complete yet, so deletion must remain gated
+The following migration goals are already complete:
 
-## What Is Already Substantially Migrated
+- feature-first ownership under `lib/features/`
+- reusable app-level ownership under `lib/shared/`
+- router and startup ownership under `lib/app/`
+- deletion of legacy `lib/presentation/`
+- deletion of legacy `lib/data/`
+- deletion of legacy `lib/screens/`
+- deletion of business-owned `lib/core/auth/`
+- deletion of business-owned `lib/core/home_owner/`
 
-These areas should now be treated as cleanup and ownership convergence, not first-pass migration:
+## Verified Legacy Deletion Gates On 2026-07-07
 
-- `features/auth`
-- `features/shell`
-- `features/profile`
-- `features/notifications`
-- `features/messaging`
-- `features/projects`
-- `features/bid_projects`
-- `features/inspiration_gallery`
-- `features/ai_chat`
-- `features/space_designer`
-- `features/checkout`
-- `features/estimates/**`
-- `shared/` baseline widgets and presentation helpers
+Filesystem counts:
 
-## What Still Blocks 100 Percent Completion
+- `lib/presentation/`: `0`
+- `lib/data/`: `0`
+- `lib/core/auth/`: `0`
+- `lib/core/home_owner/`: `0`
+- `lib/screens/`: `0`
 
-### Blocker 1 - Router Still Imports Legacy Paths
+Legacy import counts under homeowner `lib/` and `test/`:
 
-`apps/homeowner-app/lib/app/router/app_router.dart` still imports:
+- `package:app/presentation/`: `0`
+- `package:app/data/`: `0`
+- `package:app/screens/`: `0`
+- `package:app/core/home_owner/`: `0`
+- `package:app/core/auth/`: `0`
 
-- `presentation/pages/onboarding/splash_page.dart`
-- `presentation/pages/onboarding/onboarding_page_two.dart`
-- `presentation/pages/onboarding/onboarding_page_three.dart`
-- `presentation/pages/roles/fabricator_interface_page.dart`
-- `presentation/pages/roles/home_owner_home_browse_placeholder_page.dart`
-- `presentation/pages/roles/home_owner_help_page.dart`
-- `screens/test_watermark_screen.dart`
+These deletion gates remain green.
 
-### Blocker 2 - Feature Pages Still Import Legacy Presentation Widgets
+## Remaining Architecture Checkpoint
 
-The remaining `presentation` imports are concentrated in:
+`ARCHITECTURE.md` requires:
 
-- shell/home surface
-- bid-project widgets and pages
-- projects widgets and pages
-- notifications and messaging pages
-- checkout pages
-- inspiration product-details page
-- many estimate pages
+- `core/` is technical infrastructure only
+- `core must not depend on features`
 
-### Blocker 3 - A Small Legacy Data Layer Still Has Live Consumers
+The previous remaining blocker was:
 
-The remaining `data` imports are concentrated in:
+- `rg "package:app/features/" apps/homeowner-app/lib/core` returned matches
 
-- pricing helpers used by bid-project and project summary widgets
-- legacy category backend export path
-- technical AI estimate support
+The latest Lane D check on `2026-07-07` returned zero matches. Current blocking
+imports:
 
-### Blocker 4 - Business-Oriented Homeowner Helpers Still Live In `core/home_owner/`
+- None found by the latest core-boundary search
 
-`core/home_owner/` is smaller now, but final classification is still required for:
+## Final Audit Status On 2026-07-07
 
-- home interface ownership
-- estimate options and helper assets
-- cart and purchased-assets support
-- saved/shell navigation support
-- remaining business-facing stores and helper utilities
+`Lane E - Final Verification And Merge Audit` is still required.
 
-### Blocker 5 - Temporary Compatibility Adapters Still Exist Intentionally
+The legacy deletion lanes are green, and the latest core-boundary search is
+green, but final architecture completion should not be claimed until
+implementation handoffs are reconciled and Lane E re-runs the final checks:
 
-Some legacy files are still acting as safe bridge points. They must be removed only after imports and route ownership are fully cut over.
+- `Lane B - Shared/App Rehoming Support` is still marked `In progress`
+- `Lane C - Messaging And Notification Ownership Follow-Through` is still marked `In progress`
+- `Lane D - AI Chat And Estimate Assistant Ownership` has handed off as passed
+- Lane E must re-read the latest handoffs before marking the migration
+  architecture-complete
+
+Final checks for Lane E:
+
+- `rg "package:app/features/" apps/homeowner-app/lib/core`
+- `flutter analyze`
+
+## Latest Lane E Re-Audit On 2026-07-07
+
+Lane E re-read the rule stack and coordination record again and did not run the
+final completion gates. The audit remains blocked because active implementation
+claims are still open and there is no completed handoff showing that Lanes A-D
+are all green.
+
+Current blockers from that earlier audit:
+
+- Lane A has not passed the core-boundary cleanup gate yet
+- Lane B has no completed handoff
+- Lane C has no completed handoff
+- Lane D is still in progress on the AI chat and estimate-assistant ownership
+  files that overlap the remaining core-boundary cleanup area
+
+Lane D has since handed off cleanly and removed the AI assistant blocker from
+`core/**`.
+
+## Next Execution Prompt
+
+Use this prompt only if Lane E finds the core-boundary gate has regressed:
+
+```md
+Lane A - Core Boundary Cleanup
+
+Fix every homeowner `core -> features` import so `core/**` is technical-only
+again per `ARCHITECTURE.md`.
+
+Start with:
+- the files returned by `rg "package:app/features/" apps/homeowner-app/lib/core`
+
+Rules:
+- keep `core/**` technical only
+- move business-owned logic back to `features/**`, `shared/**`, or `app/**`
+- do not recreate legacy `presentation/`, `data/`, or `screens/`
+- keep backend access inside feature repositories/datasources
+- do not change shared Firebase contracts
+
+Expected outcome:
+- `rg "package:app/features/" apps/homeowner-app/lib/core` returns zero
+- `flutter analyze` stays clean
+
+Suggested migration direction:
+- move auth-intent cross-feature value ownership out of `features/auth` and
+  into a shared or app-level owner
+- move gallery-specific warmup orchestration out of `core/images`
+- move homeowner notification navigation and messaging bootstrap out of
+  `core/services/notification_service.dart`
+- keep AI estimate assistant ownership in
+  `features/ai_chat/data/services/home_owner_ai_estimate_assistant.dart`
+```
+
+## Recommended Execution Order
+
+1. Remove shared value-model leakage from `core/storage/`
+2. Split gallery/business warmup ownership away from `core/images/`
+3. Re-home feature navigation/bootstrap behavior out of
+   `core/services/notification_service.dart`
+4. Keep AI estimate assistant behavior in the feature-owned AI chat service
+5. Re-run boundary verification and analyzer
+
+## Success Gates
+
+The migration can be honestly treated as fully architecture-complete only when
+all of these are true at the same time:
+
+1. legacy folder deletion gates stay green
+2. router imports stay clean
+3. `rg "package:app/features/" apps/homeowner-app/lib/core` returns zero
+4. `flutter analyze` returns `No issues found!`
 
 ## Final Target Structure
 
@@ -131,148 +191,8 @@ apps/homeowner-app/lib/
         └── windows/
 ```
 
-## Final Migration Principles
+## Honest Conclusion
 
-- Do not create new business logic in `lib/presentation/`, `lib/data/`, or `lib/screens/`.
-- Do not delete legacy files until route and import gates are clean.
-- Prefer one owner per file.
-- Move import ownership first, then delete adapters.
-- Keep `core/` technical only.
-- Keep reusable app-wide UI under `shared/`.
-- Keep feature-specific UI inside its feature.
-
-## Five-Chat Final Execution Model
-
-Use exactly five chats. Each chat owns one lane only.
-
-### Chat 1 - Router And Startup Lane
-
-Owns:
-
-- `apps/homeowner-app/lib/app/router/**`
-- new feature-owned onboarding, help, placeholder, and fabricator route targets
-- `apps/homeowner-app/lib/main.dart` only if needed for route/startup cleanup
-
-Must finish:
-
-- cut router imports off legacy onboarding, help, placeholder, fabricator, and debug paths
-- create canonical feature-owned page locations where missing
-- reduce or delete the last legacy route-owner pages only after the router is clean
-
-Must not edit:
-
-- bid-project pricing widgets
-- estimate widget cleanup
-- auth internals beyond stable feature-owned entry points
-
-### Chat 2 - Shell And Home Surface Lane
-
-Owns:
-
-- `apps/homeowner-app/lib/features/shell/**`
-- home surface ownership now still living under legacy `presentation/pages/roles/home_owner_interface_page.dart`
-- shell-specific legacy widgets and helpers
-
-Must finish:
-
-- move home-surface ownership behind feature-owned shell pages/widgets
-- cut `HomeOwnerMainShell` off legacy home interface and floating-cart dependencies
-- classify shell-only helpers out of `core/home_owner/` where practical
-
-Must not edit:
-
-- bid-project pricing
-- estimate feature pages outside shell ownership
-- shared router ownership except through agreed handoff
-
-### Chat 3 - Shared Widget And Legacy Presentation Import Lane
-
-Owns:
-
-- remaining reusable legacy widgets under `apps/homeowner-app/lib/presentation/widgets/**`
-- new canonical destinations under `apps/homeowner-app/lib/shared/**`
-- feature-local widget moves when a widget is not truly shared
-
-Must finish:
-
-- drive the remaining 42 live `presentation` imports toward `shared/**`, `features/**`, or `features/shell/**`
-- remove summary, mint-sheet, wizard, bottom-nav, CTA, gallery, and preview adapters from the remaining feature pages
-- leave only wrappers that are still genuinely needed by other active lanes
-
-Must not edit:
-
-- router startup ownership
-- auth business logic
-- backend service contracts
-
-### Chat 4 - Data And Core Classification Lane
-
-Owns:
-
-- remaining `apps/homeowner-app/lib/data/**`
-- remaining business-owned files under `apps/homeowner-app/lib/core/auth/**`
-- remaining business-owned files under `apps/homeowner-app/lib/core/home_owner/**`
-- feature-owned replacements under `features/**` or technical replacements under `core/**`
-
-Must finish:
-
-- remove the last 4 live `data` imports
-- classify remaining `core/auth` and `core/home_owner` files into feature-owned, shared, or technical-only homes
-- leave behind only technical files that truly belong in `core/`
-
-Must not edit:
-
-- startup/router page ownership except stable import updates
-- unrelated UI cleanup unless required for a moved core/data owner
-
-### Chat 5 - Final Deletion And Verification Lane
-
-Owns:
-
-- final cleanup across `lib/presentation/`, `lib/data/`, `lib/screens/`, `core/auth/`, and `core/home_owner/`
-- final doc status and deletion evidence
-
-Must finish:
-
-- verify Chats 1 to 4 have cleared their gates
-- delete legacy folders and wrappers in safe order
-- run final import searches and analyzer checks
-- update docs to reflect true completion state
-
-Must not start deletion until:
-
-- router legacy imports are zero
-- live `presentation` imports are zero
-- live `data` imports are zero
-- live `screens` imports are zero
-
-## Required Chat Sequence
-
-Use this execution order:
-
-1. Chat 1
-2. Chat 2
-3. Chat 3
-4. Chat 4
-5. Chat 5
-
-Chats 2, 3, and 4 may run in parallel only if they follow the coordination file exactly and do not claim the same touchpoint files.
-
-## Definition Of Done
-
-The homeowner migration is 100 percent complete only when all of these are true:
-
-- `lib/presentation/` is deleted
-- `lib/data/` is deleted
-- `lib/screens/` has no live import and no remaining purpose
-- `core/auth/` contains no feature business ownership
-- `core/home_owner/` contains no feature business ownership
-- `app_router.dart` imports only canonical `features/**`, `shared/**`, `app/**`, or technical `core/**` paths
-- no file under `apps/homeowner-app/lib` imports `package:app/presentation/`
-- no file under `apps/homeowner-app/lib` imports `package:app/data/`
-- no file under `apps/homeowner-app/lib` imports `package:app/screens/`
-- the remaining homeowner app structure matches the repo architecture rules
-
-## Immediate Next Step
-
-Use the updated five-chat prompt pack and the updated coordination file as the only approved final migration workflow.
+The homeowner app is complete from a legacy-deletion perspective, but it still
+has one architecture-hardening lane left before it fully matches the strict
+`ARCHITECTURE.md` rule set.

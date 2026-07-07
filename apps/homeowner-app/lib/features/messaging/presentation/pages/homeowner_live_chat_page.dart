@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:app/app/router/app_router.dart';
-import 'package:app/features/messaging/data/repositories/homeowner_messaging_center.dart';
 import 'package:app/core/services/app_error_monitoring.dart';
-import 'package:app/core/services/home_owner_ai_chat_client.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
+import 'package:app/features/ai_chat/data/services/home_owner_ai_chat_client.dart';
+import 'package:app/features/messaging/data/repositories/homeowner_messaging_center.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/shared/presentation/responsive_page.dart';

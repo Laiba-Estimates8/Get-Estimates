@@ -1,7 +1,6 @@
 import 'dart:async' show StreamSubscription, unawaited;
 
 import 'package:app/app/router/app_router.dart';
-import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/features/auth/application/models/sign_up_flow.dart';
 import 'package:app/features/auth/application/use_cases/restore_pending_homeowner_auth_use_case.dart';
@@ -15,6 +14,7 @@ import 'package:app/features/auth/presentation/config/otp_channel_entry_options.
 import 'package:app/features/auth/presentation/support/otp_auth_resolution_messages.dart';
 import 'package:app/features/auth/presentation/support/phone_auth_error_messages.dart';
 import 'package:app/features/auth/presentation/widgets/phone_verification_status_dialog.dart';
+import 'package:app/features/inspiration_gallery/data/support/inspiration_gallery_image_warmup.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
@@ -403,7 +403,7 @@ class _LoginSignupPageFourPhoneNumberState
         await LocalStorageService.instance.clearPendingPhoneAuth();
         await LocalStorageService.instance.setIsLoggedIn(true);
         if (!mounted) return;
-        unawaited(FirestoreImagePrecache.warmGalleryForSignedInUser());
+        unawaited(warmInspirationGalleryForSignedInUser());
         await _showVerificationSuccess(
           message:
               resolution.status ==

@@ -1,10 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
-
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/firebase_options.dart';
-import 'package:app/features/messaging/data/repositories/homeowner_messaging_center.dart';
-import 'package:app/features/notifications/application/homeowner_notification_navigation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -22,6 +19,9 @@ const String kHomeownerFcmAndroidChannelId = 'homeowner_fcm_high_priority';
 const String _kHomeownerFcmAndroidChannelName = 'Alerts & updates';
 const String _kHomeownerFcmAndroidChannelDescription =
     'Push alerts for estimates, projects, and account activity.';
+
+typedef HomeownerNotificationPayloadRouter =
+    Future<void> Function(Map<String, dynamic> data);
 
 Future<void> _reportMonitoringError(
   String message, {
@@ -93,9 +93,19 @@ class NotificationService {
   StreamSubscription<String>? _tokenRefreshSubscription;
   bool _initialized = false;
   bool _permissionRequestAttempted = false;
+  HomeownerNotificationPayloadRouter? _routeFromPayload;
+  VoidCallback? _ensureMessagingCenterStarted;
 
   /// Firestore field on `users/{uid}` — union of device tokens for FCM.
   static const String userFcmTokensField = 'fcmTokens';
+
+  void configureHomeownerHooks({
+    HomeownerNotificationPayloadRouter? routeFromPayload,
+    VoidCallback? ensureMessagingCenterStarted,
+  }) {
+    _routeFromPayload = routeFromPayload;
+    _ensureMessagingCenterStarted = ensureMessagingCenterStarted;
+  }
 
   Future<void> _persistFcmTokenToFirestore(String token) async {
     final user = FirebaseAuth.instance.currentUser;
@@ -323,8 +333,16 @@ class NotificationService {
       appDebugLog('[NotificationService] remote open: empty data, skip route');
       return;
     }
-    final map = Map<String, dynamic>.from(message.data);
-    await navigateFromHomeOwnerNotificationPayload(map);
+    await _routePayload(Map<String, dynamic>.from(message.data));
+  }
+
+  Future<void> _routePayload(Map<String, dynamic> data) async {
+    final routeFromPayload = _routeFromPayload;
+    if (routeFromPayload == null) {
+      appDebugLog('[NotificationService] payload route skipped: no hook');
+      return;
+    }
+    await routeFromPayload(data);
   }
 
   Future<void> _routeFromPayloadString(String? raw) async {
@@ -338,7 +356,7 @@ class NotificationService {
       final map = Map<String, dynamic>.from(
         decoded.map((k, v) => MapEntry(k.toString(), v)),
       );
-      await navigateFromHomeOwnerNotificationPayload(map);
+      await _routePayload(map);
     } catch (e, st) {
       appDebugLog('[NotificationService] payload parse/route failed: $e');
       appDebugStack(stackTrace: st);
@@ -451,7 +469,7 @@ class NotificationService {
 
       unawaited(_consumeInitialMessage());
 
-      HomeownerMessagingCenter.instance.ensureStarted();
+      _ensureMessagingCenterStarted?.call();
 
       _initialized = true;
       appDebugLog('[NotificationService] initialized');

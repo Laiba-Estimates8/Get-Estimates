@@ -1,6 +1,5 @@
 import 'dart:async' show StreamSubscription, Timer, unawaited;
 
-import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
@@ -22,6 +21,7 @@ import 'package:app/features/auth/presentation/support/otp_auth_resolution_messa
 import 'package:app/features/auth/presentation/support/phone_auth_error_messages.dart';
 import 'package:app/features/auth/presentation/widgets/pakistan_phone_formatter.dart';
 import 'package:app/features/auth/presentation/widgets/phone_verification_status_dialog.dart';
+import 'package:app/features/inspiration_gallery/data/support/inspiration_gallery_image_warmup.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/shared/widgets/legal_dialog.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -501,7 +501,7 @@ class _HomeownerGuestPhoneAuthSheetState
     await _clearGuestAuthState();
     await _session.markResolverAuthenticated();
     if (!mounted) return;
-    unawaited(FirestoreImagePrecache.warmGalleryForSignedInUser());
+    unawaited(warmInspirationGalleryForSignedInUser());
     await _verificationDialog.showSuccess(
       context,
       message:
@@ -520,7 +520,7 @@ class _HomeownerGuestPhoneAuthSheetState
     await _clearGuestAuthState();
     await _session.markResolverAuthenticated();
     if (!mounted) return;
-    unawaited(FirestoreImagePrecache.warmGalleryForSignedInUser());
+    unawaited(warmInspirationGalleryForSignedInUser());
     await _verificationDialog.showSuccess(
       context,
       message: 'Your account has been created successfully.',

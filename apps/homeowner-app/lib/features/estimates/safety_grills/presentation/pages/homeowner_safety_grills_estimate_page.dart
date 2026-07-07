@@ -1,12 +1,12 @@
 import 'package:app/app/router/app_router.dart';
-import 'package:app/features/auth/application/models/homeowner_auth_access.dart';
+import 'package:app/shared/models/homeowner_auth_access.dart';
 import 'package:app/features/auth/presentation/navigation/homeowner_auth_gate.dart';
 import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_pdf_builder.dart';
 import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_pdf_share.dart';
 import 'package:app/shared/widgets/embedded_svg_picture.dart';
 import 'package:app/shared/widgets/estimate_folder_icons.dart';
 import 'package:app/shared/models/home_owner_category_map.dart';
-import 'package:app/features/notifications/application/homeowner_notification_navigation.dart';
+import 'package:app/features/notifications/domain/entities/homeowner_notification_payload.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_feature_access.dart';
@@ -830,7 +830,9 @@ class _HomeOwnerSafetyGrillsEstimatePageState
         'createdAt': FieldValue.serverTimestamp(),
         'isRead': false,
         'type': 'success',
-        kHomeOwnerNotificationAction: kNotificationActionEstimateSaved,
+        kHomeownerNotificationActionKey: homeownerNotificationActionValue(
+          HomeownerNotificationAction.estimateSaved,
+        ),
         'savedEstimateDocId': docId,
         'designId': _designId,
       });
@@ -1021,7 +1023,9 @@ class _HomeOwnerSafetyGrillsEstimatePageState
             'createdAt': FieldValue.serverTimestamp(),
             'isRead': false,
             'type': 'info',
-            kHomeOwnerNotificationAction: kNotificationActionProjectPosted,
+            kHomeownerNotificationActionKey: homeownerNotificationActionValue(
+              HomeownerNotificationAction.projectPosted,
+            ),
             'savedEstimateDocId': estimateDocId,
             'designId': _designId,
           });

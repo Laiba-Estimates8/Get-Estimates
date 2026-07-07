@@ -2,7 +2,6 @@ import 'dart:async' show StreamSubscription, unawaited;
 import 'dart:math' as math;
 
 import 'package:app/app/router/app_router.dart';
-import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
@@ -20,6 +19,7 @@ import 'package:app/features/auth/presentation/support/phone_auth_error_messages
 import 'package:app/features/auth/presentation/widgets/homeowner_guest_profile_completion_sheet.dart';
 import 'package:app/features/auth/presentation/widgets/pakistan_phone_formatter.dart';
 import 'package:app/features/auth/presentation/widgets/phone_verification_status_dialog.dart';
+import 'package:app/features/inspiration_gallery/data/support/inspiration_gallery_image_warmup.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/shared/widgets/legal_dialog.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
@@ -436,7 +436,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
         await LocalStorageService.instance.clearPendingPhoneAuth();
         await LocalStorageService.instance.setIsLoggedIn(true);
         if (!mounted) return;
-        unawaited(FirestoreImagePrecache.warmGalleryForSignedInUser());
+        unawaited(warmInspirationGalleryForSignedInUser());
         await _showVerificationSuccess(
           message:
               resolution.status ==
@@ -475,7 +475,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
         await LocalStorageService.instance.clearPendingPhoneAuth();
         await LocalStorageService.instance.setIsLoggedIn(true);
         if (!mounted) return;
-        unawaited(FirestoreImagePrecache.warmGalleryForSignedInUser());
+        unawaited(warmInspirationGalleryForSignedInUser());
         await _showVerificationSuccess(
           message:
               resolution.status ==
@@ -548,7 +548,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
       case OtpAuthResolutionStatus.legacyMigrationCompleted:
         await LocalStorageService.instance.setIsLoggedIn(true);
         if (!mounted) return;
-        unawaited(FirestoreImagePrecache.warmGalleryForSignedInUser());
+        unawaited(warmInspirationGalleryForSignedInUser());
         await _showVerificationSuccess(
           message: 'Your account has been created successfully.',
         );

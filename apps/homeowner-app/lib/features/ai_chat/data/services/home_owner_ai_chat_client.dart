@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:app/core/services/app_error_monitoring.dart';
 import 'package:app/core/services/home_owner_ai_chat_config.dart';
-import 'package:app/core/services/home_owner_ai_estimate_assistant.dart';
+import 'package:app/features/ai_chat/data/services/home_owner_ai_estimate_assistant.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
 import 'package:http/http.dart' as http;
@@ -157,7 +157,6 @@ Strict rules:
         ? trimmedHistory.sublist(trimmedHistory.length - 8)
         : trimmedHistory;
 
-    // Call backend Cloud Function instead of direct API (API key is server-side)
     final functions = FirebaseFunctions.instance;
     late final dynamic data;
     try {

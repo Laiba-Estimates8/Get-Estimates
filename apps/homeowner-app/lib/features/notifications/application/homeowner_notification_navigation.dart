@@ -1,17 +1,10 @@
 import 'package:app/app/app_navigator.dart';
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/utils/app_debug_log.dart';
+import 'package:app/features/notifications/domain/entities/homeowner_notification_payload.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-
-const kHomeOwnerNotificationAction = 'action';
-const kNotificationActionEstimateSaved = 'estimate_saved';
-const kNotificationActionProjectPosted = 'project_posted';
-const kNotificationActionFabricatorChat = 'fabricator_chat';
-const kNotificationActionSupportChat = 'support_chat';
-const kNotificationActionBidReceived = 'bid_received';
-const kHomeOwnerEstimateHighlightIdArg = 'highlightId';
 
 Future<String?> resolveEstimateSavedHighlightId(
   String userId,
@@ -74,24 +67,25 @@ Future<void> navigateFromHomeOwnerNotificationData(
 }) async {
   if (!context.mounted) return;
 
-  final action = (data[kHomeOwnerNotificationAction] ?? '').toString().trim();
+  final payload = HomeownerNotificationPayload.fromMap(data);
+  final action = payload.action;
   final titleLower = (data['title'] ?? '').toString().toLowerCase();
 
-  if (action == kNotificationActionProjectPosted ||
+  if (action == HomeownerNotificationAction.projectPosted ||
       titleLower.contains('project posted')) {
     await Navigator.of(context).pushNamed(AppRouter.homeOwnerProjects);
     return;
   }
 
-  if (action == kNotificationActionBidReceived ||
+  if (action == HomeownerNotificationAction.bidReceived ||
       titleLower.contains('new bid on your project')) {
     await Navigator.of(context).pushNamed(AppRouter.homeOwnerProjectBids);
     return;
   }
 
-  if (action == kNotificationActionFabricatorChat) {
-    final bidProjectId = (data['bidProjectId'] ?? '').toString().trim();
-    final vendorId = (data['vendorId'] ?? '').toString().trim();
+  if (action == HomeownerNotificationAction.fabricatorChat) {
+    final bidProjectId = payload.bidProjectId;
+    final vendorId = payload.vendorId;
     if (bidProjectId.isEmpty || vendorId.isEmpty) {
       await Navigator.of(context).pushNamed(AppRouter.homeOwnerChatThreads);
       return;
@@ -101,13 +95,13 @@ Future<void> navigateFromHomeOwnerNotificationData(
       arguments: {
         'bidProjectId': bidProjectId,
         'vendorId': vendorId,
-        'peerTitle': (data['peerTitle'] ?? 'Chat').toString(),
+        'peerTitle': payload.peerTitle,
       },
     );
     return;
   }
 
-  if (action == kNotificationActionSupportChat) {
+  if (action == HomeownerNotificationAction.supportChat) {
     await Navigator.of(context).pushNamed(
       AppRouter.homeOwnerLiveChat,
       arguments: const {'mode': 'support'},
@@ -116,14 +110,14 @@ Future<void> navigateFromHomeOwnerNotificationData(
   }
 
   final isEstimateSaved =
-      action == kNotificationActionEstimateSaved ||
+      action == HomeownerNotificationAction.estimateSaved ||
       titleLower.contains('estimate saved');
   if (isEstimateSaved) {
     final highlightId = await resolveEstimateSavedHighlightId(userId, data);
     if (!context.mounted) return;
     final args = <String, dynamic>{};
     if (highlightId != null && highlightId.isNotEmpty) {
-      args[kHomeOwnerEstimateHighlightIdArg] = highlightId;
+      args[kHomeownerEstimateHighlightIdArg] = highlightId;
     }
     await Navigator.of(context).pushNamed(
       AppRouter.homeOwnerEstimates,

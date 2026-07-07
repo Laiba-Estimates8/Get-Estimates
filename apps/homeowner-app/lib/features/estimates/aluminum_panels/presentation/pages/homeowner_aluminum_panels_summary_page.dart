@@ -3,7 +3,7 @@ import 'package:app/features/estimates/shared/presentation/support/homeowner_est
 import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_pdf_share.dart';
 import 'package:app/shared/widgets/embedded_svg_picture.dart';
 import 'package:app/shared/widgets/estimate_folder_icons.dart';
-import 'package:app/features/notifications/application/homeowner_notification_navigation.dart';
+import 'package:app/features/notifications/domain/entities/homeowner_notification_payload.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_feature_access.dart';
@@ -976,7 +976,9 @@ class _HomeOwnerAluminumPanelsSummaryPageState
           'createdAt': FieldValue.serverTimestamp(),
           'isRead': false,
           'type': 'success',
-          kHomeOwnerNotificationAction: kNotificationActionEstimateSaved,
+          kHomeownerNotificationActionKey: homeownerNotificationActionValue(
+            HomeownerNotificationAction.estimateSaved,
+          ),
           'savedEstimateDocId': docId,
           'designId': widget.designId,
         });
@@ -1135,7 +1137,9 @@ class _HomeOwnerAluminumPanelsSummaryPageState
             'createdAt': FieldValue.serverTimestamp(),
             'isRead': false,
             'type': 'info',
-            kHomeOwnerNotificationAction: kNotificationActionProjectPosted,
+            kHomeownerNotificationActionKey: homeownerNotificationActionValue(
+              HomeownerNotificationAction.projectPosted,
+            ),
             'savedEstimateDocId': estimateDocId,
             'designId': widget.designId,
           });
