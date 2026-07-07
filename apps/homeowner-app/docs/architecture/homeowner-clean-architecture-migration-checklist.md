@@ -23,6 +23,12 @@ those warnings have not yet handed off cleanly.
 
 ## Current Verification Snapshot
 
+Last full app analysis refresh: 2026-07-07.
+
+Current result: `flutter analyze` is green, strict architecture verification is
+still red only because feature presentation files import Firebase packages or
+technical `core/**` helpers directly.
+
 Architecture verification entry point from the repo root:
 
 ```powershell
@@ -75,7 +81,8 @@ Additional architecture review notes:
 - The current strict architecture blockers surfaced by the script are
   presentation-layer imports of Firebase packages and technical core
   infrastructure.
-- The latest `verify-homeowner-architecture.ps1 -Strict -SkipAnalyze` run
+- The latest `verify-homeowner-architecture.ps1 -Strict -SkipAnalyze` run on
+  2026-07-07
   failed on these exact presentation files:
   `apps/homeowner-app/lib/features/auth/presentation/navigation/homeowner_auth_gate.dart`,
   `apps/homeowner-app/lib/features/auth/presentation/pages/login_signup_page_one.dart`,
