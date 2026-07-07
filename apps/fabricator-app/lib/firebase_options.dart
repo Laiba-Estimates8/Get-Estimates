@@ -59,10 +59,10 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyC-PBdOQFtnwsrzNr3skzUssvy4QWWhGrY',
-    appId: '1:420021739984:ios:6472796df34f98e41a99d5',
+    appId: '1:420021739984:ios:1eabe0805a670ba91a99d5',
     messagingSenderId: '420021739984',
     projectId: 'get-estimates-pk',
     storageBucket: 'get-estimates-pk.firebasestorage.app',
-    iosBundleId: 'app.getestimates.hw',
+    iosBundleId: 'app.getestimates.fb',
   );
 }
