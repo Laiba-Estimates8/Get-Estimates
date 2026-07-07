@@ -998,7 +998,7 @@ class _BidData {
       yourBudget: response.customerBudgetLabel,
       quotedPrice: response.quotedPriceLabel,
       differenceText: response.differenceText,
-      differenceColor: response.differenceColor,
+      differenceColor: Color(response.differenceColorValue),
       proposal: response.proposal,
       submittedText: response.submittedText,
       submittedShortText: response.submittedShortText,

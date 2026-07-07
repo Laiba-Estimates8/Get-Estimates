@@ -8,13 +8,13 @@ and the repo Flutter rules.
 
 ## Verdict
 
-The homeowner migration is complete.
+The homeowner legacy migration is complete, but the strict architecture audit
+is not yet complete.
 
 The app now resolves through canonical `app/**`, `features/**`, `shared/**`, and
-technical `core/**` ownership only.
-
-The earlier blocker state documented in older migration notes is no longer
-accurate.
+technical `core/**` ownership only for the legacy-folder cutover, but the
+remaining ownership blockers documented in the checklist still prevent an
+honest 100% `ARCHITECTURE.md` completion claim.
 
 ## Current Measured State
 
@@ -55,22 +55,30 @@ Current router status:
 
 ## Final Lane Status
 
-The migration can be honestly marked complete because the prerequisite cleanup
-lanes are green:
+The legacy deletion and cleanup lanes are green:
 
 - router and startup cutover: passed
 - shell and home-surface ownership cutover: passed
 - presentation widget cleanup: passed
 - data and core classification: passed
-- final deletion and verification: passed
+- final deletion and legacy verification: passed
+
+The strict post-deletion architecture audit is still blocked by the remaining
+checklist issues:
+
+- direct backend reads still exist in `app/**` and `shared/**`
+- the repeatable architecture verification script still reports
+  presentation-layer backend/infrastructure warnings
 
 ## Remaining Migration Blockers
 
-There are no remaining architecture blockers for the homeowner migration.
+The current strict architecture blockers are:
 
-Future work may still improve feature internals, add tests, or refine UI state
-management, but those are normal follow-up improvements inside canonical owners,
-not migration blockers.
+- `apps/homeowner-app/lib/app/notifications/homeowner_notification_navigation.dart`
+- `apps/homeowner-app/lib/app/startup/splash_page.dart`
+- `apps/homeowner-app/lib/shared/data/inspiration/active_inspiration_firestore_source.dart`
+- the feature presentation warning set currently surfaced by
+  `apps/homeowner-app/docs/architecture/verify-homeowner-architecture.ps1`
 
 ## Verification Used For This Refresh
 
@@ -95,8 +103,8 @@ Current analyzer result:
 
 ## Honest Caveat
 
-This documentation refresh re-ran filesystem, import-search, router, and
-analyzer gates.
+This documentation refresh re-ran filesystem, import-search, router, analyzer,
+and repeatable verification-script gates.
 
 It did not re-run homeowner manual QA journeys during this documentation-only
 session, so future feature work should still run normal journey QA when behavior
@@ -104,8 +112,8 @@ changes.
 
 ## Conclusion
 
-The homeowner migration is no longer in progress.
+The homeowner legacy migration is no longer in progress.
 
-The migration is complete, the deletion gates are green, and future changes
-should stay inside canonical `app/**`, `features/**`, `shared/**`, and
-technical `core/**` ownership only.
+The deletion gates are green, but the strict architecture completion audit
+remains open until the documented backend/presentation ownership blockers are
+resolved or explicitly accepted.

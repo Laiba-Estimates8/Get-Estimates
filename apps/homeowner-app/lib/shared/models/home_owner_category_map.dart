@@ -1,4 +1,4 @@
-import 'package:app/features/estimates/shared/domain/support/aluminum_company_options.dart';
+import 'package:app/shared/models/aluminum_company_options.dart';
 
 /// Centralized category definitions for Home Owner flows.
 class HomeOwnerCategoryItem {

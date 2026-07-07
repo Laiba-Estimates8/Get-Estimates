@@ -1,6 +1,7 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/architecture_gallery_slide.dart';
 import 'package:app/features/checkout/data/stores/architecture_layout_unlock_store.dart';
+import 'package:app/features/checkout/domain/entities/checkout_cart_item.dart';
 import 'package:app/features/checkout/data/stores/cart_store.dart';
 import 'package:app/features/checkout/data/stores/user_purchased_assets_store.dart';
 import 'package:app/shared/widgets/estimate_folder_icons.dart';

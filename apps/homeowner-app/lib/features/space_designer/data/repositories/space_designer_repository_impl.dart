@@ -10,101 +10,101 @@ class SpaceDesignerRepositoryImpl implements SpaceDesignerRepository {
 
   final HomeOwnerCategoryBackendService _backendService;
 
-  static const List<SpaceRoom> _defaults = [
-    SpaceRoom(
+  static final List<SpaceRoom> _defaults = [
+    const SpaceRoom(
       id: 'kitchen',
       label: 'Kitchen',
-      icon: Icons.tune_rounded,
-      iconColor: Color(0xFFF97316),
-      iconBackground: Color(0x00FFFFFF),
+      iconKey: 'tune_rounded',
+      iconColorValue: 0xFFF97316,
+      iconBackgroundValue: 0x00FFFFFF,
       iconSvgBase64: SpaceDesignerRoomIconsBase64.kitchen,
     ),
-    SpaceRoom(
+    const SpaceRoom(
       id: 'living_room',
       label: 'Living Room',
-      icon: Icons.chair_alt_outlined,
-      iconColor: Color(0xFF3A7057),
-      iconBackground: Color(0x00FFFFFF),
+      iconKey: 'chair_alt_outlined',
+      iconColorValue: 0xFF3A7057,
+      iconBackgroundValue: 0x00FFFFFF,
       iconSvgBase64: SpaceDesignerRoomIconsBase64.livingRoom,
     ),
-    SpaceRoom(
+    const SpaceRoom(
       id: 'bedroom',
       label: 'Bedroom',
-      icon: Icons.bedroom_parent_outlined,
-      iconColor: Color(0xFF8B5CF6),
-      iconBackground: Color(0x00FFFFFF),
+      iconKey: 'bedroom_parent_outlined',
+      iconColorValue: 0xFF8B5CF6,
+      iconBackgroundValue: 0x00FFFFFF,
       iconSvgBase64: SpaceDesignerRoomIconsBase64.bedroom,
     ),
-    SpaceRoom(
+    const SpaceRoom(
       id: 'home_office',
       label: 'Home Office',
-      icon: Icons.desktop_windows_outlined,
-      iconColor: Color(0xFF10B981),
-      iconBackground: Color(0x00FFFFFF),
+      iconKey: 'desktop_windows_outlined',
+      iconColorValue: 0xFF10B981,
+      iconBackgroundValue: 0x00FFFFFF,
       iconSvgBase64: SpaceDesignerRoomIconsBase64.homeOffice,
     ),
-    SpaceRoom(
+    const SpaceRoom(
       id: 'bathroom',
       label: 'Bathroom',
-      icon: Icons.bathtub_outlined,
-      iconColor: Color(0xFF06B6D4),
-      iconBackground: Color(0x00FFFFFF),
+      iconKey: 'bathtub_outlined',
+      iconColorValue: 0xFF06B6D4,
+      iconBackgroundValue: 0x00FFFFFF,
       iconSvgBase64: SpaceDesignerRoomIconsBase64.bathroom,
     ),
-    SpaceRoom(
+    const SpaceRoom(
       id: 'dining_room',
       label: 'Dining Room',
-      icon: Icons.menu_book_outlined,
-      iconColor: Color(0xFFF43F5E),
-      iconBackground: Color(0x00FFFFFF),
+      iconKey: 'menu_book_outlined',
+      iconColorValue: 0xFFF43F5E,
+      iconBackgroundValue: 0x00FFFFFF,
       iconSvgBase64: SpaceDesignerRoomIconsBase64.diningRoom,
     ),
-    SpaceRoom(
+    const SpaceRoom(
       id: 'study_room',
       label: 'Study Room',
-      icon: Icons.auto_stories_outlined,
-      iconColor: Color(0xFF4F46E5),
-      iconBackground: Color(0x00FFFFFF),
+      iconKey: 'auto_stories_outlined',
+      iconColorValue: 0xFF4F46E5,
+      iconBackgroundValue: 0x00FFFFFF,
       iconSvgBase64: SpaceDesignerRoomIconsBase64.studyRoom,
     ),
-    SpaceRoom(
+    const SpaceRoom(
       id: 'restaurant',
       label: 'Restaurant',
-      icon: Icons.dinner_dining_outlined,
-      iconColor: Color(0xFFEAB308),
-      iconBackground: Color(0x00FFFFFF),
+      iconKey: 'dinner_dining_outlined',
+      iconColorValue: 0xFFEAB308,
+      iconBackgroundValue: 0x00FFFFFF,
       iconSvgBase64: SpaceDesignerRoomIconsBase64.restaurant,
     ),
-    SpaceRoom(
+    const SpaceRoom(
       id: 'gaming_room',
       label: 'Gaming Room',
-      icon: Icons.sports_esports_outlined,
-      iconColor: Color(0xFF8B5CF6),
-      iconBackground: Color(0x00FFFFFF),
+      iconKey: 'sports_esports_outlined',
+      iconColorValue: 0xFF8B5CF6,
+      iconBackgroundValue: 0x00FFFFFF,
       iconSvgBase64: SpaceDesignerRoomIconsBase64.gamingRoom,
     ),
-    SpaceRoom(
+    const SpaceRoom(
       id: 'office',
       label: 'Office',
-      icon: Icons.business_center_outlined,
-      iconColor: Color(0xFF2563EB),
-      iconBackground: Color(0x00FFFFFF),
+      iconKey: 'business_center_outlined',
+      iconColorValue: 0xFF2563EB,
+      iconBackgroundValue: 0x00FFFFFF,
       iconSvgBase64: SpaceDesignerRoomIconsBase64.office,
     ),
-    SpaceRoom(
+    const SpaceRoom(
       id: 'attic',
       label: 'Attic',
-      icon: Icons.cottage_outlined,
-      iconColor: Color(0xFF78716C),
-      iconBackground: Color(0x00FFFFFF),
+      iconKey: 'cottage_outlined',
+      iconColorValue: 0xFF78716C,
+      iconBackgroundValue: 0x00FFFFFF,
       iconSvgBase64: SpaceDesignerRoomIconsBase64.attic,
     ),
-    SpaceRoom(
+    const SpaceRoom(
       id: 'toilet',
       label: 'Toilet',
-      icon: Icons.wc_outlined,
-      iconColor: Color(0xFF14B8A6),
-      iconBackground: Color(0x00FFFFFF),
+      iconKey: 'wc_outlined',
+      iconColorValue: 0xFF14B8A6,
+      iconBackgroundValue: 0x00FFFFFF,
       iconSvgBase64: SpaceDesignerRoomIconsBase64.toilet,
     ),
   ];
@@ -145,17 +145,18 @@ class SpaceDesignerRepositoryImpl implements SpaceDesignerRepository {
           ? const <String>[]
           : collectFirestoreImageUris(remote);
       final iconColor = _parseHexColor((remote?['iconColor'] ?? '').toString());
-      final baseColor = iconColor ?? room.iconColor;
+      final baseColor = iconColor ?? Color(room.iconColorValue);
       merged.add(
         SpaceRoom(
           id: room.id,
           label: label.isEmpty ? room.label : label,
-          icon: room.icon,
-          iconColor: baseColor,
-          iconBackground: room.iconSvgBase64 != null
-              ? room.iconBackground
+          iconKey: room.iconKey,
+          iconColorValue: baseColor.toARGB32(),
+          iconBackgroundValue: room.iconSvgBase64 != null
+              ? room.iconBackgroundValue
               : (Color.lerp(baseColor, Colors.white, 0.88) ??
-                    room.iconBackground),
+                      Color(room.iconBackgroundValue))
+                  .toARGB32(),
           imageUrl: imageUris.isEmpty ? null : imageUris.first,
           iconSvgBase64: room.iconSvgBase64,
         ),
@@ -175,10 +176,12 @@ class SpaceDesignerRepositoryImpl implements SpaceDesignerRepository {
         SpaceRoom(
           id: remoteEntry.key,
           label: (remoteEntry.value['label'] ?? remoteEntry.key).toString(),
-          icon: Icons.label_outline_rounded,
-          iconColor: color,
-          iconBackground:
-              Color.lerp(color, Colors.white, 0.88) ?? const Color(0xFFF0F5F3),
+          iconKey: 'label_outline_rounded',
+          iconColorValue: color.toARGB32(),
+          iconBackgroundValue:
+              (Color.lerp(color, Colors.white, 0.88) ??
+                      const Color(0xFFF0F5F3))
+                  .toARGB32(),
           imageUrl: imageUris.isEmpty ? null : imageUris.first,
         ),
       );

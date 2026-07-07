@@ -1,6 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
-
 int homeownerBidInt(dynamic value) {
   if (value is int) return value;
   if (value is num) return value.round();
@@ -8,8 +5,13 @@ int homeownerBidInt(dynamic value) {
 }
 
 DateTime? homeownerBidDateTime(dynamic value) {
-  if (value is Timestamp) return value.toDate();
   if (value is DateTime) return value;
+  try {
+    final converted = (value as dynamic).toDate();
+    if (converted is DateTime) return converted;
+  } catch (_) {
+    // Keep the domain contract free of Firestore-specific timestamp types.
+  }
   return null;
 }
 
@@ -51,7 +53,7 @@ class HomeownerBidResponse {
     required this.differenceValue,
     required this.differencePercent,
     required this.differenceText,
-    required this.differenceColor,
+    required this.differenceColorValue,
     required this.proposal,
     required this.submittedText,
     required this.submittedShortText,
@@ -73,7 +75,7 @@ class HomeownerBidResponse {
   final int differenceValue;
   final double differencePercent;
   final String differenceText;
-  final Color differenceColor;
+  final int differenceColorValue;
   final String proposal;
   final String submittedText;
   final String submittedShortText;

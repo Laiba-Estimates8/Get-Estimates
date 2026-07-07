@@ -6,7 +6,7 @@ import 'package:app/core/services/app_error_monitoring.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
-import 'package:app/features/checkout/data/stores/cart_store.dart';
+import 'package:app/features/checkout/domain/entities/checkout_cart_item.dart';
 import 'package:app/features/checkout/domain/support/architecture_payment_terms.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';

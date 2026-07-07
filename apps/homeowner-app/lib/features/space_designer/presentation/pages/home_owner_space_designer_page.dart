@@ -9,6 +9,7 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/estimates/shared/data/services/home_owner_category_backend_service.dart';
 import 'package:app/features/space_designer/application/usecases/load_space_rooms_usecase.dart';
 import 'package:app/features/space_designer/data/repositories/space_designer_repository_impl.dart';
+import 'package:app/features/space_designer/domain/entities/space_room.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/shared/widgets/home_owner_mint_sheet_layout.dart';
@@ -143,19 +144,7 @@ class _HomeOwnerSpaceDesignerPageState
       final rooms = await LoadSpaceRoomsUseCase(
         SpaceDesignerRepositoryImpl(HomeOwnerCategoryBackendService()),
       )();
-      final merged = rooms
-          .map(
-            (room) => _RoomItem(
-              id: room.id,
-              label: room.label,
-              icon: room.icon,
-              iconColor: room.iconColor,
-              iconBg: room.iconBackground,
-              imageUrl: room.imageUrl,
-              iconSvgBase64: room.iconSvgBase64,
-            ),
-          )
-          .toList(growable: false);
+      final merged = rooms.map(_roomItemFromEntity).toList(growable: false);
       if (!mounted) return;
       setState(() {
         _rooms = merged;
@@ -178,6 +167,50 @@ class _HomeOwnerSpaceDesignerPageState
         _rooms = List<_RoomItem>.from(_defaultRoomItems);
         _loadingRooms = false;
       });
+    }
+  }
+
+  _RoomItem _roomItemFromEntity(SpaceRoom room) {
+    return _RoomItem(
+      id: room.id,
+      label: room.label,
+      icon: _iconForKey(room.iconKey),
+      iconColor: Color(room.iconColorValue),
+      iconBg: Color(room.iconBackgroundValue),
+      imageUrl: room.imageUrl,
+      iconSvgBase64: room.iconSvgBase64,
+    );
+  }
+
+  IconData _iconForKey(String iconKey) {
+    switch (iconKey) {
+      case 'tune_rounded':
+        return Icons.tune_rounded;
+      case 'chair_alt_outlined':
+        return Icons.chair_alt_outlined;
+      case 'bedroom_parent_outlined':
+        return Icons.bedroom_parent_outlined;
+      case 'desktop_windows_outlined':
+        return Icons.desktop_windows_outlined;
+      case 'bathtub_outlined':
+        return Icons.bathtub_outlined;
+      case 'menu_book_outlined':
+        return Icons.menu_book_outlined;
+      case 'auto_stories_outlined':
+        return Icons.auto_stories_outlined;
+      case 'dinner_dining_outlined':
+        return Icons.dinner_dining_outlined;
+      case 'sports_esports_outlined':
+        return Icons.sports_esports_outlined;
+      case 'business_center_outlined':
+        return Icons.business_center_outlined;
+      case 'cottage_outlined':
+        return Icons.cottage_outlined;
+      case 'wc_outlined':
+        return Icons.wc_outlined;
+      case 'label_outline_rounded':
+      default:
+        return Icons.label_outline_rounded;
     }
   }
 
