@@ -62,6 +62,14 @@ function isTestingModeEnabled(): boolean {
   );
 }
 
+function isFlagEnabled(raw: unknown, defaultValue = true): boolean {
+  const value = trimOrEmpty(raw).toLowerCase();
+  if (!value) return defaultValue;
+  if (["true", "1", "yes", "on"].includes(value)) return true;
+  if (["false", "0", "no", "off"].includes(value)) return false;
+  return defaultValue;
+}
+
 function resolveWhatsappConfig(): {
   hashSecret: string;
   accessToken: string;
@@ -174,6 +182,28 @@ function maskPhoneForDisplay(phoneE164: string): string {
   const digits = phoneE164.replace(/\D/g, "");
   if (digits.length <= 4) return phoneE164;
   return `+${digits.slice(0, digits.length - 4).replace(/\d/g, "*")}${digits.slice(-4)}`;
+}
+
+function resolveOtpLimitTriggerPhone(): string {
+  return (
+    normalizePhoneE164(trimOrEmpty(process.env.OTP_LIMIT_TRIGGER_PHONE)) || ""
+  );
+}
+
+function shouldBypassOtpLimit(params: {
+  phoneE164: string;
+  channel: HybridOtpChannel;
+}): boolean {
+  const triggerPhone = resolveOtpLimitTriggerPhone();
+  if (!triggerPhone || params.phoneE164 !== triggerPhone) {
+    return false;
+  }
+
+  if (params.channel === "whatsapp") {
+    return !isFlagEnabled(process.env.ENABLE_LIMIT_OTP_WHATSAPP, true);
+  }
+
+  return !isFlagEnabled(process.env.ENABLE_LIMIT_OTP_PHONE, true);
 }
 
 function valueTail(value: unknown, length = 6): string {
@@ -476,6 +506,14 @@ export const requestHybridOtp = onCall(
     });
     const flow = normalizeFlow(request.data?.flow);
     const appCheckStatus = resolveCallableAppCheckStatus(request);
+    const bypassWhatsappAttemptLimit = shouldBypassOtpLimit({
+      phoneE164,
+      channel: "whatsapp",
+    });
+    const bypassPhoneOtpLimit = shouldBypassOtpLimit({
+      phoneE164,
+      channel: "phone",
+    });
     const stateKey = buildStateKey({ phoneE164, requestedRole, flow });
     const stateRef = db.collection(OTP_STATE_COLLECTION).doc(stateKey);
 
@@ -489,6 +527,11 @@ export const requestHybridOtp = onCall(
         phoneE164,
         appCheckStatus,
         testingMode: whatsappConfig.testingMode,
+        details: {
+          otpLimitTriggerPhoneTail: valueTail(resolveOtpLimitTriggerPhone(), 4),
+          bypassWhatsappAttemptLimit,
+          bypassPhoneOtpLimit,
+        },
       }),
     );
 
@@ -496,7 +539,7 @@ export const requestHybridOtp = onCall(
     const stateSnap = await stateRef.get();
     const state = (stateSnap.data() || {}) as DeliveryStateRecord;
     const cooldownEndsAtMs = state.cooldownEndsAt?.toMillis() ?? 0;
-    if (cooldownEndsAtMs > now) {
+    if (!bypassWhatsappAttemptLimit && cooldownEndsAtMs > now) {
       functionsV1.logger.warn(
         "requestHybridOtp.cooldown_blocked",
         buildOtpLogContext({
@@ -530,14 +573,19 @@ export const requestHybridOtp = onCall(
     }
 
     const whatsappAttempts = state.whatsappAttempts ?? 0;
-    if (whatsappAttempts >= MAX_WHATSAPP_ATTEMPTS) {
+    if (
+      !bypassWhatsappAttemptLimit &&
+      whatsappAttempts >= MAX_WHATSAPP_ATTEMPTS
+    ) {
       await stateRef.set(
         {
           whatsappAttempts,
           lastChannel: "phone",
-          cooldownEndsAt: admin.firestore.Timestamp.fromMillis(
-            now + PHONE_RESEND_LOCK_SECONDS * 1000,
-          ),
+          cooldownEndsAt: bypassPhoneOtpLimit
+            ? null
+            : admin.firestore.Timestamp.fromMillis(
+                now + PHONE_RESEND_LOCK_SECONDS * 1000,
+              ),
           updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         },
         { merge: true },
@@ -554,17 +602,41 @@ export const requestHybridOtp = onCall(
           status: "phone_fallback",
           appCheckStatus,
           attemptNumber: whatsappAttempts + 1,
+          details: {
+            bypassPhoneOtpLimit,
+          },
         }),
       );
       return {
         channel: "phone" as const,
         resendAttempt: whatsappAttempts + 1,
-        cooldownSeconds: PHONE_RESEND_LOCK_SECONDS,
+        cooldownSeconds: bypassPhoneOtpLimit ? 0 : PHONE_RESEND_LOCK_SECONDS,
         message: buildOtpDeliveredMessage({
           channel: "phone",
           requestedRole,
         }),
       };
+    }
+
+    if (bypassWhatsappAttemptLimit) {
+      functionsV1.logger.info(
+        "requestHybridOtp.attempt_limit_bypassed",
+        buildOtpLogContext({
+          functionName: "requestHybridOtp",
+          requestedRole,
+          flow,
+          channel: "whatsapp",
+          phoneE164,
+          sessionId: state.lastSessionId ?? undefined,
+          status: "attempt_limit_bypassed",
+          appCheckStatus,
+          attemptNumber: whatsappAttempts + 1,
+          testingMode: whatsappConfig.testingMode,
+          details: {
+            bypassPhoneOtpLimit,
+          },
+        }),
+      );
     }
 
     const sessionRef = db.collection(OTP_SESSION_COLLECTION).doc();
