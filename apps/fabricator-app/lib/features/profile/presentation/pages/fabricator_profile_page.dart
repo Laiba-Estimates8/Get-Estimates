@@ -6,6 +6,7 @@ import 'package:app/core/router/route_payloads.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_theme_controller.dart';
 import 'package:app/features/auth/domain/entities/fabricator_auth_access_state.dart';
+import 'package:app/features/auth/domain/entities/fabricator_auth_intent.dart';
 import 'package:app/features/auth/presentation/widgets/fabricator_auth_gate.dart';
 import 'package:app/features/profile/domain/entities/fabricator_profile.dart';
 import 'package:app/features/profile/presentation/cubit/profile_cubit.dart';
@@ -86,15 +87,30 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
     return FutureBuilder<FabricatorAuthAccessState>(
       future: _accessStateFuture,
       builder: (context, accessSnapshot) {
+        final accessState = accessSnapshot.data;
+        final isGuestProfile =
+            !isReadOnlyProfile &&
+            accessState == FabricatorAuthAccessState.guest;
         final isLimitedUnverifiedProfile =
             !isReadOnlyProfile &&
-            accessSnapshot.data == FabricatorAuthAccessState.verificationRequired;
+            (accessState == FabricatorAuthAccessState.verificationRequired ||
+                accessState == FabricatorAuthAccessState.approvalPending);
 
         return BlocProvider(
-          create: (_) => getIt<ProfileCubit>()
-            ..initialize(userId: userId.isEmpty ? null : userId),
+          create: (_) {
+            final cubit = getIt<ProfileCubit>();
+            if (!isGuestProfile) {
+              cubit.initialize(userId: userId.isEmpty ? null : userId);
+            }
+            return cubit;
+          },
           child: BlocConsumer<ProfileCubit, ProfileState>(
             listener: (context, state) async {
+              if (state.action == ProfileAction.signedOut && context.mounted) {
+                context.read<ProfileCubit>().clearAction();
+                context.goNamed(AppRouter.fabricatorInterface);
+                return;
+              }
               final error = state.error;
               if (error != null && error.isNotEmpty) {
                 await AppMessagePopup.show(
@@ -102,10 +118,6 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
                   message: error,
                   isError: true,
                 );
-              }
-              if (state.action == ProfileAction.signedOut && context.mounted) {
-                context.read<ProfileCubit>().clearAction();
-                context.goNamed(AppRouter.fabricatorInterface);
               }
             },
             builder: (context, state) {
@@ -180,35 +192,35 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
                                 context,
                                 data,
                                 state: state,
+                                isGuestProfile: isGuestProfile,
                                 isReadOnlyProfile: isReadOnlyProfile,
                                 isLimitedUnverifiedProfile:
                                     isLimitedUnverifiedProfile,
                               ),
                               if (isLimitedUnverifiedProfile) ...[
                                 SizedBox(height: data.sy(24)),
-                                _buildLimitedAccessCard(context, data),
+                                _buildLimitedAccessCard(
+                                  context,
+                                  data,
+                                  accessState: accessState,
+                                ),
                               ],
-                              if (!isReadOnlyProfile &&
-                                  !isLimitedUnverifiedProfile) ...[
-                                SizedBox(height: data.sy(24)),
-                                _buildThemeCard(context, data),
+                              if (!isReadOnlyProfile) ...[
                                 SizedBox(height: data.sy(24)),
                                 _buildHelpCard(context, data, dividerColor),
                                 SizedBox(height: data.sy(24)),
+                                _buildThemeCard(context, data),
+                                if (!isGuestProfile) ...[
+                                  SizedBox(height: data.sy(24)),
+                                ],
+                              ],
+                              if (!isReadOnlyProfile && !isGuestProfile) ...[
                                 _buildAccountCard(
                                   context,
                                   data,
                                   textColor,
                                   state,
-                                ),
-                              ] else if (!isReadOnlyProfile) ...[
-                                SizedBox(height: data.sy(24)),
-                                _buildAccountCard(
-                                  context,
-                                  data,
-                                  textColor,
-                                  state,
-                                  showDeleteAccount: false,
+                                  showDeleteAccount: !isLimitedUnverifiedProfile,
                                 ),
                               ],
                               SizedBox(height: data.sy(60)),
@@ -273,10 +285,11 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
   Widget _buildProfileCard(
     BuildContext context,
     ResponsivePageData data, {
-    required ProfileState state,
-    required bool isReadOnlyProfile,
-    required bool isLimitedUnverifiedProfile,
-  }) {
+     required ProfileState state,
+     required bool isGuestProfile,
+     required bool isReadOnlyProfile,
+     required bool isLimitedUnverifiedProfile,
+   }) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final cardColor = isDark
@@ -284,7 +297,7 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
         : const Color.fromRGBO(255, 255, 255, 0.85);
     final textColor = isDark ? AppColors.darkText : Colors.black;
 
-    if (state.loading && state.profile == null) {
+    if (!isGuestProfile && state.loading && state.profile == null) {
       return _glassCard(
         data: data,
         color: cardColor,
@@ -302,7 +315,17 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
     }
 
     final profile =
-        state.profile ??
+        isGuestProfile
+        ? const FabricatorProfile(
+            userId: '',
+            fullName: 'Guest123',
+            phoneNumber: 'Not signed in',
+            email: 'guest123@example.com',
+            about:
+                'Browse the fabricator profile experience, FAQs, theme settings, and sign in when you need support chat or account features.',
+            hasPasswordProvider: false,
+          )
+        : state.profile ??
         const FabricatorProfile(
           userId: '',
           fullName: 'User',
@@ -319,6 +342,7 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
       cardColor: cardColor,
       textColor: textColor,
       profile: profile,
+      isGuestProfile: isGuestProfile,
       isReadOnlyProfile: isReadOnlyProfile,
       isLimitedUnverifiedProfile: isLimitedUnverifiedProfile,
     );
@@ -327,12 +351,13 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
   Widget _buildProfileCardContent(
     BuildContext context,
     ResponsivePageData data, {
-    required Color cardColor,
-    required Color textColor,
-    required FabricatorProfile profile,
-    required bool isReadOnlyProfile,
-    required bool isLimitedUnverifiedProfile,
-  }) {
+     required Color cardColor,
+     required Color textColor,
+     required FabricatorProfile profile,
+     required bool isGuestProfile,
+     required bool isReadOnlyProfile,
+     required bool isLimitedUnverifiedProfile,
+   }) {
     return _glassCard(
       data: data,
       color: cardColor,
@@ -389,7 +414,7 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
                         borderRadius: BorderRadius.circular(data.sr(8)),
                       ),
                       child: Text(
-                        'Fabricator',
+                        isGuestProfile ? 'Guest' : 'Fabricator',
                         style: TextStyle(
                           color: Colors.white,
                           fontSize: data.sp(12).clamp(10.0, 12.0),
@@ -400,7 +425,9 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
                   ],
                 ),
               ),
-              if (!isReadOnlyProfile && !isLimitedUnverifiedProfile)
+              if (!isGuestProfile &&
+                  !isReadOnlyProfile &&
+                  !isLimitedUnverifiedProfile)
                 InkWell(
                   onTap: () => context.pushNamed(AppRouter.fabricatorEditProfile),
                   borderRadius: BorderRadius.circular(data.sr(8)),
@@ -434,7 +461,7 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
               ),
             ],
           ),
-          if (isReadOnlyProfile) ...[
+          if (isReadOnlyProfile || isGuestProfile) ...[
             SizedBox(height: data.sy(12)),
             Row(
               children: [
@@ -527,6 +554,7 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
   Widget _buildLimitedAccessCard(
     BuildContext context,
     ResponsivePageData data,
+    {required FabricatorAuthAccessState? accessState,}
   ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardColor = isDark
@@ -536,6 +564,8 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
     final bodyColor = isDark
         ? AppColors.darkMutedText
         : const Color(0xFF6A7282);
+    final isApprovalPending =
+        accessState == FabricatorAuthAccessState.approvalPending;
     return _glassCard(
       data: data,
       color: cardColor,
@@ -549,7 +579,7 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Verification required',
+            isApprovalPending ? 'Approval pending' : 'Verification required',
             style: TextStyle(
               color: titleColor,
               fontSize: data.sp(16).clamp(14.0, 16.0),
@@ -558,7 +588,9 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
           ),
           SizedBox(height: data.sy(8)),
           Text(
-            'Your profile stays available so you can review your account and log out, but full profile settings will unlock after verification is completed.',
+            isApprovalPending
+                ? 'Your profile stays available so you can review your account and log out, but full profile settings will unlock after admin approval is completed.'
+                : 'Your profile stays available so you can review your account and log out, but full profile settings will unlock after verification is completed.',
             style: TextStyle(
               color: bodyColor,
               fontSize: data.sp(13).clamp(12.0, 14.0),
@@ -616,46 +648,34 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
             title: 'Contact Support',
             subtitle: 'Get help from our team',
             trailing: Icons.chevron_right,
-            onTap: () => context.pushNamed(
-              AppRouter.fabricatorLiveChat,
-              extra: {
-                AppRouter.fabricatorPopRouteKey: AppRouter.fabricatorProfile,
-              },
-            ),
-          ),
-          Divider(color: dividerColor, height: data.sy(14)),
-          _rowItem(
-            context: context,
-            data: data,
-            icon: Icons.mail_outline_rounded,
-            title: 'Messages',
-            subtitle: 'View support conversations',
-            trailing: Icons.chevron_right,
-            onTap: () => context.pushNamed(
-              AppRouter.fabricatorMessages,
-              extra: {
-                AppRouter.fabricatorPopRouteKey: AppRouter.fabricatorProfile,
-              },
-            ),
-          ),
-          Divider(color: dividerColor, height: data.sy(14)),
-          _rowItem(
-            context: context,
-            data: data,
-            icon: Icons.notifications_none_rounded,
-            title: 'Notifications',
-            subtitle: 'View all recent updates',
-            trailing: Icons.chevron_right,
-            onTap: () => context.pushNamed(
-              AppRouter.fabricatorNotifications,
-              extra: {
-                AppRouter.fabricatorPopRouteKey: AppRouter.fabricatorProfile,
-              },
-            ),
+            onTap: () => _openContactSupport(context),
           ),
         ],
       ),
     );
+  }
+
+  Future<void> _openContactSupport(BuildContext context) async {
+    final extra = <String, dynamic>{
+      AppRouter.fabricatorPopRouteKey: AppRouter.fabricatorProfile,
+    };
+    final result = await FabricatorAuthGate.requireAuth(
+      context,
+      intent: FabricatorAuthIntent(
+        routeName: AppRouter.fabricatorLiveChat,
+        routeArguments: extra,
+      ),
+      title: 'Log in to chat with support',
+      message:
+          'Enter your phone number to start a support chat with Get Estimates.',
+      allowVerificationRequired: true,
+      allowApprovalPending: true,
+    );
+    if (!context.mounted ||
+        result != FabricatorAuthRequirementResult.granted) {
+      return;
+    }
+    context.pushNamed(AppRouter.fabricatorLiveChat, extra: extra);
   }
 
   Widget _buildAccountCard(

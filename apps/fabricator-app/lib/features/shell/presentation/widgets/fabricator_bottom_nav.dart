@@ -276,46 +276,17 @@ class FabricatorBottomNav extends StatelessWidget {
                                 !disableActiveState &&
                                 activeTab == FabricatorNavTab.profile,
                             onTap: () {
-                              FabricatorAuthGate.requireAuth(
-                                context,
-                                intent: FabricatorAuthIntent(
-                                  routeName: AppRouter.fabricatorProfile,
-                                  routeArguments: ProfileRoutePayload(
-                                    popRoute: ModalRoute.of(context)
-                                                ?.settings
-                                                .name !=
-                                            AppRouter.fabricatorProfile
-                                        ? ModalRoute.of(context)?.settings.name
-                                        : AppRouter.fabricatorInterface,
-                                  ).toArgumentsMap(),
-                                ),
-                                title: 'Log in to open your profile',
-                                message:
-                                    'Enter your phone number to open your fabricator profile and settings.',
-                                allowVerificationRequired: true,
-                              ).then((result) {
-                                if (!context.mounted ||
-                                    result !=
-                                        FabricatorAuthRequirementResult
-                                            .granted) {
-                                  return;
-                                }
-                                final prev = ModalRoute.of(
-                                  context,
-                                )?.settings.name;
-                                final returnTo =
-                                    (prev != null &&
-                                        prev.isNotEmpty &&
-                                        prev != AppRouter.fabricatorProfile)
-                                    ? prev
-                                    : AppRouter.fabricatorInterface;
-                                context.goNamed(
-                                  AppRouter.fabricatorProfile,
-                                  extra: ProfileRoutePayload(
-                                    popRoute: returnTo,
-                                  ),
-                                );
-                              });
+                              final prev = ModalRoute.of(context)?.settings.name;
+                              final returnTo =
+                                  (prev != null &&
+                                      prev.isNotEmpty &&
+                                      prev != AppRouter.fabricatorProfile)
+                                  ? prev
+                                  : AppRouter.fabricatorInterface;
+                              context.goNamed(
+                                AppRouter.fabricatorProfile,
+                                extra: ProfileRoutePayload(popRoute: returnTo),
+                              );
                             },
                             data: data,
                           ),

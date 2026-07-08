@@ -49,27 +49,16 @@ class FirestoreAuthRouteRepository implements AuthRouteRepository {
   FabricatorAuthAccessState _accessStateForUserData(
     Map<String, dynamic>? userData,
   ) {
-    final accountStatus = (userData?['accountStatus'] ?? '')
-        .toString()
-        .trim()
-        .toLowerCase();
-    final verificationStatus = (userData?['verificationStatus'] ?? '')
-        .toString()
-        .trim()
-        .toLowerCase();
-
     if (!isFabricatorRoleAllowed(userData)) {
       return FabricatorAuthAccessState.guest;
     }
 
-    final approved =
-        accountStatus == 'active' ||
-        accountStatus == 'approved' ||
-        verificationStatus == 'approved';
-    if (approved) {
+    if (isFabricatorApprovedUser(userData)) {
       return FabricatorAuthAccessState.approved;
     }
 
+    final accountStatus = normalizedFabricatorAccountStatus(userData);
+    final verificationStatus = normalizedFabricatorVerificationStatus(userData);
     final rejected =
         accountStatus.contains('reject') ||
         accountStatus.contains('declin') ||
@@ -79,11 +68,7 @@ class FirestoreAuthRouteRepository implements AuthRouteRepository {
       return FabricatorAuthAccessState.approvalRejected;
     }
 
-    final pending =
-        accountStatus == 'verification_pending' ||
-        accountStatus == 'pending' ||
-        verificationStatus == 'pending';
-    if (pending) {
+    if (isFabricatorPendingApprovalUser(userData)) {
       return FabricatorAuthAccessState.approvalPending;
     }
 

@@ -900,9 +900,11 @@ class _FabricatorGuestPhoneAuthSheetState
                                               OtpChannelEntryOptions
                                                   .enableWhatsappOtp,
                                           loading:
-                                              state.isBusy &&
-                                              OtpChannelEntryOptions
-                                                  .enableWhatsappOtp,
+                                              state.status ==
+                                                  PhoneEntryStatus
+                                                      .requestingOtp &&
+                                              state.requestedChannel ==
+                                                  'whatsapp',
                                           onTap: () {
                                             _phoneCubit.setAgreed(
                                               _hasAcceptedTerms,
@@ -925,7 +927,12 @@ class _FabricatorGuestPhoneAuthSheetState
                                               canSend &&
                                               OtpChannelEntryOptions
                                                   .enablePhoneOtp,
-                                          loading: false,
+                                          loading:
+                                              state.status ==
+                                                  PhoneEntryStatus
+                                                      .requestingOtp &&
+                                              state.requestedChannel ==
+                                                  'phone',
                                           onTap: () {
                                             _phoneCubit.setAgreed(
                                               _hasAcceptedTerms,
