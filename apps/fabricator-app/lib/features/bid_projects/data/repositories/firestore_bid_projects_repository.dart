@@ -67,6 +67,18 @@ String fabricatorBidStatusFromProject({
   return 'Pending';
 }
 
+class _FabricatorBidAccessProfile {
+  const _FabricatorBidAccessProfile({
+    required this.userData,
+    required this.fabricatorData,
+    required this.cityNormalized,
+  });
+
+  final Map<String, dynamic> userData;
+  final Map<String, dynamic> fabricatorData;
+  final String cityNormalized;
+}
+
 class FirestoreFabricatorBidProjectsRepository
     implements FabricatorBidProjectsRepositoryContract {
   FirestoreFabricatorBidProjectsRepository({
@@ -87,6 +99,26 @@ class FirestoreFabricatorBidProjectsRepository
   static final NumberFormat _pkrFormat = NumberFormat('#,##0', 'en_PK');
 
   String _formatPkr(int value) => 'PKR ${_pkrFormat.format(value)}';
+
+  String _normalizeCity(String value) {
+    return value.trim().toUpperCase().replaceAll(RegExp(r'\s+'), ' ');
+  }
+
+  String _cityFromData(Map<String, dynamic> data) {
+    for (final key in const [
+      'homeownerCityNormalized',
+      'homeownerCity',
+      'city',
+      'location',
+      'address',
+    ]) {
+      final value = (data[key] ?? '').toString().trim();
+      if (value.isNotEmpty) {
+        return key == 'homeownerCityNormalized' ? value : _normalizeCity(value);
+      }
+    }
+    return '';
+  }
 
   String _postedAgo(DateTime? createdAt) {
     if (createdAt == null) return '';
@@ -191,6 +223,81 @@ class FirestoreFabricatorBidProjectsRepository
   Future<Map<String, dynamic>> _fabricatorDoc(String uid) async {
     final snap = await _firestore.collection('fabricators').doc(uid).get();
     return snap.data() ?? const <String, dynamic>{};
+  }
+
+  Future<_FabricatorBidAccessProfile> _loadAccessProfile(String uid) async {
+    final userData = await _userDoc(uid);
+    final fabricatorData = await _fabricatorDoc(uid);
+    final cityNormalized = _cityFromData(userData).isNotEmpty
+        ? _cityFromData(userData)
+        : _cityFromData(fabricatorData);
+    return _FabricatorBidAccessProfile(
+      userData: userData,
+      fabricatorData: fabricatorData,
+      cityNormalized: cityNormalized,
+    );
+  }
+
+  Future<String> _projectCityNormalized(
+    Map<String, dynamic> projectData, {
+    Map<String, String>? cache,
+  }) async {
+    final projectCity = _cityFromData(projectData);
+    if (projectCity.isNotEmpty) {
+      return projectCity;
+    }
+
+    final homeownerId = (projectData['homeownerId'] ?? '').toString().trim();
+    if (homeownerId.isEmpty) {
+      return '';
+    }
+
+    if (cache != null && cache.containsKey(homeownerId)) {
+      return cache[homeownerId] ?? '';
+    }
+
+    final homeownerData = await _userDoc(homeownerId);
+    final cityNormalized = _cityFromData(homeownerData);
+    cache?[homeownerId] = cityNormalized;
+    return cityNormalized;
+  }
+
+  Future<bool> _vendorMatchesProjectCity({
+    required String vendorCityNormalized,
+    required Map<String, dynamic> projectData,
+    Map<String, String>? cache,
+  }) async {
+    if (vendorCityNormalized.isEmpty) {
+      return false;
+    }
+    final projectCityNormalized = await _projectCityNormalized(
+      projectData,
+      cache: cache,
+    );
+    if (projectCityNormalized.isEmpty) {
+      return false;
+    }
+    return vendorCityNormalized == projectCityNormalized;
+  }
+
+  Future<void> _ensureVendorCanAccessProject({
+    required String vendorUid,
+    required Map<String, dynamic> projectData,
+  }) async {
+    final accessProfile = await _loadAccessProfile(vendorUid);
+    if (!_vendorMatchesAllowedTaxonomy(
+      userData: accessProfile.userData,
+      projectData: projectData,
+    )) {
+      throw StateError('This project is not available for your trade.');
+    }
+    final matchesCity = await _vendorMatchesProjectCity(
+      vendorCityNormalized: accessProfile.cityNormalized,
+      projectData: projectData,
+    );
+    if (!matchesCity) {
+      throw StateError('This project is only available in your city.');
+    }
   }
 
   String _tradeTypeFromLegacyCategoryId(String categoryId) {
@@ -351,47 +458,67 @@ class FirestoreFabricatorBidProjectsRepository
       if (user == null) {
         return Stream.value(const <FabricatorBidProjectListing>[]);
       }
-      return _firestore
-          .collection('bid_projects')
-          .orderBy('createdAt', descending: true)
-          .limit(40)
-          .snapshots()
-          .asyncMap((snapshot) async {
-            final now = DateTime.now();
-            final userData = await _userDoc(user.uid);
-            final listings = <FabricatorBidProjectListing>[];
-            for (final doc in snapshot.docs) {
-              final data = doc.data();
-              if ((data['source'] ?? '').toString().trim() ==
-                  'fabricator_app') {
-                continue;
-              }
-              final homeownerId = (data['homeownerId'] ?? '').toString().trim();
-              if (homeownerId == user.uid) continue;
-              if (!isFabricatorBidProjectOpen(data, now)) continue;
-              if (!_vendorMatchesAllowedTaxonomy(
-                userData: userData,
-                projectData: data,
-              )) {
-                continue;
-              }
-              if (await _loadExistingResponse(
-                    projectId: doc.id,
-                    vendorUid: user.uid,
-                  ) !=
-                  null) {
-                continue;
-              }
-              listings.add(
-                _mapListingRecord(
-                  projectId: doc.id,
-                  vendorId: user.uid,
+      return Stream.fromFuture(_loadAccessProfile(user.uid)).asyncExpand((
+        accessProfile,
+      ) {
+        if (accessProfile.cityNormalized.isEmpty) {
+          return Stream.value(const <FabricatorBidProjectListing>[]);
+        }
+        return _firestore
+            .collection('bid_projects')
+            .where(
+              'homeownerCityNormalized',
+              isEqualTo: accessProfile.cityNormalized,
+            )
+            .orderBy('createdAt', descending: true)
+            .limit(40)
+            .snapshots()
+            .asyncMap((snapshot) async {
+              final now = DateTime.now();
+              final listings = <FabricatorBidProjectListing>[];
+              final homeownerCityCache = <String, String>{};
+              for (final doc in snapshot.docs) {
+                final data = doc.data();
+                if ((data['source'] ?? '').toString().trim() ==
+                    'fabricator_app') {
+                  continue;
+                }
+                final homeownerId = (data['homeownerId'] ?? '')
+                    .toString()
+                    .trim();
+                if (homeownerId == user.uid) continue;
+                if (!isFabricatorBidProjectOpen(data, now)) continue;
+                if (!_vendorMatchesAllowedTaxonomy(
+                  userData: accessProfile.userData,
                   projectData: data,
-                ).toDomain(),
-              );
-            }
-            return listings;
-          });
+                )) {
+                  continue;
+                }
+                if (!await _vendorMatchesProjectCity(
+                  vendorCityNormalized: accessProfile.cityNormalized,
+                  projectData: data,
+                  cache: homeownerCityCache,
+                )) {
+                  continue;
+                }
+                if (await _loadExistingResponse(
+                      projectId: doc.id,
+                      vendorUid: user.uid,
+                    ) !=
+                    null) {
+                  continue;
+                }
+                listings.add(
+                  _mapListingRecord(
+                    projectId: doc.id,
+                    vendorId: user.uid,
+                    projectData: data,
+                  ).toDomain(),
+                );
+              }
+              return listings;
+            });
+      });
     });
   }
 
@@ -404,6 +531,7 @@ class FirestoreFabricatorBidProjectsRepository
       throw StateError('Please sign in first.');
     }
     final data = await _projectData(projectId);
+    await _ensureVendorCanAccessProject(vendorUid: uid, projectData: data);
     final scope = (data['scope'] ?? '').toString().trim();
     final payload = Map<String, dynamic>.from(
       (data['estimatePayload'] as Map?)?.cast<String, dynamic>() ?? const {},
@@ -462,6 +590,11 @@ class FirestoreFabricatorBidProjectsRepository
     if (existing != null) {
       throw StateError('You already submitted a bid for this project.');
     }
+    final projectData = await _projectData(projectId);
+    await _ensureVendorCanAccessProject(
+      vendorUid: uid,
+      projectData: projectData,
+    );
     final userData = await _userDoc(uid);
     final fabricatorData = await _fabricatorDoc(uid);
     final vendorName =

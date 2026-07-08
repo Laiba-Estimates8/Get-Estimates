@@ -90,6 +90,18 @@ class MarketplaceBidService {
 
   final FirebaseFirestore _db;
 
+  String _firstNonEmptyString(List<dynamic> values) {
+    for (final value in values) {
+      final text = (value ?? '').toString().trim();
+      if (text.isNotEmpty) return text;
+    }
+    return '';
+  }
+
+  String _normalizeCity(String value) {
+    return value.trim().toUpperCase().replaceAll(RegExp(r'\s+'), ' ');
+  }
+
   Future<String> postBidProject({
     required String scope,
     required String projectTitle,
@@ -109,6 +121,7 @@ class MarketplaceBidService {
 
     String homeownerName = '';
     String homeownerPhone = '';
+    String homeownerCity = '';
     if (uid.isNotEmpty) {
       try {
         final snap = await _db.collection('users').doc(uid).get();
@@ -116,6 +129,11 @@ class MarketplaceBidService {
         homeownerName = (data['fullName'] ?? data['name'] ?? '').toString();
         homeownerPhone = (data['phoneNumber'] ?? data['phone'] ?? '')
             .toString();
+        homeownerCity = _firstNonEmptyString([
+          data['city'],
+          data['location'],
+          data['address'],
+        ]);
       } catch (_) {
         // best-effort enrichment only
       }
@@ -132,6 +150,7 @@ class MarketplaceBidService {
 
     final mergedPayload = Map<String, dynamic>.from(estimatePayload);
     mergedPayload['budgetPkr'] = estimatedAmountByApp;
+    final homeownerCityNormalized = _normalizeCity(homeownerCity);
     final workCategory = MarketplaceFabricatorWorkCategoryResolver.resolve(
       scope: scope,
       estimatePayload: mergedPayload,
@@ -144,6 +163,9 @@ class MarketplaceBidService {
       'homeownerId': uid,
       'homeownerName': homeownerName,
       'homeownerPhone': homeownerPhone,
+      if (homeownerCity.isNotEmpty) 'homeownerCity': homeownerCity,
+      if (homeownerCityNormalized.isNotEmpty)
+        'homeownerCityNormalized': homeownerCityNormalized,
       'scope': scope,
       'projectTitle': projectTitle,
       'designId': designId,

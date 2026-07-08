@@ -12,6 +12,28 @@ Record a new entry whenever one or more of these change:
 - Storage policy
 - hosting-backed backend contract that changes app/backend behavior
 
+## 2026-07-08 - Bid Project City Scoping For Fabricator Marketplace Access
+
+- `schema_version`: `2026.07.08.1`
+- `firestore_rules_version`: `2026.07.08.1`
+- `firestore_indexes_version`: `2026.07.08.1`
+- `storage_policy_version`: `2026.07.04.3`
+
+What changed:
+
+- `bid_projects` now carries `homeownerCity` and `homeownerCityNormalized` so homeowner marketplace posts keep the city contract on the shared project document
+- the fabricator marketplace query now has a shared composite index for `bid_projects(homeownerCityNormalized, createdAt desc)`
+- root Firestore rules now require direct fabricator bid-project and bid-response access to match both the shared trade taxonomy and the homeowner city
+
+Why:
+
+- fabricators needed to see only homeowner bid projects from their own selected city, such as `LAHORE` seeing `LAHORE` projects only
+- the shared backend previously exposed city-agnostic bid-project listing access, which left city filtering entirely to the client and did not protect direct document access by city
+
+Related migration record:
+
+- [2026-07-08-001-bid-project-city-scoping.md](./migrations/2026-07-08-001-bid-project-city-scoping.md)
+
 ## 2026-07-03 - Baseline Governance And Contract Documentation
 
 - `schema_version`: `2026.07.03.1`
