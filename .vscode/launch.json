@@ -1,19 +1,5 @@
 {
   "version": "0.2.0",
-  "inputs": [
-    {
-      "id": "androidEmulatorId",
-      "type": "promptString",
-      "description": "Android emulator device id from `flutter devices`",
-      "default": "emulator-5554"
-    },
-    {
-      "id": "androidRealDeviceId",
-      "type": "promptString",
-      "description": "Android real device id from `flutter devices`",
-      "default": "R58N0000000"
-    }
-  ],
   "configurations": [
     {
       "name": "Homeowner Debug Emulator Test Number",
@@ -21,7 +7,6 @@
       "type": "dart",
       "cwd": "apps/homeowner-app",
       "program": "lib/main.dart",
-      "deviceId": "${input:androidEmulatorId}",
       "flutterMode": "debug",
       "toolArgs": [
         "--dart-define=PHONE_AUTH_DEBUG_BYPASS=true"
@@ -33,7 +18,6 @@
       "type": "dart",
       "cwd": "apps/homeowner-app",
       "program": "lib/main.dart",
-      "deviceId": "${input:androidEmulatorId}",
       "flutterMode": "debug"
     },
     {
@@ -42,7 +26,6 @@
       "type": "dart",
       "cwd": "apps/homeowner-app",
       "program": "lib/main.dart",
-      "deviceId": "${input:androidRealDeviceId}",
       "flutterMode": "debug",
       "toolArgs": [
         "--dart-define=PHONE_AUTH_DEBUG_BYPASS=true"
@@ -54,7 +37,6 @@
       "type": "dart",
       "cwd": "apps/homeowner-app",
       "program": "lib/main.dart",
-      "deviceId": "${input:androidRealDeviceId}",
       "flutterMode": "debug"
     },
     {
@@ -63,7 +45,6 @@
       "type": "dart",
       "cwd": "apps/homeowner-app",
       "program": "lib/main.dart",
-      "deviceId": "${input:androidRealDeviceId}",
       "flutterMode": "release"
     },
     {
@@ -72,7 +53,6 @@
       "type": "dart",
       "cwd": "apps/fabricator-app",
       "program": "lib/main.dart",
-      "deviceId": "${input:androidEmulatorId}",
       "flutterMode": "debug",
       "toolArgs": [
         "--dart-define=PHONE_AUTH_DEBUG_BYPASS=true"
@@ -84,7 +64,6 @@
       "type": "dart",
       "cwd": "apps/fabricator-app",
       "program": "lib/main.dart",
-      "deviceId": "${input:androidEmulatorId}",
       "flutterMode": "debug"
     },
     {
@@ -93,7 +72,6 @@
       "type": "dart",
       "cwd": "apps/fabricator-app",
       "program": "lib/main.dart",
-      "deviceId": "${input:androidRealDeviceId}",
       "flutterMode": "debug",
       "toolArgs": [
         "--dart-define=PHONE_AUTH_DEBUG_BYPASS=true"
@@ -105,7 +83,6 @@
       "type": "dart",
       "cwd": "apps/fabricator-app",
       "program": "lib/main.dart",
-      "deviceId": "${input:androidRealDeviceId}",
       "flutterMode": "debug"
     },
     {
@@ -114,7 +91,6 @@
       "type": "dart",
       "cwd": "apps/fabricator-app",
       "program": "lib/main.dart",
-      "deviceId": "${input:androidRealDeviceId}",
       "flutterMode": "release"
     }
   ]
