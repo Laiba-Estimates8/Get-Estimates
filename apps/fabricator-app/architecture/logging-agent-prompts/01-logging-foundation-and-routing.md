@@ -1,4 +1,4 @@
-# Agent Prompt 01: Logging Foundation And Routing
+# Agent Prompt 01: Logger Cleanup And Route Validation
 
 You are working in `E:\Get-Estimates` on `apps/fabricator-app`.
 
@@ -38,24 +38,25 @@ You are working in `E:\Get-Estimates` on `apps/fabricator-app`.
 
 ## Goal
 
-Create the shared logging foundation for the fabricator app and wire route logging into the GoRouter stack.
+Refine the already-landed logging foundation and route logging so the core logger surface is cleaner, more consistent, and easier for the remaining lanes to reuse.
 
 ## Required End State
 
-- add a reusable logger API under `lib/core/logging/`
-- support `debug`, `info`, `warn`, and `error`
-- add structured metadata support including `feature`, `route`, `uid`, `traceId`, and `durationMs`
-- add redaction helpers for tokens, OTPs, and sensitive headers
-- add route-level logging for:
+- treat the existing `lib/core/logging/` foundation as already present
+- review and reduce avoidable duplication in logger helper APIs or metadata shaping
+- validate route log consistency for:
   - navigation start
   - navigation complete
   - redirect
   - blocked route
   - pop
+- ensure route logs always keep path, route name, feature, and trace id aligned
+- tighten redaction behavior only where gaps are found
 - keep visible navigation behavior unchanged
 
 ## Do Not Do
 
+- do not rebuild the logger foundation from scratch
 - do not instrument feature repositories directly
 - do not add bid/auth/profile/messaging-specific logging logic beyond generic infrastructure
 - do not refactor unrelated router behavior
@@ -63,7 +64,7 @@ Create the shared logging foundation for the fabricator app and wire route loggi
 ## Required Verification
 
 - `flutter analyze`
-- add targeted tests only if your new infrastructure is testable in isolation
+- add or update targeted logging tests only if your refinements change logger behavior
 
 ## Changelog Requirement
 
@@ -79,9 +80,9 @@ Update root changelog only if your slice becomes shared beyond the fabricator ap
 Slice name:
 Owned paths:
 Files changed:
-Logger primitives added:
-Route events added:
-Sensitive fields redacted:
+Logger primitives refined:
+Route logging fixes made:
+Redaction fixes made:
 Verification commands run:
 Remaining blockers:
 Changelog entry summary:

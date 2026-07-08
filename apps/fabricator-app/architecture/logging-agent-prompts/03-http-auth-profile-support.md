@@ -1,4 +1,4 @@
-# Agent Prompt 03: HTTP Auth Profile Support Logging
+# Agent Prompt 03: HTTP Consolidation And Redaction Audit
 
 You are working in `E:\Get-Estimates` on `apps/fabricator-app`.
 
@@ -36,26 +36,26 @@ You are working in `E:\Get-Estimates` on `apps/fabricator-app`.
 
 ## Goal
 
-Add structured request/response logging for HTTP plus repository-level logging for auth, profile, and support paths.
+Refine the first-pass auth/profile/support logging so repeated HTTP and repository patterns are more uniform and sensitive field redaction is fully trustworthy.
 
 ## Required End State
 
-- instrument HTTP request start, success, and failure where fabricator app uses HTTP clients
-- instrument repository-level loads and writes in auth, profile, and messaging/support paths
-- log duration, endpoint or document path, route or feature, uid, and trace id
-- redact sensitive values including auth headers, OTP values, and phone details where needed
+- treat the first-pass HTTP and repository logging as already landed
+- audit owned paths for inconsistent event names, field names, or missing durations
+- reduce duplicated HTTP log shaping where practical without broad architectural churn
+- audit redaction coverage for tokens, OTPs, phones, and auth headers
 - keep visible user behavior unchanged
 
 ## Do Not Do
 
 - do not redesign auth/profile/support UX
 - do not expand into bid-project repository internals
-- do not replace the existing error monitoring backend flow unless strictly needed for logger reuse
+- do not replace the existing error monitoring backend flow unless strictly needed for follow-up logging consistency
 
 ## Required Verification
 
 - `flutter analyze`
-- targeted tests if added or updated
+- update or add targeted tests if redaction or logger behavior changes
 
 ## Changelog Requirement
 
@@ -71,9 +71,9 @@ Update root changelog only if your slice changes shared backend contracts.
 Slice name:
 Owned paths:
 Files changed:
-HTTP clients or repositories instrumented:
-Redaction rules applied:
-Structured fields logged:
+HTTP and repo logging refined:
+Redaction audit fixes applied:
+Structured fields normalized:
 Verification commands run:
 Remaining blockers:
 Changelog entry summary:
