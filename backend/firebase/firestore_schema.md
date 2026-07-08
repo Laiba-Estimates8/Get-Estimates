@@ -93,6 +93,10 @@ Collection-group access note:
 - fabricator submitted-bid reads over `responses` are owner-only and require `vendorId == request.auth.uid`
 - fabricator bid-chat summary reads over `vendor_chats` are owner-only and require both the document id and stored `vendorId` to match `request.auth.uid`
 
+Marketplace listing note:
+
+- fabricator `bid_projects` list reads require an approved shared marketplace caller, while direct single-project reads still require both city and trade compatibility
+
 ## Fabricator Account, Verification, And Projects
 
 | Path | Business Area | Apps | Status | Rule Ownership | Indexed | Identity / Ownership |
