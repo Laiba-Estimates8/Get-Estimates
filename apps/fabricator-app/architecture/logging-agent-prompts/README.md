@@ -1,8 +1,8 @@
-# Fabricator Logging Agent Prompt Pack
+# Fabricator Logging Follow-Up Agent Prompt Pack
 
 Last updated: `2026-07-08`
 
-This folder contains copy-paste prompts for four non-communicating agents working on the fabricator logging rollout.
+This folder contains copy-paste prompts for four non-communicating agents working on the remaining fabricator logging gaps after the initial rollout landed.
 
 Use these files together with:
 
@@ -27,9 +27,10 @@ Use these files together with:
 
 ## Before Assigning
 
-- confirm the app still uses the current GoRouter-based router
+- confirm the initial logger foundation is already present in `lib/core/logging/`
 - confirm the checklist has not been replaced by a newer logging plan
 - assign one prompt per chat only
+- treat these prompts as follow-up work only, not fresh implementation prompts
 
 ## After An Agent Finishes
 

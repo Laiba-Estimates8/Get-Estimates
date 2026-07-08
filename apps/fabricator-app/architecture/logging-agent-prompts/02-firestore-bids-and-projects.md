@@ -1,4 +1,4 @@
-# Agent Prompt 02: Firestore Bids And Projects
+# Agent Prompt 02: Firestore Coverage Gaps
 
 You are working in `E:\Get-Estimates` on `apps/fabricator-app`.
 
@@ -19,6 +19,7 @@ You are working in `E:\Get-Estimates` on `apps/fabricator-app`.
 ## Owned Paths
 
 - `apps/fabricator-app/lib/features/bid_projects/**`
+- `apps/fabricator-app/lib/features/notifications/**`
 
 ## Allowed Shared Files
 
@@ -35,33 +36,21 @@ You are working in `E:\Get-Estimates` on `apps/fabricator-app`.
 
 ## Goal
 
-Instrument the fabricator bid and project data flows with structured Firestore logging.
+Close the remaining Firestore logging gaps after the first pass, with priority on notifications parity and any bid-project edge cases that still do not emit consistent start/result/error logs.
 
 ## Required End State
 
-- log Firestore query start, success, empty, and failure for:
-  - open bid listings
-  - submitted bids
-  - project context load
-  - bid submission
-  - bid chat streams if touched in owned paths
-- log query shape details including:
-  - collection or document path
-  - filters
-  - orderBy
-  - limit
-  - route if available
-  - uid
-  - city
-  - traceId
-- include duration where practical
+- treat the existing bid-project repository instrumentation as already present
+- audit owned Firestore paths for missing or inconsistent logs
+- add parity logging to notifications if that surface is still behind the other repositories
+- standardize denied, empty, and success event shapes where current coverage drifts
 - keep business behavior unchanged
 
 ## Do Not Do
 
-- do not redesign bid UX
+- do not redesign bid or notifications UX
 - do not move ownership into shell/auth/profile lanes
-- do not change root Firestore rules in this planning lane unless absolutely required and directly caused by your instrumentation
+- do not change root Firestore rules in this follow-up lane unless instrumentation exposes a real backend contract mismatch
 
 ## Required Verification
 
@@ -82,8 +71,9 @@ Update root changelog only if your slice changes shared backend contracts.
 Slice name:
 Owned paths:
 Files changed:
-Firestore operations instrumented:
-Structured fields logged:
+Firestore operations audited:
+Remaining gaps closed:
+Structured fields normalized:
 Any sensitive fields redacted:
 Verification commands run:
 Remaining blockers:

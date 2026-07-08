@@ -1,4 +1,4 @@
-# Agent Prompt 04: State Shell And Trace Verification
+# Agent Prompt 04: State Coverage And End-To-End Trace Proof
 
 You are working in `E:\Get-Estimates` on `apps/fabricator-app`.
 
@@ -37,17 +37,19 @@ You are working in `E:\Get-Estimates` on `apps/fabricator-app`.
 
 ## Goal
 
-Add structured state-transition logging and verify that route, UI, and request traces can be followed through shell-driven fabricator flows.
+Finish the remaining shell and state-level logging gaps and produce one real end-to-end trace proof that the logging stack works across route, UI, state, and repository layers.
 
 ## Required End State
 
-- extend the Fabricator BLoC observer to emit structured state and error logs
-- add shell-level UI action logging for key navigation actions if needed in owned paths
-- ensure shell projects and shell bid entry surfaces preserve `traceId` context where practical
-- verify at least one end-to-end flow can be traced through:
+- treat the BLoC observer and shell action logging as already present
+- audit owned shell and observer paths for missing semantic UI action or state logs
+- improve trace propagation only where the current shell flow still drops context
+- document one real end-to-end trace through:
   - route log
+  - UI action log
   - Cubit/BLoC state log
   - repository log
+- leave the app with a concrete verification artifact, not just theoretical support
 
 ## Do Not Do
 
@@ -59,7 +61,7 @@ Add structured state-transition logging and verify that route, UI, and request t
 
 - `flutter analyze`
 - targeted tests if added or updated
-- manual trace verification plan for one shell flow
+- manual trace verification capture for one real shell flow
 
 ## Changelog Requirement
 
@@ -75,9 +77,9 @@ Update root changelog only if your slice changes shared backend contracts.
 Slice name:
 Owned paths:
 Files changed:
-State owners instrumented:
+State coverage gaps closed:
 Trace propagation changes:
-Manual verification flow traced:
+Manual verification flow captured:
 Verification commands run:
 Remaining blockers:
 Changelog entry summary:
