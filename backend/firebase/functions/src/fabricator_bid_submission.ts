@@ -241,6 +241,18 @@ async function assertVendorCanAccessProject(
   };
 }
 
+async function assertVendorCanAccessProjectForChat(
+  uid: string,
+  projectId: string,
+  projectData: Record<string, unknown>,
+): Promise<void> {
+  const existingResponse = await loadExistingResponse(projectId, uid);
+  if (existingResponse !== null) {
+    return;
+  }
+  await assertVendorCanAccessProject(uid, projectData);
+}
+
 function materialSpecFromPayload(
   payload: Record<string, unknown>,
 ): string {
@@ -300,6 +312,46 @@ function mapExistingResponse(
     updatedAtMillis: toMillis(data.updatedAt),
     homeownerDecision: trimOrEmpty(data.homeownerDecision),
   };
+}
+
+async function upsertVendorChatSummary({
+  bidProjectId,
+  vendorId,
+  projectData,
+  lastMessage,
+  lastMessageType,
+  lastSenderId,
+}: {
+  bidProjectId: string;
+  vendorId: string;
+  projectData: Record<string, unknown>;
+  lastMessage: string;
+  lastMessageType: string;
+  lastSenderId: string;
+}): Promise<void> {
+  const title = trimOrEmpty(projectData.projectTitle) ||
+    trimOrEmpty(projectData.scope) ||
+    "Project";
+  const homeownerId = trimOrEmpty(projectData.homeownerId);
+  const homeownerName = trimOrEmpty(projectData.homeownerName) || "Customer";
+
+  await db
+    .collection("bid_projects")
+    .doc(bidProjectId)
+    .collection("vendor_chats")
+    .doc(vendorId)
+    .set({
+      bidProjectId,
+      homeownerId,
+      homeownerName,
+      vendorId,
+      projectTitle: title,
+      lastMessage,
+      lastMessageType,
+      lastMessageAt: admin.firestore.FieldValue.serverTimestamp(),
+      lastSenderId,
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    }, {merge: true});
 }
 
 export const getFabricatorBidProjectContext = functions.https.onCall(
@@ -443,34 +495,127 @@ export const submitFabricatorBid = functions.https.onCall(
       source: "fabricator_app",
     });
 
-    const homeownerId = trimOrEmpty(projectData.homeownerId);
-    const homeownerName = trimOrEmpty(projectData.homeownerName) || "Customer";
-    const projectTitle = trimOrEmpty(projectData.projectTitle) ||
-      trimOrEmpty(projectData.scope) ||
-      "Project";
-
-    await db
-      .collection("bid_projects")
-      .doc(projectId)
-      .collection("vendor_chats")
-      .doc(uid)
-      .set({
-        bidProjectId: projectId,
-        homeownerId,
-        homeownerName,
-        vendorId: uid,
-        projectTitle,
-        lastMessage: `Bid submitted: PKR ${quotationAmount.toLocaleString("en-PK")}`,
-        lastMessageType: "system_bid",
-        lastMessageAt: admin.firestore.FieldValue.serverTimestamp(),
-        lastSenderId: uid,
-        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-      }, {merge: true});
+    await upsertVendorChatSummary({
+      bidProjectId: projectId,
+      vendorId: uid,
+      projectData,
+      lastMessage: `Bid submitted: PKR ${quotationAmount.toLocaleString("en-PK")}`,
+      lastMessageType: "system_bid",
+      lastSenderId: uid,
+    });
 
     functions.logger.info("submitFabricatorBid", {
       projectId,
       uid,
       quotationAmount,
+    });
+
+    return {
+      ok: true,
+    };
+  },
+);
+
+export const getFabricatorBidChatMessages = functions.https.onCall(
+  async (data, context) => {
+    const uid = ensureAuthenticatedCaller(context);
+    const projectId = trimOrEmpty(data?.projectId);
+    const vendorId = trimOrEmpty(data?.vendorId);
+    if (!projectId || !vendorId) {
+      throw new functions.https.HttpsError(
+        "invalid-argument",
+        "projectId and vendorId are required.",
+      );
+    }
+    if (vendorId !== uid) {
+      throw new functions.https.HttpsError(
+        "permission-denied",
+        "This chat is not available for the current fabricator.",
+      );
+    }
+
+    const projectData = await loadProject(projectId);
+    await assertVendorCanAccessProjectForChat(uid, projectId, projectData);
+
+    const snapshot = await db
+      .collection("bid_projects")
+      .doc(projectId)
+      .collection("vendor_chats")
+      .doc(vendorId)
+      .collection("messages")
+      .orderBy("createdAt")
+      .get();
+
+    return {
+      messages: snapshot.docs.map((doc) => {
+        const message = (doc.data() || {}) as Record<string, unknown>;
+        return {
+          id: doc.id,
+          senderId: trimOrEmpty(message.senderId),
+          text: trimOrEmpty(message.text),
+          messageType: trimOrEmpty(message.messageType) || "text",
+          imageBase64: trimOrEmpty(message.imageBase64),
+          createdAtMillis: toMillis(message.createdAt),
+        };
+      }),
+    };
+  },
+);
+
+export const sendFabricatorBidChatMessage = functions.https.onCall(
+  async (data, context) => {
+    const uid = ensureAuthenticatedCaller(context);
+    const projectId = trimOrEmpty(data?.projectId);
+    const vendorId = trimOrEmpty(data?.vendorId);
+    const text = trimOrEmpty(data?.text);
+    const messageType = trimOrEmpty(data?.messageType) || "text";
+    const imageBase64 = trimOrEmpty(data?.imageBase64);
+    const imageMime = trimOrEmpty(data?.imageMime);
+
+    if (!projectId || !vendorId) {
+      throw new functions.https.HttpsError(
+        "invalid-argument",
+        "projectId and vendorId are required.",
+      );
+    }
+    if (vendorId !== uid) {
+      throw new functions.https.HttpsError(
+        "permission-denied",
+        "This chat is not available for the current fabricator.",
+      );
+    }
+    if (!text && !imageBase64) {
+      throw new functions.https.HttpsError(
+        "invalid-argument",
+        "Message is empty.",
+      );
+    }
+
+    const projectData = await loadProject(projectId);
+    await assertVendorCanAccessProjectForChat(uid, projectId, projectData);
+
+    await db
+      .collection("bid_projects")
+      .doc(projectId)
+      .collection("vendor_chats")
+      .doc(vendorId)
+      .collection("messages")
+      .add({
+        senderId: uid,
+        text,
+        ...(messageType !== "text" ? {messageType} : {}),
+        ...(imageBase64 ? {imageBase64} : {}),
+        ...(imageMime ? {imageMime} : {}),
+        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
+
+    await upsertVendorChatSummary({
+      bidProjectId: projectId,
+      vendorId,
+      projectData,
+      lastMessage: text || "Photo",
+      lastMessageType: messageType,
+      lastSenderId: uid,
     });
 
     return {

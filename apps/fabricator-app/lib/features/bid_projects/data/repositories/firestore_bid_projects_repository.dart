@@ -743,6 +743,166 @@ class FirestoreFabricatorBidProjectsRepository
     }
   }
 
+  List<BidChatMessage> _bidChatMessagesFromCallablePayload(Object? raw) {
+    final rows =
+        (raw as List?)
+            ?.map(
+              (entry) => Map<String, dynamic>.from(
+                (entry as Map).cast<String, dynamic>(),
+              ),
+            )
+            .toList(growable: false) ??
+        const <Map<String, dynamic>>[];
+    return rows
+        .map(
+          (data) => BidChatMessage(
+            id: (data['id'] ?? '').toString().trim(),
+            senderId: (data['senderId'] ?? '').toString().trim(),
+            text: (data['text'] ?? '').toString(),
+            messageType: (data['messageType'] ?? 'text').toString().trim(),
+            imageBase64: (data['imageBase64'] ?? '').toString().trim(),
+            createdAt: (data['createdAtMillis'] is num)
+                ? DateTime.fromMillisecondsSinceEpoch(
+                    (data['createdAtMillis'] as num).round(),
+                  )
+                : null,
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  Future<List<BidChatMessage>> _loadBidChatMessagesViaCallable({
+    required String bidProjectId,
+    required String vendorId,
+    required String uid,
+    required String traceId,
+    required Stopwatch stopwatch,
+  }) async {
+    FabricatorLogger.httpRequestStart(
+      feature: 'bid_projects',
+      route: '/projects/bids/chat',
+      endpoint: 'getFabricatorBidChatMessages',
+      uid: uid,
+      traceId: traceId,
+      fields: <String, Object?>{
+        'operation': 'watch_bid_chat_messages',
+        'projectId': bidProjectId,
+        'vendorId': vendorId,
+      },
+    );
+    try {
+      final callable = _functions.httpsCallable('getFabricatorBidChatMessages');
+      final response = await callable.call<Map<String, dynamic>>(
+        <String, dynamic>{'projectId': bidProjectId, 'vendorId': vendorId},
+      );
+      final payload = Map<String, dynamic>.from(response.data);
+      final messages = _bidChatMessagesFromCallablePayload(payload['messages']);
+      FabricatorLogger.httpResponseSuccess(
+        feature: 'bid_projects',
+        route: '/projects/bids/chat',
+        endpoint: 'getFabricatorBidChatMessages',
+        uid: uid,
+        traceId: traceId,
+        durationMs: stopwatch.elapsedMilliseconds,
+        fields: <String, Object?>{
+          'operation': 'watch_bid_chat_messages',
+          'projectId': bidProjectId,
+          'vendorId': vendorId,
+          'resultCount': messages.length,
+          'querySource': 'callable_bid_chat_messages',
+        },
+      );
+      return messages;
+    } catch (error, stackTrace) {
+      FabricatorLogger.httpResponseError(
+        feature: 'bid_projects',
+        route: '/projects/bids/chat',
+        endpoint: 'getFabricatorBidChatMessages',
+        uid: uid,
+        traceId: traceId,
+        durationMs: stopwatch.elapsedMilliseconds,
+        error: error,
+        fields: <String, Object?>{
+          'operation': 'watch_bid_chat_messages',
+          'projectId': bidProjectId,
+          'vendorId': vendorId,
+          'querySource': 'callable_bid_chat_messages',
+        },
+        stackTrace: stackTrace,
+      );
+      rethrow;
+    }
+  }
+
+  Future<void> _sendBidChatMessageViaCallable({
+    required String bidProjectId,
+    required String vendorId,
+    required String text,
+    required String messageType,
+    required String imageBase64,
+    required String imageMime,
+    required String uid,
+    required String traceId,
+    required Stopwatch stopwatch,
+  }) async {
+    FabricatorLogger.httpRequestStart(
+      feature: 'bid_projects',
+      route: '/projects/bids/chat',
+      endpoint: 'sendFabricatorBidChatMessage',
+      uid: uid,
+      traceId: traceId,
+      fields: <String, Object?>{
+        'operation': 'send_bid_chat_message',
+        'projectId': bidProjectId,
+        'vendorId': vendorId,
+        'outcome': imageBase64.trim().isNotEmpty ? 'image_message' : 'text',
+      },
+    );
+    try {
+      final callable = _functions.httpsCallable('sendFabricatorBidChatMessage');
+      await callable.call<Map<String, dynamic>>(<String, dynamic>{
+        'projectId': bidProjectId,
+        'vendorId': vendorId,
+        'text': text,
+        'messageType': messageType,
+        'imageBase64': imageBase64,
+        'imageMime': imageMime,
+      });
+      FabricatorLogger.httpResponseSuccess(
+        feature: 'bid_projects',
+        route: '/projects/bids/chat',
+        endpoint: 'sendFabricatorBidChatMessage',
+        uid: uid,
+        traceId: traceId,
+        durationMs: stopwatch.elapsedMilliseconds,
+        fields: <String, Object?>{
+          'operation': 'send_bid_chat_message',
+          'projectId': bidProjectId,
+          'vendorId': vendorId,
+          'querySource': 'callable_bid_chat_send',
+        },
+      );
+    } catch (error, stackTrace) {
+      FabricatorLogger.httpResponseError(
+        feature: 'bid_projects',
+        route: '/projects/bids/chat',
+        endpoint: 'sendFabricatorBidChatMessage',
+        uid: uid,
+        traceId: traceId,
+        durationMs: stopwatch.elapsedMilliseconds,
+        error: error,
+        fields: <String, Object?>{
+          'operation': 'send_bid_chat_message',
+          'projectId': bidProjectId,
+          'vendorId': vendorId,
+          'querySource': 'callable_bid_chat_send',
+        },
+        stackTrace: stackTrace,
+      );
+      rethrow;
+    }
+  }
+
   FabricatorBidProjectResponse _mapResponse(
     String responseDocId,
     Map<String, dynamic> data,
@@ -770,85 +930,6 @@ class FirestoreFabricatorBidProjectsRepository
       updatedAt: bidProjectsDateTime(data['updatedAt']),
       homeownerDecision: (data['homeownerDecision'] ?? '').toString().trim(),
     );
-  }
-
-  Future<void> _upsertVendorChatSummary({
-    required String bidProjectId,
-    required String vendorId,
-    required String lastMessage,
-    required String lastMessageType,
-    required String lastSenderId,
-    String? traceId,
-  }) async {
-    final effectiveTraceId = traceId ?? _traceId('upsert_vendor_chat_summary');
-    final stopwatch = Stopwatch()..start();
-    final documentPath = 'bid_projects/$bidProjectId/vendor_chats/$vendorId';
-    final project = await _projectData(bidProjectId);
-    final title = (project['projectTitle'] ?? project['scope'] ?? 'Project')
-        .toString()
-        .trim();
-    final homeownerId = (project['homeownerId'] ?? '').toString().trim();
-    final homeownerName = (project['homeownerName'] ?? 'Customer')
-        .toString()
-        .trim();
-    _logFirestoreEvent(
-      'firestore_write_start',
-      _firestoreLogFields(
-        traceId: effectiveTraceId,
-        operation: 'upsert_vendor_chat_summary',
-        collection: 'bid_projects/$bidProjectId/vendor_chats',
-        documentPath: documentPath,
-        uid: lastSenderId,
-        outcome: lastMessageType,
-      ),
-    );
-    try {
-      await _firestore
-          .collection('bid_projects')
-          .doc(bidProjectId)
-          .collection('vendor_chats')
-          .doc(vendorId)
-          .set({
-            'bidProjectId': bidProjectId,
-            'homeownerId': homeownerId,
-            'homeownerName': homeownerName.isEmpty ? 'Customer' : homeownerName,
-            'vendorId': vendorId,
-            'projectTitle': title.isEmpty ? 'Project' : title,
-            'lastMessage': lastMessage,
-            'lastMessageType': lastMessageType,
-            'lastMessageAt': FieldValue.serverTimestamp(),
-            'lastSenderId': lastSenderId,
-            'updatedAt': FieldValue.serverTimestamp(),
-          }, SetOptions(merge: true));
-      _logFirestoreEvent(
-        'firestore_write_success',
-        _firestoreLogFields(
-          traceId: effectiveTraceId,
-          operation: 'upsert_vendor_chat_summary',
-          collection: 'bid_projects/$bidProjectId/vendor_chats',
-          documentPath: documentPath,
-          uid: lastSenderId,
-          durationMs: stopwatch.elapsedMilliseconds,
-          outcome: lastMessageType,
-        ),
-      );
-    } catch (error, stackTrace) {
-      _logFirestoreEvent(
-        'firestore_write_error',
-        _firestoreLogFields(
-          traceId: effectiveTraceId,
-          operation: 'upsert_vendor_chat_summary',
-          collection: 'bid_projects/$bidProjectId/vendor_chats',
-          documentPath: documentPath,
-          uid: lastSenderId,
-          durationMs: stopwatch.elapsedMilliseconds,
-          outcome: lastMessageType,
-        ),
-        error: error,
-        stackTrace: stackTrace,
-      );
-      rethrow;
-    }
   }
 
   @override
@@ -1278,72 +1359,25 @@ class FirestoreFabricatorBidProjectsRepository
     required String bidProjectId,
     required String vendorId,
   }) {
-    final traceId = _traceId('watch_bid_chat_messages');
-    final stopwatch = Stopwatch()..start();
-    const operation = 'watch_bid_chat_messages';
     final uid = _auth.currentUser?.uid ?? '';
-    final collectionPath =
-        'bid_projects/$bidProjectId/vendor_chats/$vendorId/messages';
-    _logFirestoreEvent(
-      'firestore_query_start',
-      _firestoreLogFields(
-        traceId: traceId,
-        operation: operation,
-        collection: collectionPath,
-        queryShape: '$collectionPath.orderBy(createdAt asc).snapshots',
-        orderBy: const <String>['createdAt asc'],
-        uid: uid,
-      ),
-    );
-    final stream = _firestore
-        .collection('bid_projects')
-        .doc(bidProjectId)
-        .collection('vendor_chats')
-        .doc(vendorId)
-        .collection('messages')
-        .orderBy('createdAt')
-        .snapshots();
-    return _logFirestoreStreamErrors<QuerySnapshot<Map<String, dynamic>>>(
-      stream,
-      stopwatch: stopwatch,
-      traceId: traceId,
-      operation: operation,
-      collection: collectionPath,
-      queryShape: '$collectionPath.orderBy(createdAt asc).snapshots',
-      filters: const <String>[],
-      orderBy: const <String>['createdAt asc'],
-      uid: uid,
-    ).map((snapshot) {
-      final messages = snapshot.docs
-          .map(
-            (doc) => BidChatMessage(
-              id: doc.id,
-              senderId: (doc.data()['senderId'] ?? '').toString().trim(),
-              text: (doc.data()['text'] ?? '').toString(),
-              messageType: (doc.data()['messageType'] ?? 'text')
-                  .toString()
-                  .trim(),
-              imageBase64: (doc.data()['imageBase64'] ?? '').toString().trim(),
-              createdAt: bidProjectsDateTime(doc.data()['createdAt']),
-            ),
-          )
-          .toList(growable: false);
-      _logFirestoreEvent(
-        messages.isEmpty ? 'firestore_query_empty' : 'firestore_query_success',
-        _firestoreLogFields(
-          traceId: traceId,
-          operation: operation,
-          collection: collectionPath,
-          queryShape: '$collectionPath.orderBy(createdAt asc).snapshots',
-          orderBy: const <String>['createdAt asc'],
+    if (uid.isEmpty) {
+      return Stream.value(const <BidChatMessage>[]);
+    }
+    return (() async* {
+      while (true) {
+        final traceId = _traceId('watch_bid_chat_messages');
+        final stopwatch = Stopwatch()..start();
+        final messages = await _loadBidChatMessagesViaCallable(
+          bidProjectId: bidProjectId,
+          vendorId: vendorId,
           uid: uid,
-          durationMs: stopwatch.elapsedMilliseconds,
-          resultCount: messages.length,
-          rawCount: snapshot.docs.length,
-        ),
-      );
-      return messages;
-    });
+          traceId: traceId,
+          stopwatch: stopwatch,
+        );
+        yield messages;
+        await Future<void>.delayed(const Duration(seconds: 3));
+      }
+    })();
   }
 
   @override
@@ -1364,65 +1398,19 @@ class FirestoreFabricatorBidProjectsRepository
     }
     final traceId = _traceId('send_bid_chat_message');
     final stopwatch = Stopwatch()..start();
-    final collectionPath =
-        'bid_projects/$bidProjectId/vendor_chats/$vendorId/messages';
-    _logFirestoreEvent(
-      'firestore_write_start',
-      _firestoreLogFields(
-        traceId: traceId,
-        operation: 'send_bid_chat_message',
-        collection: collectionPath,
-        uid: uid,
-        outcome: imageBase64.trim().isNotEmpty ? 'image_message' : 'text',
-      ),
-    );
     try {
-      await _firestore
-          .collection('bid_projects')
-          .doc(bidProjectId)
-          .collection('vendor_chats')
-          .doc(vendorId)
-          .collection('messages')
-          .add({
-            'senderId': uid,
-            'text': text,
-            if (messageType != 'text') 'messageType': messageType,
-            if (imageBase64.trim().isNotEmpty)
-              'imageBase64': imageBase64.trim(),
-            if (imageMime.trim().isNotEmpty) 'imageMime': imageMime.trim(),
-            'createdAt': FieldValue.serverTimestamp(),
-          });
-      _logFirestoreEvent(
-        'firestore_write_success',
-        _firestoreLogFields(
-          traceId: traceId,
-          operation: 'send_bid_chat_message',
-          collection: collectionPath,
-          uid: uid,
-          durationMs: stopwatch.elapsedMilliseconds,
-        ),
-      );
-      await _upsertVendorChatSummary(
+      await _sendBidChatMessageViaCallable(
         bidProjectId: bidProjectId,
         vendorId: vendorId,
-        lastMessage: text.trim().isNotEmpty ? text.trim() : 'Photo',
-        lastMessageType: messageType,
-        lastSenderId: uid,
+        text: text,
+        messageType: messageType,
+        imageBase64: imageBase64,
+        imageMime: imageMime,
+        uid: uid,
         traceId: traceId,
+        stopwatch: stopwatch,
       );
-    } catch (error, stackTrace) {
-      _logFirestoreEvent(
-        'firestore_write_error',
-        _firestoreLogFields(
-          traceId: traceId,
-          operation: 'send_bid_chat_message',
-          collection: collectionPath,
-          uid: uid,
-          durationMs: stopwatch.elapsedMilliseconds,
-        ),
-        error: error,
-        stackTrace: stackTrace,
-      );
+    } catch (error) {
       rethrow;
     }
   }
