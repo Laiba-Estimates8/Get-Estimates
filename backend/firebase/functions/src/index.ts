@@ -12,6 +12,7 @@ import {onRequest} from "firebase-functions/v2/https";
 admin.initializeApp();
 
 import {enrichBidProjectTaxonomyOnWrite, backfillAllBidProjectTaxonomy} from "./bid_project_taxonomy_enrich";
+import {listFabricatorOpenBidProjects} from "./fabricator_bid_marketplace";
 import {
   ensureFabricatorSupportThread,
   getFabricatorSupportThread,
@@ -25,6 +26,7 @@ export {
   enrichBidProjectTaxonomyOnWrite,
   ensureFabricatorSupportThread,
   getFabricatorSupportThread,
+  listFabricatorOpenBidProjects,
   onThumbnailCreated,
   requestHybridOtp,
   resolveOtpAuthResult,

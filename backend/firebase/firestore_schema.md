@@ -96,6 +96,7 @@ Collection-group access note:
 Marketplace listing note:
 
 - `bid_projects` collection listing is signed-in compatible for marketplace discovery, while direct single-project reads still require both city and trade compatibility
+- fabricator marketplace discovery may also be served by the shared callable `listFabricatorOpenBidProjects`, which applies the same city, trade, open-status, and no-existing-response filters server-side for the fabricator app feed
 
 ## Fabricator Account, Verification, And Projects
 
