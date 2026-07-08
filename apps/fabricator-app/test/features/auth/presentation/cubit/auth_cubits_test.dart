@@ -11,6 +11,7 @@ import 'package:app/features/auth/application/usecases/validate_verification_lic
 import 'package:app/features/auth/domain/entities/auth_sign_up_draft.dart';
 import 'package:app/features/auth/domain/entities/fabricator_verification_submission.dart';
 import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
+import 'package:app/features/auth/domain/usecases/clear_fabricator_verification_draft_usecase.dart';
 import 'package:app/features/auth/domain/usecases/submit_fabricator_verification_usecase.dart';
 import 'package:app/features/auth/presentation/cubit/auth_sign_in_cubit.dart';
 import 'package:app/features/auth/presentation/cubit/fabricator_verification_cubit.dart';
@@ -38,6 +39,9 @@ class _MockResendPhoneOtpUseCase extends Mock
 
 class _MockSubmitFabricatorVerificationUseCase extends Mock
     implements SubmitFabricatorVerificationUseCase {}
+
+class _MockClearFabricatorVerificationDraftUseCase extends Mock
+    implements ClearFabricatorVerificationDraftUseCase {}
 
 void main() {
   setUpAll(() {
@@ -141,6 +145,7 @@ void main() {
           phoneNumber: any(named: 'phoneNumber'),
           draft: any(named: 'draft'),
           fullNameOverride: any(named: 'fullNameOverride'),
+          flow: any(named: 'flow'),
         ),
       ).thenAnswer(
         (_) async => const ResultFailure<AuthNavigationResult>(
@@ -166,11 +171,14 @@ void main() {
   group('FabricatorVerificationCubit', () {
     test('emits success after verification submission completes', () async {
       final submitVerification = _MockSubmitFabricatorVerificationUseCase();
+      final clearDraft = _MockClearFabricatorVerificationDraftUseCase();
       when(() => submitVerification(any())).thenAnswer((_) async {});
+      when(() => clearDraft()).thenAnswer((_) async {});
 
       final cubit = FabricatorVerificationCubit(
         submitVerification,
         ValidateVerificationLicenseUseCase(),
+        clearDraft: clearDraft,
       );
       await cubit.submit(
         const FabricatorVerificationSubmission(

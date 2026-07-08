@@ -1,4 +1,5 @@
 import 'package:app/core/fabricator/fabricator_account_state.dart';
+import 'package:app/core/logging/fabricator_logger.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -26,7 +27,29 @@ class FabricatorGuestProfileRemoteDataSource {
     }
 
     final ref = _firestore.collection('users').doc(user.uid);
+    final traceId = FabricatorLogger.traceId('auth-profile');
+    final stopwatch = Stopwatch()..start();
+    FabricatorLogger.info('firestore_query_start', {
+      'feature': 'auth',
+      'route': 'guest_profile_completion',
+      'collection': 'users',
+      'documentPath': 'users/{uid}',
+      'uid': user.uid,
+      'traceId': traceId,
+    });
     final snapshot = await ref.get();
+    FabricatorLogger.info(
+      snapshot.exists ? 'firestore_query_success' : 'firestore_query_empty',
+      {
+        'feature': 'auth',
+        'route': 'guest_profile_completion',
+        'collection': 'users',
+        'documentPath': 'users/{uid}',
+        'uid': user.uid,
+        'durationMs': stopwatch.elapsedMilliseconds,
+        'traceId': traceId,
+      },
+    );
     final existing = snapshot.data() ?? const <String, dynamic>{};
     final accountStatus = (existing['accountStatus'] ?? '')
         .toString()
@@ -73,7 +96,41 @@ class FabricatorGuestProfileRemoteDataSource {
       payload['createdAt'] = FieldValue.serverTimestamp();
     }
 
-    await ref.set(payload, SetOptions(merge: true));
+    final writeStopwatch = Stopwatch()..start();
+    FabricatorLogger.info('firestore_write_start', {
+      'feature': 'auth',
+      'route': 'guest_profile_completion',
+      'collection': 'users',
+      'documentPath': 'users/{uid}',
+      'uid': user.uid,
+      'traceId': traceId,
+      'fields': payload.keys.toList(),
+      'phone': phoneNumber,
+    });
+    try {
+      await ref.set(payload, SetOptions(merge: true));
+      FabricatorLogger.info('firestore_write_success', {
+        'feature': 'auth',
+        'route': 'guest_profile_completion',
+        'collection': 'users',
+        'documentPath': 'users/{uid}',
+        'uid': user.uid,
+        'durationMs': writeStopwatch.elapsedMilliseconds,
+        'traceId': traceId,
+      });
+    } catch (error) {
+      FabricatorLogger.error('firestore_write_error', {
+        'feature': 'auth',
+        'route': 'guest_profile_completion',
+        'collection': 'users',
+        'documentPath': 'users/{uid}',
+        'uid': user.uid,
+        'durationMs': writeStopwatch.elapsedMilliseconds,
+        'traceId': traceId,
+        'errorType': error.runtimeType,
+      });
+      rethrow;
+    }
 
     try {
       await user.updateDisplayName(fullName);

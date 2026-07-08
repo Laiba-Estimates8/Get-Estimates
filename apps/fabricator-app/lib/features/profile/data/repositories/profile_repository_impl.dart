@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:app/core/errors/failures.dart';
+import 'package:app/core/logging/fabricator_logger.dart';
 import 'package:app/core/result/result.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/features/profile/data/datasources/profile_local_datasource.dart';
@@ -25,10 +26,28 @@ class ProfileRepositoryImpl implements ProfileRepository {
 
   @override
   Future<Result<FabricatorProfile>> loadProfile({String? userId}) async {
+    final traceId = FabricatorLogger.traceId('profile-repo');
+    final stopwatch = Stopwatch()..start();
+    FabricatorLogger.info('repository_load_start', {
+      'feature': 'profile',
+      'route': 'profile',
+      'operation': 'loadProfile',
+      'uid': userId,
+      'traceId': traceId,
+    });
     try {
       if (userId == null) {
         final cached = await _localDataSource.loadCurrentProfile();
         if (cached != null) {
+          FabricatorLogger.info('repository_load_success', {
+            'feature': 'profile',
+            'route': 'profile',
+            'operation': 'loadProfile',
+            'source': 'local_cache',
+            'uid': userId,
+            'durationMs': stopwatch.elapsedMilliseconds,
+            'traceId': traceId,
+          });
           return Success(cached.toEntity());
         }
       }
@@ -39,8 +58,19 @@ class ProfileRepositoryImpl implements ProfileRepository {
           source: Source.cache,
         );
         if (userId == null) {
-          await _localDataSource.saveCurrentProfile(cachedRemote.toLocalModel());
+          await _localDataSource.saveCurrentProfile(
+            cachedRemote.toLocalModel(),
+          );
         }
+        FabricatorLogger.info('repository_load_success', {
+          'feature': 'profile',
+          'route': 'profile',
+          'operation': 'loadProfile',
+          'source': 'remote_cache',
+          'uid': userId,
+          'durationMs': stopwatch.elapsedMilliseconds,
+          'traceId': traceId,
+        });
         return Success(cachedRemote.toEntity());
       } catch (_) {}
 
@@ -48,8 +78,26 @@ class ProfileRepositoryImpl implements ProfileRepository {
       if (userId == null) {
         await _localDataSource.saveCurrentProfile(remote.toLocalModel());
       }
+      FabricatorLogger.info('repository_load_success', {
+        'feature': 'profile',
+        'route': 'profile',
+        'operation': 'loadProfile',
+        'source': 'remote',
+        'uid': userId,
+        'durationMs': stopwatch.elapsedMilliseconds,
+        'traceId': traceId,
+      });
       return Success(remote.toEntity());
     } catch (error) {
+      FabricatorLogger.error('repository_load_error', {
+        'feature': 'profile',
+        'route': 'profile',
+        'operation': 'loadProfile',
+        'uid': userId,
+        'durationMs': stopwatch.elapsedMilliseconds,
+        'traceId': traceId,
+        'errorType': error.runtimeType,
+      });
       return ResultFailure(_mapFailure(error));
     }
   }
@@ -64,10 +112,13 @@ class ProfileRepositoryImpl implements ProfileRepository {
     }
 
     try {
-      await for (final profileModel
-          in _remoteDataSource.watchProfile(userId: userId)) {
+      await for (final profileModel in _remoteDataSource.watchProfile(
+        userId: userId,
+      )) {
         if (userId == null) {
-          await _localDataSource.saveCurrentProfile(profileModel.toLocalModel());
+          await _localDataSource.saveCurrentProfile(
+            profileModel.toLocalModel(),
+          );
         }
         yield Success(profileModel.toEntity());
       }
@@ -80,37 +131,107 @@ class ProfileRepositoryImpl implements ProfileRepository {
   Future<Result<void>> updateCurrentProfile(
     UpdateFabricatorProfileInput input,
   ) async {
+    final traceId = FabricatorLogger.traceId('profile-repo');
+    final stopwatch = Stopwatch()..start();
+    FabricatorLogger.info('repository_write_start', {
+      'feature': 'profile',
+      'route': 'edit_profile',
+      'operation': 'updateCurrentProfile',
+      'phone': input.phoneNumber,
+      'traceId': traceId,
+    });
     try {
       await _remoteDataSource.updateCurrentProfile(input);
       final refreshed = await _remoteDataSource.loadProfile();
       await _localDataSource.saveCurrentProfile(refreshed.toLocalModel());
+      FabricatorLogger.info('repository_write_success', {
+        'feature': 'profile',
+        'route': 'edit_profile',
+        'operation': 'updateCurrentProfile',
+        'durationMs': stopwatch.elapsedMilliseconds,
+        'traceId': traceId,
+      });
       return const Success<void>(null);
     } catch (error) {
+      FabricatorLogger.error('repository_write_error', {
+        'feature': 'profile',
+        'route': 'edit_profile',
+        'operation': 'updateCurrentProfile',
+        'durationMs': stopwatch.elapsedMilliseconds,
+        'traceId': traceId,
+        'errorType': error.runtimeType,
+      });
       return ResultFailure(_mapFailure(error));
     }
   }
 
   @override
   Future<Result<void>> signOut() async {
+    final traceId = FabricatorLogger.traceId('profile-repo');
+    final stopwatch = Stopwatch()..start();
+    FabricatorLogger.info('repository_write_start', {
+      'feature': 'profile',
+      'route': 'profile',
+      'operation': 'signOut',
+      'traceId': traceId,
+    });
     try {
       await _remoteDataSource.signOut();
       await _localStorageService.setIsLoggedIn(false);
       await _localDataSource.clearCurrentProfile();
+      FabricatorLogger.info('repository_write_success', {
+        'feature': 'profile',
+        'route': 'profile',
+        'operation': 'signOut',
+        'durationMs': stopwatch.elapsedMilliseconds,
+        'traceId': traceId,
+      });
       return const Success<void>(null);
     } catch (error) {
+      FabricatorLogger.error('repository_write_error', {
+        'feature': 'profile',
+        'route': 'profile',
+        'operation': 'signOut',
+        'durationMs': stopwatch.elapsedMilliseconds,
+        'traceId': traceId,
+        'errorType': error.runtimeType,
+      });
       return ResultFailure(_mapFailure(error));
     }
   }
 
   @override
   Future<Result<void>> requestCurrentAccountDeletion() async {
+    final traceId = FabricatorLogger.traceId('profile-repo');
+    final stopwatch = Stopwatch()..start();
+    FabricatorLogger.info('repository_write_start', {
+      'feature': 'profile',
+      'route': 'profile',
+      'operation': 'requestCurrentAccountDeletion',
+      'traceId': traceId,
+    });
     try {
       await _remoteDataSource.requestCurrentAccountDeletion();
       await _remoteDataSource.signOut();
       await _localStorageService.setIsLoggedIn(false);
       await _localDataSource.clearCurrentProfile();
+      FabricatorLogger.info('repository_write_success', {
+        'feature': 'profile',
+        'route': 'profile',
+        'operation': 'requestCurrentAccountDeletion',
+        'durationMs': stopwatch.elapsedMilliseconds,
+        'traceId': traceId,
+      });
       return const Success<void>(null);
     } catch (error) {
+      FabricatorLogger.error('repository_write_error', {
+        'feature': 'profile',
+        'route': 'profile',
+        'operation': 'requestCurrentAccountDeletion',
+        'durationMs': stopwatch.elapsedMilliseconds,
+        'traceId': traceId,
+        'errorType': error.runtimeType,
+      });
       return ResultFailure(_mapFailure(error));
     }
   }

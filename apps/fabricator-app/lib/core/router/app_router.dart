@@ -1,4 +1,6 @@
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
+import 'package:app/core/logging/fabricator_logger.dart';
+import 'package:app/core/logging/route_logging.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/navigation/route_args_scope.dart';
 import 'package:app/core/router/route_names.dart';
@@ -131,11 +133,24 @@ class AppRouter {
 
   static final GlobalKey<NavigatorState> navigatorKey =
       GlobalKey<NavigatorState>();
+  static final RouteLoggingCoordinator _routeLogging =
+      RouteLoggingCoordinator.instance;
 
   static final GoRouter router = GoRouter(
     navigatorKey: navigatorKey,
     initialLocation: splash,
-    redirect: (context, state) => AppRouteGuards.redirect(state, isReady: true),
+    observers: <NavigatorObserver>[
+      _routeLogging.buildObserver(),
+    ],
+    redirect: (context, state) {
+      final destination = AppRouteGuards.redirect(state, isReady: true);
+      if (destination != null &&
+          destination.isNotEmpty &&
+          destination != state.matchedLocation) {
+        _routeLogging.logRedirect(state, destination);
+      }
+      return destination;
+    },
     routes: <RouteBase>[
       _route(path: splash, builder: (_) => const SplashPage()),
       _route(path: onboardingTwo, builder: (_) => const OnboardingPageTwo()),
@@ -482,13 +497,23 @@ class AppRouter {
       path: path,
       name: path,
       pageBuilder: (context, state) {
+        final args = _args(state);
+        final routeLogState = _routeLogging.ensureNavigationStart(state);
+        FabricatorLogger.activateTrace(routeLogState.traceId);
         final child = builder(state);
         final wrappedChild = child is RouteArgsScope
             ? child
-            : RouteArgsScope(arguments: _args(state), child: child);
+            : RouteArgsScope(
+                arguments: <String, dynamic>{
+                  ...args,
+                  'traceId': routeLogState.traceId,
+                },
+                child: child,
+              );
         return CustomTransitionPage<void>(
           key: state.pageKey,
           name: path,
+          arguments: routeLogState,
           transitionDuration: const Duration(milliseconds: 280),
           reverseTransitionDuration: const Duration(milliseconds: 280),
           child: wrappedChild,

@@ -1,4 +1,5 @@
 import 'package:app/core/errors/failures.dart';
+import 'package:app/core/logging/fabricator_logger.dart';
 import 'package:app/core/result/result.dart';
 import 'package:app/features/shell/data/datasources/shell_local_datasource.dart';
 import 'package:app/features/shell/data/datasources/shell_remote_datasource.dart';
@@ -15,8 +16,23 @@ class FabricatorShellRepositoryImpl implements FabricatorShellRepository {
 
   @override
   Stream<Result<FabricatorShellSnapshot>> watchShellSnapshot() async* {
+    final traceId = FabricatorLogger.ensureTraceId('shell');
+    FabricatorLogger.info('repository_watch_start', <String, Object?>{
+      'traceId': traceId,
+      'feature': 'shell',
+      'repository': 'FabricatorShellRepository',
+      'operation': 'watchShellSnapshot',
+    });
     final cached = _localDataSource.loadSnapshot();
     if (cached != null) {
+      FabricatorLogger.info('repository_watch_result', <String, Object?>{
+        'traceId': traceId,
+        'feature': 'shell',
+        'repository': 'FabricatorShellRepository',
+        'operation': 'watchShellSnapshot',
+        'source': 'cache',
+        'availability': cached.availability.name,
+      });
       yield Success(cached);
     }
 
@@ -28,9 +44,26 @@ class FabricatorShellRepositoryImpl implements FabricatorShellRepository {
         } else {
           await _localDataSource.saveSnapshot(snapshot);
         }
+        FabricatorLogger.info('repository_watch_result', <String, Object?>{
+          'traceId': traceId,
+          'feature': 'shell',
+          'repository': 'FabricatorShellRepository',
+          'operation': 'watchShellSnapshot',
+          'source': 'remote',
+          'availability': snapshot.availability.name,
+          'hasUserId': snapshot.currentUserId.isNotEmpty,
+        });
         yield Success(snapshot);
       }
     } catch (error) {
+      FabricatorLogger.error('repository_watch_error', <String, Object?>{
+        'traceId': traceId,
+        'feature': 'shell',
+        'repository': 'FabricatorShellRepository',
+        'operation': 'watchShellSnapshot',
+        'errorType': error.runtimeType.toString(),
+        'error': error.toString(),
+      });
       yield ResultFailure(_mapFailure(error));
     }
   }

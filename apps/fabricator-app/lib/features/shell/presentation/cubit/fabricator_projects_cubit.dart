@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app/core/logging/fabricator_logger.dart';
 import 'package:app/features/estimates/shared/application/usecases/clear_saved_projects_glow_usecase.dart';
 import 'package:app/features/shell/application/usecases/watch_fabricator_shell_projects_usecase.dart';
 import 'package:app/features/shell/domain/entities/fabricator_shell_project.dart';
@@ -107,6 +108,14 @@ class FabricatorProjectsCubit extends Cubit<FabricatorProjectsState> {
     if (filter == state.filter) {
       return;
     }
+    FabricatorLogger.uiAction(
+      'shell_projects_filter_selected',
+      <String, Object?>{
+        'feature': 'shell_projects',
+        'fromFilter': state.filter.name,
+        'toFilter': filter.name,
+      },
+    );
     emit(state.copyWith(filter: filter));
   }
 
