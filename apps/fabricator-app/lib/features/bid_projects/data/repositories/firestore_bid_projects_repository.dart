@@ -6,7 +6,6 @@ import 'package:app/features/bid_projects/data/models/bid_project_listing_record
 import 'package:app/features/bid_projects/domain/policies/bid_project_access_policy.dart';
 import 'package:app/features/bid_projects/domain/entities/bid_project_models.dart';
 import 'package:app/features/bid_projects/domain/repositories/bid_projects_repository.dart';
-import 'package:app/shared/config/fabricator_category_map.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -66,18 +65,6 @@ String fabricatorBidStatusFromProject({
     return 'Rejected';
   }
   return 'Pending';
-}
-
-class _FabricatorBidAccessProfile {
-  const _FabricatorBidAccessProfile({
-    required this.userData,
-    required this.fabricatorData,
-    required this.cityNormalized,
-  });
-
-  final Map<String, dynamic> userData;
-  final Map<String, dynamic> fabricatorData;
-  final String cityNormalized;
 }
 
 class FirestoreFabricatorBidProjectsRepository
@@ -204,26 +191,6 @@ class FirestoreFabricatorBidProjectsRepository
     );
   }
 
-  String _normalizeCity(String value) {
-    return value.trim().toUpperCase().replaceAll(RegExp(r'\s+'), ' ');
-  }
-
-  String _cityFromData(Map<String, dynamic> data) {
-    for (final key in const [
-      'homeownerCityNormalized',
-      'homeownerCity',
-      'city',
-      'location',
-      'address',
-    ]) {
-      final value = (data[key] ?? '').toString().trim();
-      if (value.isNotEmpty) {
-        return key == 'homeownerCityNormalized' ? value : _normalizeCity(value);
-      }
-    }
-    return '';
-  }
-
   String _postedAgo(DateTime? createdAt) {
     if (createdAt == null) return '';
     final diff = DateTime.now().difference(createdAt);
@@ -299,142 +266,9 @@ class FirestoreFabricatorBidProjectsRepository
     );
   }
 
-  Future<Map<String, dynamic>> _projectData(String projectId) async {
-    final snap = await _firestore
-        .collection('bid_projects')
-        .doc(projectId)
-        .get();
-    final data = snap.data();
-    if (data == null) {
-      throw StateError('Project not found.');
-    }
-    return data;
-  }
-
   Future<Map<String, dynamic>> _userDoc(String uid) async {
     final snap = await _firestore.collection('users').doc(uid).get();
     return snap.data() ?? const <String, dynamic>{};
-  }
-
-  Future<Map<String, dynamic>> _fabricatorDoc(String uid) async {
-    final snap = await _firestore.collection('fabricators').doc(uid).get();
-    return snap.data() ?? const <String, dynamic>{};
-  }
-
-  Future<_FabricatorBidAccessProfile> _loadAccessProfile(String uid) async {
-    final userData = await _userDoc(uid);
-    final fabricatorData = await _fabricatorDoc(uid);
-    final cityNormalized = _cityFromData(userData).isNotEmpty
-        ? _cityFromData(userData)
-        : _cityFromData(fabricatorData);
-    return _FabricatorBidAccessProfile(
-      userData: userData,
-      fabricatorData: fabricatorData,
-      cityNormalized: cityNormalized,
-    );
-  }
-
-  Future<String> _projectCityNormalized(
-    Map<String, dynamic> projectData, {
-    Map<String, String>? cache,
-  }) async {
-    final projectCity = _cityFromData(projectData);
-    if (projectCity.isNotEmpty) {
-      return projectCity;
-    }
-
-    final homeownerId = (projectData['homeownerId'] ?? '').toString().trim();
-    if (homeownerId.isEmpty) {
-      return '';
-    }
-
-    if (cache != null && cache.containsKey(homeownerId)) {
-      return cache[homeownerId] ?? '';
-    }
-
-    final homeownerData = await _userDoc(homeownerId);
-    final cityNormalized = _cityFromData(homeownerData);
-    cache?[homeownerId] = cityNormalized;
-    return cityNormalized;
-  }
-
-  Future<bool> _vendorMatchesProjectCity({
-    required String vendorCityNormalized,
-    required Map<String, dynamic> projectData,
-    Map<String, String>? cache,
-  }) async {
-    if (vendorCityNormalized.isEmpty) {
-      return false;
-    }
-    final projectCityNormalized = await _projectCityNormalized(
-      projectData,
-      cache: cache,
-    );
-    if (projectCityNormalized.isEmpty) {
-      return false;
-    }
-    return vendorCityNormalized == projectCityNormalized;
-  }
-
-  String _tradeTypeFromLegacyCategoryId(String categoryId) {
-    final code = FabricatorCategoryMap.workCategoryCodeForEstimateContext(
-      scope: categoryId,
-      categoryId: categoryId,
-    );
-    return FabricatorCategoryMap.tradeTypeForWorkCategoryCode(code);
-  }
-
-  String _normalizedTradeTypeFromData(Map<String, dynamic> data) {
-    final fabricatedWorkCategoryCode =
-        (data['fabricatedWorkCategoryCode'] ?? data['workCategoryCode'] ?? '')
-            .toString()
-            .trim();
-    final fabricatedCategoryTrade =
-        FabricatorCategoryMap.tradeTypeForWorkCategoryCode(
-          fabricatedWorkCategoryCode,
-        );
-    if (fabricatedCategoryTrade.isNotEmpty) {
-      return fabricatedCategoryTrade;
-    }
-    final fabricatorType = (data['fabricatorType'] ?? '').toString().trim();
-    if (fabricatorType == 'iron_steel' ||
-        fabricatorType == 'aluminum_upvc' ||
-        fabricatorType == 'wood' ||
-        fabricatorType == 'ceilings') {
-      return fabricatorType;
-    }
-    final categoryId = (data['categoryId'] ?? '').toString().trim();
-    final scope = (data['scope'] ?? '').toString().trim();
-    final estimatePayload = Map<String, dynamic>.from(
-      (data['estimatePayload'] as Map?)?.cast<String, dynamic>() ?? const {},
-    );
-    final flowLabel = (estimatePayload['flowLabel'] ?? '').toString().trim();
-    final resolvedCode =
-        FabricatorCategoryMap.workCategoryCodeForEstimateContext(
-          scope: scope,
-          flowLabel: flowLabel,
-          categoryId: categoryId,
-        );
-    final resolvedTradeType =
-        FabricatorCategoryMap.tradeTypeForWorkCategoryCode(resolvedCode);
-    if (resolvedTradeType.isNotEmpty) {
-      return resolvedTradeType;
-    }
-    return _tradeTypeFromLegacyCategoryId(
-      categoryId.isNotEmpty ? categoryId : scope,
-    );
-  }
-
-  bool _vendorMatchesAllowedTaxonomy({
-    required Map<String, dynamic> userData,
-    required Map<String, dynamic> projectData,
-  }) {
-    final vendorTrade = _normalizedTradeTypeFromData(userData);
-    final projectTrade = _normalizedTradeTypeFromData(projectData);
-    if (vendorTrade.isEmpty || projectTrade.isEmpty) {
-      return false;
-    }
-    return vendorTrade == projectTrade;
   }
 
   Future<FabricatorBidProjectResponse?> _loadExistingResponse({
@@ -559,6 +393,127 @@ class FirestoreFabricatorBidProjectsRepository
         fields: const <String, Object?>{
           'operation': 'watch_open_bid_listings',
           'querySource': 'callable_marketplace_feed',
+        },
+        stackTrace: stackTrace,
+      );
+      rethrow;
+    }
+  }
+
+  Future<List<FabricatorSubmittedBidProject>>
+  _loadSubmittedBidProjectsViaCallable({
+    required String uid,
+    required String traceId,
+    required Stopwatch stopwatch,
+  }) async {
+    FabricatorLogger.httpRequestStart(
+      feature: 'bid_projects',
+      route: '/projects',
+      endpoint: 'listFabricatorSubmittedBidProjects',
+      uid: uid,
+      traceId: traceId,
+      fields: const <String, Object?>{'operation': 'watch_my_submitted_bids'},
+    );
+    try {
+      final callable = _functions.httpsCallable(
+        'listFabricatorSubmittedBidProjects',
+      );
+      final response = await callable.call<Map<String, dynamic>>(
+        const <String, dynamic>{},
+      );
+      final payload = Map<String, dynamic>.from(response.data);
+      final projectsData =
+          (payload['projects'] as List?)
+              ?.map(
+                (entry) => Map<String, dynamic>.from(
+                  (entry as Map).cast<String, dynamic>(),
+                ),
+              )
+              .toList(growable: false) ??
+          const <Map<String, dynamic>>[];
+      final cards = projectsData
+          .map((entry) {
+            final projectData = _projectDataFromCallableListing(entry);
+            final scope = (entry['scope'] ?? '').toString().trim();
+            final payloadData = Map<String, dynamic>.from(
+              (entry['estimatePayload'] as Map?)?.cast<String, dynamic>() ??
+                  const <String, dynamic>{},
+            );
+            final title =
+                ((entry['projectTitle'] ?? '').toString().trim()).isNotEmpty
+                ? (entry['projectTitle'] ?? '').toString().trim()
+                : (scope.isNotEmpty ? scope : 'Project');
+            final budget = fabricatorProjectCustomerBudget(projectData);
+            final quotation = bidProjectsInt(entry['quotationAmount']);
+            return FabricatorSubmittedBidProject(
+              bidProjectId: (entry['projectId'] ?? '').toString().trim(),
+              title: title,
+              status: (entry['status'] ?? 'Pending').toString().trim(),
+              location:
+                  ((entry['homeownerName'] ?? '').toString().trim()).isEmpty
+                  ? 'Customer'
+                  : (entry['homeownerName'] ?? '').toString().trim(),
+              customerName:
+                  ((entry['homeownerName'] ?? '').toString().trim()).isEmpty
+                  ? 'Customer'
+                  : (entry['homeownerName'] ?? '').toString().trim(),
+              windowsText: _windowsLine(scope, payloadData),
+              sizeText: _sizeLine(payloadData),
+              tags: <String>[
+                if (scope.isNotEmpty) scope,
+                ..._extraTags(payloadData),
+              ],
+              budgetText: budget > 0 ? _formatPkr(budget) : 'PKR —',
+              estimatesText: quotation > 0
+                  ? 'Your quote: ${_formatPkr(quotation)}'
+                  : 'Bid submitted',
+              dateText: _postedAgo(
+                bidProjectsDateTime(projectData['createdAt']),
+              ),
+              postedAgoText: (entry['responseCreatedAtMillis'] is num)
+                  ? _postedAgo(
+                      DateTime.fromMillisecondsSinceEpoch(
+                        (entry['responseCreatedAtMillis'] as num).round(),
+                      ),
+                    )
+                  : '',
+              customerBudgetPkr: budget,
+              submittedAt: (entry['responseCreatedAtMillis'] is num)
+                  ? DateTime.fromMillisecondsSinceEpoch(
+                      (entry['responseCreatedAtMillis'] as num).round(),
+                    )
+                  : null,
+            );
+          })
+          .where((card) => card.bidProjectId.isNotEmpty)
+          .toList(growable: false);
+      FabricatorLogger.httpResponseSuccess(
+        feature: 'bid_projects',
+        route: '/projects',
+        endpoint: 'listFabricatorSubmittedBidProjects',
+        uid: uid,
+        traceId: traceId,
+        durationMs: stopwatch.elapsedMilliseconds,
+        fields: <String, Object?>{
+          'operation': 'watch_my_submitted_bids',
+          'resultCount': cards.length,
+          'rawCount': bidProjectsInt(payload['rawCount']),
+          'querySource': 'callable_submitted_bid_projects',
+        },
+      );
+      return cards;
+    } catch (error, stackTrace) {
+      FabricatorLogger.httpResponseError(
+        feature: 'bid_projects',
+        route: '/projects',
+        endpoint: 'listFabricatorSubmittedBidProjects',
+        uid: uid,
+        traceId: traceId,
+        durationMs: stopwatch.elapsedMilliseconds,
+        error: error,
+        fields: const <String, Object?>{
+          'operation': 'watch_my_submitted_bids',
+          'querySource': 'callable_submitted_bid_projects',
         },
         stackTrace: stackTrace,
       );
@@ -1053,174 +1008,18 @@ class FirestoreFabricatorBidProjectsRepository
       if (user == null) {
         return Stream.value(const <FabricatorSubmittedBidProject>[]);
       }
-      final traceId = _traceId('watch_my_submitted_bids');
-      final stopwatch = Stopwatch()..start();
-      const operation = 'watch_my_submitted_bids';
-      final filters = <String>['vendorId == ${user.uid}'];
-      const orderBy = <String>['createdAt desc'];
-      _logFirestoreEvent(
-        'firestore_query_start',
-        _firestoreLogFields(
-          traceId: traceId,
-          operation: operation,
-          collection: 'responses',
-          queryShape:
-              'collectionGroup(responses).where(vendorId).orderBy(createdAt desc).snapshots',
-          filters: filters,
-          orderBy: orderBy,
-          uid: user.uid,
-        ),
-      );
-      final stream = _firestore
-          .collectionGroup('responses')
-          .where('vendorId', isEqualTo: user.uid)
-          .orderBy('createdAt', descending: true)
-          .snapshots();
-      return _logFirestoreStreamErrors<QuerySnapshot<Map<String, dynamic>>>(
-        stream,
-        stopwatch: stopwatch,
-        traceId: traceId,
-        operation: operation,
-        collection: 'responses',
-        queryShape:
-            'collectionGroup(responses).where(vendorId).orderBy(createdAt desc).snapshots',
-        filters: filters,
-        orderBy: orderBy,
-        uid: user.uid,
-      ).asyncMap((snapshot) async {
-        final latestByProject = <String, FabricatorBidProjectResponse>{};
-        final projectById = <String, Map<String, dynamic>>{};
-        final homeownerCityCache = <String, String>{};
-        final accessProfile = await _loadAccessProfile(user.uid);
-        for (final doc in snapshot.docs) {
-          final projectRef = doc.reference.parent.parent;
-          if (projectRef == null) {
-            continue;
-          }
-          final projectId = projectRef.id;
-          final response = _mapResponse(doc.id, doc.data());
-          if (response.vendorId != user.uid) continue;
-          final projectData = await _projectData(projectId);
-          if ((projectData['source'] ?? '').toString().trim() ==
-              'fabricator_app') {
-            continue;
-          }
-          if (!_vendorMatchesAllowedTaxonomy(
-            userData: accessProfile.userData,
-            projectData: projectData,
-          )) {
-            continue;
-          }
-          if (!await _vendorMatchesProjectCity(
-            vendorCityNormalized: accessProfile.cityNormalized,
-            projectData: projectData,
-            cache: homeownerCityCache,
-          )) {
-            continue;
-          }
-          projectById[projectId] = projectData;
-          final previous = latestByProject[projectId];
-          if (previous == null) {
-            latestByProject[projectId] = response;
-            continue;
-          }
-          final currentDate = response.createdAt;
-          final previousDate = previous.createdAt;
-          if (currentDate != null &&
-              (previousDate == null || currentDate.isAfter(previousDate))) {
-            latestByProject[projectId] = response;
-          }
-        }
-        final cards = <FabricatorSubmittedBidProject>[];
-        for (final entry in latestByProject.entries) {
-          try {
-            final project =
-                projectById[entry.key] ?? await _projectData(entry.key);
-            final response = entry.value;
-            final scope = (project['scope'] ?? '').toString().trim();
-            final payload = Map<String, dynamic>.from(
-              (project['estimatePayload'] as Map?)?.cast<String, dynamic>() ??
-                  const {},
-            );
-            final title =
-                ((project['projectTitle'] ?? '').toString().trim()).isNotEmpty
-                ? (project['projectTitle'] ?? '').toString().trim()
-                : (scope.isNotEmpty ? scope : 'Project');
-            final budget = fabricatorProjectCustomerBudget(project);
-            final quotation = response.quotationAmount;
-            cards.add(
-              FabricatorSubmittedBidProject(
-                bidProjectId: entry.key,
-                title: title,
-                status: fabricatorBidStatusFromProject(
-                  project: project,
-                  responseDocId: response.responseDocId,
-                  response: {
-                    'homeownerDecision': response.homeownerDecision,
-                    'createdAt': response.createdAt == null
-                        ? null
-                        : Timestamp.fromDate(response.createdAt!),
-                  },
-                ),
-                location:
-                    ((project['homeownerName'] ?? '').toString().trim()).isEmpty
-                    ? 'Customer'
-                    : (project['homeownerName'] ?? '').toString().trim(),
-                customerName:
-                    ((project['homeownerName'] ?? '').toString().trim()).isEmpty
-                    ? 'Customer'
-                    : (project['homeownerName'] ?? '').toString().trim(),
-                windowsText: _windowsLine(scope, payload),
-                sizeText: _sizeLine(payload),
-                tags: <String>[
-                  if (scope.isNotEmpty) scope,
-                  ..._extraTags(payload),
-                ],
-                budgetText: budget > 0 ? _formatPkr(budget) : 'PKR —',
-                estimatesText: quotation > 0
-                    ? 'Your quote: ${_formatPkr(quotation)}'
-                    : 'Bid submitted',
-                dateText: _postedAgo(bidProjectsDateTime(project['createdAt'])),
-                postedAgoText: _postedAgo(response.createdAt),
-                customerBudgetPkr: budget,
-                submittedAt: response.createdAt,
-              ),
-            );
-          } catch (error) {
-            FabricatorLogger.warning('firestore_response_hydrate_failed', {
-              'feature': 'bid_projects',
-              'route': '/projects',
-              'traceId': traceId,
-              'operation': operation,
-              'responseProjectId': entry.key,
-              'errorType': error.runtimeType.toString(),
-            }, error: error);
-          }
-        }
-        cards.sort((a, b) {
-          final aTime = a.submittedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-          final bTime = b.submittedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-          return bTime.compareTo(aTime);
-        });
-        _logFirestoreEvent(
-          cards.isEmpty ? 'firestore_query_empty' : 'firestore_query_success',
-          _firestoreLogFields(
-            traceId: traceId,
-            operation: operation,
-            collection: 'responses',
-            queryShape:
-                'collectionGroup(responses).where(vendorId).orderBy(createdAt desc).snapshots',
-            filters: filters,
-            orderBy: orderBy,
+      return (() async* {
+        while (true) {
+          final traceId = _traceId('watch_my_submitted_bids');
+          final stopwatch = Stopwatch()..start();
+          yield await _loadSubmittedBidProjectsViaCallable(
             uid: user.uid,
-            city: accessProfile.cityNormalized,
-            durationMs: stopwatch.elapsedMilliseconds,
-            resultCount: cards.length,
-            rawCount: snapshot.docs.length,
-          ),
-        );
-        return cards;
-      });
+            traceId: traceId,
+            stopwatch: stopwatch,
+          );
+          await Future<void>.delayed(const Duration(seconds: 4));
+        }
+      })();
     });
   }
 

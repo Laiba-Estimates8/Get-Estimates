@@ -16,6 +16,7 @@ import {listFabricatorOpenBidProjects} from "./fabricator_bid_marketplace";
 import {
   getFabricatorBidProjectContext,
   getFabricatorBidChatMessages,
+  listFabricatorSubmittedBidProjects,
   sendFabricatorBidChatMessage,
   submitFabricatorBid,
 } from "./fabricator_bid_submission";
@@ -33,6 +34,7 @@ export {
   ensureFabricatorSupportThread,
   getFabricatorBidChatMessages,
   getFabricatorBidProjectContext,
+  listFabricatorSubmittedBidProjects,
   getFabricatorSupportThread,
   listFabricatorOpenBidProjects,
   onThumbnailCreated,

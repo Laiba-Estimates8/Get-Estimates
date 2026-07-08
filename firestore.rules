@@ -736,6 +736,38 @@ service cloud.firestore {
         categoryId == 'ceilings' ? 'ceilings' : '';
     }
 
+    function tradeTypeFromLegacyProjectCategoryId(categoryId) {
+      return categoryId == 'safety_grills' ||
+        categoryId == 'doors_gate' ||
+        categoryId == 'railings_grills' ? 'iron_steel' :
+        categoryId == 'windows' ? 'aluminum_upvc' :
+        categoryId == 'ceilings' ? 'ceilings' : '';
+    }
+
+    function tradeTypeFromProjectScope(scope) {
+      return scope == 'main_gate' ||
+        scope == 'doors_gate' ||
+        scope == 'railings_grills' ||
+        scope == 'safety_grills' ||
+        scope == 'railings' ? 'iron_steel' :
+        scope == 'windows' ||
+        scope == 'wardrobe_panels_aluminum' ||
+        scope == 'aluminum_panels' ||
+        scope == 'aluminum_panel' ? 'aluminum_upvc' :
+        scope == 'entrance_door' ||
+        scope == 'room_door' ? 'wood' :
+        scope == 'ceilings' ? 'ceilings' : '';
+    }
+
+    function tradeTypeFromEstimatePayload(project) {
+      return project.scope == 'wardrobe_panels' &&
+        project.estimatePayload is map &&
+        project.estimatePayload.subCategoryId is string &&
+        project.estimatePayload.subCategoryId == 'aluminum_panel'
+          ? 'aluminum_upvc'
+          : '';
+    }
+
     function tradeTypeFromFabricatedWorkCategoryCode(code) {
       return code == 'FWC-1' ? 'aluminum_upvc' :
         code == 'FWC-2' ? 'iron_steel' :
@@ -784,10 +816,16 @@ service cloud.firestore {
 
     function fabricatorTradeTypeFromProject(project) {
       let ft = project.fabricatorType;
+      let scopeTrade = tradeTypeFromProjectScope(
+        project.scope is string ? project.scope : ''
+      );
+      let payloadTrade = tradeTypeFromEstimatePayload(project);
       return isFabricatorTradeType(ft) ? ft :
-        tradeTypeFromLegacyCategoryId(
+        (scopeTrade != '' ? scopeTrade :
+        (payloadTrade != '' ? payloadTrade :
+        tradeTypeFromLegacyProjectCategoryId(
           project.categoryId is string ? project.categoryId : ''
-        );
+        )));
     }
 
     function fabricatorCanAccessBidTaxonomy(project) {
