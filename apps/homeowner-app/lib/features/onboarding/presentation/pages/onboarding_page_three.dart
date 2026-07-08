@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/l10n/app_localizations.dart';
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/features/onboarding/data/datasources/onboarding_local_data_source.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 
@@ -20,7 +20,12 @@ class _OnboardingPageThreeState extends State<OnboardingPageThree> {
   @override
   void initState() {
     super.initState();
-    appDebugLog('[STARTUP_FLOW] OnboardingPageThree.initState');
+    HomeownerLogger.info('startup_onboarding_page_visible', <String, Object?>{
+      'feature': 'startup',
+      'route': 'onboarding_three',
+      'traceId': HomeownerLogger.ensureTraceId('startup'),
+      'page': 'OnboardingPageThree',
+    });
   }
 
   @override
@@ -99,10 +104,12 @@ class _OnboardingPageThreeState extends State<OnboardingPageThree> {
                 height: (screenHeight * 0.04).clamp(28.0, 40.0),
                 child: TextButton(
                   onPressed: () {
-                    appDebugLog(
-                      '[STARTUP_FLOW] OnboardingPageThree GoBack -> '
-                      'pushReplacementNamed(${AppRouter.onboardingTwo})',
-                    );
+                    HomeownerLogger.uiAction('startup_onboarding_back', <String, Object?>{
+                      'feature': 'startup',
+                      'route': 'onboarding_three',
+                      'traceId': HomeownerLogger.ensureTraceId('startup'),
+                      'toRoute': AppRouter.onboardingTwo,
+                    });
                     Navigator.of(
                       context,
                     ).pushReplacementNamed(AppRouter.onboardingTwo);
@@ -187,10 +194,14 @@ class _OnboardingPageThreeState extends State<OnboardingPageThree> {
               height: (screenHeight * 0.062).clamp(48.0, 56.0),
               child: ElevatedButton(
                 onPressed: () async {
-                  appDebugLog(
-                    '[STARTUP_FLOW] OnboardingPageThree GetStarted -> '
-                    'setHasSeenOnboarding(true) then '
-                    'pushReplacementNamed(${AppRouter.homeOwnerInterface})',
+                  HomeownerLogger.uiAction(
+                    'startup_onboarding_complete',
+                    <String, Object?>{
+                      'feature': 'startup',
+                      'route': 'onboarding_three',
+                      'traceId': HomeownerLogger.ensureTraceId('startup'),
+                      'toRoute': AppRouter.homeOwnerInterface,
+                    },
                   );
                   await OnboardingLocalDataSource.instance.setHasSeenOnboarding(
                     true,

@@ -41,11 +41,11 @@ You are working in `E:\Get-Estimates` on `apps/homeowner-app`.
 
 ## Goal
 
-Finish the remaining homeowner state-logging polish and add a follow-up verification artifact beyond the already-landed automated trace proof.
+Finish the remaining homeowner state-logging polish and add a follow-up verification artifact beyond the already-landed automated profile and shell trace proofs.
 
 ## Required End State
 
-- treat the homeowner Bloc observer and automated profile trace-proof test as already present
+- treat the homeowner Bloc observer and the automated profile and shell trace-proof tests as already present
 - audit owned shell and profile paths for missing semantic UI action or Cubit result logs
 - improve trace propagation only where the current shell/profile flow still drops context
 - document one follow-up verification artifact beyond the automated test:
@@ -55,7 +55,7 @@ Finish the remaining homeowner state-logging polish and add a follow-up verifica
 
 ## Do Not Do
 
-- do not rebuild the observer or trace-proof setup from scratch
+- do not rebuild the observer or the existing profile or shell trace-proof setup from scratch
 - do not rewrite shell or profile product behavior beyond what trace propagation requires
 - do not instrument unrelated repository internals owned by other lanes
 - do not widen into fabricator logging
