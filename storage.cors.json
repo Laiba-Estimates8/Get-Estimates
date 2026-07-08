@@ -5,11 +5,14 @@
       "https://office.getestimates.pk",
       "https://get-estimates-admin.web.app",
       "https://get-estimates-admin.firebaseapp.com",
+      "https://os-getestimates-pk.web.app",
+      "https://os-getestimates-pk.firebaseapp.com",
       "http://localhost:5173",
       "http://localhost:4173",
-      "http://localhost:3000"
+      "http://localhost:3000",
+      "http://localhost:56331"
     ],
-    "method": ["GET", "POST", "PUT", "DELETE", "HEAD"],
+    "method": ["GET", "POST", "PUT", "DELETE", "HEAD", "OPTIONS"],
     "responseHeader": ["Content-Type", "Authorization", "Content-Length", "User-Agent", "x-goog-resumable"],
     "maxAgeSeconds": 3600
   }
