@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'dart:math' as math;
 
 import 'package:app/core/di/injector.dart';
+import 'package:app/core/logging/fabricator_logger.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/router/route_payloads.dart';
 import 'package:app/core/theme/app_colors.dart';
@@ -17,6 +18,19 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 enum FabricatorNavTab { home, estimates, bids, projects, profile }
+
+String _logShellNavTap(String tab, {String? routeName, String? outcome}) {
+  final traceId = FabricatorLogger.traceId('shell-nav');
+  FabricatorLogger.activateTrace(traceId);
+  FabricatorLogger.uiAction('shell_bottom_nav_tap', <String, Object?>{
+    'traceId': traceId,
+    'feature': 'shell',
+    'tab': tab,
+    'routeName': routeName,
+    'outcome': outcome,
+  });
+  return traceId;
+}
 
 class FabricatorBottomNav extends StatelessWidget {
   const FabricatorBottomNav({
@@ -102,8 +116,16 @@ class FabricatorBottomNav extends StatelessWidget {
                             active:
                                 !disableActiveState &&
                                 activeTab == FabricatorNavTab.home,
-                            onTap: () =>
-                                context.goNamed(AppRouter.fabricatorInterface),
+                            onTap: () {
+                              final traceId = _logShellNavTap(
+                                'home',
+                                routeName: AppRouter.fabricatorInterface,
+                              );
+                              context.goNamed(
+                                AppRouter.fabricatorInterface,
+                                extra: <String, dynamic>{'traceId': traceId},
+                              );
+                            },
                             data: data,
                           ),
                         ),
@@ -129,6 +151,10 @@ class FabricatorBottomNav extends StatelessWidget {
                                               activeTab !=
                                                   FabricatorNavTab.estimates),
                                       onTap: () async {
+                                        _logShellNavTap(
+                                          'saved',
+                                          outcome: 'comingSoon',
+                                        );
                                         await getIt<SavedEstimatesCubit>()
                                             .clearGlow();
                                         if (!context.mounted) return;
@@ -150,6 +176,10 @@ class FabricatorBottomNav extends StatelessWidget {
                                       !disableActiveState &&
                                       activeTab == FabricatorNavTab.estimates,
                                   onTap: () {
+                                    _logShellNavTap(
+                                      'saved',
+                                      outcome: 'comingSoon',
+                                    );
                                     showComingSoonSheet(
                                       context,
                                       message:
@@ -167,6 +197,11 @@ class FabricatorBottomNav extends StatelessWidget {
                                 !disableActiveState &&
                                 activeTab == FabricatorNavTab.bids,
                             onTap: () async {
+                              final traceId = _logShellNavTap(
+                                'bids',
+                                routeName: AppRouter.fabricatorProjectBids,
+                                outcome: 'authCheck',
+                              );
                               final result = await FabricatorAuthGate.requireAuth(
                                 context,
                                 intent: const FabricatorAuthIntent(
@@ -179,9 +214,22 @@ class FabricatorBottomNav extends StatelessWidget {
                               if (!context.mounted ||
                                   result !=
                                       FabricatorAuthRequirementResult.granted) {
+                                FabricatorLogger.warning(
+                                  'ui_action_blocked',
+                                  <String, Object?>{
+                                    'traceId': traceId,
+                                    'action': 'shell_bottom_nav_tap',
+                                    'feature': 'shell',
+                                    'tab': 'bids',
+                                    'reason': 'authNotGranted',
+                                  },
+                                );
                                 return;
                               }
-                              context.goNamed(AppRouter.fabricatorProjectBids);
+                              context.goNamed(
+                                AppRouter.fabricatorProjectBids,
+                                extra: <String, dynamic>{'traceId': traceId},
+                              );
                             },
                             data: data,
                           ),
@@ -208,28 +256,48 @@ class FabricatorBottomNav extends StatelessWidget {
                                               activeTab !=
                                                   FabricatorNavTab.projects),
                                       onTap: () async {
+                                        final traceId = _logShellNavTap(
+                                          'projects',
+                                          routeName:
+                                              AppRouter.fabricatorProjects,
+                                          outcome: 'authCheck',
+                                        );
                                         await getIt<SavedProjectsCubit>()
                                             .clearGlow();
                                         if (!context.mounted) return;
-                                        final result = await FabricatorAuthGate
-                                            .requireAuth(
-                                          context,
-                                          intent: const FabricatorAuthIntent(
-                                            routeName:
-                                                AppRouter.fabricatorProjects,
-                                          ),
-                                          title: 'Log in to view projects',
-                                          message:
-                                              'Enter your phone number to view saved and active projects.',
-                                        );
+                                        final result =
+                                            await FabricatorAuthGate.requireAuth(
+                                              context,
+                                              intent:
+                                                  const FabricatorAuthIntent(
+                                                    routeName: AppRouter
+                                                        .fabricatorProjects,
+                                                  ),
+                                              title: 'Log in to view projects',
+                                              message:
+                                                  'Enter your phone number to view saved and active projects.',
+                                            );
                                         if (!context.mounted ||
                                             result !=
                                                 FabricatorAuthRequirementResult
                                                     .granted) {
+                                          FabricatorLogger.warning(
+                                            'ui_action_blocked',
+                                            <String, Object?>{
+                                              'traceId': traceId,
+                                              'action': 'shell_bottom_nav_tap',
+                                              'feature': 'shell',
+                                              'tab': 'projects',
+                                              'reason': 'authNotGranted',
+                                            },
+                                          );
                                           return;
                                         }
                                         context.goNamed(
                                           AppRouter.fabricatorProjects,
+                                          extra: <String, dynamic>{
+                                            'traceId': traceId,
+                                          },
                                         );
                                       },
                                       data: data,
@@ -244,24 +312,43 @@ class FabricatorBottomNav extends StatelessWidget {
                                       !disableActiveState &&
                                       activeTab == FabricatorNavTab.projects,
                                   onTap: () async {
+                                    final traceId = _logShellNavTap(
+                                      'projects',
+                                      routeName: AppRouter.fabricatorProjects,
+                                      outcome: 'authCheck',
+                                    );
                                     final result =
                                         await FabricatorAuthGate.requireAuth(
-                                      context,
-                                      intent: const FabricatorAuthIntent(
-                                        routeName: AppRouter.fabricatorProjects,
-                                      ),
-                                      title: 'Log in to view projects',
-                                      message:
-                                          'Enter your phone number to view saved and active projects.',
-                                    );
+                                          context,
+                                          intent: const FabricatorAuthIntent(
+                                            routeName:
+                                                AppRouter.fabricatorProjects,
+                                          ),
+                                          title: 'Log in to view projects',
+                                          message:
+                                              'Enter your phone number to view saved and active projects.',
+                                        );
                                     if (!context.mounted ||
                                         result !=
                                             FabricatorAuthRequirementResult
                                                 .granted) {
+                                      FabricatorLogger.warning(
+                                        'ui_action_blocked',
+                                        <String, Object?>{
+                                          'traceId': traceId,
+                                          'action': 'shell_bottom_nav_tap',
+                                          'feature': 'shell',
+                                          'tab': 'projects',
+                                          'reason': 'authNotGranted',
+                                        },
+                                      );
                                       return;
                                     }
                                     context.goNamed(
                                       AppRouter.fabricatorProjects,
+                                      extra: <String, dynamic>{
+                                        'traceId': traceId,
+                                      },
                                     );
                                   },
                                   data: data,
@@ -276,46 +363,26 @@ class FabricatorBottomNav extends StatelessWidget {
                                 !disableActiveState &&
                                 activeTab == FabricatorNavTab.profile,
                             onTap: () {
-                              FabricatorAuthGate.requireAuth(
+                              final traceId = _logShellNavTap(
+                                'profile',
+                                routeName: AppRouter.fabricatorProfile,
+                              );
+                              final prev = ModalRoute.of(
                                 context,
-                                intent: FabricatorAuthIntent(
-                                  routeName: AppRouter.fabricatorProfile,
-                                  routeArguments: ProfileRoutePayload(
-                                    popRoute: ModalRoute.of(context)
-                                                ?.settings
-                                                .name !=
-                                            AppRouter.fabricatorProfile
-                                        ? ModalRoute.of(context)?.settings.name
-                                        : AppRouter.fabricatorInterface,
-                                  ).toArgumentsMap(),
+                              )?.settings.name;
+                              final returnTo =
+                                  (prev != null &&
+                                      prev.isNotEmpty &&
+                                      prev != AppRouter.fabricatorProfile)
+                                  ? prev
+                                  : AppRouter.fabricatorInterface;
+                              context.goNamed(
+                                AppRouter.fabricatorProfile,
+                                extra: ProfileRoutePayload(
+                                  popRoute: returnTo,
+                                  traceId: traceId,
                                 ),
-                                title: 'Log in to open your profile',
-                                message:
-                                    'Enter your phone number to open your fabricator profile and settings.',
-                                allowVerificationRequired: true,
-                              ).then((result) {
-                                if (!context.mounted ||
-                                    result !=
-                                        FabricatorAuthRequirementResult
-                                            .granted) {
-                                  return;
-                                }
-                                final prev = ModalRoute.of(
-                                  context,
-                                )?.settings.name;
-                                final returnTo =
-                                    (prev != null &&
-                                        prev.isNotEmpty &&
-                                        prev != AppRouter.fabricatorProfile)
-                                    ? prev
-                                    : AppRouter.fabricatorInterface;
-                                context.goNamed(
-                                  AppRouter.fabricatorProfile,
-                                  extra: ProfileRoutePayload(
-                                    popRoute: returnTo,
-                                  ),
-                                );
-                              });
+                              );
                             },
                             data: data,
                           ),

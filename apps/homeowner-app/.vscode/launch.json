@@ -2,26 +2,37 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "homeowner-app (debug real phone)",
-      "request": "launch",
-      "type": "dart"
-    },
-    {
-      "name": "homeowner-app (debug test phone bypass)",
+      "name": "Homeowner Debug Emulator Test Number",
       "request": "launch",
       "type": "dart",
+      "flutterMode": "debug",
       "toolArgs": [
         "--dart-define=PHONE_AUTH_DEBUG_BYPASS=true"
       ]
     },
     {
-      "name": "homeowner-app (profile mode)",
+      "name": "Homeowner Debug Emulator Real Number",
       "request": "launch",
       "type": "dart",
-      "flutterMode": "profile"
+      "flutterMode": "debug"
     },
     {
-      "name": "homeowner-app (release mode)",
+      "name": "Homeowner Debug Real Device Test Number",
+      "request": "launch",
+      "type": "dart",
+      "flutterMode": "debug",
+      "toolArgs": [
+        "--dart-define=PHONE_AUTH_DEBUG_BYPASS=true"
+      ]
+    },
+    {
+      "name": "Homeowner Debug Real Device Real Number",
+      "request": "launch",
+      "type": "dart",
+      "flutterMode": "debug"
+    },
+    {
+      "name": "Homeowner Release Real Device Real Number",
       "request": "launch",
       "type": "dart",
       "flutterMode": "release"

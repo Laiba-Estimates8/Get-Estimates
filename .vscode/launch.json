@@ -1,0 +1,97 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Homeowner Debug Emulator Test Number",
+      "request": "launch",
+      "type": "dart",
+      "cwd": "apps/homeowner-app",
+      "program": "lib/main.dart",
+      "flutterMode": "debug",
+      "toolArgs": [
+        "--dart-define=PHONE_AUTH_DEBUG_BYPASS=true"
+      ]
+    },
+    {
+      "name": "Homeowner Debug Emulator Real Number",
+      "request": "launch",
+      "type": "dart",
+      "cwd": "apps/homeowner-app",
+      "program": "lib/main.dart",
+      "flutterMode": "debug"
+    },
+    {
+      "name": "Homeowner Debug Real Device Test Number",
+      "request": "launch",
+      "type": "dart",
+      "cwd": "apps/homeowner-app",
+      "program": "lib/main.dart",
+      "flutterMode": "debug",
+      "toolArgs": [
+        "--dart-define=PHONE_AUTH_DEBUG_BYPASS=true"
+      ]
+    },
+    {
+      "name": "Homeowner Debug Real Device Real Number",
+      "request": "launch",
+      "type": "dart",
+      "cwd": "apps/homeowner-app",
+      "program": "lib/main.dart",
+      "flutterMode": "debug"
+    },
+    {
+      "name": "Homeowner Release Real Device Real Number",
+      "request": "launch",
+      "type": "dart",
+      "cwd": "apps/homeowner-app",
+      "program": "lib/main.dart",
+      "flutterMode": "release"
+    },
+    {
+      "name": "Fabricator Debug Emulator Test Number",
+      "request": "launch",
+      "type": "dart",
+      "cwd": "apps/fabricator-app",
+      "program": "lib/main.dart",
+      "flutterMode": "debug",
+      "toolArgs": [
+        "--dart-define=PHONE_AUTH_DEBUG_BYPASS=true"
+      ]
+    },
+    {
+      "name": "Fabricator Debug Emulator Real Number",
+      "request": "launch",
+      "type": "dart",
+      "cwd": "apps/fabricator-app",
+      "program": "lib/main.dart",
+      "flutterMode": "debug"
+    },
+    {
+      "name": "Fabricator Debug Real Device Test Number",
+      "request": "launch",
+      "type": "dart",
+      "cwd": "apps/fabricator-app",
+      "program": "lib/main.dart",
+      "flutterMode": "debug",
+      "toolArgs": [
+        "--dart-define=PHONE_AUTH_DEBUG_BYPASS=true"
+      ]
+    },
+    {
+      "name": "Fabricator Debug Real Device Real Number",
+      "request": "launch",
+      "type": "dart",
+      "cwd": "apps/fabricator-app",
+      "program": "lib/main.dart",
+      "flutterMode": "debug"
+    },
+    {
+      "name": "Fabricator Release Real Device Real Number",
+      "request": "launch",
+      "type": "dart",
+      "cwd": "apps/fabricator-app",
+      "program": "lib/main.dart",
+      "flutterMode": "release"
+    }
+  ]
+}

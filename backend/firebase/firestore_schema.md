@@ -75,7 +75,7 @@ Required indexes:
 Important fields:
 
 - `bids`: `customerId`, `vendorId`, `status`, `createdAt`
-- `bid_projects`: `homeownerId`, `designId`, category and project context
+- `bid_projects`: `homeownerId`, `designId`, `homeownerCity`, `homeownerCityNormalized`, category and project context
 - `responses`: `vendorId`, bid amount/state, timestamps
 - `messages`: `senderId`, `text`, `messageType`, optional image payload metadata
 
@@ -85,6 +85,7 @@ Required indexes:
 - `bids(vendorId, status, createdAt desc)`
 - `bid_projects(homeownerId, createdAt desc)`
 - `bid_projects(homeownerId, designId)`
+- `bid_projects(homeownerCityNormalized, createdAt desc)`
 - `responses(vendorId, createdAt desc)` as collection group
 
 ## Fabricator Account, Verification, And Projects

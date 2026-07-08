@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app/core/logging/fabricator_logger.dart';
 import 'package:app/core/result/result.dart';
 import 'package:app/features/bid_projects/domain/entities/bid_project_models.dart';
 import 'package:app/features/bid_projects/domain/repositories/bid_projects_repository.dart';
@@ -25,6 +26,7 @@ class FabricatorShellProjectsRepositoryImpl
 
   @override
   Stream<FabricatorShellProjectsSnapshot> watchProjects() {
+    final traceId = FabricatorLogger.ensureTraceId('shell-projects');
     late final StreamController<FabricatorShellProjectsSnapshot> controller;
     StreamSubscription<List<FabricatorSubmittedBidProject>>? submittedBidsSub;
     StreamSubscription<SavedProjectsStateEntity>? savedProjectsSub;
@@ -38,45 +40,115 @@ class FabricatorShellProjectsRepositoryImpl
       if (controller.isClosed) {
         return;
       }
-      controller.add(
-        FabricatorShellProjectsSnapshot(
+      final snapshot = FabricatorShellProjectsSnapshot(
+        currentUserId: currentUserId,
+        projects: _mergeProjects(
+          submittedBids: submittedBids,
+          savedProjects: savedProjects,
           currentUserId: currentUserId,
-          projects: _mergeProjects(
-            submittedBids: submittedBids,
-            savedProjects: savedProjects,
-            currentUserId: currentUserId,
-          ),
         ),
       );
+      FabricatorLogger.info('repository_watch_result', <String, Object?>{
+        'traceId': traceId,
+        'feature': 'shell_projects',
+        'repository': 'FabricatorShellProjectsRepository',
+        'operation': 'watchProjects',
+        'submittedBidCount': submittedBids.length,
+        'savedProjectCount': savedProjects.length,
+        'mergedProjectCount': snapshot.projects.length,
+        'hasCurrentUserId': currentUserId.isNotEmpty,
+      });
+      controller.add(snapshot);
     }
 
     controller = StreamController<FabricatorShellProjectsSnapshot>.broadcast(
       onListen: () {
+        FabricatorLogger.info('repository_watch_start', <String, Object?>{
+          'traceId': traceId,
+          'feature': 'shell_projects',
+          'repository': 'FabricatorShellProjectsRepository',
+          'operation': 'watchProjects',
+          'sources': const <String>[
+            'submittedBids',
+            'savedProjects',
+            'shellSnapshot',
+          ],
+        });
         submittedBidsSub = _bidProjectsRepository.watchMySubmittedBids().listen(
           (items) {
             submittedBids = items;
             emitSnapshot();
           },
-          onError: controller.addError,
+          onError: (Object error, StackTrace stackTrace) {
+            FabricatorLogger.error('repository_watch_error', <String, Object?>{
+              'traceId': traceId,
+              'feature': 'shell_projects',
+              'repository': 'FabricatorShellProjectsRepository',
+              'operation': 'watchMySubmittedBids',
+              'source': 'submittedBids',
+              'errorType': error.runtimeType.toString(),
+              'error': error.toString(),
+            });
+            controller.addError(error, stackTrace);
+          },
         );
-        savedProjectsSub = _savedProjectsRepository.watchState().listen((
-          state,
-        ) {
-          savedProjects = state.projects;
-          emitSnapshot();
-        }, onError: controller.addError);
-        shellSub = _shellRepository.watchShellSnapshot().listen((result) {
-          result.when(
-            success: (snapshot) {
-              currentUserId =
-                  snapshot.availability == FabricatorShellAvailability.available
-                  ? snapshot.currentUserId
-                  : '';
-              emitSnapshot();
-            },
-            failure: (_) {},
-          );
-        }, onError: controller.addError);
+        savedProjectsSub = _savedProjectsRepository.watchState().listen(
+          (state) {
+            savedProjects = state.projects;
+            emitSnapshot();
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            FabricatorLogger.error('repository_watch_error', <String, Object?>{
+              'traceId': traceId,
+              'feature': 'shell_projects',
+              'repository': 'FabricatorShellProjectsRepository',
+              'operation': 'watchState',
+              'source': 'savedProjects',
+              'errorType': error.runtimeType.toString(),
+              'error': error.toString(),
+            });
+            controller.addError(error, stackTrace);
+          },
+        );
+        shellSub = _shellRepository.watchShellSnapshot().listen(
+          (result) {
+            result.when(
+              success: (snapshot) {
+                currentUserId =
+                    snapshot.availability ==
+                        FabricatorShellAvailability.available
+                    ? snapshot.currentUserId
+                    : '';
+                emitSnapshot();
+              },
+              failure: (failure) {
+                FabricatorLogger.warning(
+                  'repository_watch_warning',
+                  <String, Object?>{
+                    'traceId': traceId,
+                    'feature': 'shell_projects',
+                    'repository': 'FabricatorShellProjectsRepository',
+                    'operation': 'watchShellSnapshot',
+                    'source': 'shellSnapshot',
+                    'failure': failure.message,
+                  },
+                );
+              },
+            );
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            FabricatorLogger.error('repository_watch_error', <String, Object?>{
+              'traceId': traceId,
+              'feature': 'shell_projects',
+              'repository': 'FabricatorShellProjectsRepository',
+              'operation': 'watchShellSnapshot',
+              'source': 'shellSnapshot',
+              'errorType': error.runtimeType.toString(),
+              'error': error.toString(),
+            });
+            controller.addError(error, stackTrace);
+          },
+        );
       },
       onCancel: () async {
         await submittedBidsSub?.cancel();

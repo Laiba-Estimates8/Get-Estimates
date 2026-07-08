@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:app/core/logging/fabricator_logger.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/router/route_payloads.dart';
 import 'package:app/core/theme/app_colors.dart';
@@ -256,6 +257,18 @@ class FabricatorMyProjectCard extends StatelessWidget {
                     color: Colors.transparent,
                     child: InkWell(
                       onTap: () {
+                        final traceId = FabricatorLogger.traceId('shell-bid');
+                        FabricatorLogger.activateTrace(traceId);
+                        FabricatorLogger.uiAction(
+                          'shell_project_view_bid',
+                          <String, Object?>{
+                            'traceId': traceId,
+                            'feature': 'shell_projects',
+                            'projectId': item.projectId,
+                            'projectSource': item.source.name,
+                            'readOnly': true,
+                          },
+                        );
                         context.pushNamed(
                           AppRouter.fabricatorViewSubmittedBid,
                           extra: SubmitBidRoutePayload(
@@ -263,6 +276,7 @@ class FabricatorMyProjectCard extends StatelessWidget {
                             customerBudget: item.customerBudgetPkr,
                             projectTitle: item.title,
                             readOnly: true,
+                            traceId: traceId,
                           ),
                         );
                       },

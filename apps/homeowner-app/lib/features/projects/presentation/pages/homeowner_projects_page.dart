@@ -132,11 +132,12 @@ class _HomeownerProjectsViewState extends State<_HomeownerProjectsView> {
                           message: 'Could not verify sign-in.',
                         );
                       }
-                      if (authSnap.connectionState == ConnectionState.waiting) {
+                      final uid = authSnap.data;
+                      if (authSnap.connectionState == ConnectionState.waiting &&
+                          (uid == null || uid.isEmpty)) {
                         return _ProjectsLoadingView(data: data);
                       }
 
-                      final uid = authSnap.data;
                       if (uid == null || uid.isEmpty) {
                         _activeHomeownerId = null;
                         return _ProjectsMessageView(

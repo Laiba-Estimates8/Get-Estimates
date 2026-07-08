@@ -5,7 +5,7 @@ This document translates the root [firestore.indexes.json](/E:/Get-Estimates/fir
 ## Index Baseline
 
 - source file: `E:/Get-Estimates/firestore.indexes.json`
-- documented version: `2026.07.03.1`
+- documented version: `2026.07.08.1`
 
 ## Active Composite Indexes
 
@@ -20,6 +20,7 @@ This document translates the root [firestore.indexes.json](/E:/Get-Estimates/fir
 | `saved_estimates` | `userId asc`, `updatedAt desc` | user estimate list ordered by latest update | homeowner-app, fabricator-app |
 | `bid_projects` | `homeownerId asc`, `createdAt desc` | homeowner project list ordered by creation time | homeowner-app, admin-panel |
 | `bid_projects` | `homeownerId asc`, `designId asc` | homeowner project lookup filtered by design | homeowner-app |
+| `bid_projects` | `homeownerCityNormalized asc`, `createdAt desc` | fabricator marketplace listing scoped to the signed-in fabricator city and newest projects first | fabricator-app |
 | `notifications` | `targetUserId asc`, `isRead asc` | unread/read notification filtering per user | homeowner-app, fabricator-app, office_suite |
 | `attendance` | `userId asc`, `checkIn asc` | employee attendance lookup by user and check-in time | office_suite |
 | `salary_logs` | `month asc`, `userId asc` | monthly salary lookup per user | office_suite |

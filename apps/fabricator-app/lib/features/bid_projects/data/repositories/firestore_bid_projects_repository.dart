@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app/core/logging/fabricator_logger.dart';
 import 'package:app/features/bid_projects/data/mappers/bid_project_listing_mapper.dart';
 import 'package:app/features/bid_projects/data/models/bid_project_listing_record.dart';
 import 'package:app/features/bid_projects/domain/policies/bid_project_access_policy.dart';
@@ -8,7 +9,6 @@ import 'package:app/features/bid_projects/domain/repositories/bid_projects_repos
 import 'package:app/shared/config/fabricator_category_map.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 
 bool isFabricatorBidProjectOpen(Map<String, dynamic> data, DateTime now) {
@@ -67,6 +67,18 @@ String fabricatorBidStatusFromProject({
   return 'Pending';
 }
 
+class _FabricatorBidAccessProfile {
+  const _FabricatorBidAccessProfile({
+    required this.userData,
+    required this.fabricatorData,
+    required this.cityNormalized,
+  });
+
+  final Map<String, dynamic> userData;
+  final Map<String, dynamic> fabricatorData;
+  final String cityNormalized;
+}
+
 class FirestoreFabricatorBidProjectsRepository
     implements FabricatorBidProjectsRepositoryContract {
   FirestoreFabricatorBidProjectsRepository({
@@ -87,6 +99,126 @@ class FirestoreFabricatorBidProjectsRepository
   static final NumberFormat _pkrFormat = NumberFormat('#,##0', 'en_PK');
 
   String _formatPkr(int value) => 'PKR ${_pkrFormat.format(value)}';
+
+  String _traceId(String operation) {
+    return FabricatorLogger.traceId('bid_projects.$operation');
+  }
+
+  void _logFirestoreEvent(
+    String eventName,
+    Map<String, Object?> fields, {
+    Object? error,
+    StackTrace? stackTrace,
+  }) {
+    final payload = <String, Object?>{
+      ...fields,
+      if (error != null) 'error': error.toString(),
+      if (stackTrace != null) 'stackTrace': stackTrace.toString(),
+    };
+    if (eventName.endsWith('_error')) {
+      FabricatorLogger.error(eventName, payload);
+      return;
+    }
+    FabricatorLogger.info(eventName, payload);
+  }
+
+  Map<String, Object?> _firestoreLogFields({
+    required String traceId,
+    required String operation,
+    required String collection,
+    String documentPath = '',
+    String queryShape = '',
+    List<String> filters = const [],
+    List<String> orderBy = const [],
+    int? limit,
+    String uid = '',
+    String city = '',
+    String route = '',
+    int? durationMs,
+    int? resultCount,
+    int? rawCount,
+    String outcome = '',
+  }) {
+    return {
+      'feature': 'bid_projects',
+      'operation': operation,
+      'collection': collection,
+      'documentPath': documentPath,
+      'queryShape': queryShape,
+      'filters': filters,
+      'orderBy': orderBy,
+      'limit': limit,
+      'uid': uid,
+      'city': city,
+      'route': route,
+      'traceId': traceId,
+      'durationMs': ?durationMs,
+      'resultCount': ?resultCount,
+      'rawCount': ?rawCount,
+      if (outcome.isNotEmpty) 'outcome': outcome,
+    };
+  }
+
+  Stream<T> _logFirestoreStreamErrors<T>(
+    Stream<T> source, {
+    required Stopwatch stopwatch,
+    required String traceId,
+    required String operation,
+    required String collection,
+    required String queryShape,
+    required List<String> filters,
+    List<String> orderBy = const [],
+    int? limit,
+    String uid = '',
+    String city = '',
+    String route = '',
+  }) {
+    return source.transform(
+      StreamTransformer<T, T>.fromHandlers(
+        handleError: (error, stackTrace, sink) {
+          _logFirestoreEvent(
+            'firestore_query_error',
+            _firestoreLogFields(
+              traceId: traceId,
+              operation: operation,
+              collection: collection,
+              queryShape: queryShape,
+              filters: filters,
+              orderBy: orderBy,
+              limit: limit,
+              uid: uid,
+              city: city,
+              route: route,
+              durationMs: stopwatch.elapsedMilliseconds,
+            ),
+            error: error,
+            stackTrace: stackTrace,
+          );
+          sink.addError(error, stackTrace);
+        },
+      ),
+    );
+  }
+
+  String _normalizeCity(String value) {
+    return value.trim().toUpperCase().replaceAll(RegExp(r'\s+'), ' ');
+  }
+
+  String _cityFromData(Map<String, dynamic> data) {
+    for (final key in const [
+      'homeownerCityNormalized',
+      'homeownerCity',
+      'city',
+      'location',
+      'address',
+    ]) {
+      final value = (data[key] ?? '').toString().trim();
+      if (value.isNotEmpty) {
+        return key == 'homeownerCityNormalized' ? value : _normalizeCity(value);
+      }
+    }
+    return '';
+  }
 
   String _postedAgo(DateTime? createdAt) {
     if (createdAt == null) return '';
@@ -191,6 +323,81 @@ class FirestoreFabricatorBidProjectsRepository
   Future<Map<String, dynamic>> _fabricatorDoc(String uid) async {
     final snap = await _firestore.collection('fabricators').doc(uid).get();
     return snap.data() ?? const <String, dynamic>{};
+  }
+
+  Future<_FabricatorBidAccessProfile> _loadAccessProfile(String uid) async {
+    final userData = await _userDoc(uid);
+    final fabricatorData = await _fabricatorDoc(uid);
+    final cityNormalized = _cityFromData(userData).isNotEmpty
+        ? _cityFromData(userData)
+        : _cityFromData(fabricatorData);
+    return _FabricatorBidAccessProfile(
+      userData: userData,
+      fabricatorData: fabricatorData,
+      cityNormalized: cityNormalized,
+    );
+  }
+
+  Future<String> _projectCityNormalized(
+    Map<String, dynamic> projectData, {
+    Map<String, String>? cache,
+  }) async {
+    final projectCity = _cityFromData(projectData);
+    if (projectCity.isNotEmpty) {
+      return projectCity;
+    }
+
+    final homeownerId = (projectData['homeownerId'] ?? '').toString().trim();
+    if (homeownerId.isEmpty) {
+      return '';
+    }
+
+    if (cache != null && cache.containsKey(homeownerId)) {
+      return cache[homeownerId] ?? '';
+    }
+
+    final homeownerData = await _userDoc(homeownerId);
+    final cityNormalized = _cityFromData(homeownerData);
+    cache?[homeownerId] = cityNormalized;
+    return cityNormalized;
+  }
+
+  Future<bool> _vendorMatchesProjectCity({
+    required String vendorCityNormalized,
+    required Map<String, dynamic> projectData,
+    Map<String, String>? cache,
+  }) async {
+    if (vendorCityNormalized.isEmpty) {
+      return false;
+    }
+    final projectCityNormalized = await _projectCityNormalized(
+      projectData,
+      cache: cache,
+    );
+    if (projectCityNormalized.isEmpty) {
+      return false;
+    }
+    return vendorCityNormalized == projectCityNormalized;
+  }
+
+  Future<void> _ensureVendorCanAccessProject({
+    required String vendorUid,
+    required Map<String, dynamic> projectData,
+  }) async {
+    final accessProfile = await _loadAccessProfile(vendorUid);
+    if (!_vendorMatchesAllowedTaxonomy(
+      userData: accessProfile.userData,
+      projectData: projectData,
+    )) {
+      throw StateError('This project is not available for your trade.');
+    }
+    final matchesCity = await _vendorMatchesProjectCity(
+      vendorCityNormalized: accessProfile.cityNormalized,
+      projectData: projectData,
+    );
+    if (!matchesCity) {
+      throw StateError('This project is only available in your city.');
+    }
   }
 
   String _tradeTypeFromLegacyCategoryId(String categoryId) {
@@ -317,7 +524,11 @@ class FirestoreFabricatorBidProjectsRepository
     required String lastMessage,
     required String lastMessageType,
     required String lastSenderId,
+    String? traceId,
   }) async {
+    final effectiveTraceId = traceId ?? _traceId('upsert_vendor_chat_summary');
+    final stopwatch = Stopwatch()..start();
+    final documentPath = 'bid_projects/$bidProjectId/vendor_chats/$vendorId';
     final project = await _projectData(bidProjectId);
     final title = (project['projectTitle'] ?? project['scope'] ?? 'Project')
         .toString()
@@ -326,23 +537,64 @@ class FirestoreFabricatorBidProjectsRepository
     final homeownerName = (project['homeownerName'] ?? 'Customer')
         .toString()
         .trim();
-    await _firestore
-        .collection('bid_projects')
-        .doc(bidProjectId)
-        .collection('vendor_chats')
-        .doc(vendorId)
-        .set({
-          'bidProjectId': bidProjectId,
-          'homeownerId': homeownerId,
-          'homeownerName': homeownerName.isEmpty ? 'Customer' : homeownerName,
-          'vendorId': vendorId,
-          'projectTitle': title.isEmpty ? 'Project' : title,
-          'lastMessage': lastMessage,
-          'lastMessageType': lastMessageType,
-          'lastMessageAt': FieldValue.serverTimestamp(),
-          'lastSenderId': lastSenderId,
-          'updatedAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
+    _logFirestoreEvent(
+      'firestore_write_start',
+      _firestoreLogFields(
+        traceId: effectiveTraceId,
+        operation: 'upsert_vendor_chat_summary',
+        collection: 'bid_projects/$bidProjectId/vendor_chats',
+        documentPath: documentPath,
+        uid: lastSenderId,
+        outcome: lastMessageType,
+      ),
+    );
+    try {
+      await _firestore
+          .collection('bid_projects')
+          .doc(bidProjectId)
+          .collection('vendor_chats')
+          .doc(vendorId)
+          .set({
+            'bidProjectId': bidProjectId,
+            'homeownerId': homeownerId,
+            'homeownerName': homeownerName.isEmpty ? 'Customer' : homeownerName,
+            'vendorId': vendorId,
+            'projectTitle': title.isEmpty ? 'Project' : title,
+            'lastMessage': lastMessage,
+            'lastMessageType': lastMessageType,
+            'lastMessageAt': FieldValue.serverTimestamp(),
+            'lastSenderId': lastSenderId,
+            'updatedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+      _logFirestoreEvent(
+        'firestore_write_success',
+        _firestoreLogFields(
+          traceId: effectiveTraceId,
+          operation: 'upsert_vendor_chat_summary',
+          collection: 'bid_projects/$bidProjectId/vendor_chats',
+          documentPath: documentPath,
+          uid: lastSenderId,
+          durationMs: stopwatch.elapsedMilliseconds,
+          outcome: lastMessageType,
+        ),
+      );
+    } catch (error, stackTrace) {
+      _logFirestoreEvent(
+        'firestore_write_error',
+        _firestoreLogFields(
+          traceId: effectiveTraceId,
+          operation: 'upsert_vendor_chat_summary',
+          collection: 'bid_projects/$bidProjectId/vendor_chats',
+          documentPath: documentPath,
+          uid: lastSenderId,
+          durationMs: stopwatch.elapsedMilliseconds,
+          outcome: lastMessageType,
+        ),
+        error: error,
+        stackTrace: stackTrace,
+      );
+      rethrow;
+    }
   }
 
   @override
@@ -351,47 +603,119 @@ class FirestoreFabricatorBidProjectsRepository
       if (user == null) {
         return Stream.value(const <FabricatorBidProjectListing>[]);
       }
-      return _firestore
-          .collection('bid_projects')
-          .orderBy('createdAt', descending: true)
-          .limit(40)
-          .snapshots()
-          .asyncMap((snapshot) async {
-            final now = DateTime.now();
-            final userData = await _userDoc(user.uid);
-            final listings = <FabricatorBidProjectListing>[];
-            for (final doc in snapshot.docs) {
-              final data = doc.data();
-              if ((data['source'] ?? '').toString().trim() ==
-                  'fabricator_app') {
-                continue;
-              }
-              final homeownerId = (data['homeownerId'] ?? '').toString().trim();
-              if (homeownerId == user.uid) continue;
-              if (!isFabricatorBidProjectOpen(data, now)) continue;
-              if (!_vendorMatchesAllowedTaxonomy(
-                userData: userData,
-                projectData: data,
-              )) {
-                continue;
-              }
-              if (await _loadExistingResponse(
-                    projectId: doc.id,
-                    vendorUid: user.uid,
-                  ) !=
-                  null) {
-                continue;
-              }
-              listings.add(
-                _mapListingRecord(
-                  projectId: doc.id,
-                  vendorId: user.uid,
-                  projectData: data,
-                ).toDomain(),
-              );
+      return Stream.fromFuture(_loadAccessProfile(user.uid)).asyncExpand((
+        accessProfile,
+      ) {
+        if (accessProfile.cityNormalized.isEmpty) {
+          return Stream.value(const <FabricatorBidProjectListing>[]);
+        }
+        final traceId = _traceId('watch_open_bid_listings');
+        final stopwatch = Stopwatch()..start();
+        const operation = 'watch_open_bid_listings';
+        final filters = <String>[
+          'homeownerCityNormalized == ${accessProfile.cityNormalized}',
+        ];
+        const orderBy = <String>['createdAt desc'];
+        _logFirestoreEvent(
+          'firestore_query_start',
+          _firestoreLogFields(
+            traceId: traceId,
+            operation: operation,
+            collection: 'bid_projects',
+            queryShape:
+                'bid_projects.where(homeownerCityNormalized).orderBy(createdAt desc).limit(40).snapshots',
+            filters: filters,
+            orderBy: orderBy,
+            limit: 40,
+            uid: user.uid,
+            city: accessProfile.cityNormalized,
+          ),
+        );
+        final stream = _firestore
+            .collection('bid_projects')
+            .where(
+              'homeownerCityNormalized',
+              isEqualTo: accessProfile.cityNormalized,
+            )
+            .orderBy('createdAt', descending: true)
+            .limit(40)
+            .snapshots();
+        return _logFirestoreStreamErrors<QuerySnapshot<Map<String, dynamic>>>(
+          stream,
+          stopwatch: stopwatch,
+          traceId: traceId,
+          operation: operation,
+          collection: 'bid_projects',
+          queryShape:
+              'bid_projects.where(homeownerCityNormalized).orderBy(createdAt desc).limit(40).snapshots',
+          filters: filters,
+          orderBy: orderBy,
+          limit: 40,
+          uid: user.uid,
+          city: accessProfile.cityNormalized,
+        ).asyncMap((snapshot) async {
+          final now = DateTime.now();
+          final listings = <FabricatorBidProjectListing>[];
+          final homeownerCityCache = <String, String>{};
+          for (final doc in snapshot.docs) {
+            final data = doc.data();
+            if ((data['source'] ?? '').toString().trim() == 'fabricator_app') {
+              continue;
             }
-            return listings;
-          });
+            final homeownerId = (data['homeownerId'] ?? '').toString().trim();
+            if (homeownerId == user.uid) continue;
+            if (!isFabricatorBidProjectOpen(data, now)) continue;
+            if (!_vendorMatchesAllowedTaxonomy(
+              userData: accessProfile.userData,
+              projectData: data,
+            )) {
+              continue;
+            }
+            if (!await _vendorMatchesProjectCity(
+              vendorCityNormalized: accessProfile.cityNormalized,
+              projectData: data,
+              cache: homeownerCityCache,
+            )) {
+              continue;
+            }
+            if (await _loadExistingResponse(
+                  projectId: doc.id,
+                  vendorUid: user.uid,
+                ) !=
+                null) {
+              continue;
+            }
+            listings.add(
+              _mapListingRecord(
+                projectId: doc.id,
+                vendorId: user.uid,
+                projectData: data,
+              ).toDomain(),
+            );
+          }
+          _logFirestoreEvent(
+            listings.isEmpty
+                ? 'firestore_query_empty'
+                : 'firestore_query_success',
+            _firestoreLogFields(
+              traceId: traceId,
+              operation: operation,
+              collection: 'bid_projects',
+              queryShape:
+                  'bid_projects.where(homeownerCityNormalized).orderBy(createdAt desc).limit(40).snapshots',
+              filters: filters,
+              orderBy: orderBy,
+              limit: 40,
+              uid: user.uid,
+              city: accessProfile.cityNormalized,
+              durationMs: stopwatch.elapsedMilliseconds,
+              resultCount: listings.length,
+              rawCount: snapshot.docs.length,
+            ),
+          );
+          return listings;
+        });
+      });
     });
   }
 
@@ -403,39 +727,90 @@ class FirestoreFabricatorBidProjectsRepository
     if (uid.isEmpty) {
       throw StateError('Please sign in first.');
     }
-    final data = await _projectData(projectId);
-    final scope = (data['scope'] ?? '').toString().trim();
-    final payload = Map<String, dynamic>.from(
-      (data['estimatePayload'] as Map?)?.cast<String, dynamic>() ?? const {},
-    );
-    final title = ((data['projectTitle'] ?? '').toString().trim()).isNotEmpty
-        ? (data['projectTitle'] ?? '').toString().trim()
-        : (scope.isNotEmpty ? scope : 'Project');
-    final material = (payload['material'] ?? payload['materialLabel'])
-        ?.toString()
-        .trim();
-    return FabricatorBidProjectContext(
-      projectId: projectId,
-      projectTitle: title,
-      customerName: ((data['homeownerName'] ?? '').toString().trim()).isEmpty
-          ? '—'
-          : (data['homeownerName'] ?? '').toString().trim(),
-      windowsText: _windowsLine(scope, payload),
-      sizeText: _sizeLine(payload),
-      quantityText: _quantityLine(scope, payload),
-      frameSpec: (payload['frameColor'] ?? payload['frame'] ?? '—').toString(),
-      openableSpec: (payload['openableType'] ?? payload['openable'] ?? '—')
-          .toString(),
-      materialSpec: material == null || material.isEmpty
-          ? '—'
-          : material.toString(),
-      customerBudgetPkr: fabricatorProjectCustomerBudget(data),
-      projectData: data,
-      existingResponse: await _loadExistingResponse(
-        projectId: projectId,
-        vendorUid: uid,
+    final traceId = _traceId('load_project_context');
+    final stopwatch = Stopwatch()..start();
+    const operation = 'load_project_context';
+    _logFirestoreEvent(
+      'firestore_query_start',
+      _firestoreLogFields(
+        traceId: traceId,
+        operation: operation,
+        collection: 'bid_projects',
+        documentPath: 'bid_projects/$projectId',
+        uid: uid,
       ),
     );
+    try {
+      final data = await _projectData(projectId);
+      await _ensureVendorCanAccessProject(vendorUid: uid, projectData: data);
+      final existingResponse = await _loadExistingResponse(
+        projectId: projectId,
+        vendorUid: uid,
+      );
+      final scope = (data['scope'] ?? '').toString().trim();
+      final payload = Map<String, dynamic>.from(
+        (data['estimatePayload'] as Map?)?.cast<String, dynamic>() ?? const {},
+      );
+      final title = ((data['projectTitle'] ?? '').toString().trim()).isNotEmpty
+          ? (data['projectTitle'] ?? '').toString().trim()
+          : (scope.isNotEmpty ? scope : 'Project');
+      final material = (payload['material'] ?? payload['materialLabel'])
+          ?.toString()
+          .trim();
+      final context = FabricatorBidProjectContext(
+        projectId: projectId,
+        projectTitle: title,
+        customerName: ((data['homeownerName'] ?? '').toString().trim()).isEmpty
+            ? '—'
+            : (data['homeownerName'] ?? '').toString().trim(),
+        windowsText: _windowsLine(scope, payload),
+        sizeText: _sizeLine(payload),
+        quantityText: _quantityLine(scope, payload),
+        frameSpec: (payload['frameColor'] ?? payload['frame'] ?? '—')
+            .toString(),
+        openableSpec: (payload['openableType'] ?? payload['openable'] ?? '—')
+            .toString(),
+        materialSpec: material == null || material.isEmpty
+            ? '—'
+            : material.toString(),
+        customerBudgetPkr: fabricatorProjectCustomerBudget(data),
+        projectData: data,
+        existingResponse: existingResponse,
+      );
+      final city = await _projectCityNormalized(data);
+      _logFirestoreEvent(
+        'firestore_query_success',
+        _firestoreLogFields(
+          traceId: traceId,
+          operation: operation,
+          collection: 'bid_projects',
+          documentPath: 'bid_projects/$projectId',
+          uid: uid,
+          city: city,
+          durationMs: stopwatch.elapsedMilliseconds,
+          resultCount: 1,
+          outcome: existingResponse == null
+              ? 'project_context_without_existing_response'
+              : 'project_context_with_existing_response',
+        ),
+      );
+      return context;
+    } catch (error, stackTrace) {
+      _logFirestoreEvent(
+        'firestore_query_error',
+        _firestoreLogFields(
+          traceId: traceId,
+          operation: operation,
+          collection: 'bid_projects',
+          documentPath: 'bid_projects/$projectId',
+          uid: uid,
+          durationMs: stopwatch.elapsedMilliseconds,
+        ),
+        error: error,
+        stackTrace: stackTrace,
+      );
+      rethrow;
+    }
   }
 
   @override
@@ -445,6 +820,9 @@ class FirestoreFabricatorBidProjectsRepository
     required int quotationAmount,
     required String proposalText,
   }) async {
+    final traceId = _traceId('submit_bid');
+    final stopwatch = Stopwatch()..start();
+    const operation = 'submit_bid';
     final uid = _auth.currentUser?.uid ?? '';
     if (uid.isEmpty) {
       throw StateError('Please sign in first.');
@@ -455,70 +833,141 @@ class FirestoreFabricatorBidProjectsRepository
     if (proposalText.trim().isEmpty) {
       throw StateError('Proposal description is required.');
     }
-    final existing = await _loadExistingResponse(
-      projectId: projectId,
-      vendorUid: uid,
+    _logFirestoreEvent(
+      'firestore_query_start',
+      _firestoreLogFields(
+        traceId: traceId,
+        operation: '${operation}_existing_response_check',
+        collection: 'bid_projects/$projectId/responses',
+        documentPath: 'bid_projects/$projectId/responses/$uid',
+        filters: <String>['vendorId == $uid'],
+        uid: uid,
+      ),
     );
-    if (existing != null) {
-      throw StateError('You already submitted a bid for this project.');
-    }
-    final userData = await _userDoc(uid);
-    final fabricatorData = await _fabricatorDoc(uid);
-    final vendorName =
-        ((userData['fullName'] ??
+    try {
+      final existing = await _loadExistingResponse(
+        projectId: projectId,
+        vendorUid: uid,
+      );
+      _logFirestoreEvent(
+        existing == null ? 'firestore_query_empty' : 'firestore_query_success',
+        _firestoreLogFields(
+          traceId: traceId,
+          operation: '${operation}_existing_response_check',
+          collection: 'bid_projects/$projectId/responses',
+          documentPath: 'bid_projects/$projectId/responses/$uid',
+          filters: <String>['vendorId == $uid'],
+          uid: uid,
+          durationMs: stopwatch.elapsedMilliseconds,
+          resultCount: existing == null ? 0 : 1,
+        ),
+      );
+      if (existing != null) {
+        throw StateError('You already submitted a bid for this project.');
+      }
+      final projectData = await _projectData(projectId);
+      await _ensureVendorCanAccessProject(
+        vendorUid: uid,
+        projectData: projectData,
+      );
+      final city = await _projectCityNormalized(projectData);
+      final userData = await _userDoc(uid);
+      final fabricatorData = await _fabricatorDoc(uid);
+      final vendorName =
+          ((userData['fullName'] ??
+                      userData['name'] ??
+                      fabricatorData['fullName'] ??
+                      fabricatorData['name'] ??
+                      'Fabricator')
+                  .toString()
+                  .trim())
+              .isEmpty
+          ? 'Fabricator'
+          : (userData['fullName'] ??
                     userData['name'] ??
                     fabricatorData['fullName'] ??
                     fabricatorData['name'] ??
                     'Fabricator')
                 .toString()
-                .trim())
-            .isEmpty
-        ? 'Fabricator'
-        : (userData['fullName'] ??
-                  userData['name'] ??
-                  fabricatorData['fullName'] ??
-                  fabricatorData['name'] ??
-                  'Fabricator')
+                .trim();
+      final companyName =
+          (fabricatorData['companyName'] ??
+                  fabricatorData['businessName'] ??
+                  fabricatorData['companyPersonName'] ??
+                  '')
               .toString()
               .trim();
-    final companyName =
-        (fabricatorData['companyName'] ??
-                fabricatorData['businessName'] ??
-                fabricatorData['companyPersonName'] ??
-                '')
-            .toString()
-            .trim();
-    final differenceValue = quotationAmount - customerBudget;
-    final differencePercent = customerBudget == 0
-        ? 0
-        : (differenceValue / customerBudget) * 100;
-    await _firestore
-        .collection('bid_projects')
-        .doc(projectId)
-        .collection('responses')
-        .doc(uid)
-        .set({
-          'vendorId': uid,
-          'vendorName': vendorName,
-          'companyName': companyName,
-          'quotationAmount': quotationAmount,
-          'customerBudget': customerBudget,
-          'differenceValue': differenceValue,
-          'differencePercent': differencePercent,
-          'proposalText': proposalText.trim(),
-          'status': 'Submitted',
-          'homeownerDecision': '',
-          'createdAt': FieldValue.serverTimestamp(),
-          'updatedAt': FieldValue.serverTimestamp(),
-          'source': 'fabricator_app',
-        }, SetOptions(merge: false));
-    await _upsertVendorChatSummary(
-      bidProjectId: projectId,
-      vendorId: uid,
-      lastMessage: 'Bid submitted: ${_formatPkr(quotationAmount)}',
-      lastMessageType: 'system_bid',
-      lastSenderId: uid,
-    );
+      final differenceValue = quotationAmount - customerBudget;
+      final differencePercent = customerBudget == 0
+          ? 0
+          : (differenceValue / customerBudget) * 100;
+      _logFirestoreEvent(
+        'firestore_write_start',
+        _firestoreLogFields(
+          traceId: traceId,
+          operation: '${operation}_response_write',
+          collection: 'bid_projects/$projectId/responses',
+          documentPath: 'bid_projects/$projectId/responses/$uid',
+          uid: uid,
+          city: city,
+        ),
+      );
+      await _firestore
+          .collection('bid_projects')
+          .doc(projectId)
+          .collection('responses')
+          .doc(uid)
+          .set({
+            'vendorId': uid,
+            'vendorName': vendorName,
+            'companyName': companyName,
+            'quotationAmount': quotationAmount,
+            'customerBudget': customerBudget,
+            'differenceValue': differenceValue,
+            'differencePercent': differencePercent,
+            'proposalText': proposalText.trim(),
+            'status': 'Submitted',
+            'homeownerDecision': '',
+            'createdAt': FieldValue.serverTimestamp(),
+            'updatedAt': FieldValue.serverTimestamp(),
+            'source': 'fabricator_app',
+          }, SetOptions(merge: false));
+      _logFirestoreEvent(
+        'firestore_write_success',
+        _firestoreLogFields(
+          traceId: traceId,
+          operation: '${operation}_response_write',
+          collection: 'bid_projects/$projectId/responses',
+          documentPath: 'bid_projects/$projectId/responses/$uid',
+          uid: uid,
+          city: city,
+          durationMs: stopwatch.elapsedMilliseconds,
+        ),
+      );
+      await _upsertVendorChatSummary(
+        bidProjectId: projectId,
+        vendorId: uid,
+        lastMessage: 'Bid submitted: ${_formatPkr(quotationAmount)}',
+        lastMessageType: 'system_bid',
+        lastSenderId: uid,
+        traceId: traceId,
+      );
+    } catch (error, stackTrace) {
+      _logFirestoreEvent(
+        'firestore_write_error',
+        _firestoreLogFields(
+          traceId: traceId,
+          operation: operation,
+          collection: 'bid_projects/$projectId/responses',
+          documentPath: 'bid_projects/$projectId/responses/$uid',
+          uid: uid,
+          durationMs: stopwatch.elapsedMilliseconds,
+        ),
+        error: error,
+        stackTrace: stackTrace,
+      );
+      rethrow;
+    }
   }
 
   @override
@@ -527,114 +976,174 @@ class FirestoreFabricatorBidProjectsRepository
       if (user == null) {
         return Stream.value(const <FabricatorSubmittedBidProject>[]);
       }
-      return _firestore
-          .collection('bid_projects')
+      final traceId = _traceId('watch_my_submitted_bids');
+      final stopwatch = Stopwatch()..start();
+      const operation = 'watch_my_submitted_bids';
+      final filters = <String>['vendorId == ${user.uid}'];
+      const orderBy = <String>['createdAt desc'];
+      _logFirestoreEvent(
+        'firestore_query_start',
+        _firestoreLogFields(
+          traceId: traceId,
+          operation: operation,
+          collection: 'responses',
+          queryShape:
+              'collectionGroup(responses).where(vendorId).orderBy(createdAt desc).snapshots',
+          filters: filters,
+          orderBy: orderBy,
+          uid: user.uid,
+        ),
+      );
+      final stream = _firestore
+          .collectionGroup('responses')
+          .where('vendorId', isEqualTo: user.uid)
           .orderBy('createdAt', descending: true)
-          .snapshots()
-          .asyncMap((snapshot) async {
-            final latestByProject = <String, FabricatorBidProjectResponse>{};
-            final projectById = <String, Map<String, dynamic>>{};
-            for (final doc in snapshot.docs) {
-              final projectId = doc.id;
-              final projectData = doc.data();
-              if ((projectData['source'] ?? '').toString().trim() ==
-                  'fabricator_app') {
-                continue;
-              }
-              final response = await _loadExistingResponse(
-                projectId: projectId,
-                vendorUid: user.uid,
-              );
-              if (response == null) {
-                continue;
-              }
-              projectById[projectId] = projectData;
-              final previous = latestByProject[projectId];
-              if (previous == null) {
-                latestByProject[projectId] = response;
-                continue;
-              }
-              final currentDate = response.createdAt;
-              final previousDate = previous.createdAt;
-              if (currentDate != null &&
-                  (previousDate == null || currentDate.isAfter(previousDate))) {
-                latestByProject[projectId] = response;
-              }
-            }
-            final cards = <FabricatorSubmittedBidProject>[];
-            for (final entry in latestByProject.entries) {
-              try {
-                final project =
-                    projectById[entry.key] ?? await _projectData(entry.key);
-                final response = entry.value;
-                final scope = (project['scope'] ?? '').toString().trim();
-                final payload = Map<String, dynamic>.from(
-                  (project['estimatePayload'] as Map?)
-                          ?.cast<String, dynamic>() ??
-                      const {},
-                );
-                final title =
-                    ((project['projectTitle'] ?? '').toString().trim())
-                        .isNotEmpty
-                    ? (project['projectTitle'] ?? '').toString().trim()
-                    : (scope.isNotEmpty ? scope : 'Project');
-                final budget = fabricatorProjectCustomerBudget(project);
-                final quotation = response.quotationAmount;
-                cards.add(
-                  FabricatorSubmittedBidProject(
-                    bidProjectId: entry.key,
-                    title: title,
-                    status: fabricatorBidStatusFromProject(
-                      project: project,
-                      responseDocId: response.responseDocId,
-                      response: {
-                        'homeownerDecision': response.homeownerDecision,
-                        'createdAt': response.createdAt == null
-                            ? null
-                            : Timestamp.fromDate(response.createdAt!),
-                      },
-                    ),
-                    location:
-                        ((project['homeownerName'] ?? '').toString().trim())
-                            .isEmpty
-                        ? 'Customer'
-                        : (project['homeownerName'] ?? '').toString().trim(),
-                    customerName:
-                        ((project['homeownerName'] ?? '').toString().trim())
-                            .isEmpty
-                        ? 'Customer'
-                        : (project['homeownerName'] ?? '').toString().trim(),
-                    windowsText: _windowsLine(scope, payload),
-                    sizeText: _sizeLine(payload),
-                    tags: <String>[
-                      if (scope.isNotEmpty) scope,
-                      ..._extraTags(payload),
-                    ],
-                    budgetText: budget > 0 ? _formatPkr(budget) : 'PKR —',
-                    estimatesText: quotation > 0
-                        ? 'Your quote: ${_formatPkr(quotation)}'
-                        : 'Bid submitted',
-                    dateText: _postedAgo(
-                      bidProjectsDateTime(project['createdAt']),
-                    ),
-                    postedAgoText: _postedAgo(response.createdAt),
-                    customerBudgetPkr: budget,
-                    submittedAt: response.createdAt,
-                  ),
-                );
-              } catch (error) {
-                debugPrint('[BidProjects] watchMySubmittedBids: $error');
-              }
-            }
-            cards.sort((a, b) {
-              final aTime =
-                  a.submittedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-              final bTime =
-                  b.submittedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-              return bTime.compareTo(aTime);
-            });
-            return cards;
-          });
+          .snapshots();
+      return _logFirestoreStreamErrors<QuerySnapshot<Map<String, dynamic>>>(
+        stream,
+        stopwatch: stopwatch,
+        traceId: traceId,
+        operation: operation,
+        collection: 'responses',
+        queryShape:
+            'collectionGroup(responses).where(vendorId).orderBy(createdAt desc).snapshots',
+        filters: filters,
+        orderBy: orderBy,
+        uid: user.uid,
+      ).asyncMap((snapshot) async {
+        final latestByProject = <String, FabricatorBidProjectResponse>{};
+        final projectById = <String, Map<String, dynamic>>{};
+        final homeownerCityCache = <String, String>{};
+        final accessProfile = await _loadAccessProfile(user.uid);
+        for (final doc in snapshot.docs) {
+          final projectRef = doc.reference.parent.parent;
+          if (projectRef == null) {
+            continue;
+          }
+          final projectId = projectRef.id;
+          final response = _mapResponse(doc.id, doc.data());
+          if (response.vendorId != user.uid) continue;
+          final projectData = await _projectData(projectId);
+          if ((projectData['source'] ?? '').toString().trim() ==
+              'fabricator_app') {
+            continue;
+          }
+          if (!_vendorMatchesAllowedTaxonomy(
+            userData: accessProfile.userData,
+            projectData: projectData,
+          )) {
+            continue;
+          }
+          if (!await _vendorMatchesProjectCity(
+            vendorCityNormalized: accessProfile.cityNormalized,
+            projectData: projectData,
+            cache: homeownerCityCache,
+          )) {
+            continue;
+          }
+          projectById[projectId] = projectData;
+          final previous = latestByProject[projectId];
+          if (previous == null) {
+            latestByProject[projectId] = response;
+            continue;
+          }
+          final currentDate = response.createdAt;
+          final previousDate = previous.createdAt;
+          if (currentDate != null &&
+              (previousDate == null || currentDate.isAfter(previousDate))) {
+            latestByProject[projectId] = response;
+          }
+        }
+        final cards = <FabricatorSubmittedBidProject>[];
+        for (final entry in latestByProject.entries) {
+          try {
+            final project =
+                projectById[entry.key] ?? await _projectData(entry.key);
+            final response = entry.value;
+            final scope = (project['scope'] ?? '').toString().trim();
+            final payload = Map<String, dynamic>.from(
+              (project['estimatePayload'] as Map?)?.cast<String, dynamic>() ??
+                  const {},
+            );
+            final title =
+                ((project['projectTitle'] ?? '').toString().trim()).isNotEmpty
+                ? (project['projectTitle'] ?? '').toString().trim()
+                : (scope.isNotEmpty ? scope : 'Project');
+            final budget = fabricatorProjectCustomerBudget(project);
+            final quotation = response.quotationAmount;
+            cards.add(
+              FabricatorSubmittedBidProject(
+                bidProjectId: entry.key,
+                title: title,
+                status: fabricatorBidStatusFromProject(
+                  project: project,
+                  responseDocId: response.responseDocId,
+                  response: {
+                    'homeownerDecision': response.homeownerDecision,
+                    'createdAt': response.createdAt == null
+                        ? null
+                        : Timestamp.fromDate(response.createdAt!),
+                  },
+                ),
+                location:
+                    ((project['homeownerName'] ?? '').toString().trim()).isEmpty
+                    ? 'Customer'
+                    : (project['homeownerName'] ?? '').toString().trim(),
+                customerName:
+                    ((project['homeownerName'] ?? '').toString().trim()).isEmpty
+                    ? 'Customer'
+                    : (project['homeownerName'] ?? '').toString().trim(),
+                windowsText: _windowsLine(scope, payload),
+                sizeText: _sizeLine(payload),
+                tags: <String>[
+                  if (scope.isNotEmpty) scope,
+                  ..._extraTags(payload),
+                ],
+                budgetText: budget > 0 ? _formatPkr(budget) : 'PKR —',
+                estimatesText: quotation > 0
+                    ? 'Your quote: ${_formatPkr(quotation)}'
+                    : 'Bid submitted',
+                dateText: _postedAgo(bidProjectsDateTime(project['createdAt'])),
+                postedAgoText: _postedAgo(response.createdAt),
+                customerBudgetPkr: budget,
+                submittedAt: response.createdAt,
+              ),
+            );
+          } catch (error) {
+            FabricatorLogger.warning('firestore_response_hydrate_failed', {
+              'feature': 'bid_projects',
+              'route': '/projects',
+              'traceId': traceId,
+              'operation': operation,
+              'responseProjectId': entry.key,
+              'errorType': error.runtimeType.toString(),
+            }, error: error);
+          }
+        }
+        cards.sort((a, b) {
+          final aTime = a.submittedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+          final bTime = b.submittedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+          return bTime.compareTo(aTime);
+        });
+        _logFirestoreEvent(
+          cards.isEmpty ? 'firestore_query_empty' : 'firestore_query_success',
+          _firestoreLogFields(
+            traceId: traceId,
+            operation: operation,
+            collection: 'responses',
+            queryShape:
+                'collectionGroup(responses).where(vendorId).orderBy(createdAt desc).snapshots',
+            filters: filters,
+            orderBy: orderBy,
+            uid: user.uid,
+            city: accessProfile.cityNormalized,
+            durationMs: stopwatch.elapsedMilliseconds,
+            resultCount: cards.length,
+            rawCount: snapshot.docs.length,
+          ),
+        );
+        return cards;
+      });
     });
   }
 
@@ -644,62 +1153,95 @@ class FirestoreFabricatorBidProjectsRepository
       if (user == null) {
         return Stream.value(const <FabricatorBidThreadSummary>[]);
       }
-      return _firestore
+      final traceId = _traceId('watch_bid_threads');
+      final stopwatch = Stopwatch()..start();
+      const operation = 'watch_bid_threads';
+      final filters = <String>['vendorId == ${user.uid}'];
+      _logFirestoreEvent(
+        'firestore_query_start',
+        _firestoreLogFields(
+          traceId: traceId,
+          operation: operation,
+          collection: 'vendor_chats',
+          queryShape: 'collectionGroup(vendor_chats).where(vendorId).snapshots',
+          filters: filters,
+          uid: user.uid,
+        ),
+      );
+      final stream = _firestore
           .collectionGroup('vendor_chats')
           .where('vendorId', isEqualTo: user.uid)
-          .snapshots()
-          .map((snapshot) {
-            final threads =
-                snapshot.docs
-                    .map((doc) {
-                      final data = doc.data();
-                      final projectTitle = (data['projectTitle'] ?? 'Project')
-                          .toString()
-                          .trim();
-                      final preview = (data['lastMessage'] ?? '')
-                          .toString()
-                          .trim();
-                      return FabricatorBidThreadSummary(
-                        bidProjectId: (data['bidProjectId'] ?? '')
-                            .toString()
-                            .trim(),
-                        vendorId: (data['vendorId'] ?? '').toString().trim(),
-                        homeownerId: (data['homeownerId'] ?? '')
-                            .toString()
-                            .trim(),
-                        projectTitle: projectTitle.isEmpty
-                            ? 'Project'
-                            : projectTitle,
-                        peerTitle: (data['homeownerName'] ?? 'Customer')
-                            .toString()
-                            .trim(),
-                        preview: preview.isEmpty
-                            ? 'Tap to open conversation'
-                            : preview,
-                        lastMessageType: (data['lastMessageType'] ?? 'text')
-                            .toString()
-                            .trim(),
-                        lastMessageAt: bidProjectsDateTime(
-                          data['lastMessageAt'] ?? data['updatedAt'],
-                        ),
-                        lastSenderId: (data['lastSenderId'] ?? '')
-                            .toString()
-                            .trim(),
-                      );
-                    })
-                    .where((thread) => thread.bidProjectId.isNotEmpty)
-                    .toList()
-                  ..sort((a, b) {
-                    final aTime =
-                        a.lastMessageAt ??
-                        DateTime.fromMillisecondsSinceEpoch(0);
-                    final bTime =
-                        b.lastMessageAt ??
-                        DateTime.fromMillisecondsSinceEpoch(0);
-                    return bTime.compareTo(aTime);
-                  });
-            return threads;
-          });
+          .snapshots();
+      return _logFirestoreStreamErrors<QuerySnapshot<Map<String, dynamic>>>(
+        stream,
+        stopwatch: stopwatch,
+        traceId: traceId,
+        operation: operation,
+        collection: 'vendor_chats',
+        queryShape: 'collectionGroup(vendor_chats).where(vendorId).snapshots',
+        filters: filters,
+        uid: user.uid,
+      ).map((snapshot) {
+        final threads =
+            snapshot.docs
+                .map((doc) {
+                  final data = doc.data();
+                  final projectTitle = (data['projectTitle'] ?? 'Project')
+                      .toString()
+                      .trim();
+                  final preview = (data['lastMessage'] ?? '').toString().trim();
+                  return FabricatorBidThreadSummary(
+                    bidProjectId: (data['bidProjectId'] ?? '')
+                        .toString()
+                        .trim(),
+                    vendorId: (data['vendorId'] ?? '').toString().trim(),
+                    homeownerId: (data['homeownerId'] ?? '').toString().trim(),
+                    projectTitle: projectTitle.isEmpty
+                        ? 'Project'
+                        : projectTitle,
+                    peerTitle: (data['homeownerName'] ?? 'Customer')
+                        .toString()
+                        .trim(),
+                    preview: preview.isEmpty
+                        ? 'Tap to open conversation'
+                        : preview,
+                    lastMessageType: (data['lastMessageType'] ?? 'text')
+                        .toString()
+                        .trim(),
+                    lastMessageAt: bidProjectsDateTime(
+                      data['lastMessageAt'] ?? data['updatedAt'],
+                    ),
+                    lastSenderId: (data['lastSenderId'] ?? '')
+                        .toString()
+                        .trim(),
+                  );
+                })
+                .where((thread) => thread.bidProjectId.isNotEmpty)
+                .toList()
+              ..sort((a, b) {
+                final aTime =
+                    a.lastMessageAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+                final bTime =
+                    b.lastMessageAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+                return bTime.compareTo(aTime);
+              });
+        _logFirestoreEvent(
+          threads.isEmpty ? 'firestore_query_empty' : 'firestore_query_success',
+          _firestoreLogFields(
+            traceId: traceId,
+            operation: operation,
+            collection: 'vendor_chats',
+            queryShape:
+                'collectionGroup(vendor_chats).where(vendorId).snapshots',
+            filters: filters,
+            uid: user.uid,
+            durationMs: stopwatch.elapsedMilliseconds,
+            resultCount: threads.length,
+            rawCount: snapshot.docs.length,
+          ),
+        );
+        return threads;
+      });
     });
   }
 
@@ -740,32 +1282,72 @@ class FirestoreFabricatorBidProjectsRepository
     required String bidProjectId,
     required String vendorId,
   }) {
-    return _firestore
+    final traceId = _traceId('watch_bid_chat_messages');
+    final stopwatch = Stopwatch()..start();
+    const operation = 'watch_bid_chat_messages';
+    final uid = _auth.currentUser?.uid ?? '';
+    final collectionPath =
+        'bid_projects/$bidProjectId/vendor_chats/$vendorId/messages';
+    _logFirestoreEvent(
+      'firestore_query_start',
+      _firestoreLogFields(
+        traceId: traceId,
+        operation: operation,
+        collection: collectionPath,
+        queryShape: '$collectionPath.orderBy(createdAt asc).snapshots',
+        orderBy: const <String>['createdAt asc'],
+        uid: uid,
+      ),
+    );
+    final stream = _firestore
         .collection('bid_projects')
         .doc(bidProjectId)
         .collection('vendor_chats')
         .doc(vendorId)
         .collection('messages')
         .orderBy('createdAt')
-        .snapshots()
-        .map(
-          (snapshot) => snapshot.docs
-              .map(
-                (doc) => BidChatMessage(
-                  id: doc.id,
-                  senderId: (doc.data()['senderId'] ?? '').toString().trim(),
-                  text: (doc.data()['text'] ?? '').toString(),
-                  messageType: (doc.data()['messageType'] ?? 'text')
-                      .toString()
-                      .trim(),
-                  imageBase64: (doc.data()['imageBase64'] ?? '')
-                      .toString()
-                      .trim(),
-                  createdAt: bidProjectsDateTime(doc.data()['createdAt']),
-                ),
-              )
-              .toList(growable: false),
-        );
+        .snapshots();
+    return _logFirestoreStreamErrors<QuerySnapshot<Map<String, dynamic>>>(
+      stream,
+      stopwatch: stopwatch,
+      traceId: traceId,
+      operation: operation,
+      collection: collectionPath,
+      queryShape: '$collectionPath.orderBy(createdAt asc).snapshots',
+      filters: const <String>[],
+      orderBy: const <String>['createdAt asc'],
+      uid: uid,
+    ).map((snapshot) {
+      final messages = snapshot.docs
+          .map(
+            (doc) => BidChatMessage(
+              id: doc.id,
+              senderId: (doc.data()['senderId'] ?? '').toString().trim(),
+              text: (doc.data()['text'] ?? '').toString(),
+              messageType: (doc.data()['messageType'] ?? 'text')
+                  .toString()
+                  .trim(),
+              imageBase64: (doc.data()['imageBase64'] ?? '').toString().trim(),
+              createdAt: bidProjectsDateTime(doc.data()['createdAt']),
+            ),
+          )
+          .toList(growable: false);
+      _logFirestoreEvent(
+        messages.isEmpty ? 'firestore_query_empty' : 'firestore_query_success',
+        _firestoreLogFields(
+          traceId: traceId,
+          operation: operation,
+          collection: collectionPath,
+          queryShape: '$collectionPath.orderBy(createdAt asc).snapshots',
+          orderBy: const <String>['createdAt asc'],
+          uid: uid,
+          durationMs: stopwatch.elapsedMilliseconds,
+          resultCount: messages.length,
+          rawCount: snapshot.docs.length,
+        ),
+      );
+      return messages;
+    });
   }
 
   @override
@@ -784,26 +1366,68 @@ class FirestoreFabricatorBidProjectsRepository
     if (text.trim().isEmpty && imageBase64.trim().isEmpty) {
       throw StateError('Message is empty.');
     }
-    await _firestore
-        .collection('bid_projects')
-        .doc(bidProjectId)
-        .collection('vendor_chats')
-        .doc(vendorId)
-        .collection('messages')
-        .add({
-          'senderId': uid,
-          'text': text,
-          if (messageType != 'text') 'messageType': messageType,
-          if (imageBase64.trim().isNotEmpty) 'imageBase64': imageBase64.trim(),
-          if (imageMime.trim().isNotEmpty) 'imageMime': imageMime.trim(),
-          'createdAt': FieldValue.serverTimestamp(),
-        });
-    await _upsertVendorChatSummary(
-      bidProjectId: bidProjectId,
-      vendorId: vendorId,
-      lastMessage: text.trim().isNotEmpty ? text.trim() : 'Photo',
-      lastMessageType: messageType,
-      lastSenderId: uid,
+    final traceId = _traceId('send_bid_chat_message');
+    final stopwatch = Stopwatch()..start();
+    final collectionPath =
+        'bid_projects/$bidProjectId/vendor_chats/$vendorId/messages';
+    _logFirestoreEvent(
+      'firestore_write_start',
+      _firestoreLogFields(
+        traceId: traceId,
+        operation: 'send_bid_chat_message',
+        collection: collectionPath,
+        uid: uid,
+        outcome: imageBase64.trim().isNotEmpty ? 'image_message' : 'text',
+      ),
     );
+    try {
+      await _firestore
+          .collection('bid_projects')
+          .doc(bidProjectId)
+          .collection('vendor_chats')
+          .doc(vendorId)
+          .collection('messages')
+          .add({
+            'senderId': uid,
+            'text': text,
+            if (messageType != 'text') 'messageType': messageType,
+            if (imageBase64.trim().isNotEmpty)
+              'imageBase64': imageBase64.trim(),
+            if (imageMime.trim().isNotEmpty) 'imageMime': imageMime.trim(),
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+      _logFirestoreEvent(
+        'firestore_write_success',
+        _firestoreLogFields(
+          traceId: traceId,
+          operation: 'send_bid_chat_message',
+          collection: collectionPath,
+          uid: uid,
+          durationMs: stopwatch.elapsedMilliseconds,
+        ),
+      );
+      await _upsertVendorChatSummary(
+        bidProjectId: bidProjectId,
+        vendorId: vendorId,
+        lastMessage: text.trim().isNotEmpty ? text.trim() : 'Photo',
+        lastMessageType: messageType,
+        lastSenderId: uid,
+        traceId: traceId,
+      );
+    } catch (error, stackTrace) {
+      _logFirestoreEvent(
+        'firestore_write_error',
+        _firestoreLogFields(
+          traceId: traceId,
+          operation: 'send_bid_chat_message',
+          collection: collectionPath,
+          uid: uid,
+          durationMs: stopwatch.elapsedMilliseconds,
+        ),
+        error: error,
+        stackTrace: stackTrace,
+      );
+      rethrow;
+    }
   }
 }

@@ -17,6 +17,8 @@ The shared backend assumes:
 - `request.auth.uid` is the primary caller identity
 - `users/{uid}` is the canonical shared role/profile document
 - both `role` and `roles[]` may exist during compatibility periods
+- fabricator compatibility may also rely on caller-owned `fabricators/{uid}` or `fabricators_verification/{uid}` documents during shared same-phone multi-role sessions
+- fabricator bid access may also rely on shared user status and trade markers such as `accountStatus`, `verificationStatus`, `fabricatorType`, `workCategoryCode`, and `fabricatedWorkCategoryCode` when legacy role normalization has not fully converged yet
 
 ## Role Model
 
