@@ -12,6 +12,28 @@ Record a new entry whenever one or more of these change:
 - Storage policy
 - hosting-backed backend contract that changes app/backend behavior
 
+## 2026-07-08 - Fabricator Bid Query Permission Compatibility
+
+- `schema_version`: `2026.07.08.1`
+- `firestore_rules_version`: `2026.07.08.4`
+- `firestore_indexes_version`: `2026.07.08.1`
+- `storage_policy_version`: `2026.07.04.3`
+
+What changed:
+
+- root Firestore rules now include an owner-only collection-group list rule for `responses` documents where `vendorId` equals the signed-in fabricator uid
+- root Firestore rules now include the same owner-only collection-group list compatibility for `vendor_chats` roots queried by `vendorId`
+- the fabricator app identity helper now checks caller-owned fabricator profile and verification documents before consulting the shared `users/{uid}` role shape
+
+Why:
+
+- live fabricator logs showed `PERMISSION_DENIED` for `collectionGroup(responses).where(vendorId).orderBy(createdAt desc)` even though the app was querying only the signed-in vendor's submitted bids
+- the marketplace, submitted-project, and bid-chat summary flows need the shared backend to support the app's current owner-scoped query shapes without exposing unrelated project, response, or chat data
+
+Related migration record:
+
+- [2026-07-08-004-fabricator-bid-query-permission-compatibility.md](./migrations/2026-07-08-004-fabricator-bid-query-permission-compatibility.md)
+
 ## 2026-07-08 - Bid Project City Scoping For Fabricator Marketplace Access
 
 - `schema_version`: `2026.07.08.1`
