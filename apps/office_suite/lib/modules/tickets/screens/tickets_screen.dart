@@ -402,7 +402,6 @@ class _TicketConversationScaffoldState
   final TextEditingController _controller = TextEditingController();
   final ScrollController _messagesController = ScrollController();
   bool _sending = false;
-  bool _updatingStatus = false;
 
   @override
   void dispose() {
@@ -433,18 +432,6 @@ class _TicketConversationScaffoldState
     _controller.selection = TextSelection.collapsed(offset: text.length);
   }
 
-  Future<void> _updateStatus(String? value) async {
-    if (value == null || _updatingStatus) return;
-    setState(() => _updatingStatus = true);
-    try {
-      await widget.service.setThreadStatus(widget.ticket.id, value);
-    } finally {
-      if (mounted) {
-        setState(() => _updatingStatus = false);
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final threadRef = FirebaseFirestore.instance
@@ -458,27 +445,10 @@ class _TicketConversationScaffoldState
           child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
             stream: threadRef.snapshots(),
             builder: (context, snapshot) {
-              final raw = snapshot.data?.data();
-              final liveStatus = raw != null
-                  ? TicketModel.normalizeStatusKey(raw['status'])
-                  : widget.ticket.statusKey;
-
               return Padding(
-                padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
+                padding: const EdgeInsets.fromLTRB(6, 5, 6, 6),
                 child: Column(
                   children: [
-                    _ConversationMetaCard(
-                      ticket: widget.ticket,
-                      liveStatus: liveStatus,
-                      updatingStatus: _updatingStatus,
-                      onStatusChanged: _updateStatus,
-                    ),
-                    const SizedBox(height: 16),
-                    _QuickRepliesCard(
-                      replies: _predefinedRepliesFor(widget.ticket),
-                      onReplyTap: _applyQuickReply,
-                    ),
-                    const SizedBox(height: 16),
                     Expanded(
                       child: DecoratedBox(
                         decoration: BoxDecoration(
@@ -514,6 +484,13 @@ class _TicketConversationScaffoldState
                                         ?.copyWith(color: Colors.grey.shade600),
                                   ),
                                 ],
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                              child: _ConversationToolbar(
+                                replies: _predefinedRepliesFor(widget.ticket),
+                                onReplyTap: _applyQuickReply,
                               ),
                             ),
                             const Divider(height: 1),
@@ -678,21 +655,19 @@ class _TicketConversationHeader extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            ticket.subject,
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-              color: Colors.white,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 10,
-            runSpacing: 8,
+          Row(
             children: [
-              _HeaderPill(label: ticket.ticketDisplayCode),
-              _HeaderPill(label: ticket.queueLabel),
-              _HeaderPill(label: ticket.requesterSummary),
+              Expanded(
+                child: Text(
+                  ticket.subject,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
             ],
           ),
         ],
@@ -701,155 +676,91 @@ class _TicketConversationHeader extends StatelessWidget {
   }
 }
 
-class _ConversationMetaCard extends StatelessWidget {
-  const _ConversationMetaCard({
-    required this.ticket,
-    required this.liveStatus,
-    required this.updatingStatus,
-    required this.onStatusChanged,
-  });
-
-  static const List<String> _statusKeys = [
-    'open',
-    'pending',
-    'resolved',
-    'closed',
-  ];
-
-  final TicketModel ticket;
-  final String liveStatus;
-  final bool updatingStatus;
-  final ValueChanged<String?> onStatusChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          children: [
-            Wrap(
-              spacing: 18,
-              runSpacing: 12,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                SizedBox(
-                  width: 240,
-                  child: DropdownButtonFormField<String>(
-                    initialValue: _statusKeys.contains(liveStatus)
-                        ? liveStatus
-                        : 'open',
-                    decoration: const InputDecoration(
-                      isDense: true,
-                      labelText: 'Ticket status',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: _statusKeys
-                        .map(
-                          (key) => DropdownMenuItem<String>(
-                            value: key,
-                            child: Text(TicketModel.statusLabelFromKey(key)),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: updatingStatus ? null : onStatusChanged,
-                  ),
-                ),
-                _InfoBlock(label: 'Requester', value: ticket.requesterLabel),
-                _InfoBlock(
-                  label: 'Updated',
-                  value: _formatDate(ticket.updatedAt),
-                ),
-                _StatusBadge(
-                  statusLabel: TicketModel.statusLabelFromKey(liveStatus),
-                ),
-              ],
-            ),
-            if (ticket.bidId != null && ticket.bidId!.trim().isNotEmpty) ...[
-              const SizedBox(height: 14),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'Bid reference: ${ticket.bidId}',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodySmall?.copyWith(color: Colors.grey.shade700),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  String _formatDate(DateTime value) {
-    if (value.millisecondsSinceEpoch == 0) {
-      return 'Unknown';
-    }
-    return DateFormat('dd MMM yyyy, hh:mm a').format(value.toLocal());
-  }
-}
-
-class _QuickRepliesCard extends StatelessWidget {
-  const _QuickRepliesCard({required this.replies, required this.onReplyTap});
-
+class _ConversationToolbar extends StatelessWidget {
+  const _ConversationToolbar({required this.replies, required this.onReplyTap});
   final List<String> replies;
   final ValueChanged<String> onReplyTap;
 
   @override
   Widget build(BuildContext context) {
+    return Column(
+      children: [
+        _CollapsibleQuickReplies(replies: replies, onReplyTap: onReplyTap),
+      ],
+    );
+  }
+}
+
+class _CollapsibleQuickReplies extends StatefulWidget {
+  const _CollapsibleQuickReplies({
+    required this.replies,
+    required this.onReplyTap,
+  });
+
+  final List<String> replies;
+  final ValueChanged<String> onReplyTap;
+
+  @override
+  State<_CollapsibleQuickReplies> createState() =>
+      _CollapsibleQuickRepliesState();
+}
+
+class _CollapsibleQuickRepliesState extends State<_CollapsibleQuickReplies> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
+        color: const Color(0xFFF7F4F0),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(color: Colors.grey.shade200),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Predefined Messages',
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Tap any quick reply to load it into the message box before sending.',
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: Colors.grey.shade600),
-            ),
-            const SizedBox(height: 14),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: replies
-                  .map(
-                    (reply) => ActionChip(
-                      label: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 280),
-                        child: Text(
-                          reply,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      onPressed: () => onReplyTap(reply),
-                    ),
-                  )
-                  .toList(),
-            ),
-          ],
+      child: ExpansionTile(
+        tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+        childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        collapsedShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
         ),
+        title: Text(
+          'Predefined Messages',
+          style: Theme.of(
+            context,
+          ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        subtitle: Text(
+          _expanded
+              ? 'Tap a quick reply to load it into the message box.'
+              : 'Expand to use canned support replies.',
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: Colors.grey.shade600),
+        ),
+        onExpansionChanged: (expanded) {
+          setState(() => _expanded = expanded);
+        },
+        children: [
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: widget.replies
+                .map(
+                  (reply) => ActionChip(
+                    label: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 280),
+                      child: Text(
+                        reply,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    onPressed: () => widget.onReplyTap(reply),
+                  ),
+                )
+                .toList(),
+          ),
+        ],
       ),
     );
   }
@@ -941,60 +852,6 @@ class _StatusBadge extends StatelessWidget {
           color: color.shade700,
           fontWeight: FontWeight.w700,
           fontSize: 12,
-        ),
-      ),
-    );
-  }
-}
-
-class _InfoBlock extends StatelessWidget {
-  const _InfoBlock({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: Theme.of(
-            context,
-          ).textTheme.labelSmall?.copyWith(color: Colors.grey.shade600),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          value,
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-        ),
-      ],
-    );
-  }
-}
-
-class _HeaderPill extends StatelessWidget {
-  const _HeaderPill({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          color: Colors.white,
-          fontWeight: FontWeight.w600,
         ),
       ),
     );
