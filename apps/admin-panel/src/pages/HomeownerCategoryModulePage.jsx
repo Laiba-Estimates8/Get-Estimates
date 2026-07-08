@@ -218,6 +218,10 @@ function normalizeRouteId(value) {
   return v;
 }
 
+function ensureArray(value) {
+  return Array.isArray(value) ? value : [];
+}
+
 function normalizeColorForPicker(value) {
   const raw = String(value ?? "").trim();
   if (/^#[0-9a-fA-F]{8}$/.test(raw)) return raw.toLowerCase();
@@ -1142,7 +1146,7 @@ function HomeownerCategoryModulePage() {
   ]);
 
   const mainCategory = useMemo(() => {
-    const list = data?.mainCategories ?? [];
+    const list = ensureArray(data?.mainCategories);
     const found = list.find((c) => c.id === mainCategoryId);
     if (found != null) return found;
     if (mainCategoryId === RAILINGS_GRILLS_MAIN_ID) {
@@ -1154,9 +1158,10 @@ function HomeownerCategoryModulePage() {
   const subCategories = useMemo(() => {
     const map = data?.subCategoriesByMain ?? {};
     if (mainCategoryId === RAILINGS_GRILLS_MAIN_ID) {
-      return map[RAILINGS_GRILLS_MAIN_ID] ?? map.safety_grills ?? [];
+      const railingsRows = ensureArray(map[RAILINGS_GRILLS_MAIN_ID]);
+      return railingsRows.length ? railingsRows : ensureArray(map.safety_grills);
     }
-    return map[mainCategoryId] ?? [];
+    return ensureArray(map[mainCategoryId]);
   }, [data, mainCategoryId]);
 
   const doorsGateButtons = useMemo(() => {
@@ -1560,25 +1565,13 @@ function HomeownerCategoryModulePage() {
     }
   }
 
-  useEffect(() => {
-    if (!roomPictureDrag) return undefined;
-    window.addEventListener("pointermove", updateRoomPictureDrag);
-    window.addEventListener("pointerup", finishRoomPictureDrag);
-    window.addEventListener("pointercancel", finishRoomPictureDrag);
-    return () => {
-      window.removeEventListener("pointermove", updateRoomPictureDrag);
-      window.removeEventListener("pointerup", finishRoomPictureDrag);
-      window.removeEventListener("pointercancel", finishRoomPictureDrag);
-    };
-  }, [roomPictureDrag, ceilingsButtons, spaceDesignerButtons]);
-
   const activeSubCategory = useMemo(() => {
     if (!activeSubCategoryId) return null;
     return subCategories.find((s) => s.id === activeSubCategoryId) ?? null;
   }, [activeSubCategoryId, subCategories]);
 
   const spaceDesignerButtons = useMemo(() => {
-    const raw = data?.subCategoriesByMain?.space_designer ?? [];
+    const raw = ensureArray(data?.subCategoriesByMain?.space_designer);
     const byId = new Map(
       raw.filter((item) => item?.id).map((item) => [item.id, item])
     );
@@ -1611,7 +1604,7 @@ function HomeownerCategoryModulePage() {
   }, [data]);
 
   const ceilingsButtons = useMemo(() => {
-    const raw = data?.subCategoriesByMain?.ceilings ?? [];
+    const raw = ensureArray(data?.subCategoriesByMain?.ceilings);
     const byId = new Map(
       raw.filter((item) => item?.id).map((item) => [item.id, item]),
     );
@@ -1653,6 +1646,18 @@ function HomeownerCategoryModulePage() {
     if (mainCategoryId === "space_designer") return activeSpaceRoom;
     return null;
   }, [mainCategoryId, activeCeilingsRoom, activeSpaceRoom]);
+
+  useEffect(() => {
+    if (!roomPictureDrag) return undefined;
+    window.addEventListener("pointermove", updateRoomPictureDrag);
+    window.addEventListener("pointerup", finishRoomPictureDrag);
+    window.addEventListener("pointercancel", finishRoomPictureDrag);
+    return () => {
+      window.removeEventListener("pointermove", updateRoomPictureDrag);
+      window.removeEventListener("pointerup", finishRoomPictureDrag);
+      window.removeEventListener("pointercancel", finishRoomPictureDrag);
+    };
+  }, [roomPictureDrag, ceilingsButtons, spaceDesignerButtons]);
 
   const derivedTags = useMemo(() => {
     const tags = [];
