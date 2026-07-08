@@ -43,19 +43,20 @@ You are working in `E:\Get-Estimates` on `apps/homeowner-app`.
 
 ## Goal
 
-Move the startup, auth, OTP, and notification flows onto `HomeownerLogger` with useful structured logs and trace propagation.
+Close the remaining startup, auth, OTP, and notification logging gaps after the first homeowner logger rollout landed.
 
 ## Required End State
 
-- log startup and bootstrap failures through `HomeownerLogger`
-- replace raw or legacy-style auth logging with structured homeowner logger calls where practical
-- log OTP send, restore, verify, and failure paths consistently
-- log homeowner auth gate prompt, auth-required resume, and dismissed or granted outcomes
-- log notification setup, token persistence, payload routing, and foreground or background failures through the shared logger
+- treat the main homeowner startup/auth/notification logger rollout as already present
+- audit owned paths for leftover noisy legacy-style `appDebugLog(...)` messages that should become structured homeowner logger events
+- keep OTP send, restore, verify, and failure paths consistent with the existing shared logger event families
+- tighten homeowner auth-gate prompt/resume logs only where context or trace continuity still looks weak
+- tighten notification setup, token persistence, payload routing, and foreground/background failure logs only where gaps remain
 - keep existing homeowner startup, auth, and notification behavior unchanged
 
 ## Do Not Do
 
+- do not rebuild the logger rollout for these surfaces from scratch
 - do not refactor homeowner auth product logic
 - do not change notification routing behavior except where needed for logger context
 - do not widen into projects, estimates, or messaging-center internals

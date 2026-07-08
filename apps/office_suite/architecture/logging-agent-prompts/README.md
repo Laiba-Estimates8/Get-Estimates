@@ -9,6 +9,18 @@ Use these files together with:
 - [OFFICE_SUITE_LOGGING_CHECKLIST.md](../OFFICE_SUITE_LOGGING_CHECKLIST.md)
 - [DISPATCHER.md](./DISPATCHER.md)
 
+## Current Status
+
+The prompt pack itself is complete.
+
+The Office Suite logger migration is no longer at the blank-slate stage:
+
+- the shared logger foundation exists
+- the main migration lanes have already been implemented
+- the remaining work is mostly verification, cleanup, and any final metadata polish
+
+Use these prompts now as targeted cleanup or completion lanes, not as if the migration has not started yet.
+
 ## Rules
 
 - Each agent gets exactly one prompt file.

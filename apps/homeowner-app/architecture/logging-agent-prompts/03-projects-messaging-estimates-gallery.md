@@ -42,18 +42,18 @@ You are working in `E:\Get-Estimates` on `apps/homeowner-app`.
 
 ## Goal
 
-Add structured homeowner logger coverage to the heavy data and service surfaces: projects, bids, messaging, estimate posting and saving, gallery, and image loading.
+Close the remaining structured-logging consistency gaps in homeowner projects, bids, messaging, estimates, gallery, and image-loading surfaces after the first rollout landed.
 
 ## Required End State
 
-- log homeowner projects and homeowner bid-view load and failure paths consistently
-- log messaging-center and support-thread failures through `HomeownerLogger`
-- log estimate save, delete, marketplace post, and PDF-share failures through structured events
-- log gallery and image-resolution failures through the shared logger
+- treat the main structured logger coverage for these surfaces as already present
+- audit owned paths for remaining legacy-style `appDebugLog(...)` calls that should become explicit structured events
+- normalize event-family naming where one owned path still differs from the shared homeowner logger patterns
 - keep existing user-facing project, messaging, estimate, and gallery behavior unchanged
 
 ## Do Not Do
 
+- do not rebuild these feature logs from scratch
 - do not rewrite homeowner repository architecture beyond what logging requires
 - do not change shared backend contracts
 - do not widen into startup or auth flows

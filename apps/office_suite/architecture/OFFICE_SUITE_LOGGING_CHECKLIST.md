@@ -97,6 +97,23 @@ Out of scope:
 
 ## Rollout Status
 
+## Progress Snapshot
+
+- Prompt pack and dispatcher setup: complete
+- Logger foundation and redaction helpers: complete
+- Route, dashboard, vendors, auth, HTTP, attendance, HR, messaging, and salary-log migration slices: implemented
+- Logger-focused tests: added and exercised in targeted runs
+- Full Office Suite migration confidence: mostly complete, with final verification still pending
+
+Estimated migration completion: about `85%`
+
+What remains before calling the migration fully complete:
+
+- run a clean full-app `flutter analyze` after clearing the remaining blocked files
+- run the full Office Suite test pass, not just logger-focused tests
+- capture one real runtime trace from sign-in into a logged Office Suite workflow
+- sanity-check deployed web behavior for document preview and structured console output
+
 ### Foundation
 
 - [x] Add `OfficeSuiteLogger`
@@ -112,6 +129,7 @@ Out of scope:
 - [x] Remove Office Suite-owned `debugPrint` calls
 - [x] Add focused redaction and trace tests
 - [x] Remove the legacy `core/debug/app_logger.dart` entry point
+- [ ] Finish full-app verification and runtime QA capture
 
 ### Priority Surfaces
 
@@ -137,8 +155,18 @@ Manual run:
 - open one messaging or HR screen
 - confirm logs are structured and redacted
 
+Current verification state:
+
+- `flutter pub get`: completed during migration work
+- targeted logger tests: completed in prior migration slices
+- targeted analyze runs: completed for several owned slices
+- full-app `flutter analyze`: still not the final green sign-off because blocked unrelated files were still reported in prior runs
+- full runtime QA trace capture: still pending
+
 ## Next Pass
 
-1. Replace remaining string-only debug messages with richer event-specific field maps where the flow is worth deeper observability.
-2. Expand state-level structured logging if more Office Suite Cubit/BLoC flows are added.
-3. Capture one real runtime trace from sign-in to Vendors or Live Bids for QA handoff.
+1. Clear the remaining analyzer blockers in `apps/office_suite/lib/main.dart` and `apps/office_suite/lib/modules/integrations/screens/api_connections_screen.dart`, then rerun full `flutter analyze`.
+2. Run full `flutter test` for `apps/office_suite` to convert the current targeted confidence into full regression confidence.
+3. Capture one live CTO runtime trace from sign-in into Vendors or Live Bids and attach the structured log excerpt for QA handoff.
+4. Replace any low-signal string-only events with richer metadata where the production debugging value is clear.
+5. Expand state-level structured logging only where Office Suite adds more Cubit or BLoC ownership later.

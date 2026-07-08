@@ -2,7 +2,7 @@
 
 Last updated: `2026-07-08`
 
-This folder contains copy-paste prompts for four non-communicating agents working on the homeowner logger migration.
+This folder contains the copy-paste prompts that were used to split the homeowner logger migration across four non-communicating agents.
 
 Use these files together with:
 
@@ -17,6 +17,12 @@ Use these files together with:
 - Shared files may be edited only in the narrowest way needed for the assigned lane.
 - Each prompt is written for a non-interactive agent. It must be self-contained.
 
+## Current Status
+
+- All four prompt lanes have now produced code and tests in the homeowner app working tree.
+- Treat these files as a dispatch archive and rerun them only for follow-up cleanup or regression work.
+- Use `HOMEOWNER_LOGGING_CHECKLIST.md` as the live status source of truth.
+
 ## Files
 
 - `01-logger-foundation-and-routing.md`
@@ -25,9 +31,10 @@ Use these files together with:
 - `04-state-shell-profile-trace-verification.md`
 - `DISPATCHER.md`
 
-## Before Assigning
+## Before Reusing
 
-- confirm the homeowner checklist is still the current rollout plan
+- confirm the homeowner checklist still reflects the current logger rollout state
+- remove already-finished work from any prompt before reassigning it
 - assign one prompt per chat only
 - do not let agents widen into fabricator or shared backend work unless the prompt explicitly calls for it
 

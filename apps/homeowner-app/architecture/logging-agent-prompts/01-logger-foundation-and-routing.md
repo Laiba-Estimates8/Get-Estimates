@@ -44,25 +44,25 @@ You are working in `E:\Get-Estimates` on `apps/homeowner-app`.
 
 ## Goal
 
-Introduce the homeowner logger foundation and route logging so the rest of the homeowner app can move onto one shared logger without changing visible route behavior.
+Refine the already-landed homeowner logger foundation and route logging so the shared logger surface is cleaner, route events stay consistent, and remaining lanes can reuse the infrastructure safely.
 
 ## Required End State
 
-- add the `logger` package to homeowner app if missing
-- create homeowner logging primitives under `lib/core/logging/`
-- make `HomeownerLogger` the one public homeowner logging entry point
-- redirect `appDebugLog` and `appDebugStack` into `HomeownerLogger`
-- add named-route logging around `AppRouter.onGenerateRoute`
-- ensure route logs include:
+- treat the homeowner logger foundation and named-route logging as already present
+- reduce avoidable duplication in homeowner logger helpers or metadata shaping if any remains
+- validate homeowner route logs for:
   - navigation start
   - navigation complete
   - route pop
   - blocked protected-route attempts
+- ensure route logs keep path, route name, feature, and `traceId` aligned
+- tighten redaction behavior only where real gaps remain
 - preserve current zero-duration route transitions and route destinations
-- add or update logging tests for redaction and route behavior as needed
+- add or update logging tests only if the refinements change logger behavior
 
 ## Do Not Do
 
+- do not rebuild the homeowner logger foundation from scratch
 - do not instrument homeowner feature repositories directly
 - do not change homeowner business behavior
 - do not migrate homeowner router away from named routes
@@ -84,9 +84,9 @@ Update:
 Slice name:
 Owned paths:
 Files changed:
-Logger primitives added:
-Route logging changes:
-Redaction coverage changes:
+Logger primitives refined:
+Route logging fixes made:
+Redaction fixes made:
 Verification commands run:
 Remaining blockers:
 Changelog entry summary:

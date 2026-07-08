@@ -6,6 +6,18 @@ App: `apps/office_suite`
 Use this sheet to assign four non-communicating agents without rewriting context.
 This dispatcher assumes the big-bang structured logger direction is already approved.
 
+## Status Note
+
+This dispatcher is now best used for completion and cleanup work.
+
+Current repo state indicates:
+
+- prompt-pack setup is complete
+- most planned Office Suite logger migration slices have already landed
+- the main remaining work is full verification, runtime trace capture, and any final cleanup in blocked files
+
+Treat each lane below as a focused finishing pass unless a new Office Suite surface is added later.
+
 | Agent | Workstream | Owned Paths | Blocked Paths | Primary Hotspots | Expected Output | Done Criteria | Verification | Handoff |
 |---|---|---|---|---|---|---|---|---|
 | 1 | Logger Foundation + Route Migration | `lib/core/logging/**` | vendors, attendance, auth, messaging, payroll, integrations except allowed shared files | logger surface, metadata normalization, trace helpers, route logging, redaction polish | stable Office Suite logger foundation and route helpers | `OfficeSuiteLogger` is coherent, route logging is reusable, no legacy logger entry point remains in owned paths | `flutter analyze`, targeted tests if added | use prompt report format |
