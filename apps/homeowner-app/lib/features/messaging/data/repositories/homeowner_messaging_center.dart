@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/features/messaging/data/support/bid_chat_image_encode.dart';
 import 'package:app/features/messaging/data/support/bid_chat_incoming_feedback.dart';
 import 'package:app/features/notifications/domain/entities/homeowner_notification_payload.dart';
 import 'package:app/core/services/notification_service.dart';
-import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -160,7 +160,17 @@ class HomeownerMessagingCenter extends ChangeNotifier {
         jsonEncode(_fabricAcknowledgedMessageId),
       );
     } catch (e) {
-      appDebugLog('[HomeownerMessagingCenter] persist fabric acks: $e');
+      HomeownerLogger.repositoryWriteError(
+        feature: 'messaging',
+        route: 'homeowner_chat_threads',
+        operation: 'persistFabricReadAcks',
+        uid: uid,
+        durationMs: 0,
+        error: e,
+        fields: <String, Object?>{
+          'threadCount': _fabricAcknowledgedMessageId.length,
+        },
+      );
     }
   }
 
@@ -179,7 +189,14 @@ class HomeownerMessagingCenter extends ChangeNotifier {
         }
       }
     } catch (e) {
-      appDebugLog('[HomeownerMessagingCenter] load fabric acks: $e');
+      HomeownerLogger.repositoryLoadError(
+        feature: 'messaging',
+        route: 'homeowner_chat_threads',
+        operation: 'loadFabricReadAcks',
+        uid: uid,
+        durationMs: 0,
+        error: e,
+      );
     }
   }
 
@@ -223,9 +240,28 @@ class HomeownerMessagingCenter extends ChangeNotifier {
     try {
       await homeownerEnsureSupportThread(uid);
     } catch (e) {
-      appDebugLog('[HomeownerMessagingCenter] ensureSupportThread failed: $e');
+      HomeownerLogger.repositoryWriteError(
+        feature: 'messaging',
+        route: 'homeowner_chat_threads',
+        operation: 'ensureSupportThread',
+        uid: uid,
+        durationMs: 0,
+        error: e,
+        fields: <String, Object?>{
+          'collection': 'support_threads',
+          'documentPath': 'support_threads/${homeownerSupportThreadDocId(uid)}',
+        },
+      );
     }
 
+    HomeownerLogger.debug('firestore_stream_subscribe', <String, Object?>{
+      'feature': 'messaging',
+      'route': 'homeowner_chat_threads',
+      'uid': uid,
+      'collection': 'bid_projects',
+      'queryShape': 'homeownerId==$uid',
+      'operation': 'listenProjects',
+    });
     _listenSupportLastMessage(uid);
     _projectsSub = FirebaseFirestore.instance
         .collection('bid_projects')
@@ -234,7 +270,15 @@ class HomeownerMessagingCenter extends ChangeNotifier {
         .listen(
           _onProjectsSnapshot,
           onError: (e) {
-            appDebugLog('[HomeownerMessagingCenter] projects stream: $e');
+            HomeownerLogger.error('firestore_stream_error', <String, Object?>{
+              'feature': 'messaging',
+              'route': 'homeowner_chat_threads',
+              'uid': uid,
+              'collection': 'bid_projects',
+              'queryShape': 'homeownerId==$uid',
+              'operation': 'listenProjects',
+              'errorType': e.runtimeType.toString(),
+            }, error: e);
           },
         );
   }
@@ -292,7 +336,16 @@ class HomeownerMessagingCenter extends ChangeNotifier {
         .listen(
           (snap) => _onResponsesSnapshot(projectId, snap),
           onError: (e) {
-            appDebugLog('[HomeownerMessagingCenter] responses $projectId: $e');
+            HomeownerLogger.error('firestore_stream_error', <String, Object?>{
+              'feature': 'messaging',
+              'route': 'homeowner_chat_threads',
+              'uid': _uid,
+              'collection': 'bid_projects',
+              'documentPath': 'bid_projects/$projectId/responses',
+              'operation': 'listenResponses',
+              'bidProjectId': projectId,
+              'errorType': e.runtimeType.toString(),
+            }, error: e);
           },
         );
   }
@@ -410,7 +463,18 @@ class HomeownerMessagingCenter extends ChangeNotifier {
         _emitFabricList();
       },
       onError: (e) {
-        appDebugLog('[HomeownerMessagingCenter] homeowner gate $key: $e');
+        HomeownerLogger.error('firestore_stream_error', <String, Object?>{
+          'feature': 'messaging',
+          'route': 'homeowner_chat_threads',
+          'uid': _uid,
+          'collection': 'bid_projects',
+          'documentPath':
+              'bid_projects/$projectId/vendor_chats/$vendorId/messages',
+          'operation': 'listenFabricHomeownerGate',
+          'bidProjectId': projectId,
+          'vendorId': vendorId,
+          'errorType': e.runtimeType.toString(),
+        }, error: e);
       },
     );
   }
@@ -502,7 +566,18 @@ class HomeownerMessagingCenter extends ChangeNotifier {
         _emitFabricList();
       },
       onError: (e) {
-        appDebugLog('[HomeownerMessagingCenter] fabric last msg $key: $e');
+        HomeownerLogger.error('firestore_stream_error', <String, Object?>{
+          'feature': 'messaging',
+          'route': 'homeowner_chat_threads',
+          'uid': _uid,
+          'collection': 'bid_projects',
+          'documentPath':
+              'bid_projects/$projectId/vendor_chats/$vendorId/messages',
+          'operation': 'listenFabricLastMessage',
+          'bidProjectId': projectId,
+          'vendorId': vendorId,
+          'errorType': e.runtimeType.toString(),
+        }, error: e);
       },
     );
   }
@@ -585,7 +660,15 @@ class HomeownerMessagingCenter extends ChangeNotifier {
         notifyListeners();
       },
       onError: (e) {
-        appDebugLog('[HomeownerMessagingCenter] support last msg: $e');
+        HomeownerLogger.error('firestore_stream_error', <String, Object?>{
+          'feature': 'messaging',
+          'route': 'homeowner_chat_threads',
+          'uid': _uid,
+          'collection': 'support_threads',
+          'documentPath': 'support_threads/$tid/messages',
+          'operation': 'listenSupportLastMessage',
+          'errorType': e.runtimeType.toString(),
+        }, error: e);
       },
     );
   }

@@ -6,8 +6,8 @@ import 'package:app/shared/widgets/estimate_folder_icons.dart';
 import 'package:app/features/estimates/windows/presentation/support/window_estimate_new_tab_seed.dart';
 import 'package:app/features/estimates/shared/data/services/homeowner_estimate_pdf_builder.dart';
 import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_pdf_share.dart';
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/features/estimates/shared/data/services/saved_estimate_cloud_service.dart';
 import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_feature_access.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
@@ -1561,7 +1561,20 @@ class _HomeOwnerWindowEstimateSummaryPageState
       setState(() => _marketplacePosted = true);
       await AppSuccessFeedback.show(context, 'Posted in marketplace.');
     } catch (e, stackTrace) {
-      appDebugLog('Window estimate marketplace post failed: $e\n$stackTrace');
+      HomeownerLogger.repositoryWriteError(
+        feature: 'estimates',
+        route: 'HomeOwnerWindowEstimateSummaryPage',
+        operation: 'postMarketplaceProject',
+        durationMs: 0,
+        error: e,
+        stackTrace: stackTrace,
+        fields: <String, Object?>{
+          'designId': widget.designId,
+          'title': widget.title,
+          'scope': 'windows',
+          'windowCount': _windowNames.length,
+        },
+      );
       if (!mounted) return;
       await AppMessagePopup.show(
         context,
@@ -1678,7 +1691,17 @@ class _HomeOwnerWindowEstimateSummaryPageState
         screenName: 'HomeOwnerWindowEstimateSummaryPage',
       );
     } catch (e) {
-      appDebugLog('Delete saved estimate error: $e');
+      HomeownerLogger.repositoryWriteError(
+        feature: 'estimates',
+        route: 'HomeOwnerWindowEstimateSummaryPage',
+        operation: 'deleteSavedEstimateUi',
+        durationMs: 0,
+        error: e,
+        fields: <String, Object?>{
+          'designId': widget.designId,
+          'savedEstimateFirestoreDocId': docId,
+        },
+      );
       if (mounted) {
         await AppMessagePopup.show(
           context,

@@ -1,10 +1,10 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/features/estimates/shared/data/services/homeowner_estimate_pdf_builder.dart';
 import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_pdf_share.dart';
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/shared/widgets/embedded_svg_picture.dart';
 import 'package:app/shared/widgets/estimate_folder_icons.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/features/estimates/shared/data/services/saved_estimate_cloud_service.dart';
 import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_feature_access.dart';
 import 'package:app/features/estimates/shared/data/services/material_pricing_service.dart';
@@ -57,7 +57,8 @@ class HomeOwnerAluminumPanelsSummaryPage extends StatefulWidget {
 
 class _HomeOwnerAluminumPanelsSummaryPageState
     extends State<HomeOwnerAluminumPanelsSummaryPage> {
-  static const _fallbackPreviewImageAsset = 'assets/images/placeholder_image.png';
+  static const _fallbackPreviewImageAsset =
+      'assets/images/placeholder_image.png';
   static final _pkrNumberFormat = NumberFormat.decimalPattern();
 
   static const _savedEditBorderLight = Color(0xFFE0E0E0);
@@ -810,7 +811,17 @@ class _HomeOwnerAluminumPanelsSummaryPageState
         screenName: 'HomeOwnerAluminumPanelsSummaryPage',
       );
     } catch (e) {
-      appDebugLog('Delete saved estimate error: $e');
+      HomeownerLogger.repositoryWriteError(
+        feature: 'estimates',
+        route: 'HomeOwnerAluminumPanelsSummaryPage',
+        operation: 'deleteSavedEstimateUi',
+        durationMs: 0,
+        error: e,
+        fields: <String, Object?>{
+          'designId': widget.designId,
+          'savedEstimateFirestoreDocId': docId,
+        },
+      );
       if (mounted) {
         await AppMessagePopup.show(
           context,
@@ -1072,7 +1083,20 @@ class _HomeOwnerAluminumPanelsSummaryPageState
       if (!mounted) return;
       setState(() => _marketplacePosted = true);
       await AppSuccessFeedback.show(context, 'Posted in marketplace.');
-    } catch (e) {
+    } catch (e, stackTrace) {
+      HomeownerLogger.repositoryWriteError(
+        feature: 'estimates',
+        route: 'HomeOwnerAluminumPanelsSummaryPage',
+        operation: 'postMarketplaceProject',
+        durationMs: 0,
+        error: e,
+        stackTrace: stackTrace,
+        fields: <String, Object?>{
+          'designId': widget.designId,
+          'title': widget.title,
+          'scope': 'aluminum_panels',
+        },
+      );
       if (!mounted) return;
       await AppMessagePopup.show(
         context,

@@ -1,6 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:office_suite/core/debug/app_logger.dart';
+import 'package:office_suite/core/logging/office_suite_logger.dart';
 import 'package:office_suite/models/attendance_model.dart';
 import 'package:office_suite/models/payroll_model.dart';
 import 'package:office_suite/services/user_management_service.dart'
@@ -27,7 +27,28 @@ class AttendanceService {
   ];
 
   static void _log(String message) {
-    AppLogger.attendance(message);
+    OfficeSuiteLogger.attendance(message);
+  }
+
+  static Map<String, Object?> _traceFields(
+    String? traceId, [
+    Map<String, Object?> fields = const <String, Object?>{},
+  ]) {
+    return <String, Object?>{
+      if (traceId != null && traceId.trim().isNotEmpty) 'traceId': traceId,
+      ...fields,
+    };
+  }
+
+  static void _logTrace(
+    String message, {
+    String? traceId,
+    Map<String, Object?> fields = const <String, Object?>{},
+  }) {
+    OfficeSuiteLogger.attendance(
+      message,
+      fields: _traceFields(traceId, fields),
+    );
   }
 
   static String _formatAliasList(Iterable<String> aliases) => aliases
@@ -165,7 +186,7 @@ class AttendanceService {
       return docs;
     } catch (error, stackTrace) {
       _log('Range fetch failed for uid=$userId aliases=$userIds error=$error');
-      AppLogger.attendance(
+      OfficeSuiteLogger.attendance(
         'Range fetch stack uid=$userId aliases=$userIds error=$error stack=$stackTrace',
       );
       rethrow;
@@ -190,7 +211,7 @@ class AttendanceService {
       _log(
         'All attendance fetch failed for uid=$userId aliases=$userIds error=$error',
       );
-      AppLogger.attendance(
+      OfficeSuiteLogger.attendance(
         'All attendance fetch stack uid=$userId aliases=$userIds error=$error stack=$stackTrace',
       );
       rethrow;
@@ -242,7 +263,7 @@ class AttendanceService {
       _log(
         'Active attendance pointer read failed uid=$userId doc=$activeDocId error=$error',
       );
-      AppLogger.attendance(
+      OfficeSuiteLogger.attendance(
         'Active attendance pointer read stack uid=$userId doc=$activeDocId '
         'error=$error stack=$stackTrace',
       );
@@ -344,7 +365,7 @@ class AttendanceService {
           pointerDoc == null &&
           equalSnap.docs.isEmpty &&
           whereInSnap.docs.isEmpty) {
-        AppLogger.attendance(
+        OfficeSuiteLogger.attendance(
           'Attendance parity mismatch uid=$userId '
           'userDocReadable=true attendanceQueryCount=0 '
           'diagnosis=runtime-mismatch-or-unreadable-attendance-dataset',
@@ -352,7 +373,7 @@ class AttendanceService {
       }
     } catch (error, stackTrace) {
       _log('Attendance parity diagnostics failed uid=$userId error=$error');
-      AppLogger.attendance(
+      OfficeSuiteLogger.attendance(
         'Attendance parity diagnostics stack uid=$userId error=$error stack=$stackTrace',
       );
     }
@@ -425,7 +446,7 @@ class AttendanceService {
         _log(
           'Direct attendance existence check failed uid=$trimmedUid error=$error',
         );
-        AppLogger.attendance(
+        OfficeSuiteLogger.attendance(
           'Direct attendance existence stack uid=$trimmedUid error=$error stack=$stackTrace',
         );
       }
@@ -456,7 +477,7 @@ class AttendanceService {
       _log(
         'Attendance alias resolution failed for uid=$trimmedUid error=$error',
       );
-      AppLogger.attendance(
+      OfficeSuiteLogger.attendance(
         'Attendance alias resolution stacktrace uid=$trimmedUid '
         'error=$error stack=$stackTrace',
       );
@@ -579,9 +600,13 @@ class AttendanceService {
     required String userId,
     double? latitude,
     double? longitude,
+    String? traceId,
   }) async {
-    _log(
+    final activeTraceId =
+        traceId ?? OfficeSuiteLogger.ensureTraceId('attendance');
+    _logTrace(
       'autoCheckIn start uid=$userId latitude=$latitude longitude=$longitude',
+      traceId: activeTraceId,
     );
     final today = DateTime.now();
     final openRecord = await _fetchLatestOpenRecord(userId);
@@ -591,20 +616,37 @@ class AttendanceService {
       if (openCheckIn != null) {
         final staleDay = !_isSameCalendarDay(openCheckIn, today);
         final expired = _shiftExpired(openCheckIn);
-        _log(
+        _logTrace(
           'Found open record during check-in doc=${openRecord.id} '
           'checkIn=${openCheckIn.toIso8601String()} expired=$expired staleDay=$staleDay',
+          traceId: activeTraceId,
         );
         if (!expired && !staleDay) {
           await _setActiveAttendancePointer(userId, openRecord);
           return openRecord.id;
         }
+        OfficeSuiteLogger.info('firestore_write_start', <String, Object?>{
+          'feature': 'attendance',
+          'collection': _col,
+          'docId': openRecord.id,
+          'action': 'close_stale_open_shift',
+          'uid': userId,
+          'traceId': activeTraceId,
+        });
         final staleCloseOut = _endOfDay(openCheckIn);
         await _db.collection(_col).doc(openRecord.id).update({
           'checkOut': Timestamp.fromDate(
             staleDay ? staleCloseOut : openCheckIn.add(_shiftDuration),
           ),
           'status': AttendanceStatus.present,
+        });
+        OfficeSuiteLogger.info('firestore_write_success', <String, Object?>{
+          'feature': 'attendance',
+          'collection': _col,
+          'docId': openRecord.id,
+          'action': 'close_stale_open_shift',
+          'uid': userId,
+          'traceId': activeTraceId,
         });
         await _clearActiveAttendancePointer(
           userId,
@@ -622,10 +664,11 @@ class AttendanceService {
       final latestData = latest.data();
       final latestCheckIn = _checkInDate(latestData);
       final latestCheckOut = _checkOutDate(latestData);
-      _log(
+      _logTrace(
         'Found same-day record during check-in doc=${latest.id} '
         'checkIn=${latestCheckIn?.toIso8601String()} '
         'checkOut=${latestCheckOut?.toIso8601String()}',
+        traceId: activeTraceId,
       );
       if (latestCheckIn != null) {
         final expired = _shiftExpired(latestCheckIn);
@@ -637,9 +680,25 @@ class AttendanceService {
           throw StateError('You have already checked out for today.');
         }
         if (latestCheckOut == null) {
+          OfficeSuiteLogger.info('firestore_write_start', <String, Object?>{
+            'feature': 'attendance',
+            'collection': _col,
+            'docId': latest.id,
+            'action': 'close_expired_same_day_shift',
+            'uid': userId,
+            'traceId': activeTraceId,
+          });
           await _db.collection(_col).doc(latest.id).update({
             'checkOut': Timestamp.fromDate(latestCheckIn.add(_shiftDuration)),
             'status': AttendanceStatus.present,
+          });
+          OfficeSuiteLogger.info('firestore_write_success', <String, Object?>{
+            'feature': 'attendance',
+            'collection': _col,
+            'docId': latest.id,
+            'action': 'close_expired_same_day_shift',
+            'uid': userId,
+            'traceId': activeTraceId,
           });
         }
       } else {
@@ -647,6 +706,13 @@ class AttendanceService {
       }
     }
 
+    OfficeSuiteLogger.info('firestore_write_start', <String, Object?>{
+      'feature': 'attendance',
+      'collection': _col,
+      'action': 'check_in_create',
+      'uid': userId,
+      'traceId': activeTraceId,
+    });
     final ref = await _db.collection(_col).add({
       'userId': userId,
       'checkIn': Timestamp.fromDate(today),
@@ -665,16 +731,30 @@ class AttendanceService {
     if (createdQuery.docs.isNotEmpty) {
       await _setActiveAttendancePointer(userId, createdQuery.docs.first);
     }
-    _log('Created new attendance doc=${ref.id} for uid=$userId');
+    OfficeSuiteLogger.info('firestore_write_success', <String, Object?>{
+      'feature': 'attendance',
+      'collection': _col,
+      'docId': ref.id,
+      'action': 'check_in_create',
+      'uid': userId,
+      'traceId': activeTraceId,
+    });
+    _logTrace(
+      'Created new attendance doc=${ref.id} for uid=$userId',
+      traceId: activeTraceId,
+    );
     return ref.id;
   }
 
-  Future<void> autoCheckInFSE(String userId) async {
+  Future<void> autoCheckInFSE(String userId, {String? traceId}) async {
+    final activeTraceId =
+        traceId ?? OfficeSuiteLogger.ensureTraceId('attendance');
     final coords = await _readCurrentLocation(required: false);
     final recordId = await autoCheckIn(
       userId: userId,
       latitude: coords?.latitude,
       longitude: coords?.longitude,
+      traceId: activeTraceId,
     );
 
     if (recordId != null && coords != null && recordId.trim().isNotEmpty) {
@@ -683,15 +763,33 @@ class AttendanceService {
       if (data != null &&
           data['latitude'] == null &&
           data['longitude'] == null) {
+        OfficeSuiteLogger.info('firestore_write_start', <String, Object?>{
+          'feature': 'attendance',
+          'collection': _col,
+          'docId': recordId,
+          'action': 'backfill_check_in_location',
+          'uid': userId,
+          'traceId': activeTraceId,
+        });
         await _db.collection(_col).doc(recordId).update({
           'latitude': coords.latitude,
           'longitude': coords.longitude,
+        });
+        OfficeSuiteLogger.info('firestore_write_success', <String, Object?>{
+          'feature': 'attendance',
+          'collection': _col,
+          'docId': recordId,
+          'action': 'backfill_check_in_location',
+          'uid': userId,
+          'traceId': activeTraceId,
         });
       }
     }
   }
 
-  Future<void> captureLocationForToday(String userId) async {
+  Future<void> captureLocationForToday(String userId, {String? traceId}) async {
+    final activeTraceId =
+        traceId ?? OfficeSuiteLogger.ensureTraceId('attendance');
     final coords = await _readCurrentLocation(required: true);
 
     final latestOpen = await _fetchLatestOpenRecordForDay(
@@ -702,9 +800,25 @@ class AttendanceService {
       throw StateError('No active check-in found. Please check in first.');
     }
 
+    OfficeSuiteLogger.info('firestore_write_start', <String, Object?>{
+      'feature': 'attendance',
+      'collection': _col,
+      'docId': latestOpen.id,
+      'action': 'capture_location',
+      'uid': userId,
+      'traceId': activeTraceId,
+    });
     await _db.collection(_col).doc(latestOpen.id).update({
       'latitude': coords!.latitude,
       'longitude': coords.longitude,
+    });
+    OfficeSuiteLogger.info('firestore_write_success', <String, Object?>{
+      'feature': 'attendance',
+      'collection': _col,
+      'docId': latestOpen.id,
+      'action': 'capture_location',
+      'uid': userId,
+      'traceId': activeTraceId,
     });
   }
 
@@ -712,9 +826,13 @@ class AttendanceService {
     String recordId, {
     double? checkOutLatitude,
     double? checkOutLongitude,
+    String? traceId,
   }) async {
-    _log(
+    final activeTraceId =
+        traceId ?? OfficeSuiteLogger.ensureTraceId('attendance');
+    _logTrace(
       'checkOut doc=$recordId latitude=$checkOutLatitude longitude=$checkOutLongitude',
+      traceId: activeTraceId,
     );
     final update = <String, dynamic>{
       'checkOut': Timestamp.now(),
@@ -728,7 +846,23 @@ class AttendanceService {
     final before = await ref.get();
     final data = before.data() ?? <String, dynamic>{};
     final pointerUserId = _readStringField(data, 'userId');
+    OfficeSuiteLogger.info('firestore_write_start', <String, Object?>{
+      'feature': 'attendance',
+      'collection': _col,
+      'docId': recordId,
+      'action': 'check_out',
+      'uid': pointerUserId,
+      'traceId': activeTraceId,
+    });
     await ref.update(update);
+    OfficeSuiteLogger.info('firestore_write_success', <String, Object?>{
+      'feature': 'attendance',
+      'collection': _col,
+      'docId': recordId,
+      'action': 'check_out',
+      'uid': pointerUserId,
+      'traceId': activeTraceId,
+    });
     if (pointerUserId != null) {
       await _clearActiveAttendancePointer(
         pointerUserId,
@@ -741,29 +875,44 @@ class AttendanceService {
     String userId, {
     double? checkOutLatitude,
     double? checkOutLongitude,
+    String? traceId,
   }) async {
-    _log('checkOutToday uid=$userId');
+    final activeTraceId =
+        traceId ?? OfficeSuiteLogger.ensureTraceId('attendance');
+    _logTrace('checkOutToday uid=$userId', traceId: activeTraceId);
     final latestOpen = await _fetchLatestOpenRecordForDay(
       userId,
       DateTime.now(),
     );
     if (latestOpen == null) {
-      _log('checkOutToday found no open record for uid=$userId');
+      _logTrace(
+        'checkOutToday found no open record for uid=$userId',
+        traceId: activeTraceId,
+      );
       throw StateError('No active check-in found.');
     }
-    _log('checkOutToday using doc=${latestOpen.id} for uid=$userId');
+    _logTrace(
+      'checkOutToday using doc=${latestOpen.id} for uid=$userId',
+      traceId: activeTraceId,
+    );
     await checkOut(
       latestOpen.id,
       checkOutLatitude: checkOutLatitude,
       checkOutLongitude: checkOutLongitude,
+      traceId: activeTraceId,
     );
   }
 
-  Future<void> closeExpiredOpenShift(String userId) async {
-    _log('closeExpiredOpenShift uid=$userId');
+  Future<void> closeExpiredOpenShift(String userId, {String? traceId}) async {
+    final activeTraceId =
+        traceId ?? OfficeSuiteLogger.ensureTraceId('attendance');
+    _logTrace('closeExpiredOpenShift uid=$userId', traceId: activeTraceId);
     final latestOpen = await _fetchLatestOpenRecord(userId);
     if (latestOpen == null) {
-      _log('closeExpiredOpenShift found no open record for uid=$userId');
+      _logTrace(
+        'closeExpiredOpenShift found no open record for uid=$userId',
+        traceId: activeTraceId,
+      );
       throw StateError('No active check-in found.');
     }
 
@@ -771,16 +920,28 @@ class AttendanceService {
     final data = latest.data();
     final checkIn = _checkInDate(data);
     if (checkIn == null) {
-      _log('closeExpiredOpenShift doc=${latest.id} missing checkIn');
+      _logTrace(
+        'closeExpiredOpenShift doc=${latest.id} missing checkIn',
+        traceId: activeTraceId,
+      );
       throw StateError('Could not read the active check-in time.');
     }
 
     final coords = await _readCurrentLocation(required: false);
-    _log(
+    _logTrace(
       'closeExpiredOpenShift closing doc=${latest.id} '
       'checkIn=${checkIn.toIso8601String()} expired=${_shiftExpired(checkIn)} '
       'coords=${coords == null ? 'null' : '${coords.latitude},${coords.longitude}'}',
+      traceId: activeTraceId,
     );
+    OfficeSuiteLogger.info('firestore_write_start', <String, Object?>{
+      'feature': 'attendance',
+      'collection': _col,
+      'docId': latest.id,
+      'action': 'close_expired_shift',
+      'uid': userId,
+      'traceId': activeTraceId,
+    });
     await _db.collection(_col).doc(latest.id).update({
       'checkOut': Timestamp.fromDate(
         _shiftExpired(checkIn) ? checkIn.add(_shiftDuration) : DateTime.now(),
@@ -791,17 +952,32 @@ class AttendanceService {
           coords?.longitude ?? (data['checkOutLongitude'] as num?)?.toDouble(),
       'status': AttendanceStatus.present,
     });
+    OfficeSuiteLogger.info('firestore_write_success', <String, Object?>{
+      'feature': 'attendance',
+      'collection': _col,
+      'docId': latest.id,
+      'action': 'close_expired_shift',
+      'uid': userId,
+      'traceId': activeTraceId,
+    });
     await _clearActiveAttendancePointer(userId, expectedDocId: latest.id);
   }
 
   /// FSE check-out: records GPS when available.
-  Future<void> checkOutFSE(String userId, {String? recordId}) async {
+  Future<void> checkOutFSE(
+    String userId, {
+    String? recordId,
+    String? traceId,
+  }) async {
+    final activeTraceId =
+        traceId ?? OfficeSuiteLogger.ensureTraceId('attendance');
     final coords = await _readCurrentLocation(required: false);
     if (recordId != null && recordId.trim().isNotEmpty) {
       await checkOut(
         recordId,
         checkOutLatitude: coords?.latitude,
         checkOutLongitude: coords?.longitude,
+        traceId: activeTraceId,
       );
       return;
     }
@@ -809,6 +985,7 @@ class AttendanceService {
       userId,
       checkOutLatitude: coords?.latitude,
       checkOutLongitude: coords?.longitude,
+      traceId: activeTraceId,
     );
   }
 
@@ -880,7 +1057,7 @@ class AttendanceService {
           _log(
             'streamTodayRecord compatibility error uid=$userId error=$error',
           );
-          AppLogger.attendance(
+          OfficeSuiteLogger.attendance(
             'streamTodayRecord compatibility stack uid=$userId error=$error stack=$stackTrace',
           );
         });
@@ -952,7 +1129,7 @@ class AttendanceService {
               // _log(
               //   'streamTodayDisplayRecord pointer doc failed uid=$userId doc=$pointerDocId error=$error',
               // );
-              // AppLogger.attendance(
+              // OfficeSuiteLogger.attendance(
               //   'streamTodayDisplayRecord pointer doc stack uid=$userId doc=$pointerDocId '
               //   'error=$error stack=$stackTrace',
               // );
@@ -992,7 +1169,7 @@ class AttendanceService {
             _log(
               'streamTodayDisplayRecord fallback query failed uid=$userId error=$error',
             );
-            AppLogger.attendance(
+            OfficeSuiteLogger.attendance(
               'streamTodayDisplayRecord fallback query stack uid=$userId error=$error stack=$stackTrace',
             );
           }
@@ -1004,7 +1181,7 @@ class AttendanceService {
           _log(
             'streamTodayDisplayRecord stream error uid=$userId error=$error',
           );
-          AppLogger.attendance(
+          OfficeSuiteLogger.attendance(
             'streamTodayDisplayRecord stream stack uid=$userId error=$error stack=$stackTrace',
           );
         });
@@ -1033,7 +1210,7 @@ class AttendanceService {
         })
         .handleError((error, stackTrace) {
           _log('streamMonth stream error uid=$userId error=$error');
-          AppLogger.attendance(
+          OfficeSuiteLogger.attendance(
             'streamMonth stream stack uid=$userId error=$error stack=$stackTrace',
           );
         });

@@ -25,7 +25,9 @@ class DailyTasksService {
 
   Stream<List<DailyTaskSubmissionModel>> streamAllSubmissions() {
     return _db.collection('daily_tasks').snapshots().map((snap) {
-      final list = snap.docs.map(DailyTaskSubmissionModel.fromFirestore).toList();
+      final list = snap.docs
+          .map(DailyTaskSubmissionModel.fromFirestore)
+          .toList();
       list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       return list;
     });
@@ -37,10 +39,12 @@ class DailyTasksService {
         .where('userId', isEqualTo: userId)
         .snapshots()
         .map((snap) {
-      final list = snap.docs.map(DailyTaskSubmissionModel.fromFirestore).toList();
-      list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      return list;
-    });
+          final list = snap.docs
+              .map(DailyTaskSubmissionModel.fromFirestore)
+              .toList();
+          list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+          return list;
+        });
   }
 
   Future<void> submitDailyTask({
@@ -66,12 +70,14 @@ class DailyTasksService {
         bytes: file.bytes,
         mimeType: file.mimeType,
       );
-      attachments.add(DailyTaskAttachment(
-        name: file.name,
-        url: url,
-        mimeType: file.mimeType,
-        sizeBytes: file.sizeBytes,
-      ));
+      attachments.add(
+        DailyTaskAttachment(
+          name: file.name,
+          url: url,
+          mimeType: file.mimeType,
+          sizeBytes: file.sizeBytes,
+        ),
+      );
     }
 
     await docRef.set({

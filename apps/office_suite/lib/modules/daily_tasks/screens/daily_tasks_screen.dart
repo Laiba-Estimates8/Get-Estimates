@@ -43,12 +43,14 @@ class _DailyTasksScreenState extends State<DailyTasksScreen> {
     setState(() {
       for (final file in result.files) {
         if (file.bytes == null) continue;
-        _files.add(PendingDailyTaskFile(
-          name: file.name,
-          bytes: file.bytes!,
-          mimeType: _guessMime(file.name),
-          sizeBytes: file.size,
-        ));
+        _files.add(
+          PendingDailyTaskFile(
+            name: file.name,
+            bytes: file.bytes!,
+            mimeType: _guessMime(file.name),
+            sizeBytes: file.size,
+          ),
+        );
       }
     });
   }
@@ -98,7 +100,10 @@ class _DailyTasksScreenState extends State<DailyTasksScreen> {
     }
 
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance.collection('users').doc(uid).snapshots(),
+      stream: FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .snapshots(),
       builder: (context, profileSnap) {
         final profile = profileSnap.data?.data() ?? const <String, dynamic>{};
         final stream = _isCto
@@ -132,7 +137,9 @@ class _DailyTasksScreenState extends State<DailyTasksScreen> {
                     const SizedBox(height: 16),
                   ],
                   Text(
-                    _isCto ? 'Incoming Daily Task Submissions' : 'My Submissions',
+                    _isCto
+                        ? 'Incoming Daily Task Submissions'
+                        : 'My Submissions',
                     style: AppText.h3.copyWith(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 10),
@@ -144,10 +151,12 @@ class _DailyTasksScreenState extends State<DailyTasksScreen> {
                       ),
                     )
                   else
-                    ...submissions.map((submission) => Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: _SubmissionCard(submission: submission),
-                        )),
+                    ...submissions.map(
+                      (submission) => Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _SubmissionCard(submission: submission),
+                      ),
+                    ),
                 ],
               ),
             );
@@ -159,10 +168,7 @@ class _DailyTasksScreenState extends State<DailyTasksScreen> {
 }
 
 class _HeaderCard extends StatelessWidget {
-  const _HeaderCard({
-    required this.role,
-    required this.submissionCount,
-  });
+  const _HeaderCard({required this.role, required this.submissionCount});
 
   final String role;
   final int submissionCount;
@@ -185,14 +191,19 @@ class _HeaderCard extends StatelessWidget {
         children: [
           Text(
             'Daily Tasks',
-            style: AppText.h2.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
+            style: AppText.h2.copyWith(
+              color: Colors.white,
+              fontWeight: FontWeight.w700,
+            ),
           ),
           const SizedBox(height: 6),
           Text(
             isCto
                 ? 'Review daily work updates submitted by Technology Development.'
                 : 'Submit your daily work update with files for CTO review.',
-            style: AppText.body.copyWith(color: Colors.white.withValues(alpha: 0.92)),
+            style: AppText.body.copyWith(
+              color: Colors.white.withValues(alpha: 0.92),
+            ),
           ),
           const SizedBox(height: 12),
           Wrap(
@@ -221,10 +232,7 @@ class _Pill extends StatelessWidget {
         color: Colors.white.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(999),
       ),
-      child: Text(
-        text,
-        style: AppText.label.copyWith(color: Colors.white),
-      ),
+      child: Text(text, style: AppText.label.copyWith(color: Colors.white)),
     );
   }
 }
@@ -264,7 +272,8 @@ class _SubmissionComposer extends StatelessWidget {
               maxLines: 5,
               decoration: const InputDecoration(
                 labelText: 'Brief task summary',
-                hintText: 'What did you work on today? Add key details for CTO.',
+                hintText:
+                    'What did you work on today? Add key details for CTO.',
                 alignLabelWithHint: true,
               ),
             ),
@@ -322,7 +331,9 @@ class _SubmissionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final date = DateFormat('dd MMM yyyy, hh:mm a').format(submission.createdAt);
+    final date = DateFormat(
+      'dd MMM yyyy, hh:mm a',
+    ).format(submission.createdAt);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -414,7 +425,9 @@ class _AttachmentRow extends StatelessWidget {
                 ),
                 Text(
                   '${attachment.mimeType} • ${_formatBytes(attachment.sizeBytes)}',
-                  style: AppText.bodySmall.copyWith(color: AppColors.textSecondary),
+                  style: AppText.bodySmall.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
                 ),
               ],
             ),

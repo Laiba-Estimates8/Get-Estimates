@@ -1,7 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:office_suite/core/debug/app_logger.dart';
+import 'package:office_suite/core/logging/office_suite_logger.dart';
+import 'package:office_suite/core/logging/route_logging.dart';
 import 'package:office_suite/services/user_management_service.dart';
 import 'package:office_suite/widgets/dashboard_scaffold.dart';
 import 'package:office_suite/constants/module_nav.dart';
@@ -59,12 +60,20 @@ class RoleDashboardWithModules extends StatefulWidget {
 
   /// Opens a module route inside the current dashboard shell.
   static bool openModule(BuildContext context, String route) {
-    final scope =
-        context.dependOnInheritedWidgetOfExactType<_RoleDashboardScope>();
+    final scope = context
+        .dependOnInheritedWidgetOfExactType<_RoleDashboardScope>();
     if (scope == null) return false;
-    AppLogger.nav('openModule route=$route');
-    scope.onSelect(route);
-    return true;
+    final didRequest = OfficeSuiteRouteLogger.requestModuleChange(
+      fromRoute: scope.selectedRoute ?? OfficeSuiteLogger.homeRoute,
+      toRoute: route,
+      role: scope.role,
+      uid: FirebaseAuth.instance.currentUser?.uid,
+      onSelect: scope.onSelect,
+    );
+    if (didRequest) {
+      OfficeSuiteLogger.nav('openModule route=$route');
+    }
+    return didRequest;
   }
 
   @override
@@ -89,22 +98,75 @@ class _RoleDashboardWithModulesState extends State<RoleDashboardWithModules> {
   Future<void> _fetchAdditionalRoles() async {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return;
+    final traceId = OfficeSuiteLogger.ensureTraceId('dashboard');
+    final stopwatch = Stopwatch()..start();
+    OfficeSuiteLogger.info('firestore_query_start', <String, Object?>{
+      'feature': 'dashboard',
+      'route': _selectedRoute ?? '__home__',
+      'uid': uid,
+      'owner': '_RoleDashboardWithModulesState',
+      'collection': 'users',
+      'query': 'sidebar_roles_lookup',
+      'role': widget.role,
+      'traceId': traceId,
+    });
     try {
-      AppLogger.firestore('users/$uid get for sidebar roles');
       final snap = await FirebaseFirestore.instance
           .collection('users')
           .doc(uid)
           .get();
-      AppLogger.firestore(
-        'users/$uid get result exists=${snap.exists} role=${widget.role}',
-      );
-      if (!mounted || !snap.exists) return;
+      stopwatch.stop();
+      if (!snap.exists) {
+        OfficeSuiteLogger.info('firestore_query_empty', <String, Object?>{
+          'feature': 'dashboard',
+          'route': _selectedRoute ?? '__home__',
+          'uid': uid,
+          'owner': '_RoleDashboardWithModulesState',
+          'collection': 'users',
+          'query': 'sidebar_roles_lookup',
+          'role': widget.role,
+          'durationMs': stopwatch.elapsedMilliseconds,
+          'traceId': traceId,
+        });
+        return;
+      }
+      if (!mounted) return;
       final all = userRolesFromDoc(snap.data());
       final primary = widget.role.trim().toLowerCase();
       final extras = all.where((r) => r != primary).toList();
+      OfficeSuiteLogger.info('firestore_query_success', <String, Object?>{
+        'feature': 'dashboard',
+        'route': _selectedRoute ?? '__home__',
+        'uid': uid,
+        'owner': '_RoleDashboardWithModulesState',
+        'collection': 'users',
+        'query': 'sidebar_roles_lookup',
+        'role': widget.role,
+        'roleCount': all.length,
+        'extraRoleCount': extras.length,
+        'durationMs': stopwatch.elapsedMilliseconds,
+        'traceId': traceId,
+      });
       if (extras.isEmpty || !mounted) return;
       setState(() => _liveExtraRoles = extras);
-    } catch (_) {
+    } catch (error, stackTrace) {
+      stopwatch.stop();
+      OfficeSuiteLogger.error(
+        'firestore_query_error',
+        <String, Object?>{
+          'feature': 'dashboard',
+          'route': _selectedRoute ?? '__home__',
+          'uid': uid,
+          'owner': '_RoleDashboardWithModulesState',
+          'collection': 'users',
+          'query': 'sidebar_roles_lookup',
+          'role': widget.role,
+          'durationMs': stopwatch.elapsedMilliseconds,
+          'traceId': traceId,
+        },
+        error: error,
+        stackTrace: stackTrace,
+      );
       // Soft-fail: leave the sidebar with the explicitly-passed roles only.
     }
   }
@@ -115,7 +177,7 @@ class _RoleDashboardWithModulesState extends State<RoleDashboardWithModules> {
   Widget _buildModuleScreen(String route) {
     final role = widget.role;
     final mergedRoles = <String>{role.trim().toLowerCase(), ..._liveExtraRoles};
-    AppLogger.page(
+    OfficeSuiteLogger.page(
       'build_module_screen route=$route role=$role mergedRoles=${mergedRoles.toList()} '
       'uid=${FirebaseAuth.instance.currentUser?.uid}',
     );
@@ -168,6 +230,13 @@ class _RoleDashboardWithModulesState extends State<RoleDashboardWithModules> {
         return const OfficeTimingScreen();
       case routeApiConnections:
         if (!mergedRoles.any(canAccessApiConnectionsRole)) {
+          OfficeSuiteRouteLogger.blocked(
+            fromRoute: _selectedRoute ?? '__home__',
+            toRoute: routeApiConnections,
+            reason: 'role_not_allowed',
+            role: role,
+            uid: FirebaseAuth.instance.currentUser?.uid,
+          );
           return Center(
             child: Padding(
               padding: const EdgeInsets.all(24),
@@ -190,7 +259,7 @@ class _RoleDashboardWithModulesState extends State<RoleDashboardWithModules> {
   }
 
   Widget _buildHomeView() {
-    AppLogger.page(
+    OfficeSuiteLogger.page(
       'build_home_view title=${widget.title} role=${widget.role} '
       'selectedRoute=${_selectedRoute ?? '__home__'} uid=${FirebaseAuth.instance.currentUser?.uid}',
     );
@@ -204,24 +273,25 @@ class _RoleDashboardWithModulesState extends State<RoleDashboardWithModules> {
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Icon(widget.icon,
-                size: 80, color: Theme.of(context).colorScheme.primary),
+            Icon(
+              widget.icon,
+              size: 80,
+              color: Theme.of(context).colorScheme.primary,
+            ),
             const SizedBox(height: 16),
             Text(
               widget.title,
-              style: Theme.of(context)
-                  .textTheme
-                  .headlineMedium
-                  ?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(
+                context,
+              ).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 6),
             Text(
               widget.subtitle,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyLarge
-                  ?.copyWith(color: Colors.grey[700]),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyLarge?.copyWith(color: Colors.grey[700]),
               textAlign: TextAlign.center,
             ),
             if (widget.capabilities != null &&
@@ -229,10 +299,9 @@ class _RoleDashboardWithModulesState extends State<RoleDashboardWithModules> {
               const SizedBox(height: 24),
               Text(
                 'Access & capabilities',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(fontWeight: FontWeight.bold),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 8),
               ...widget.capabilities!.map(
@@ -241,11 +310,15 @@ class _RoleDashboardWithModulesState extends State<RoleDashboardWithModules> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('• ',
-                          style: TextStyle(
-                              color: Theme.of(context).colorScheme.primary)),
+                      Text(
+                        '• ',
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
                       Expanded(
-                          child: Text(c, style: const TextStyle(height: 1.3))),
+                        child: Text(c, style: const TextStyle(height: 1.3)),
+                      ),
                     ],
                   ),
                 ),
@@ -264,9 +337,31 @@ class _RoleDashboardWithModulesState extends State<RoleDashboardWithModules> {
   }
 
   void _handleModuleSelected(String route) {
-    AppLogger.nav(
-      'module_selected from=${_selectedRoute ?? '__home__'} '
-      'to=${route == '__home__' ? '__home__' : route} '
+    final fromRoute = _selectedRoute ?? OfficeSuiteLogger.homeRoute;
+    final toRoute = route == OfficeSuiteLogger.homeRoute
+        ? OfficeSuiteLogger.homeRoute
+        : route;
+    if (fromRoute == toRoute) {
+      return;
+    }
+    if (toRoute == OfficeSuiteLogger.homeRoute) {
+      OfficeSuiteRouteLogger.pop(
+        fromRoute: fromRoute,
+        toRoute: toRoute,
+        role: widget.role,
+        uid: FirebaseAuth.instance.currentUser?.uid,
+      );
+    } else {
+      OfficeSuiteRouteLogger.completeModule(
+        fromRoute: fromRoute,
+        toRoute: toRoute,
+        role: widget.role,
+        uid: FirebaseAuth.instance.currentUser?.uid,
+      );
+    }
+    OfficeSuiteLogger.nav(
+      'module_selected from=$fromRoute '
+      'to=$toRoute '
       'role=${widget.role} uid=${FirebaseAuth.instance.currentUser?.uid}',
     );
     setState(() {
@@ -276,13 +371,15 @@ class _RoleDashboardWithModulesState extends State<RoleDashboardWithModules> {
 
   @override
   Widget build(BuildContext context) {
-    AppLogger.page(
+    OfficeSuiteLogger.page(
       'role_dashboard_build title=${widget.title} role=${widget.role} '
       'selectedRoute=${_selectedRoute ?? '__home__'} extraRoles=$_liveExtraRoles '
       'uid=${FirebaseAuth.instance.currentUser?.uid}',
     );
     return _RoleDashboardScope(
       onSelect: _handleModuleSelected,
+      role: widget.role,
+      selectedRoute: _selectedRoute,
       child: DashboardScaffold(
         title: widget.title,
         icon: widget.icon,
@@ -304,11 +401,17 @@ class _RoleDashboardScope extends InheritedWidget {
   const _RoleDashboardScope({
     required super.child,
     required this.onSelect,
+    required this.role,
+    required this.selectedRoute,
   });
 
   final void Function(String route) onSelect;
+  final String role;
+  final String? selectedRoute;
 
   @override
   bool updateShouldNotify(covariant _RoleDashboardScope oldWidget) =>
-      oldWidget.onSelect != onSelect;
+      oldWidget.onSelect != onSelect ||
+      oldWidget.role != role ||
+      oldWidget.selectedRoute != selectedRoute;
 }

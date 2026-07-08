@@ -1,7 +1,7 @@
 import 'dart:async' show StreamSubscription, Timer, unawaited;
 
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/features/auth/application/use_cases/complete_homeowner_guest_profile_use_case.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/features/auth/application/use_cases/resend_homeowner_otp_use_case.dart';
@@ -533,10 +533,12 @@ class _HomeownerGuestPhoneAuthSheetState
 
   Future<void> _finishSuccessfulAuthCloseAndResume(String successMessage) async {
     if (!mounted) return;
-    appDebugLog(
-      '[PhoneAuth][guest_auth_sheet] success cleanup '
-      'closing sheet before success feedback',
-    );
+    HomeownerLogger.info('auth_guest_sheet_success_close', {
+      'feature': 'auth',
+      'route': 'guest_phone_auth_sheet',
+      'traceId': HomeownerLogger.ensureTraceId('auth'),
+      'step': _step.name,
+    });
     Navigator.of(context).pop(
       HomeownerGuestAuthSheetResult.authenticated(
         successMessage: successMessage,
@@ -545,12 +547,14 @@ class _HomeownerGuestPhoneAuthSheetState
   }
 
   Future<void> _handleSigninResolution(OtpAuthResolution resolution) async {
-    appDebugLog(
-      '[PhoneAuth][guest_auth_sheet] signin resolution '
-      'status=${resolution.status.name} '
-      'uid=${resolution.uid ?? "null"} '
-      'message=${resolution.message ?? "null"}',
-    );
+    HomeownerLogger.info('auth_guest_sheet_signin_resolution', {
+      'feature': 'auth',
+      'route': 'guest_phone_auth_sheet',
+      'traceId': HomeownerLogger.ensureTraceId('auth'),
+      'status': resolution.status.name,
+      'uid': resolution.uid,
+      'message': resolution.message,
+    });
     switch (resolution.status) {
       case OtpAuthResolutionStatus.signinSuccess:
       case OtpAuthResolutionStatus.legacyMigrationCompleted:
@@ -621,14 +625,16 @@ class _HomeownerGuestPhoneAuthSheetState
       return;
     }
 
-    appDebugLog(
-      '[PhoneAuth][guest_auth_sheet.verifyOtp] submitting '
-      'phone=${_phoneNumber.isEmpty ? "empty" : "${_phoneNumber.substring(0, 4)}***"} '
-      'channel=$_otpChannel '
-      'verificationIdLen=${verificationId?.length ?? 0} '
-      'sessionIdLen=${sessionId?.length ?? 0} '
-      'otpLen=${_otpController.text.length}',
-    );
+    HomeownerLogger.info('auth_guest_sheet_verify_otp_submit', {
+      'feature': 'auth',
+      'route': 'guest_phone_auth_sheet',
+      'traceId': HomeownerLogger.ensureTraceId('auth'),
+      'phone': HomeownerLogger.redactPhone(_phoneNumber),
+      'channel': _otpChannel,
+      'verificationIdLength': verificationId?.length ?? 0,
+      'sessionIdLength': sessionId?.length ?? 0,
+      'otpLength': _otpController.text.length,
+    });
     await _otpCubit.verifyOtp(
       otp: _otpController.text,
       channel: _otpChannel,

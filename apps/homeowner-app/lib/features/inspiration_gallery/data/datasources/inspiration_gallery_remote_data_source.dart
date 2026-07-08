@@ -1,11 +1,10 @@
 import 'dart:async' show TimeoutException;
 import 'dart:math';
 
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/core/services/app_error_monitoring.dart';
-import 'package:app/core/utils/app_debug_log.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
-import 'package:flutter/foundation.dart';
 
 int _cmpUpdatedAtNewestFirst(
   QueryDocumentSnapshot<Map<String, dynamic>> a,
@@ -78,6 +77,16 @@ fetchActiveInspirationGalleryDocuments({bool forceRefresh = false}) async {
 Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
 _fetchActiveInspirationGalleryDocuments() async {
   final col = FirebaseFirestore.instance.collection('inspiration_gallery');
+  final startedAt = DateTime.now();
+  HomeownerLogger.repositoryLoadStart(
+    feature: 'gallery',
+    route: 'homeowner_inspiration_gallery',
+    operation: 'fetchActiveInspirationGalleryDocuments',
+    fields: <String, Object?>{
+      'collection': 'inspiration_gallery',
+      'queryShape': 'status==active',
+    },
+  );
   try {
     final snapshot = await col
         .where('status', isEqualTo: 'active')
@@ -88,9 +97,6 @@ _fetchActiveInspirationGalleryDocuments() async {
               throw TimeoutException('Firestore gallery fetch timed out'),
         );
     var docs = snapshot.docs.toList();
-    if (kDebugMode) {
-      appDebugLog('inspiration_gallery: status==active count=${docs.length}');
-    }
 
     if (docs.isEmpty) {
       final broad = await col
@@ -103,14 +109,20 @@ _fetchActiveInspirationGalleryDocuments() async {
             ),
           );
       docs = broad.docs.where((d) => _isActiveForGallery(d.data())).toList();
-      if (kDebugMode) {
-        appDebugLog(
-          'inspiration_gallery: legacy cap scan (active/empty status) count=${docs.length}',
-        );
-      }
     }
 
     docs.sort(_cmpUpdatedAtNewestFirst);
+    HomeownerLogger.repositoryLoadSuccess(
+      feature: 'gallery',
+      route: 'homeowner_inspiration_gallery',
+      operation: 'fetchActiveInspirationGalleryDocuments',
+      durationMs: DateTime.now().difference(startedAt).inMilliseconds,
+      fields: <String, Object?>{
+        'collection': 'inspiration_gallery',
+        'queryShape': 'status==active',
+        'documentCount': docs.length,
+      },
+    );
     return docs;
   } catch (e, st) {
     if (e is FirebaseException) {
@@ -127,8 +139,18 @@ _fetchActiveInspirationGalleryDocuments() async {
       stackTrace: st,
       severity: ErrorSeverity.medium,
     );
-    appDebugLog(
-      'inspiration_gallery: primary load failed; trying capped read. $e\n$st',
+    HomeownerLogger.repositoryLoadError(
+      feature: 'gallery',
+      route: 'homeowner_inspiration_gallery',
+      operation: 'fetchActiveInspirationGalleryDocuments',
+      durationMs: DateTime.now().difference(startedAt).inMilliseconds,
+      error: e,
+      stackTrace: st,
+      fields: <String, Object?>{
+        'collection': 'inspiration_gallery',
+        'queryShape': 'status==active',
+        'fallback': 'broad_read',
+      },
     );
     final broad = await col
         .limit(_fallbackBroadReadLimit)
@@ -141,9 +163,17 @@ _fetchActiveInspirationGalleryDocuments() async {
         );
     final docs = broad.docs.where((d) => _isActiveForGallery(d.data())).toList()
       ..sort(_cmpUpdatedAtNewestFirst);
-    if (kDebugMode) {
-      appDebugLog('inspiration_gallery: capped read count=${docs.length}');
-    }
+    HomeownerLogger.repositoryLoadSuccess(
+      feature: 'gallery',
+      route: 'homeowner_inspiration_gallery',
+      operation: 'fetchActiveInspirationGalleryDocumentsFallback',
+      durationMs: DateTime.now().difference(startedAt).inMilliseconds,
+      fields: <String, Object?>{
+        'collection': 'inspiration_gallery',
+        'queryShape': 'limit($_fallbackBroadReadLimit)',
+        'documentCount': docs.length,
+      },
+    );
     return docs;
   }
 }
@@ -179,6 +209,16 @@ fetchActiveInspirationProductDocuments({bool forceRefresh = false}) async {
 Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
 _fetchActiveInspirationProductDocuments() async {
   final col = FirebaseFirestore.instance.collection('products');
+  final startedAt = DateTime.now();
+  HomeownerLogger.repositoryLoadStart(
+    feature: 'gallery',
+    route: 'homeowner_inspiration_gallery',
+    operation: 'fetchActiveInspirationProductDocuments',
+    fields: <String, Object?>{
+      'collection': 'products',
+      'queryShape': 'status==active',
+    },
+  );
   try {
     final snapshot = await col
         .where('status', isEqualTo: 'active')
@@ -189,9 +229,6 @@ _fetchActiveInspirationProductDocuments() async {
               throw TimeoutException('Firestore products fetch timed out'),
         );
     var docs = snapshot.docs.toList();
-    if (kDebugMode) {
-      appDebugLog('products: status==active count=${docs.length}');
-    }
 
     if (docs.isEmpty) {
       final broad = await col
@@ -204,14 +241,20 @@ _fetchActiveInspirationProductDocuments() async {
             ),
           );
       docs = broad.docs.where((d) => _isActiveForGallery(d.data())).toList();
-      if (kDebugMode) {
-        appDebugLog(
-          'products: legacy cap scan (active/empty status) count=${docs.length}',
-        );
-      }
     }
 
     docs.sort(_cmpUpdatedAtNewestFirst);
+    HomeownerLogger.repositoryLoadSuccess(
+      feature: 'gallery',
+      route: 'homeowner_inspiration_gallery',
+      operation: 'fetchActiveInspirationProductDocuments',
+      durationMs: DateTime.now().difference(startedAt).inMilliseconds,
+      fields: <String, Object?>{
+        'collection': 'products',
+        'queryShape': 'status==active',
+        'documentCount': docs.length,
+      },
+    );
     return docs;
   } catch (e, st) {
     if (e is FirebaseException) {
@@ -228,7 +271,19 @@ _fetchActiveInspirationProductDocuments() async {
       stackTrace: st,
       severity: ErrorSeverity.medium,
     );
-    appDebugLog('products: primary load failed; trying capped read. $e\n$st');
+    HomeownerLogger.repositoryLoadError(
+      feature: 'gallery',
+      route: 'homeowner_inspiration_gallery',
+      operation: 'fetchActiveInspirationProductDocuments',
+      durationMs: DateTime.now().difference(startedAt).inMilliseconds,
+      error: e,
+      stackTrace: st,
+      fields: <String, Object?>{
+        'collection': 'products',
+        'queryShape': 'status==active',
+        'fallback': 'broad_read',
+      },
+    );
     final broad = await col
         .limit(_fallbackBroadReadLimit)
         .get()
@@ -240,6 +295,17 @@ _fetchActiveInspirationProductDocuments() async {
         );
     final docs = broad.docs.where((d) => _isActiveForGallery(d.data())).toList()
       ..sort(_cmpUpdatedAtNewestFirst);
+    HomeownerLogger.repositoryLoadSuccess(
+      feature: 'gallery',
+      route: 'homeowner_inspiration_gallery',
+      operation: 'fetchActiveInspirationProductDocumentsFallback',
+      durationMs: DateTime.now().difference(startedAt).inMilliseconds,
+      fields: <String, Object?>{
+        'collection': 'products',
+        'queryShape': 'limit($_fallbackBroadReadLimit)',
+        'documentCount': docs.length,
+      },
+    );
     return docs;
   }
 }

@@ -23,11 +23,11 @@ class DailyTaskAttachment {
   }
 
   Map<String, dynamic> toMap() => {
-        'name': name,
-        'url': url,
-        'mimeType': mimeType,
-        'sizeBytes': sizeBytes,
-      };
+    'name': name,
+    'url': url,
+    'mimeType': mimeType,
+    'sizeBytes': sizeBytes,
+  };
 }
 
 class DailyTaskSubmissionModel {

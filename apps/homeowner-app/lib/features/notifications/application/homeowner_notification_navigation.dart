@@ -1,6 +1,6 @@
 import 'package:app/app/app_navigator.dart';
 import 'package:app/app/router/app_router.dart';
-import 'package:app/core/utils/app_debug_log.dart';
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/features/notifications/data/repositories/homeowner_notifications_repository.dart';
 import 'package:app/features/notifications/domain/entities/homeowner_notification_payload.dart';
@@ -31,21 +31,36 @@ Future<String?> resolveEstimateSavedHighlightId(
 Future<void> navigateFromHomeOwnerNotificationPayload(
   Map<String, dynamic> data,
 ) async {
+  final traceId = HomeownerLogger.ensureTraceId('notify');
   Future<void> attempt() async {
     final context = AppNavigator.key.currentContext;
     final uid = HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid;
     if (context == null || !context.mounted) {
-      appDebugLog(
-        '[navigateFromHomeOwnerNotificationPayload] no navigator context',
-      );
+      HomeownerLogger.warning('notification_navigation_skipped_no_context', {
+        'feature': 'notifications',
+        'route': 'homeowner_notification_navigation',
+        'traceId': traceId,
+        'payloadKeys': data.keys.toList(),
+      });
       return;
     }
     if (uid == null) {
-      appDebugLog(
-        '[navigateFromHomeOwnerNotificationPayload] user not signed in',
-      );
+      HomeownerLogger.warning('notification_navigation_skipped_unsigned_user', {
+        'feature': 'notifications',
+        'route': 'homeowner_notification_navigation',
+        'traceId': traceId,
+        'payloadKeys': data.keys.toList(),
+      });
       return;
     }
+    HomeownerLogger.info('notification_navigation_begin', {
+      'feature': 'notifications',
+      'route': 'homeowner_notification_navigation',
+      'traceId': traceId,
+      'uid': uid,
+      'payloadKeys': data.keys.toList(),
+      'action': data['action']?.toString(),
+    });
     await navigateFromHomeOwnerNotificationData(
       context,
       userId: uid,
@@ -66,6 +81,14 @@ Future<void> navigateFromHomeOwnerNotificationData(
   final payload = HomeownerNotificationPayload.fromMap(data);
   final action = payload.action;
   final titleLower = (data['title'] ?? '').toString().toLowerCase();
+  HomeownerLogger.info('notification_navigation_resolved_action', {
+    'feature': 'notifications',
+    'route': 'homeowner_notification_navigation',
+    'traceId': HomeownerLogger.ensureTraceId('notify'),
+    'uid': userId,
+    'action': action.name,
+    'titleLower': titleLower,
+  });
 
   if (action == HomeownerNotificationAction.projectPosted ||
       titleLower.contains('project posted')) {

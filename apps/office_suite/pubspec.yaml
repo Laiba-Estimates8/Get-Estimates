@@ -27,6 +27,7 @@ dependencies:
   video_player: ^2.11.1
   audioplayers: ^6.6.0
   http: ^1.2.2
+  logger: ^2.6.2
 
 dev_dependencies:
   flutter_test:

@@ -3,11 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:office_suite/theme/app_theme.dart';
 
 class AppLogo extends StatelessWidget {
-  const AppLogo({
-    super.key,
-    required this.size,
-    this.scale = 1.0,
-  });
+  const AppLogo({super.key, required this.size, this.scale = 1.0});
 
   final double size;
   final double scale;
@@ -25,10 +21,8 @@ class AppLogo extends StatelessWidget {
             'assets/images/app_logo.png',
             fit: BoxFit.contain,
             filterQuality: FilterQuality.high,
-            errorBuilder: (context, error, stackTrace) => const Icon(
-              Icons.business_center,
-              color: AppColors.primary,
-            ),
+            errorBuilder: (context, error, stackTrace) =>
+                const Icon(Icons.business_center, color: AppColors.primary),
           ),
         ),
       ),

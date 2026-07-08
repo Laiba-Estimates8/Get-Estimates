@@ -1,3 +1,5 @@
+import 'package:app/app/router/app_router.dart';
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/profile/data/repositories/homeowner_profile_repository.dart';
 import 'package:app/features/profile/presentation/cubit/homeowner_edit_profile_cubit.dart';
@@ -9,13 +11,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 class HomeownerEditProfilePage extends StatelessWidget {
-  const HomeownerEditProfilePage({super.key});
+  const HomeownerEditProfilePage({super.key, this.repository});
+
+  final HomeownerProfileRepositoryContract? repository;
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (_) =>
-          HomeownerEditProfileCubit(HomeownerProfileRepository())..load(),
+          HomeownerEditProfileCubit(repository ?? HomeownerProfileRepository())
+            ..load(),
       child: const _HomeownerEditProfileView(),
     );
   }
@@ -119,7 +124,17 @@ class _HomeownerEditProfileViewState extends State<_HomeownerEditProfileView> {
                       data: data,
                       title: 'Edit Profile',
                       foregroundColor: Colors.white,
-                      onBack: () => Navigator.of(context).maybePop(),
+                      onBack: () {
+                        HomeownerLogger.uiAction(
+                          'profile_edit_back_pressed',
+                          <String, Object?>{
+                            'feature': 'profile',
+                            'route': AppRouter.homeOwnerEditProfile,
+                            'traceId': HomeownerLogger.activeTraceId,
+                          },
+                        );
+                        Navigator.of(context).maybePop();
+                      },
                     ),
                     SizedBox(height: data.sy(28)),
                     Container(
@@ -205,11 +220,23 @@ class _HomeownerEditProfileViewState extends State<_HomeownerEditProfileView> {
                                         ),
                                         onTap: state.saving
                                             ? null
-                                            : () => context
-                                                  .read<
-                                                    HomeownerEditProfileCubit
-                                                  >()
-                                                  .save(_nameController.text),
+                                            : () {
+                                                HomeownerLogger.uiAction(
+                                                  'profile_edit_save_tap',
+                                                  <String, Object?>{
+                                                    'feature': 'profile',
+                                                    'route': AppRouter
+                                                        .homeOwnerEditProfile,
+                                                    'traceId': HomeownerLogger
+                                                        .activeTraceId,
+                                                  },
+                                                );
+                                                context
+                                                    .read<
+                                                      HomeownerEditProfileCubit
+                                                    >()
+                                                    .save(_nameController.text);
+                                              },
                                         child: Center(
                                           child: state.saving
                                               ? const SizedBox(

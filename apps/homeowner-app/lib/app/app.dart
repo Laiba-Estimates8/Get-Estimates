@@ -4,9 +4,11 @@ import 'package:app/core/l10n/app_locale_controller.dart';
 import 'package:app/core/l10n/app_localizations.dart';
 import 'package:app/core/theme/app_theme.dart';
 import 'package:app/core/theme/app_theme_controller.dart';
+import 'package:app/shared/presentation/bloc_observer/homeowner_app_bloc_observer.dart';
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 /// When non-empty, overrides [MaterialApp.initialRoute] (dev/testing only).
@@ -37,8 +39,21 @@ class _NoStretchScrollBehavior extends MaterialScrollBehavior {
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
+  static bool _observerInstalled = false;
+
+  static void _ensureBlocObserverInstalled() {
+    if (_observerInstalled && Bloc.observer is HomeownerAppBlocObserver) {
+      return;
+    }
+    if (Bloc.observer is! HomeownerAppBlocObserver) {
+      Bloc.observer = HomeownerAppBlocObserver();
+    }
+    _observerInstalled = true;
+  }
+
   @override
   Widget build(BuildContext context) {
+    _ensureBlocObserverInstalled();
     return ValueListenableBuilder<Locale?>(
       valueListenable: AppLocaleController.instance.localeNotifier,
       builder: (context, selectedLocale, child) {
@@ -86,6 +101,7 @@ class MyApp extends StatelessWidget {
               initialRoute: _kInitialRouteFromEnv.isNotEmpty
                   ? _kInitialRouteFromEnv
                   : AppRouter.splash,
+              navigatorObservers: AppRouter.navigatorObservers,
               onGenerateRoute: AppRouter.onGenerateRoute,
             );
           },

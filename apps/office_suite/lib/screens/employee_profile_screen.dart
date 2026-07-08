@@ -71,10 +71,14 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(widget.name,
-                  style: AppText.h3.copyWith(color: Colors.white)),
-              Text(widget.role,
-                  style: AppText.label.copyWith(color: Colors.white70)),
+              Text(
+                widget.name,
+                style: AppText.h3.copyWith(color: Colors.white),
+              ),
+              Text(
+                widget.role,
+                style: AppText.label.copyWith(color: Colors.white70),
+              ),
             ],
           ),
         ),
@@ -171,8 +175,8 @@ class _ProfileTabState extends State<_ProfileTab> {
     _fullName.text = ((d['fullName'] as String?)?.trim().isNotEmpty ?? false)
         ? (d['fullName'] as String).trim()
         : ((d['name'] as String?)?.trim().isNotEmpty ?? false)
-            ? (d['name'] as String).trim()
-            : widget.seedName;
+        ? (d['name'] as String).trim()
+        : widget.seedName;
     _phone.text = (d['phone'] as String?) ?? '';
     _cnic.text = (d['cnic'] as String?) ?? '';
     _address.text = (d['address'] as String?) ?? '';
@@ -184,7 +188,9 @@ class _ProfileTabState extends State<_ProfileTab> {
 
   Future<void> _uploadPhoto() async {
     final result = await FilePicker.pickFiles(
-        type: FileType.image, withData: true);
+      type: FileType.image,
+      withData: true,
+    );
     if (result == null ||
         result.files.isEmpty ||
         result.files.first.bytes == null) {
@@ -198,15 +204,16 @@ class _ProfileTabState extends State<_ProfileTab> {
         bytes: result.files.first.bytes!,
         mimeType: 'image/jpeg',
       );
-      await UserManagementService()
-          .updateUserProfile(widget.userId, {'photoUrl': url});
+      await UserManagementService().updateUserProfile(widget.userId, {
+        'photoUrl': url,
+      });
       if (!mounted) return;
       setState(() => _photoUrl = url);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Photo upload failed: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Photo upload failed: $e')));
     } finally {
       if (mounted) setState(() => _photoLoading = false);
     }
@@ -228,14 +235,14 @@ class _ProfileTabState extends State<_ProfileTab> {
       await UserManagementService().updateUserProfile(widget.userId, payload);
       if (!mounted) return;
       setState(() => _editMode = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Profile updated')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Profile updated')));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Save failed: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Save failed: $e')));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -254,10 +261,10 @@ class _ProfileTabState extends State<_ProfileTab> {
 
         final profileName =
             ((d['fullName'] as String?)?.trim().isNotEmpty ?? false)
-                ? (d['fullName'] as String).trim()
-                : ((d['name'] as String?)?.trim().isNotEmpty ?? false)
-                    ? (d['name'] as String).trim()
-                    : widget.seedName;
+            ? (d['fullName'] as String).trim()
+            : ((d['name'] as String?)?.trim().isNotEmpty ?? false)
+            ? (d['name'] as String).trim()
+            : widget.seedName;
         final employmentName = _employmentNameOrDash(
           data: d,
           fallbackName: profileName,
@@ -284,8 +291,9 @@ class _ProfileTabState extends State<_ProfileTab> {
               const SizedBox(height: 12),
               if (widget.allowEdit)
                 OutlinedButton.icon(
-                  onPressed:
-                      _editMode ? null : () => setState(() => _editMode = true),
+                  onPressed: _editMode
+                      ? null
+                      : () => setState(() => _editMode = true),
                   icon: const Icon(Icons.edit_outlined, size: 16),
                   label: const Text('Edit Profile'),
                 ),
@@ -301,7 +309,9 @@ class _ProfileTabState extends State<_ProfileTab> {
                                 width: 14,
                                 height: 14,
                                 child: CircularProgressIndicator(
-                                    strokeWidth: 2, color: Colors.white),
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
                               )
                             : const Icon(Icons.save_outlined, size: 16),
                         label: Text(_saving ? 'Saving...' : 'Save'),
@@ -326,19 +336,22 @@ class _ProfileTabState extends State<_ProfileTab> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           _EditInput(
-                              ctrl: _fullName,
-                              label: 'Full Name',
-                              icon: Icons.person_outline),
+                            ctrl: _fullName,
+                            label: 'Full Name',
+                            icon: Icons.person_outline,
+                          ),
                           const SizedBox(height: 10),
                           _EditInput(
-                              ctrl: _phone,
-                              label: 'Phone',
-                              icon: Icons.phone_outlined),
+                            ctrl: _phone,
+                            label: 'Phone',
+                            icon: Icons.phone_outlined,
+                          ),
                           const SizedBox(height: 10),
                           _EditInput(
-                              ctrl: _cnic,
-                              label: 'CNIC',
-                              icon: Icons.badge_outlined),
+                            ctrl: _cnic,
+                            label: 'CNIC',
+                            icon: Icons.badge_outlined,
+                          ),
                           const SizedBox(height: 10),
                           _EditInput(
                             ctrl: _address,
@@ -352,24 +365,28 @@ class _ProfileTabState extends State<_ProfileTab> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           _InfoRow(
-                              icon: Icons.phone_outlined,
-                              label: 'Phone',
-                              value: _textOrDash(d['phone'])),
+                            icon: Icons.phone_outlined,
+                            label: 'Phone',
+                            value: _textOrDash(d['phone']),
+                          ),
                           const SizedBox(height: 8),
                           _InfoRow(
-                              icon: Icons.email_outlined,
-                              label: 'Login Email',
-                              value: _textOrDash(d['email'])),
+                            icon: Icons.email_outlined,
+                            label: 'Login Email',
+                            value: _textOrDash(d['email']),
+                          ),
                           const SizedBox(height: 8),
                           _InfoRow(
-                              icon: Icons.badge_outlined,
-                              label: 'CNIC',
-                              value: _textOrDash(d['cnic'])),
+                            icon: Icons.badge_outlined,
+                            label: 'CNIC',
+                            value: _textOrDash(d['cnic']),
+                          ),
                           const SizedBox(height: 8),
                           _InfoRow(
-                              icon: Icons.home_outlined,
-                              label: 'Address',
-                              value: _textOrDash(d['address'])),
+                            icon: Icons.home_outlined,
+                            label: 'Address',
+                            value: _textOrDash(d['address']),
+                          ),
                         ],
                       ),
               ),
@@ -381,25 +398,26 @@ class _ProfileTabState extends State<_ProfileTab> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _InfoRow(
-                        icon: Icons.person_outline,
-                        label: 'Employee Name',
-                        value: employmentName),
+                      icon: Icons.person_outline,
+                      label: 'Employee Name',
+                      value: employmentName,
+                    ),
                     const SizedBox(height: 8),
                     _InfoRow(
-                        icon: Icons.badge_outlined,
-                        label: 'Employee ID',
-                        value: widget.employeeId),
+                      icon: Icons.badge_outlined,
+                      label: 'Employee ID',
+                      value: widget.employeeId,
+                    ),
                     const SizedBox(height: 8),
                     _RolesPanel(
                       userId: widget.userId,
                       roles: userRolesFromDoc(d).isNotEmpty
                           ? userRolesFromDoc(d)
-                          : <String>[
-                              widget.role.trim().toLowerCase(),
-                            ],
-                      primaryRole: ((d['role'] as String?)?.trim().toLowerCase() ??
-                              widget.role.trim().toLowerCase())
-                          .replaceAll(' ', ''),
+                          : <String>[widget.role.trim().toLowerCase()],
+                      primaryRole:
+                          ((d['role'] as String?)?.trim().toLowerCase() ??
+                                  widget.role.trim().toLowerCase())
+                              .replaceAll(' ', ''),
                       // Only SA / HR / OM / Admin viewers (canEditSalary mirrors
                       // the parent's canEdit) may reassign roles. Self-view
                       // never grants role-editing.
@@ -490,11 +508,14 @@ class _HeroCard extends StatelessWidget {
                 CircleAvatar(
                   radius: 32,
                   backgroundColor: Colors.white.withValues(alpha: 0.2),
-                  backgroundImage:
-                      photoUrl != null ? NetworkImage(photoUrl!) : null,
+                  backgroundImage: photoUrl != null
+                      ? NetworkImage(photoUrl!)
+                      : null,
                   child: photoUrl == null
-                      ? Text(initials,
-                          style: AppText.h2.copyWith(color: Colors.white))
+                      ? Text(
+                          initials,
+                          style: AppText.h2.copyWith(color: Colors.white),
+                        )
                       : null,
                 ),
                 if (photoLoading)
@@ -505,7 +526,9 @@ class _HeroCard extends StatelessWidget {
                         width: 18,
                         height: 18,
                         child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white),
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ),
@@ -522,8 +545,10 @@ class _HeroCard extends StatelessWidget {
                 Text(role, style: AppText.body.copyWith(color: Colors.white70)),
                 if (onTapPhoto != null) ...[
                   const SizedBox(height: 6),
-                  Text('Tap photo to change',
-                      style: AppText.label.copyWith(color: Colors.white70)),
+                  Text(
+                    'Tap photo to change',
+                    style: AppText.label.copyWith(color: Colors.white70),
+                  ),
                 ],
               ],
             ),
@@ -600,9 +625,11 @@ class _AttendanceTab extends StatelessWidget {
           if (day.isEmpty) return null;
           // Prefer open (OnDuty) record if it's still within shift window.
           for (final r in day) {
-            final open = r.checkOut == null && r.status == AttendanceStatus.onDuty;
+            final open =
+                r.checkOut == null && r.status == AttendanceStatus.onDuty;
             if (!open) continue;
-            final expired = DateTime.now().difference(r.checkIn) >=
+            final expired =
+                DateTime.now().difference(r.checkIn) >=
                 const Duration(hours: 9);
             if (!expired) return r;
           }
@@ -650,8 +677,11 @@ class _AttendanceTab extends StatelessWidget {
           }
         }
         final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
-        final firstWeekday =
-            DateTime(month.year, month.month, 1).weekday; // 1 = Monday
+        final firstWeekday = DateTime(
+          month.year,
+          month.month,
+          1,
+        ).weekday; // 1 = Monday
 
         return SingleChildScrollView(
           padding: const EdgeInsets.all(14),
@@ -667,21 +697,22 @@ class _AttendanceTab extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Row(
-                      children: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-                          .map(
-                            (d) => Expanded(
-                              child: Center(
-                                child: Text(
-                                  d,
-                                  style: AppText.label.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.textSecondary,
+                      children:
+                          ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+                              .map(
+                                (d) => Expanded(
+                                  child: Center(
+                                    child: Text(
+                                      d,
+                                      style: AppText.label.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ),
-                          )
-                          .toList(),
+                              )
+                              .toList(),
                     ),
                     const SizedBox(height: 8),
                     GridView.builder(
@@ -690,29 +721,33 @@ class _AttendanceTab extends StatelessWidget {
                       itemCount: (firstWeekday - 1) + daysInMonth,
                       gridDelegate:
                           const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 7,
-                        crossAxisSpacing: 4,
-                        mainAxisSpacing: 4,
-                        childAspectRatio: 1.1,
-                      ),
+                            crossAxisCount: 7,
+                            crossAxisSpacing: 4,
+                            mainAxisSpacing: 4,
+                            childAspectRatio: 1.1,
+                          ),
                       itemBuilder: (_, i) {
                         if (i < firstWeekday - 1) {
                           return const SizedBox.shrink();
                         }
                         final day = i - (firstWeekday - 1) + 1;
                         final date = DateTime(month.year, month.month, day);
-                        final isOffDay =
-                            PakistanCalendar.isOfficialOffDay(date);
+                        final isOffDay = PakistanCalendar.isOfficialOffDay(
+                          date,
+                        );
                         final status = byDayStatus[day] ?? 'none';
                         final bg = isOffDay
                             ? const Color(0xFF9E9E9E).withValues(alpha: 0.25)
                             : switch (status) {
-                                'present' => const Color(0xFF2E7D32)
-                                    .withValues(alpha: 0.20),
-                                'absent' => const Color(0xFFC62828)
-                                    .withValues(alpha: 0.20),
-                                'leave' => const Color(0xFF1565C0)
-                                    .withValues(alpha: 0.22),
+                                'present' => const Color(
+                                  0xFF2E7D32,
+                                ).withValues(alpha: 0.20),
+                                'absent' => const Color(
+                                  0xFFC62828,
+                                ).withValues(alpha: 0.20),
+                                'leave' => const Color(
+                                  0xFF1565C0,
+                                ).withValues(alpha: 0.22),
                                 _ => AppColors.background,
                               };
                         final fg = isOffDay
@@ -761,8 +796,10 @@ class _AttendanceTab extends StatelessWidget {
                 title: 'Daily Logs',
                 icon: Icons.schedule_outlined,
                 child: daily.isEmpty
-                    ? Text('No attendance records for this month.',
-                        style: AppText.bodySmall)
+                    ? Text(
+                        'No attendance records for this month.',
+                        style: AppText.bodySmall,
+                      )
                     : Column(
                         children: daily.map((r) {
                           final checkIn = r.checkIn;
@@ -779,16 +816,23 @@ class _AttendanceTab extends StatelessWidget {
                                   ),
                                 ),
                                 Text(
-                                    _timeFmt.format(checkIn),
-                                    style: AppText.bodySmall),
+                                  _timeFmt.format(checkIn),
+                                  style: AppText.bodySmall,
+                                ),
                                 const SizedBox(width: 10),
                                 Text(
-                                    checkOut != null ? _timeFmt.format(checkOut) : '—',
-                                    style: AppText.bodySmall),
+                                  checkOut != null
+                                      ? _timeFmt.format(checkOut)
+                                      : '—',
+                                  style: AppText.bodySmall,
+                                ),
                                 const SizedBox(width: 10),
-                                Text(status,
-                                    style: AppText.label.copyWith(
-                                        color: AppColors.textSecondary)),
+                                Text(
+                                  status,
+                                  style: AppText.label.copyWith(
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
                               ],
                             ),
                           );
@@ -870,17 +914,20 @@ class _PerformanceTab extends StatelessWidget {
                 child: Row(
                   children: [
                     _MiniStat(
-                        label: 'Completed',
-                        value: '$done',
-                        color: AppColors.success),
+                      label: 'Completed',
+                      value: '$done',
+                      color: AppColors.success,
+                    ),
                     _MiniStat(
-                        label: 'In Progress',
-                        value: '$inProgress',
-                        color: AppColors.info),
+                      label: 'In Progress',
+                      value: '$inProgress',
+                      color: AppColors.info,
+                    ),
                     _MiniStat(
-                        label: 'Pending',
-                        value: '$pending',
-                        color: AppColors.warning),
+                      label: 'Pending',
+                      value: '$pending',
+                      color: AppColors.warning,
+                    ),
                   ],
                 ),
               );
@@ -911,17 +958,20 @@ class _PerformanceTab extends StatelessWidget {
                   child: Row(
                     children: [
                       _MiniStat(
-                          label: 'Total Leads',
-                          value: '${leads.length}',
-                          color: AppColors.info),
+                        label: 'Total Leads',
+                        value: '${leads.length}',
+                        color: AppColors.info,
+                      ),
                       _MiniStat(
-                          label: 'Won',
-                          value: '$won',
-                          color: AppColors.success),
+                        label: 'Won',
+                        value: '$won',
+                        color: AppColors.success,
+                      ),
                       _MiniStat(
-                          label: 'Junk',
-                          value: '$junk',
-                          color: AppColors.error),
+                        label: 'Junk',
+                        value: '$junk',
+                        color: AppColors.error,
+                      ),
                     ],
                   ),
                 );
@@ -943,8 +993,10 @@ class _MonthBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Text('Month: ${DateFormat('MMMM yyyy').format(month)}',
-            style: AppText.h3),
+        Text(
+          'Month: ${DateFormat('MMMM yyyy').format(month)}',
+          style: AppText.h3,
+        ),
         const Spacer(),
         IconButton(
           onPressed: () =>
@@ -1008,8 +1060,11 @@ class _SectionCard extends StatelessWidget {
 }
 
 class _MiniStat extends StatelessWidget {
-  const _MiniStat(
-      {required this.label, required this.value, required this.color});
+  const _MiniStat({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
   final String label;
   final String value;
   final Color color;
@@ -1057,8 +1112,11 @@ class _EditInput extends StatelessWidget {
 }
 
 class _InfoRow extends StatelessWidget {
-  const _InfoRow(
-      {required this.icon, required this.label, required this.value});
+  const _InfoRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
   final IconData icon;
   final String label;
   final String value;
@@ -1171,7 +1229,9 @@ class _JoinedDatePanel extends StatelessWidget {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Joining date updated to ${_dayFmt.format(normalized)}'),
+          content: Text(
+            'Joining date updated to ${_dayFmt.format(normalized)}',
+          ),
           backgroundColor: AppColors.success,
         ),
       );
@@ -1207,8 +1267,11 @@ class _JoinedDatePanel extends StatelessWidget {
               color: AppColors.infoSurface,
               borderRadius: BorderRadius.circular(8),
             ),
-            child: const Icon(Icons.calendar_today_outlined,
-                size: 16, color: AppColors.info),
+            child: const Icon(
+              Icons.calendar_today_outlined,
+              size: 16,
+              color: AppColors.info,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -1224,18 +1287,25 @@ class _JoinedDatePanel extends StatelessWidget {
                         onTap: () => _pickDate(context),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.edit_outlined,
-                                  size: 14, color: AppColors.primary),
+                              Icon(
+                                Icons.edit_outlined,
+                                size: 14,
+                                color: AppColors.primary,
+                              ),
                               const SizedBox(width: 4),
-                              Text('Edit',
-                                  style: AppText.label.copyWith(
-                                    color: AppColors.primary,
-                                    fontWeight: FontWeight.w600,
-                                  )),
+                              Text(
+                                'Edit',
+                                style: AppText.label.copyWith(
+                                  color: AppColors.primary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -1276,10 +1346,8 @@ class _RolesPanel extends StatelessWidget {
     final result = await showDialog<({String primary, List<String> roles})>(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => _ManageRolesDialog(
-        initialRoles: roles,
-        initialPrimary: primaryRole,
-      ),
+      builder: (ctx) =>
+          _ManageRolesDialog(initialRoles: roles, initialPrimary: primaryRole),
     );
     if (result == null) return;
     try {
@@ -1328,8 +1396,11 @@ class _RolesPanel extends StatelessWidget {
               color: AppColors.infoSurface,
               borderRadius: BorderRadius.circular(8),
             ),
-            child: const Icon(Icons.groups_outlined,
-                size: 16, color: AppColors.info),
+            child: const Icon(
+              Icons.groups_outlined,
+              size: 16,
+              color: AppColors.info,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -1347,18 +1418,25 @@ class _RolesPanel extends StatelessWidget {
                         onTap: () => _openEditor(context),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.edit_outlined,
-                                  size: 14, color: AppColors.primary),
+                              Icon(
+                                Icons.edit_outlined,
+                                size: 14,
+                                color: AppColors.primary,
+                              ),
                               const SizedBox(width: 4),
-                              Text('Manage',
-                                  style: AppText.label.copyWith(
-                                    color: AppColors.primary,
-                                    fontWeight: FontWeight.w600,
-                                  )),
+                              Text(
+                                'Manage',
+                                style: AppText.label.copyWith(
+                                  color: AppColors.primary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -1373,7 +1451,9 @@ class _RolesPanel extends StatelessWidget {
                     final isPrimary = r == primaryRole;
                     return Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 5),
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
                       decoration: BoxDecoration(
                         color: isPrimary
                             ? const Color(0xFFFFF7E0)
@@ -1389,8 +1469,11 @@ class _RolesPanel extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           if (isPrimary) ...[
-                            const Icon(Icons.star,
-                                size: 12, color: Color(0xFFB07A07)),
+                            const Icon(
+                              Icons.star,
+                              size: 12,
+                              color: Color(0xFFB07A07),
+                            ),
                             const SizedBox(width: 4),
                           ],
                           Text(
@@ -1474,8 +1557,7 @@ class _ManageRolesDialogState extends State<_ManageRolesDialog> {
       _primary,
       ..._selected.where((r) => r != _primary),
     ];
-    Navigator.of(context)
-        .pop((primary: _primary, roles: orderedRoles));
+    Navigator.of(context).pop((primary: _primary, roles: orderedRoles));
   }
 
   @override
@@ -1499,8 +1581,9 @@ class _ManageRolesDialogState extends State<_ManageRolesDialog> {
                 'Tap a chip to add / remove a role. Tap the star inside a '
                 'selected chip to set it as the primary — that role drives the '
                 'employee\'s home dashboard.',
-                style: AppText.bodySmall
-                    .copyWith(color: AppColors.textSecondary),
+                style: AppText.bodySmall.copyWith(
+                  color: AppColors.textSecondary,
+                ),
               ),
               const SizedBox(height: 12),
               Wrap(
@@ -1516,20 +1599,22 @@ class _ManageRolesDialogState extends State<_ManageRolesDialog> {
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 150),
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 8),
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
                         color: isPrimary
                             ? const Color(0xFFFFF3CD)
                             : selected
-                                ? AppColors.primary.withValues(alpha: 0.10)
-                                : AppColors.surface,
+                            ? AppColors.primary.withValues(alpha: 0.10)
+                            : AppColors.surface,
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
                           color: isPrimary
                               ? const Color(0xFFE2B53A)
                               : selected
-                                  ? AppColors.primary
-                                  : AppColors.border,
+                              ? AppColors.primary
+                              : AppColors.border,
                           width: isPrimary ? 1.5 : 1,
                         ),
                       ),
@@ -1576,15 +1661,18 @@ class _ManageRolesDialogState extends State<_ManageRolesDialog> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.info_outline,
-                        size: 16, color: AppColors.info),
+                    const Icon(
+                      Icons.info_outline,
+                      size: 16,
+                      color: AppColors.info,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         _selected.isEmpty
                             ? 'Pick at least one role.'
                             : 'Primary: ${officeRoleDisplayName(_primary)}'
-                                ' • ${_selected.length} total',
+                                  ' • ${_selected.length} total',
                         style: AppText.label.copyWith(
                           color: AppColors.textPrimary,
                           fontWeight: FontWeight.w600,
@@ -1604,14 +1692,15 @@ class _ManageRolesDialogState extends State<_ManageRolesDialog> {
           child: const Text('Cancel'),
         ),
         FilledButton.icon(
-          onPressed:
-              (_selected.isEmpty || _saving) ? null : _save,
+          onPressed: (_selected.isEmpty || _saving) ? null : _save,
           icon: _saving
               ? const SizedBox(
                   width: 14,
                   height: 14,
                   child: CircularProgressIndicator(
-                      strokeWidth: 2, color: Colors.white),
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
                 )
               : const Icon(Icons.save_outlined, size: 16),
           label: Text(_saving ? 'Saving…' : 'Save Roles'),

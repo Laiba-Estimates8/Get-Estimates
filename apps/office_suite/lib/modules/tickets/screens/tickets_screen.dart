@@ -122,7 +122,9 @@ class TicketsScreen extends StatelessWidget {
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text('Could not update ticket status.'),
+                                content: Text(
+                                  'Could not update ticket status.',
+                                ),
                               ),
                             );
                           }
@@ -162,10 +164,8 @@ class TicketsScreen extends StatelessWidget {
   ) {
     showDialog<void>(
       context: context,
-      builder: (_) => _TicketConversationDialog(
-        ticket: ticket,
-        service: service,
-      ),
+      builder: (_) =>
+          _TicketConversationDialog(ticket: ticket, service: service),
     );
   }
 }
@@ -253,18 +253,16 @@ class _TicketConversationDialogState extends State<_TicketConversationDialog> {
               const SizedBox(height: 8),
               Text(
                 '${widget.ticket.ticketDisplayCode}  •  ${widget.ticket.queueLabel}',
-                style: Theme.of(context)
-                    .textTheme
-                    .bodySmall
-                    ?.copyWith(color: Colors.grey[700]),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: Colors.grey[700]),
               ),
               const SizedBox(height: 4),
               Text(
                 widget.ticket.requesterSummary,
-                style: Theme.of(context)
-                    .textTheme
-                    .bodySmall
-                    ?.copyWith(color: Colors.grey[700]),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: Colors.grey[700]),
               ),
               const SizedBox(height: 12),
               StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
@@ -289,7 +287,9 @@ class _TicketConversationDialogState extends State<_TicketConversationDialog> {
                               .map(
                                 (k) => DropdownMenuItem(
                                   value: k,
-                                  child: Text(TicketModel.statusLabelFromKey(k)),
+                                  child: Text(
+                                    TicketModel.statusLabelFromKey(k),
+                                  ),
                                 ),
                               )
                               .toList(),
@@ -387,10 +387,7 @@ class _TicketConversationDialogState extends State<_TicketConversationDialog> {
 }
 
 class _TicketMessageTile extends StatelessWidget {
-  const _TicketMessageTile({
-    required this.doc,
-    required this.ticket,
-  });
+  const _TicketMessageTile({required this.doc, required this.ticket});
 
   final QueryDocumentSnapshot<Map<String, dynamic>> doc;
   final TicketModel ticket;
@@ -412,8 +409,9 @@ class _TicketMessageTile extends StatelessWidget {
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 6),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        constraints:
-            BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.45),
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.of(context).size.width * 0.45,
+        ),
         decoration: BoxDecoration(
           color: isCx ? Colors.brown.shade700 : Colors.grey.shade200,
           borderRadius: BorderRadius.only(
@@ -424,8 +422,9 @@ class _TicketMessageTile extends StatelessWidget {
           ),
         ),
         child: Column(
-          crossAxisAlignment:
-              isCx ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+          crossAxisAlignment: isCx
+              ? CrossAxisAlignment.end
+              : CrossAxisAlignment.start,
           children: [
             Text(
               text,

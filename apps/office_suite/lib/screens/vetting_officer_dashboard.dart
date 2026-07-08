@@ -45,13 +45,14 @@ class _VettingHomeView extends StatelessWidget {
       builder: (context, snap) {
         final requests = snap.hasData
             ? snap.data!.docs
-                .map((d) => VettingRequestModel.fromFirestore(d))
-                .toList()
+                  .map((d) => VettingRequestModel.fromFirestore(d))
+                  .toList()
             : <VettingRequestModel>[];
 
         final pending = requests.where((r) => r.status == 'Pending').length;
-        final inProgress =
-            requests.where((r) => r.status == 'In Progress').length;
+        final inProgress = requests
+            .where((r) => r.status == 'In Progress')
+            .length;
         final completed = requests.where((r) => r.status == 'Completed').length;
 
         return SingleChildScrollView(
@@ -62,33 +63,42 @@ class _VettingHomeView extends StatelessWidget {
               Row(
                 children: [
                   _VStat(
-                      label: 'Pending',
-                      value: '$pending',
-                      color: Colors.orange),
+                    label: 'Pending',
+                    value: '$pending',
+                    color: Colors.orange,
+                  ),
                   const SizedBox(width: 10),
                   _VStat(
-                      label: 'In Progress',
-                      value: '$inProgress',
-                      color: Colors.blue),
+                    label: 'In Progress',
+                    value: '$inProgress',
+                    color: Colors.blue,
+                  ),
                   const SizedBox(width: 10),
                   _VStat(
-                      label: 'Completed',
-                      value: '$completed',
-                      color: Colors.green),
+                    label: 'Completed',
+                    value: '$completed',
+                    color: Colors.green,
+                  ),
                 ],
               ),
               const SizedBox(height: 16),
               Row(
                 children: [
                   const Expanded(
-                      child: Text('My Vetting Queue',
-                          style: TextStyle(
-                              fontWeight: FontWeight.bold, fontSize: 16))),
+                    child: Text(
+                      'My Vetting Queue',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
+                  ),
                   FilledButton.icon(
                     onPressed: () => Navigator.push(
                       context,
                       MaterialPageRoute(
-                          builder: (_) => const VettingFormScreen()),
+                        builder: (_) => const VettingFormScreen(),
+                      ),
                     ),
                     icon: const Icon(Icons.add, size: 18),
                     label: const Text('New Vetting Form'),
@@ -102,10 +112,13 @@ class _VettingHomeView extends StatelessWidget {
               const SizedBox(height: 8),
               if (requests.isEmpty)
                 const Card(
-                    child: Padding(
-                        padding: EdgeInsets.all(24),
-                        child: Center(
-                            child: Text('No vetting requests assigned yet.'))))
+                  child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Center(
+                      child: Text('No vetting requests assigned yet.'),
+                    ),
+                  ),
+                )
               else
                 ...requests.map((r) => _VettingCard(req: r, service: service)),
             ],
@@ -147,13 +160,18 @@ class _VettingCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Request: ${req.leadId ?? req.id}',
-                          style: const TextStyle(fontWeight: FontWeight.bold)),
-                      Text(req.status,
-                          style: TextStyle(
-                              color: _color(req.status),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600)),
+                      Text(
+                        'Request: ${req.leadId ?? req.id}',
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      Text(
+                        req.status,
+                        style: TextStyle(
+                          color: _color(req.status),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -170,8 +188,9 @@ class _VettingCard extends StatelessWidget {
                       label: const Text('Fill Form'),
                       style: FilledButton.styleFrom(
                         backgroundColor: Theme.of(context).colorScheme.primary,
-                        foregroundColor:
-                            Theme.of(context).colorScheme.onPrimary,
+                        foregroundColor: Theme.of(
+                          context,
+                        ).colorScheme.onPrimary,
                       ),
                     ),
                   ),
@@ -181,16 +200,20 @@ class _VettingCard extends StatelessWidget {
                   Expanded(
                     child: OutlinedButton.icon(
                       onPressed: () => _generatePDF(context, req),
-                      icon: Icon(Icons.picture_as_pdf,
-                          color: Theme.of(context).colorScheme.primary),
+                      icon: Icon(
+                        Icons.picture_as_pdf,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
                       label: Text(
                         'Generate PDF',
                         style: TextStyle(
-                            color: Theme.of(context).colorScheme.primary),
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
                       ),
                       style: OutlinedButton.styleFrom(
                         side: BorderSide(
-                            color: Theme.of(context).colorScheme.primary),
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
                       ),
                     ),
                   ),
@@ -204,13 +227,17 @@ class _VettingCard extends StatelessWidget {
   }
 
   void _openInspectionForm(BuildContext context) {
-    Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => VettingFormScreen(vettingRequestId: req.id),
-    ));
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => VettingFormScreen(vettingRequestId: req.id),
+      ),
+    );
   }
 
   Future<void> _generatePDF(
-      BuildContext context, VettingRequestModel req) async {
+    BuildContext context,
+    VettingRequestModel req,
+  ) async {
     // Fetch the latest report for this request
     final reports = await ReportsService().getReports();
     final report = reports.where((r) => r.vettingRequestId == req.id).isNotEmpty
@@ -218,40 +245,52 @@ class _VettingCard extends StatelessWidget {
         : null;
 
     final pdf = pw.Document();
-    pdf.addPage(pw.Page(
-      pageFormat: PdfPageFormat.a4,
-      build: (pw.Context ctx) => pw.Column(
-        crossAxisAlignment: pw.CrossAxisAlignment.start,
-        children: [
-          pw.Text('VETTING INSPECTION REPORT',
-              style:
-                  pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold)),
-          pw.SizedBox(height: 12),
-          pw.Divider(),
-          pw.SizedBox(height: 12),
-          pw.Text('Request ID: ${req.id}'),
-          pw.Text('Lead ID: ${req.leadId ?? '-'}'),
-          pw.Text('Status: ${req.status}'),
-          pw.Text('Date: ${DateTime.now()}'),
-          pw.SizedBox(height: 20),
-          if (report != null) ...[
-            pw.Text('MEASUREMENTS',
-                style:
-                    pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 14)),
-            pw.SizedBox(height: 8),
-            ...?(report.measurements?.entries
-                .map((e) => pw.Text('${e.key}: ${e.value}'))),
-            pw.SizedBox(height: 16),
-            pw.Text('NOTES',
-                style:
-                    pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 14)),
-            pw.SizedBox(height: 8),
-            pw.Text(report.notes ?? 'No notes'),
-          ] else
-            pw.Text('No inspection data available.'),
-        ],
+    pdf.addPage(
+      pw.Page(
+        pageFormat: PdfPageFormat.a4,
+        build: (pw.Context ctx) => pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Text(
+              'VETTING INSPECTION REPORT',
+              style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold),
+            ),
+            pw.SizedBox(height: 12),
+            pw.Divider(),
+            pw.SizedBox(height: 12),
+            pw.Text('Request ID: ${req.id}'),
+            pw.Text('Lead ID: ${req.leadId ?? '-'}'),
+            pw.Text('Status: ${req.status}'),
+            pw.Text('Date: ${DateTime.now()}'),
+            pw.SizedBox(height: 20),
+            if (report != null) ...[
+              pw.Text(
+                'MEASUREMENTS',
+                style: pw.TextStyle(
+                  fontWeight: pw.FontWeight.bold,
+                  fontSize: 14,
+                ),
+              ),
+              pw.SizedBox(height: 8),
+              ...?(report.measurements?.entries.map(
+                (e) => pw.Text('${e.key}: ${e.value}'),
+              )),
+              pw.SizedBox(height: 16),
+              pw.Text(
+                'NOTES',
+                style: pw.TextStyle(
+                  fontWeight: pw.FontWeight.bold,
+                  fontSize: 14,
+                ),
+              ),
+              pw.SizedBox(height: 8),
+              pw.Text(report.notes ?? 'No notes'),
+            ] else
+              pw.Text('No inspection data available.'),
+          ],
+        ),
       ),
-    ));
+    );
 
     await Printing.layoutPdf(onLayout: (_) async => pdf.save());
   }
@@ -294,28 +333,32 @@ class _InspectionFormScreenState extends State<_InspectionFormScreen> {
     setState(() => _loading = true);
     try {
       final measurementData = {
-        for (final e in _measurements.entries) e.key: e.value.text.trim()
+        for (final e in _measurements.entries) e.key: e.value.text.trim(),
       };
       // Save report
-      await ReportsService().createReport(ReportModel(
-        id: '',
-        vettingRequestId: widget.req.id,
-        measurements: measurementData,
-        notes: _notesCtrl.text.trim(),
-        createdBy: AuthService().currentUser?.email,
-        createdAt: DateTime.now(),
-      ));
+      await ReportsService().createReport(
+        ReportModel(
+          id: '',
+          vettingRequestId: widget.req.id,
+          measurements: measurementData,
+          notes: _notesCtrl.text.trim(),
+          createdBy: AuthService().currentUser?.email,
+          createdAt: DateTime.now(),
+        ),
+      );
       // Mark vetting request as Completed
       await widget.service.completeVettingRequest(widget.req.id);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Report submitted successfully!')));
+          const SnackBar(content: Text('Report submitted successfully!')),
+        );
         Navigator.pop(context);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Error: $e')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     } finally {
       setState(() => _loading = false);
@@ -343,36 +386,48 @@ class _InspectionFormScreenState extends State<_InspectionFormScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Request: ${widget.req.leadId ?? widget.req.id}',
-                          style: const TextStyle(
-                              fontWeight: FontWeight.bold, fontSize: 16)),
-                      Text('Status: ${widget.req.status}',
-                          style: const TextStyle(color: Colors.grey)),
+                      Text(
+                        'Request: ${widget.req.leadId ?? widget.req.id}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
+                      Text(
+                        'Status: ${widget.req.status}',
+                        style: const TextStyle(color: Colors.grey),
+                      ),
                     ],
                   ),
                 ),
               ),
               const SizedBox(height: 16),
-              const Text('Measurements',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              const Text(
+                'Measurements',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              ),
               const SizedBox(height: 8),
-              ..._measurements.entries.map((e) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: TextFormField(
-                      controller: e.value,
-                      decoration: InputDecoration(
-                        labelText: e.key,
-                        border: const OutlineInputBorder(),
-                        prefixIcon: const Icon(Icons.straighten),
-                      ),
-                      keyboardType: TextInputType.number,
-                      validator: (v) =>
-                          (v == null || v.trim().isEmpty) ? 'Required' : null,
+              ..._measurements.entries.map(
+                (e) => Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: TextFormField(
+                    controller: e.value,
+                    decoration: InputDecoration(
+                      labelText: e.key,
+                      border: const OutlineInputBorder(),
+                      prefixIcon: const Icon(Icons.straighten),
                     ),
-                  )),
+                    keyboardType: TextInputType.number,
+                    validator: (v) =>
+                        (v == null || v.trim().isEmpty) ? 'Required' : null,
+                  ),
+                ),
+              ),
               const SizedBox(height: 8),
-              const Text('Structural Notes & AR Data',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              const Text(
+                'Structural Notes & AR Data',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              ),
               const SizedBox(height: 8),
               TextFormField(
                 controller: _notesCtrl,
@@ -394,7 +449,10 @@ class _InspectionFormScreenState extends State<_InspectionFormScreen> {
                         height: 18,
                         width: 18,
                         child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white))
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
                     : const Icon(Icons.send),
                 label: const Text('Submit Report'),
                 style: FilledButton.styleFrom(
@@ -424,12 +482,19 @@ class _VStat extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 14),
           child: Column(
             children: [
-              Text(value,
-                  style: TextStyle(
-                      fontSize: 28, fontWeight: FontWeight.bold, color: color)),
-              Text(label,
-                  style: const TextStyle(fontSize: 11),
-                  textAlign: TextAlign.center),
+              Text(
+                value,
+                style: TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.bold,
+                  color: color,
+                ),
+              ),
+              Text(
+                label,
+                style: const TextStyle(fontSize: 11),
+                textAlign: TextAlign.center,
+              ),
             ],
           ),
         ),

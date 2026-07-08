@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/features/auth/application/models/sign_up_flow.dart';
 import 'package:app/features/auth/application/use_cases/resend_homeowner_otp_use_case.dart';
 import 'package:app/features/auth/application/use_cases/submit_homeowner_otp_verification_use_case.dart';
@@ -211,16 +211,22 @@ class _LoginSignupPageFiveOtpVerificationState
     if (_verificationDialog.isVerifying) {
       if (state == AppLifecycleState.inactive ||
           state == AppLifecycleState.paused) {
-        appDebugLog(
-          '[PhoneAuth] login_signup_five lifecycle=$state while resend verification in progress.',
-        );
+        HomeownerLogger.info('auth_otp_verification_backgrounded', {
+          'feature': 'auth',
+          'route': 'login_signup_five',
+          'traceId': HomeownerLogger.ensureTraceId('auth'),
+          'lifecycleState': state.name,
+        });
         _verificationDialog.updateVerifyingMessage(
           message: _kExternalVerificationMessage,
         );
       } else if (state == AppLifecycleState.resumed) {
-        appDebugLog(
-          '[PhoneAuth] login_signup_five resumed while resend verification in progress.',
-        );
+        HomeownerLogger.info('auth_otp_verification_resumed', {
+          'feature': 'auth',
+          'route': 'login_signup_five',
+          'traceId': HomeownerLogger.ensureTraceId('auth'),
+          'lifecycleState': state.name,
+        });
         _verificationDialog.updateVerifyingMessage(
           message: _kReturnedVerificationMessage,
         );
@@ -401,11 +407,14 @@ class _LoginSignupPageFiveOtpVerificationState
   }
 
   Future<void> _finalizeVerifiedPhoneSession() async {
-    appDebugLog(
-      '[PhoneAuth][login_signup_five_finalize] '
-      'flow=${_flow.value} phone=${_phoneNumber.isEmpty ? "empty" : "${_phoneNumber.substring(0, 4)}***"} '
-      'allowProfileCompletion=$_allowProfileCompletion',
-    );
+    HomeownerLogger.info('auth_otp_finalize_request', {
+      'feature': 'auth',
+      'route': 'login_signup_five',
+      'traceId': HomeownerLogger.ensureTraceId('auth'),
+      'flow': _flow.value,
+      'phone': HomeownerLogger.redactPhone(_phoneNumber),
+      'allowProfileCompletion': _allowProfileCompletion,
+    });
     final resolution = await _authRepository.finalizeOtpAuth(
       _buildFinalizeRequest(),
     );
@@ -559,11 +568,14 @@ class _LoginSignupPageFiveOtpVerificationState
         );
         final errorDetails = PhoneAuthErrorDetails.from(e);
         if (errorDetails.code == 'missing-recaptcha-token') {
-          appDebugLog(
-            '[PhoneAuth] resend missing-recaptcha-token diagnostics: '
-            'debugMode=$kDebugMode flow=${_flow.value} '
-            'currentUserPresent=${_authRepository.currentUser != null}',
-          );
+          HomeownerLogger.warning('auth_otp_resend_missing_recaptcha_token', {
+            'feature': 'auth',
+            'route': 'login_signup_five',
+            'traceId': HomeownerLogger.ensureTraceId('auth'),
+            'flow': _flow.value,
+            'debugMode': kDebugMode,
+            'currentUserPresent': _authRepository.currentUser != null,
+          });
         }
         if (!mounted) return;
         await HomeownerAuthLocalDataSource.instance.clearPendingPhoneAuth();
@@ -734,7 +746,11 @@ class _LoginSignupPageFiveOtpVerificationState
           ? null
           : () async {
               if (!mounted) return;
-              appDebugLog('[PhoneAuth][login_signup_five_show_failure] retry');
+              HomeownerLogger.info('auth_otp_failure_retry_requested', {
+                'feature': 'auth',
+                'route': 'login_signup_five',
+                'traceId': HomeownerLogger.ensureTraceId('auth'),
+              });
               await _resendOtpViaCubit();
             },
     );

@@ -18,7 +18,10 @@ Future<Map<String, dynamic>?> loadMessagingUserByUid(String uid) async {
     return byUid.docs.first.data();
   }
 
-  final byDocId = await users.where(FieldPath.documentId, isEqualTo: uid).limit(1).get();
+  final byDocId = await users
+      .where(FieldPath.documentId, isEqualTo: uid)
+      .limit(1)
+      .get();
   if (byDocId.docs.isNotEmpty) {
     return byDocId.docs.first.data();
   }

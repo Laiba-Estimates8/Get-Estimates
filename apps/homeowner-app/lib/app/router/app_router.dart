@@ -48,8 +48,10 @@ import 'package:app/features/profile/presentation/pages/homeowner_fabricator_pro
 import 'package:app/features/shell/presentation/widgets/homeowner_protected_route_gate.dart';
 import 'package:app/shared/widgets/estimate_folder_icons.dart';
 import 'package:app/app/router/home_owner_saved_tab.dart';
+import 'package:app/core/logging/route_logging.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
+import 'package:app/features/auth/presentation/navigation/homeowner_auth_gate.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -139,19 +141,26 @@ class AppRouter {
 
   /// No transition: next route is shown on the first frame (instant).
   static const _transitionDuration = Duration.zero;
+  static final HomeownerRouteLoggingCoordinator _routeLogging =
+      HomeownerRouteLoggingCoordinator.instance;
+  static final NavigatorObserver _routeLoggingObserver = _routeLogging
+      .buildObserver();
+
+  static List<NavigatorObserver> get navigatorObservers => <NavigatorObserver>[
+    _routeLoggingObserver,
+  ];
 
   static PageRouteBuilder<T> _buildRoute<T>({
     required Widget child,
     required RouteSettings settings,
   }) {
-    return PageRouteBuilder<T>(
+    final logState = _routeLogging.startRoute(settings);
+    return HomeownerLoggedPageRoute<T>(
+      logState: logState,
+      coordinator: _routeLogging,
+      child: child,
       settings: settings,
-      opaque: true,
       transitionDuration: _transitionDuration,
-      reverseTransitionDuration: _transitionDuration,
-      pageBuilder: (context, animation, secondaryAnimation) => child,
-      transitionsBuilder: (context, animation, secondaryAnimation, child) =>
-          child,
     );
   }
 
@@ -172,6 +181,14 @@ class AppRouter {
     String fallbackRouteName = homeOwnerInterface,
     String message = 'Enter your phone number to continue with OTP.',
   }) {
+    if (!HomeownerAuthGate.isAuthenticated) {
+      _routeLogging.logBlockedRoute(
+        routeName: routeName,
+        fallbackRouteName: fallbackRouteName,
+        arguments: arguments,
+        message: message,
+      );
+    }
     return HomeownerProtectedRouteGate(
       routeName: routeName,
       routeArguments: RouteArgs.fromObject(arguments),

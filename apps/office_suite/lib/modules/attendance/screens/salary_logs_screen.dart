@@ -1,6 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:office_suite/core/debug/app_logger.dart';
+import 'package:office_suite/core/logging/office_suite_logger.dart';
 import 'package:office_suite/models/attendance_model.dart';
 import 'package:office_suite/services/hr_payroll_service.dart';
 import 'package:office_suite/services/user_management_service.dart';
@@ -112,7 +112,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    AppLogger.page(
+    OfficeSuiteLogger.page(
       'salary_logs_screen_build role=${widget.role ?? ''} monthKey=$_monthKey '
       'range=$_startOfMonth..$_endOfMonth canEdit=$_canEdit',
     );
@@ -121,7 +121,9 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
       start: _startOfMonth,
       end: _endOfMonth,
     );
-    final salaryLogsStream = _payrollService.streamSalaryLogsForMonth(_monthKey);
+    final salaryLogsStream = _payrollService.streamSalaryLogsForMonth(
+      _monthKey,
+    );
     final officeTimingStream = _payrollService.streamOfficeTiming();
 
     return SingleChildScrollView(
@@ -143,20 +145,20 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
             stream: usersStream,
             builder: (context, usersSnap) {
               if (usersSnap.connectionState == ConnectionState.waiting) {
-                AppLogger.hr(
+                OfficeSuiteLogger.hr(
                   'SalaryLogsScreen users waiting monthKey=$_monthKey',
                 );
                 return const _LoadingCard();
               }
               if (usersSnap.hasError) {
-                AppLogger.hr(
+                OfficeSuiteLogger.hr(
                   'SalaryLogsScreen users error monthKey=$_monthKey error=${usersSnap.error}',
                 );
                 return _ErrorCard(message: usersSnap.error.toString());
               }
 
               final users = usersSnap.data?.docs ?? const [];
-              AppLogger.hr(
+              OfficeSuiteLogger.hr(
                 'SalaryLogsScreen users snapshot monthKey=$_monthKey docs=${users.length}',
               );
               return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -164,20 +166,20 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                 builder: (context, attendanceSnap) {
                   if (attendanceSnap.connectionState ==
                       ConnectionState.waiting) {
-                    AppLogger.hr(
+                    OfficeSuiteLogger.hr(
                       'SalaryLogsScreen attendance waiting monthKey=$_monthKey',
                     );
                     return const _LoadingCard();
                   }
                   if (attendanceSnap.hasError) {
-                    AppLogger.hr(
+                    OfficeSuiteLogger.hr(
                       'SalaryLogsScreen attendance error monthKey=$_monthKey error=${attendanceSnap.error}',
                     );
                     return _ErrorCard(message: attendanceSnap.error.toString());
                   }
 
                   final attendanceDocs = attendanceSnap.data?.docs ?? const [];
-                  AppLogger.hr(
+                  OfficeSuiteLogger.hr(
                     'SalaryLogsScreen attendance snapshot monthKey=$_monthKey docs=${attendanceDocs.length}',
                   );
                   return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -185,13 +187,13 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                     builder: (context, officeSnap) {
                       if (officeSnap.connectionState ==
                           ConnectionState.waiting) {
-                        AppLogger.hr(
+                        OfficeSuiteLogger.hr(
                           'SalaryLogsScreen officeTiming waiting monthKey=$_monthKey',
                         );
                         return const _LoadingCard();
                       }
                       if (officeSnap.hasError) {
-                        AppLogger.hr(
+                        OfficeSuiteLogger.hr(
                           'SalaryLogsScreen officeTiming error monthKey=$_monthKey error=${officeSnap.error}',
                         );
                         return _ErrorCard(message: officeSnap.error.toString());
@@ -201,7 +203,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                       for (final d in officeSnap.data?.docs ?? const []) {
                         officeByRole[d.id] = d.data();
                       }
-                      AppLogger.hr(
+                      OfficeSuiteLogger.hr(
                         'SalaryLogsScreen officeTiming snapshot monthKey=$_monthKey docs=${officeByRole.length}',
                       );
 
@@ -210,21 +212,22 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                         builder: (context, logsSnap) {
                           if (logsSnap.connectionState ==
                               ConnectionState.waiting) {
-                            AppLogger.hr(
+                            OfficeSuiteLogger.hr(
                               'SalaryLogsScreen salaryLogs waiting monthKey=$_monthKey',
                             );
                             return const _LoadingCard();
                           }
                           if (logsSnap.hasError) {
-                            AppLogger.hr(
+                            OfficeSuiteLogger.hr(
                               'SalaryLogsScreen salaryLogs error monthKey=$_monthKey error=${logsSnap.error}',
                             );
                             return _ErrorCard(
-                                message: logsSnap.error.toString());
+                              message: logsSnap.error.toString(),
+                            );
                           }
 
                           final logs = logsSnap.data?.docs ?? const [];
-                          AppLogger.hr(
+                          OfficeSuiteLogger.hr(
                             'SalaryLogsScreen salaryLogs snapshot monthKey=$_monthKey docs=${logs.length}',
                           );
                           final logsByUserId = <String, Map<String, dynamic>>{};
@@ -246,30 +249,32 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                             attendanceByUser[userId]!.add(data);
                           }
 
-                          final rows = users.where((u) {
-                            final data = u.data();
-                            return (data['isActive'] as bool?) ?? true;
-                          }).toList()
-                            ..sort((a, b) {
-                              final an = (a.data()['name'] ??
-                                      a.data()['fullName'] ??
-                                      '')
-                                  .toString()
-                                  .toLowerCase();
-                              final bn = (b.data()['name'] ??
-                                      b.data()['fullName'] ??
-                                      '')
-                                  .toString()
-                                  .toLowerCase();
-                              return an.compareTo(bn);
-                            });
-                          AppLogger.hr(
+                          final rows =
+                              users.where((u) {
+                                final data = u.data();
+                                return (data['isActive'] as bool?) ?? true;
+                              }).toList()..sort((a, b) {
+                                final an =
+                                    (a.data()['name'] ??
+                                            a.data()['fullName'] ??
+                                            '')
+                                        .toString()
+                                        .toLowerCase();
+                                final bn =
+                                    (b.data()['name'] ??
+                                            b.data()['fullName'] ??
+                                            '')
+                                        .toString()
+                                        .toLowerCase();
+                                return an.compareTo(bn);
+                              });
+                          OfficeSuiteLogger.hr(
                             'SalaryLogsScreen computed rows monthKey=$_monthKey activeUsers=${rows.length} '
                             'attendanceUsers=${attendanceByUser.length} savedLogs=${logsByUserId.length}',
                           );
 
                           if (rows.isEmpty) {
-                            AppLogger.hr(
+                            OfficeSuiteLogger.hr(
                               'SalaryLogsScreen empty state monthKey=$_monthKey',
                             );
                             return const Card(
@@ -325,58 +330,62 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                                         DataColumn(label: Text('Commission')),
                                         DataColumn(label: Text('Late Fees')),
                                         DataColumn(
-                                            label: Text('Absent Deduction')),
+                                          label: Text('Absent Deduction'),
+                                        ),
                                         DataColumn(label: Text('Net')),
                                         DataColumn(label: Text('Action')),
                                       ],
                                       rows: rows.map((u) {
                                         final user = u.data();
                                         final userId = u.id;
-                                        final role =
-                                            (user['role'] ?? '').toString();
+                                        final role = (user['role'] ?? '')
+                                            .toString();
                                         final roleTiming =
                                             officeByRole[_roleKey(role)] ??
-                                                const {};
+                                            const {};
                                         final startHour =
                                             (roleTiming['startHour'] as num?)
-                                                    ?.toInt() ??
-                                                9;
+                                                ?.toInt() ??
+                                            9;
                                         final startMinute =
                                             (roleTiming['startMinute'] as num?)
-                                                    ?.toInt() ??
-                                                0;
+                                                ?.toInt() ??
+                                            0;
                                         final graceMinutes =
                                             (roleTiming['graceMinutes'] as num?)
-                                                    ?.toInt() ??
-                                                (roleTiming['lateGraceMinutes']
-                                                        as num?)
-                                                    ?.toInt() ??
-                                                15;
+                                                ?.toInt() ??
+                                            (roleTiming['lateGraceMinutes']
+                                                    as num?)
+                                                ?.toInt() ??
+                                            15;
                                         final lateFeePerDay =
                                             (roleTiming['lateFeePerDay']
-                                                        as num?)
-                                                    ?.toDouble() ??
-                                                100.0;
+                                                    as num?)
+                                                ?.toDouble() ??
+                                            100.0;
                                         final canHaveCommission =
                                             _isCommissionRole(role);
-                                        final joined =
-                                            joiningDateFromUser(user);
+                                        final joined = joiningDateFromUser(
+                                          user,
+                                        );
                                         final attendance =
                                             attendanceByUser[userId] ??
-                                                const [];
+                                            const [];
 
                                         var presentCount = 0;
                                         var absentCount = 0;
                                         var lateCount = 0;
                                         for (final item in attendance) {
-                                          final status =
-                                              (item['status'] ?? '').toString();
+                                          final status = (item['status'] ?? '')
+                                              .toString();
                                           final ts =
                                               item['checkIn'] as Timestamp?;
                                           final checkIn = ts?.toDate();
                                           if (checkIn == null) continue;
                                           if (!countsForPayrollDay(
-                                              checkIn, joined)) {
+                                            checkIn,
+                                            joined,
+                                          )) {
                                             continue;
                                           }
                                           if (status ==
@@ -411,28 +420,31 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                                             : 0.0;
                                         final lateFee =
                                             log.containsKey('lateFee')
-                                                ? _num(log['lateFee'])
-                                                : lateCount * lateFeePerDay;
+                                            ? _num(log['lateFee'])
+                                            : lateCount * lateFeePerDay;
                                         final absentDeduction =
                                             resolvedAbsentDeduction(
-                                          log: log,
-                                          monthlySalary: salary,
-                                          absentCount: absentCount,
-                                          month: _month,
-                                          joined: joined,
-                                          parseNum: _num,
-                                          hasSavedOverride:
-                                              _num(log['absentDeduction']) > 0,
-                                        );
-                                        final netPay = salary +
+                                              log: log,
+                                              monthlySalary: salary,
+                                              absentCount: absentCount,
+                                              month: _month,
+                                              joined: joined,
+                                              parseNum: _num,
+                                              hasSavedOverride:
+                                                  _num(log['absentDeduction']) >
+                                                  0,
+                                            );
+                                        final netPay =
+                                            salary +
                                             commission -
                                             lateFee -
                                             absentDeduction;
 
-                                        final name = (user['name'] ??
-                                                user['fullName'] ??
-                                                'Unknown')
-                                            .toString();
+                                        final name =
+                                            (user['name'] ??
+                                                    user['fullName'] ??
+                                                    'Unknown')
+                                                .toString();
 
                                         String money(double value) =>
                                             value.toStringAsFixed(0);
@@ -440,18 +452,24 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                                         return DataRow(
                                           cells: [
                                             DataCell(Text(name)),
-                                            DataCell(Text(
-                                                role.isEmpty ? '-' : role)),
+                                            DataCell(
+                                              Text(role.isEmpty ? '-' : role),
+                                            ),
                                             DataCell(Text('$presentCount')),
                                             DataCell(Text('$absentCount')),
                                             DataCell(Text('$lateCount')),
                                             DataCell(Text(money(salary))),
-                                            DataCell(Text(canHaveCommission
-                                                ? money(commission)
-                                                : '-')),
+                                            DataCell(
+                                              Text(
+                                                canHaveCommission
+                                                    ? money(commission)
+                                                    : '-',
+                                              ),
+                                            ),
                                             DataCell(Text(money(lateFee))),
                                             DataCell(
-                                                Text(money(absentDeduction))),
+                                              Text(money(absentDeduction)),
+                                            ),
                                             DataCell(Text(money(netPay))),
                                             DataCell(
                                               _canEdit
@@ -459,23 +477,25 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                                                       tooltip:
                                                           'Edit salary log',
                                                       icon: const Icon(
-                                                          Icons.edit_outlined),
+                                                        Icons.edit_outlined,
+                                                      ),
                                                       onPressed: () =>
                                                           _openEditDialog(
-                                                        userId: userId,
-                                                        userName: name,
-                                                        monthKey: _monthKey,
-                                                        role: role,
-                                                        salary: salary,
-                                                        commission: commission,
-                                                        lateFee: lateFee,
-                                                        absentDeduction:
-                                                            absentDeduction,
-                                                        canEditCommission:
-                                                            canHaveCommission,
-                                                        attendanceForMonth:
-                                                            attendance,
-                                                      ),
+                                                            userId: userId,
+                                                            userName: name,
+                                                            monthKey: _monthKey,
+                                                            role: role,
+                                                            salary: salary,
+                                                            commission:
+                                                                commission,
+                                                            lateFee: lateFee,
+                                                            absentDeduction:
+                                                                absentDeduction,
+                                                            canEditCommission:
+                                                                canHaveCommission,
+                                                            attendanceForMonth:
+                                                                attendance,
+                                                          ),
                                                     )
                                                   : const SizedBox.shrink(),
                                             ),
@@ -513,16 +533,18 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
     required bool canEditCommission,
     required List<Map<String, dynamic>> attendanceForMonth,
   }) async {
-    AppLogger.hr(
+    OfficeSuiteLogger.hr(
       'SalaryLogsScreen openEditDialog userId=$userId userName=$userName monthKey=$monthKey role=$role '
       'attendanceItems=${attendanceForMonth.length} canEditCommission=$canEditCommission',
     );
     final salaryCtrl = TextEditingController(text: salary.toStringAsFixed(0));
-    final commissionCtrl =
-        TextEditingController(text: commission.toStringAsFixed(0));
+    final commissionCtrl = TextEditingController(
+      text: commission.toStringAsFixed(0),
+    );
     final lateFeeCtrl = TextEditingController(text: lateFee.toStringAsFixed(0));
-    final absentCtrl =
-        TextEditingController(text: absentDeduction.toStringAsFixed(0));
+    final absentCtrl = TextEditingController(
+      text: absentDeduction.toStringAsFixed(0),
+    );
     final formKey = GlobalKey<FormState>();
     final monthDays = DateTime(_month.year, _month.month + 1, 0).day;
     final originalDayStatus = <int, String>{};
@@ -565,40 +587,42 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                         children: [
                           Text(
                             'Set attendance for ${day.toString().padLeft(2, '0')}/${_month.month.toString().padLeft(2, '0')}/${_month.year}',
-                            style: AppText.body
-                                .copyWith(fontWeight: FontWeight.w700),
+                            style: AppText.body.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                           const SizedBox(height: 10),
                           Wrap(
                             spacing: 8,
                             runSpacing: 8,
-                            children: const [
-                              _AttendanceStatusOption(
-                                status: AttendanceStatus.present,
-                                label: 'Present',
-                                color: Color(0xFF2E7D32),
-                              ),
-                              _AttendanceStatusOption(
-                                status: AttendanceStatus.absent,
-                                label: 'Absent',
-                                color: Color(0xFFC62828),
-                              ),
-                              _AttendanceStatusOption(
-                                status: AttendanceStatus.leave,
-                                label: 'Leave',
-                                color: Color(0xFF1565C0),
-                              ),
-                            ].map((o) {
-                              return ActionChip(
-                                avatar: CircleAvatar(
-                                  radius: 6,
-                                  backgroundColor: o.color,
-                                ),
-                                label: Text(o.label),
-                                onPressed: () =>
-                                    Navigator.of(bottomCtx).pop(o.status),
-                              );
-                            }).toList(),
+                            children:
+                                const [
+                                  _AttendanceStatusOption(
+                                    status: AttendanceStatus.present,
+                                    label: 'Present',
+                                    color: Color(0xFF2E7D32),
+                                  ),
+                                  _AttendanceStatusOption(
+                                    status: AttendanceStatus.absent,
+                                    label: 'Absent',
+                                    color: Color(0xFFC62828),
+                                  ),
+                                  _AttendanceStatusOption(
+                                    status: AttendanceStatus.leave,
+                                    label: 'Leave',
+                                    color: Color(0xFF1565C0),
+                                  ),
+                                ].map((o) {
+                                  return ActionChip(
+                                    avatar: CircleAvatar(
+                                      radius: 6,
+                                      backgroundColor: o.color,
+                                    ),
+                                    label: Text(o.label),
+                                    onPressed: () =>
+                                        Navigator.of(bottomCtx).pop(o.status),
+                                  );
+                                }).toList(),
                           ),
                         ],
                       ),
@@ -632,13 +656,17 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                         const SizedBox(height: 10),
                         if (canEditCommission) ...[
                           _numField(
-                              controller: commissionCtrl, label: 'Commission'),
+                            controller: commissionCtrl,
+                            label: 'Commission',
+                          ),
                           const SizedBox(height: 10),
                         ],
                         _numField(controller: lateFeeCtrl, label: 'Late Fees'),
                         const SizedBox(height: 10),
                         _numField(
-                            controller: absentCtrl, label: 'Absent Deduction'),
+                          controller: absentCtrl,
+                          label: 'Absent Deduction',
+                        ),
                         const SizedBox(height: 14),
                         Container(
                           width: double.infinity,
@@ -653,8 +681,9 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                             children: [
                               Text(
                                 'Attendance Edit (Full Month Calendar)',
-                                style: AppText.body
-                                    .copyWith(fontWeight: FontWeight.w700),
+                                style: AppText.body.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                               const SizedBox(height: 8),
                               Row(
@@ -663,8 +692,9 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                                 children: [
                                   Text(
                                     _monthLabel(_month),
-                                    style: AppText.bodySmall
-                                        .copyWith(fontWeight: FontWeight.w700),
+                                    style: AppText.bodySmall.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                   Text(
                                     'Tap any date to change status',
@@ -680,32 +710,38 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                                 physics: const NeverScrollableScrollPhysics(),
                                 gridDelegate:
                                     const SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: 7,
-                                  childAspectRatio: 1.1,
-                                  crossAxisSpacing: 4,
-                                  mainAxisSpacing: 4,
-                                ),
+                                      crossAxisCount: 7,
+                                      childAspectRatio: 1.1,
+                                      crossAxisSpacing: 4,
+                                      mainAxisSpacing: 4,
+                                    ),
                                 itemCount: monthDays,
                                 itemBuilder: (context, i) {
                                   final day = i + 1;
-                                  final date =
-                                      DateTime(_month.year, _month.month, day);
+                                  final date = DateTime(
+                                    _month.year,
+                                    _month.month,
+                                    day,
+                                  );
                                   final isOffDay =
                                       PakistanCalendar.isOfficialOffDay(date);
                                   final st = editedDayStatus[day];
                                   final bg = isOffDay
-                                      ? const Color(0xFF9E9E9E)
-                                          .withValues(alpha: 0.25)
+                                      ? const Color(
+                                          0xFF9E9E9E,
+                                        ).withValues(alpha: 0.25)
                                       : switch (st) {
                                           AttendanceStatus.present =>
-                                            const Color(0xFF2E7D32)
-                                                .withValues(alpha: 0.2),
+                                            const Color(
+                                              0xFF2E7D32,
+                                            ).withValues(alpha: 0.2),
                                           AttendanceStatus.absent =>
-                                            const Color(0xFFC62828)
-                                                .withValues(alpha: 0.2),
-                                          AttendanceStatus.leave =>
-                                            const Color(0xFF1565C0)
-                                                .withValues(alpha: 0.2),
+                                            const Color(
+                                              0xFFC62828,
+                                            ).withValues(alpha: 0.2),
+                                          AttendanceStatus.leave => const Color(
+                                            0xFF1565C0,
+                                          ).withValues(alpha: 0.2),
                                           _ => AppColors.surface,
                                         };
                                   final border = isOffDay
@@ -715,8 +751,9 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                                             const Color(0xFF2E7D32),
                                           AttendanceStatus.absent =>
                                             const Color(0xFFC62828),
-                                          AttendanceStatus.leave =>
-                                            const Color(0xFF1565C0),
+                                          AttendanceStatus.leave => const Color(
+                                            0xFF1565C0,
+                                          ),
                                           _ => AppColors.border,
                                         };
                                   final text = isOffDay
@@ -726,8 +763,9 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                                             const Color(0xFF2E7D32),
                                           AttendanceStatus.absent =>
                                             const Color(0xFFC62828),
-                                          AttendanceStatus.leave =>
-                                            const Color(0xFF1565C0),
+                                          AttendanceStatus.leave => const Color(
+                                            0xFF1565C0,
+                                          ),
                                           _ => AppColors.textSecondary,
                                         };
                                   return InkWell(
@@ -759,16 +797,21 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                                 runSpacing: 4,
                                 children: const [
                                   _LegendItem(
-                                      label: 'Off Day',
-                                      color: Color(0xFF9E9E9E)),
+                                    label: 'Off Day',
+                                    color: Color(0xFF9E9E9E),
+                                  ),
                                   _LegendItem(
-                                      label: 'Present',
-                                      color: Color(0xFF2E7D32)),
+                                    label: 'Present',
+                                    color: Color(0xFF2E7D32),
+                                  ),
                                   _LegendItem(
-                                      label: 'Absent',
-                                      color: Color(0xFFC62828)),
+                                    label: 'Absent',
+                                    color: Color(0xFFC62828),
+                                  ),
                                   _LegendItem(
-                                      label: 'Leave', color: Color(0xFF1565C0)),
+                                    label: 'Leave',
+                                    color: Color(0xFF1565C0),
+                                  ),
                                 ],
                               ),
                               const SizedBox(height: 6),
@@ -798,10 +841,23 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                     final c = double.tryParse(commissionCtrl.text.trim()) ?? 0;
                     final l = double.tryParse(lateFeeCtrl.text.trim()) ?? 0;
                     final a = double.tryParse(absentCtrl.text.trim()) ?? 0;
-                    AppLogger.hr(
+                    final traceId = OfficeSuiteLogger.ensureTraceId('salary');
+                    OfficeSuiteLogger.uiAction(
+                      'salary_log_save_tap',
+                      feature: 'hr',
+                      route: '/salary-logs',
+                      uid: userId,
+                      fields: <String, Object?>{
+                        'monthKey': monthKey,
+                        'pendingAttendanceUpdates': pendingUpdates.length,
+                        'traceId': traceId,
+                      },
+                    );
+                    OfficeSuiteLogger.hr(
                       'SalaryLogsScreen save start userId=$userId monthKey=$monthKey '
                       'salary=$s commission=${canEditCommission ? c : 0} lateFee=$l absentDeduction=$a '
                       'pendingAttendanceUpdates=${pendingUpdates.length}',
+                      fields: <String, Object?>{'traceId': traceId},
                     );
 
                     try {
@@ -813,41 +869,51 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                         commission: canEditCommission ? c : 0,
                         lateFee: l,
                         absentDeduction: a,
+                        traceId: traceId,
                       );
 
                       for (final entry in pendingUpdates.entries) {
-                        final date =
-                            DateTime(_month.year, _month.month, entry.key);
-                        AppLogger.hr(
+                        final date = DateTime(
+                          _month.year,
+                          _month.month,
+                          entry.key,
+                        );
+                        OfficeSuiteLogger.hr(
                           'SalaryLogsScreen attendance patch userId=$userId monthKey=$monthKey '
                           'day=${entry.key} status=${entry.value}',
+                          fields: <String, Object?>{'traceId': traceId},
                         );
                         await _payrollService.upsertAttendanceByDate(
                           userId: userId,
                           roleKey: _roleKey(role),
                           date: date,
                           status: entry.value,
+                          traceId: traceId,
                         );
                       }
                     } catch (error, stackTrace) {
-                      AppLogger.hr(
+                      OfficeSuiteLogger.hr(
                         'SalaryLogsScreen save error userId=$userId monthKey=$monthKey error=$error',
+                        fields: <String, Object?>{'traceId': traceId},
                       );
-                      AppLogger.firestore(
+                      OfficeSuiteLogger.firestore(
                         'SalaryLogsScreen save stack userId=$userId monthKey=$monthKey stack=$stackTrace',
+                        fields: <String, Object?>{'traceId': traceId},
                       );
                       rethrow;
                     }
-                    AppLogger.hr(
+                    OfficeSuiteLogger.hr(
                       'SalaryLogsScreen save success userId=$userId monthKey=$monthKey '
                       'pendingAttendanceUpdates=${pendingUpdates.length}',
+                      fields: <String, Object?>{'traceId': traceId},
                     );
 
                     if (!ctx.mounted || !mounted) return;
                     Navigator.of(ctx).pop();
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
-                          content: Text('Salary log and attendance updated')),
+                        content: Text('Salary log and attendance updated'),
+                      ),
                     );
                   },
                   child: const Text('Save'),
@@ -867,8 +933,10 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
     return TextFormField(
       controller: controller,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      decoration:
-          InputDecoration(labelText: label, border: const OutlineInputBorder()),
+      decoration: InputDecoration(
+        labelText: label,
+        border: const OutlineInputBorder(),
+      ),
       validator: (v) {
         if ((v ?? '').trim().isEmpty) return 'Required';
         final parsed = double.tryParse(v!.trim());
@@ -961,15 +1029,9 @@ class _HeaderBar extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         child: Row(
           children: [
-            Text(
-              'Salary Logs',
-              style: AppText.h3,
-            ),
+            Text('Salary Logs', style: AppText.h3),
             const Spacer(),
-            IconButton(
-              icon: const Icon(Icons.chevron_left),
-              onPressed: onPrev,
-            ),
+            IconButton(icon: const Icon(Icons.chevron_left), onPressed: onPrev),
             Text(
               '${_months[month.month - 1]} ${month.year}',
               style: AppText.body.copyWith(fontWeight: FontWeight.w700),

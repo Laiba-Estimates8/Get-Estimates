@@ -49,8 +49,7 @@ class TicketsService {
       createDeskTicket(subject: ticket.subject);
 
   Future<void> setThreadStatus(String id, String statusKey) async {
-    final key =
-        TicketModel.normalizeStatusKey(statusKey).trim().toLowerCase();
+    final key = TicketModel.normalizeStatusKey(statusKey).trim().toLowerCase();
     await _firestore.collection(_collection).doc(id).update({
       'status': key,
       'updatedAt': FieldValue.serverTimestamp(),
@@ -89,15 +88,13 @@ class TicketsService {
       'text': trimmed,
       'createdAt': FieldValue.serverTimestamp(),
     });
-    final short = trimmed.length > 200 ? '${trimmed.substring(0, 200)}…' : trimmed;
-    batch.set(
-      threadRef,
-      {
-        'lastMessage': short,
-        'updatedAt': FieldValue.serverTimestamp(),
-      },
-      SetOptions(merge: true),
-    );
+    final short = trimmed.length > 200
+        ? '${trimmed.substring(0, 200)}…'
+        : trimmed;
+    batch.set(threadRef, {
+      'lastMessage': short,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
     await batch.commit();
   }
 

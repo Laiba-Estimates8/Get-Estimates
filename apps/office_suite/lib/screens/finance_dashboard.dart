@@ -54,14 +54,18 @@ class _FinanceHomeView extends StatelessWidget {
       builder: (context, paySnap) {
         final payrolls = paySnap.hasData
             ? paySnap.data!.docs
-                .map((d) => PayrollModel.fromFirestore(d))
-                .toList()
+                  .map((d) => PayrollModel.fromFirestore(d))
+                  .toList()
             : <PayrollModel>[];
 
-        final payrollGross =
-            payrolls.fold<double>(0, (a, p) => a + p.baseSalary);
-        final payrollDeductions =
-            payrolls.fold<double>(0, (a, p) => a + p.deductions);
+        final payrollGross = payrolls.fold<double>(
+          0,
+          (a, p) => a + p.baseSalary,
+        );
+        final payrollDeductions = payrolls.fold<double>(
+          0,
+          (a, p) => a + p.deductions,
+        );
         final payrollNet = payrolls.fold<double>(0, (a, p) => a + p.netSalary);
         final distinctPayrollUsers = payrolls
             .map((p) => p.userId.trim())
@@ -77,17 +81,21 @@ class _FinanceHomeView extends StatelessWidget {
               return (data['isActive'] as bool?) ?? true;
             }).toList();
 
-            final fallbackGrossFromUsers =
-                activeUsers.fold<double>(0, (acc, u) {
+            final fallbackGrossFromUsers = activeUsers.fold<double>(0, (
+              acc,
+              u,
+            ) {
               final data = u.data();
               return acc + ((data['baseSalary'] as num?)?.toDouble() ?? 0);
             });
 
-            final totalGross =
-                payrollGross > 0 ? payrollGross : fallbackGrossFromUsers;
+            final totalGross = payrollGross > 0
+                ? payrollGross
+                : fallbackGrossFromUsers;
             final totalDeductions = payrollDeductions;
-            final totalNet =
-                payrollNet > 0 ? payrollNet : (totalGross - totalDeductions);
+            final totalNet = payrollNet > 0
+                ? payrollNet
+                : (totalGross - totalDeductions);
             final employeeCount = distinctPayrollUsers > 0
                 ? distinctPayrollUsers
                 : (payrolls.isNotEmpty ? payrolls.length : activeUsers.length);
@@ -187,7 +195,7 @@ class _FinanceHomeView extends StatelessWidget {
                                   final data = d.data() as Map<String, dynamic>;
                                   final fullName =
                                       (data['fullName'] as String?)?.trim() ??
-                                          '';
+                                      '';
                                   final name =
                                       (data['name'] as String?)?.trim() ?? '';
                                   final resolved = fullName.isNotEmpty
@@ -240,13 +248,15 @@ class _FinanceHomeView extends StatelessWidget {
                           icon: Icons.people_outline,
                           color: _kFinanceColor,
                           rows: roleMap.entries
-                              .map((e) => KpiProgressRow(
-                                    label: e.key,
-                                    value: e.value,
-                                    max: users.length,
-                                    color: _kFinanceColor,
-                                    valueLabel: '${e.value}',
-                                  ))
+                              .map(
+                                (e) => KpiProgressRow(
+                                  label: e.key,
+                                  value: e.value,
+                                  max: users.length,
+                                  color: _kFinanceColor,
+                                  valueLabel: '${e.value}',
+                                ),
+                              )
                               .toList(),
                         );
                       },
@@ -257,10 +267,7 @@ class _FinanceHomeView extends StatelessWidget {
                   // ── Deductions summary card ──────────────────────────────────
                   FadeSlideIn(
                     delay: const Duration(milliseconds: 240),
-                    child: _DeductionSummaryCard(
-                      payrolls: payrolls,
-                      fmt: fmt,
-                    ),
+                    child: _DeductionSummaryCard(payrolls: payrolls, fmt: fmt),
                   ),
                 ],
               ),
@@ -341,10 +348,10 @@ class _FinanceStatGrid extends StatelessWidget {
           final cardHeight = width < 430
               ? 120.0
               : width < 700
-                  ? 124.0
-                  : width < 980
-                      ? 130.0
-                      : 136.0;
+              ? 124.0
+              : width < 980
+              ? 130.0
+              : 136.0;
           final cards = buildCards(tiny: tiny, dense: dense);
           return GridView.builder(
             shrinkWrap: true,
@@ -364,9 +371,14 @@ class _FinanceStatGrid extends StatelessWidget {
 
     final tiny = MediaQuery.of(context).size.width < 430;
     final cards = buildCards(tiny: tiny, dense: false);
-    final columns =
-        adaptiveColumns(context, compact: 2, medium: 2, expanded: 4);
-    final availableWidth = MediaQuery.of(context).size.width -
+    final columns = adaptiveColumns(
+      context,
+      compact: 2,
+      medium: 2,
+      expanded: 4,
+    );
+    final availableWidth =
+        MediaQuery.of(context).size.width -
         (adaptivePagePadding(context) * 2) -
         ((columns - 1) * 10);
     final cardWidth = (availableWidth / columns).clamp(140.0, 320.0);
@@ -481,8 +493,11 @@ class _PayrollRow extends StatelessWidget {
               color: _kFinanceColor.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: const Icon(Icons.person_outline,
-                color: _kFinanceColor, size: 18),
+            child: const Icon(
+              Icons.person_outline,
+              color: _kFinanceColor,
+              size: 18,
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -493,8 +508,8 @@ class _PayrollRow extends StatelessWidget {
                   (employeeName?.trim().isNotEmpty ?? false)
                       ? employeeName!.trim()
                       : (payroll.userId.isNotEmpty
-                          ? payroll.userId
-                          : 'Employee'),
+                            ? payroll.userId
+                            : 'Employee'),
                   style: AppText.body.copyWith(fontWeight: FontWeight.w600),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -537,8 +552,10 @@ class _DeductionSummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final totalGross = payrolls.fold<double>(0, (a, p) => a + p.baseSalary);
-    final totalDeductions =
-        payrolls.fold<double>(0, (a, p) => a + p.deductions);
+    final totalDeductions = payrolls.fold<double>(
+      0,
+      (a, p) => a + p.deductions,
+    );
     final totalNet = payrolls.fold<double>(0, (a, p) => a + p.netSalary);
     return StreamBuilder<QuerySnapshot>(
       stream: FirebaseFirestore.instance
@@ -547,8 +564,10 @@ class _DeductionSummaryCard extends StatelessWidget {
           .where('category', isEqualTo: FinanceCategory.salesCommission)
           .snapshots(),
       builder: (context, snap) {
-        final totalCommissions =
-            (snap.data?.docs ?? const []).fold<double>(0, (acc, d) {
+        final totalCommissions = (snap.data?.docs ?? const []).fold<double>(0, (
+          acc,
+          d,
+        ) {
           final m = d.data() as Map<String, dynamic>;
           return acc + ((m['amount'] as num?)?.toDouble() ?? 0);
         });
@@ -683,8 +702,9 @@ class _ReceivablesAgingCard extends StatelessWidget {
             children: [
               Text(
                 'Total Receivables PKR ${NumberFormat('#,##0').format(total)}',
-                style:
-                    AppText.bodySmall.copyWith(color: AppColors.textSecondary),
+                style: AppText.bodySmall.copyWith(
+                  color: AppColors.textSecondary,
+                ),
               ),
               const SizedBox(height: 10),
               _AgingSegmentBar(buckets: buckets),
@@ -695,12 +715,14 @@ class _ReceivablesAgingCard extends StatelessWidget {
                   if (!compact) {
                     return Row(
                       children: buckets
-                          .map((b) => _AgingCell(
-                                title: b.title,
-                                value: b.value,
-                                subtitle: b.subtitle,
-                                color: b.color,
-                              ))
+                          .map(
+                            (b) => _AgingCell(
+                              title: b.title,
+                              value: b.value,
+                              subtitle: b.subtitle,
+                              color: b.color,
+                            ),
+                          )
                           .toList(),
                     );
                   }
@@ -708,15 +730,17 @@ class _ReceivablesAgingCard extends StatelessWidget {
                     spacing: 8,
                     runSpacing: 8,
                     children: buckets
-                        .map((b) => SizedBox(
-                              width: (box.maxWidth - 8) / 2,
-                              child: _AgingCellCompact(
-                                title: b.title,
-                                value: b.value,
-                                subtitle: b.subtitle,
-                                color: b.color,
-                              ),
-                            ))
+                        .map(
+                          (b) => SizedBox(
+                            width: (box.maxWidth - 8) / 2,
+                            child: _AgingCellCompact(
+                              title: b.title,
+                              value: b.value,
+                              subtitle: b.subtitle,
+                              color: b.color,
+                            ),
+                          ),
+                        )
                         .toList(),
                   );
                 },
@@ -747,9 +771,7 @@ class _AgingCell extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.only(right: 8),
         decoration: const BoxDecoration(
-          border: Border(
-            right: BorderSide(color: AppColors.border),
-          ),
+          border: Border(right: BorderSide(color: AppColors.border)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -855,8 +877,9 @@ class _AgingSegmentBarState extends State<_AgingSegmentBar> {
             final i = entry.key;
             final b = entry.value;
             final isHovered = _hoveredIndex == i;
-            final title =
-                b.title.isEmpty ? b.subtitle : '${b.title} (${b.subtitle})';
+            final title = b.title.isEmpty
+                ? b.subtitle
+                : '${b.title} (${b.subtitle})';
             final message =
                 '$title\nPKR ${NumberFormat('#,##0').format(b.value)}';
             return Flexible(
@@ -888,8 +911,9 @@ class _AgingSegmentBarState extends State<_AgingSegmentBar> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(title),
-        content:
-            Text('Exact amount: PKR ${NumberFormat('#,##0').format(value)}'),
+        content: Text(
+          'Exact amount: PKR ${NumberFormat('#,##0').format(value)}',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
@@ -948,15 +972,19 @@ class _SalesExpensesGraphCard extends StatelessWidget {
           }
 
           final totalSales = salesByMonth.fold<double>(0, (a, b) => a + b);
-          final totalReceipts =
-              receiptsByMonth.fold<double>(0, (a, b) => a + b);
-          final totalExpenses =
-              expensesByMonth.fold<double>(0, (a, b) => a + b);
+          final totalReceipts = receiptsByMonth.fold<double>(
+            0,
+            (a, b) => a + b,
+          );
+          final totalExpenses = expensesByMonth.fold<double>(
+            0,
+            (a, b) => a + b,
+          );
           final maxVal = [
             ...salesByMonth,
             ...receiptsByMonth,
             ...expensesByMonth,
-            1.0
+            1.0,
           ].reduce((a, b) => a > b ? a : b);
 
           return LayoutBuilder(
@@ -976,11 +1004,7 @@ class _SalesExpensesGraphCard extends StatelessWidget {
 
               if (compact) {
                 return Column(
-                  children: [
-                    chart,
-                    const SizedBox(height: 12),
-                    totals,
-                  ],
+                  children: [chart, const SizedBox(height: 12), totals],
                 );
               }
               return Row(
@@ -1029,7 +1053,7 @@ class _MonthlyBars extends StatelessWidget {
       'Sep',
       'Oct',
       'Nov',
-      'Dec'
+      'Dec',
     ];
     return SizedBox(
       height: 210,
@@ -1118,14 +1142,16 @@ class _SalesExpenseTotals extends StatelessWidget {
             children: items
                 .asMap()
                 .entries
-                .map((entry) => Expanded(
-                      child: Padding(
-                        padding: EdgeInsets.only(
-                          right: entry.key == items.length - 1 ? 0 : 8,
-                        ),
-                        child: entry.value,
+                .map(
+                  (entry) => Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        right: entry.key == items.length - 1 ? 0 : 8,
                       ),
-                    ))
+                      child: entry.value,
+                    ),
+                  ),
+                )
                 .toList(),
           );
         }
@@ -1204,15 +1230,17 @@ class _ProjectsFinanceCard extends StatelessWidget {
             final m = d.data() as Map<String, dynamic>;
             final name =
                 (m['concernName'] as String?)?.trim().isNotEmpty == true
-                    ? (m['concernName'] as String)
-                    : 'Unnamed Project';
+                ? (m['concernName'] as String)
+                : 'Unnamed Project';
             final amt = (m['amount'] as num?)?.toDouble() ?? 0;
             projectMap[name] = (projectMap[name] ?? 0) + amt;
           }
           final projects = projectMap.entries.toList()
             ..sort((a, b) => b.value.compareTo(a.value));
-          final totalProjectReceipts =
-              projects.fold<double>(0, (a, e) => a + e.value);
+          final totalProjectReceipts = projects.fold<double>(
+            0,
+            (a, e) => a + e.value,
+          );
 
           return StreamBuilder<QuerySnapshot>(
             stream: FirebaseFirestore.instance.collection('tasks').snapshots(),
@@ -1224,16 +1252,18 @@ class _ProjectsFinanceCard extends StatelessWidget {
                 return s == 'pending' || s == 'inprogress';
               }).length;
               final unbilledProjects = activeTasks;
-              final unbilledExpenses = docs.where((d) {
-                final m = d.data() as Map<String, dynamic>;
-                return m['type'] == FinanceTxType.outgoing &&
-                    (m['category'] == FinanceCategory.accessories ||
-                        m['category'] == FinanceCategory.equipment ||
-                        m['category'] == FinanceCategory.maintenance);
-              }).fold<double>(0, (a, d) {
-                final m = d.data() as Map<String, dynamic>;
-                return a + ((m['amount'] as num?)?.toDouble() ?? 0);
-              });
+              final unbilledExpenses = docs
+                  .where((d) {
+                    final m = d.data() as Map<String, dynamic>;
+                    return m['type'] == FinanceTxType.outgoing &&
+                        (m['category'] == FinanceCategory.accessories ||
+                            m['category'] == FinanceCategory.equipment ||
+                            m['category'] == FinanceCategory.maintenance);
+                  })
+                  .fold<double>(0, (a, d) {
+                    final m = d.data() as Map<String, dynamic>;
+                    return a + ((m['amount'] as num?)?.toDouble() ?? 0);
+                  });
 
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1283,8 +1313,9 @@ class _ProjectsFinanceCard extends StatelessWidget {
                                   const Icon(Icons.paid_outlined, size: 16),
                                   const SizedBox(width: 6),
                                   Text(
-                                      'PKR ${NumberFormat('#,##0').format(unbilledExpenses)}',
-                                      style: AppText.h2),
+                                    'PKR ${NumberFormat('#,##0').format(unbilledExpenses)}',
+                                    style: AppText.h2,
+                                  ),
                                 ],
                               ),
                               Text('UNBILLED EXPENSES', style: AppText.label),
@@ -1298,8 +1329,10 @@ class _ProjectsFinanceCard extends StatelessWidget {
                   if (projects.isEmpty)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 14),
-                      child: Text('No project-share entries yet.',
-                          style: AppText.bodySmall),
+                      child: Text(
+                        'No project-share entries yet.',
+                        style: AppText.bodySmall,
+                      ),
                     )
                   else
                     ...projects.take(4).map((e) {
@@ -1328,9 +1361,12 @@ class _ProjectsFinanceCard extends StatelessWidget {
                                     backgroundColor: AppColors.success
                                         .withValues(alpha: 0.15),
                                   ),
-                                  Text('${(pct * 100).toStringAsFixed(0)}%',
-                                      style: AppText.label.copyWith(
-                                          fontWeight: FontWeight.w700)),
+                                  Text(
+                                    '${(pct * 100).toStringAsFixed(0)}%',
+                                    style: AppText.label.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
@@ -1339,13 +1375,17 @@ class _ProjectsFinanceCard extends StatelessWidget {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(e.key,
-                                      style: AppText.body.copyWith(
-                                          color: AppColors.chartBlue)),
+                                  Text(
+                                    e.key,
+                                    style: AppText.body.copyWith(
+                                      color: AppColors.chartBlue,
+                                    ),
+                                  ),
                                   const SizedBox(height: 2),
                                   Text(
-                                      'Project receipts: PKR ${NumberFormat('#,##0').format(e.value)}',
-                                      style: AppText.label),
+                                    'Project receipts: PKR ${NumberFormat('#,##0').format(e.value)}',
+                                    style: AppText.label,
+                                  ),
                                   const SizedBox(height: 6),
                                   ClipRRect(
                                     borderRadius: BorderRadius.circular(6),
@@ -1354,7 +1394,8 @@ class _ProjectsFinanceCard extends StatelessWidget {
                                       minHeight: 8,
                                       backgroundColor: AppColors.border,
                                       valueColor: const AlwaysStoppedAnimation(
-                                          AppColors.chartTeal),
+                                        AppColors.chartTeal,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -1414,8 +1455,10 @@ class _TopExpensesPieCard extends StatelessWidget {
             return Center(
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 20),
-                child: Text('No expense data available.',
-                    style: AppText.bodySmall),
+                child: Text(
+                  'No expense data available.',
+                  style: AppText.bodySmall,
+                ),
               ),
             );
           }
@@ -1426,8 +1469,8 @@ class _TopExpensesPieCard extends StatelessWidget {
               final pieSize = c.maxWidth < 360
                   ? 128.0
                   : c.maxWidth < 430
-                      ? 142.0
-                      : 160.0;
+                  ? 142.0
+                  : 160.0;
               final tiny = c.maxWidth < 420;
               final displayTop = tiny && top.length > 3
                   ? [
@@ -1446,8 +1489,9 @@ class _TopExpensesPieCard extends StatelessWidget {
                 size: compact ? pieSize : 180,
               );
               final legendItems = List.generate(displayTop.length, (i) {
-                final pct =
-                    total == 0 ? 0.0 : (displayTop[i].value / total) * 100;
+                final pct = total == 0
+                    ? 0.0
+                    : (displayTop[i].value / total) * 100;
                 return _TopExpenseLegendItem(
                   color: colors[i],
                   label: displayTop[i].key,
@@ -1458,10 +1502,12 @@ class _TopExpensesPieCard extends StatelessWidget {
               final legend = Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: legendItems
-                    .map((item) => Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: item,
-                        ))
+                    .map(
+                      (item) => Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: item,
+                      ),
+                    )
                     .toList(),
               );
               if (compact) {
@@ -1474,14 +1520,17 @@ class _TopExpensesPieCard extends StatelessWidget {
                     LayoutBuilder(
                       builder: (context, box) {
                         final oneColumn = box.maxWidth < 420;
-                        final itemWidth =
-                            oneColumn ? box.maxWidth : (box.maxWidth - 8) / 2;
+                        final itemWidth = oneColumn
+                            ? box.maxWidth
+                            : (box.maxWidth - 8) / 2;
                         return Wrap(
                           spacing: 8,
                           runSpacing: 8,
                           children: legendItems
-                              .map((item) =>
-                                  SizedBox(width: itemWidth, child: item))
+                              .map(
+                                (item) =>
+                                    SizedBox(width: itemWidth, child: item),
+                              )
                               .toList(),
                         );
                       },
@@ -1528,8 +1577,9 @@ class _PiePainter extends CustomPainter {
       final rect = Rect.fromCircle(center: center, radius: radius);
       final paint = Paint()
         ..style = PaintingStyle.fill
-        ..color = colors[i % colors.length]
-            .withValues(alpha: isHighlighted ? 1.0 : 0.9);
+        ..color = colors[i % colors.length].withValues(
+          alpha: isHighlighted ? 1.0 : 0.9,
+        );
       canvas.drawArc(rect, start, sweep, true, paint);
       start += sweep;
     }
@@ -1730,26 +1780,30 @@ class _SalesReceiptsDuesCard extends StatelessWidget {
           final startYear = DateTime(now.year, 1, 1);
           final endNow = DateTime(now.year, now.month, now.day, 23, 59, 59);
 
-          final rows = [
-            _PeriodRowData('Today', startToday, endNow),
-            _PeriodRowData('This Week', startWeek, endNow),
-            _PeriodRowData('This Month', startMonth, endNow),
-            _PeriodRowData('This Quarter', startQuarter, endNow),
-            _PeriodRowData('This Year', startYear, endNow),
-          ].map((r) {
-            final sales = salesFor(r.start, r.end);
-            final receipts = receiptsFor(r.start, r.end);
-            final due = (sales - receipts).clamp(0, double.infinity).toDouble();
-            return _SalesDueRow(r.label, sales, receipts, due);
-          }).toList();
+          final rows =
+              [
+                _PeriodRowData('Today', startToday, endNow),
+                _PeriodRowData('This Week', startWeek, endNow),
+                _PeriodRowData('This Month', startMonth, endNow),
+                _PeriodRowData('This Quarter', startQuarter, endNow),
+                _PeriodRowData('This Year', startYear, endNow),
+              ].map((r) {
+                final sales = salesFor(r.start, r.end);
+                final receipts = receiptsFor(r.start, r.end);
+                final due = (sales - receipts)
+                    .clamp(0, double.infinity)
+                    .toDouble();
+                return _SalesDueRow(r.label, sales, receipts, due);
+              }).toList();
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
                 'This section displays your organization’s sales, receipts, and dues for different time periods.',
-                style:
-                    AppText.bodySmall.copyWith(color: AppColors.textSecondary),
+                style: AppText.bodySmall.copyWith(
+                  color: AppColors.textSecondary,
+                ),
               ),
               const SizedBox(height: 10),
               Table(
@@ -1771,12 +1825,16 @@ class _SalesReceiptsDuesCard extends StatelessWidget {
                       _headCell('DUE'),
                     ],
                   ),
-                  ...rows.map((r) => TableRow(children: [
+                  ...rows.map(
+                    (r) => TableRow(
+                      children: [
                         _bodyCell(r.label, alignStart: true),
                         _moneyCell(r.sales),
                         _moneyCell(r.receipts),
                         _moneyCell(r.due),
-                      ])),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ],
@@ -1787,34 +1845,34 @@ class _SalesReceiptsDuesCard extends StatelessWidget {
   }
 
   Widget _headCell(String t) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-        child: Text(
-          t,
-          textAlign: TextAlign.center,
-          style: AppText.label.copyWith(fontWeight: FontWeight.w700),
-        ),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+    child: Text(
+      t,
+      textAlign: TextAlign.center,
+      style: AppText.label.copyWith(fontWeight: FontWeight.w700),
+    ),
+  );
 
   Widget _bodyCell(String t, {bool alignStart = false}) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-        child: Text(
-          t,
-          textAlign: alignStart ? TextAlign.start : TextAlign.center,
-          style: AppText.bodySmall,
-        ),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+    child: Text(
+      t,
+      textAlign: alignStart ? TextAlign.start : TextAlign.center,
+      style: AppText.bodySmall,
+    ),
+  );
 
   Widget _moneyCell(double value) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-        child: Text(
-          'PKR ${NumberFormat('#,##0').format(value)}',
-          textAlign: TextAlign.center,
-          style: AppText.bodySmall.copyWith(
-            color: AppColors.chartBlue,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+    child: Text(
+      'PKR ${NumberFormat('#,##0').format(value)}',
+      textAlign: TextAlign.center,
+      style: AppText.bodySmall.copyWith(
+        color: AppColors.chartBlue,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+  );
 }
 
 class _PeriodRowData {
