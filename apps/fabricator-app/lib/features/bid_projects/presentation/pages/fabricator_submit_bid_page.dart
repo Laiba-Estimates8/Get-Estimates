@@ -169,9 +169,13 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
                       ),
                       child: Column(
                         children: [
-                          _buildEstimateSummaryCard(data),
+                          _buildEstimateSummaryCard(data, state),
                           SizedBox(height: data.sy(24)),
-                          _buildQuotationCard(data, readOnly: readOnly),
+                          _buildQuotationCard(
+                            data,
+                            state: state,
+                            readOnly: readOnly,
+                          ),
                           SizedBox(height: data.sy(24)),
                           _buildCompleteSpecsCard(data),
                           if (!readOnly) ...[
@@ -282,14 +286,11 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
     );
   }
 
-  Widget _buildEstimateSummaryCard(ResponsivePageData data) {
-    final budgetPkr =
-        context
-            .read<FabricatorSubmitBidCubit>()
-            .state
-            .context
-            ?.customerBudgetPkr ??
-        widget.customerBudget;
+  Widget _buildEstimateSummaryCard(
+    ResponsivePageData data,
+    FabricatorSubmitBidState state,
+  ) {
+    final budgetPkr = state.context?.customerBudgetPkr ?? widget.customerBudget;
     final budgetLine = budgetPkr > 0 ? 'PKR ${_formatPkr(budgetPkr)}' : '—';
     return Container(
       width: double.infinity,
@@ -421,6 +422,7 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
 
   Widget _buildQuotationCard(
     ResponsivePageData data, {
+    required FabricatorSubmitBidState state,
     required bool readOnly,
   }) {
     return Container(
@@ -483,7 +485,7 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
             ),
           ),
           SizedBox(height: data.sy(12)),
-          _buildDifferenceSummaryBox(data),
+          _buildDifferenceSummaryBox(data, state),
           SizedBox(height: data.sy(16)),
           Row(
             children: [
@@ -560,7 +562,10 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
     );
   }
 
-  Widget _buildDifferenceSummaryBox(ResponsivePageData data) {
+  Widget _buildDifferenceSummaryBox(
+    ResponsivePageData data,
+    FabricatorSubmitBidState state,
+  ) {
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(data.sx(12)),
@@ -573,7 +578,7 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
           _comparisonRow(
             data,
             'Customer Budget:',
-            'PKR ${_formatPkr(context.read<FabricatorSubmitBidCubit>().state.context?.customerBudgetPkr ?? widget.customerBudget)}',
+            'PKR ${_formatPkr(state.context?.customerBudgetPkr ?? widget.customerBudget)}',
           ),
           SizedBox(height: data.sy(4)),
           _comparisonRow(
@@ -875,5 +880,3 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
     );
   }
 }
-
-
