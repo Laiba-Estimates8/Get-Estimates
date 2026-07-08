@@ -1,3 +1,4 @@
+import 'package:app/core/logging/fabricator_logger.dart';
 import 'package:app/features/auth/data/mappers/synthetic_auth_email.dart';
 import 'package:app/features/profile/data/models/fabricator_profile_remote_model.dart';
 import 'package:app/features/profile/domain/entities/update_fabricator_profile_input.dart';
@@ -44,18 +45,76 @@ class ProfileRemoteDataSource {
       authUser = null;
     }
 
+    final traceId = FabricatorLogger.traceId('profile');
+    final stopwatch = Stopwatch()..start();
+    FabricatorLogger.info('firestore_query_start', {
+      'feature': 'profile',
+      'route': 'profile',
+      'collection': 'users',
+      'documentPath': 'users/{uid}',
+      'uid': targetUserId,
+      'source': source.name,
+      'traceId': traceId,
+    });
     final userSnapshot = await _firestore
         .collection('users')
         .doc(targetUserId)
         .get(GetOptions(source: source));
+    FabricatorLogger.info(
+      userSnapshot.exists ? 'firestore_query_success' : 'firestore_query_empty',
+      {
+        'feature': 'profile',
+        'route': 'profile',
+        'collection': 'users',
+        'documentPath': 'users/{uid}',
+        'uid': targetUserId,
+        'source': source.name,
+        'durationMs': stopwatch.elapsedMilliseconds,
+        'traceId': traceId,
+      },
+    );
     Map<String, dynamic>? fabricatorData;
     try {
+      final fabricatorStopwatch = Stopwatch()..start();
+      FabricatorLogger.info('firestore_query_start', {
+        'feature': 'profile',
+        'route': 'profile',
+        'collection': 'fabricators',
+        'documentPath': 'fabricators/{uid}',
+        'uid': targetUserId,
+        'source': source.name,
+        'traceId': traceId,
+      });
       final fabricatorSnapshot = await _firestore
           .collection('fabricators')
           .doc(targetUserId)
           .get(GetOptions(source: source));
+      FabricatorLogger.info(
+        fabricatorSnapshot.exists
+            ? 'firestore_query_success'
+            : 'firestore_query_empty',
+        {
+          'feature': 'profile',
+          'route': 'profile',
+          'collection': 'fabricators',
+          'documentPath': 'fabricators/{uid}',
+          'uid': targetUserId,
+          'source': source.name,
+          'durationMs': fabricatorStopwatch.elapsedMilliseconds,
+          'traceId': traceId,
+        },
+      );
       fabricatorData = fabricatorSnapshot.data();
-    } on FirebaseException {
+    } on FirebaseException catch (error) {
+      FabricatorLogger.warning('firestore_query_error', {
+        'feature': 'profile',
+        'route': 'profile',
+        'collection': 'fabricators',
+        'documentPath': 'fabricators/{uid}',
+        'uid': targetUserId,
+        'traceId': traceId,
+        'errorCode': error.code,
+      });
       fabricatorData = null;
     }
     return _composeProfile(
@@ -68,20 +127,39 @@ class ProfileRemoteDataSource {
 
   Stream<FabricatorProfileRemoteModel> watchProfile({String? userId}) async* {
     final currentUserId = userId ?? await resolveCurrentUserId();
-    final authUser =
-        _auth.currentUser?.uid == currentUserId ? _auth.currentUser : null;
-    yield* _firestore
-        .collection('users')
-        .doc(currentUserId)
-        .snapshots()
-        .map(
-          (snapshot) => _composeProfile(
-            userId: currentUserId,
-            authUser: authUser,
-            userData: snapshot.data(),
-            fabricatorData: null,
-          ),
-        );
+    final authUser = _auth.currentUser?.uid == currentUserId
+        ? _auth.currentUser
+        : null;
+    final traceId = FabricatorLogger.traceId('profile-watch');
+    FabricatorLogger.info('firestore_stream_subscribe', {
+      'feature': 'profile',
+      'route': 'profile',
+      'collection': 'users',
+      'documentPath': 'users/{uid}',
+      'uid': currentUserId,
+      'traceId': traceId,
+    });
+    yield* _firestore.collection('users').doc(currentUserId).snapshots().map((
+      snapshot,
+    ) {
+      FabricatorLogger.info(
+        snapshot.exists ? 'firestore_stream_event' : 'firestore_query_empty',
+        {
+          'feature': 'profile',
+          'route': 'profile',
+          'collection': 'users',
+          'documentPath': 'users/{uid}',
+          'uid': currentUserId,
+          'traceId': traceId,
+        },
+      );
+      return _composeProfile(
+        userId: currentUserId,
+        authUser: authUser,
+        userData: snapshot.data(),
+        fabricatorData: null,
+      );
+    });
   }
 
   Future<void> updateCurrentProfile(UpdateFabricatorProfileInput input) async {
@@ -166,6 +244,17 @@ class ProfileRemoteDataSource {
     }
 
     final phoneNumber = input.phoneNumber.trim();
+    final traceId = FabricatorLogger.traceId('profile-update');
+    final usersStopwatch = Stopwatch()..start();
+    FabricatorLogger.info('firestore_write_start', {
+      'feature': 'profile',
+      'route': 'edit_profile',
+      'collection': 'users',
+      'documentPath': 'users/{uid}',
+      'uid': activeUser.uid,
+      'traceId': traceId,
+      'phone': phoneNumber,
+    });
     await _firestore.collection('users').doc(activeUser.uid).set({
       'fullName': fullName,
       'name': fullName,
@@ -173,6 +262,25 @@ class ProfileRemoteDataSource {
       'phone': phoneNumber,
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
+    FabricatorLogger.info('firestore_write_success', {
+      'feature': 'profile',
+      'route': 'edit_profile',
+      'collection': 'users',
+      'documentPath': 'users/{uid}',
+      'uid': activeUser.uid,
+      'durationMs': usersStopwatch.elapsedMilliseconds,
+      'traceId': traceId,
+    });
+    final fabricatorStopwatch = Stopwatch()..start();
+    FabricatorLogger.info('firestore_write_start', {
+      'feature': 'profile',
+      'route': 'edit_profile',
+      'collection': 'fabricators',
+      'documentPath': 'fabricators/{uid}',
+      'uid': activeUser.uid,
+      'traceId': traceId,
+      'phone': phoneNumber,
+    });
     await _firestore.collection('fabricators').doc(activeUser.uid).set({
       'fullName': fullName,
       'name': fullName,
@@ -180,10 +288,37 @@ class ProfileRemoteDataSource {
       'phone': phoneNumber,
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
+    FabricatorLogger.info('firestore_write_success', {
+      'feature': 'profile',
+      'route': 'edit_profile',
+      'collection': 'fabricators',
+      'documentPath': 'fabricators/{uid}',
+      'uid': activeUser.uid,
+      'durationMs': fabricatorStopwatch.elapsedMilliseconds,
+      'traceId': traceId,
+    });
   }
 
-  Future<void> signOut() {
-    return _auth.signOut();
+  Future<void> signOut() async {
+    final traceId = FabricatorLogger.traceId('profile-signout');
+    final stopwatch = Stopwatch()..start();
+    final uid = _auth.currentUser?.uid;
+    FabricatorLogger.info('auth_repository_write_start', {
+      'feature': 'profile',
+      'route': 'profile',
+      'endpoint': 'FirebaseAuth.signOut',
+      'uid': uid,
+      'traceId': traceId,
+    });
+    await _auth.signOut();
+    FabricatorLogger.info('auth_repository_write_success', {
+      'feature': 'profile',
+      'route': 'profile',
+      'endpoint': 'FirebaseAuth.signOut',
+      'uid': uid,
+      'durationMs': stopwatch.elapsedMilliseconds,
+      'traceId': traceId,
+    });
   }
 
   Future<void> requestCurrentAccountDeletion() async {
@@ -195,11 +330,30 @@ class ProfileRemoteDataSource {
       );
     }
     final scheduledFor = DateTime.now().add(const Duration(days: 7));
+    final traceId = FabricatorLogger.traceId('profile-delete');
+    final stopwatch = Stopwatch()..start();
+    FabricatorLogger.info('firestore_write_start', {
+      'feature': 'profile',
+      'route': 'profile',
+      'collection': 'fabricators',
+      'documentPath': 'fabricators/{uid}',
+      'uid': user.uid,
+      'traceId': traceId,
+    });
     await _firestore.collection('fabricators').doc(user.uid).set({
       'accountDeletionRequestedAt': FieldValue.serverTimestamp(),
       'accountDeletionScheduledFor': Timestamp.fromDate(scheduledFor),
       'accountStatus': 'pending_deletion',
     }, SetOptions(merge: true));
+    FabricatorLogger.info('firestore_write_success', {
+      'feature': 'profile',
+      'route': 'profile',
+      'collection': 'fabricators',
+      'documentPath': 'fabricators/{uid}',
+      'uid': user.uid,
+      'durationMs': stopwatch.elapsedMilliseconds,
+      'traceId': traceId,
+    });
   }
 
   FabricatorProfileRemoteModel _composeProfile({
@@ -242,12 +396,16 @@ class ProfileRemoteDataSource {
       phoneNumber: phoneNumber,
       email: email,
       about: about,
-      hasPasswordProvider: authUser == null ? false : _hasPasswordProvider(authUser),
+      hasPasswordProvider: authUser == null
+          ? false
+          : _hasPasswordProvider(authUser),
     );
   }
 
   bool _hasPasswordProvider(User user) {
-    return user.providerData.any((provider) => provider.providerId == 'password');
+    return user.providerData.any(
+      (provider) => provider.providerId == 'password',
+    );
   }
 
   String _firstNonEmpty(

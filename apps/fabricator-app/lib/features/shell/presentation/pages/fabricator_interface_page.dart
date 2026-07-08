@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:app/core/di/injector.dart';
+import 'package:app/core/logging/fabricator_logger.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:app/core/navigation/route_args_scope.dart';
 import 'package:app/core/router/app_router.dart';
@@ -36,7 +37,24 @@ class FabricatorInterfacePage extends StatefulWidget {
   static const _designHeight = 812.0;
 
   @override
-  State<FabricatorInterfacePage> createState() => _FabricatorInterfacePageState();
+  State<FabricatorInterfacePage> createState() =>
+      _FabricatorInterfacePageState();
+}
+
+String _logDashboardAction(
+  String action, {
+  String? routeName,
+  String? outcome,
+}) {
+  final traceId = FabricatorLogger.traceId('shell-home');
+  FabricatorLogger.activateTrace(traceId);
+  FabricatorLogger.uiAction(action, <String, Object?>{
+    'traceId': traceId,
+    'feature': 'shell_home',
+    'routeName': routeName,
+    'outcome': outcome,
+  });
+  return traceId;
 }
 
 class _FabricatorInterfacePageState extends State<FabricatorInterfacePage> {
@@ -358,14 +376,27 @@ class _FabricatorDashboardScrollState extends State<_FabricatorDashboardScroll>
                           height: quickTabsPlaceholderHeight,
                           child: _FabricatorQuickActions(
                             data: data,
-                            onBidsTap: () => context.pushNamed(
-                              AppRouter.fabricatorProjectBids,
-                            ),
-                            onLetsCalculateTap: () => showComingSoonSheet(
-                              context,
-                              message:
-                                  'Let\'s Calculate is not available for fabricator users yet.',
-                            ),
+                            onBidsTap: () {
+                              final traceId = _logDashboardAction(
+                                'shell_home_quick_bids_tap',
+                                routeName: AppRouter.fabricatorProjectBids,
+                              );
+                              context.pushNamed(
+                                AppRouter.fabricatorProjectBids,
+                                extra: <String, dynamic>{'traceId': traceId},
+                              );
+                            },
+                            onLetsCalculateTap: () {
+                              _logDashboardAction(
+                                'shell_home_quick_calculate_tap',
+                                outcome: 'comingSoon',
+                              );
+                              showComingSoonSheet(
+                                context,
+                                message:
+                                    'Let\'s Calculate is not available for fabricator users yet.',
+                              );
+                            },
                           ),
                         ),
                       ),
@@ -736,12 +767,19 @@ class _HeroTopIconsWithScrollState extends State<_HeroTopIconsWithScroll> {
                   data: data,
                   displayName: widget.profileDisplayName,
                   alpha: 1.0,
-                  onOpenProfile: () => context.pushNamed(
-                    AppRouter.fabricatorProfile,
-                    extra: const ProfileRoutePayload(
-                      popRoute: AppRouter.fabricatorInterface,
-                    ),
-                  ),
+                  onOpenProfile: () {
+                    final traceId = _logDashboardAction(
+                      'shell_home_profile_tap',
+                      routeName: AppRouter.fabricatorProfile,
+                    );
+                    context.pushNamed(
+                      AppRouter.fabricatorProfile,
+                      extra: ProfileRoutePayload(
+                        popRoute: AppRouter.fabricatorInterface,
+                        traceId: traceId,
+                      ),
+                    );
+                  },
                 ),
                 SizedBox(width: gap),
               ],
@@ -809,6 +847,11 @@ class _HeroHeaderSearchStripState extends State<_HeroHeaderSearchStrip> {
 
   void _submitSearch() {
     final q = _controller.text.trim();
+    _logDashboardAction(
+      'shell_home_search_submit',
+      routeName: AppRouter.fabricatorInspirationGallery,
+      outcome: q.isEmpty ? 'emptyQuery' : 'query',
+    );
     _focusNode.unfocus();
     if (!mounted) return;
     context.pushNamed(
@@ -1687,8 +1730,13 @@ class _InspirationGalleryCardState extends State<_InspirationGalleryCard>
           ),
           SizedBox(height: gapBelowCarousel),
           InkWell(
-            onTap: () =>
-                context.pushNamed(AppRouter.fabricatorInspirationGallery),
+            onTap: () {
+              _logDashboardAction(
+                'shell_home_gallery_open',
+                routeName: AppRouter.fabricatorInspirationGallery,
+              );
+              context.pushNamed(AppRouter.fabricatorInspirationGallery);
+            },
             borderRadius: BorderRadius.circular(data.sr(10)),
             child: Container(
               height: buttonH,
@@ -1855,12 +1903,19 @@ class _HeaderIcons extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         InkWell(
-          onTap: () => context.pushNamed(
-            AppRouter.fabricatorLiveChat,
-            extra: const FabricatorOriginRoutePayload(
-              popRoute: AppRouter.fabricatorInterface,
-            ),
-          ),
+          onTap: () {
+            final traceId = _logDashboardAction(
+              'shell_home_support_chat_tap',
+              routeName: AppRouter.fabricatorLiveChat,
+            );
+            context.pushNamed(
+              AppRouter.fabricatorLiveChat,
+              extra: FabricatorOriginRoutePayload(
+                popRoute: AppRouter.fabricatorInterface,
+                traceId: traceId,
+              ),
+            );
+          },
           borderRadius: BorderRadius.circular(data.sr(24)),
           child: Container(
             padding: EdgeInsets.all(data.sr(6)),
@@ -1878,12 +1933,19 @@ class _HeaderIcons extends StatelessWidget {
         ),
         SizedBox(width: data.sx(10)),
         InkWell(
-          onTap: () => context.pushNamed(
-            AppRouter.fabricatorNotification,
-            extra: const FabricatorOriginRoutePayload(
-              popRoute: AppRouter.fabricatorInterface,
-            ),
-          ),
+          onTap: () {
+            final traceId = _logDashboardAction(
+              'shell_home_notification_tap',
+              routeName: AppRouter.fabricatorNotification,
+            );
+            context.pushNamed(
+              AppRouter.fabricatorNotification,
+              extra: FabricatorOriginRoutePayload(
+                popRoute: AppRouter.fabricatorInterface,
+                traceId: traceId,
+              ),
+            );
+          },
           borderRadius: BorderRadius.circular(data.sr(24)),
           child: Container(
             padding: EdgeInsets.all(data.sr(6)),

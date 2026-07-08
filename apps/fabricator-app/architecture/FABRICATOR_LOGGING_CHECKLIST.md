@@ -141,42 +141,105 @@ Required fields:
 
 ### Phase 1 - Foundation
 
-- [ ] Create `lib/core/logging/` logging infrastructure
-- [ ] Add common logger API with `debug`, `info`, `warn`, `error`
-- [ ] Add shared metadata builders for `uid`, `route`, `feature`, and `traceId`
-- [ ] Add redaction helpers
+- [x] Create `lib/core/logging/` logging infrastructure
+- [x] Add common logger API with `debug`, `info`, `warn`, `error`
+- [x] Add shared metadata builders for `uid`, `route`, `feature`, and `traceId`
+- [x] Add redaction helpers
+
+Delivered in code:
+
+- `lib/core/logging/app_logger.dart`
+- `lib/core/logging/fabricator_logger.dart`
+- `lib/core/logging/log_metadata.dart`
+- `lib/core/logging/log_redactor.dart`
+- `lib/core/di/modules/core_dependencies.dart`
+
+Verification notes:
+
+- redaction unit coverage exists in `test/core/logging/log_redactor_test.dart`
 
 ### Phase 2 - Route Logging
 
-- [ ] Add a route observer or equivalent GoRouter hook
-- [ ] Log all route navigation start and completion events
-- [ ] Log redirects and blocked route attempts
-- [ ] Capture both route path and semantic route name
+- [x] Add a route observer or equivalent GoRouter hook
+- [x] Log all route navigation start and completion events
+- [x] Log redirects and blocked route attempts
+- [x] Capture both route path and semantic route name
+
+Delivered in code:
+
+- `lib/core/logging/route_logging.dart`
+- `lib/core/router/app_router.dart`
+- route trace propagation through `lib/core/router/route_payloads.dart`
 
 ### Phase 3 - Firestore Logging
 
-- [ ] Add repository helpers for Firestore query and write logging
-- [ ] Instrument `bid_projects` repository first
-- [ ] Instrument profile, support, notifications, and auth repositories next
-- [ ] Standardize permission-denied and not-found logging shape
+- [x] Add repository helpers for Firestore query and write logging
+- [x] Instrument `bid_projects` repository first
+- [x] Instrument profile, support, and auth repositories next
+- [~] Standardize permission-denied and not-found logging shape
+
+Delivered in code:
+
+- `lib/features/bid_projects/data/repositories/firestore_bid_projects_repository.dart`
+- `lib/features/profile/data/datasources/profile_remote_datasource.dart`
+- `lib/features/profile/data/repositories/profile_repository_impl.dart`
+- `lib/features/auth/data/repositories/firestore_auth_route_repository.dart`
+- `lib/features/auth/data/datasources/phone_signup_profile_sync.dart`
+- `lib/features/auth/data/datasources/fabricator_guest_profile_remote_datasource.dart`
+
+Open gap:
+
+- notifications-specific repository instrumentation was not visible in the current code scan
+- failure logging shape is substantially improved, but not every repository appears to use one exact shared helper contract yet
 
 ### Phase 4 - HTTP Logging
 
-- [ ] Add Dio or client interceptors where HTTP is used
-- [ ] Log request start, success, and failure with duration
-- [ ] Apply payload redaction consistently
+- [~] Add Dio or client interceptors where HTTP is used
+- [x] Log request start, success, and failure with duration
+- [x] Apply payload redaction consistently
+
+Delivered in code:
+
+- `lib/features/auth/data/repositories/authentication_repository.dart`
+- `lib/features/messaging/data/datasources/messaging_remote_datasource.dart`
+
+Open gap:
+
+- the current rollout uses direct logging inside repositories and data sources rather than one app-wide interceptor layer for every HTTP surface
 
 ### Phase 5 - State Logging
 
-- [ ] Upgrade the Fabricator BLoC observer to structured state logs
-- [ ] Log Cubit start, loading, success, empty, and error transitions
-- [ ] Start with bids, projects, OTP, profile, and shell
+- [x] Upgrade the Fabricator BLoC observer to structured state logs
+- [~] Log Cubit start, loading, success, empty, and error transitions
+- [~] Start with bids, projects, OTP, profile, and shell
+
+Delivered in code:
+
+- `lib/shared/presentation/bloc_observer/app_bloc_observer.dart`
+- shell interaction logging in:
+  - `lib/features/shell/presentation/widgets/fabricator_bottom_nav.dart`
+  - `lib/features/shell/presentation/pages/fabricator_interface_page.dart`
+  - `lib/features/shell/presentation/cubit/fabricator_projects_cubit.dart`
+
+Open gap:
+
+- the observer logs state transitions centrally, but not every feature-specific Cubit appears to emit explicit semantic loading/success/empty action events yet
 
 ### Phase 6 - Flow Correlation
 
-- [ ] Add `traceId` generation for route-entry and user-triggered actions
-- [ ] Propagate `traceId` into repository logs where practical
-- [ ] Verify one bid flow can be followed end to end
+- [x] Add `traceId` generation for route-entry and user-triggered actions
+- [x] Propagate `traceId` into repository logs where practical
+- [~] Verify one bid flow can be followed end to end
+
+Delivered in code:
+
+- trace generation and activation in `lib/core/logging/fabricator_logger.dart`
+- route-level activation in `lib/core/router/app_router.dart`
+- trace propagation in route payloads and shell navigation surfaces
+
+Open gap:
+
+- the current code strongly suggests end-to-end traceability, but the checklist still needs a documented manual validation pass proving one bid flow from route entry through repository completion in live runtime logs
 
 ## Initial High-Priority Surfaces
 
@@ -196,6 +259,22 @@ Required fields:
   - open projects
   - trigger one denied or empty Firestore path
   - confirm logs show route + request + result clearly
+
+## Current Status Summary
+
+- foundation: complete
+- route logging: complete
+- Firestore logging: mostly complete
+- HTTP logging: mostly complete
+- state logging: partial but materially improved
+- trace correlation: mostly complete
+- manual end-to-end verification evidence: still needed
+
+## Suggested Next Pass
+
+1. Add notifications logging to match bids, profile, auth, and support coverage.
+2. Decide whether to keep repository-local HTTP logs or add a shared interceptor layer.
+3. Capture one real `Bid on Estimates` trace from route open to Firestore success or denial and save it as a short verification note.
 
 ## Agent Split
 

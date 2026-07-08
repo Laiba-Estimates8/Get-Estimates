@@ -1,4 +1,5 @@
 import 'package:app/core/fabricator/fabricator_account_state.dart';
+import 'package:app/core/logging/fabricator_logger.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -9,7 +10,29 @@ Future<void> mergeFabricatorUserDocAfterPhoneSignIn({
   String? cityFromSignup,
 }) async {
   final ref = FirebaseFirestore.instance.collection('users').doc(user.uid);
+  final traceId = FabricatorLogger.traceId('auth-sync');
+  final readStopwatch = Stopwatch()..start();
+  FabricatorLogger.info('firestore_query_start', {
+    'feature': 'auth',
+    'route': 'phone_sign_in',
+    'collection': 'users',
+    'documentPath': 'users/{uid}',
+    'uid': user.uid,
+    'traceId': traceId,
+  });
   final existing = await ref.get();
+  FabricatorLogger.info(
+    existing.exists ? 'firestore_query_success' : 'firestore_query_empty',
+    {
+      'feature': 'auth',
+      'route': 'phone_sign_in',
+      'collection': 'users',
+      'documentPath': 'users/{uid}',
+      'uid': user.uid,
+      'durationMs': readStopwatch.elapsedMilliseconds,
+      'traceId': traceId,
+    },
+  );
 
   var name = (fullNameFromSignup ?? '').trim();
   if (name.isEmpty) {
@@ -70,7 +93,41 @@ Future<void> mergeFabricatorUserDocAfterPhoneSignIn({
     }
   }
 
-  await ref.set(payload, SetOptions(merge: true));
+  final writeStopwatch = Stopwatch()..start();
+  FabricatorLogger.info('firestore_write_start', {
+    'feature': 'auth',
+    'route': 'phone_sign_in',
+    'collection': 'users',
+    'documentPath': 'users/{uid}',
+    'uid': user.uid,
+    'traceId': traceId,
+    'fields': payload.keys.toList(),
+    'phone': phoneNumber,
+  });
+  try {
+    await ref.set(payload, SetOptions(merge: true));
+    FabricatorLogger.info('firestore_write_success', {
+      'feature': 'auth',
+      'route': 'phone_sign_in',
+      'collection': 'users',
+      'documentPath': 'users/{uid}',
+      'uid': user.uid,
+      'durationMs': writeStopwatch.elapsedMilliseconds,
+      'traceId': traceId,
+    });
+  } catch (error) {
+    FabricatorLogger.error('firestore_write_error', {
+      'feature': 'auth',
+      'route': 'phone_sign_in',
+      'collection': 'users',
+      'documentPath': 'users/{uid}',
+      'uid': user.uid,
+      'durationMs': writeStopwatch.elapsedMilliseconds,
+      'traceId': traceId,
+      'errorType': error.runtimeType,
+    });
+    rethrow;
+  }
 
   if (name.isNotEmpty) {
     try {
