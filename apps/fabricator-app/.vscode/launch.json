@@ -1,26 +1,11 @@
 {
   "version": "0.2.0",
-  "inputs": [
-    {
-      "id": "androidEmulatorId",
-      "type": "promptString",
-      "description": "Android emulator device id from `flutter devices`",
-      "default": "emulator-5554"
-    },
-    {
-      "id": "androidRealDeviceId",
-      "type": "promptString",
-      "description": "Android real device id from `flutter devices`",
-      "default": "R58N0000000"
-    }
-  ],
   "configurations": [
     {
       "name": "Fabricator Debug Emulator Test Number",
       "request": "launch",
       "type": "dart",
       "flutterMode": "debug",
-      "deviceId": "${input:androidEmulatorId}",
       "toolArgs": [
         "--dart-define=PHONE_AUTH_DEBUG_BYPASS=true"
       ]
@@ -29,15 +14,13 @@
       "name": "Fabricator Debug Emulator Real Number",
       "request": "launch",
       "type": "dart",
-      "flutterMode": "debug",
-      "deviceId": "${input:androidEmulatorId}"
+      "flutterMode": "debug"
     },
     {
       "name": "Fabricator Debug Real Device Test Number",
       "request": "launch",
       "type": "dart",
       "flutterMode": "debug",
-      "deviceId": "${input:androidRealDeviceId}",
       "toolArgs": [
         "--dart-define=PHONE_AUTH_DEBUG_BYPASS=true"
       ]
@@ -46,15 +29,13 @@
       "name": "Fabricator Debug Real Device Real Number",
       "request": "launch",
       "type": "dart",
-      "flutterMode": "debug",
-      "deviceId": "${input:androidRealDeviceId}"
+      "flutterMode": "debug"
     },
     {
       "name": "Fabricator Release Real Device Real Number",
       "request": "launch",
       "type": "dart",
-      "flutterMode": "release",
-      "deviceId": "${input:androidRealDeviceId}"
+      "flutterMode": "release"
     }
   ]
 }
