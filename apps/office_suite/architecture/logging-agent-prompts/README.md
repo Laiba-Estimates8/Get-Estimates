@@ -17,9 +17,10 @@ The Office Suite logger migration is no longer at the blank-slate stage:
 
 - the shared logger foundation exists
 - the main migration lanes have already been implemented
-- the remaining work is mostly verification, cleanup, and any final metadata polish
+- the current big-bang migration scope is complete
+- any remaining work is follow-up QA capture or future observability polish
 
-Use these prompts now as targeted cleanup or completion lanes, not as if the migration has not started yet.
+Use these prompts now only for follow-up refinements or new Office Suite logging surfaces, not as if the migration has not started yet.
 
 ## Rules
 

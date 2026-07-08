@@ -1,3 +1,4 @@
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/features/auth/domain/models/otp_auth_resolution.dart';
 import 'package:app/shared/widgets/legal_dialog.dart';
 import 'package:flutter/gestures.dart';
@@ -76,8 +77,23 @@ class _HomeownerGuestProfileCompletionSheetState
         city == null ||
         city.isEmpty ||
         !_hasAcceptedTerms) {
+      HomeownerLogger.warning('auth_guest_profile_submit_blocked', {
+        'feature': 'auth',
+        'route': 'guest_profile_completion_sheet',
+        'traceId': HomeownerLogger.ensureTraceId('auth'),
+        'hasName': fullName.isNotEmpty,
+        'hasCity': city?.isNotEmpty == true,
+        'acceptedTerms': _hasAcceptedTerms,
+      });
       return;
     }
+    HomeownerLogger.uiAction('auth_guest_profile_submit', {
+      'feature': 'auth',
+      'route': 'guest_profile_completion_sheet',
+      'traceId': HomeownerLogger.ensureTraceId('auth'),
+      'phone': HomeownerLogger.redactPhone(widget.phoneNumber),
+      'city': city,
+    });
     Navigator.of(context).pop(OtpSignupDraft(fullName: fullName, city: city));
   }
 
@@ -219,7 +235,17 @@ class _HomeownerGuestProfileCompletionSheetState
                 SizedBox(
                   width: double.infinity,
                   child: TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
+                    onPressed: () {
+                      HomeownerLogger.uiAction('auth_guest_profile_dismissed', {
+                        'feature': 'auth',
+                        'route': 'guest_profile_completion_sheet',
+                        'traceId': HomeownerLogger.ensureTraceId('auth'),
+                        'phone': HomeownerLogger.redactPhone(
+                          widget.phoneNumber,
+                        ),
+                      });
+                      Navigator.of(context).pop();
+                    },
                     child: const Text('Not now'),
                   ),
                 ),

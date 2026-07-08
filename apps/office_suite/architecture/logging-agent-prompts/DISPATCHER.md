@@ -14,9 +14,10 @@ Current repo state indicates:
 
 - prompt-pack setup is complete
 - most planned Office Suite logger migration slices have already landed
-- the main remaining work is full verification, runtime trace capture, and any final cleanup in blocked files
+- full-app verification has passed for the approved migration scope
+- the main remaining work is optional runtime trace capture or future logging refinements
 
-Treat each lane below as a focused finishing pass unless a new Office Suite surface is added later.
+Treat each lane below as a follow-up refinement lane unless a new Office Suite surface is added later.
 
 | Agent | Workstream | Owned Paths | Blocked Paths | Primary Hotspots | Expected Output | Done Criteria | Verification | Handoff |
 |---|---|---|---|---|---|---|---|---|

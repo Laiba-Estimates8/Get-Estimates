@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/core/logging/route_logging.dart';
+import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -43,7 +44,11 @@ void main() {
     expect(startMetadata['traceId'], 'trace-route-1');
     expect(completeMetadata['traceId'], 'trace-route-1');
     expect(startMetadata['feature'], 'projects');
+    expect(startMetadata['routeName'], '/role/home-owner/projects/bids');
+    expect(startMetadata['path'], '/role/home-owner/projects/bids');
     expect(completeMetadata['toRoute'], '/role/home-owner/projects/bids');
+    expect(completeMetadata['routeName'], '/role/home-owner/projects/bids');
+    expect(completeMetadata['path'], '/role/home-owner/projects/bids');
   });
 
   test('logs route pop for logged routes', () {
@@ -72,6 +77,9 @@ void main() {
     expect(metadata['fromRoute'], '/role/home-owner/help/live-chat');
     expect(metadata['toRoute'], '/role/home-owner/help');
     expect(metadata['traceId'], 'trace-route-2');
+    expect(metadata['routeName'], '/role/home-owner/help/live-chat');
+    expect(metadata['path'], '/role/home-owner/help/live-chat');
+    expect(metadata['feature'], 'messaging');
   });
 
   test('logs blocked protected-route attempts', () {
@@ -86,7 +94,20 @@ void main() {
     final metadata = _metadataAt(payloads, 0);
     expect(metadata['feature'], 'profile');
     expect(metadata['traceId'], 'trace-route-3');
+    expect(metadata['routeName'], '/role/home-owner/profile/edit');
+    expect(metadata['path'], '/role/home-owner/profile/edit');
     expect(metadata['toRoute'], '/role/home-owner');
+  });
+
+  test('logs route generation start with aligned route fields', () {
+    logOnGenerateRouteStart('/role/home-owner/profile/edit');
+
+    expect(payloads.single['event'], 'route_generate_start');
+    final metadata = _metadataAt(payloads, 0);
+    expect(metadata['feature'], 'profile');
+    expect(metadata['route'], '/role/home-owner/profile/edit');
+    expect(metadata['routeName'], '/role/home-owner/profile/edit');
+    expect(metadata['path'], '/role/home-owner/profile/edit');
   });
 }
 

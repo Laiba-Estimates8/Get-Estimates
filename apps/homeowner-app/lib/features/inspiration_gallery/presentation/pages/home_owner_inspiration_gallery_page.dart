@@ -1,9 +1,9 @@
 import 'dart:async' show unawaited;
 
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/shared/models/home_owner_category_map.dart';
 import 'package:app/shared/widgets/estimate_folder_icons.dart';
-import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/inspiration_gallery/data/repositories/inspiration_gallery_session_repository.dart';
@@ -31,6 +31,9 @@ class HomeOwnerInspirationGalleryPage extends StatefulWidget {
 
 class _HomeOwnerInspirationGalleryPageState
     extends State<HomeOwnerInspirationGalleryPage> {
+  static const String _feature = 'gallery';
+  static const String _route = 'homeowner_inspiration_gallery';
+
   /// Matches [HomeOwnerCategoryMap] window types; used for legacy Firestore rows.
   static const _kWindowGallerySubCategoryIds = {
     'sliding_window',
@@ -1208,9 +1211,14 @@ class _HomeOwnerInspirationGalleryPageState
     });
 
     final loadSw = _galleryLoadStopwatch;
-    appDebugLog(
-      '[Gallery] layout/render took ${loadSw?.elapsedMilliseconds ?? 0}ms total',
-    );
+    HomeownerLogger.info('gallery_render_ready', <String, Object?>{
+      'feature': _feature,
+      'route': _route,
+      'traceId': HomeownerLogger.ensureTraceId('gallery'),
+      'durationMs': loadSw?.elapsedMilliseconds ?? 0,
+      'itemCount': _items.length,
+      'filterCount': _filters.length,
+    });
 
     // Prefetch thumbnails for the first visible rows (http, gs://, base64).
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1219,16 +1227,40 @@ class _HomeOwnerInspirationGalleryPageState
           .map((e) => e.imageUrl ?? '')
           .where((u) => u.trim().isNotEmpty)
           .toList(growable: false);
-      appDebugLog('[Gallery] starting precache of ${uris.length} images');
+      HomeownerLogger.info('gallery_precache_start', <String, Object?>{
+        'feature': _feature,
+        'route': _route,
+        'traceId': HomeownerLogger.ensureTraceId('gallery'),
+        'imageCount': uris.length,
+        'limit': 30,
+      });
       unawaited(
         warmInspirationGalleryUris(context, uris, limit: 30)
             .then(
-              (_) => appDebugLog(
-                '[Gallery] precache complete in ~${loadSw?.elapsedMilliseconds ?? 0}ms',
+              (_) => HomeownerLogger.info(
+                'gallery_precache_success',
+                <String, Object?>{
+                  'feature': _feature,
+                  'route': _route,
+                  'traceId': HomeownerLogger.ensureTraceId('gallery'),
+                  'durationMs': loadSw?.elapsedMilliseconds ?? 0,
+                  'imageCount': uris.length,
+                },
               ),
             )
             .catchError(
-              (Object e) => appDebugLog('[Gallery] precache error: $e'),
+              (Object e, StackTrace st) => HomeownerLogger.error(
+                'gallery_precache_error',
+                <String, Object?>{
+                  'feature': _feature,
+                  'route': _route,
+                  'traceId': HomeownerLogger.ensureTraceId('gallery'),
+                  'errorType': e.runtimeType.toString(),
+                  'imageCount': uris.length,
+                },
+                error: e,
+                stackTrace: st,
+              ),
             ),
       );
     });
@@ -1240,7 +1272,16 @@ class _HomeOwnerInspirationGalleryPageState
 
     final sw = Stopwatch()..start();
     _galleryLoadStopwatch = sw;
-    appDebugLog('[Gallery] load start');
+    HomeownerLogger.repositoryLoadStart(
+      feature: _feature,
+      route: _route,
+      operation: 'loadGalleryItems',
+      traceId: HomeownerLogger.ensureTraceId('gallery'),
+      fields: <String, Object?>{
+        'forceRefresh': forceRefresh,
+        'isArchitectureGalleryRoute': _isArchitectureGalleryRoute,
+      },
+    );
 
     // FIX 5: reuse in-memory repository cache within 10-minute TTL.
     if (!forceRefresh &&
@@ -1251,8 +1292,17 @@ class _HomeOwnerInspirationGalleryPageState
         (item) =>
             item.categoryId.trim().isNotEmpty ? item.categoryId : item.category,
       );
-      appDebugLog(
-        '[Gallery] session cache hit, items=${cached.length} at ${sw.elapsedMilliseconds}ms',
+      HomeownerLogger.repositoryLoadSuccess(
+        feature: _feature,
+        route: _route,
+        operation: 'loadGalleryItems',
+        traceId: HomeownerLogger.ensureTraceId('gallery'),
+        durationMs: sw.elapsedMilliseconds,
+        fields: <String, Object?>{
+          'source': 'session_cache',
+          'itemCount': cached.length,
+          'forceRefresh': forceRefresh,
+        },
       );
       _applyLoadedItems(cached, applyPending: true);
       return;
@@ -1269,9 +1319,18 @@ class _HomeOwnerInspirationGalleryPageState
       );
       final galleryDocs = sources.galleryDocs;
       final productDocs = sources.productDocs;
-      appDebugLog(
-        '[Gallery] Firestore fetch took ${sw.elapsedMilliseconds}ms, '
-        'galleryDocs=${galleryDocs.length}, productDocs=${productDocs.length}',
+      HomeownerLogger.repositoryLoadSuccess(
+        feature: _feature,
+        route: _route,
+        operation: 'loadGalleryItems',
+        traceId: HomeownerLogger.ensureTraceId('gallery'),
+        durationMs: sw.elapsedMilliseconds,
+        fields: <String, Object?>{
+          'source': 'firestore',
+          'galleryDocCount': galleryDocs.length,
+          'productDocCount': productDocs.length,
+          'forceRefresh': forceRefresh,
+        },
       );
       final galleryMapped = _buildRawGalleryItems(galleryDocs);
       final productMapped = _buildProductGalleryItems(productDocs);
@@ -1291,7 +1350,19 @@ class _HomeOwnerInspirationGalleryPageState
       // FIX 1: show gallery with hero images only (no products whereIn batch).
       _applyLoadedItems(rawMapped, applyPending: true);
     } catch (e, st) {
-      appDebugLog('Inspiration gallery load failed: $e\n$st');
+      HomeownerLogger.repositoryLoadError(
+        feature: _feature,
+        route: _route,
+        operation: 'loadGalleryItems',
+        traceId: HomeownerLogger.ensureTraceId('gallery'),
+        durationMs: sw.elapsedMilliseconds,
+        error: e,
+        stackTrace: st,
+        fields: <String, Object?>{
+          'forceRefresh': forceRefresh,
+          'isArchitectureGalleryRoute': _isArchitectureGalleryRoute,
+        },
+      );
       await reportInspirationGalleryLoadError(
         e,
         st,
