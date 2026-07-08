@@ -488,10 +488,10 @@ service cloud.firestore {
     }
 
     function isFabricatorAppUser() {
-      return hasRole('fabricator') ||
-        userDataHasFabricatorSignals(userDoc().data) ||
-        hasOwnFabricatorProfileDoc() ||
-        hasOwnFabricatorVerificationDoc();
+      return hasOwnFabricatorProfileDoc() ||
+        hasOwnFabricatorVerificationDoc() ||
+        hasRole('fabricator') ||
+        userDataHasFabricatorSignals(userDoc().data);
     }
 
     function isHomeownerAppUser() {
@@ -1153,6 +1153,25 @@ service cloud.firestore {
           allow update, delete: if false;
         }
       }
+    }
+
+    // Collection-group compatibility for fabricator submitted-bid streams.
+    // Keep this owner-only so the fabricator app can query its own responses
+    // across bid projects without broadening direct project visibility.
+    match /{path=**}/responses/{responseId} {
+      allow list: if isSignedIn() &&
+        resource.data.vendorId is string &&
+        resource.data.vendorId == request.auth.uid;
+    }
+
+    // Fabricator bid chat summary streams also use a collection-group query
+    // over vendor chat roots. Keep list access tied to the vendor document id
+    // and stored vendor owner field.
+    match /{path=**}/vendor_chats/{vendorId} {
+      allow list: if isSignedIn() &&
+        vendorId == request.auth.uid &&
+        resource.data.vendorId is string &&
+        resource.data.vendorId == request.auth.uid;
     }
 
     // Vetting requests are reviewed in admin panel.
