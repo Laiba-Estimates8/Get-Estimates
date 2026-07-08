@@ -781,9 +781,9 @@ service cloud.firestore {
     }
 
     function canReadBidProject(project) {
-      return isAdminOrSupport() ||
+      return bidProjectOwnedByCaller(project) ||
+        isAdminOrSupport() ||
         isOfficeBidStaff() ||
-        project.homeownerId == request.auth.uid ||
         (
           isFabricatorAppUser() &&
           fabricatorCanAccessBidTaxonomy(project) &&
@@ -791,8 +791,18 @@ service cloud.firestore {
         );
     }
 
+    function bidProjectOwnedByCaller(project) {
+      return isSignedIn() &&
+        project.homeownerId is string &&
+        project.homeownerId == request.auth.uid;
+    }
+
     function bidProjectDoc(projectId) {
       return get(/databases/$(database)/documents/bid_projects/$(projectId));
+    }
+
+    function bidProjectDocOwnedByCaller(projectId) {
+      return bidProjectOwnedByCaller(bidProjectDoc(projectId).data);
     }
 
     function responseChangedKeysAreHomeownerDecisionOnly() {
@@ -970,11 +980,11 @@ service cloud.firestore {
 
       match /responses/{responseId} {
         allow read: if isSignedIn() && (
+          bidProjectDocOwnedByCaller(projectId) ||
           responseId == request.auth.uid ||
           resource.data.vendorId == request.auth.uid ||
           isAdminOrSupport() ||
           isOfficeBidStaff() ||
-          bidProjectDoc(projectId).data.homeownerId == request.auth.uid ||
           (
             isFabricatorAppUser() &&
             fabricatorCanAccessBidTaxonomy(
@@ -1001,7 +1011,7 @@ service cloud.firestore {
           isOfficeBidStaff() ||
           resource.data.vendorId == request.auth.uid ||
           (
-            bidProjectDoc(projectId).data.homeownerId == request.auth.uid &&
+            bidProjectDocOwnedByCaller(projectId) &&
             responseChangedKeysAreHomeownerDecisionOnly()
           )
         );
