@@ -55,6 +55,8 @@ class HomeownerRouteLoggingCoordinator {
   static HomeownerRouteLoggingCoordinator get instance => _instance ??=
       HomeownerRouteLoggingCoordinator._(auth: FirebaseAuth.instance);
 
+  static String? get debugCurrentRoutePath => _instance?._currentRoute;
+
   factory HomeownerRouteLoggingCoordinator.forTest() {
     return HomeownerRouteLoggingCoordinator._();
   }
@@ -62,6 +64,8 @@ class HomeownerRouteLoggingCoordinator {
   final FirebaseAuth? _auth;
   final Set<String> _completedTraces = <String>{};
   String? _currentRoute;
+
+  String? get currentRoutePath => _currentRoute;
 
   NavigatorObserver buildObserver() => _HomeownerRouteLoggingObserver(this);
 
@@ -84,7 +88,7 @@ class HomeownerRouteLoggingCoordinator {
     final snapshot = HomeownerRouteLogState(
       routeName: routeName,
       path: path,
-      feature: inferFeatureFromPath(path),
+      feature: inferHomeownerFeatureFromPath(path),
       traceId: traceId,
       startedAtMicros: DateTime.now().microsecondsSinceEpoch,
       fromRoute: fromRoute,
@@ -142,7 +146,7 @@ class HomeownerRouteLoggingCoordinator {
         _traceIdFromObject(arguments) ?? HomeownerLogger.traceId('blocked');
     HomeownerLogger.activateTrace(traceId);
     HomeownerLogger.warning('route_blocked', <String, Object?>{
-      'feature': inferFeatureFromPath(path),
+      'feature': inferHomeownerFeatureFromPath(path),
       'route': path,
       'traceId': traceId,
       'routeName': routeName,
@@ -161,44 +165,6 @@ class HomeownerRouteLoggingCoordinator {
       'traceId': HomeownerLogger.activeTraceId,
       'widget': label,
     });
-  }
-
-  String inferFeatureFromPath(String path) {
-    final normalized = path.toLowerCase();
-    if (normalized == '/' ||
-        normalized.contains('login') ||
-        normalized.contains('otp') ||
-        normalized.contains('sign-in') ||
-        normalized.contains('sign-up') ||
-        normalized.contains('onboarding')) {
-      return 'auth';
-    }
-    if (normalized.contains('notification')) {
-      return 'notifications';
-    }
-    if (normalized.contains('message') || normalized.contains('chat')) {
-      return 'messaging';
-    }
-    if (normalized.contains('profile')) {
-      return 'profile';
-    }
-    if (normalized.contains('project') || normalized.contains('bid')) {
-      return 'projects';
-    }
-    if (normalized.contains('estimate') ||
-        normalized.contains('calculate') ||
-        normalized.contains('designer') ||
-        normalized.contains('preview') ||
-        normalized.contains('checkout')) {
-      return 'estimates';
-    }
-    if (normalized.contains('gallery') || normalized.contains('inspiration')) {
-      return 'gallery';
-    }
-    if (normalized.contains('/role/home-owner')) {
-      return 'shell';
-    }
-    return 'router';
   }
 
   Map<String, Object?> _routeFields(
@@ -250,6 +216,44 @@ class HomeownerRouteLoggingCoordinator {
     if (name == null || name.isEmpty) return null;
     return name;
   }
+}
+
+String inferHomeownerFeatureFromPath(String path) {
+  final normalized = path.toLowerCase();
+  if (normalized == '/' ||
+      normalized.contains('login') ||
+      normalized.contains('otp') ||
+      normalized.contains('sign-in') ||
+      normalized.contains('sign-up') ||
+      normalized.contains('onboarding')) {
+    return 'auth';
+  }
+  if (normalized.contains('notification')) {
+    return 'notifications';
+  }
+  if (normalized.contains('message') || normalized.contains('chat')) {
+    return 'messaging';
+  }
+  if (normalized.contains('profile')) {
+    return 'profile';
+  }
+  if (normalized.contains('project') || normalized.contains('bid')) {
+    return 'projects';
+  }
+  if (normalized.contains('estimate') ||
+      normalized.contains('calculate') ||
+      normalized.contains('designer') ||
+      normalized.contains('preview') ||
+      normalized.contains('checkout')) {
+    return 'estimates';
+  }
+  if (normalized.contains('gallery') || normalized.contains('inspiration')) {
+    return 'gallery';
+  }
+  if (normalized.contains('/role/home-owner')) {
+    return 'shell';
+  }
+  return 'router';
 }
 
 class _HomeownerRouteLoggingObserver extends NavigatorObserver {

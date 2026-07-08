@@ -1,4 +1,5 @@
 import 'package:app/core/logging/homeowner_logger.dart';
+import 'package:app/core/logging/route_logging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
@@ -11,10 +12,11 @@ void logOnGenerateRouteStart(Object? routeName) {
   if (kReleaseMode) return;
   final name = routeName?.toString() ?? '(null)';
   HomeownerLogger.debug('route_generate_start', <String, Object?>{
-    'feature': 'router',
+    'feature': inferHomeownerFeatureFromPath(name),
     'route': name,
+    'routeName': name,
+    'path': name,
     'traceId': HomeownerLogger.activeTraceId,
-    'name': name,
     'message': '$kRouteToFrameLogPrefix onGenerateRoute_start',
   });
 }
@@ -24,9 +26,13 @@ void logFirstFrameAfterPaint(Object typeLabel) {
   if (kReleaseMode) return;
   final label = typeLabel is Type ? typeLabel.toString() : typeLabel.toString();
   WidgetsBinding.instance.addPostFrameCallback((_) {
+    final routePath =
+        HomeownerRouteLoggingCoordinator.debugCurrentRoutePath ?? '(unknown)';
     HomeownerLogger.debug('route_first_frame_debug', <String, Object?>{
-      'feature': 'router',
-      'route': HomeownerLogger.activeTraceId,
+      'feature': inferHomeownerFeatureFromPath(routePath),
+      'route': routePath,
+      'routeName': routePath,
+      'path': routePath,
       'traceId': HomeownerLogger.activeTraceId,
       'type': label,
       'message': '$kRouteToFrameLogPrefix first_frame',

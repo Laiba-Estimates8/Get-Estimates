@@ -120,6 +120,12 @@ class HomeOwnerMainShellState extends State<HomeOwnerMainShell>
       'toTab': nextTab.name,
     });
     if (nextTab.requiresAuthentication && !HomeownerAuthGate.isAuthenticated) {
+      HomeownerLogger.uiAction('shell_auth_prompt_open', <String, Object?>{
+        'feature': 'shell',
+        'route': nextTab.routeName,
+        'traceId': HomeownerLogger.activeTraceId,
+        'requestedTab': nextTab.name,
+      });
       await HomeownerAuthGate.requireAuth(
         context,
         intent: HomeownerAuthIntent(

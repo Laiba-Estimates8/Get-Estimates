@@ -20,21 +20,35 @@ class FirestoreImageUriResolver {
     if (inflight != null) return inflight;
 
     final future = () async {
+      final startedAt = DateTime.now();
       try {
         final url = await FirebaseStorage.instance
             .refFromURL(key)
             .getDownloadURL();
         _gsToHttps[key] = url;
+        HomeownerLogger.repositoryLoadSuccess(
+          feature: 'images',
+          route: 'firestore_image_uri_resolver',
+          operation: 'resolveGsUri',
+          durationMs: DateTime.now().difference(startedAt).inMilliseconds,
+          fields: <String, Object?>{
+            'storageUri': key,
+            'cacheWrite': true,
+          },
+        );
         return url;
-      } catch (e) {
-        HomeownerLogger.error('repository_load_error', <String, Object?>{
-          'feature': 'images',
-          'route': 'firestore_image_uri_resolver',
-          'operation': 'resolveGsUri',
-          'durationMs': 0,
-          'storageUri': key,
-          'errorType': e.runtimeType.toString(),
-        }, error: e);
+      } catch (e, st) {
+        HomeownerLogger.repositoryLoadError(
+          feature: 'images',
+          route: 'firestore_image_uri_resolver',
+          operation: 'resolveGsUri',
+          durationMs: DateTime.now().difference(startedAt).inMilliseconds,
+          error: e,
+          stackTrace: st,
+          fields: <String, Object?>{
+            'storageUri': key,
+          },
+        );
         return null;
       } finally {
         _gsInFlight.remove(key);
