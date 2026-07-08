@@ -15,6 +15,7 @@ import {
 import CategoryCardPriceField from "../components/CategoryCardPriceField.jsx";
 import CategoryStylePictureUpload from "../components/CategoryStylePictureUpload.jsx";
 import ProductImagesField from "../components/ProductImagesField.jsx";
+import ProductPreviewDescription from "../components/ProductPreviewDescription.jsx";
 import { toFriendlyError } from "../utils/format.js";
 import mainGateIconPng from "../../../../apps/homeowner-app/assets/images/home_owner_main_gate_icon.png";
 import entranceDoorIconSvg from "../../../../apps/homeowner-app/assets/images/home_owner_entrance_door_icon.svg?raw";
@@ -2518,7 +2519,7 @@ function HomeownerCategoryModulePage() {
                   ))}
                 </div>
               ) : null}
-              <p className="img-modal-preview-text">{previewDescription}</p>
+              <ProductPreviewDescription text={previewDescription} />
               {previewDisplayTags.length ? (
                 <div className="img-modal-preview-tag-row">
                   {previewDisplayTags.slice(0, 6).map((tag) => (
