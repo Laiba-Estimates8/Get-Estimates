@@ -7,17 +7,22 @@ import 'package:app/features/bid_projects/domain/repositories/bid_projects_repos
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/shared/widgets/summary/home_owner_summary_image_uris.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:intl/intl.dart';
 
 class FirestoreHomeownerBidProjectsRepository
     implements HomeownerBidProjectsRepositoryContract {
-  FirestoreHomeownerBidProjectsRepository({FirebaseFirestore? firestore})
-    : _firestore = firestore ?? FirebaseFirestore.instance;
+  FirestoreHomeownerBidProjectsRepository({
+    FirebaseFirestore? firestore,
+    FirebaseFunctions? functions,
+  }) : _firestore = firestore ?? FirebaseFirestore.instance,
+       _functions = functions ?? FirebaseFunctions.instance;
 
   static final FirestoreHomeownerBidProjectsRepository instance =
       FirestoreHomeownerBidProjectsRepository();
 
   final FirebaseFirestore _firestore;
+  final FirebaseFunctions _functions;
   static final NumberFormat _pkrFormat = NumberFormat('#,##0', 'en_PK');
 
   String _submittedLabel(DateTime? createdAt) {
@@ -163,6 +168,67 @@ class FirestoreHomeownerBidProjectsRepository
           'lastSenderId': lastSenderId,
           'updatedAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
+  }
+
+  List<HomeownerBidChatMessage> _homeownerBidChatMessagesFromCallablePayload(
+    Object? raw,
+  ) {
+    final rows =
+        (raw as List?)
+            ?.map(
+              (entry) => Map<String, dynamic>.from(
+                (entry as Map).cast<String, dynamic>(),
+              ),
+            )
+            .toList(growable: false) ??
+        const <Map<String, dynamic>>[];
+    return rows
+        .map(
+          (data) => HomeownerBidChatMessage(
+            id: (data['id'] ?? '').toString().trim(),
+            senderId: (data['senderId'] ?? '').toString().trim(),
+            text: (data['text'] ?? '').toString(),
+            messageType: (data['messageType'] ?? 'text').toString().trim(),
+            imageBase64: (data['imageBase64'] ?? '').toString().trim(),
+            createdAt: (data['createdAtMillis'] is num)
+                ? DateTime.fromMillisecondsSinceEpoch(
+                    (data['createdAtMillis'] as num).round(),
+                  )
+                : null,
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  Future<List<HomeownerBidChatMessage>> _loadBidChatMessagesViaCallable({
+    required String bidProjectId,
+    required String vendorId,
+  }) async {
+    final callable = _functions.httpsCallable('getHomeownerBidChatMessages');
+    final response = await callable.call<Map<String, dynamic>>(
+      <String, dynamic>{'projectId': bidProjectId, 'vendorId': vendorId},
+    );
+    final payload = Map<String, dynamic>.from(response.data);
+    return _homeownerBidChatMessagesFromCallablePayload(payload['messages']);
+  }
+
+  Future<void> _sendBidChatMessageViaCallable({
+    required String bidProjectId,
+    required String vendorId,
+    required String text,
+    required String messageType,
+    required String imageBase64,
+    required String imageMime,
+  }) async {
+    final callable = _functions.httpsCallable('sendHomeownerBidChatMessage');
+    await callable.call<Map<String, dynamic>>(<String, dynamic>{
+      'projectId': bidProjectId,
+      'vendorId': vendorId,
+      'text': text,
+      'messageType': messageType,
+      'imageBase64': imageBase64,
+      'imageMime': imageMime,
+    });
   }
 
   @override
@@ -404,32 +470,20 @@ class FirestoreHomeownerBidProjectsRepository
     required String bidProjectId,
     required String vendorId,
   }) {
-    return _firestore
-        .collection('bid_projects')
-        .doc(bidProjectId)
-        .collection('vendor_chats')
-        .doc(vendorId)
-        .collection('messages')
-        .orderBy('createdAt')
-        .snapshots()
-        .map(
-          (snapshot) => snapshot.docs
-              .map(
-                (doc) => HomeownerBidChatMessage(
-                  id: doc.id,
-                  senderId: (doc.data()['senderId'] ?? '').toString().trim(),
-                  text: (doc.data()['text'] ?? '').toString(),
-                  messageType: (doc.data()['messageType'] ?? 'text')
-                      .toString()
-                      .trim(),
-                  imageBase64: (doc.data()['imageBase64'] ?? '')
-                      .toString()
-                      .trim(),
-                  createdAt: homeownerBidDateTime(doc.data()['createdAt']),
-                ),
-              )
-              .toList(growable: false),
+    final uid =
+        HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid ?? '';
+    if (uid.isEmpty) {
+      return Stream.value(const <HomeownerBidChatMessage>[]);
+    }
+    return (() async* {
+      while (true) {
+        yield await _loadBidChatMessagesViaCallable(
+          bidProjectId: bidProjectId,
+          vendorId: vendorId,
         );
+        await Future<void>.delayed(const Duration(seconds: 3));
+      }
+    })();
   }
 
   @override
@@ -573,20 +627,14 @@ class FirestoreHomeownerBidProjectsRepository
     if (text.trim().isEmpty && imageBase64.trim().isEmpty) {
       throw StateError('Message is empty.');
     }
-    await _firestore
-        .collection('bid_projects')
-        .doc(bidProjectId)
-        .collection('vendor_chats')
-        .doc(vendorId)
-        .collection('messages')
-        .add({
-          'senderId': uid,
-          'text': text,
-          if (messageType != 'text') 'messageType': messageType,
-          if (imageBase64.trim().isNotEmpty) 'imageBase64': imageBase64.trim(),
-          if (imageMime.trim().isNotEmpty) 'imageMime': imageMime.trim(),
-          'createdAt': FieldValue.serverTimestamp(),
-        });
+    await _sendBidChatMessageViaCallable(
+      bidProjectId: bidProjectId,
+      vendorId: vendorId,
+      text: text,
+      messageType: messageType,
+      imageBase64: imageBase64.trim(),
+      imageMime: imageMime.trim(),
+    );
     await _upsertVendorChatSummary(
       bidProjectId: bidProjectId,
       vendorId: vendorId,

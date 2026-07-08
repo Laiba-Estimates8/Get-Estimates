@@ -9,7 +9,7 @@ import 'package:app/core/services/notification_service.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -208,7 +208,10 @@ class HomeownerMessagingCenter extends ChangeNotifier {
     );
     final cur = HomeownerAuthSessionUseCase.instance.authenticatedUser;
     if (cur != null) {
-      unawaited(_bindUser(cur.uid));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_uid == cur.uid) return;
+        unawaited(_bindUser(cur.uid));
+      });
     }
   }
 
