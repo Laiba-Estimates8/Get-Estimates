@@ -272,6 +272,27 @@ async function assertVendorCanAccessProjectForChat(
   await assertVendorCanAccessProject(uid, projectData);
 }
 
+async function assertHomeownerCanAccessProjectForChat(
+  uid: string,
+  projectId: string,
+  vendorId: string,
+  projectData: Record<string, unknown>,
+): Promise<void> {
+  if (trimOrEmpty(projectData.homeownerId) !== uid) {
+    throw new functions.https.HttpsError(
+      "permission-denied",
+      "This chat is not available for the current homeowner.",
+    );
+  }
+  const existingResponse = await loadExistingResponse(projectId, vendorId);
+  if (existingResponse === null) {
+    throw new functions.https.HttpsError(
+      "not-found",
+      "Fabricator response not found for this project.",
+    );
+  }
+}
+
 function materialSpecFromPayload(
   payload: Record<string, unknown>,
 ): string {
@@ -672,6 +693,46 @@ export const getFabricatorBidChatMessages = functions.https.onCall(
   },
 );
 
+export const getHomeownerBidChatMessages = functions.https.onCall(
+  async (data, context) => {
+    const uid = ensureAuthenticatedCaller(context);
+    const projectId = trimOrEmpty(data?.projectId);
+    const vendorId = trimOrEmpty(data?.vendorId);
+    if (!projectId || !vendorId) {
+      throw new functions.https.HttpsError(
+        "invalid-argument",
+        "projectId and vendorId are required.",
+      );
+    }
+
+    const projectData = await loadProject(projectId);
+    await assertHomeownerCanAccessProjectForChat(uid, projectId, vendorId, projectData);
+
+    const snapshot = await db
+      .collection("bid_projects")
+      .doc(projectId)
+      .collection("vendor_chats")
+      .doc(vendorId)
+      .collection("messages")
+      .orderBy("createdAt")
+      .get();
+
+    return {
+      messages: snapshot.docs.map((doc) => {
+        const message = (doc.data() || {}) as Record<string, unknown>;
+        return {
+          id: doc.id,
+          senderId: trimOrEmpty(message.senderId),
+          text: trimOrEmpty(message.text),
+          messageType: trimOrEmpty(message.messageType) || "text",
+          imageBase64: trimOrEmpty(message.imageBase64),
+          createdAtMillis: toMillis(message.createdAt),
+        };
+      }),
+    };
+  },
+);
+
 export const sendFabricatorBidChatMessage = functions.https.onCall(
   async (data, context) => {
     const uid = ensureAuthenticatedCaller(context);
@@ -703,6 +764,62 @@ export const sendFabricatorBidChatMessage = functions.https.onCall(
 
     const projectData = await loadProject(projectId);
     await assertVendorCanAccessProjectForChat(uid, projectId, projectData);
+
+    await db
+      .collection("bid_projects")
+      .doc(projectId)
+      .collection("vendor_chats")
+      .doc(vendorId)
+      .collection("messages")
+      .add({
+        senderId: uid,
+        text,
+        ...(messageType !== "text" ? {messageType} : {}),
+        ...(imageBase64 ? {imageBase64} : {}),
+        ...(imageMime ? {imageMime} : {}),
+        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
+
+    await upsertVendorChatSummary({
+      bidProjectId: projectId,
+      vendorId,
+      projectData,
+      lastMessage: text || "Photo",
+      lastMessageType: messageType,
+      lastSenderId: uid,
+    });
+
+    return {
+      ok: true,
+    };
+  },
+);
+
+export const sendHomeownerBidChatMessage = functions.https.onCall(
+  async (data, context) => {
+    const uid = ensureAuthenticatedCaller(context);
+    const projectId = trimOrEmpty(data?.projectId);
+    const vendorId = trimOrEmpty(data?.vendorId);
+    const text = trimOrEmpty(data?.text);
+    const messageType = trimOrEmpty(data?.messageType) || "text";
+    const imageBase64 = trimOrEmpty(data?.imageBase64);
+    const imageMime = trimOrEmpty(data?.imageMime);
+
+    if (!projectId || !vendorId) {
+      throw new functions.https.HttpsError(
+        "invalid-argument",
+        "projectId and vendorId are required.",
+      );
+    }
+    if (!text && !imageBase64) {
+      throw new functions.https.HttpsError(
+        "invalid-argument",
+        "Message is empty.",
+      );
+    }
+
+    const projectData = await loadProject(projectId);
+    await assertHomeownerCanAccessProjectForChat(uid, projectId, vendorId, projectData);
 
     await db
       .collection("bid_projects")
