@@ -208,7 +208,7 @@ Delivered in code:
 
 Open gap:
 
-- some auth and onboarding-adjacent pages still emit legacy-style `appDebugLog(...)` strings that now flow through `HomeownerLogger.dev(...)` rather than fully structured event maps
+- some core startup service paths still emit legacy-style `appDebugLog(...)` strings that now flow through `HomeownerLogger.dev(...)` rather than fully structured event maps
 
 ### Phase 4 - Projects, Messaging, And Estimate Flow Logging
 
@@ -229,7 +229,7 @@ Delivered in code:
 
 Open gap:
 
-- several gallery, onboarding, checkout, and home-page listeners still use legacy message strings through `appDebugLog(...)` instead of fully normalized event families
+- some shell home-page listeners still rely more on targeted error logging than full semantic event-family coverage
 
 ### Phase 5 - State Logging
 
@@ -255,18 +255,20 @@ Delivered in code:
 
 Open gap:
 
-- the global observer is active, but not every homeowner Cubit surface appears to emit semantic `cubit_watch_*` style events beyond the profile-owned lane
-- shell and profile UI actions are covered, but projects, notifications, and auth Cubits could still use more explicit semantic state-result events if the team wants parity with the fabricator pass
+- the global observer is active, but not every homeowner Cubit surface appears to emit semantic `cubit_watch_*` style events beyond the profile and notifications lanes
+- shell and profile UI actions are covered, and notifications now emit semantic watch/result events, but projects and some auth Cubits could still use more explicit semantic state-result events if the team wants parity with the fabricator pass
 
 ### Phase 6 - Trace Verification
 
 - [x] Add one automated trace-proof test
 - [x] Verify one homeowner route -> UI -> Cubit -> repository or service chain uses the same `traceId`
+- [x] Add a second automated trace-proof over a different homeowner surface
 - [~] Capture one live runtime flow manually after automated coverage is green
 
 Delivered in code:
 
 - `test/features/profile/presentation/homeowner_profile_trace_test.dart`
+- `test/features/shell/presentation/homeowner_shell_trace_test.dart`
 
 ## Initial High-Priority Surfaces
 
@@ -296,11 +298,13 @@ Delivered in code:
 - homeowner logger foundation: complete
 - homeowner route logging: complete
 - homeowner startup/auth/notifications logging: complete for the primary touched surfaces
+- homeowner notification semantic Cubit logging: complete for the primary touched surfaces
 - homeowner projects/messaging/estimate/gallery logging: complete for the primary touched surfaces
-- homeowner state logging: materially improved, with observer + profile lane complete and some semantic coverage still optional
-- homeowner automated trace verification: complete
+- homeowner shell logging: complete for the primary touched surfaces, with some optional semantic expansion still possible
+- homeowner state logging: materially improved, with observer + profile + notifications lanes complete and some semantic coverage still optional
+- homeowner automated trace verification: complete across profile and shell proof tests
 - homeowner manual runtime trace capture: still recommended
-- homeowner legacy debug bridge cleanup: still worth a second pass on remaining `appDebugLog(...)` call sites
+- homeowner legacy debug bridge cleanup: now mostly narrowed to a smaller startup/core-service pass plus any optional semantic expansions
 
 ## Agent Split
 

@@ -1,7 +1,7 @@
 import 'dart:async' show unawaited;
 import 'dart:convert';
 
-import 'package:app/core/utils/app_debug_log.dart';
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/features/checkout/domain/entities/checkout_cart_item.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -44,6 +44,13 @@ class CartStore extends ChangeNotifier {
 
   Future<void> _loadFromDisk() async {
     if (_loaded) return;
+    final stopwatch = Stopwatch()..start();
+    HomeownerLogger.repositoryLoadStart(
+      feature: 'checkout',
+      route: 'checkout_cart_store',
+      operation: 'restore_local_cart',
+      traceId: HomeownerLogger.activeTraceId,
+    );
     final prefs = await SharedPreferences.getInstance();
     _prefs = prefs;
     _items.clear();
@@ -61,13 +68,37 @@ class CartStore extends ChangeNotifier {
           }
         }
       } catch (error, stackTrace) {
-        appDebugLog('[CartStore] Failed to restore cart: $error');
-        appDebugStack(stackTrace: stackTrace);
+        HomeownerLogger.repositoryLoadError(
+          feature: 'checkout',
+          route: 'checkout_cart_store',
+          operation: 'restore_local_cart',
+          durationMs: stopwatch.elapsedMilliseconds,
+          error: error,
+          traceId: HomeownerLogger.activeTraceId,
+          fields: <String, Object?>{
+            'storage': 'shared_preferences',
+            'prefsKey': _prefsKey,
+          },
+          stackTrace: stackTrace,
+        );
       }
     }
     _loaded = true;
     itemCountListenable.value = totalQuantity;
     notifyListeners();
+    HomeownerLogger.repositoryLoadSuccess(
+      feature: 'checkout',
+      route: 'checkout_cart_store',
+      operation: 'restore_local_cart',
+      durationMs: stopwatch.elapsedMilliseconds,
+      traceId: HomeownerLogger.activeTraceId,
+      fields: <String, Object?>{
+        'storage': 'shared_preferences',
+        'prefsKey': _prefsKey,
+        'itemCount': _items.length,
+        'quantity': totalQuantity,
+      },
+    );
   }
 
   void add(CartItem item) {
@@ -121,14 +152,51 @@ class CartStore extends ChangeNotifier {
 
   Future<void> _persist() async {
     if (!_loaded) return;
+    final stopwatch = Stopwatch()..start();
+    HomeownerLogger.repositoryWriteStart(
+      feature: 'checkout',
+      route: 'checkout_cart_store',
+      operation: 'persist_local_cart',
+      traceId: HomeownerLogger.activeTraceId,
+      fields: <String, Object?>{
+        'storage': 'shared_preferences',
+        'prefsKey': _prefsKey,
+        'itemCount': _items.length,
+        'quantity': totalQuantity,
+      },
+    );
     try {
       final prefs = _prefs ?? await SharedPreferences.getInstance();
       _prefs = prefs;
       final encoded = jsonEncode(_items.map((item) => item.toJson()).toList());
       await prefs.setString(_prefsKey, encoded);
+      HomeownerLogger.repositoryWriteSuccess(
+        feature: 'checkout',
+        route: 'checkout_cart_store',
+        operation: 'persist_local_cart',
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: HomeownerLogger.activeTraceId,
+        fields: <String, Object?>{
+          'storage': 'shared_preferences',
+          'prefsKey': _prefsKey,
+          'itemCount': _items.length,
+          'quantity': totalQuantity,
+        },
+      );
     } catch (error, stackTrace) {
-      appDebugLog('[CartStore] Failed to persist cart: $error');
-      appDebugStack(stackTrace: stackTrace);
+      HomeownerLogger.repositoryWriteError(
+        feature: 'checkout',
+        route: 'checkout_cart_store',
+        operation: 'persist_local_cart',
+        durationMs: stopwatch.elapsedMilliseconds,
+        error: error,
+        traceId: HomeownerLogger.activeTraceId,
+        fields: <String, Object?>{
+          'storage': 'shared_preferences',
+          'prefsKey': _prefsKey,
+        },
+        stackTrace: stackTrace,
+      );
     }
   }
 }

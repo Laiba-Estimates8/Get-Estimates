@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/features/checkout/data/stores/architecture_layout_unlock_store.dart';
 import 'package:app/core/services/app_error_monitoring.dart';
-import 'package:app/core/utils/app_debug_log.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
 import 'package:app/features/checkout/domain/entities/checkout_cart_item.dart';
@@ -181,12 +181,35 @@ class PurchasedAssetsStore {
       return;
     }
     final ref = FirebaseFirestore.instance.collection('users').doc(user.uid);
+    HomeownerLogger.debug('firestore_stream_subscribe', <String, Object?>{
+      'feature': 'checkout',
+      'route': 'checkout_purchased_assets_store',
+      'collection': 'users',
+      'documentPath': 'users/${user.uid}',
+      'operation': 'listen_purchased_assets',
+      'uid': user.uid,
+      'traceId': HomeownerLogger.activeTraceId,
+    });
     _userDocSub = ref.snapshots().listen(
       (snap) {
         unawaited(_applyFromFirestore(snap.data()?[firestoreField]));
       },
       onError: (Object e, StackTrace st) {
-        appDebugLog('PurchasedAssetsStore listen error: $e');
+        HomeownerLogger.error(
+          'firestore_stream_error',
+          <String, Object?>{
+            'feature': 'checkout',
+            'route': 'checkout_purchased_assets_store',
+            'collection': 'users',
+            'documentPath': 'users/${user.uid}',
+            'operation': 'listen_purchased_assets',
+            'uid': user.uid,
+            'traceId': HomeownerLogger.activeTraceId,
+            'errorType': e.runtimeType.toString(),
+          },
+          error: e,
+          stackTrace: st,
+        );
         unawaited(
           reportAppError(
             screenName: 'PurchasedAssetsStore',
@@ -203,8 +226,18 @@ class PurchasedAssetsStore {
   }
 
   Future<void> _applyFromFirestore(dynamic raw) async {
+    final stopwatch = Stopwatch()..start();
     if (raw == null) {
       _assets.value = {};
+      HomeownerLogger.debug('firestore_stream_event', <String, Object?>{
+        'feature': 'checkout',
+        'route': 'checkout_purchased_assets_store',
+        'collection': 'users',
+        'operation': 'listen_purchased_assets',
+        'traceId': HomeownerLogger.activeTraceId,
+        'assetCount': 0,
+        'durationMs': stopwatch.elapsedMilliseconds,
+      });
       return;
     }
     if (raw is! List) return;
@@ -255,6 +288,15 @@ class PurchasedAssetsStore {
       await ArchitectureLayoutUnlockStore.instance.unlockAfterPaidCheckout(
         next.keys,
       );
+      HomeownerLogger.debug('firestore_stream_event', <String, Object?>{
+        'feature': 'checkout',
+        'route': 'checkout_purchased_assets_store',
+        'collection': 'users',
+        'operation': 'listen_purchased_assets',
+        'traceId': HomeownerLogger.activeTraceId,
+        'assetCount': next.length,
+        'durationMs': stopwatch.elapsedMilliseconds,
+      });
     } finally {
       _applyingRemote = false;
     }
@@ -339,14 +381,36 @@ class PurchasedAssetsStore {
   Future<void> _persistToFirestore() async {
     final u = FirebaseAuth.instance.currentUser;
     if (u == null) return;
+    final stopwatch = Stopwatch()..start();
     final strings = _assets.value.values
         .map(encodeEntry)
         .toList(growable: false);
+    HomeownerLogger.repositoryWriteStart(
+      feature: 'checkout',
+      route: 'checkout_purchased_assets_store',
+      operation: 'persist_purchased_assets',
+      uid: u.uid,
+      traceId: HomeownerLogger.activeTraceId,
+      fields: <String, Object?>{
+        'assetCount': _assets.value.length,
+      },
+    );
     try {
       await FirebaseFirestore.instance.collection('users').doc(u.uid).set({
         firestoreField: strings,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
+      HomeownerLogger.repositoryWriteSuccess(
+        feature: 'checkout',
+        route: 'checkout_purchased_assets_store',
+        operation: 'persist_purchased_assets',
+        durationMs: stopwatch.elapsedMilliseconds,
+        uid: u.uid,
+        traceId: HomeownerLogger.activeTraceId,
+        fields: <String, Object?>{
+          'assetCount': _assets.value.length,
+        },
+      );
     } catch (e, stackTrace) {
       await reportAppError(
         screenName: 'PurchasedAssetsStore',
@@ -357,7 +421,19 @@ class PurchasedAssetsStore {
         stackTrace: stackTrace,
         severity: ErrorSeverity.high,
       );
-      appDebugLog('PurchasedAssetsStore persist failed: $e');
+      HomeownerLogger.repositoryWriteError(
+        feature: 'checkout',
+        route: 'checkout_purchased_assets_store',
+        operation: 'persist_purchased_assets',
+        durationMs: stopwatch.elapsedMilliseconds,
+        error: e,
+        uid: u.uid,
+        traceId: HomeownerLogger.activeTraceId,
+        fields: <String, Object?>{
+          'assetCount': _assets.value.length,
+        },
+        stackTrace: stackTrace,
+      );
     }
   }
 }
