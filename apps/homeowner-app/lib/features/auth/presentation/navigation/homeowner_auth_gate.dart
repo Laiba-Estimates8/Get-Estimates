@@ -2,6 +2,7 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/shared/models/homeowner_auth_access.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/features/auth/presentation/widgets/homeowner_guest_phone_auth_sheet.dart';
+import 'package:app/shared/widgets/app_success_feedback.dart';
 import 'package:flutter/material.dart';
 
 class HomeownerAuthGate {
@@ -34,7 +35,7 @@ class HomeownerAuthGate {
     if (isAuthenticated) return HomeownerAuthRequirementResult.granted;
     await _session.savePendingHomeownerAuthIntent(intent);
     if (!context.mounted) return HomeownerAuthRequirementResult.dismissed;
-    final result = await showModalBottomSheet<bool>(
+    final result = await showModalBottomSheet<HomeownerGuestAuthSheetResult>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -46,9 +47,16 @@ class HomeownerAuthGate {
       ),
     );
     if (!context.mounted) return HomeownerAuthRequirementResult.dismissed;
-    if (result != true) {
+    if (result?.authenticated != true) {
       return HomeownerAuthRequirementResult.dismissed;
     }
+    final successMessage = result?.successMessage?.trim();
+    if (successMessage?.isNotEmpty == true) {
+      await AppSuccessFeedback.show(context, successMessage!);
+      if (!context.mounted) return HomeownerAuthRequirementResult.dismissed;
+    }
+    await completeAuthAndResume(context);
+    if (!context.mounted) return HomeownerAuthRequirementResult.dismissed;
     return HomeownerAuthRequirementResult.launchedAuth;
   }
 

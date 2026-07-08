@@ -16,7 +16,6 @@ import 'package:app/features/auth/presentation/cubit/homeowner_guest_profile_com
 import 'package:app/features/auth/presentation/cubit/homeowner_otp_verification_cubit.dart';
 import 'package:app/features/auth/presentation/cubit/homeowner_phone_entry_cubit.dart';
 import 'package:app/features/auth/presentation/config/otp_channel_entry_options.dart';
-import 'package:app/features/auth/presentation/navigation/homeowner_auth_gate.dart';
 import 'package:app/features/auth/presentation/support/otp_auth_resolution_messages.dart';
 import 'package:app/features/auth/presentation/support/phone_auth_error_messages.dart';
 import 'package:app/features/auth/presentation/widgets/pakistan_phone_formatter.dart';
@@ -96,6 +95,23 @@ class HomeownerGuestPhoneAuthSheet extends StatefulWidget {
   @override
   State<HomeownerGuestPhoneAuthSheet> createState() =>
       _HomeownerGuestPhoneAuthSheetState();
+}
+
+class HomeownerGuestAuthSheetResult {
+  const HomeownerGuestAuthSheetResult._({
+    required this.authenticated,
+    this.successMessage,
+  });
+
+  const HomeownerGuestAuthSheetResult.dismissed()
+    : this._(authenticated: false);
+
+  const HomeownerGuestAuthSheetResult.authenticated({
+    required String successMessage,
+  }) : this._(authenticated: true, successMessage: successMessage);
+
+  final bool authenticated;
+  final String? successMessage;
 }
 
 class _HomeownerGuestPhoneAuthSheetState
@@ -498,14 +514,11 @@ class _HomeownerGuestPhoneAuthSheetState
     await _session.markResolverAuthenticated();
     if (!mounted) return;
     unawaited(warmInspirationGalleryForSignedInUser());
-    await _verificationDialog.showSuccess(
-      context,
-      message:
-          resolution.status == OtpAuthResolutionStatus.legacyMigrationCompleted
+    await _finishSuccessfulAuthCloseAndResume(
+      resolution.status == OtpAuthResolutionStatus.legacyMigrationCompleted
           ? 'We found your existing account and signed you in.'
           : 'Your sign-in was successful.',
     );
-    await _finishSuccessfulAuthCloseAndResume();
   }
 
   Future<void> _handleProfileCreationSuccess() async {
@@ -513,27 +526,22 @@ class _HomeownerGuestPhoneAuthSheetState
     await _session.markResolverAuthenticated();
     if (!mounted) return;
     unawaited(warmInspirationGalleryForSignedInUser());
-    await _verificationDialog.showSuccess(
-      context,
-      message: 'Your account has been created successfully.',
+    await _finishSuccessfulAuthCloseAndResume(
+      'Your account has been created successfully.',
     );
-    await _finishSuccessfulAuthCloseAndResume();
   }
 
-  Future<void> _finishSuccessfulAuthCloseAndResume() async {
-    await Future<void>.delayed(
-      PhoneVerificationDialogController.defaultSuccessVisibleDuration,
-    );
-    await _verificationDialog.dismiss();
+  Future<void> _finishSuccessfulAuthCloseAndResume(String successMessage) async {
     if (!mounted) return;
     appDebugLog(
       '[PhoneAuth][guest_auth_sheet] success cleanup '
-      'closing sheet before resume',
+      'closing sheet before success feedback',
     );
-    Navigator.of(context).pop(true);
-    await Future<void>.delayed(const Duration(milliseconds: 260));
-    if (!widget.hostContext.mounted) return;
-    await HomeownerAuthGate.completeAuthAndResume(widget.hostContext);
+    Navigator.of(context).pop(
+      HomeownerGuestAuthSheetResult.authenticated(
+        successMessage: successMessage,
+      ),
+    );
   }
 
   Future<void> _handleSigninResolution(OtpAuthResolution resolution) async {
@@ -683,7 +691,7 @@ class _HomeownerGuestPhoneAuthSheetState
     if (_isLoading) return;
     switch (_step) {
       case HomeownerGuestAuthSheetStep.phone:
-        Navigator.of(context).pop(false);
+        Navigator.of(context).pop(const HomeownerGuestAuthSheetResult.dismissed());
         return;
       case HomeownerGuestAuthSheetStep.otp:
         await _clearGuestAuthState();
