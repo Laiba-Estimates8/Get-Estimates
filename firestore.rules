@@ -438,8 +438,58 @@ service cloud.firestore {
         exists(/databases/$(database)/documents/fabricators_verification/$(request.auth.uid));
     }
 
+    function ownFabricatorDoc() {
+      return get(/databases/$(database)/documents/fabricators/$(request.auth.uid));
+    }
+
+    function ownFabricatorVerificationDoc() {
+      return get(/databases/$(database)/documents/fabricators_verification/$(request.auth.uid));
+    }
+
+    function userDataHasFabricatorSignals(data) {
+      return data != null && (
+        (
+          'accountStatus' in data &&
+          data.accountStatus is string &&
+          data.accountStatus.lower() in [
+            'verification_required',
+            'verification_pending',
+            'pending',
+            'active',
+            'approved'
+          ]
+        ) ||
+        (
+          'verificationStatus' in data &&
+          data.verificationStatus is string &&
+          data.verificationStatus.lower() in [
+            'not_submitted',
+            'pending',
+            'submitted',
+            'verification_submitted',
+            'approved'
+          ]
+        ) ||
+        (
+          'fabricatorType' in data &&
+          isFabricatorTradeType(data.fabricatorType)
+        ) ||
+        (
+          'workCategoryCode' in data &&
+          data.workCategoryCode is string &&
+          data.workCategoryCode != ''
+        ) ||
+        (
+          'fabricatedWorkCategoryCode' in data &&
+          data.fabricatedWorkCategoryCode is string &&
+          data.fabricatedWorkCategoryCode != ''
+        )
+      );
+    }
+
     function isFabricatorAppUser() {
       return hasRole('fabricator') ||
+        userDataHasFabricatorSignals(userDoc().data) ||
         hasOwnFabricatorProfileDoc() ||
         hasOwnFabricatorVerificationDoc();
     }
@@ -695,21 +745,40 @@ service cloud.firestore {
 
     /// Three trades on `users/{uid}.fabricatorType` (or legacy `categoryId`).
     function fabricatorTradeTypeFromUser() {
-      let fabricatedWorkCategoryCode =
+      let fabricatedWorkCategoryCode = userDocExists() &&
         userDoc().data.fabricatedWorkCategoryCode is string
           ? userDoc().data.fabricatedWorkCategoryCode
           : (
-            userDoc().data.workCategoryCode is string
+            userDocExists() && userDoc().data.workCategoryCode is string
               ? userDoc().data.workCategoryCode
-              : ''
+              : (
+                hasOwnFabricatorProfileDoc() &&
+                ownFabricatorDoc().data.workCategoryCode is string
+                  ? ownFabricatorDoc().data.workCategoryCode
+                  : ''
+              )
           );
       let fabricatedWorkCategoryTrade =
         tradeTypeFromFabricatedWorkCategoryCode(fabricatedWorkCategoryCode);
-      let ft = userDoc().data.fabricatorType;
+      let ft = userDocExists() && userDoc().data.fabricatorType is string
+        ? userDoc().data.fabricatorType
+        : (
+          hasOwnFabricatorProfileDoc() &&
+          ownFabricatorDoc().data.fabricatorType is string
+            ? ownFabricatorDoc().data.fabricatorType
+            : ''
+        );
       return fabricatedWorkCategoryTrade != '' ? fabricatedWorkCategoryTrade :
         (isFabricatorTradeType(ft) ? ft :
         tradeTypeFromLegacyCategoryId(
-          userDoc().data.categoryId is string ? userDoc().data.categoryId : ''
+          userDocExists() && userDoc().data.categoryId is string
+            ? userDoc().data.categoryId
+            : (
+              hasOwnFabricatorProfileDoc() &&
+              ownFabricatorDoc().data.categoryId is string
+                ? ownFabricatorDoc().data.categoryId
+                : ''
+            )
         ));
     }
 
@@ -745,7 +814,13 @@ service cloud.firestore {
     }
 
     function fabricatorCityFromUser() {
-      return cityFromData(userDoc().data);
+      return userDocExists() && cityFromData(userDoc().data) != ''
+        ? cityFromData(userDoc().data)
+        : (
+          hasOwnFabricatorProfileDoc()
+            ? cityFromData(ownFabricatorDoc().data)
+            : ''
+        );
     }
 
     function homeownerCityFromProject(project) {
