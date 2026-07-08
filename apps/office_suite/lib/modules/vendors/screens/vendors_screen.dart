@@ -3,6 +3,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
+import 'package:office_suite/core/logging/office_suite_logger.dart';
 import 'package:office_suite/features/fabricator_verification/domain/entities/fabricator_verification_record.dart';
 import 'package:office_suite/features/fabricator_verification/fabricator_verification_feature.dart';
 import 'package:office_suite/features/fabricator_verification/presentation/cubit/fabricator_verification_detail_cubit.dart';
@@ -29,6 +30,8 @@ class _VendorsScreenState extends State<VendorsScreen> {
   final _service = VendorsService();
   String _search = '';
   String _filter = 'All';
+
+  String get _traceId => OfficeSuiteLogger.ensureTraceId('vendors');
 
   @override
   Widget build(BuildContext context) {
@@ -197,6 +200,15 @@ class _VendorsScreenState extends State<VendorsScreen> {
   }
 
   Future<void> _showCreateDialog(BuildContext context) async {
+    OfficeSuiteLogger.uiAction(
+      'open_fabricator_create_dialog',
+      feature: 'vendors',
+      route: '/vendors',
+      fields: <String, Object?>{
+        'owner': '_VendorsScreenState',
+        'traceId': _traceId,
+      },
+    );
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
@@ -205,6 +217,19 @@ class _VendorsScreenState extends State<VendorsScreen> {
   }
 
   void _showProfile(BuildContext context, FabricatorVerificationRecord record) {
+    OfficeSuiteLogger.uiAction(
+      'open_fabricator_profile',
+      feature: 'vendors',
+      route: '/vendors',
+      uid: record.uid,
+      fields: <String, Object?>{
+        'owner': '_VendorsScreenState',
+        'verificationStatus': record.verificationStatus,
+        'hasLicenseDocument': record.licenseUrl.isNotEmpty,
+        'legalDocumentCount': record.legalDocumentUrls.length,
+        'traceId': _traceId,
+      },
+    );
     showDialog<void>(
       context: context,
       builder: (_) => _FabricatorProfileDialog(
@@ -838,12 +863,35 @@ class _DocumentsTabState extends State<_DocumentsTab> {
   bool _uploading = false;
 
   Future<void> _pickAndUpload() async {
+    final traceId = OfficeSuiteLogger.ensureTraceId('vendors');
+    OfficeSuiteLogger.uiAction(
+      'pick_verification_document',
+      feature: 'vendors',
+      route: '/vendors',
+      uid: widget.fabricator.id,
+      fields: <String, Object?>{
+        'owner': '_DocumentsTabState',
+        'documentGroup': 'legal_documents',
+        'traceId': traceId,
+      },
+    );
     final result = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: const ['pdf', 'jpg', 'jpeg', 'png'],
       withData: true,
     );
-    if (result == null || result.files.isEmpty) return;
+    if (result == null || result.files.isEmpty) {
+      OfficeSuiteLogger.info('ui_action', <String, Object?>{
+        'action': 'pick_verification_document_cancelled',
+        'feature': 'vendors',
+        'route': '/vendors',
+        'uid': widget.fabricator.id,
+        'owner': '_DocumentsTabState',
+        'documentGroup': 'legal_documents',
+        'traceId': traceId,
+      });
+      return;
+    }
 
     setState(() => _uploading = true);
     try {
@@ -853,6 +901,20 @@ class _DocumentsTabState extends State<_DocumentsTab> {
         throw Exception('Could not read file bytes.');
       }
 
+      final extension = _fileExtension(file.name);
+      OfficeSuiteLogger.info('firestore_write_start', <String, Object?>{
+        'feature': 'vendors',
+        'route': '/vendors',
+        'uid': widget.fabricator.id,
+        'owner': '_DocumentsTabState',
+        'collection': 'vendors',
+        'operation': 'append_legal_document',
+        'documentGroup': 'legal_documents',
+        'existingDocumentCount': widget.fabricator.legalDocumentUrls.length,
+        'selectedFileExtension': extension,
+        'selectedFileSizeBytes': bytes.length,
+        'traceId': traceId,
+      });
       final url = await StorageService().uploadFile(
         path:
             'fabricators/${widget.fabricator.id}/docs/${DateTime.now().millisecondsSinceEpoch}_${file.name}',
@@ -864,6 +926,19 @@ class _DocumentsTabState extends State<_DocumentsTab> {
       await widget.service.updateVendor(widget.fabricator.id, {
         'legalDocumentUrls': newUrls,
       });
+      OfficeSuiteLogger.info('firestore_write_success', <String, Object?>{
+        'feature': 'vendors',
+        'route': '/vendors',
+        'uid': widget.fabricator.id,
+        'owner': '_DocumentsTabState',
+        'collection': 'vendors',
+        'operation': 'append_legal_document',
+        'documentGroup': 'legal_documents',
+        'documentCountAfter': newUrls.length,
+        'selectedFileExtension': extension,
+        'selectedFileSizeBytes': bytes.length,
+        'traceId': traceId,
+      });
       widget.onUpdated(widget.fabricator.copyWith(legalDocumentUrls: newUrls));
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -873,7 +948,23 @@ class _DocumentsTabState extends State<_DocumentsTab> {
           ),
         );
       }
-    } catch (error) {
+    } catch (error, stackTrace) {
+      OfficeSuiteLogger.error(
+        'firestore_write_error',
+        <String, Object?>{
+          'feature': 'vendors',
+          'route': '/vendors',
+          'uid': widget.fabricator.id,
+          'owner': '_DocumentsTabState',
+          'collection': 'vendors',
+          'operation': 'append_legal_document',
+          'documentGroup': 'legal_documents',
+          'existingDocumentCount': widget.fabricator.legalDocumentUrls.length,
+          'traceId': traceId,
+        },
+        error: error,
+        stackTrace: stackTrace,
+      );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -889,8 +980,16 @@ class _DocumentsTabState extends State<_DocumentsTab> {
     }
   }
 
+  String _fileExtension(String fileName) {
+    final parts = fileName.split('.');
+    if (parts.length < 2) {
+      return 'unknown';
+    }
+    return parts.last.toLowerCase();
+  }
+
   String _guessMime(String fileName) {
-    final ext = fileName.split('.').last.toLowerCase();
+    final ext = _fileExtension(fileName);
     switch (ext) {
       case 'pdf':
         return 'application/pdf';
@@ -987,28 +1086,83 @@ String _fabricatorDisplayName(FabricatorVerificationRecord record) {
   return 'Fabricator document';
 }
 
-class _ProjectsTab extends StatelessWidget {
+class _ProjectsTab extends StatefulWidget {
   const _ProjectsTab({required this.fabricator, required this.service});
 
   final FabricatorModel fabricator;
   final VendorsService service;
 
   @override
+  State<_ProjectsTab> createState() => _ProjectsTabState();
+}
+
+class _ProjectsTabState extends State<_ProjectsTab> {
+  int? _lastLoggedCount;
+  String? _lastLoggedState;
+
+  @override
+  void initState() {
+    super.initState();
+    OfficeSuiteLogger.info('firestore_stream_subscribe', <String, Object?>{
+      'feature': 'vendors',
+      'route': '/vendors',
+      'uid': widget.fabricator.id,
+      'owner': '_ProjectsTabState',
+      'collection': 'bid_projects',
+      'query': 'fabricator_projects_stream',
+      'traceId': OfficeSuiteLogger.ensureTraceId('vendors'),
+    });
+  }
+
+  void _logStreamEvent(String state, int count) {
+    if (_lastLoggedState == state && _lastLoggedCount == count) {
+      return;
+    }
+    _lastLoggedState = state;
+    _lastLoggedCount = count;
+    OfficeSuiteLogger.info('firestore_stream_event', <String, Object?>{
+      'feature': 'vendors',
+      'route': '/vendors',
+      'uid': widget.fabricator.id,
+      'owner': '_ProjectsTabState',
+      'collection': 'bid_projects',
+      'query': 'fabricator_projects_stream',
+      'streamState': state,
+      'resultCount': count,
+      'traceId': OfficeSuiteLogger.ensureTraceId('vendors'),
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     return StreamBuilder<QuerySnapshot>(
-      stream: service.getProjectsStream(fabricator.id),
+      stream: widget.service.getProjectsStream(widget.fabricator.id),
       builder: (context, snapshot) {
         final docs = snapshot.data?.docs ?? const [];
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
         }
+        if (snapshot.hasError) {
+          OfficeSuiteLogger.error('firestore_stream_error', <String, Object?>{
+            'feature': 'vendors',
+            'route': '/vendors',
+            'uid': widget.fabricator.id,
+            'owner': '_ProjectsTabState',
+            'collection': 'bid_projects',
+            'query': 'fabricator_projects_stream',
+            'streamState': 'error',
+            'traceId': OfficeSuiteLogger.ensureTraceId('vendors'),
+          }, error: snapshot.error);
+        }
         if (docs.isEmpty) {
+          _logStreamEvent('empty', 0);
           return const Center(
             child: _EmptyDocsCard(
               message: 'No projects linked to this fabricator yet.',
             ),
           );
         }
+        _logStreamEvent('success', docs.length);
         final projects = docs
             .map(FabricatorProjectModel.fromFirestore)
             .toList();
@@ -1090,8 +1244,21 @@ class _FabricatorFormDialogState extends State<_FabricatorFormDialog> {
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
+    final traceId = OfficeSuiteLogger.ensureTraceId('vendors');
     setState(() => _saving = true);
     try {
+      OfficeSuiteLogger.info('firestore_write_start', <String, Object?>{
+        'feature': 'vendors',
+        'route': '/vendors',
+        'owner': '_FabricatorFormDialogState',
+        'collection': 'vendors',
+        'operation': 'create_vendor',
+        'hasOwnerName': _owner.text.trim().isNotEmpty,
+        'hasPhone': _phone.text.trim().isNotEmpty,
+        'hasBusinessAddress': _address.text.trim().isNotEmpty,
+        'businessNameLength': _bizName.text.trim().length,
+        'traceId': traceId,
+      });
       await widget.service.createVendor(
         FabricatorModel(
           id: '',
@@ -1106,6 +1273,18 @@ class _FabricatorFormDialogState extends State<_FabricatorFormDialog> {
           updatedAt: DateTime.now(),
         ),
       );
+      OfficeSuiteLogger.info('firestore_write_success', <String, Object?>{
+        'feature': 'vendors',
+        'route': '/vendors',
+        'owner': '_FabricatorFormDialogState',
+        'collection': 'vendors',
+        'operation': 'create_vendor',
+        'hasOwnerName': _owner.text.trim().isNotEmpty,
+        'hasPhone': _phone.text.trim().isNotEmpty,
+        'hasBusinessAddress': _address.text.trim().isNotEmpty,
+        'businessNameLength': _bizName.text.trim().length,
+        'traceId': traceId,
+      });
       if (mounted) {
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1115,7 +1294,24 @@ class _FabricatorFormDialogState extends State<_FabricatorFormDialog> {
           ),
         );
       }
-    } catch (error) {
+    } catch (error, stackTrace) {
+      OfficeSuiteLogger.error(
+        'firestore_write_error',
+        <String, Object?>{
+          'feature': 'vendors',
+          'route': '/vendors',
+          'owner': '_FabricatorFormDialogState',
+          'collection': 'vendors',
+          'operation': 'create_vendor',
+          'hasOwnerName': _owner.text.trim().isNotEmpty,
+          'hasPhone': _phone.text.trim().isNotEmpty,
+          'hasBusinessAddress': _address.text.trim().isNotEmpty,
+          'businessNameLength': _bizName.text.trim().length,
+          'traceId': traceId,
+        },
+        error: error,
+        stackTrace: stackTrace,
+      );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -1269,7 +1465,25 @@ class _DocCard extends StatefulWidget {
 class _DocCardState extends State<_DocCard> {
   bool _expanded = false;
 
+  String get _documentKind => widget.title.toLowerCase().contains('license')
+      ? 'license'
+      : 'legal_document';
+
+  Map<String, Object?> get _documentLogFields => <String, Object?>{
+    'owner': '_DocCardState',
+    'documentKind': _documentKind,
+    'documentHasPath': widget.documentPath.isNotEmpty,
+    'documentPreviewType': _canPreviewInline ? 'image' : 'file',
+    'traceId': OfficeSuiteLogger.ensureTraceId('vendors'),
+  };
+
   void _showPreviewDialog(BuildContext context) {
+    OfficeSuiteLogger.uiAction(
+      'open_document_preview_dialog',
+      feature: 'vendors',
+      route: '/vendors',
+      fields: _documentLogFields,
+    );
     showDialog<void>(
       context: context,
       builder: (context) {
@@ -1320,6 +1534,18 @@ class _DocCardState extends State<_DocCard> {
                         widget.documentUrl,
                         fit: BoxFit.contain,
                         errorBuilder: (context, error, stackTrace) {
+                          OfficeSuiteLogger.error(
+                            'debug_log',
+                            <String, Object?>{
+                              'scope': 'vendors',
+                              'feature': 'vendors',
+                              'route': '/vendors',
+                              ..._documentLogFields,
+                              'message': 'preview_dialog_image_load_failed',
+                            },
+                            error: error,
+                            stackTrace: stackTrace,
+                          );
                           return _DocPreviewUnavailable(
                             title: 'Preview unavailable',
                             message:
@@ -1367,7 +1593,18 @@ class _DocCardState extends State<_DocCard> {
       child: Column(
         children: [
           InkWell(
-            onTap: () => setState(() => _expanded = !_expanded),
+            onTap: () {
+              final nextExpanded = !_expanded;
+              OfficeSuiteLogger.uiAction(
+                nextExpanded
+                    ? 'expand_verification_document'
+                    : 'collapse_verification_document',
+                feature: 'vendors',
+                route: '/vendors',
+                fields: _documentLogFields,
+              );
+              setState(() => _expanded = nextExpanded);
+            },
             borderRadius: BorderRadius.circular(12),
             child: Padding(
               padding: const EdgeInsets.all(14),
@@ -1454,6 +1691,19 @@ class _DocCardState extends State<_DocCard> {
                                   widget.documentUrl,
                                   fit: BoxFit.cover,
                                   errorBuilder: (context, error, stackTrace) {
+                                    OfficeSuiteLogger.error(
+                                      'debug_log',
+                                      <String, Object?>{
+                                        'scope': 'vendors',
+                                        'feature': 'vendors',
+                                        'route': '/vendors',
+                                        ..._documentLogFields,
+                                        'message':
+                                            'inline_document_preview_load_failed',
+                                      },
+                                      error: error,
+                                      stackTrace: stackTrace,
+                                    );
                                     return const _DocPreviewUnavailable(
                                       title: 'Preview unavailable',
                                       message:

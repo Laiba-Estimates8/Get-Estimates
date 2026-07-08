@@ -1,10 +1,10 @@
 import 'package:app/features/estimates/shared/data/services/homeowner_estimate_pdf_builder.dart';
 import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_pdf_share.dart';
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/shared/widgets/embedded_svg_picture.dart';
 import 'package:app/shared/widgets/estimate_folder_icons.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/features/estimates/shared/data/services/saved_estimate_cloud_service.dart';
 import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_feature_access.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
@@ -86,7 +86,8 @@ class HomeOwnerCeilingsEstimatePage extends StatefulWidget {
 
 class _HomeOwnerCeilingsEstimatePageState
     extends State<HomeOwnerCeilingsEstimatePage> {
-  static const _fallbackPreviewImageAsset = 'assets/images/placeholder_image.png';
+  static const _fallbackPreviewImageAsset =
+      'assets/images/placeholder_image.png';
   static const _defaultPricePerSqft = 15.0;
   static const _adminPricingLineId = 'ceilings.default';
 
@@ -653,7 +654,17 @@ class _HomeOwnerCeilingsEstimatePageState
         screenName: 'HomeOwnerCeilingsEstimatePage',
       );
     } catch (e) {
-      appDebugLog('Delete saved estimate error: $e');
+      HomeownerLogger.repositoryWriteError(
+        feature: 'estimates',
+        route: 'HomeOwnerCeilingsEstimatePage',
+        operation: 'deleteSavedEstimateUi',
+        durationMs: 0,
+        error: e,
+        fields: <String, Object?>{
+          'designId': _designId,
+          'savedEstimateFirestoreDocId': docId,
+        },
+      );
       if (mounted) {
         await AppMessagePopup.show(
           context,
@@ -952,7 +963,20 @@ class _HomeOwnerCeilingsEstimatePageState
       if (!mounted) return;
       setState(() => _marketplacePosted = true);
       await AppSuccessFeedback.show(context, 'Posted in marketplace.');
-    } catch (e) {
+    } catch (e, stackTrace) {
+      HomeownerLogger.repositoryWriteError(
+        feature: 'estimates',
+        route: 'HomeOwnerCeilingsEstimatePage',
+        operation: 'postMarketplaceProject',
+        durationMs: 0,
+        error: e,
+        stackTrace: stackTrace,
+        fields: <String, Object?>{
+          'designId': _designId,
+          'title': title,
+          'scope': 'ceilings',
+        },
+      );
       if (!mounted) return;
       await AppMessagePopup.show(
         context,

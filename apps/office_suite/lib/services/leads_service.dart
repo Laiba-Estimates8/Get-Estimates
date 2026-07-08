@@ -48,9 +48,9 @@ class LeadsService {
       _db.collection(_col).doc(id).update(data);
 
   Future<void> assignLead(String id, String? userId) => updateLead(id, {
-        'assignedTo': userId,
-        'status': userId != null ? LeadStatus.assigned : LeadStatus.newLead,
-      });
+    'assignedTo': userId,
+    'status': userId != null ? LeadStatus.assigned : LeadStatus.newLead,
+  });
 
   Future<void> updateStatus(String id, String status) =>
       updateLead(id, {'status': status});

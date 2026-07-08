@@ -74,8 +74,10 @@ class _FSEHomeViewState extends State<_FSEHomeView> {
     }
 
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream:
-          FirebaseFirestore.instance.collection('users').doc(uid).snapshots(),
+      stream: FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .snapshots(),
       builder: (context, userSnap) {
         final assignedKeys = _assignmentKeys(uid, userSnap.data?.data());
         return StreamBuilder<QuerySnapshot>(
@@ -83,29 +85,41 @@ class _FSEHomeViewState extends State<_FSEHomeView> {
           builder: (context, taskSnap) {
             final allTasks = taskSnap.hasData
                 ? taskSnap.data!.docs
-                    .map(TaskModel.fromFirestore)
-                    .where((t) => assignedKeys.contains(t.assignedTo.trim()))
-                    .toList()
+                      .map(TaskModel.fromFirestore)
+                      .where((t) => assignedKeys.contains(t.assignedTo.trim()))
+                      .toList()
                 : <TaskModel>[];
 
             final completed = allTasks
-                .where((t) =>
-                    _normStatus(t.status) == _normStatus(TaskStatus.completed))
+                .where(
+                  (t) =>
+                      _normStatus(t.status) ==
+                      _normStatus(TaskStatus.completed),
+                )
                 .length;
             final active = allTasks
-                .where((t) =>
-                    _normStatus(t.status) == _normStatus(TaskStatus.inProgress))
+                .where(
+                  (t) =>
+                      _normStatus(t.status) ==
+                      _normStatus(TaskStatus.inProgress),
+                )
                 .length;
             final pending = allTasks
-                .where((t) =>
-                    _normStatus(t.status) == _normStatus(TaskStatus.pending))
+                .where(
+                  (t) =>
+                      _normStatus(t.status) == _normStatus(TaskStatus.pending),
+                )
                 .length;
 
-            final activeTasks = allTasks
-                .where((t) =>
-                    _normStatus(t.status) == _normStatus(TaskStatus.inProgress))
-                .toList()
-              ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+            final activeTasks =
+                allTasks
+                    .where(
+                      (t) =>
+                          _normStatus(t.status) ==
+                          _normStatus(TaskStatus.inProgress),
+                    )
+                    .toList()
+                  ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
             return SingleChildScrollView(
               padding: const EdgeInsets.all(16),
@@ -165,15 +179,17 @@ class _FSEHomeViewState extends State<_FSEHomeView> {
                   ),
                   const SizedBox(height: 20),
                   AppSectionHeader(
-                      title: 'Active Tasks',
-                      subtitle: 'Tasks currently in progress'),
+                    title: 'Active Tasks',
+                    subtitle: 'Tasks currently in progress',
+                  ),
                   const SizedBox(height: 10),
                   if (activeTasks.isEmpty)
                     const Card(
                       child: Padding(
                         padding: EdgeInsets.all(24),
-                        child:
-                            Center(child: Text('No active tasks right now.')),
+                        child: Center(
+                          child: Text('No active tasks right now.'),
+                        ),
                       ),
                     )
                   else
@@ -219,9 +235,10 @@ class _FSETaskCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(task.taskType,
-                      style:
-                          AppText.body.copyWith(fontWeight: FontWeight.w700)),
+                  Text(
+                    task.taskType,
+                    style: AppText.body.copyWith(fontWeight: FontWeight.w700),
+                  ),
                   const SizedBox(height: 2),
                   Text(
                     'Created: ${_fmtDate(task.createdAt)}',
@@ -280,7 +297,7 @@ String _fmtDate(DateTime d) {
     'Sep',
     'Oct',
     'Nov',
-    'Dec'
+    'Dec',
   ];
   return '${d.day} ${m[d.month - 1]} ${d.year}';
 }

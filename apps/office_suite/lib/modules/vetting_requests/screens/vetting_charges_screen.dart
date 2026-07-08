@@ -57,14 +57,14 @@ class _VettingChargesScreenState extends State<VettingChargesScreen> {
         updatedBy: AuthService().currentUser?.uid,
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Vetting charges updated')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Vetting charges updated')));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to save: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Failed to save: $e')));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -88,8 +88,10 @@ class _VettingChargesScreenState extends State<VettingChargesScreen> {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.price_change_outlined,
-                        color: AppColors.primary),
+                    const Icon(
+                      Icons.price_change_outlined,
+                      color: AppColors.primary,
+                    ),
                     const SizedBox(width: 10),
                     Text('Vetting Category Charges', style: AppText.h3),
                   ],
@@ -105,9 +107,7 @@ class _VettingChargesScreenState extends State<VettingChargesScreen> {
                     padding: const EdgeInsets.only(bottom: 10),
                     child: Row(
                       children: [
-                        Expanded(
-                          child: Text(entry.key, style: AppText.body),
-                        ),
+                        Expanded(child: Text(entry.key, style: AppText.body)),
                         const SizedBox(width: 10),
                         Expanded(
                           child: TextFormField(
@@ -164,7 +164,9 @@ class _VettingChargesScreenState extends State<VettingChargesScreen> {
                           width: 14,
                           height: 14,
                           child: CircularProgressIndicator(
-                              strokeWidth: 2, color: Colors.white),
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
                         )
                       : const Icon(Icons.save_outlined, size: 16),
                   label: Text(_saving ? 'Saving...' : 'Save Charges'),

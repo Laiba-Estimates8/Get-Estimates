@@ -1,5 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/foundation.dart';
+import 'package:office_suite/core/logging/office_suite_logger.dart';
 
 class VettingPricingService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
@@ -34,17 +34,22 @@ class VettingPricingService {
   ) async {
     if (!rawParsed.containsKey(_legacyChargeKey)) return;
     try {
-      await _db.collection(_col).doc(_doc).set(
-        {
-          'charges': merged.map((k, v) => MapEntry(k, v)),
-          'updatedAt': FieldValue.serverTimestamp(),
-          'updatedBy': 'auto:migrate-safety-grill-to-railings-grills',
-        },
-        SetOptions(merge: true),
-      );
+      await _db.collection(_col).doc(_doc).set({
+        'charges': merged.map((k, v) => MapEntry(k, v)),
+        'updatedAt': FieldValue.serverTimestamp(),
+        'updatedBy': 'auto:migrate-safety-grill-to-railings-grills',
+      }, SetOptions(merge: true));
     } catch (e, st) {
-      debugPrint(
-        '[VettingPricingService] Could not persist migrated charge keys: $e\n$st',
+      OfficeSuiteLogger.warning(
+        'firestore_write_error',
+        <String, Object?>{
+          'feature': 'vetting_pricing',
+          'route': '/vetting-charges',
+          'operation': 'persist_migrated_charge_keys',
+          'traceId': OfficeSuiteLogger.ensureTraceId('vetting-pricing'),
+        },
+        error: e,
+        stackTrace: st,
       );
     }
   }

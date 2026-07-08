@@ -1,6 +1,7 @@
 import 'package:app/shared/models/homeowner_auth_access.dart';
 import 'package:app/features/auth/presentation/navigation/homeowner_auth_gate.dart';
 import 'package:app/features/estimates/shared/data/stores/saved_estimates_store.dart';
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
 import 'package:app/features/estimates/saved_estimates/presentation/pages/homeowner_estimates_page.dart';
 import 'package:app/features/projects/data/stores/saved_projects_store.dart';
@@ -57,6 +58,13 @@ class HomeOwnerMainShellState extends State<HomeOwnerMainShell>
   void selectTab(int index) {
     final nextTab = HomeOwnerNavTabX.fromIndex(index);
     if (_selectedTab == nextTab) return;
+    HomeownerLogger.uiAction('shell_tab_select_programmatic', <String, Object?>{
+      'feature': 'shell',
+      'route': nextTab.routeName,
+      'traceId': HomeownerLogger.activeTraceId,
+      'fromTab': _selectedTab.name,
+      'toTab': nextTab.name,
+    });
     setState(() => _selectedTab = nextTab);
   }
 
@@ -65,6 +73,12 @@ class HomeOwnerMainShellState extends State<HomeOwnerMainShell>
     final requestedTab = HomeOwnerNavTabX.fromIndex(index);
     if (requestedTab == HomeOwnerNavTab.home &&
         _selectedTab == HomeOwnerNavTab.home) {
+      HomeownerLogger.uiAction('shell_home_reselect', <String, Object?>{
+        'feature': 'shell',
+        'route': requestedTab.routeName,
+        'traceId': HomeownerLogger.activeTraceId,
+        'tab': requestedTab.name,
+      });
       HomeTabReselectScroll.scrollHomeToTop();
       return;
     }
@@ -73,6 +87,12 @@ class HomeOwnerMainShellState extends State<HomeOwnerMainShell>
 
   @override
   void showHomeOwnerSavedTab(HomeOwnerSavedTab tab) {
+    HomeownerLogger.uiAction('shell_saved_tab_open', <String, Object?>{
+      'feature': 'shell',
+      'route': HomeOwnerNavTab.saved.routeName,
+      'traceId': HomeownerLogger.activeTraceId,
+      'savedTab': tab.name,
+    });
     setState(() {
       _savedPrimaryTab = tab;
       _selectedTab = HomeOwnerNavTab.saved;
@@ -83,9 +103,22 @@ class HomeOwnerMainShellState extends State<HomeOwnerMainShell>
     final nextTab = HomeOwnerNavTabX.fromIndex(index);
     if (nextTab == HomeOwnerNavTab.home &&
         _selectedTab == HomeOwnerNavTab.home) {
+      HomeownerLogger.uiAction('shell_home_reselect', <String, Object?>{
+        'feature': 'shell',
+        'route': nextTab.routeName,
+        'traceId': HomeownerLogger.activeTraceId,
+        'tab': nextTab.name,
+      });
       HomeTabReselectScroll.scrollHomeToTop();
       return;
     }
+    HomeownerLogger.uiAction('shell_bottom_nav_tap', <String, Object?>{
+      'feature': 'shell',
+      'route': nextTab.routeName,
+      'traceId': HomeownerLogger.activeTraceId,
+      'fromTab': _selectedTab.name,
+      'toTab': nextTab.name,
+    });
     if (nextTab.requiresAuthentication && !HomeownerAuthGate.isAuthenticated) {
       await HomeownerAuthGate.requireAuth(
         context,

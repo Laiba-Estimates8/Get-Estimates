@@ -40,7 +40,8 @@ class _UsersScreenState extends State<UsersScreen> {
   void initState() {
     super.initState();
     _searchCtrl.addListener(
-        () => setState(() => _search = _searchCtrl.text.toLowerCase().trim()));
+      () => setState(() => _search = _searchCtrl.text.toLowerCase().trim()),
+    );
   }
 
   @override
@@ -93,9 +94,11 @@ class _UsersScreenState extends State<UsersScreen> {
     if (!mounted) return;
     messenger.showSnackBar(
       SnackBar(
-        content: Text(failed == 0
-            ? 'Removed $ok legacy employee${ok == 1 ? '' : 's'}.'
-            : 'Removed $ok, failed $failed. Check rules / network.'),
+        content: Text(
+          failed == 0
+              ? 'Removed $ok legacy employee${ok == 1 ? '' : 's'}.'
+              : 'Removed $ok, failed $failed. Check rules / network.',
+        ),
       ),
     );
   }
@@ -112,61 +115,63 @@ class _UsersScreenState extends State<UsersScreen> {
           Container(
             color: primary,
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-            child: LayoutBuilder(builder: (context, constraints) {
-              final compact = constraints.maxWidth < 740;
-              final title = Row(
-                children: [
-                  const Icon(Icons.people, color: Colors.white, size: 28),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Employee Management',
-                          style: AppText.h2.copyWith(color: Colors.white),
-                        ),
-                        Text(
-                          'Tap employee to open profile',
-                          style: AppText.label.copyWith(color: Colors.white70),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              );
-              final button = FilledButton.icon(
-                onPressed: () async {
-                  await Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const CreateUserScreen()),
-                  );
-                },
-                icon: const Icon(Icons.person_add, size: 16),
-                label: const Text('New Employee'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: primary,
-                ),
-              );
-              if (compact) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final compact = constraints.maxWidth < 740;
+                final title = Row(
                   children: [
-                    title,
-                    const SizedBox(height: 8),
+                    const Icon(Icons.people, color: Colors.white, size: 28),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Employee Management',
+                            style: AppText.h2.copyWith(color: Colors.white),
+                          ),
+                          Text(
+                            'Tap employee to open profile',
+                            style: AppText.label.copyWith(
+                              color: Colors.white70,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+                final button = FilledButton.icon(
+                  onPressed: () async {
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const CreateUserScreen(),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.person_add, size: 16),
+                  label: const Text('New Employee'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: primary,
+                  ),
+                );
+                if (compact) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [title, const SizedBox(height: 8), button],
+                  );
+                }
+                return Row(
+                  children: [
+                    Expanded(child: title),
+                    const SizedBox(width: 12),
                     button,
                   ],
                 );
-              }
-              return Row(
-                children: [
-                  Expanded(child: title),
-                  const SizedBox(width: 12),
-                  button,
-                ],
-              );
-            }),
+              },
+            ),
           ),
 
           // ── Search bar ────────────────────────────────────────────────────
@@ -187,8 +192,10 @@ class _UsersScreenState extends State<UsersScreen> {
                         },
                       )
                     : null,
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
               ),
             ),
           ),
@@ -211,9 +218,12 @@ class _UsersScreenState extends State<UsersScreen> {
                 final isSuperAdmin = _isExecutiveRole(widget.viewerRole);
                 final legacyDocs = isSuperAdmin
                     ? docs
-                        .where((d) => UserManagementService
-                            .isLegacyDemoEmployee(d.data()))
-                        .toList()
+                          .where(
+                            (d) => UserManagementService.isLegacyDemoEmployee(
+                              d.data(),
+                            ),
+                          )
+                          .toList()
                     : const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
 
                 // Client-side filter by search
@@ -221,8 +231,8 @@ class _UsersScreenState extends State<UsersScreen> {
                   docs = docs.where((doc) {
                     final d = doc.data();
                     final name = (d['name'] as String? ?? '').toLowerCase();
-                    final empId =
-                        (d['employeeId'] as String? ?? '').toLowerCase();
+                    final empId = (d['employeeId'] as String? ?? '')
+                        .toLowerCase();
                     return name.contains(_search) || empId.contains(_search);
                   }).toList();
                 }
@@ -232,15 +242,19 @@ class _UsersScreenState extends State<UsersScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.search_off,
-                            size: 56, color: Colors.grey[300]),
+                        Icon(
+                          Icons.search_off,
+                          size: 56,
+                          color: Colors.grey[300],
+                        ),
                         const SizedBox(height: 12),
                         Text(
                           _search.isNotEmpty
                               ? 'No employees match "$_search"'
                               : 'No employees yet.',
-                          style: AppText.h3
-                              .copyWith(color: AppColors.textSecondary),
+                          style: AppText.h3.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
                         ),
                         if (_search.isEmpty) ...[
                           const SizedBox(height: 8),
@@ -248,7 +262,8 @@ class _UsersScreenState extends State<UsersScreen> {
                             onPressed: () => Navigator.push(
                               context,
                               MaterialPageRoute(
-                                  builder: (_) => const CreateUserScreen()),
+                                builder: (_) => const CreateUserScreen(),
+                              ),
                             ),
                             icon: const Icon(Icons.person_add),
                             label: const Text('Create first employee'),
@@ -272,8 +287,7 @@ class _UsersScreenState extends State<UsersScreen> {
                             _confirmLegacyCleanup(context, legacyDocs),
                       );
                     }
-                    final adjusted =
-                        legacyDocs.isNotEmpty ? index - 1 : index;
+                    final adjusted = legacyDocs.isNotEmpty ? index - 1 : index;
                     final doc = docs[adjusted];
                     final data = doc.data();
                     final docId = doc.id;
@@ -282,8 +296,9 @@ class _UsersScreenState extends State<UsersScreen> {
                       docId: docId,
                       service: _service,
                       canEdit: canEdit,
-                      canEditJoinDate:
-                          canEditEmployeeJoinDate(widget.viewerRole),
+                      canEditJoinDate: canEditEmployeeJoinDate(
+                        widget.viewerRole,
+                      ),
                       canDelete: canDelete,
                     );
                   },
@@ -326,15 +341,13 @@ class _LegacyCleanupBanner extends StatelessWidget {
                   Text(
                     '$count legacy demo employee${count == 1 ? '' : 's'} '
                     'detected',
-                    style: AppText.body
-                        .copyWith(fontWeight: FontWeight.w700),
+                    style: AppText.body.copyWith(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     'Accounts created by the old portal seed or with '
                     '@crm.pk emails. Tap to remove.',
-                    style: AppText.label
-                        .copyWith(color: Colors.amber.shade900),
+                    style: AppText.label.copyWith(color: Colors.amber.shade900),
                   ),
                 ],
               ),
@@ -463,8 +476,8 @@ class _UserTile extends StatelessWidget {
     final name = ((data['fullName'] as String?)?.trim().isNotEmpty ?? false)
         ? (data['fullName'] as String).trim()
         : ((data['name'] as String?)?.trim().isNotEmpty ?? false)
-            ? (data['name'] as String).trim()
-            : 'Unnamed';
+        ? (data['name'] as String).trim()
+        : 'Unnamed';
     final email = data['email'] as String? ?? '';
     final phone = data['phone'] as String? ?? '';
     final isActive = data['isActive'] as bool? ?? true;
@@ -489,7 +502,10 @@ class _UserTile extends StatelessWidget {
                 child: Text(
                   name.isNotEmpty ? name[0].toUpperCase() : '?',
                   style: TextStyle(
-                      color: color, fontWeight: FontWeight.bold, fontSize: 16),
+                    color: color,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
                 ),
               ),
               const SizedBox(width: 14),
@@ -503,23 +519,30 @@ class _UserTile extends StatelessWidget {
                     Row(
                       children: [
                         Expanded(
-                          child: Text(name,
-                              style: AppText.h3,
-                              overflow: TextOverflow.ellipsis),
+                          child: Text(
+                            name,
+                            style: AppText.h3,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                         if (!isActive)
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 2),
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: Colors.red.shade100,
                               borderRadius: BorderRadius.circular(4),
                             ),
-                            child: Text('INACTIVE',
-                                style: TextStyle(
-                                    fontSize: 9,
-                                    color: Colors.red.shade700,
-                                    fontWeight: FontWeight.w700)),
+                            child: Text(
+                              'INACTIVE',
+                              style: TextStyle(
+                                fontSize: 9,
+                                color: Colors.red.shade700,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           ),
                       ],
                     ),
@@ -528,7 +551,9 @@ class _UserTile extends StatelessWidget {
                     // Role chip
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 2),
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: color.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(12),
@@ -536,9 +561,10 @@ class _UserTile extends StatelessWidget {
                       child: Text(
                         _roleLabel(role),
                         style: TextStyle(
-                            fontSize: 11,
-                            color: color,
-                            fontWeight: FontWeight.w600),
+                          fontSize: 11,
+                          color: color,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -547,20 +573,25 @@ class _UserTile extends StatelessWidget {
                     GestureDetector(
                       onTap: () {
                         Clipboard.setData(ClipboardData(text: employeeId));
-                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                          content: Text('Copied: $employeeId'),
-                          duration: const Duration(seconds: 2),
-                        ));
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Copied: $employeeId'),
+                            duration: const Duration(seconds: 2),
+                          ),
+                        );
                       },
                       child: Row(
                         children: [
                           Icon(Icons.badge, size: 12, color: Colors.grey[600]),
                           const SizedBox(width: 4),
-                          Text(employeeId,
-                              style: const TextStyle(
-                                  fontFamily: 'monospace',
-                                  fontSize: 11,
-                                  letterSpacing: 0.8)),
+                          Text(
+                            employeeId,
+                            style: const TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 11,
+                              letterSpacing: 0.8,
+                            ),
+                          ),
                           const SizedBox(width: 4),
                           Icon(Icons.copy, size: 10, color: Colors.grey[400]),
                         ],
@@ -569,9 +600,15 @@ class _UserTile extends StatelessWidget {
 
                     if (phone.isNotEmpty)
                       _SubRow(
-                          Icons.phone_outlined, phone, Colors.grey.shade600),
-                    _SubRow(Icons.payments_outlined, 'PKR ${salary.toString()}',
-                        Colors.grey.shade600),
+                        Icons.phone_outlined,
+                        phone,
+                        Colors.grey.shade600,
+                      ),
+                    _SubRow(
+                      Icons.payments_outlined,
+                      'PKR ${salary.toString()}',
+                      Colors.grey.shade600,
+                    ),
                   ],
                 ),
               ),
@@ -580,8 +617,11 @@ class _UserTile extends StatelessWidget {
               Column(
                 children: [
                   IconButton(
-                    icon: Icon(Icons.account_circle_outlined,
-                        color: color, size: 22),
+                    icon: Icon(
+                      Icons.account_circle_outlined,
+                      color: color,
+                      size: 22,
+                    ),
                     tooltip: 'View Profile',
                     onPressed: () => _openProfile(context),
                     padding: EdgeInsets.zero,
@@ -589,8 +629,11 @@ class _UserTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   PopupMenuButton<String>(
-                    icon: Icon(Icons.more_vert,
-                        color: Colors.grey[500], size: 18),
+                    icon: Icon(
+                      Icons.more_vert,
+                      color: Colors.grey[500],
+                      size: 18,
+                    ),
                     tooltip: 'Options',
                     onSelected: (action) async {
                       if (action == 'profile') {
@@ -599,15 +642,15 @@ class _UserTile extends StatelessWidget {
                         await service.deactivateUser(uid);
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                  content: Text('User deactivated')));
+                            const SnackBar(content: Text('User deactivated')),
+                          );
                         }
                       } else if (action == 'reactivate') {
                         await service.reactivateUser(uid);
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                  content: Text('User reactivated')));
+                            const SnackBar(content: Text('User reactivated')),
+                          );
                         }
                       } else if (action == 'delete') {
                         final confirmed = await showDialog<bool>(
@@ -621,15 +664,14 @@ class _UserTile extends StatelessWidget {
                             ),
                             actions: [
                               TextButton(
-                                onPressed: () =>
-                                    Navigator.of(ctx).pop(false),
+                                onPressed: () => Navigator.of(ctx).pop(false),
                                 child: const Text('Cancel'),
                               ),
                               FilledButton(
                                 style: FilledButton.styleFrom(
-                                    backgroundColor: Colors.red),
-                                onPressed: () =>
-                                    Navigator.of(ctx).pop(true),
+                                  backgroundColor: Colors.red,
+                                ),
+                                onPressed: () => Navigator.of(ctx).pop(true),
                                 child: const Text('Delete'),
                               ),
                             ],
@@ -640,8 +682,8 @@ class _UserTile extends StatelessWidget {
                             await service.deleteUser(docId);
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                      content: Text('Deleted $name')));
+                                SnackBar(content: Text('Deleted $name')),
+                              );
                             }
                           } catch (e) {
                             if (context.mounted) {
@@ -658,60 +700,82 @@ class _UserTile extends StatelessWidget {
                         Clipboard.setData(ClipboardData(text: employeeId));
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('Copied: $employeeId')));
+                            SnackBar(content: Text('Copied: $employeeId')),
+                          );
                         }
                       } else if (action == 'copy_email') {
                         Clipboard.setData(ClipboardData(text: email));
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('Copied: $email')));
+                            SnackBar(content: Text('Copied: $email')),
+                          );
                         }
                       }
                     },
                     itemBuilder: (_) => [
                       const PopupMenuItem(
-                          value: 'profile',
-                          child: ListTile(
-                              leading: Icon(Icons.account_circle_outlined),
-                              title: Text('View Profile'),
-                              dense: true)),
+                        value: 'profile',
+                        child: ListTile(
+                          leading: Icon(Icons.account_circle_outlined),
+                          title: Text('View Profile'),
+                          dense: true,
+                        ),
+                      ),
                       const PopupMenuItem(
-                          value: 'copy_id',
-                          child: ListTile(
-                              leading: Icon(Icons.badge_outlined),
-                              title: Text('Copy Employee ID'),
-                              dense: true)),
+                        value: 'copy_id',
+                        child: ListTile(
+                          leading: Icon(Icons.badge_outlined),
+                          title: Text('Copy Employee ID'),
+                          dense: true,
+                        ),
+                      ),
                       const PopupMenuItem(
-                          value: 'copy_email',
-                          child: ListTile(
-                              leading: Icon(Icons.email_outlined),
-                              title: Text('Copy Login Email'),
-                              dense: true)),
+                        value: 'copy_email',
+                        child: ListTile(
+                          leading: Icon(Icons.email_outlined),
+                          title: Text('Copy Login Email'),
+                          dense: true,
+                        ),
+                      ),
                       if (isActive)
                         const PopupMenuItem(
-                            value: 'deactivate',
-                            child: ListTile(
-                                leading: Icon(Icons.block, color: Colors.red),
-                                title: Text('Deactivate',
-                                    style: TextStyle(color: Colors.red)),
-                                dense: true))
+                          value: 'deactivate',
+                          child: ListTile(
+                            leading: Icon(Icons.block, color: Colors.red),
+                            title: Text(
+                              'Deactivate',
+                              style: TextStyle(color: Colors.red),
+                            ),
+                            dense: true,
+                          ),
+                        )
                       else
                         const PopupMenuItem(
-                            value: 'reactivate',
-                            child: ListTile(
-                                leading: Icon(Icons.check_circle,
-                                    color: Colors.green),
-                                title: Text('Reactivate',
-                                    style: TextStyle(color: Colors.green)),
-                                dense: true)),
+                          value: 'reactivate',
+                          child: ListTile(
+                            leading: Icon(
+                              Icons.check_circle,
+                              color: Colors.green,
+                            ),
+                            title: Text(
+                              'Reactivate',
+                              style: TextStyle(color: Colors.green),
+                            ),
+                            dense: true,
+                          ),
+                        ),
                       if (canDelete)
                         const PopupMenuItem(
                           value: 'delete',
                           child: ListTile(
-                            leading: Icon(Icons.delete_forever,
-                                color: Colors.red),
-                            title: Text('Delete (permanent)',
-                                style: TextStyle(color: Colors.red)),
+                            leading: Icon(
+                              Icons.delete_forever,
+                              color: Colors.red,
+                            ),
+                            title: Text(
+                              'Delete (permanent)',
+                              style: TextStyle(color: Colors.red),
+                            ),
                             dense: true,
                           ),
                         ),

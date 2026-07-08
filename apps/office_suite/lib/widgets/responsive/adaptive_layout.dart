@@ -19,22 +19,19 @@ class ResponsiveActionBar extends StatelessWidget {
     if (compact) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: children
-            .map(
-              (w) => Padding(
-                padding: EdgeInsets.only(bottom: runSpacing),
-                child: w,
-              ),
-            )
-            .toList()
-          ..removeLast(),
+        children:
+            children
+                .map(
+                  (w) => Padding(
+                    padding: EdgeInsets.only(bottom: runSpacing),
+                    child: w,
+                  ),
+                )
+                .toList()
+              ..removeLast(),
       );
     }
-    return Wrap(
-      spacing: spacing,
-      runSpacing: runSpacing,
-      children: children,
-    );
+    return Wrap(spacing: spacing, runSpacing: runSpacing, children: children);
   }
 }
 
@@ -52,27 +49,32 @@ class ResponsiveStatsRow extends StatelessWidget {
     );
     if (columns <= 1) {
       return Column(
-        children: children
-            .map((c) => Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: c,
-                ))
-            .toList()
-          ..removeLast(),
+        children:
+            children
+                .map(
+                  (c) => Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: c,
+                  ),
+                )
+                .toList()
+              ..removeLast(),
       );
     }
 
     final width = MediaQuery.of(context).size.width;
     final cardWidth =
         (width - (adaptivePagePadding(context) * 2) - ((columns - 1) * 12)) /
-            columns;
+        columns;
 
     return Wrap(
       spacing: 12,
       runSpacing: 12,
       children: children
-          .map((c) =>
-              SizedBox(width: cardWidth.clamp(220, 420).toDouble(), child: c))
+          .map(
+            (c) =>
+                SizedBox(width: cardWidth.clamp(220, 420).toDouble(), child: c),
+          )
           .toList(),
     );
   }

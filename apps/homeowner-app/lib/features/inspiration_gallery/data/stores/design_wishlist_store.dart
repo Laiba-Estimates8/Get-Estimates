@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/core/services/app_error_monitoring.dart';
-import 'package:app/core/utils/app_debug_log.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -88,7 +88,20 @@ class DesignWishlist {
         unawaited(_applyFromFirestore(snap.data()?[firestoreField]));
       },
       onError: (Object e, StackTrace st) {
-        appDebugLog('DesignWishlist listen error: $e');
+        HomeownerLogger.error(
+          'firestore_stream_error',
+          <String, Object?>{
+            'feature': 'gallery',
+            'route': 'homeowner_inspiration_gallery',
+            'uid': user.uid,
+            'collection': 'users',
+            'documentPath': 'users/${user.uid}',
+            'operation': 'listenWishlistDocument',
+            'errorType': e.runtimeType.toString(),
+          },
+          error: e,
+          stackTrace: st,
+        );
         unawaited(
           reportAppError(
             screenName: 'DesignWishlist',
@@ -208,6 +221,20 @@ class DesignWishlist {
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
     } catch (e, stackTrace) {
+      HomeownerLogger.repositoryWriteError(
+        feature: 'gallery',
+        route: 'homeowner_inspiration_gallery',
+        operation: 'persistWishlistToFirestore',
+        uid: u.uid,
+        durationMs: 0,
+        error: e,
+        stackTrace: stackTrace,
+        fields: <String, Object?>{
+          'collection': 'users',
+          'documentPath': 'users/${u.uid}',
+          'wishlistCount': strings.length,
+        },
+      );
       await reportAppError(
         screenName: 'DesignWishlist',
         operation: 'persistWishlistToFirestore',
@@ -217,7 +244,6 @@ class DesignWishlist {
         stackTrace: stackTrace,
         severity: ErrorSeverity.high,
       );
-      appDebugLog('DesignWishlist persist failed: $e');
     }
   }
 }

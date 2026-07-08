@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:app/core/images/firestore_image_uris.dart';
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/features/bid_projects/domain/entities/bid_project_models.dart';
 import 'package:app/features/bid_projects/domain/repositories/bid_projects_repository.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
@@ -166,6 +167,14 @@ class FirestoreHomeownerBidProjectsRepository
 
   @override
   Stream<HomeownerBidProjectView?> watchBidProjectView(String bidProjectId) {
+    HomeownerLogger.debug('firestore_stream_subscribe', <String, Object?>{
+      'feature': 'bid_projects',
+      'route': 'homeowner_project_bids',
+      'operation': 'watchBidProjectView',
+      'collection': 'bid_projects',
+      'documentPath': 'bid_projects/$bidProjectId',
+      'bidProjectId': bidProjectId,
+    });
     late final StreamController<HomeownerBidProjectView?> controller;
     StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? projectSub;
     StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? responsesSub;
@@ -175,27 +184,44 @@ class FirestoreHomeownerBidProjectsRepository
     void emitCombined() {
       final projectData = latestProject;
       if (projectData == null) {
+        HomeownerLogger.debug('firestore_query_empty', <String, Object?>{
+          'feature': 'bid_projects',
+          'route': 'homeowner_project_bids',
+          'operation': 'watchBidProjectView',
+          'collection': 'bid_projects',
+          'documentPath': 'bid_projects/$bidProjectId',
+          'bidProjectId': bidProjectId,
+        });
         controller.add(null);
         return;
       }
-      controller.add(
-        HomeownerBidProjectView(
-          project: HomeownerBidProject(
-            projectId: bidProjectId,
-            homeownerId: (projectData['homeownerId'] ?? '').toString().trim(),
-            scope: (projectData['scope'] ?? '').toString().trim(),
-            projectTitle: (projectData['projectTitle'] ?? '').toString().trim(),
-            designId: (projectData['designId'] ?? '').toString().trim(),
-            estimatedAmountPkr: _estimatedAmount(projectData),
-            status: (projectData['status'] ?? 'Live').toString().trim(),
-            acceptedResponseId: (projectData['acceptedResponseId'] ?? '')
-                .toString()
-                .trim(),
-            projectData: projectData,
-          ),
-          responses: latestResponses,
+      final view = HomeownerBidProjectView(
+        project: HomeownerBidProject(
+          projectId: bidProjectId,
+          homeownerId: (projectData['homeownerId'] ?? '').toString().trim(),
+          scope: (projectData['scope'] ?? '').toString().trim(),
+          projectTitle: (projectData['projectTitle'] ?? '').toString().trim(),
+          designId: (projectData['designId'] ?? '').toString().trim(),
+          estimatedAmountPkr: _estimatedAmount(projectData),
+          status: (projectData['status'] ?? 'Live').toString().trim(),
+          acceptedResponseId: (projectData['acceptedResponseId'] ?? '')
+              .toString()
+              .trim(),
+          projectData: projectData,
         ),
+        responses: latestResponses,
       );
+      HomeownerLogger.debug('firestore_stream_event', <String, Object?>{
+        'feature': 'bid_projects',
+        'route': 'homeowner_project_bids',
+        'operation': 'watchBidProjectView',
+        'collection': 'bid_projects',
+        'documentPath': 'bid_projects/$bidProjectId',
+        'bidProjectId': bidProjectId,
+        'homeownerId': view.project.homeownerId,
+        'responseCount': latestResponses.length,
+      });
+      controller.add(view);
     }
 
     controller = StreamController<HomeownerBidProjectView?>.broadcast(
@@ -204,29 +230,69 @@ class FirestoreHomeownerBidProjectsRepository
             .collection('bid_projects')
             .doc(bidProjectId)
             .snapshots()
-            .listen((snapshot) {
-              latestProject = snapshot.data();
-              emitCombined();
-            }, onError: controller.addError);
+            .listen(
+              (snapshot) {
+                latestProject = snapshot.data();
+                emitCombined();
+              },
+              onError: (Object error, StackTrace stackTrace) {
+                HomeownerLogger.error(
+                  'firestore_stream_error',
+                  <String, Object?>{
+                    'feature': 'bid_projects',
+                    'route': 'homeowner_project_bids',
+                    'operation': 'watchBidProjectProject',
+                    'collection': 'bid_projects',
+                    'documentPath': 'bid_projects/$bidProjectId',
+                    'bidProjectId': bidProjectId,
+                    'errorType': error.runtimeType.toString(),
+                  },
+                  error: error,
+                  stackTrace: stackTrace,
+                );
+                controller.addError(error, stackTrace);
+              },
+            );
         responsesSub = _firestore
             .collection('bid_projects')
             .doc(bidProjectId)
             .collection('responses')
             .snapshots()
-            .listen((snapshot) {
-              latestResponses =
-                  snapshot.docs
-                      .map((doc) => _mapResponse(doc.id, doc.data()))
-                      .toList()
-                    ..sort((a, b) {
-                      final aDate =
-                          a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-                      final bDate =
-                          b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-                      return bDate.compareTo(aDate);
-                    });
-              emitCombined();
-            }, onError: controller.addError);
+            .listen(
+              (snapshot) {
+                latestResponses =
+                    snapshot.docs
+                        .map((doc) => _mapResponse(doc.id, doc.data()))
+                        .toList()
+                      ..sort((a, b) {
+                        final aDate =
+                            a.createdAt ??
+                            DateTime.fromMillisecondsSinceEpoch(0);
+                        final bDate =
+                            b.createdAt ??
+                            DateTime.fromMillisecondsSinceEpoch(0);
+                        return bDate.compareTo(aDate);
+                      });
+                emitCombined();
+              },
+              onError: (Object error, StackTrace stackTrace) {
+                HomeownerLogger.error(
+                  'firestore_stream_error',
+                  <String, Object?>{
+                    'feature': 'bid_projects',
+                    'route': 'homeowner_project_bids',
+                    'operation': 'watchBidProjectResponses',
+                    'collection': 'bid_projects',
+                    'documentPath': 'bid_projects/$bidProjectId/responses',
+                    'bidProjectId': bidProjectId,
+                    'errorType': error.runtimeType.toString(),
+                  },
+                  error: error,
+                  stackTrace: stackTrace,
+                );
+                controller.addError(error, stackTrace);
+              },
+            );
       },
       onCancel: () async {
         await projectSub?.cancel();
@@ -371,6 +437,15 @@ class FirestoreHomeownerBidProjectsRepository
     required String bidProjectId,
     required String vendorId,
   }) {
+    HomeownerLogger.debug('firestore_stream_subscribe', <String, Object?>{
+      'feature': 'bid_projects',
+      'route': 'homeowner_bid_vendor_chat',
+      'operation': 'watchBidChatContext',
+      'collection': 'bid_projects',
+      'documentPath': 'bid_projects/$bidProjectId',
+      'bidProjectId': bidProjectId,
+      'vendorId': vendorId,
+    });
     late final StreamController<HomeownerBidChatContext?> controller;
     StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? projectSub;
     StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? responsesSub;
@@ -381,9 +456,27 @@ class FirestoreHomeownerBidProjectsRepository
       final projectData = latestProject;
       final responseData = latestResponse;
       if (projectData == null || responseData == null) {
+        HomeownerLogger.debug('firestore_query_empty', <String, Object?>{
+          'feature': 'bid_projects',
+          'route': 'homeowner_bid_vendor_chat',
+          'operation': 'watchBidChatContext',
+          'collection': 'bid_projects',
+          'documentPath': 'bid_projects/$bidProjectId',
+          'bidProjectId': bidProjectId,
+          'vendorId': vendorId,
+        });
         controller.add(null);
         return;
       }
+      HomeownerLogger.debug('firestore_stream_event', <String, Object?>{
+        'feature': 'bid_projects',
+        'route': 'homeowner_bid_vendor_chat',
+        'operation': 'watchBidChatContext',
+        'collection': 'bid_projects',
+        'documentPath': 'bid_projects/$bidProjectId',
+        'bidProjectId': bidProjectId,
+        'vendorId': vendorId,
+      });
       controller.add(
         HomeownerBidChatContext(
           projectData: projectData,
@@ -398,21 +491,61 @@ class FirestoreHomeownerBidProjectsRepository
             .collection('bid_projects')
             .doc(bidProjectId)
             .snapshots()
-            .listen((snapshot) {
-              latestProject = snapshot.data();
-              emitCombined();
-            }, onError: controller.addError);
+            .listen(
+              (snapshot) {
+                latestProject = snapshot.data();
+                emitCombined();
+              },
+              onError: (Object error, StackTrace stackTrace) {
+                HomeownerLogger.error(
+                  'firestore_stream_error',
+                  <String, Object?>{
+                    'feature': 'bid_projects',
+                    'route': 'homeowner_bid_vendor_chat',
+                    'operation': 'watchBidChatProject',
+                    'collection': 'bid_projects',
+                    'documentPath': 'bid_projects/$bidProjectId',
+                    'bidProjectId': bidProjectId,
+                    'vendorId': vendorId,
+                    'errorType': error.runtimeType.toString(),
+                  },
+                  error: error,
+                  stackTrace: stackTrace,
+                );
+                controller.addError(error, stackTrace);
+              },
+            );
         responsesSub = _firestore
             .collection('bid_projects')
             .doc(bidProjectId)
             .collection('responses')
             .where('vendorId', isEqualTo: vendorId)
             .snapshots()
-            .listen((snapshot) {
-              final doc = snapshot.docs.isEmpty ? null : snapshot.docs.first;
-              latestResponse = doc?.data();
-              emitCombined();
-            }, onError: controller.addError);
+            .listen(
+              (snapshot) {
+                final doc = snapshot.docs.isEmpty ? null : snapshot.docs.first;
+                latestResponse = doc?.data();
+                emitCombined();
+              },
+              onError: (Object error, StackTrace stackTrace) {
+                HomeownerLogger.error(
+                  'firestore_stream_error',
+                  <String, Object?>{
+                    'feature': 'bid_projects',
+                    'route': 'homeowner_bid_vendor_chat',
+                    'operation': 'watchBidChatResponse',
+                    'collection': 'bid_projects',
+                    'documentPath': 'bid_projects/$bidProjectId/responses',
+                    'bidProjectId': bidProjectId,
+                    'vendorId': vendorId,
+                    'errorType': error.runtimeType.toString(),
+                  },
+                  error: error,
+                  stackTrace: stackTrace,
+                );
+                controller.addError(error, stackTrace);
+              },
+            );
       },
       onCancel: () async {
         await projectSub?.cancel();

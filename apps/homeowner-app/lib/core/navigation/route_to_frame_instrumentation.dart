@@ -1,6 +1,6 @@
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:app/core/utils/app_debug_log.dart';
 
 /// Log prefix for [RouteToFrame] timing (onGenerateRoute start vs first frame).
 const String kRouteToFrameLogPrefix = '[RouteToFrame]';
@@ -10,8 +10,13 @@ const String kRouteToFrameLogPrefix = '[RouteToFrame]';
 void logOnGenerateRouteStart(Object? routeName) {
   if (kReleaseMode) return;
   final name = routeName?.toString() ?? '(null)';
-  final t = DateTime.now().microsecondsSinceEpoch;
-  appDebugLog('$kRouteToFrameLogPrefix onGenerateRoute_start name=$name t=$t');
+  HomeownerLogger.debug('route_generate_start', <String, Object?>{
+    'feature': 'router',
+    'route': name,
+    'traceId': HomeownerLogger.activeTraceId,
+    'name': name,
+    'message': '$kRouteToFrameLogPrefix onGenerateRoute_start',
+  });
 }
 
 /// Schedule a log after the next frame is presented (use from [State.initState]).
@@ -19,8 +24,13 @@ void logFirstFrameAfterPaint(Object typeLabel) {
   if (kReleaseMode) return;
   final label = typeLabel is Type ? typeLabel.toString() : typeLabel.toString();
   WidgetsBinding.instance.addPostFrameCallback((_) {
-    final t = DateTime.now().microsecondsSinceEpoch;
-    appDebugLog('$kRouteToFrameLogPrefix first_frame type=$label t=$t');
+    HomeownerLogger.debug('route_first_frame_debug', <String, Object?>{
+      'feature': 'router',
+      'route': HomeownerLogger.activeTraceId,
+      'traceId': HomeownerLogger.activeTraceId,
+      'type': label,
+      'message': '$kRouteToFrameLogPrefix first_frame',
+    });
   });
 }
 

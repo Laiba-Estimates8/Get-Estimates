@@ -4,7 +4,7 @@ This folder tracks day-wise changes for `apps/office_suite`.
 
 ## Latest Entries
 
-- [2026-07-08](./2026-07-08.md) - Fabricator verification documents now use expandable preview cards instead of raw storage links.
+- [2026-07-08](./2026-07-08.md) - Added the Office Suite logging prompt pack and continued the same-day vendor documents and backend access fixes.
 - [2026-07-05](./2026-07-05.md) - Website chatbot support messages now flow into the shared Office Suite support queue.
 - [2026-07-04](./2026-07-04.md) - Removed the duplicated Office Suite Firebase CLI config so shared backend deploys use the repo root only.
 - [2026-07-03](./2026-07-03.md) - Pointed the Office Suite backend docs to the new shared Firebase contract tree and app-specific migration rules.

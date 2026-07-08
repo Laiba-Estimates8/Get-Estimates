@@ -55,8 +55,11 @@ class _CxVettingTaskScreenState extends State<CxVettingTaskScreen> {
                     color: _kCxColor.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.fact_check_outlined,
-                      color: _kCxColor, size: 20),
+                  child: const Icon(
+                    Icons.fact_check_outlined,
+                    color: _kCxColor,
+                    size: 20,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -64,8 +67,10 @@ class _CxVettingTaskScreenState extends State<CxVettingTaskScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('Vetting Requests', style: AppText.h3),
-                      Text('Create & track vetting tasks',
-                          style: AppText.bodySmall),
+                      Text(
+                        'Create & track vetting tasks',
+                        style: AppText.bodySmall,
+                      ),
                     ],
                   ),
                 ),
@@ -77,9 +82,12 @@ class _CxVettingTaskScreenState extends State<CxVettingTaskScreen> {
                     backgroundColor: _kCxColor,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 10),
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10)),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
               ],
@@ -94,29 +102,39 @@ class _CxVettingTaskScreenState extends State<CxVettingTaskScreen> {
                 if (snap.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());
                 }
-                final tasks = (snap.data?.docs ?? [])
-                    .map(TaskModel.fromFirestore)
-                    .where((t) =>
-                        t.taskType == TaskType.vetting &&
-                        t.createdByRole == 'CX')
-                    .toList()
-                  ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+                final tasks =
+                    (snap.data?.docs ?? [])
+                        .map(TaskModel.fromFirestore)
+                        .where(
+                          (t) =>
+                              t.taskType == TaskType.vetting &&
+                              t.createdByRole == 'CX',
+                        )
+                        .toList()
+                      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
                 if (tasks.isEmpty) {
                   return Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.fact_check_outlined,
-                            size: 56,
-                            color: AppColors.textHint.withValues(alpha: 0.5)),
+                        Icon(
+                          Icons.fact_check_outlined,
+                          size: 56,
+                          color: AppColors.textHint.withValues(alpha: 0.5),
+                        ),
                         const SizedBox(height: 12),
-                        Text('No vetting requests yet',
-                            style: AppText.body
-                                .copyWith(color: AppColors.textSecondary)),
+                        Text(
+                          'No vetting requests yet',
+                          style: AppText.body.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
                         const SizedBox(height: 4),
-                        Text('Tap "New Request" to create one.',
-                            style: AppText.bodySmall),
+                        Text(
+                          'Tap "New Request" to create one.',
+                          style: AppText.bodySmall,
+                        ),
                       ],
                     ),
                   );
@@ -140,10 +158,8 @@ class _CxVettingTaskScreenState extends State<CxVettingTaskScreen> {
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => _CreateVettingDialog(
-        tasksService: _tasksService,
-        createdById: uid,
-      ),
+      builder: (_) =>
+          _CreateVettingDialog(tasksService: _tasksService, createdById: uid),
     );
   }
 }
@@ -200,9 +216,9 @@ class _CreateVettingDialogState extends State<_CreateVettingDialog> {
   }
 
   double _grossTotal() => _quantities.entries.fold<double>(0, (acc, entry) {
-        final rate = _categoryCharges[entry.key] ?? 0;
-        return acc + (rate * entry.value);
-      });
+    final rate = _categoryCharges[entry.key] ?? 0;
+    return acc + (rate * entry.value);
+  });
 
   double _discountAmount() {
     final raw = double.tryParse(_discountCtrl.text.trim()) ?? 0;
@@ -255,9 +271,9 @@ class _CreateVettingDialogState extends State<_CreateVettingDialog> {
       firstDate: DateTime.now(),
       lastDate: DateTime.now().add(const Duration(days: 365)),
       builder: (ctx, child) => Theme(
-        data: Theme.of(ctx).copyWith(
-          colorScheme: const ColorScheme.light(primary: _kCxColor),
-        ),
+        data: Theme.of(
+          ctx,
+        ).copyWith(colorScheme: const ColorScheme.light(primary: _kCxColor)),
         child: child!,
       ),
     );
@@ -271,9 +287,9 @@ class _CreateVettingDialogState extends State<_CreateVettingDialog> {
           ? (_fromTime ?? const TimeOfDay(hour: 9, minute: 0))
           : (_tillTime ?? const TimeOfDay(hour: 17, minute: 0)),
       builder: (ctx, child) => Theme(
-        data: Theme.of(ctx).copyWith(
-          colorScheme: const ColorScheme.light(primary: _kCxColor),
-        ),
+        data: Theme.of(
+          ctx,
+        ).copyWith(colorScheme: const ColorScheme.light(primary: _kCxColor)),
         child: child!,
       ),
     );
@@ -326,8 +342,9 @@ class _CreateVettingDialogState extends State<_CreateVettingDialog> {
         receiptNumber: receiptNo,
         categoryCharges: _categoryCharges,
         categoryQuantities: _quantities,
-        vettingNote:
-            _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
+        vettingNote: _notesCtrl.text.trim().isEmpty
+            ? null
+            : _notesCtrl.text.trim(),
         createdBy: widget.createdById,
         createdAt: DateTime.now(),
       );
@@ -344,8 +361,9 @@ class _CreateVettingDialogState extends State<_CreateVettingDialog> {
         vettingCharges: netPayable,
         notes: _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
       );
-      final createdByName =
-          (AuthService().currentUser?.email ?? '').split('@').first;
+      final createdByName = (AuthService().currentUser?.email ?? '')
+          .split('@')
+          .first;
       await _financeService.addTransaction(
         type: FinanceTxType.incoming,
         category: FinanceCategory.vettingService,
@@ -378,8 +396,10 @@ class _CreateVettingDialogState extends State<_CreateVettingDialog> {
         ),
       );
       if (mounted) Navigator.of(context).pop();
-      _showSnack('Vetting request, receipt, and due payment created.',
-          ok: true);
+      _showSnack(
+        'Vetting request, receipt, and due payment created.',
+        ok: true,
+      );
     } catch (e) {
       setState(() => _saving = false);
       _showSnack('Error: $e');
@@ -388,10 +408,12 @@ class _CreateVettingDialogState extends State<_CreateVettingDialog> {
 
   void _showSnack(String msg, {bool ok = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg),
-      backgroundColor: ok ? AppColors.success : AppColors.error,
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(msg),
+        backgroundColor: ok ? AppColors.success : AppColors.error,
+      ),
+    );
   }
 
   @override
@@ -416,12 +438,17 @@ class _CreateVettingDialogState extends State<_CreateVettingDialog> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.fact_check_outlined,
-                      color: Colors.white, size: 22),
+                  const Icon(
+                    Icons.fact_check_outlined,
+                    color: Colors.white,
+                    size: 22,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text('New Vetting Request',
-                        style: AppText.h3.copyWith(color: Colors.white)),
+                    child: Text(
+                      'New Vetting Request',
+                      style: AppText.h3.copyWith(color: Colors.white),
+                    ),
                   ),
                   IconButton(
                     icon: const Icon(Icons.close, color: Colors.white70),
@@ -477,7 +504,9 @@ class _CreateVettingDialogState extends State<_CreateVettingDialog> {
                         onTap: _pickDate,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 12),
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
                           decoration: BoxDecoration(
                             color: AppColors.background,
                             border: Border.all(color: AppColors.border),
@@ -485,8 +514,11 @@ class _CreateVettingDialogState extends State<_CreateVettingDialog> {
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.calendar_today_outlined,
-                                  size: 18, color: AppColors.textSecondary),
+                              const Icon(
+                                Icons.calendar_today_outlined,
+                                size: 18,
+                                color: AppColors.textSecondary,
+                              ),
                               const SizedBox(width: 10),
                               Text(
                                 _availDate != null
@@ -579,18 +611,25 @@ class _CreateVettingDialogState extends State<_CreateVettingDialog> {
                           foregroundColor: Colors.white,
                           minimumSize: const Size.fromHeight(48),
                           shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10)),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
                         ),
                         child: _saving
                             ? const SizedBox(
                                 height: 18,
                                 width: 18,
                                 child: CircularProgressIndicator(
-                                    strokeWidth: 2, color: Colors.white),
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
                               )
-                            : const Text('Submit',
+                            : const Text(
+                                'Submit',
                                 style: TextStyle(
-                                    fontWeight: FontWeight.w600, fontSize: 15)),
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 15,
+                                ),
+                              ),
                       ),
                     ],
                   ),
@@ -631,8 +670,11 @@ class _VettingTaskCard extends StatelessWidget {
                 color: _kCxColor.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Icon(Icons.fact_check_outlined,
-                  color: _kCxColor, size: 22),
+              child: const Icon(
+                Icons.fact_check_outlined,
+                color: _kCxColor,
+                size: 22,
+              ),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -644,8 +686,9 @@ class _VettingTaskCard extends StatelessWidget {
                       Expanded(
                         child: Text(
                           task.clientName ?? '—',
-                          style: AppText.body
-                              .copyWith(fontWeight: FontWeight.w600),
+                          style: AppText.body.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -655,11 +698,14 @@ class _VettingTaskCard extends StatelessWidget {
                   const SizedBox(height: 3),
                   if (task.clientPhone != null)
                     _InfoRow(
-                        icon: Icons.phone_outlined, text: task.clientPhone!),
+                      icon: Icons.phone_outlined,
+                      text: task.clientPhone!,
+                    ),
                   if (task.siteAddress != null)
                     _InfoRow(
-                        icon: Icons.location_on_outlined,
-                        text: task.siteAddress!),
+                      icon: Icons.location_on_outlined,
+                      text: task.siteAddress!,
+                    ),
                   const SizedBox(height: 6),
                   Row(
                     children: [
@@ -708,10 +754,10 @@ class _VettingTaskCard extends StatelessWidget {
   }
 
   Color _statusColor(String s) => switch (s) {
-        TaskStatus.completed => AppColors.success,
-        TaskStatus.inProgress => AppColors.info,
-        _ => AppColors.warning,
-      };
+    TaskStatus.completed => AppColors.success,
+    TaskStatus.inProgress => AppColors.info,
+    _ => AppColors.warning,
+  };
 }
 
 // ─── Vetting Detail Dialog ────────────────────────────────────────────────────
@@ -742,17 +788,23 @@ class _VettingDetailDialog extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.fact_check_outlined,
-                      color: Colors.white, size: 22),
+                  const Icon(
+                    Icons.fact_check_outlined,
+                    color: Colors.white,
+                    size: 22,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text('Vetting Request',
-                        style: AppText.h3.copyWith(color: Colors.white)),
+                    child: Text(
+                      'Vetting Request',
+                      style: AppText.h3.copyWith(color: Colors.white),
+                    ),
                   ),
                   _StatusChip(
-                      status: task.status,
-                      color: Colors.white,
-                      textColor: _kCxColor),
+                    status: task.status,
+                    color: Colors.white,
+                    textColor: _kCxColor,
+                  ),
                   const SizedBox(width: 8),
                   IconButton(
                     icon: const Icon(Icons.close, color: Colors.white70),
@@ -769,49 +821,58 @@ class _VettingDetailDialog extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _DetailRow(
-                      icon: Icons.person_outline,
-                      label: 'Full Name',
-                      value: task.clientName ?? '—'),
+                    icon: Icons.person_outline,
+                    label: 'Full Name',
+                    value: task.clientName ?? '—',
+                  ),
                   _DetailRow(
-                      icon: Icons.phone_outlined,
-                      label: 'Phone Number',
-                      value: task.clientPhone ?? '—'),
+                    icon: Icons.phone_outlined,
+                    label: 'Phone Number',
+                    value: task.clientPhone ?? '—',
+                  ),
                   _DetailRow(
-                      icon: Icons.location_on_outlined,
-                      label: 'Site Address',
-                      value: task.siteAddress ?? '—'),
+                    icon: Icons.location_on_outlined,
+                    label: 'Site Address',
+                    value: task.siteAddress ?? '—',
+                  ),
                   _DetailRow(
-                      icon: Icons.calendar_today_outlined,
-                      label: 'Date of Availability',
-                      value: task.availabilityDate != null
-                          ? fmt.format(task.availabilityDate!)
-                          : '—'),
+                    icon: Icons.calendar_today_outlined,
+                    label: 'Date of Availability',
+                    value: task.availabilityDate != null
+                        ? fmt.format(task.availabilityDate!)
+                        : '—',
+                  ),
                   _DetailRow(
-                      icon: Icons.access_time_outlined,
-                      label: 'Time of Availability',
-                      value: (task.availabilityFrom != null &&
-                              task.availabilityTill != null)
-                          ? '${task.availabilityFrom}  →  ${task.availabilityTill}'
-                          : '—'),
+                    icon: Icons.access_time_outlined,
+                    label: 'Time of Availability',
+                    value:
+                        (task.availabilityFrom != null &&
+                            task.availabilityTill != null)
+                        ? '${task.availabilityFrom}  →  ${task.availabilityTill}'
+                        : '—',
+                  ),
                   _DetailRow(
-                      icon: Icons.payments_outlined,
-                      label: 'Vetting Charges',
-                      value: task.vettingCharges != null
-                          ? 'PKR ${fmtNum.format(task.vettingCharges!)}'
-                          : '—',
-                      valueColor: AppColors.success),
+                    icon: Icons.payments_outlined,
+                    label: 'Vetting Charges',
+                    value: task.vettingCharges != null
+                        ? 'PKR ${fmtNum.format(task.vettingCharges!)}'
+                        : '—',
+                    valueColor: AppColors.success,
+                  ),
                   if (task.vettingNote != null && task.vettingNote!.isNotEmpty)
                     _DetailRow(
-                        icon: Icons.notes_outlined,
-                        label: 'Note',
-                        value: task.vettingNote!),
+                      icon: Icons.notes_outlined,
+                      label: 'Note',
+                      value: task.vettingNote!,
+                    ),
                   const Divider(height: 24),
                   _DetailRow(
-                      icon: Icons.person_pin_outlined,
-                      label: 'Assigned FSE',
-                      value: task.assignedTo.isEmpty
-                          ? 'Pending assignment by Sales Manager'
-                          : task.assignedTo),
+                    icon: Icons.person_pin_outlined,
+                    label: 'Assigned FSE',
+                    value: task.assignedTo.isEmpty
+                        ? 'Pending assignment by Sales Manager'
+                        : task.assignedTo,
+                  ),
                 ],
               ),
             ),
@@ -829,9 +890,13 @@ class _FormLabel extends StatelessWidget {
   final String label;
 
   @override
-  Widget build(BuildContext context) => Text(label,
-      style: AppText.bodySmall.copyWith(
-          color: AppColors.textSecondary, fontWeight: FontWeight.w600));
+  Widget build(BuildContext context) => Text(
+    label,
+    style: AppText.bodySmall.copyWith(
+      color: AppColors.textSecondary,
+      fontWeight: FontWeight.w600,
+    ),
+  );
 }
 
 class _Field extends StatelessWidget {
@@ -872,8 +937,10 @@ class _Field extends StatelessWidget {
             prefixIcon: Icon(icon, size: 18, color: AppColors.textSecondary),
             filled: true,
             fillColor: AppColors.background,
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 12,
+            ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
               borderSide: const BorderSide(color: AppColors.border),
@@ -923,14 +990,18 @@ class _TimePicker extends StatelessWidget {
         ),
         child: Row(
           children: [
-            const Icon(Icons.access_time_outlined,
-                size: 16, color: AppColors.textSecondary),
+            const Icon(
+              Icons.access_time_outlined,
+              size: 16,
+              color: AppColors.textSecondary,
+            ),
             const SizedBox(width: 8),
             Text(
               time != null ? _fmt(time!) : label,
               style: AppText.body.copyWith(
-                color:
-                    time != null ? AppColors.textPrimary : AppColors.textHint,
+                color: time != null
+                    ? AppColors.textPrimary
+                    : AppColors.textHint,
               ),
             ),
           ],
@@ -985,26 +1056,34 @@ class _CategoryQtySection extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(category,
-                          style: AppText.body
-                              .copyWith(fontWeight: FontWeight.w600)),
+                      Text(
+                        category,
+                        style: AppText.body.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                       Text(
                         'PKR ${moneyFmt.format(rate)} each',
-                        style: AppText.bodySmall
-                            .copyWith(color: AppColors.textSecondary),
+                        style: AppText.bodySmall.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                     ],
                   ),
                 ),
                 IconButton(
-                  onPressed:
-                      qty == 0 ? null : () => onChanged(category, qty - 1),
+                  onPressed: qty == 0
+                      ? null
+                      : () => onChanged(category, qty - 1),
                   icon: const Icon(Icons.remove_circle_outline),
                 ),
                 SizedBox(
                   width: 24,
-                  child: Text('$qty',
-                      textAlign: TextAlign.center, style: AppText.body),
+                  child: Text(
+                    '$qty',
+                    textAlign: TextAlign.center,
+                    style: AppText.body,
+                  ),
                 ),
                 IconButton(
                   onPressed: () => onChanged(category, qty + 1),
@@ -1015,8 +1094,9 @@ class _CategoryQtySection extends StatelessWidget {
                   child: Text(
                     'PKR ${moneyFmt.format(lineTotal)}',
                     textAlign: TextAlign.right,
-                    style:
-                        AppText.bodySmall.copyWith(fontWeight: FontWeight.w600),
+                    style: AppText.bodySmall.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],
@@ -1059,17 +1139,24 @@ class _TotalChargesTile extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.payments_outlined,
-                  color: AppColors.success, size: 18),
+              const Icon(
+                Icons.payments_outlined,
+                color: AppColors.success,
+                size: 18,
+              ),
               const SizedBox(width: 8),
-              Text('Charges Summary',
-                  style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
+              Text(
+                'Charges Summary',
+                style: AppText.body.copyWith(fontWeight: FontWeight.w600),
+              ),
             ],
           ),
           const SizedBox(height: 6),
           _ReceiptLine(label: 'Gross', value: 'PKR ${moneyFmt.format(gross)}'),
           _ReceiptLine(
-              label: 'Discount', value: 'PKR ${moneyFmt.format(discount)}'),
+            label: 'Discount',
+            value: 'PKR ${moneyFmt.format(discount)}',
+          ),
           const Divider(height: 10),
           _ReceiptLine(
             label: 'Total Vetting Charges',
@@ -1127,23 +1214,26 @@ class _VettingReceiptDialogState extends State<_VettingReceiptDialog> {
     final pdf = pw.Document();
     final money = NumberFormat('#,##0', 'en_US');
     final dateFmt = DateFormat('dd MMM yyyy, hh:mm a');
-    final rows =
-        widget.categoryQuantities.entries.where((e) => e.value > 0).map((e) {
-      final rate = widget.categoryCharges[e.key] ?? 0;
-      return <String>[
-        e.key,
-        '${e.value}',
-        'PKR ${money.format(rate)}',
-        'PKR ${money.format(rate * e.value)}',
-      ];
-    }).toList();
+    final rows = widget.categoryQuantities.entries
+        .where((e) => e.value > 0)
+        .map((e) {
+          final rate = widget.categoryCharges[e.key] ?? 0;
+          return <String>[
+            e.key,
+            '${e.value}',
+            'PKR ${money.format(rate)}',
+            'PKR ${money.format(rate * e.value)}',
+          ];
+        })
+        .toList();
 
     pdf.addPage(
       pw.MultiPage(
         build: (_) => [
-          pw.Text('Vetting Receipt',
-              style:
-                  pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold)),
+          pw.Text(
+            'Vetting Receipt',
+            style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold),
+          ),
           pw.SizedBox(height: 8),
           pw.Text('Receipt #: ${widget.receiptNumber}'),
           pw.Text('Date: ${dateFmt.format(widget.createdAt)}'),
@@ -1183,9 +1273,9 @@ class _VettingReceiptDialogState extends State<_VettingReceiptDialog> {
   Future<void> _sendReceiptEmail() async {
     final email = _emailCtrl.text.trim();
     if (email.isEmpty || !email.contains('@')) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter valid email')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Enter valid email')));
       return;
     }
     setState(() => _sending = true);
@@ -1216,9 +1306,9 @@ class _VettingReceiptDialogState extends State<_VettingReceiptDialog> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to queue email: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Failed to queue email: $e')));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -1231,9 +1321,9 @@ class _VettingReceiptDialogState extends State<_VettingReceiptDialog> {
       await Printing.layoutPdf(onLayout: (_) async => bytes);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Download failed: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Download failed: $e')));
     } finally {
       if (mounted) setState(() => _downloading = false);
     }
@@ -1254,17 +1344,21 @@ class _VettingReceiptDialogState extends State<_VettingReceiptDialog> {
             children: [
               Text('Vetting Receipt Generated', style: AppText.h3),
               const SizedBox(height: 6),
-              Text('Receipt #: ${widget.receiptNumber}',
-                  style: AppText.bodySmall),
+              Text(
+                'Receipt #: ${widget.receiptNumber}',
+                style: AppText.bodySmall,
+              ),
               const SizedBox(height: 10),
               _ReceiptLine(label: 'Homeowner', value: widget.customerName),
               _ReceiptLine(label: 'Phone', value: widget.customerPhone),
               _ReceiptLine(
-                  label: 'Gross',
-                  value: 'PKR ${money.format(widget.grossAmount)}'),
+                label: 'Gross',
+                value: 'PKR ${money.format(widget.grossAmount)}',
+              ),
               _ReceiptLine(
-                  label: 'Discount',
-                  value: 'PKR ${money.format(widget.discountAmount)}'),
+                label: 'Discount',
+                value: 'PKR ${money.format(widget.discountAmount)}',
+              ),
               _ReceiptLine(
                 label: 'Net Payable',
                 value: 'PKR ${money.format(widget.netPayable)}',
@@ -1305,7 +1399,9 @@ class _VettingReceiptDialogState extends State<_VettingReceiptDialog> {
                               width: 14,
                               height: 14,
                               child: CircularProgressIndicator(
-                                  strokeWidth: 2, color: Colors.white),
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
                             )
                           : const Icon(Icons.send_outlined, size: 16),
                       label: const Text('Send Email'),
@@ -1421,11 +1517,7 @@ class _InfoRow extends StatelessWidget {
 }
 
 class _Chip extends StatelessWidget {
-  const _Chip({
-    required this.label,
-    required this.icon,
-    required this.color,
-  });
+  const _Chip({required this.label, required this.icon, required this.color});
   final String label;
   final IconData icon;
   final Color color;
@@ -1443,9 +1535,14 @@ class _Chip extends StatelessWidget {
         children: [
           Icon(icon, size: 11, color: color),
           const SizedBox(width: 4),
-          Text(label,
-              style: TextStyle(
-                  fontSize: 11, fontWeight: FontWeight.w600, color: color)),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
         ],
       ),
     );
@@ -1485,15 +1582,20 @@ class _DetailRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label,
-                    style: AppText.bodySmall
-                        .copyWith(color: AppColors.textSecondary)),
+                Text(
+                  label,
+                  style: AppText.bodySmall.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
                 const SizedBox(height: 2),
-                Text(value,
-                    style: AppText.body.copyWith(
-                      fontWeight: FontWeight.w500,
-                      color: valueColor,
-                    )),
+                Text(
+                  value,
+                  style: AppText.body.copyWith(
+                    fontWeight: FontWeight.w500,
+                    color: valueColor,
+                  ),
+                ),
               ],
             ),
           ),

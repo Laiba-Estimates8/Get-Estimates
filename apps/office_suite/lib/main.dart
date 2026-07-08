@@ -22,19 +22,57 @@ import 'package:office_suite/screens/finance_dashboard.dart';
 import 'package:office_suite/screens/technology_development_dashboard.dart';
 import 'package:office_suite/services/user_management_service.dart';
 import 'package:office_suite/widgets/app_logo.dart';
-import 'package:office_suite/core/debug/app_logger.dart';
+import 'package:office_suite/core/logging/office_suite_logger.dart';
+
+void _logBootstrapEvent(
+  String outcome, {
+  required String action,
+  Map<String, Object?> fields = const <String, Object?>{},
+  Object? error,
+  StackTrace? stackTrace,
+}) {
+  final payload = <String, Object?>{
+    'feature': 'auth',
+    'route': '/auth',
+    'action': action,
+    'outcome': outcome,
+    'traceId': OfficeSuiteLogger.ensureTraceId('bootstrap'),
+    ...fields,
+  };
+  if (error != null) {
+    OfficeSuiteLogger.error(
+      'auth_bootstrap',
+      payload,
+      error: error,
+      stackTrace: stackTrace,
+    );
+    return;
+  }
+  OfficeSuiteLogger.info('auth_bootstrap', payload);
+}
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   FlutterError.onError = (details) {
     FlutterError.presentError(details);
-    AppLogger.auth(
-      'FlutterError exception=${details.exceptionAsString()} stack=${details.stack}',
+    _logBootstrapEvent(
+      'error',
+      action: 'flutter_error',
+      error: details.exception,
+      stackTrace: details.stack,
+      fields: <String, Object?>{
+        'exceptionType': details.exception.runtimeType.toString(),
+      },
     );
   };
   PlatformDispatcher.instance.onError = (error, stack) {
-    AppLogger.auth('Uncaught error=$error stack=$stack');
+    _logBootstrapEvent(
+      'error',
+      action: 'platform_dispatcher_error',
+      error: error,
+      stackTrace: stack,
+    );
     return true;
   };
 
@@ -45,15 +83,27 @@ void main() async {
       options: DefaultFirebaseOptions.currentPlatform,
     );
     final app = Firebase.app();
-    AppLogger.auth(
-      'Firebase runtime init app=${app.name} projectId=${app.options.projectId} '
-      'appId=${app.options.appId} authDomain=${app.options.authDomain} '
-      'storageBucket=${app.options.storageBucket} firestoreDefaultApp=${app.name == defaultFirebaseAppName}',
+    _logBootstrapEvent(
+      'success',
+      action: 'firebase_initialize',
+      fields: <String, Object?>{
+        'appName': app.name,
+        'projectId': app.options.projectId,
+        'appId': app.options.appId,
+        'authDomain': app.options.authDomain,
+        'storageBucket': app.options.storageBucket,
+        'isDefaultApp': app.name == defaultFirebaseAppName,
+      },
     );
   } catch (e, st) {
     firebaseError = e;
     firebaseStack = st;
-    AppLogger.auth('Firebase.initializeApp failed error=$e stack=$firebaseStack');
+    _logBootstrapEvent(
+      'error',
+      action: 'firebase_initialize',
+      error: e,
+      stackTrace: firebaseStack,
+    );
   }
 
   if (firebaseError != null) {
@@ -89,12 +139,12 @@ class _AppScrollBehavior extends MaterialScrollBehavior {
 
   @override
   Set<PointerDeviceKind> get dragDevices => const {
-        PointerDeviceKind.touch,
-        PointerDeviceKind.mouse,
-        PointerDeviceKind.trackpad,
-        PointerDeviceKind.stylus,
-        PointerDeviceKind.invertedStylus,
-      };
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.trackpad,
+    PointerDeviceKind.stylus,
+    PointerDeviceKind.invertedStylus,
+  };
 }
 
 class MyApp extends StatelessWidget {
@@ -121,6 +171,82 @@ class AuthWrapper extends StatefulWidget {
 
 class _AuthWrapperState extends State<AuthWrapper> {
   static const int _officeRoleChunkSize = 10;
+
+  void _logAuthFlow(
+    String outcome, {
+    required String action,
+    User? user,
+    String? email,
+    String? role,
+    String? employeeId,
+    Map<String, Object?> fields = const <String, Object?>{},
+    Object? error,
+    StackTrace? stackTrace,
+  }) {
+    final payload = <String, Object?>{
+      'feature': 'auth',
+      'route': '/auth',
+      'action': action,
+      'outcome': outcome,
+      'traceId': OfficeSuiteLogger.ensureTraceId('auth'),
+      if (user != null) 'uid': user.uid,
+      if (email != null && email.trim().isNotEmpty) 'email': email.trim(),
+      if (role != null && role.trim().isNotEmpty) 'role': role.trim(),
+      if (employeeId != null && employeeId.trim().isNotEmpty)
+        'employeeId': employeeId.trim(),
+      ...fields,
+    };
+    if (error != null) {
+      OfficeSuiteLogger.error(
+        'auth_flow',
+        payload,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return;
+    }
+    OfficeSuiteLogger.info('auth_flow', payload);
+  }
+
+  void _logDirectoryLookup(
+    String outcome, {
+    required String lookupType,
+    required List<String> roles,
+    String? email,
+    String? employeeId,
+    int? resultCount,
+    Object? error,
+    StackTrace? stackTrace,
+  }) {
+    final payload = <String, Object?>{
+      'feature': 'auth',
+      'route': '/auth',
+      'collection': 'users',
+      'operation': 'lookup_office_user',
+      'lookupType': lookupType,
+      'roles': roles,
+      'traceId': OfficeSuiteLogger.ensureTraceId('auth'),
+      if (email != null && email.trim().isNotEmpty) 'email': email.trim(),
+      if (employeeId != null && employeeId.trim().isNotEmpty)
+        'employeeId': employeeId.trim(),
+      'resultCount': resultCount,
+    };
+    if (error != null) {
+      OfficeSuiteLogger.error(
+        'firestore_query_error',
+        payload,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return;
+    }
+    final event = outcome == 'start'
+        ? 'firestore_query_start'
+        : outcome == 'empty'
+        ? 'firestore_query_empty'
+        : 'firestore_query_success';
+    OfficeSuiteLogger.info(event, payload);
+  }
 
   String? _employeeIdFromEmail(User user) {
     final email = user.email?.trim().toLowerCase();
@@ -184,10 +310,7 @@ class _AuthWrapperState extends State<AuthWrapper> {
     final chunks = <List<String>>[];
     for (var i = 0; i < roles.length; i += _officeRoleChunkSize) {
       chunks.add(
-        roles.sublist(
-          i,
-          (i + _officeRoleChunkSize).clamp(0, roles.length),
-        ),
+        roles.sublist(i, (i + _officeRoleChunkSize).clamp(0, roles.length)),
       );
     }
     return chunks;
@@ -197,42 +320,80 @@ class _AuthWrapperState extends State<AuthWrapper> {
     String email,
   ) async {
     for (final chunk in _officeRoleChunks()) {
-      AppLogger.firestore(
-        'users office email lookup email=$email roles=$chunk',
+      _logDirectoryLookup(
+        'start',
+        lookupType: 'email',
+        email: email,
+        roles: chunk,
       );
-      final snap = await FirebaseFirestore.instance
-          .collection('users')
-          .where('role', whereIn: chunk)
-          .where('email', isEqualTo: email)
-          .limit(1)
-          .get();
-      AppLogger.firestore(
-        'users office email lookup result email=$email roles=$chunk count=${snap.docs.length}',
-      );
-      if (snap.docs.isNotEmpty) {
-        return snap.docs.first;
+      try {
+        final snap = await FirebaseFirestore.instance
+            .collection('users')
+            .where('role', whereIn: chunk)
+            .where('email', isEqualTo: email)
+            .limit(1)
+            .get();
+        _logDirectoryLookup(
+          snap.docs.isEmpty ? 'empty' : 'success',
+          lookupType: 'email',
+          email: email,
+          roles: chunk,
+          resultCount: snap.docs.length,
+        );
+        if (snap.docs.isNotEmpty) {
+          return snap.docs.first;
+        }
+      } catch (error, stackTrace) {
+        _logDirectoryLookup(
+          'error',
+          lookupType: 'email',
+          email: email,
+          roles: chunk,
+          error: error,
+          stackTrace: stackTrace,
+        );
+        rethrow;
       }
     }
     return null;
   }
 
   Future<QueryDocumentSnapshot<Map<String, dynamic>>?>
-      _lookupOfficeUserByEmployeeId(String employeeId) async {
+  _lookupOfficeUserByEmployeeId(String employeeId) async {
     for (final chunk in _officeRoleChunks()) {
-      AppLogger.firestore(
-        'users office employeeId lookup employeeId=$employeeId roles=$chunk',
+      _logDirectoryLookup(
+        'start',
+        lookupType: 'employeeId',
+        employeeId: employeeId,
+        roles: chunk,
       );
-      final snap = await FirebaseFirestore.instance
-          .collection('users')
-          .where('role', whereIn: chunk)
-          .where('employeeId', isEqualTo: employeeId)
-          .limit(1)
-          .get();
-      AppLogger.firestore(
-        'users office employeeId lookup result employeeId=$employeeId roles=$chunk count=${snap.docs.length}',
-      );
-      if (snap.docs.isNotEmpty) {
-        return snap.docs.first;
+      try {
+        final snap = await FirebaseFirestore.instance
+            .collection('users')
+            .where('role', whereIn: chunk)
+            .where('employeeId', isEqualTo: employeeId)
+            .limit(1)
+            .get();
+        _logDirectoryLookup(
+          snap.docs.isEmpty ? 'empty' : 'success',
+          lookupType: 'employeeId',
+          employeeId: employeeId,
+          roles: chunk,
+          resultCount: snap.docs.length,
+        );
+        if (snap.docs.isNotEmpty) {
+          return snap.docs.first;
+        }
+      } catch (error, stackTrace) {
+        _logDirectoryLookup(
+          'error',
+          lookupType: 'employeeId',
+          employeeId: employeeId,
+          roles: chunk,
+          error: error,
+          stackTrace: stackTrace,
+        );
+        rethrow;
       }
     }
     return null;
@@ -245,8 +406,12 @@ class _AuthWrapperState extends State<AuthWrapper> {
   }) async {
     final normalizedRole = _canonicalRole(role);
     final eId = (employeeId ?? _employeeIdFromEmail(user) ?? user.uid).trim();
-    AppLogger.auth(
-      'ensureUserDoc uid=${user.uid} role=$normalizedRole employeeId=$eId',
+    _logAuthFlow(
+      'start',
+      action: 'ensure_user_doc',
+      user: user,
+      role: normalizedRole,
+      employeeId: eId,
     );
     final docRef = FirebaseFirestore.instance.collection('users').doc(user.uid);
     final existingDoc = await docRef.get();
@@ -286,24 +451,46 @@ class _AuthWrapperState extends State<AuthWrapper> {
     }
 
     await docRef.set(payload, SetOptions(merge: true));
-    AppLogger.auth(
-      'ensureUserDoc saved uid=${user.uid} existsBefore=${existingDoc.exists} mergedRoles=$mergedRoles',
+    _logAuthFlow(
+      'success',
+      action: 'ensure_user_doc',
+      user: user,
+      role: normalizedRole,
+      employeeId: eId,
+      fields: <String, Object?>{
+        'existingDoc': existingDoc.exists,
+        'mergedRoleCount': mergedRoles.length,
+      },
     );
   }
 
   void _logRuntimeIdentity(User user, {String? resolvedRole}) {
     final app = Firebase.app();
-    AppLogger.auth(
-      'Firebase runtime auth uid=${user.uid} email=${user.email} role=$resolvedRole '
-      'app=${app.name} projectId=${app.options.projectId} appId=${app.options.appId} '
-      'authDomain=${app.options.authDomain} firestoreDefaultApp=${app.name == defaultFirebaseAppName}',
+    _logAuthFlow(
+      'success',
+      action: 'runtime_identity',
+      user: user,
+      email: user.email,
+      role: resolvedRole,
+      fields: <String, Object?>{
+        'appName': app.name,
+        'projectId': app.options.projectId,
+        'appId': app.options.appId,
+        'authDomain': app.options.authDomain,
+        'isDefaultApp': app.name == defaultFirebaseAppName,
+      },
     );
   }
 
   /// Resolves user role: first from users/{uid}, then fallback by email.
   Future<String?> _resolveRole(User user) async {
     try {
-      AppLogger.auth('resolveRole start uid=${user.uid} email=${user.email}');
+      _logAuthFlow(
+        'start',
+        action: 'resolve_role',
+        user: user,
+        email: user.email,
+      );
       final uidDoc = await FirebaseFirestore.instance
           .collection('users')
           .doc(user.uid)
@@ -316,22 +503,36 @@ class _AuthWrapperState extends State<AuthWrapper> {
         if (uidRole.isNotEmpty) {
           final canonical = _canonicalRole(uidRole);
           _logRuntimeIdentity(user, resolvedRole: canonical);
-          AppLogger.auth(
-            'resolveRole direct uid=${user.uid} role=$canonical employeeId=$uidEmployeeId',
+          _logAuthFlow(
+            'success',
+            action: 'resolve_role_from_uid_doc',
+            user: user,
+            role: canonical,
+            employeeId: uidEmployeeId,
           );
           await _ensureUserDoc(
-              user: user, role: canonical, employeeId: uidEmployeeId);
+            user: user,
+            role: canonical,
+            employeeId: uidEmployeeId,
+          );
           return canonical;
         }
         // Recover role if doc exists but role is missing.
         if (uidEmployeeId != null && uidEmployeeId.isNotEmpty) {
           final inferred = _roleFromEmployeeId(uidEmployeeId) ?? 'fse';
           _logRuntimeIdentity(user, resolvedRole: inferred);
-          AppLogger.auth(
-            'resolveRole inferred from uid employeeId uid=${user.uid} role=$inferred employeeId=$uidEmployeeId',
+          _logAuthFlow(
+            'success',
+            action: 'resolve_role_from_uid_employee_id',
+            user: user,
+            role: inferred,
+            employeeId: uidEmployeeId,
           );
           await _ensureUserDoc(
-              user: user, role: inferred, employeeId: uidEmployeeId);
+            user: user,
+            role: inferred,
+            employeeId: uidEmployeeId,
+          );
           return inferred;
         }
       }
@@ -346,8 +547,13 @@ class _AuthWrapperState extends State<AuthWrapper> {
           if (role.isNotEmpty) {
             final eId = (data['employeeId'] as String?)?.trim();
             _logRuntimeIdentity(user, resolvedRole: role);
-            AppLogger.auth(
-              'resolveRole matched by email uid=${user.uid} role=$role employeeId=$eId',
+            _logAuthFlow(
+              'success',
+              action: 'resolve_role_from_email_lookup',
+              user: user,
+              email: email,
+              role: role,
+              employeeId: eId,
             );
             await _ensureUserDoc(user: user, role: role, employeeId: eId);
             return role;
@@ -372,8 +578,12 @@ class _AuthWrapperState extends State<AuthWrapper> {
             if (role.isNotEmpty) {
               final eId = (data['employeeId'] as String?)?.trim() ?? employeeId;
               _logRuntimeIdentity(user, resolvedRole: role);
-              AppLogger.auth(
-                'resolveRole matched by employeeId uid=${user.uid} role=$role employeeId=$eId',
+              _logAuthFlow(
+                'success',
+                action: 'resolve_role_from_employee_id_lookup',
+                user: user,
+                role: role,
+                employeeId: eId,
               );
               await _ensureUserDoc(user: user, role: role, employeeId: eId);
               return role;
@@ -384,11 +594,18 @@ class _AuthWrapperState extends State<AuthWrapper> {
         // Final fallback: infer role from employeeId prefix.
         final inferred = _roleFromEmployeeId(employeeId) ?? 'fse';
         _logRuntimeIdentity(user, resolvedRole: inferred);
-        AppLogger.auth(
-          'resolveRole fallback from email-derived employeeId uid=${user.uid} role=$inferred employeeId=$employeeId',
+        _logAuthFlow(
+          'fallback',
+          action: 'resolve_role_from_email_derived_employee_id',
+          user: user,
+          role: inferred,
+          employeeId: employeeId,
         );
         await _ensureUserDoc(
-            user: user, role: inferred, employeeId: employeeId);
+          user: user,
+          role: inferred,
+          employeeId: employeeId,
+        );
         return inferred;
       }
 
@@ -396,8 +613,11 @@ class _AuthWrapperState extends State<AuthWrapper> {
       if (uidDoc.exists) {
         final fallbackRole = 'fse';
         _logRuntimeIdentity(user, resolvedRole: fallbackRole);
-        AppLogger.auth(
-          'resolveRole final uidDoc fallback uid=${user.uid} role=$fallbackRole',
+        _logAuthFlow(
+          'fallback',
+          action: 'resolve_role_uid_doc_default',
+          user: user,
+          role: fallbackRole,
         );
         await _ensureUserDoc(
           user: user,
@@ -406,13 +626,18 @@ class _AuthWrapperState extends State<AuthWrapper> {
         );
         return fallbackRole;
       }
-    } catch (error) {
+    } catch (error, stackTrace) {
       final fallbackRole = _fallbackRoleForUser(user);
       final fallbackEmployeeId = _employeeIdFromEmail(user) ?? user.uid;
       _logRuntimeIdentity(user, resolvedRole: fallbackRole);
-      AppLogger.auth(
-        'resolveRole error uid=${user.uid} fallbackRole=$fallbackRole '
-        'employeeId=$fallbackEmployeeId error=$error',
+      _logAuthFlow(
+        'error',
+        action: 'resolve_role',
+        user: user,
+        role: fallbackRole,
+        employeeId: fallbackEmployeeId,
+        error: error,
+        stackTrace: stackTrace,
       );
       try {
         await _ensureUserDoc(
@@ -427,8 +652,12 @@ class _AuthWrapperState extends State<AuthWrapper> {
     final fallbackRole = _fallbackRoleForUser(user);
     final fallbackEmployeeId = _employeeIdFromEmail(user) ?? user.uid;
     _logRuntimeIdentity(user, resolvedRole: fallbackRole);
-    AppLogger.auth(
-      'resolveRole default fallback uid=${user.uid} role=$fallbackRole employeeId=$fallbackEmployeeId',
+    _logAuthFlow(
+      'fallback',
+      action: 'resolve_role_default',
+      user: user,
+      role: fallbackRole,
+      employeeId: fallbackEmployeeId,
     );
     try {
       await _ensureUserDoc(
@@ -538,23 +767,27 @@ class _ProfileNotFoundScreen extends StatelessWidget {
                   color: AppColors.error.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(16),
                 ),
-                child: const Icon(Icons.person_off_outlined,
-                    color: AppColors.error, size: 32),
+                child: const Icon(
+                  Icons.person_off_outlined,
+                  color: AppColors.error,
+                  size: 32,
+                ),
               ),
               const SizedBox(height: 24),
               Text(
                 'Profile not found',
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textPrimary,
+                ),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 12),
               Text(
                 'Your account could not be loaded. Contact your administrator to ensure your profile exists in the system.',
-                style: Theme.of(context)
-                    .textTheme
-                    .bodyMedium
-                    ?.copyWith(color: AppColors.textHint),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: AppColors.textHint),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 32),

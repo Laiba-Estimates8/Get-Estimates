@@ -5,7 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
-import 'package:office_suite/core/debug/app_logger.dart';
+import 'package:office_suite/core/logging/office_suite_logger.dart';
 import 'package:office_suite/services/user_management_service.dart';
 import 'package:office_suite/theme/app_theme.dart';
 
@@ -67,8 +67,9 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
   final TextEditingController _baseUrlCtrl = TextEditingController();
   final TextEditingController _authValueCtrl = TextEditingController();
   final TextEditingController _workspaceCtrl = TextEditingController();
-  final TextEditingController _healthPathCtrl =
-      TextEditingController(text: '/health');
+  final TextEditingController _healthPathCtrl = TextEditingController(
+    text: '/health',
+  );
   final TextEditingController _websocketUrlCtrl = TextEditingController();
   final TextEditingController _webhookSecretCtrl = TextEditingController();
   final TextEditingController _headersCtrl = TextEditingController();
@@ -118,13 +119,26 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
       _lastTestResult = null;
     });
     try {
-      _logFirestore('read api_integrations/$_selectedDept');
-      final snap =
-          await _db.collection('api_integrations').doc(_selectedDept).get();
+      _logFirestoreEvent(
+        'firestore_query_start',
+        department: _selectedDept,
+        operation: 'load_department_config',
+        documentPath: 'api_integrations/$_selectedDept',
+      );
+      final snap = await _db
+          .collection('api_integrations')
+          .doc(_selectedDept)
+          .get();
       final data = snap.data() ?? <String, dynamic>{};
-      _logFirestore(
-        'read api_integrations/$_selectedDept result exists=${snap.exists} '
-        'enabled=${data['enabled'] == true}',
+      _logFirestoreEvent(
+        'firestore_query_success',
+        department: _selectedDept,
+        operation: 'load_department_config',
+        documentPath: 'api_integrations/$_selectedDept',
+        fields: <String, Object?>{
+          'exists': snap.exists,
+          'enabled': data['enabled'] == true,
+        },
       );
       _enabled = data['enabled'] == true;
       _authType = (data['authType'] as String?) ?? 'bearer';
@@ -137,11 +151,13 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
       _webhookSecretCtrl.text = (data['webhookSecret'] as String?) ?? '';
       final headers =
           (data['customHeaders'] as Map?)?.cast<String, dynamic>() ??
-              <String, dynamic>{};
-      _headersCtrl.text =
-          headers.entries.map((e) => '${e.key}: ${e.value}').join('\n');
+          <String, dynamic>{};
+      _headersCtrl.text = headers.entries
+          .map((e) => '${e.key}: ${e.value}')
+          .join('\n');
 
-      final endpoints = (data['endpoints'] as Map?)?.cast<String, dynamic>() ??
+      final endpoints =
+          (data['endpoints'] as Map?)?.cast<String, dynamic>() ??
           <String, dynamic>{};
       for (final key in template.endpointLabels.keys) {
         _endpointCtrls.putIfAbsent(key, () => TextEditingController());
@@ -157,11 +173,19 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
       } else {
         _lastSavedAtText = null;
       }
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to load API config: $e')),
+    } catch (e, st) {
+      _logFirestoreEvent(
+        'firestore_query_error',
+        department: _selectedDept,
+        operation: 'load_department_config',
+        documentPath: 'api_integrations/$_selectedDept',
+        error: e,
+        stackTrace: st,
       );
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Failed to load API config: $e')));
     } finally {
       if (mounted) {
         setState(() => _loading = false);
@@ -223,6 +247,121 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
     }
   }
 
+  Map<String, Object?> _integrationLogFields({
+    required String department,
+    String? traceId,
+    Map<String, Object?> fields = const <String, Object?>{},
+  }) {
+    return <String, Object?>{
+      'feature': 'integrations',
+      'route': '/integrations/api-connections',
+      'department': department,
+      'traceId': traceId,
+      ...fields,
+    };
+  }
+
+  void _logFirestoreEvent(
+    String event, {
+    required String department,
+    required String operation,
+    String? documentPath,
+    String? collection,
+    String? traceId,
+    Map<String, Object?> fields = const <String, Object?>{},
+    Object? error,
+    StackTrace? stackTrace,
+  }) {
+    final payload = _integrationLogFields(
+      department: department,
+      traceId: traceId,
+      fields: <String, Object?>{
+        'operation': operation,
+        'documentPath': documentPath,
+        'collection': collection,
+        ...fields,
+      },
+    );
+    if (error != null) {
+      OfficeSuiteLogger.error(
+        event,
+        payload,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return;
+    }
+    OfficeSuiteLogger.info(event, payload);
+  }
+
+  void _logHttpStart({
+    required String department,
+    required String traceId,
+    required String operation,
+    required String method,
+    required String url,
+    required Map<String, String> headers,
+  }) {
+    OfficeSuiteLogger.httpRequestStart(
+      method: method,
+      url: url,
+      headers: headers,
+      fields: _integrationLogFields(
+        department: department,
+        traceId: traceId,
+        fields: <String, Object?>{'operation': operation},
+      ),
+    );
+  }
+
+  void _logHttpSuccess({
+    required String department,
+    required String traceId,
+    required String operation,
+    required String method,
+    required String url,
+    required int statusCode,
+    required int durationMs,
+    required int bodyLength,
+  }) {
+    OfficeSuiteLogger.httpResponseSuccess(
+      method: method,
+      url: url,
+      statusCode: statusCode,
+      durationMs: durationMs,
+      bodyLength: bodyLength,
+      fields: _integrationLogFields(
+        department: department,
+        traceId: traceId,
+        fields: <String, Object?>{'operation': operation},
+      ),
+    );
+  }
+
+  void _logHttpError({
+    required String department,
+    required String traceId,
+    required String operation,
+    required String method,
+    required String url,
+    required int durationMs,
+    Object? error,
+    StackTrace? stackTrace,
+  }) {
+    OfficeSuiteLogger.httpResponseError(
+      method: method,
+      url: url,
+      durationMs: durationMs,
+      error: error,
+      stackTrace: stackTrace,
+      fields: _integrationLogFields(
+        department: department,
+        traceId: traceId,
+        fields: <String, Object?>{'operation': operation},
+      ),
+    );
+  }
+
   Map<String, String> _headersFromConfigMap(Map<String, dynamic> data) {
     final headers = <String, String>{'Accept': 'application/json'};
     final custom =
@@ -248,25 +387,36 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
     return headers;
   }
 
-  void _logFirestore(String message) {
-    AppLogger.firestore('ApiConnections $message');
-  }
-
-  void _logHttp(String message) {
-    AppLogger.http('ApiConnections $message');
-  }
-
   Future<void> _loadViewerRoles() async {
     final uid = _auth.currentUser?.uid;
     if (uid == null || uid.trim().isEmpty) return;
     try {
-      _logFirestore('read users/$uid for viewer roles');
+      _logFirestoreEvent(
+        'firestore_query_start',
+        department: _selectedDept,
+        operation: 'load_viewer_roles',
+        documentPath: 'users/$uid',
+      );
       final snap = await _db.collection('users').doc(uid).get();
       if (!mounted || !snap.exists) return;
-      _logFirestore('read users/$uid result exists=${snap.exists}');
+      _logFirestoreEvent(
+        'firestore_query_success',
+        department: _selectedDept,
+        operation: 'load_viewer_roles',
+        documentPath: 'users/$uid',
+        fields: <String, Object?>{'exists': snap.exists},
+      );
       setState(() => _viewerRoles = userRolesFromDoc(snap.data()).toSet());
       unawaited(_runAllConnectivityChecks());
-    } catch (_) {
+    } catch (error, stackTrace) {
+      _logFirestoreEvent(
+        'firestore_query_error',
+        department: _selectedDept,
+        operation: 'load_viewer_roles',
+        documentPath: 'users/$uid',
+        error: error,
+        stackTrace: stackTrace,
+      );
       // Keep least-privilege mode when the directory read is unavailable.
     }
   }
@@ -276,36 +426,65 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
 
   Future<_DeptConnectivity> _probeFirestorePath(String dept) async {
     final collection = _firestoreCollectionForDept(dept);
+    final traceId = OfficeSuiteLogger.traceId('api-$dept');
     try {
-      _logFirestore('probe collection=$collection dept=$dept');
+      _logFirestoreEvent(
+        'firestore_query_start',
+        department: dept,
+        operation: 'probe_business_collection',
+        collection: collection,
+        traceId: traceId,
+      );
       await _db
           .collection(collection)
           .limit(1)
           .get(const GetOptions(source: Source.server));
-      _logFirestore('probe collection=$collection dept=$dept ok');
+      _logFirestoreEvent(
+        'firestore_query_success',
+        department: dept,
+        operation: 'probe_business_collection',
+        collection: collection,
+        traceId: traceId,
+      );
       return _DeptConnectivity(
         ok: true,
         mode: 'firestore',
         message: 'Live data OK — reached Firestore collection $collection.',
       );
-    } on FirebaseException catch (e) {
-      _logFirestore('probe collection=$collection dept=$dept error=${e.code}:${e.message}');
+    } on FirebaseException catch (e, st) {
+      _logFirestoreEvent(
+        'firestore_query_error',
+        department: dept,
+        operation: 'probe_business_collection',
+        collection: collection,
+        traceId: traceId,
+        fields: <String, Object?>{'firebaseCode': e.code},
+        error: e,
+        stackTrace: st,
+      );
       return _DeptConnectivity(
         ok: false,
         mode: 'firestore',
         message: '${e.code}: ${e.message ?? 'permission or network error'}',
       );
-    } catch (e) {
-      return _DeptConnectivity(
-        ok: false,
-        mode: 'firestore',
-        message: '$e',
+    } catch (e, st) {
+      _logFirestoreEvent(
+        'firestore_query_error',
+        department: dept,
+        operation: 'probe_business_collection',
+        collection: collection,
+        traceId: traceId,
+        error: e,
+        stackTrace: st,
       );
+      return _DeptConnectivity(ok: false, mode: 'firestore', message: '$e');
     }
   }
 
   Future<_DeptConnectivity> _probeHttpFromMap(
-      String dept, Map<String, dynamic> data) async {
+    String dept,
+    Map<String, dynamic> data,
+  ) async {
     final baseUrl = (data['baseUrl'] as String?)?.trim() ?? '';
     final healthPath = (data['healthPath'] as String?)?.trim() ?? '/health';
     if (baseUrl.isEmpty) {
@@ -315,19 +494,35 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
         message: 'External API is enabled but Base URL is empty.',
       );
     }
+    final traceId = OfficeSuiteLogger.traceId('api-$dept');
+    final stopwatch = Stopwatch();
     try {
       final url = _joinUrl(baseUrl, healthPath);
       final uri = Uri.parse(url);
       final headers = _headersFromConfigMap(data);
-      _logHttp(
-        'GET $url dept=$dept headers=${AppLogger.redactHeaders(headers)}',
+      stopwatch.start();
+      _logHttpStart(
+        department: dept,
+        traceId: traceId,
+        operation: 'probe_http_health',
+        method: 'GET',
+        url: url,
+        headers: headers,
       );
       final res = await http
           .get(uri, headers: headers)
           .timeout(const Duration(seconds: 12));
+      stopwatch.stop();
       final ok = res.statusCode >= 200 && res.statusCode < 300;
-      _logHttp(
-        'GET $url dept=$dept status=${res.statusCode} ok=$ok bodyLength=${res.body.length}',
+      _logHttpSuccess(
+        department: dept,
+        traceId: traceId,
+        operation: 'probe_http_health',
+        method: 'GET',
+        url: url,
+        statusCode: res.statusCode,
+        durationMs: stopwatch.elapsedMilliseconds,
+        bodyLength: res.body.length,
       );
       return _DeptConnectivity(
         ok: ok,
@@ -336,8 +531,20 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
             ? 'HTTP health OK ($url → ${res.statusCode})'
             : 'HTTP health failed (${res.statusCode}) at $url',
       );
-    } catch (e) {
-      _logHttp('GET baseUrl=$baseUrl dept=$dept error=$e');
+    } catch (e, st) {
+      if (stopwatch.isRunning) {
+        stopwatch.stop();
+      }
+      _logHttpError(
+        department: dept,
+        traceId: traceId,
+        operation: 'probe_http_health',
+        method: 'GET',
+        url: _joinUrl(baseUrl, healthPath),
+        durationMs: stopwatch.elapsedMilliseconds,
+        error: e,
+        stackTrace: st,
+      );
       return _DeptConnectivity(
         ok: false,
         mode: 'http',
@@ -348,18 +555,41 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
 
   Future<_DeptConnectivity> _probeDepartmentDoc(String dept) async {
     Map<String, dynamic> data = {};
+    final traceId = OfficeSuiteLogger.traceId('api-$dept');
     try {
-      _logFirestore('read api_integrations/$dept from server');
+      _logFirestoreEvent(
+        'firestore_query_start',
+        department: dept,
+        operation: 'load_department_config_server',
+        documentPath: 'api_integrations/$dept',
+        traceId: traceId,
+      );
       final snap = await _db
           .collection('api_integrations')
           .doc(dept)
           .get(const GetOptions(source: Source.server));
       data = snap.data() ?? {};
-      _logFirestore(
-        'read api_integrations/$dept from server result exists=${snap.exists} '
-        'enabled=${data['enabled'] == true}',
+      _logFirestoreEvent(
+        'firestore_query_success',
+        department: dept,
+        operation: 'load_department_config_server',
+        documentPath: 'api_integrations/$dept',
+        traceId: traceId,
+        fields: <String, Object?>{
+          'exists': snap.exists,
+          'enabled': data['enabled'] == true,
+        },
       );
-    } catch (e) {
+    } catch (e, st) {
+      _logFirestoreEvent(
+        'firestore_query_error',
+        department: dept,
+        operation: 'load_department_config_server',
+        documentPath: 'api_integrations/$dept',
+        traceId: traceId,
+        error: e,
+        stackTrace: st,
+      );
       return _DeptConnectivity(
         ok: false,
         mode: 'config',
@@ -435,15 +665,21 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
           children: [
             Row(
               children: [
-                Icon(Icons.hub_outlined,
-                    size: 22, color: Theme.of(context).colorScheme.primary),
+                Icon(
+                  Icons.hub_outlined,
+                  size: 22,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
                 const SizedBox(width: 8),
-                Text('Connectivity status',
-                    style:
-                        AppText.h3.copyWith(fontWeight: FontWeight.w600)),
+                Text(
+                  'Connectivity status',
+                  style: AppText.h3.copyWith(fontWeight: FontWeight.w600),
+                ),
                 const Spacer(),
                 TextButton.icon(
-                  onPressed: _connectivityLoading ? null : _runAllConnectivityChecks,
+                  onPressed: _connectivityLoading
+                      ? null
+                      : _runAllConnectivityChecks,
                   icon: _connectivityLoading
                       ? SizedBox(
                           width: 16,
@@ -454,8 +690,9 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
                           ),
                         )
                       : const Icon(Icons.refresh, size: 18),
-                  label:
-                      Text(_connectivityLoading ? 'Checking…' : 'Refresh all'),
+                  label: Text(
+                    _connectivityLoading ? 'Checking…' : 'Refresh all',
+                  ),
                 ),
               ],
             ),
@@ -494,23 +731,32 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(label,
-                              style: AppText.body
-                                  .copyWith(fontWeight: FontWeight.w600)),
+                          Text(
+                            label,
+                            style: AppText.body.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                           const SizedBox(height: 2),
                           if (s != null) ...[
                             Text(
-                              '${s.mode == 'firestore' ? 'Firebase (default)' : s.mode == 'http' ? 'External HTTP' : 'Config'} · ${s.message}',
+                              '${s.mode == 'firestore'
+                                  ? 'Firebase (default)'
+                                  : s.mode == 'http'
+                                  ? 'External HTTP'
+                                  : 'Config'} · ${s.message}',
                               style: AppText.bodySmall.copyWith(
-                                color:
-                                    s.ok ? AppColors.textSecondary : AppColors.error,
+                                color: s.ok
+                                    ? AppColors.textSecondary
+                                    : AppColors.error,
                               ),
                             ),
                           ] else if (!busy)
                             Text(
                               'Not checked yet.',
-                              style: AppText.bodySmall
-                                  .copyWith(color: AppColors.textSecondary),
+                              style: AppText.bodySmall.copyWith(
+                                color: AppColors.textSecondary,
+                              ),
                             ),
                         ],
                       ),
@@ -555,8 +801,9 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
             : AppColors.error.withValues(alpha: 0.09),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color:
-              s.ok ? AppColors.success.withValues(alpha: 0.45) : AppColors.error,
+          color: s.ok
+              ? AppColors.success.withValues(alpha: 0.45)
+              : AppColors.error,
         ),
       ),
       child: Row(
@@ -594,27 +841,55 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
       _testing = true;
       _lastTestResult = null;
     });
+    final traceId = OfficeSuiteLogger.traceId('api-$_selectedDept');
+    final stopwatch = Stopwatch();
     try {
       final url = _joinUrl(baseUrl, _healthPathCtrl.text);
       final uri = Uri.parse(url);
       final headers = _buildRequestHeaders();
-      _logHttp(
-        'manual GET $url dept=$_selectedDept headers=${AppLogger.redactHeaders(headers)}',
+      stopwatch.start();
+      _logHttpStart(
+        department: _selectedDept,
+        traceId: traceId,
+        operation: 'manual_http_health_test',
+        method: 'GET',
+        url: url,
+        headers: headers,
       );
       final res = await http
           .get(uri, headers: headers)
           .timeout(const Duration(seconds: 12));
+      stopwatch.stop();
       final ok = res.statusCode >= 200 && res.statusCode < 300;
-      _logHttp(
-        'manual GET $url dept=$_selectedDept status=${res.statusCode} ok=$ok bodyLength=${res.body.length}',
+      _logHttpSuccess(
+        department: _selectedDept,
+        traceId: traceId,
+        operation: 'manual_http_health_test',
+        method: 'GET',
+        url: url,
+        statusCode: res.statusCode,
+        durationMs: stopwatch.elapsedMilliseconds,
+        bodyLength: res.body.length,
       );
       setState(() {
         _lastTestResult = ok
             ? 'Connected successfully (${res.statusCode})'
             : 'Connection failed (${res.statusCode})';
       });
-    } catch (e) {
-      _logHttp('manual GET baseUrl=$baseUrl dept=$_selectedDept error=$e');
+    } catch (e, st) {
+      if (stopwatch.isRunning) {
+        stopwatch.stop();
+      }
+      _logHttpError(
+        department: _selectedDept,
+        traceId: traceId,
+        operation: 'manual_http_health_test',
+        method: 'GET',
+        url: _joinUrl(baseUrl, _healthPathCtrl.text),
+        durationMs: stopwatch.elapsedMilliseconds,
+        error: e,
+        stackTrace: st,
+      );
       setState(() => _lastTestResult = 'Connection failed: $e');
     } finally {
       if (mounted) setState(() => _testing = false);
@@ -630,11 +905,18 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
       for (final key in template.endpointLabels.keys) {
         endpoints[key] = _endpointCtrls[key]?.text.trim() ?? '';
       }
-      _logFirestore(
-        'save api_integrations/$_selectedDept enabled=$_enabled authType=$_authType '
-        'baseUrlPresent=${_baseUrlCtrl.text.trim().isNotEmpty} '
-        'workspacePresent=${_workspaceCtrl.text.trim().isNotEmpty} '
-        'headers=${AppLogger.redactHeaders(_parseHeaders())}',
+      _logFirestoreEvent(
+        'firestore_write_start',
+        department: _selectedDept,
+        operation: 'save_department_config',
+        documentPath: 'api_integrations/$_selectedDept',
+        fields: <String, Object?>{
+          'enabled': _enabled,
+          'authType': _authType,
+          'baseUrlPresent': _baseUrlCtrl.text.trim().isNotEmpty,
+          'workspacePresent': _workspaceCtrl.text.trim().isNotEmpty,
+          'headers': OfficeSuiteLogger.redactHeaders(_parseHeaders()),
+        },
       );
       await _db.collection('api_integrations').doc(_selectedDept).set({
         'department': _selectedDept,
@@ -653,17 +935,30 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
         'updatedAt': FieldValue.serverTimestamp(),
         'updatedBy': _auth.currentUser?.uid ?? '',
       }, SetOptions(merge: true));
-      _logFirestore('save api_integrations/$_selectedDept success');
+      _logFirestoreEvent(
+        'firestore_write_success',
+        department: _selectedDept,
+        operation: 'save_department_config',
+        documentPath: 'api_integrations/$_selectedDept',
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('${template.label} API connection saved.')),
       );
       await _loadConfig();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to save API config: $e')),
+    } catch (e, st) {
+      _logFirestoreEvent(
+        'firestore_write_error',
+        department: _selectedDept,
+        operation: 'save_department_config',
+        documentPath: 'api_integrations/$_selectedDept',
+        error: e,
+        stackTrace: st,
       );
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Failed to save API config: $e')));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -677,8 +972,10 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Department API Connections',
-              style: AppText.h2.copyWith(fontWeight: FontWeight.w700)),
+          Text(
+            'Department API Connections',
+            style: AppText.h2.copyWith(fontWeight: FontWeight.w700),
+          ),
           const SizedBox(height: 4),
           Text(
             'Super Admin can configure API connectivity per department for Admin Panel integration.',
@@ -695,12 +992,18 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.cloud_sync_outlined,
-                          size: 20, color: Theme.of(context).colorScheme.primary),
+                      Icon(
+                        Icons.cloud_sync_outlined,
+                        size: 20,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
                       const SizedBox(width: 8),
-                      Text('Real-time data in this portal',
-                          style: AppText.body.copyWith(
-                              fontWeight: FontWeight.w600)),
+                      Text(
+                        'Real-time data in this portal',
+                        style: AppText.body.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 6),
@@ -774,8 +1077,11 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
                       Text(template.description, style: AppText.bodySmall),
                       const SizedBox(height: 10),
                       _selectedDeptStatusBanner(),
-                      _textField(_baseUrlCtrl, 'Base URL',
-                          hint: 'https://api.example.com'),
+                      _textField(
+                        _baseUrlCtrl,
+                        'Base URL',
+                        hint: 'https://api.example.com',
+                      ),
                       const SizedBox(height: 10),
                       Row(
                         children: [
@@ -787,12 +1093,17 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
                               ),
                               items: const [
                                 DropdownMenuItem(
-                                    value: 'bearer',
-                                    child: Text('Bearer Token')),
+                                  value: 'bearer',
+                                  child: Text('Bearer Token'),
+                                ),
                                 DropdownMenuItem(
-                                    value: 'apiKey', child: Text('API Key')),
+                                  value: 'apiKey',
+                                  child: Text('API Key'),
+                                ),
                                 DropdownMenuItem(
-                                    value: 'none', child: Text('None')),
+                                  value: 'none',
+                                  child: Text('None'),
+                                ),
                               ],
                               onChanged: (v) =>
                                   setState(() => _authType = v ?? 'none'),
@@ -841,12 +1152,17 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
                               ),
                               items: const [
                                 DropdownMenuItem(
-                                    value: 'none', child: Text('None')),
+                                  value: 'none',
+                                  child: Text('None'),
+                                ),
                                 DropdownMenuItem(
-                                    value: 'websocket',
-                                    child: Text('WebSocket')),
+                                  value: 'websocket',
+                                  child: Text('WebSocket'),
+                                ),
                                 DropdownMenuItem(
-                                    value: 'webhook', child: Text('Webhook')),
+                                  value: 'webhook',
+                                  child: Text('Webhook'),
+                                ),
                               ],
                               onChanged: (v) =>
                                   setState(() => _realtimeType = v ?? 'none'),
@@ -880,7 +1196,9 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
                       const SizedBox(height: 8),
                       ...template.endpointLabels.entries.map((entry) {
                         _endpointCtrls.putIfAbsent(
-                            entry.key, () => TextEditingController());
+                          entry.key,
+                          () => TextEditingController(),
+                        );
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 10),
                           child: _textField(
@@ -907,8 +1225,9 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
                                     ),
                                   )
                                 : const Icon(Icons.save_outlined),
-                            label:
-                                Text(_saving ? 'Saving...' : 'Save Connection'),
+                            label: Text(
+                              _saving ? 'Saving...' : 'Save Connection',
+                            ),
                           ),
                           OutlinedButton.icon(
                             onPressed: _testing ? null : _testConnection,
@@ -917,11 +1236,13 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
                                     width: 14,
                                     height: 14,
                                     child: CircularProgressIndicator(
-                                        strokeWidth: 2),
+                                      strokeWidth: 2,
+                                    ),
                                   )
                                 : const Icon(Icons.link_outlined),
                             label: Text(
-                                _testing ? 'Testing...' : 'Test Connection'),
+                              _testing ? 'Testing...' : 'Test Connection',
+                            ),
                           ),
                         ],
                       ),
@@ -962,10 +1283,7 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
       controller: controller,
       maxLines: maxLines,
       obscureText: obscure,
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: hint,
-      ),
+      decoration: InputDecoration(labelText: label, hintText: hint),
     );
   }
 }
@@ -978,6 +1296,7 @@ class _DeptConnectivity {
   });
 
   final bool ok;
+
   /// `firestore` — default data path; `http` — external health; `config` — read settings failed.
   final String mode;
   final String message;

@@ -2,8 +2,8 @@
 
 import 'dart:async';
 
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/core/services/app_error_monitoring.dart';
-import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/features/estimates/shared/data/services/material_pricing_service.dart';
 import 'package:app/features/estimates/shared/data/services/window_estimate_material_pricing.dart';
 import 'package:app/features/notifications/domain/entities/homeowner_notification_payload.dart';
@@ -83,9 +83,47 @@ class SavedEstimateCloudService {
         ? null
         : '${user.uid}_$designId';
     if (resolvedDocId == null || resolvedDocId.isEmpty) return;
+    final startedAt = DateTime.now();
+    HomeownerLogger.repositoryWriteStart(
+      feature: 'estimates',
+      route: screenName,
+      operation: 'deleteEstimate',
+      uid: user?.uid,
+      fields: <String, Object?>{
+        'collection': 'saved_estimates',
+        'documentPath': 'saved_estimates/$resolvedDocId',
+        'designId': designId,
+      },
+    );
     try {
       await firestore.collection('saved_estimates').doc(resolvedDocId).delete();
+      HomeownerLogger.repositoryWriteSuccess(
+        feature: 'estimates',
+        route: screenName,
+        operation: 'deleteEstimate',
+        uid: user?.uid,
+        durationMs: DateTime.now().difference(startedAt).inMilliseconds,
+        fields: <String, Object?>{
+          'collection': 'saved_estimates',
+          'documentPath': 'saved_estimates/$resolvedDocId',
+          'designId': designId,
+        },
+      );
     } catch (error, stackTrace) {
+      HomeownerLogger.repositoryWriteError(
+        feature: 'estimates',
+        route: screenName,
+        operation: 'deleteEstimate',
+        uid: user?.uid,
+        durationMs: DateTime.now().difference(startedAt).inMilliseconds,
+        error: error,
+        stackTrace: stackTrace,
+        fields: <String, Object?>{
+          'collection': 'saved_estimates',
+          'documentPath': 'saved_estimates/$resolvedDocId',
+          'designId': designId,
+        },
+      );
       await _report(
         screenName: screenName,
         operation: 'deleteSavedEstimateFromFirestore',
@@ -112,8 +150,21 @@ class SavedEstimateCloudService {
         SavedEstimateCloudStatus.notSignedIn,
       );
     }
+    final startedAt = DateTime.now();
+    final docId = '${user.uid}_$designId';
+    HomeownerLogger.repositoryWriteStart(
+      feature: 'estimates',
+      route: screenName,
+      operation: 'saveEstimate',
+      uid: user.uid,
+      fields: <String, Object?>{
+        'collection': 'saved_estimates',
+        'documentPath': 'saved_estimates/$docId',
+        'designId': designId,
+        'title': title,
+      },
+    );
     try {
-      final docId = '${user.uid}_$designId';
       final cloudPayload = <String, dynamic>{
         ...payload,
         'userId': user.uid,
@@ -135,9 +186,36 @@ class SavedEstimateCloudService {
         title: title,
         savedEstimateDocId: docId,
       );
+      HomeownerLogger.repositoryWriteSuccess(
+        feature: 'estimates',
+        route: screenName,
+        operation: 'saveEstimate',
+        uid: user.uid,
+        durationMs: DateTime.now().difference(startedAt).inMilliseconds,
+        fields: <String, Object?>{
+          'collection': 'saved_estimates',
+          'documentPath': 'saved_estimates/$docId',
+          'designId': designId,
+          'title': title,
+        },
+      );
       return const SavedEstimateCloudResult(SavedEstimateCloudStatus.success);
     } catch (error, stackTrace) {
-      appDebugLog('Firebase save error: $error');
+      HomeownerLogger.repositoryWriteError(
+        feature: 'estimates',
+        route: screenName,
+        operation: 'saveEstimate',
+        uid: user.uid,
+        durationMs: DateTime.now().difference(startedAt).inMilliseconds,
+        error: error,
+        stackTrace: stackTrace,
+        fields: <String, Object?>{
+          'collection': 'saved_estimates',
+          'documentPath': 'saved_estimates/$docId',
+          'designId': designId,
+          'title': title,
+        },
+      );
       await _report(
         screenName: screenName,
         operation: 'saveEstimateToFirestore',
@@ -182,6 +260,18 @@ class SavedEstimateCloudService {
   }) async {
     final user = auth.currentUser;
     if (user == null) return;
+    final startedAt = DateTime.now();
+    HomeownerLogger.repositoryWriteStart(
+      feature: 'estimates',
+      route: screenName,
+      operation: 'notifyProjectPosted',
+      uid: user.uid,
+      fields: <String, Object?>{
+        'collection': 'notifications',
+        'designId': designId,
+        'title': title,
+      },
+    );
     try {
       await firestore.collection('notifications').add({
         'targetUserId': user.uid,
@@ -197,8 +287,33 @@ class SavedEstimateCloudService {
         'savedEstimateDocId': '${user.uid}_$designId',
         'designId': designId,
       });
+      HomeownerLogger.repositoryWriteSuccess(
+        feature: 'estimates',
+        route: screenName,
+        operation: 'notifyProjectPosted',
+        uid: user.uid,
+        durationMs: DateTime.now().difference(startedAt).inMilliseconds,
+        fields: <String, Object?>{
+          'collection': 'notifications',
+          'designId': designId,
+          'title': title,
+        },
+      );
     } catch (error, stackTrace) {
-      appDebugLog('Firebase notification error: $error');
+      HomeownerLogger.repositoryWriteError(
+        feature: 'estimates',
+        route: screenName,
+        operation: 'notifyProjectPosted',
+        uid: user.uid,
+        durationMs: DateTime.now().difference(startedAt).inMilliseconds,
+        error: error,
+        stackTrace: stackTrace,
+        fields: <String, Object?>{
+          'collection': 'notifications',
+          'designId': designId,
+          'title': title,
+        },
+      );
       await _report(
         screenName: screenName,
         operation: 'postMarketplaceNotification',

@@ -1,6 +1,5 @@
-import 'package:app/core/utils/app_debug_log.dart';
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:firebase_storage/firebase_storage.dart';
-import 'package:flutter/foundation.dart';
 
 /// In-memory cache for `gs://` → HTTPS download URLs (dedupes concurrent resolves).
 class FirestoreImageUriResolver {
@@ -28,11 +27,14 @@ class FirestoreImageUriResolver {
         _gsToHttps[key] = url;
         return url;
       } catch (e) {
-        if (kDebugMode) {
-          appDebugLog(
-            '[FirestoreImageUriResolver] gs resolve failed: $key ($e)',
-          );
-        }
+        HomeownerLogger.error('repository_load_error', <String, Object?>{
+          'feature': 'images',
+          'route': 'firestore_image_uri_resolver',
+          'operation': 'resolveGsUri',
+          'durationMs': 0,
+          'storageUri': key,
+          'errorType': e.runtimeType.toString(),
+        }, error: e);
         return null;
       } finally {
         _gsInFlight.remove(key);

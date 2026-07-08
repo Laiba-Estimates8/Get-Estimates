@@ -2,7 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-import 'package:office_suite/core/debug/app_logger.dart';
+import 'package:office_suite/core/logging/office_suite_logger.dart';
 import 'package:office_suite/models/attendance_model.dart';
 import 'package:office_suite/services/hr_payroll_service.dart';
 import 'package:office_suite/theme/app_theme.dart';
@@ -80,7 +80,7 @@ class _PayslipScreenState extends State<PayslipScreen> {
 
   @override
   Widget build(BuildContext context) {
-    AppLogger.page(
+    OfficeSuiteLogger.page(
       'payslip_screen_build monthKey=$_monthKey range=$_startOfMonth..$_endOfMonth',
     );
     final usersStream = _payrollService.streamOfficeStaffUsers();
@@ -88,7 +88,9 @@ class _PayslipScreenState extends State<PayslipScreen> {
       start: _startOfMonth,
       end: _endOfMonth,
     );
-    final salaryLogsStream = _payrollService.streamSalaryLogsForMonth(_monthKey);
+    final salaryLogsStream = _payrollService.streamSalaryLogsForMonth(
+      _monthKey,
+    );
     final officeTimingStream = _payrollService.streamOfficeTiming();
 
     return SingleChildScrollView(
@@ -130,17 +132,19 @@ class _PayslipScreenState extends State<PayslipScreen> {
             stream: usersStream,
             builder: (context, usersSnap) {
               if (usersSnap.connectionState == ConnectionState.waiting) {
-                AppLogger.hr('PayslipScreen users waiting monthKey=$_monthKey');
+                OfficeSuiteLogger.hr(
+                  'PayslipScreen users waiting monthKey=$_monthKey',
+                );
                 return const Center(child: CircularProgressIndicator());
               }
               if (usersSnap.hasError) {
-                AppLogger.hr(
+                OfficeSuiteLogger.hr(
                   'PayslipScreen users error monthKey=$_monthKey error=${usersSnap.error}',
                 );
                 return _ErrorCard(message: usersSnap.error.toString());
               }
               final users = usersSnap.data?.docs ?? const [];
-              AppLogger.hr(
+              OfficeSuiteLogger.hr(
                 'PayslipScreen users snapshot monthKey=$_monthKey docs=${users.length}',
               );
 
@@ -149,19 +153,19 @@ class _PayslipScreenState extends State<PayslipScreen> {
                 builder: (context, attendanceSnap) {
                   if (attendanceSnap.connectionState ==
                       ConnectionState.waiting) {
-                    AppLogger.hr(
+                    OfficeSuiteLogger.hr(
                       'PayslipScreen attendance waiting monthKey=$_monthKey',
                     );
                     return const Center(child: CircularProgressIndicator());
                   }
                   if (attendanceSnap.hasError) {
-                    AppLogger.hr(
+                    OfficeSuiteLogger.hr(
                       'PayslipScreen attendance error monthKey=$_monthKey error=${attendanceSnap.error}',
                     );
                     return _ErrorCard(message: attendanceSnap.error.toString());
                   }
                   final attendanceDocs = attendanceSnap.data?.docs ?? const [];
-                  AppLogger.hr(
+                  OfficeSuiteLogger.hr(
                     'PayslipScreen attendance snapshot monthKey=$_monthKey docs=${attendanceDocs.length}',
                   );
 
@@ -170,13 +174,13 @@ class _PayslipScreenState extends State<PayslipScreen> {
                     builder: (context, officeSnap) {
                       if (officeSnap.connectionState ==
                           ConnectionState.waiting) {
-                        AppLogger.hr(
+                        OfficeSuiteLogger.hr(
                           'PayslipScreen officeTiming waiting monthKey=$_monthKey',
                         );
                         return const Center(child: CircularProgressIndicator());
                       }
                       if (officeSnap.hasError) {
-                        AppLogger.hr(
+                        OfficeSuiteLogger.hr(
                           'PayslipScreen officeTiming error monthKey=$_monthKey error=${officeSnap.error}',
                         );
                         return _ErrorCard(message: officeSnap.error.toString());
@@ -185,7 +189,7 @@ class _PayslipScreenState extends State<PayslipScreen> {
                       for (final d in officeSnap.data?.docs ?? const []) {
                         officeByRole[d.id] = d.data();
                       }
-                      AppLogger.hr(
+                      OfficeSuiteLogger.hr(
                         'PayslipScreen officeTiming snapshot monthKey=$_monthKey docs=${officeByRole.length}',
                       );
 
@@ -194,22 +198,24 @@ class _PayslipScreenState extends State<PayslipScreen> {
                         builder: (context, logsSnap) {
                           if (logsSnap.connectionState ==
                               ConnectionState.waiting) {
-                            AppLogger.hr(
+                            OfficeSuiteLogger.hr(
                               'PayslipScreen salaryLogs waiting monthKey=$_monthKey',
                             );
                             return const Center(
-                                child: CircularProgressIndicator());
+                              child: CircularProgressIndicator(),
+                            );
                           }
                           if (logsSnap.hasError) {
-                            AppLogger.hr(
+                            OfficeSuiteLogger.hr(
                               'PayslipScreen salaryLogs error monthKey=$_monthKey error=${logsSnap.error}',
                             );
                             return _ErrorCard(
-                                message: logsSnap.error.toString());
+                              message: logsSnap.error.toString(),
+                            );
                           }
 
                           final logs = logsSnap.data?.docs ?? const [];
-                          AppLogger.hr(
+                          OfficeSuiteLogger.hr(
                             'PayslipScreen salaryLogs snapshot monthKey=$_monthKey docs=${logs.length}',
                           );
                           final logsByUserId = <String, Map<String, dynamic>>{};
@@ -231,25 +237,27 @@ class _PayslipScreenState extends State<PayslipScreen> {
 
                           final rows = users.toList()
                             ..sort((a, b) {
-                              final an = (a.data()['name'] ??
-                                      a.data()['fullName'] ??
-                                      '')
-                                  .toString()
-                                  .toLowerCase();
-                              final bn = (b.data()['name'] ??
-                                      b.data()['fullName'] ??
-                                      '')
-                                  .toString()
-                                  .toLowerCase();
+                              final an =
+                                  (a.data()['name'] ??
+                                          a.data()['fullName'] ??
+                                          '')
+                                      .toString()
+                                      .toLowerCase();
+                              final bn =
+                                  (b.data()['name'] ??
+                                          b.data()['fullName'] ??
+                                          '')
+                                      .toString()
+                                      .toLowerCase();
                               return an.compareTo(bn);
                             });
-                          AppLogger.hr(
+                          OfficeSuiteLogger.hr(
                             'PayslipScreen computed rows monthKey=$_monthKey users=${rows.length} '
                             'attendanceUsers=${attendanceByUser.length} savedLogs=${logsByUserId.length}',
                           );
 
                           if (rows.isEmpty) {
-                            AppLogger.hr(
+                            OfficeSuiteLogger.hr(
                               'PayslipScreen empty state monthKey=$_monthKey',
                             );
                             return const Card(
@@ -276,11 +284,11 @@ class _PayslipScreenState extends State<PayslipScreen> {
                                 (timing['startMinute'] as num?)?.toInt() ?? 0;
                             final grace =
                                 (timing['lateGraceMinutes'] as num?)?.toInt() ??
-                                    (timing['graceMinutes'] as num?)?.toInt() ??
-                                    15;
+                                (timing['graceMinutes'] as num?)?.toInt() ??
+                                15;
                             final lateFeePerDay =
                                 (timing['lateFeePerDay'] as num?)?.toDouble() ??
-                                    100.0;
+                                100.0;
 
                             var present = 0;
                             var absent = 0;
@@ -290,8 +298,8 @@ class _PayslipScreenState extends State<PayslipScreen> {
                               final status = (item['status'] ?? '')
                                   .toString()
                                   .toLowerCase();
-                              final checkIn =
-                                  (item['checkIn'] as Timestamp?)?.toDate();
+                              final checkIn = (item['checkIn'] as Timestamp?)
+                                  ?.toDate();
                               if (checkIn == null) continue;
                               if (!countsForPayrollDay(checkIn, joined)) {
                                 continue;
@@ -336,8 +344,9 @@ class _PayslipScreenState extends State<PayslipScreen> {
                               month: _month,
                               joined: joined,
                               parseNum: _num,
-                              hasSavedOverride:
-                                  log.containsKey('absentDeduction'),
+                              hasSavedOverride: log.containsKey(
+                                'absentDeduction',
+                              ),
                             );
                             final net =
                                 salary + commission - lateFee - absentDeduction;
@@ -348,12 +357,14 @@ class _PayslipScreenState extends State<PayslipScreen> {
                             slips.add(
                               _PayslipRowData(
                                 userId: userId,
-                                employeeId:
-                                    employeeId.isNotEmpty ? employeeId : '—',
-                                name: (user['name'] ??
-                                        user['fullName'] ??
-                                        'Employee')
-                                    .toString(),
+                                employeeId: employeeId.isNotEmpty
+                                    ? employeeId
+                                    : '—',
+                                name:
+                                    (user['name'] ??
+                                            user['fullName'] ??
+                                            'Employee')
+                                        .toString(),
                                 role: role,
                                 month: _monthKey,
                                 present: present,
@@ -368,7 +379,7 @@ class _PayslipScreenState extends State<PayslipScreen> {
                               ),
                             );
                           }
-                          AppLogger.hr(
+                          OfficeSuiteLogger.hr(
                             'PayslipScreen slips built monthKey=$_monthKey count=${slips.length}',
                           );
 
@@ -377,10 +388,12 @@ class _PayslipScreenState extends State<PayslipScreen> {
                               padding: const EdgeInsets.all(12),
                               child: Column(
                                 children: slips
-                                    .map((s) => _PayslipRow(
-                                          data: s,
-                                          onView: () => _openSlipDialog(s),
-                                        ))
+                                    .map(
+                                      (s) => _PayslipRow(
+                                        data: s,
+                                        onView: () => _openSlipDialog(s),
+                                      ),
+                                    )
                                     .toList(),
                               ),
                             ),
@@ -399,7 +412,7 @@ class _PayslipScreenState extends State<PayslipScreen> {
   }
 
   Future<void> _openSlipDialog(_PayslipRowData d) async {
-    AppLogger.hr(
+    OfficeSuiteLogger.hr(
       'PayslipScreen openSlipDialog userId=${d.userId} employeeId=${d.employeeId} '
       'month=${d.month} netPay=${d.netPay}',
     );
@@ -416,8 +429,10 @@ class _PayslipScreenState extends State<PayslipScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Employee ID: ${d.employeeId}', style: AppText.label),
-                Text('Role: ${d.role.isEmpty ? '-' : d.role}',
-                    style: AppText.label),
+                Text(
+                  'Role: ${d.role.isEmpty ? '-' : d.role}',
+                  style: AppText.label,
+                ),
                 Text('Month: ${d.month}', style: AppText.label),
                 const Divider(height: 20),
                 _line('Present Days', '${d.present}'),
@@ -428,11 +443,16 @@ class _PayslipScreenState extends State<PayslipScreen> {
                 _line('Base Salary', 'PKR ${money.format(d.salary)}'),
                 _line('Commission', 'PKR ${money.format(d.commission)}'),
                 _line('Late Fee', '-PKR ${money.format(d.lateFee)}'),
-                _line('Absent Deduction',
-                    '-PKR ${money.format(d.absentDeduction)}'),
+                _line(
+                  'Absent Deduction',
+                  '-PKR ${money.format(d.absentDeduction)}',
+                ),
                 const Divider(height: 20),
-                _line('Net Payable', 'PKR ${money.format(d.netPay)}',
-                    bold: true),
+                _line(
+                  'Net Payable',
+                  'PKR ${money.format(d.netPay)}',
+                  bold: true,
+                ),
               ],
             ),
           ),
@@ -532,21 +552,26 @@ class _PayslipRow extends StatelessWidget {
                 color: AppColors.primary.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Icon(Icons.badge_outlined,
-                  color: AppColors.primary, size: 18),
+              child: const Icon(
+                Icons.badge_outlined,
+                color: AppColors.primary,
+                size: 18,
+              ),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(data.name,
-                      style:
-                          AppText.body.copyWith(fontWeight: FontWeight.w700)),
+                  Text(
+                    data.name,
+                    style: AppText.body.copyWith(fontWeight: FontWeight.w700),
+                  ),
                   Text(
                     '${data.month}  •  P:${data.present} A:${data.absent} L:${data.leave}',
-                    style: AppText.bodySmall
-                        .copyWith(color: AppColors.textSecondary),
+                    style: AppText.bodySmall.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                 ],
               ),
@@ -554,13 +579,12 @@ class _PayslipRow extends StatelessWidget {
             Text(
               'PKR ${money.format(data.netPay)}',
               style: AppText.body.copyWith(
-                  fontWeight: FontWeight.w700, color: AppColors.success),
+                fontWeight: FontWeight.w700,
+                color: AppColors.success,
+              ),
             ),
             const SizedBox(width: 10),
-            OutlinedButton(
-              onPressed: onView,
-              child: const Text('View Slip'),
-            ),
+            OutlinedButton(onPressed: onView, child: const Text('View Slip')),
           ],
         ),
       ),

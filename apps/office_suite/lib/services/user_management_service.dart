@@ -144,9 +144,7 @@ List<String> officeLoginEmailCandidates(String identifier) {
     return [employeeIdToEmail(value)];
   }
 
-  return [
-    for (final d in kOfficeLoginDomains) '$value@$d',
-  ];
+  return [for (final d in kOfficeLoginDomains) '$value@$d'];
 }
 
 /// Roles that are considered Office Suite employees.
@@ -242,11 +240,10 @@ class UserManagementService {
   /// Returns a stream of user documents whose `role` is one of the Office
   /// Suite [kOfficeStaffRoles]. This is the canonical query for the
   /// "Employees" directory, payroll, and any office-side KPI.
-  Stream<QuerySnapshot<Map<String, dynamic>>> getOfficeStaffStream() =>
-      _db
-          .collection('users')
-          .where('role', whereIn: kOfficeStaffRoles.toList())
-          .snapshots();
+  Stream<QuerySnapshot<Map<String, dynamic>>> getOfficeStaffStream() => _db
+      .collection('users')
+      .where('role', whereIn: kOfficeStaffRoles.toList())
+      .snapshots();
 
   /// Fetches a single user document by uid.
   Future<DocumentSnapshot<Map<String, dynamic>>> getUser(String uid) =>
@@ -372,10 +369,7 @@ class UserManagementService {
   }
 
   /// Updates a subset of a user's Firestore profile fields.
-  Future<void> updateUserProfile(
-    String uid,
-    Map<String, dynamic> data,
-  ) async {
+  Future<void> updateUserProfile(String uid, Map<String, dynamic> data) async {
     final payload = Map<String, dynamic>.from(data);
     payload['updatedAt'] = FieldValue.serverTimestamp();
     await _db.collection('users').doc(uid).update(payload);

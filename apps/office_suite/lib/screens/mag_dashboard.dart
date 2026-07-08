@@ -56,8 +56,8 @@ class _MAGHomeViewState extends State<_MAGHomeView> {
       builder: (context, snapshot) {
         final leads = snapshot.hasData
             ? snapshot.data!.docs
-                .map((d) => LeadModel.fromFirestore(d))
-                .toList()
+                  .map((d) => LeadModel.fromFirestore(d))
+                  .toList()
             : <LeadModel>[];
 
         final total = leads.length;
@@ -67,8 +67,9 @@ class _MAGHomeViewState extends State<_MAGHomeView> {
         final markers = <Marker>[];
         for (final l in leads) {
           if (l.hasLocation) {
-            final title =
-                l.customerName.isNotEmpty ? l.customerName : l.address;
+            final title = l.customerName.isNotEmpty
+                ? l.customerName
+                : l.address;
             markers.add(
               Marker(
                 point: LatLng(l.latitude!, l.longitude!),
@@ -107,32 +108,43 @@ class _MAGHomeViewState extends State<_MAGHomeView> {
               Wrap(
                 spacing: 12,
                 runSpacing: 12,
-                children: [
-                  _StatCard(
-                      label: 'Total Leads',
-                      value: '$total',
-                      icon: Icons.person_search,
-                      color: const Color(0xFF3C2A11)),
-                  _StatCard(
-                      label: 'Assigned',
-                      value: '$assigned',
-                      icon: Icons.assignment_ind,
-                      color: Colors.blue),
-                  _StatCard(
-                      label: 'Approved',
-                      value: '$approved',
-                      icon: Icons.check_circle,
-                      color: Colors.green),
-                ].map((w) {
-                  final columns = adaptiveColumns(context,
-                      compact: 1, medium: 2, expanded: 3);
-                  final width = (MediaQuery.of(context).size.width -
-                          (16 * 2) -
-                          ((columns - 1) * 12)) /
-                      columns;
-                  return SizedBox(
-                      width: width.clamp(220, 380).toDouble(), child: w);
-                }).toList(),
+                children:
+                    [
+                      _StatCard(
+                        label: 'Total Leads',
+                        value: '$total',
+                        icon: Icons.person_search,
+                        color: const Color(0xFF3C2A11),
+                      ),
+                      _StatCard(
+                        label: 'Assigned',
+                        value: '$assigned',
+                        icon: Icons.assignment_ind,
+                        color: Colors.blue,
+                      ),
+                      _StatCard(
+                        label: 'Approved',
+                        value: '$approved',
+                        icon: Icons.check_circle,
+                        color: Colors.green,
+                      ),
+                    ].map((w) {
+                      final columns = adaptiveColumns(
+                        context,
+                        compact: 1,
+                        medium: 2,
+                        expanded: 3,
+                      );
+                      final width =
+                          (MediaQuery.of(context).size.width -
+                              (16 * 2) -
+                              ((columns - 1) * 12)) /
+                          columns;
+                      return SizedBox(
+                        width: width.clamp(220, 380).toDouble(),
+                        child: w,
+                      );
+                    }).toList(),
               ),
               const SizedBox(height: 16),
 
@@ -147,9 +159,13 @@ class _MAGHomeViewState extends State<_MAGHomeView> {
                         children: const [
                           Icon(Icons.map, color: Color(0xFF3C2A11)),
                           SizedBox(width: 8),
-                          Text('Lead Heat Map',
-                              style: TextStyle(
-                                  fontWeight: FontWeight.bold, fontSize: 16)),
+                          Text(
+                            'Lead Heat Map',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 8),
@@ -167,7 +183,8 @@ class _MAGHomeViewState extends State<_MAGHomeView> {
                                   minZoom: 8,
                                   maxZoom: 18,
                                   interactionOptions: InteractionOptions(
-                                    flags: InteractiveFlag.all &
+                                    flags:
+                                        InteractiveFlag.all &
                                         ~InteractiveFlag.rotate,
                                   ),
                                 ),
@@ -202,7 +219,9 @@ class _MAGHomeViewState extends State<_MAGHomeView> {
                           _MapLegendDot(label: 'New', color: Colors.grey),
                           _MapLegendDot(label: 'Assigned', color: Colors.blue),
                           _MapLegendDot(
-                              label: 'Interested', color: Colors.amber),
+                            label: 'Interested',
+                            color: Colors.amber,
+                          ),
                           _MapLegendDot(label: 'Vetting', color: Colors.purple),
                           _MapLegendDot(label: 'BidSent', color: Colors.teal),
                           _MapLegendDot(label: 'Approved', color: Colors.green),
@@ -223,7 +242,9 @@ class _MAGHomeViewState extends State<_MAGHomeView> {
                           final s = e.value;
                           return Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 8),
+                              horizontal: 10,
+                              vertical: 8,
+                            ),
                             decoration: BoxDecoration(
                               color: z.color.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(10),
@@ -250,42 +271,54 @@ class _MAGHomeViewState extends State<_MAGHomeView> {
               const SizedBox(height: 16),
 
               // ── Lead list ──
-              LayoutBuilder(builder: (context, constraints) {
-                final compact = constraints.maxWidth < 680;
-                if (compact) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Text('All Leads',
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final compact = constraints.maxWidth < 680;
+                  if (compact) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Text(
+                          'All Leads',
                           style: TextStyle(
-                              fontWeight: FontWeight.bold, fontSize: 16)),
-                      const SizedBox(height: 8),
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        FilledButton.icon(
+                          onPressed: () => _showCreateLead(context),
+                          icon: const Icon(Icons.add, size: 18),
+                          label: const Text('Create Lead'),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFF3C2A11),
+                          ),
+                        ),
+                      ],
+                    );
+                  }
+                  return Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'All Leads',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
                       FilledButton.icon(
                         onPressed: () => _showCreateLead(context),
                         icon: const Icon(Icons.add, size: 18),
                         label: const Text('Create Lead'),
                         style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFF3C2A11)),
+                          backgroundColor: const Color(0xFF3C2A11),
+                        ),
                       ),
                     ],
                   );
-                }
-                return Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text('All Leads',
-                        style: TextStyle(
-                            fontWeight: FontWeight.bold, fontSize: 16)),
-                    FilledButton.icon(
-                      onPressed: () => _showCreateLead(context),
-                      icon: const Icon(Icons.add, size: 18),
-                      label: const Text('Create Lead'),
-                      style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF3C2A11)),
-                    ),
-                  ],
-                );
-              }),
+                },
+              ),
               const SizedBox(height: 8),
               if (leads.isEmpty)
                 const Padding(
@@ -386,61 +419,81 @@ class _MAGHomeViewState extends State<_MAGHomeView> {
               TextField(
                 controller: nameCtrl,
                 decoration: const InputDecoration(
-                    labelText: 'Name', hintText: 'Customer / Applicant name'),
+                  labelText: 'Name',
+                  hintText: 'Customer / Applicant name',
+                ),
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: phoneCtrl,
                 decoration: const InputDecoration(
-                    labelText: 'Phone', hintText: '+92 3XX XXX XXXX'),
+                  labelText: 'Phone',
+                  hintText: '+92 3XX XXX XXXX',
+                ),
                 keyboardType: TextInputType.phone,
               ),
               const SizedBox(height: 10),
               Row(
                 children: [
                   Expanded(
-                      child: TextField(
-                    controller: plotCtrl,
-                    decoration: const InputDecoration(
-                        labelText: 'Plot No', hintText: '123-A'),
-                  )),
+                    child: TextField(
+                      controller: plotCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Plot No',
+                        hintText: '123-A',
+                      ),
+                    ),
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
-                      child: TextField(
-                    controller: blockCtrl,
-                    decoration: const InputDecoration(
-                        labelText: 'Block', hintText: 'D'),
-                  )),
+                    child: TextField(
+                      controller: blockCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Block',
+                        hintText: 'D',
+                      ),
+                    ),
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
-                      child: TextField(
-                    controller: sectorCtrl,
-                    decoration: const InputDecoration(
-                        labelText: 'Sector', hintText: 'C-1'),
-                  )),
+                    child: TextField(
+                      controller: sectorCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Sector',
+                        hintText: 'C-1',
+                      ),
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: areaCtrl,
                 decoration: const InputDecoration(
-                    labelText: 'Area', hintText: 'e.g. DHA Phase 6, Lahore'),
+                  labelText: 'Area',
+                  hintText: 'e.g. DHA Phase 6, Lahore',
+                ),
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: schemeCtrl,
                 decoration: const InputDecoration(
-                    labelText: 'Scheme Name', hintText: 'e.g. Bahria Town'),
+                  labelText: 'Scheme Name',
+                  hintText: 'e.g. Bahria Town',
+                ),
               ),
             ],
           ),
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
             style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF3C2A11)),
+              backgroundColor: const Color(0xFF3C2A11),
+            ),
             onPressed: () async {
               if (nameCtrl.text.trim().isEmpty) return;
               final parts = <String>[];
@@ -460,34 +513,37 @@ class _MAGHomeViewState extends State<_MAGHomeView> {
                 parts.add(schemeCtrl.text.trim());
               }
 
-              await LeadsService().createLead(LeadModel(
-                id: '',
-                customerName: nameCtrl.text.trim(),
-                phone: phoneCtrl.text.trim(),
-                address: parts.join(', '),
-                status: 'New',
-                createdBy: 'mag',
-                createdAt: DateTime.now(),
-                plotNo: plotCtrl.text.trim().isNotEmpty
-                    ? plotCtrl.text.trim()
-                    : null,
-                block: blockCtrl.text.trim().isNotEmpty
-                    ? blockCtrl.text.trim()
-                    : null,
-                sector: sectorCtrl.text.trim().isNotEmpty
-                    ? sectorCtrl.text.trim()
-                    : null,
-                area: areaCtrl.text.trim().isNotEmpty
-                    ? areaCtrl.text.trim()
-                    : null,
-                schemeName: schemeCtrl.text.trim().isNotEmpty
-                    ? schemeCtrl.text.trim()
-                    : null,
-              ));
+              await LeadsService().createLead(
+                LeadModel(
+                  id: '',
+                  customerName: nameCtrl.text.trim(),
+                  phone: phoneCtrl.text.trim(),
+                  address: parts.join(', '),
+                  status: 'New',
+                  createdBy: 'mag',
+                  createdAt: DateTime.now(),
+                  plotNo: plotCtrl.text.trim().isNotEmpty
+                      ? plotCtrl.text.trim()
+                      : null,
+                  block: blockCtrl.text.trim().isNotEmpty
+                      ? blockCtrl.text.trim()
+                      : null,
+                  sector: sectorCtrl.text.trim().isNotEmpty
+                      ? sectorCtrl.text.trim()
+                      : null,
+                  area: areaCtrl.text.trim().isNotEmpty
+                      ? areaCtrl.text.trim()
+                      : null,
+                  schemeName: schemeCtrl.text.trim().isNotEmpty
+                      ? schemeCtrl.text.trim()
+                      : null,
+                ),
+              );
               if (context.mounted) {
                 Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Lead created')));
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(const SnackBar(content: Text('Lead created')));
               }
             },
             child: const Text('Create'),
@@ -516,19 +572,24 @@ class _LeadRow extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         leading: CircleAvatar(
-            backgroundColor: _color(lead.status),
-            child: const Icon(Icons.person, color: Colors.white, size: 18)),
+          backgroundColor: _color(lead.status),
+          child: const Icon(Icons.person, color: Colors.white, size: 18),
+        ),
         title: Text(
           lead.customerName.isNotEmpty ? lead.customerName : lead.fullAddress,
           style: const TextStyle(fontWeight: FontWeight.w500),
         ),
         subtitle: Text(
-            '${lead.phone.isNotEmpty ? lead.phone : lead.fullAddress} • ${lead.status}'),
-        trailing: Text(lead.status,
-            style: TextStyle(
-                color: _color(lead.status),
-                fontWeight: FontWeight.bold,
-                fontSize: 12)),
+          '${lead.phone.isNotEmpty ? lead.phone : lead.fullAddress} • ${lead.status}',
+        ),
+        trailing: Text(
+          lead.status,
+          style: TextStyle(
+            color: _color(lead.status),
+            fontWeight: FontWeight.bold,
+            fontSize: 12,
+          ),
+        ),
       ),
     );
   }
@@ -554,11 +615,12 @@ class _LeadRow extends StatelessWidget {
 }
 
 class _StatCard extends StatelessWidget {
-  const _StatCard(
-      {required this.label,
-      required this.value,
-      required this.icon,
-      required this.color});
+  const _StatCard({
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.color,
+  });
   final String label, value;
   final IconData icon;
   final Color color;
@@ -571,16 +633,20 @@ class _StatCard extends StatelessWidget {
         child: Column(
           children: [
             CircleAvatar(
-                radius: 20,
-                backgroundColor: color,
-                child: Icon(icon, color: Colors.white, size: 18)),
+              radius: 20,
+              backgroundColor: color,
+              child: Icon(icon, color: Colors.white, size: 18),
+            ),
             const SizedBox(height: 8),
-            Text(value,
-                style:
-                    const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-            Text(label,
-                style: TextStyle(fontSize: 11, color: Colors.grey[600]),
-                textAlign: TextAlign.center),
+            Text(
+              value,
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+            ),
+            Text(
+              label,
+              style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+              textAlign: TextAlign.center,
+            ),
           ],
         ),
       ),

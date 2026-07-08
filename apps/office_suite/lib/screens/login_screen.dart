@@ -35,8 +35,10 @@ class _LoginScreenState extends State<LoginScreen>
     super.initState();
     _animCtrl = AnimationController(vsync: this, duration: AppDuration.slow);
     _fadeAnim = CurvedAnimation(parent: _animCtrl, curve: Curves.easeOut);
-    _slideAnim = Tween(begin: const Offset(0.04, 0), end: Offset.zero)
-        .animate(CurvedAnimation(parent: _animCtrl, curve: Curves.easeOut));
+    _slideAnim = Tween(
+      begin: const Offset(0.04, 0),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(parent: _animCtrl, curve: Curves.easeOut));
     _animCtrl.forward();
     _employeeIdController.addListener(_onEmployeeIdChanged);
   }
@@ -69,7 +71,9 @@ class _LoginScreenState extends State<LoginScreen>
         !looksLikeEmployeeId(_employeeIdController.text.trim())) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Enter your work email (e.g. jane or jane@getestimates.pk)'),
+          content: Text(
+            'Enter your work email (e.g. jane or jane@getestimates.pk)',
+          ),
           backgroundColor: AppColors.error,
         ),
       );
@@ -94,8 +98,9 @@ class _LoginScreenState extends State<LoginScreen>
             ),
             backgroundColor: AppColors.error,
             behavior: SnackBarBehavior.floating,
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
           ),
         );
       }
@@ -136,10 +141,7 @@ class _WideLayout extends StatelessWidget {
     return Row(
       children: [
         // Left brand panel
-        Expanded(
-          flex: 5,
-          child: _BrandPanel(),
-        ),
+        Expanded(flex: 5, child: _BrandPanel()),
         // Right form panel
         Expanded(
           flex: 4,
@@ -185,12 +187,15 @@ class _NarrowLayout extends StatelessWidget {
                     child: const Center(child: AppLogo(size: 44)),
                   ),
                   const SizedBox(height: 12),
-                  const Text('Office Suite',
-                      style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 22,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.4)),
+                  const Text(
+                    'Office Suite',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.4,
+                    ),
+                  ),
                   const SizedBox(height: 6),
                   Text(
                     'Manage your business in one place',
@@ -244,11 +249,19 @@ class _BrandPanelState extends State<_BrandPanel>
       animation: _bgAnim,
       builder: (context, _) {
         final t = _bgAnim.value;
-        final primaryMid = Color.lerp(
-                AppColors.primary, AppColors.primaryHover, 0.25 + (0.2 * t)) ??
+        final primaryMid =
+            Color.lerp(
+              AppColors.primary,
+              AppColors.primaryHover,
+              0.25 + (0.2 * t),
+            ) ??
             AppColors.primary;
-        final primaryDeep = Color.lerp(
-                AppColors.primary, const Color(0xFF0F2F24), 0.35 + (0.1 * t)) ??
+        final primaryDeep =
+            Color.lerp(
+              AppColors.primary,
+              const Color(0xFF0F2F24),
+              0.35 + (0.1 * t),
+            ) ??
             AppColors.primary;
 
         return Container(
@@ -256,11 +269,7 @@ class _BrandPanelState extends State<_BrandPanel>
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [
-                primaryDeep,
-                primaryMid,
-                AppColors.primary,
-              ],
+              colors: [primaryDeep, primaryMid, AppColors.primary],
               stops: const [0.0, 0.55, 1.0],
             ),
           ),
@@ -284,8 +293,10 @@ class _BrandPanelState extends State<_BrandPanel>
               ),
               // Content
               Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 48, vertical: 48),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 48,
+                  vertical: 48,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -358,8 +369,11 @@ class _BrandPanelState extends State<_BrandPanel>
                                   color: Colors.white.withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
-                                child: const Icon(Icons.check,
-                                    color: Colors.white, size: 14),
+                                child: const Icon(
+                                  Icons.check,
+                                  color: Colors.white,
+                                  size: 14,
+                                ),
                               ),
                               const SizedBox(width: 12),
                               Text(
@@ -513,11 +527,19 @@ class _AnimatedBrandHeaderState extends State<_AnimatedBrandHeader>
       animation: _bgAnim,
       builder: (context, _) {
         final t = _bgAnim.value;
-        final primaryMid = Color.lerp(
-                AppColors.primary, AppColors.primaryHover, 0.25 + (0.2 * t)) ??
+        final primaryMid =
+            Color.lerp(
+              AppColors.primary,
+              AppColors.primaryHover,
+              0.25 + (0.2 * t),
+            ) ??
             AppColors.primary;
-        final primaryDeep = Color.lerp(
-                AppColors.primary, const Color(0xFF0F2F24), 0.35 + (0.1 * t)) ??
+        final primaryDeep =
+            Color.lerp(
+              AppColors.primary,
+              const Color(0xFF0F2F24),
+              0.35 + (0.1 * t),
+            ) ??
             AppColors.primary;
 
         return Container(
@@ -527,11 +549,7 @@ class _AnimatedBrandHeaderState extends State<_AnimatedBrandHeader>
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [
-                primaryDeep,
-                primaryMid,
-                AppColors.primary,
-              ],
+              colors: [primaryDeep, primaryMid, AppColors.primary],
               stops: const [0.0, 0.55, 1.0],
             ),
           ),
@@ -552,10 +570,7 @@ class _AnimatedBrandHeaderState extends State<_AnimatedBrandHeader>
                 left: -30 + (6 * math.cos(t * math.pi * 2)),
                 child: const _DecorCircle(size: 120, opacity: 0.09),
               ),
-              Padding(
-                padding: widget.padding,
-                child: widget.child,
-              ),
+              Padding(padding: widget.padding, child: widget.child),
             ],
           ),
         );
@@ -635,10 +650,7 @@ class _FormPanel extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   // Heading
-                  const Text(
-                    'Welcome back',
-                    style: AppText.h1,
-                  ),
+                  const Text('Welcome back', style: AppText.h1),
                   const SizedBox(height: 6),
                   const Text(
                     'Sign in with your work email from HR',
@@ -667,8 +679,9 @@ class _FormPanel extends StatelessWidget {
                         fontWeight: FontWeight.w500,
                       ),
                       hintStyle: AppText.mono.copyWith(
-                          color: AppColors.textHint,
-                          fontWeight: FontWeight.w400),
+                        color: AppColors.textHint,
+                        fontWeight: FontWeight.w400,
+                      ),
                     ),
                     validator: (v) {
                       final value = (v ?? '').trim();
@@ -716,10 +729,7 @@ class _FormPanel extends StatelessWidget {
                   const SizedBox(height: 32),
 
                   // Sign In button
-                  _SignInButton(
-                    isLoading: s._isLoading,
-                    onTap: s._handleLogin,
-                  ),
+                  _SignInButton(isLoading: s._isLoading, onTap: s._handleLogin),
                   const SizedBox(height: 28),
 
                   // Info note
@@ -729,13 +739,17 @@ class _FormPanel extends StatelessWidget {
                       color: AppColors.warningSurface,
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                          color: AppColors.warning.withValues(alpha: 0.2)),
+                        color: AppColors.warning.withValues(alpha: 0.2),
+                      ),
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(Icons.info_outline,
-                            color: AppColors.warning, size: 15),
+                        Icon(
+                          Icons.info_outline,
+                          color: AppColors.warning,
+                          size: 15,
+                        ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
@@ -744,7 +758,9 @@ class _FormPanel extends StatelessWidget {
                             'is 123456 unless HR set another. If you see '
                             '"too many attempts", wait 15 minutes and try again.',
                             style: AppText.bodySmall.copyWith(
-                                color: AppColors.warning, height: 1.5),
+                              color: AppColors.warning,
+                              height: 1.5,
+                            ),
                           ),
                         ),
                       ],
@@ -787,8 +803,9 @@ class _SignInButtonState extends State<_SignInButton> {
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
-      cursor:
-          widget.isLoading ? SystemMouseCursors.wait : SystemMouseCursors.click,
+      cursor: widget.isLoading
+          ? SystemMouseCursors.wait
+          : SystemMouseCursors.click,
       child: GestureDetector(
         onTap: widget.isLoading ? null : widget.onTap,
         child: AnimatedContainer(
@@ -805,7 +822,7 @@ class _SignInButtonState extends State<_SignInButton> {
                       color: AppColors.primary.withValues(alpha: 0.35),
                       blurRadius: 16,
                       offset: const Offset(0, 6),
-                    )
+                    ),
                   ]
                 : [],
           ),

@@ -1,5 +1,6 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/app_footer_version_label.dart';
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/features/auth/presentation/navigation/homeowner_auth_gate.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_theme_controller.dart';
@@ -13,16 +14,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 class HomeownerProfilePage extends StatelessWidget {
-  const HomeownerProfilePage({super.key});
+  const HomeownerProfilePage({super.key, this.repository});
 
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
+  final HomeownerProfileRepositoryContract? repository;
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (_) =>
-          HomeownerProfileCubit(HomeownerProfileRepository())..start(),
+          HomeownerProfileCubit(repository ?? HomeownerProfileRepository())
+            ..start(),
       child: const _HomeownerProfileView(),
     );
   }
@@ -31,7 +34,21 @@ class HomeownerProfilePage extends StatelessWidget {
 class _HomeownerProfileView extends StatelessWidget {
   const _HomeownerProfileView();
 
+  void _logAction(
+    String action,
+    String route, [
+    Map<String, Object?> extra = const <String, Object?>{},
+  ]) {
+    HomeownerLogger.uiAction(action, <String, Object?>{
+      'feature': 'profile',
+      'route': route,
+      'traceId': HomeownerLogger.activeTraceId,
+      ...extra,
+    });
+  }
+
   Future<void> _confirmLogout(BuildContext context) async {
+    _logAction('profile_logout_prompt_open', AppRouter.homeOwnerProfile);
     final confirmed = await AppMessagePopup.confirm(
       context,
       title: 'Are you sure?',
@@ -39,6 +56,7 @@ class _HomeownerProfileView extends StatelessWidget {
       confirmLabel: 'Logout',
     );
     if (!confirmed || !context.mounted) return;
+    _logAction('profile_logout_confirmed', AppRouter.homeOwnerProfile);
     await context.read<HomeownerProfileCubit>().logout();
     if (context.mounted) {
       await HomeownerAuthGate.goToGuestHome(context);
@@ -46,6 +64,7 @@ class _HomeownerProfileView extends StatelessWidget {
   }
 
   Future<void> _confirmDeleteAccount(BuildContext context) async {
+    _logAction('profile_delete_prompt_open', AppRouter.homeOwnerProfile);
     final confirmed = await AppMessagePopup.confirm(
       context,
       title: 'Are you sure?',
@@ -54,6 +73,7 @@ class _HomeownerProfileView extends StatelessWidget {
       isDestructive: true,
     );
     if (!confirmed || !context.mounted) return;
+    _logAction('profile_delete_confirmed', AppRouter.homeOwnerProfile);
     await context.read<HomeownerProfileCubit>().deleteAccount();
     if (context.mounted) {
       await HomeownerAuthGate.goToGuestHome(context);
@@ -61,6 +81,7 @@ class _HomeownerProfileView extends StatelessWidget {
   }
 
   void _onProfileBackPressed(BuildContext context) {
+    _logAction('profile_back_pressed', AppRouter.homeOwnerProfile);
     final nav = Navigator.of(context);
     if (nav.canPop()) {
       nav.pop();
@@ -221,9 +242,15 @@ class _HomeownerProfileView extends StatelessWidget {
                                   ),
                                 ),
                                 InkWell(
-                                  onTap: () => Navigator.of(
-                                    context,
-                                  ).pushNamed(AppRouter.homeOwnerEditProfile),
+                                  onTap: () {
+                                    _logAction(
+                                      'profile_open_edit',
+                                      AppRouter.homeOwnerEditProfile,
+                                    );
+                                    Navigator.of(
+                                      context,
+                                    ).pushNamed(AppRouter.homeOwnerEditProfile);
+                                  },
                                   child: Icon(
                                     Icons.edit_outlined,
                                     color: isDark
@@ -311,6 +338,10 @@ class _HomeownerProfileView extends StatelessWidget {
                               icon: Icons.help_outline,
                               title: 'FAQ',
                               subtitle: 'Frequently asked questions',
+                              beforeTap: () => _logAction(
+                                'profile_open_help_faq',
+                                AppRouter.homeOwnerHelp,
+                              ),
                               onTap: () => Navigator.of(
                                 context,
                               ).pushNamed(AppRouter.homeOwnerHelp),
@@ -327,6 +358,10 @@ class _HomeownerProfileView extends StatelessWidget {
                               icon: Icons.chat_bubble_outline,
                               title: 'Contact Support',
                               subtitle: 'Get help from our team',
+                              beforeTap: () => _logAction(
+                                'profile_open_support_chat',
+                                AppRouter.homeOwnerLiveChat,
+                              ),
                               onTap: () => Navigator.of(
                                 context,
                               ).pushNamed(AppRouter.homeOwnerLiveChat),
@@ -469,13 +504,17 @@ class _HomeownerProfileView extends StatelessWidget {
     required String title,
     required String subtitle,
     required VoidCallback onTap,
+    VoidCallback? beforeTap,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final color = isDark ? AppColors.darkText : Colors.black;
     return SizedBox(
       height: data.sy(72).clamp(66.0, 74.0),
       child: InkWell(
-        onTap: onTap,
+        onTap: () {
+          beforeTap?.call();
+          onTap();
+        },
         borderRadius: BorderRadius.circular(data.sr(10)),
         child: Row(
           children: [
@@ -640,7 +679,14 @@ class _HomeownerProfileView extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return InkWell(
       borderRadius: BorderRadius.circular(data.sr(18)),
-      onTap: () => AppThemeController.instance.setThemeMode(mode),
+      onTap: () {
+        _logAction(
+          'profile_theme_change',
+          AppRouter.homeOwnerProfile,
+          <String, Object?>{'themeMode': mode.name},
+        );
+        AppThemeController.instance.setThemeMode(mode);
+      },
       child: SizedBox(
         height: data.sy(72).clamp(66.0, 78.0),
         child: Column(

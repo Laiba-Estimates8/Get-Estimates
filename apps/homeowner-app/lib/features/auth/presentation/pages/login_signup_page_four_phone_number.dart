@@ -1,6 +1,7 @@
 import 'dart:async' show StreamSubscription, unawaited;
 
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/features/auth/application/models/sign_up_flow.dart';
 import 'package:app/features/auth/application/use_cases/restore_pending_homeowner_auth_use_case.dart';
 import 'package:app/features/auth/application/use_cases/start_homeowner_phone_verification_use_case.dart';
@@ -16,7 +17,6 @@ import 'package:app/features/auth/presentation/support/phone_auth_error_messages
 import 'package:app/features/auth/presentation/widgets/phone_verification_status_dialog.dart';
 import 'package:app/features/inspiration_gallery/data/support/inspiration_gallery_image_warmup.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:flutter/foundation.dart';
@@ -179,16 +179,22 @@ class _LoginSignupPageFourPhoneNumberState
     if (_verificationDialog.isVerifying) {
       if (state == AppLifecycleState.inactive ||
           state == AppLifecycleState.paused) {
-        appDebugLog(
-          '[PhoneAuth] login_signup_four lifecycle=$state while verification in progress.',
-        );
+        HomeownerLogger.info('auth_phone_entry_verification_backgrounded', {
+          'feature': 'auth',
+          'route': 'login_signup_four',
+          'traceId': HomeownerLogger.ensureTraceId('auth'),
+          'lifecycleState': state.name,
+        });
         _verificationDialog.updateVerifyingMessage(
           message: _kExternalVerificationMessage,
         );
       } else if (state == AppLifecycleState.resumed) {
-        appDebugLog(
-          '[PhoneAuth] login_signup_four resumed while verification in progress.',
-        );
+        HomeownerLogger.info('auth_phone_entry_verification_resumed', {
+          'feature': 'auth',
+          'route': 'login_signup_four',
+          'traceId': HomeownerLogger.ensureTraceId('auth'),
+          'lifecycleState': state.name,
+        });
         _verificationDialog.updateVerifyingMessage(
           message: _kReturnedVerificationMessage,
         );
@@ -293,11 +299,14 @@ class _LoginSignupPageFourPhoneNumberState
         );
         final errorDetails = PhoneAuthErrorDetails.from(e);
         if (errorDetails.code == 'missing-recaptcha-token') {
-          appDebugLog(
-            '[PhoneAuth] missing-recaptcha-token diagnostics: '
-            'debugMode=$kDebugMode flow=${_flow.value} currentUserPresent=${_authRepository.currentUser != null} '
-            'hint=Firebase never returned a usable Android reCAPTCHA token for this attempt.',
-          );
+          HomeownerLogger.warning('auth_phone_entry_missing_recaptcha_token', {
+            'feature': 'auth',
+            'route': 'login_signup_four',
+            'traceId': HomeownerLogger.ensureTraceId('auth'),
+            'flow': _flow.value,
+            'debugMode': kDebugMode,
+            'currentUserPresent': _authRepository.currentUser != null,
+          });
         }
         if (!mounted) return;
         await HomeownerAuthLocalDataSource.instance.clearPendingPhoneAuth();
@@ -386,11 +395,14 @@ class _LoginSignupPageFourPhoneNumberState
   }
 
   Future<void> _handleResolution(OtpAuthResolution resolution) async {
-    appDebugLog(
-      '[PhoneAuth][login_signup_four_handle_resolution] '
-      'status=${resolution.status.name} uid=${resolution.uid ?? "null"} '
-      'message=${resolution.message ?? "null"}',
-    );
+    HomeownerLogger.info('auth_phone_entry_resolution', {
+      'feature': 'auth',
+      'route': 'login_signup_four',
+      'traceId': HomeownerLogger.ensureTraceId('auth'),
+      'status': resolution.status.name,
+      'uid': resolution.uid,
+      'message': resolution.message,
+    });
     switch (resolution.status) {
       case OtpAuthResolutionStatus.signupCreated:
       case OtpAuthResolutionStatus.signinSuccess:
