@@ -87,14 +87,44 @@ class FabricatorProjectsCubit extends Cubit<FabricatorProjectsState> {
 
   Future<void> start() async {
     await _subscription?.cancel();
+    final traceId = FabricatorLogger.ensureTraceId('shell-projects');
+    FabricatorLogger.info('cubit_watch_start', <String, Object?>{
+      'traceId': traceId,
+      'feature': 'shell_projects',
+      'owner': runtimeType.toString(),
+      'operation': 'start',
+    });
     emit(state.copyWith(loading: true, clearError: true));
     _subscription = _watchProjects().listen(
       (snapshot) {
+        final nextState = FabricatorProjectsState(
+          loading: false,
+          snapshot: snapshot,
+          filter: state.filter,
+          error: null,
+        );
+        FabricatorLogger.info('cubit_watch_result', <String, Object?>{
+          'traceId': traceId,
+          'feature': 'shell_projects',
+          'owner': runtimeType.toString(),
+          'status': nextState.projects.isEmpty ? 'empty' : 'ready',
+          'projectCount': nextState.projects.length,
+          'activeProjectCount': nextState.activeProjects.length,
+          'filter': nextState.filter.name,
+          'hasCurrentUserId': nextState.currentUserId.isNotEmpty,
+        });
         emit(
           state.copyWith(loading: false, snapshot: snapshot, clearError: true),
         );
       },
       onError: (Object error, StackTrace stackTrace) {
+        FabricatorLogger.error('cubit_watch_error', <String, Object?>{
+          'traceId': traceId,
+          'feature': 'shell_projects',
+          'owner': runtimeType.toString(),
+          'errorType': error.runtimeType.toString(),
+          'error': '$error',
+        });
         emit(state.copyWith(loading: false, error: '$error'));
       },
     );
@@ -111,9 +141,11 @@ class FabricatorProjectsCubit extends Cubit<FabricatorProjectsState> {
     FabricatorLogger.uiAction(
       'shell_projects_filter_selected',
       <String, Object?>{
+        'traceId': FabricatorLogger.activeTraceId,
         'feature': 'shell_projects',
         'fromFilter': state.filter.name,
         'toFilter': filter.name,
+        'visibleProjectCount': state.projects.length,
       },
     );
     emit(state.copyWith(filter: filter));

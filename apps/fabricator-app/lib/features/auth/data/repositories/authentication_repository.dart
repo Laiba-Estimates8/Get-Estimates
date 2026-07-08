@@ -40,14 +40,13 @@ class AuthenticationRepository implements AuthSessionRepository {
     final callable = FirebaseFunctions.instance.httpsCallable(
       'resolveOtpAuthResult',
     );
-    FabricatorLogger.info('http_request_start', {
-      'method': 'callable',
-      'endpoint': 'resolveOtpAuthResult',
-      'feature': 'auth',
-      'route': 'otp_verification',
-      'traceId': traceId,
-      'phone': phoneNumber,
-    });
+    FabricatorLogger.httpRequestStart(
+      feature: 'auth',
+      route: 'otp_verification',
+      endpoint: 'resolveOtpAuthResult',
+      traceId: traceId,
+      fields: {'phone': phoneNumber},
+    );
     try {
       final response = await callable.call<Map<String, dynamic>>(
         <String, dynamic>{
@@ -61,14 +60,13 @@ class AuthenticationRepository implements AuthSessionRepository {
           },
         },
       );
-      FabricatorLogger.info('http_response_success', {
-        'method': 'callable',
-        'endpoint': 'resolveOtpAuthResult',
-        'feature': 'auth',
-        'route': 'otp_verification',
-        'durationMs': stopwatch.elapsedMilliseconds,
-        'traceId': traceId,
-      });
+      FabricatorLogger.httpResponseSuccess(
+        feature: 'auth',
+        route: 'otp_verification',
+        endpoint: 'resolveOtpAuthResult',
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: traceId,
+      );
       final data = Map<String, dynamic>.from(response.data);
       final status = (data['status'] as String? ?? '').trim();
       final customToken = (data['customToken'] as String? ?? '').trim();
@@ -106,15 +104,14 @@ class AuthenticationRepository implements AuthSessionRepository {
           );
       }
     } catch (error) {
-      FabricatorLogger.error('http_response_error', {
-        'method': 'callable',
-        'endpoint': 'resolveOtpAuthResult',
-        'feature': 'auth',
-        'route': 'otp_verification',
-        'durationMs': stopwatch.elapsedMilliseconds,
-        'traceId': traceId,
-        'errorType': error.runtimeType,
-      });
+      FabricatorLogger.httpResponseError(
+        feature: 'auth',
+        route: 'otp_verification',
+        endpoint: 'resolveOtpAuthResult',
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: traceId,
+        error: error,
+      );
       rethrow;
     }
   }
@@ -139,36 +136,41 @@ class AuthenticationRepository implements AuthSessionRepository {
         message: 'Invalid phone number format.',
       );
     }
-    FabricatorLogger.info('auth_repository_write_start', {
-      'feature': 'auth',
-      'route': 'sign_in',
-      'endpoint': 'FirebaseAuth.signInWithEmailAndPassword',
-      'phone': tenDigitLocalPhone,
-      'traceId': traceId,
-    });
+    FabricatorLogger.repositoryWriteStart(
+      feature: 'auth',
+      route: 'sign_in',
+      operation: 'signInWithPhonePassword',
+      traceId: traceId,
+      fields: {
+        'endpoint': 'FirebaseAuth.signInWithEmailAndPassword',
+        'phone': tenDigitLocalPhone,
+      },
+    );
     try {
       final credential = await _auth.signInWithEmailAndPassword(
         email: email,
         password: password,
       );
-      FabricatorLogger.info('auth_repository_write_success', {
-        'feature': 'auth',
-        'route': 'sign_in',
-        'endpoint': 'FirebaseAuth.signInWithEmailAndPassword',
-        'uid': credential.user?.uid,
-        'durationMs': stopwatch.elapsedMilliseconds,
-        'traceId': traceId,
-      });
+      FabricatorLogger.repositoryWriteSuccess(
+        feature: 'auth',
+        route: 'sign_in',
+        operation: 'signInWithPhonePassword',
+        uid: credential.user?.uid,
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: traceId,
+        fields: {'endpoint': 'FirebaseAuth.signInWithEmailAndPassword'},
+      );
       return credential;
     } catch (error) {
-      FabricatorLogger.error('auth_repository_write_error', {
-        'feature': 'auth',
-        'route': 'sign_in',
-        'endpoint': 'FirebaseAuth.signInWithEmailAndPassword',
-        'durationMs': stopwatch.elapsedMilliseconds,
-        'traceId': traceId,
-        'errorType': error.runtimeType,
-      });
+      FabricatorLogger.repositoryWriteError(
+        feature: 'auth',
+        route: 'sign_in',
+        operation: 'signInWithPhonePassword',
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: traceId,
+        error: error,
+        fields: {'endpoint': 'FirebaseAuth.signInWithEmailAndPassword'},
+      );
       rethrow;
     }
   }
@@ -206,16 +208,17 @@ class AuthenticationRepository implements AuthSessionRepository {
     final callable = FirebaseFunctions.instance.httpsCallable(
       'requestHybridOtp',
     );
-    FabricatorLogger.info('http_request_start', {
-      'method': 'callable',
-      'endpoint': 'requestHybridOtp',
-      'feature': 'auth',
-      'route': 'phone_entry',
-      'traceId': traceId,
-      'phone': phoneNumber,
-      'flow': flow,
-      'requestedRole': requestedRole,
-    });
+    FabricatorLogger.httpRequestStart(
+      feature: 'auth',
+      route: 'phone_entry',
+      endpoint: 'requestHybridOtp',
+      traceId: traceId,
+      fields: {
+        'phone': phoneNumber,
+        'flow': flow,
+        'requestedRole': requestedRole,
+      },
+    );
     try {
       final response = await callable
           .call<Map<String, dynamic>>(<String, dynamic>{
@@ -224,14 +227,13 @@ class AuthenticationRepository implements AuthSessionRepository {
             'requestedRole': requestedRole.trim(),
             'displayName': (displayName ?? '').trim(),
           });
-      FabricatorLogger.info('http_response_success', {
-        'method': 'callable',
-        'endpoint': 'requestHybridOtp',
-        'feature': 'auth',
-        'route': 'phone_entry',
-        'durationMs': stopwatch.elapsedMilliseconds,
-        'traceId': traceId,
-      });
+      FabricatorLogger.httpResponseSuccess(
+        feature: 'auth',
+        route: 'phone_entry',
+        endpoint: 'requestHybridOtp',
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: traceId,
+      );
       final data = Map<String, dynamic>.from(response.data);
       return HybridOtpRequestResult(
         channel: (data['channel'] as String? ?? 'whatsapp').trim(),
@@ -243,15 +245,14 @@ class AuthenticationRepository implements AuthSessionRepository {
         sessionId: (data['sessionId'] as String?)?.trim(),
       );
     } catch (error) {
-      FabricatorLogger.error('http_response_error', {
-        'method': 'callable',
-        'endpoint': 'requestHybridOtp',
-        'feature': 'auth',
-        'route': 'phone_entry',
-        'durationMs': stopwatch.elapsedMilliseconds,
-        'traceId': traceId,
-        'errorType': error.runtimeType,
-      });
+      FabricatorLogger.httpResponseError(
+        feature: 'auth',
+        route: 'phone_entry',
+        endpoint: 'requestHybridOtp',
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: traceId,
+        error: error,
+      );
       rethrow;
     }
   }
@@ -271,17 +272,18 @@ class AuthenticationRepository implements AuthSessionRepository {
     final callable = FirebaseFunctions.instance.httpsCallable(
       'verifyHybridOtp',
     );
-    FabricatorLogger.info('http_request_start', {
-      'method': 'callable',
-      'endpoint': 'verifyHybridOtp',
-      'feature': 'auth',
-      'route': 'otp_verification',
-      'traceId': traceId,
-      'sessionId': sessionId,
-      'otp': otp,
-      'phone': phoneNumber,
-      'flow': flow,
-    });
+    FabricatorLogger.httpRequestStart(
+      feature: 'auth',
+      route: 'otp_verification',
+      endpoint: 'verifyHybridOtp',
+      traceId: traceId,
+      fields: {
+        'sessionId': sessionId,
+        'otp': otp,
+        'phone': phoneNumber,
+        'flow': flow,
+      },
+    );
     try {
       final response = await callable.call<Map<String, dynamic>>(
         <String, dynamic>{
@@ -297,14 +299,13 @@ class AuthenticationRepository implements AuthSessionRepository {
           },
         },
       );
-      FabricatorLogger.info('http_response_success', {
-        'method': 'callable',
-        'endpoint': 'verifyHybridOtp',
-        'feature': 'auth',
-        'route': 'otp_verification',
-        'durationMs': stopwatch.elapsedMilliseconds,
-        'traceId': traceId,
-      });
+      FabricatorLogger.httpResponseSuccess(
+        feature: 'auth',
+        route: 'otp_verification',
+        endpoint: 'verifyHybridOtp',
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: traceId,
+      );
       final data = Map<String, dynamic>.from(response.data);
       final customToken = (data['customToken'] as String?)?.trim();
       return HybridOtpVerificationResult(
@@ -317,15 +318,14 @@ class AuthenticationRepository implements AuthSessionRepository {
         uid: (data['uid'] as String?)?.trim(),
       );
     } catch (error) {
-      FabricatorLogger.error('http_response_error', {
-        'method': 'callable',
-        'endpoint': 'verifyHybridOtp',
-        'feature': 'auth',
-        'route': 'otp_verification',
-        'durationMs': stopwatch.elapsedMilliseconds,
-        'traceId': traceId,
-        'errorType': error.runtimeType,
-      });
+      FabricatorLogger.httpResponseError(
+        feature: 'auth',
+        route: 'otp_verification',
+        endpoint: 'verifyHybridOtp',
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: traceId,
+        error: error,
+      );
       rethrow;
     }
   }
@@ -334,33 +334,38 @@ class AuthenticationRepository implements AuthSessionRepository {
   Future<UserCredential> signInWithCustomToken(String token) async {
     final traceId = FabricatorLogger.traceId('auth');
     final stopwatch = Stopwatch()..start();
-    FabricatorLogger.info('auth_repository_write_start', {
-      'feature': 'auth',
-      'route': 'otp_verification',
-      'endpoint': 'FirebaseAuth.signInWithCustomToken',
-      'customToken': token,
-      'traceId': traceId,
-    });
+    FabricatorLogger.repositoryWriteStart(
+      feature: 'auth',
+      route: 'otp_verification',
+      operation: 'signInWithCustomToken',
+      traceId: traceId,
+      fields: {
+        'endpoint': 'FirebaseAuth.signInWithCustomToken',
+        'customToken': token,
+      },
+    );
     try {
       final credential = await _auth.signInWithCustomToken(token);
-      FabricatorLogger.info('auth_repository_write_success', {
-        'feature': 'auth',
-        'route': 'otp_verification',
-        'endpoint': 'FirebaseAuth.signInWithCustomToken',
-        'uid': credential.user?.uid,
-        'durationMs': stopwatch.elapsedMilliseconds,
-        'traceId': traceId,
-      });
+      FabricatorLogger.repositoryWriteSuccess(
+        feature: 'auth',
+        route: 'otp_verification',
+        operation: 'signInWithCustomToken',
+        uid: credential.user?.uid,
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: traceId,
+        fields: {'endpoint': 'FirebaseAuth.signInWithCustomToken'},
+      );
       return credential;
     } catch (error) {
-      FabricatorLogger.error('auth_repository_write_error', {
-        'feature': 'auth',
-        'route': 'otp_verification',
-        'endpoint': 'FirebaseAuth.signInWithCustomToken',
-        'durationMs': stopwatch.elapsedMilliseconds,
-        'traceId': traceId,
-        'errorType': error.runtimeType,
-      });
+      FabricatorLogger.repositoryWriteError(
+        feature: 'auth',
+        route: 'otp_verification',
+        operation: 'signInWithCustomToken',
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: traceId,
+        error: error,
+        fields: {'endpoint': 'FirebaseAuth.signInWithCustomToken'},
+      );
       rethrow;
     }
   }
@@ -499,33 +504,36 @@ class AuthenticationRepository implements AuthSessionRepository {
     final traceId = FabricatorLogger.traceId('auth');
     final stopwatch = Stopwatch()..start();
     final uid = currentUser?.uid;
-    FabricatorLogger.info('auth_repository_write_start', {
-      'feature': 'auth',
-      'route': 'profile',
-      'endpoint': 'FirebaseAuth.signOut',
-      'uid': uid,
-      'traceId': traceId,
-    });
+    FabricatorLogger.repositoryWriteStart(
+      feature: 'auth',
+      route: 'profile',
+      operation: 'signOut',
+      uid: uid,
+      traceId: traceId,
+      fields: {'endpoint': 'FirebaseAuth.signOut'},
+    );
     try {
       await _auth.signOut();
-      FabricatorLogger.info('auth_repository_write_success', {
-        'feature': 'auth',
-        'route': 'profile',
-        'endpoint': 'FirebaseAuth.signOut',
-        'uid': uid,
-        'durationMs': stopwatch.elapsedMilliseconds,
-        'traceId': traceId,
-      });
+      FabricatorLogger.repositoryWriteSuccess(
+        feature: 'auth',
+        route: 'profile',
+        operation: 'signOut',
+        uid: uid,
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: traceId,
+        fields: {'endpoint': 'FirebaseAuth.signOut'},
+      );
     } catch (error) {
-      FabricatorLogger.error('auth_repository_write_error', {
-        'feature': 'auth',
-        'route': 'profile',
-        'endpoint': 'FirebaseAuth.signOut',
-        'uid': uid,
-        'durationMs': stopwatch.elapsedMilliseconds,
-        'traceId': traceId,
-        'errorType': error.runtimeType,
-      });
+      FabricatorLogger.repositoryWriteError(
+        feature: 'auth',
+        route: 'profile',
+        operation: 'signOut',
+        uid: uid,
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: traceId,
+        error: error,
+        fields: {'endpoint': 'FirebaseAuth.signOut'},
+      );
       rethrow;
     }
   }

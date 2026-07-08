@@ -1,5 +1,6 @@
 import 'package:app/app.dart';
 import 'package:app/core/di/injector.dart';
+import 'package:app/core/logging/fabricator_logger.dart';
 import 'package:app/core/services/error_monitoring_bootstrap.dart';
 import 'package:app/core/services/firebase_app_bootstrap.dart';
 import 'package:app/core/storage/local_storage_service.dart';
@@ -18,8 +19,16 @@ Future<void> bootstrap() async {
   try {
     await FirebaseAppBootstrap.initialize();
   } catch (error, stackTrace) {
-    debugPrint('Firebase initialization failed: $error');
-    debugPrintStack(stackTrace: stackTrace);
+    FabricatorLogger.error(
+      'firebase_initialize_failed',
+      <String, Object?>{
+        'feature': 'bootstrap',
+        'route': 'bootstrap',
+        'errorType': error.runtimeType.toString(),
+      },
+      error: error,
+      stackTrace: stackTrace,
+    );
   }
 
   await configureDependencies();

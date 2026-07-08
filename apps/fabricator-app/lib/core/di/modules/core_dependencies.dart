@@ -1,4 +1,3 @@
-import 'package:app/core/logging/app_logger.dart';
 import 'package:app/core/logging/route_logging.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -19,13 +18,9 @@ void registerCoreDependencies(GetIt getIt) {
       () => FirebaseFirestore.instance,
     );
   }
-  if (!getIt.isRegistered<AppLogger>()) {
-    getIt.registerLazySingleton<AppLogger>(() => FabricatorAppLogger.instance);
-  }
   if (!getIt.isRegistered<RouteLoggingCoordinator>()) {
     getIt.registerLazySingleton<RouteLoggingCoordinator>(
       () => RouteLoggingCoordinator.instance,
     );
   }
 }
-

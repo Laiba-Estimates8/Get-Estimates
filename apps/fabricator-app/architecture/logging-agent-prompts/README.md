@@ -2,7 +2,7 @@
 
 Last updated: `2026-07-08`
 
-This folder contains copy-paste prompts for four non-communicating agents working on the remaining fabricator logging gaps after the initial rollout landed.
+This folder contains the copy-paste prompts that were used to split the remaining fabricator logging work across four non-communicating agents after the initial rollout landed.
 
 Use these files together with:
 
@@ -17,6 +17,12 @@ Use these files together with:
 - Shared files may be edited only in the narrowest way needed for the assigned lane.
 - Each prompt is written for a non-interactive agent. It must be self-contained.
 
+## Current Status
+
+- All four prompt lanes have now been completed and reconciled against the codebase.
+- Treat these files as a dispatch archive and rerun them only for regressions or a second logging pass.
+- Use `FABRICATOR_LOGGING_CHECKLIST.md` as the live status source of truth.
+
 ## Files
 
 - `01-logging-foundation-and-routing.md`
@@ -25,10 +31,10 @@ Use these files together with:
 - `04-state-shell-trace-verification.md`
 - `DISPATCHER.md`
 
-## Before Assigning
+## Before Reusing
 
-- confirm the initial logger foundation is already present in `lib/core/logging/`
-- confirm the checklist has not been replaced by a newer logging plan
+- confirm the checklist still points to the current logger architecture
+- remove already-finished items from any prompt before reassigning it
 - assign one prompt per chat only
 - treat these prompts as follow-up work only, not fresh implementation prompts
 

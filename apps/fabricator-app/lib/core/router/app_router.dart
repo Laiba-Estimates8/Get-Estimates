@@ -1,5 +1,4 @@
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
-import 'package:app/core/logging/fabricator_logger.dart';
 import 'package:app/core/logging/route_logging.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/navigation/route_args_scope.dart';
@@ -139,9 +138,7 @@ class AppRouter {
   static final GoRouter router = GoRouter(
     navigatorKey: navigatorKey,
     initialLocation: splash,
-    observers: <NavigatorObserver>[
-      _routeLogging.buildObserver(),
-    ],
+    observers: <NavigatorObserver>[_routeLogging.buildObserver()],
     redirect: (context, state) {
       final destination = AppRouteGuards.redirect(state, isReady: true);
       if (destination != null &&
@@ -499,7 +496,6 @@ class AppRouter {
       pageBuilder: (context, state) {
         final args = _args(state);
         final routeLogState = _routeLogging.ensureNavigationStart(state);
-        FabricatorLogger.activateTrace(routeLogState.traceId);
         final child = builder(state);
         final wrappedChild = child is RouteArgsScope
             ? child

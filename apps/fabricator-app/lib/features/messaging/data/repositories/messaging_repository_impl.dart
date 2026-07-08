@@ -32,21 +32,23 @@ class MessagingRepositoryImpl
   Stream<Result<MessagesInboxSnapshot>> watchInbox() async* {
     final uid = _remoteDataSource.currentUserId() ?? '';
     final traceId = FabricatorLogger.traceId('messages-repo');
-    FabricatorLogger.info('repository_load_start', {
-      'feature': 'messaging',
-      'route': 'messages',
-      'operation': 'watchInbox',
-      'uid': uid,
-      'traceId': traceId,
-    });
+    final stopwatch = Stopwatch()..start();
+    FabricatorLogger.repositoryLoadStart(
+      feature: 'messaging',
+      route: 'messages',
+      operation: 'watchInbox',
+      uid: uid,
+      traceId: traceId,
+    );
     if (uid.isEmpty) {
-      FabricatorLogger.info('repository_load_success', {
-        'feature': 'messaging',
-        'route': 'messages',
-        'operation': 'watchInbox',
-        'availability': 'requiresSignIn',
-        'traceId': traceId,
-      });
+      FabricatorLogger.repositoryLoadSuccess(
+        feature: 'messaging',
+        route: 'messages',
+        operation: 'watchInbox',
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: traceId,
+        fields: {'availability': 'requiresSignIn'},
+      );
       yield const Success(
         MessagesInboxSnapshot(
           availability: MessagingAvailability.requiresSignIn,
@@ -59,15 +61,15 @@ class MessagingRepositoryImpl
 
     final cachedThreads = await _localDataSource.loadInbox(uid);
     if (cachedThreads.isNotEmpty) {
-      FabricatorLogger.info('repository_load_success', {
-        'feature': 'messaging',
-        'route': 'messages',
-        'operation': 'watchInbox',
-        'source': 'local_cache',
-        'uid': uid,
-        'resultCount': cachedThreads.length,
-        'traceId': traceId,
-      });
+      FabricatorLogger.repositoryLoadSuccess(
+        feature: 'messaging',
+        route: 'messages',
+        operation: 'watchInbox',
+        uid: uid,
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: traceId,
+        fields: {'source': 'local_cache', 'resultCount': cachedThreads.length},
+      );
       yield Success(
         MessagesInboxSnapshot(
           availability: MessagingAvailability.available,
@@ -108,15 +110,15 @@ class MessagingRepositoryImpl
         uid,
         threads.map(MessageInboxThreadLocalModel.fromEntity).toList(),
       );
-      FabricatorLogger.info('repository_load_success', {
-        'feature': 'messaging',
-        'route': 'messages',
-        'operation': 'watchInbox',
-        'source': 'remote_stream',
-        'uid': uid,
-        'resultCount': threads.length,
-        'traceId': traceId,
-      });
+      FabricatorLogger.repositoryLoadSuccess(
+        feature: 'messaging',
+        route: 'messages',
+        operation: 'watchInbox',
+        uid: uid,
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: traceId,
+        fields: {'source': 'remote_stream', 'resultCount': threads.length},
+      );
       controller.add(
         Success(
           MessagesInboxSnapshot(
@@ -136,14 +138,15 @@ class MessagingRepositoryImpl
             await emitSnapshot();
           },
           onError: (Object error, StackTrace stackTrace) {
-            FabricatorLogger.error('repository_load_error', {
-              'feature': 'messaging',
-              'route': 'messages',
-              'operation': 'watchInbox.user',
-              'uid': uid,
-              'traceId': traceId,
-              'errorType': error.runtimeType,
-            });
+            FabricatorLogger.repositoryLoadError(
+              feature: 'messaging',
+              route: 'messages',
+              operation: 'watchInbox.user',
+              uid: uid,
+              durationMs: stopwatch.elapsedMilliseconds,
+              traceId: traceId,
+              error: error,
+            );
             controller.add(ResultFailure(_mapFailure(error)));
           },
         );
@@ -155,14 +158,15 @@ class MessagingRepositoryImpl
             await emitSnapshot();
           },
           onError: (Object error, StackTrace stackTrace) {
-            FabricatorLogger.error('repository_load_error', {
-              'feature': 'messaging',
-              'route': 'messages',
-              'operation': 'watchInbox.support',
-              'uid': uid,
-              'traceId': traceId,
-              'errorType': error.runtimeType,
-            });
+            FabricatorLogger.repositoryLoadError(
+              feature: 'messaging',
+              route: 'messages',
+              operation: 'watchInbox.support',
+              uid: uid,
+              durationMs: stopwatch.elapsedMilliseconds,
+              traceId: traceId,
+              error: error,
+            );
             controller.add(ResultFailure(_mapFailure(error)));
           },
         );
@@ -172,14 +176,15 @@ class MessagingRepositoryImpl
         await emitSnapshot();
       },
       onError: (Object error, StackTrace stackTrace) {
-        FabricatorLogger.error('repository_load_error', {
-          'feature': 'messaging',
-          'route': 'messages',
-          'operation': 'watchInbox.bids',
-          'uid': uid,
-          'traceId': traceId,
-          'errorType': error.runtimeType,
-        });
+        FabricatorLogger.repositoryLoadError(
+          feature: 'messaging',
+          route: 'messages',
+          operation: 'watchInbox.bids',
+          uid: uid,
+          durationMs: stopwatch.elapsedMilliseconds,
+          traceId: traceId,
+          error: error,
+        );
         controller.add(ResultFailure(_mapFailure(error)));
       },
     );
@@ -197,21 +202,23 @@ class MessagingRepositoryImpl
   Stream<Result<SupportChatSnapshot>> watchSupportChat() async* {
     final uid = _remoteDataSource.currentUserId() ?? '';
     final traceId = FabricatorLogger.traceId('support-repo');
-    FabricatorLogger.info('repository_load_start', {
-      'feature': 'messaging',
-      'route': 'support_chat',
-      'operation': 'watchSupportChat',
-      'uid': uid,
-      'traceId': traceId,
-    });
+    final stopwatch = Stopwatch()..start();
+    FabricatorLogger.repositoryLoadStart(
+      feature: 'messaging',
+      route: 'support_chat',
+      operation: 'watchSupportChat',
+      uid: uid,
+      traceId: traceId,
+    );
     if (uid.isEmpty) {
-      FabricatorLogger.info('repository_load_success', {
-        'feature': 'messaging',
-        'route': 'support_chat',
-        'operation': 'watchSupportChat',
-        'availability': 'requiresSignIn',
-        'traceId': traceId,
-      });
+      FabricatorLogger.repositoryLoadSuccess(
+        feature: 'messaging',
+        route: 'support_chat',
+        operation: 'watchSupportChat',
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: traceId,
+        fields: {'availability': 'requiresSignIn'},
+      );
       yield const Success(
         SupportChatSnapshot(
           availability: MessagingAvailability.requiresSignIn,
@@ -225,15 +232,15 @@ class MessagingRepositoryImpl
 
     final cachedMessages = await _localDataSource.loadSupportMessages(uid);
     if (cachedMessages.isNotEmpty) {
-      FabricatorLogger.info('repository_load_success', {
-        'feature': 'messaging',
-        'route': 'support_chat',
-        'operation': 'watchSupportChat',
-        'source': 'local_cache',
-        'uid': uid,
-        'resultCount': cachedMessages.length,
-        'traceId': traceId,
-      });
+      FabricatorLogger.repositoryLoadSuccess(
+        feature: 'messaging',
+        route: 'support_chat',
+        operation: 'watchSupportChat',
+        uid: uid,
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: traceId,
+        fields: {'source': 'local_cache', 'resultCount': cachedMessages.length},
+      );
       yield Success(
         SupportChatSnapshot(
           availability: MessagingAvailability.available,
@@ -272,15 +279,18 @@ class MessagingRepositoryImpl
                     .map(SupportChatMessageLocalModel.fromEntity)
                     .toList(growable: false),
               );
-              FabricatorLogger.info('repository_load_success', {
-                'feature': 'messaging',
-                'route': 'support_chat',
-                'operation': 'watchSupportChat',
-                'source': 'remote_poll',
-                'uid': uid,
-                'resultCount': entities.length,
-                'traceId': traceId,
-              });
+              FabricatorLogger.repositoryLoadSuccess(
+                feature: 'messaging',
+                route: 'support_chat',
+                operation: 'watchSupportChat',
+                uid: uid,
+                durationMs: stopwatch.elapsedMilliseconds,
+                traceId: traceId,
+                fields: {
+                  'source': 'remote_poll',
+                  'resultCount': entities.length,
+                },
+              );
               controller.add(
                 Success(
                   SupportChatSnapshot(
@@ -293,14 +303,15 @@ class MessagingRepositoryImpl
               );
             },
             onError: (Object error, StackTrace stackTrace) {
-              FabricatorLogger.error('repository_load_error', {
-                'feature': 'messaging',
-                'route': 'support_chat',
-                'operation': 'watchSupportChat.messages',
-                'uid': uid,
-                'traceId': traceId,
-                'errorType': error.runtimeType,
-              });
+              FabricatorLogger.repositoryLoadError(
+                feature: 'messaging',
+                route: 'support_chat',
+                operation: 'watchSupportChat.messages',
+                uid: uid,
+                durationMs: stopwatch.elapsedMilliseconds,
+                traceId: traceId,
+                error: error,
+              );
               controller.add(ResultFailure(_mapFailure(error)));
             },
           );
@@ -328,26 +339,28 @@ class MessagingRepositoryImpl
             try {
               await startMessagesWatch();
             } catch (error) {
-              FabricatorLogger.error('repository_load_error', {
-                'feature': 'messaging',
-                'route': 'support_chat',
-                'operation': 'watchSupportChat.startMessagesWatch',
-                'uid': uid,
-                'traceId': traceId,
-                'errorType': error.runtimeType,
-              });
+              FabricatorLogger.repositoryLoadError(
+                feature: 'messaging',
+                route: 'support_chat',
+                operation: 'watchSupportChat.startMessagesWatch',
+                uid: uid,
+                durationMs: stopwatch.elapsedMilliseconds,
+                traceId: traceId,
+                error: error,
+              );
               controller.add(ResultFailure(_mapFailure(error)));
             }
           },
           onError: (Object error, StackTrace stackTrace) {
-            FabricatorLogger.error('repository_load_error', {
-              'feature': 'messaging',
-              'route': 'support_chat',
-              'operation': 'watchSupportChat.user',
-              'uid': uid,
-              'traceId': traceId,
-              'errorType': error.runtimeType,
-            });
+            FabricatorLogger.repositoryLoadError(
+              feature: 'messaging',
+              route: 'support_chat',
+              operation: 'watchSupportChat.user',
+              uid: uid,
+              durationMs: stopwatch.elapsedMilliseconds,
+              traceId: traceId,
+              error: error,
+            );
             controller.add(ResultFailure(_mapFailure(error)));
           },
         );
@@ -365,14 +378,14 @@ class MessagingRepositoryImpl
     final uid = _remoteDataSource.currentUserId() ?? '';
     final traceId = FabricatorLogger.traceId('support-repo');
     final stopwatch = Stopwatch()..start();
-    FabricatorLogger.info('repository_write_start', {
-      'feature': 'messaging',
-      'route': 'support_chat',
-      'operation': 'sendMessage',
-      'uid': uid,
-      'textLength': text.trim().length,
-      'traceId': traceId,
-    });
+    FabricatorLogger.repositoryWriteStart(
+      feature: 'messaging',
+      route: 'support_chat',
+      operation: 'sendMessage',
+      uid: uid,
+      traceId: traceId,
+      fields: {'textLength': text.trim().length},
+    );
     if (uid.isEmpty) {
       return const ResultFailure(AuthFailure('Sign in to contact support.'));
     }
@@ -384,25 +397,25 @@ class MessagingRepositoryImpl
     }
     try {
       await _remoteDataSource.sendSupportMessage(uid: uid, text: trimmed);
-      FabricatorLogger.info('repository_write_success', {
-        'feature': 'messaging',
-        'route': 'support_chat',
-        'operation': 'sendMessage',
-        'uid': uid,
-        'durationMs': stopwatch.elapsedMilliseconds,
-        'traceId': traceId,
-      });
+      FabricatorLogger.repositoryWriteSuccess(
+        feature: 'messaging',
+        route: 'support_chat',
+        operation: 'sendMessage',
+        uid: uid,
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: traceId,
+      );
       return const Success<void>(null);
     } catch (error) {
-      FabricatorLogger.error('repository_write_error', {
-        'feature': 'messaging',
-        'route': 'support_chat',
-        'operation': 'sendMessage',
-        'uid': uid,
-        'durationMs': stopwatch.elapsedMilliseconds,
-        'traceId': traceId,
-        'errorType': error.runtimeType,
-      });
+      FabricatorLogger.repositoryWriteError(
+        feature: 'messaging',
+        route: 'support_chat',
+        operation: 'sendMessage',
+        uid: uid,
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: traceId,
+        error: error,
+      );
       return ResultFailure(_mapFailure(error));
     }
   }

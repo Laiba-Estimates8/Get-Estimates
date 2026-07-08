@@ -1,5 +1,5 @@
+import 'package:app/core/logging/fabricator_logger.dart';
 import 'package:firebase_storage/firebase_storage.dart';
-import 'package:flutter/foundation.dart';
 
 class FirestoreImageUriResolver {
   FirestoreImageUriResolver._();
@@ -25,11 +25,12 @@ class FirestoreImageUriResolver {
         _gsToHttps[key] = url;
         return url;
       } catch (e) {
-        if (kDebugMode) {
-          debugPrint(
-            '[FirestoreImageUriResolver] gs resolve failed: $key ($e)',
-          );
-        }
+        FabricatorLogger.warning('firestore_image_resolve_failed', {
+          'feature': 'gallery',
+          'route': 'image_resolver',
+          'storageUri': key,
+          'errorType': e.runtimeType.toString(),
+        }, error: e);
         return null;
       } finally {
         _gsInFlight.remove(key);
