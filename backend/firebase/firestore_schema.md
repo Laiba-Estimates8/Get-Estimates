@@ -95,7 +95,7 @@ Collection-group access note:
 
 Marketplace listing note:
 
-- fabricator `bid_projects` list reads require an approved shared marketplace caller, while direct single-project reads still require both city and trade compatibility
+- fabricator `bid_projects` list reads use a dedicated approved marketplace-caller rule branch, while direct single-project reads still require both city and trade compatibility
 
 ## Fabricator Account, Verification, And Projects
 

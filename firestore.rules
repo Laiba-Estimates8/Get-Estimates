@@ -1048,11 +1048,13 @@ service cloud.firestore {
       allow list: if isSignedIn() && (
         isAdminOrSupport() ||
         isOfficeBidStaff() ||
-        resource.data.homeownerId == request.auth.uid ||
         isProjectAdminUid() ||
-        isEmailSuperAdmin() ||
-        currentUserHasApprovedFabricatorMarketplaceAccess()
+        isEmailSuperAdmin()
       );
+      allow list: if isSignedIn() &&
+        resource.data.homeownerId == request.auth.uid;
+      allow list: if isSignedIn() &&
+        currentUserHasApprovedFabricatorMarketplaceAccess();
       allow create: if isSignedIn() &&
         isHomeownerAppUser() &&
         request.resource.data.homeownerId == request.auth.uid &&

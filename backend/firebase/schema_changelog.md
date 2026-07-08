@@ -12,6 +12,27 @@ Record a new entry whenever one or more of these change:
 - Storage policy
 - hosting-backed backend contract that changes app/backend behavior
 
+## 2026-07-08 - Fabricator Marketplace List Rule Branch Separation
+
+- `schema_version`: `2026.07.08.1`
+- `firestore_rules_version`: `2026.07.08.7`
+- `firestore_indexes_version`: `2026.07.08.1`
+- `storage_policy_version`: `2026.07.04.3`
+
+What changed:
+
+- root Firestore rules now split `bid_projects` list access into separate list branches for elevated staff, homeowner owners, and approved fabricator marketplace callers
+- the approved fabricator marketplace branch remains caller-scoped, while direct single-project access still stays on the stricter city-plus-trade path
+
+Why:
+
+- live fabricator logs continued to show `PERMISSION_DENIED` on `bid_projects.where(homeownerCityNormalized).orderBy(createdAt desc).limit(40)` even after the caller helper had been simplified
+- separating document-scoped homeowner list logic from caller-scoped fabricator list logic gives the marketplace query an independent rule branch instead of mixing both access models inside one `OR`
+
+Related migration record:
+
+- [2026-07-08-007-fabricator-marketplace-list-rule-branch-separation.md](./migrations/2026-07-08-007-fabricator-marketplace-list-rule-branch-separation.md)
+
 ## 2026-07-08 - Fabricator Marketplace Caller Rule Simplification
 
 - `schema_version`: `2026.07.08.1`
