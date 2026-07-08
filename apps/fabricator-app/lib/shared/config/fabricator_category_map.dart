@@ -43,7 +43,6 @@ class FabricatorCategoryMap {
     supportedEstimateFamilies: <String>[
       'windows',
       'wardrobe_panels_aluminum',
-      'wardrobe_panels',
       'aluminum_panel',
     ],
   );
@@ -57,7 +56,6 @@ class FabricatorCategoryMap {
       'safety_grills',
       'railings',
       'main_gate',
-      'doors_gate',
     ],
   );
 
@@ -245,8 +243,6 @@ class FabricatorCategoryMap {
   );
 
   static const wardrobePanelsSubCategories = <FabricatorCategoryItem>[
-    kitchenWardrobe,
-    clothingWardrobe,
     aluminumPanel,
   ];
 
@@ -293,6 +289,11 @@ class FabricatorCategoryMap {
       normalizedCategoryId,
       values: aluminumUpvcGlassWorkCategory.supportedEstimateFamilies,
     )) {
+      return aluminumUpvcGlassWorkCategory.code;
+    }
+    if ((normalizedScope == 'wardrobe panels' ||
+            normalizedCategoryId == 'wardrobe panels') &&
+        normalizedFlowLabel.contains('aluminum')) {
       return aluminumUpvcGlassWorkCategory.code;
     }
     if (normalizedFlowLabel.contains('aluminum panel') ||
@@ -363,7 +364,7 @@ class FabricatorCategoryMap {
     };
 
     return {
-      'version': 4,
+      'version': 5,
       'mainCategories': mainCategories.map(mapItem).toList(),
       'fabricatorWorkCategories': workCategories
           .map(

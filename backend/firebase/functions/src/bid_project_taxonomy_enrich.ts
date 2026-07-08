@@ -12,7 +12,8 @@ function firestore() {
 
 /**
  * After any homeowner marketplace post, persist fabricatorType on bid_projects
- * so fabricators only see listings for their trade (Iron & Steel, Aluminum & uPVC, Ceilings).
+ * so fabricators only see listings for their trade
+ * (Iron & Steel, Aluminum & uPVC, Wood, Ceilings).
  */
 export const enrichBidProjectTaxonomyOnWrite = onDocumentWritten(
   "bid_projects/{projectId}",

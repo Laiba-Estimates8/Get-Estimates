@@ -120,8 +120,6 @@ class _FabricatorInspirationGalleryPageState
         ];
       case 'wardrobe_panels':
         return const [
-          _FilterOption(id: 'kitchen_wardrobe', label: 'Kitchen Wardrobe'),
-          _FilterOption(id: 'clothing_wardrobe', label: 'Clothing Wardrobe'),
           _FilterOption(id: 'aluminum_panel', label: 'Aluminum Panel'),
         ];
       case 'space_designer':

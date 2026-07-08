@@ -1,12 +1,17 @@
 /**
- * Marketplace bids use three fabricator types (simple matching for security rules).
+ * Marketplace bids use four fabricator types (simple matching for security rules).
  *
  * - iron_steel     → Main Gate, Railings & Grills (Iron & Steel fabricators)
  * - aluminum_upvc  → Windows, Aluminum panels (Aluminum & uPVC fabricators)
+ * - wood           → Entrance Door, Room Door (Wood fabricators)
  * - ceilings       → Ceilings (Ceilings fabricators)
  */
 
-export type FabricatorTypeId = "iron_steel" | "aluminum_upvc" | "ceilings";
+export type FabricatorTypeId =
+  | "iron_steel"
+  | "aluminum_upvc"
+  | "wood"
+  | "ceilings";
 
 export interface BidProjectTaxonomy {
   fabricatorType: FabricatorTypeId;
@@ -16,14 +21,13 @@ export interface BidProjectTaxonomy {
 export const FABRICATOR_TYPE_LABELS: Record<FabricatorTypeId, string> = {
   iron_steel: "Iron & Steel",
   aluminum_upvc: "Aluminum & uPVC",
+  wood: "Wood",
   ceilings: "Ceilings",
 };
 
 /** Scopes the homeowner app sends when posting to the marketplace. */
 const IRON_STEEL_SCOPES = new Set([
   "main_gate",
-  "entrance_door",
-  "room_door",
   "doors_gate",
   "railings_grills",
   "safety_grills",
@@ -35,6 +39,11 @@ const ALUMINUM_UPVC_SCOPES = new Set([
   "wardrobe_panels_aluminum",
   "aluminum_panels",
   "aluminum_panel",
+]);
+
+const WOOD_SCOPES = new Set([
+  "entrance_door",
+  "room_door",
 ]);
 
 const CEILINGS_SCOPES = new Set(["ceilings"]);
@@ -51,8 +60,8 @@ function normId(value: unknown): string {
     .replace(/-/g, "_");
 }
 
-/** Map legacy `categoryId` on a project or user to a fabricator type. */
-export function fabricatorTypeFromCategoryId(
+/** Map legacy user `categoryId` to a fabricator type. */
+export function fabricatorTypeFromUserCategoryId(
   categoryId: unknown,
 ): FabricatorTypeId | "" {
   const c = normId(categoryId);
@@ -69,6 +78,24 @@ export function fabricatorTypeFromCategoryId(
   return "";
 }
 
+/** Map legacy project `categoryId` to a fabricator type. */
+export function fabricatorTypeFromProjectCategoryId(
+  categoryId: unknown,
+): FabricatorTypeId | "" {
+  const c = normId(categoryId);
+  if (!c) return "";
+  if (c === "safety_grills" || c === "doors_gate" || c === "railings_grills") {
+    return "iron_steel";
+  }
+  if (c === "windows") {
+    return "aluminum_upvc";
+  }
+  if (c === "ceilings") {
+    return "ceilings";
+  }
+  return "";
+}
+
 /** Resolve fabricator type from `bid_projects.scope` (and optional payload hints). */
 export function resolveFabricatorType(
   data: Record<string, unknown>,
@@ -77,14 +104,16 @@ export function resolveFabricatorType(
   if (
     existing === "iron_steel" ||
     existing === "aluminum_upvc" ||
+    existing === "wood" ||
     existing === "ceilings"
   ) {
-    return existing;
+    return existing as FabricatorTypeId;
   }
 
   const scope = normId(data.scope);
   if (IRON_STEEL_SCOPES.has(scope)) return "iron_steel";
   if (ALUMINUM_UPVC_SCOPES.has(scope)) return "aluminum_upvc";
+  if (WOOD_SCOPES.has(scope)) return "wood";
   if (CEILINGS_SCOPES.has(scope)) return "ceilings";
 
   // Generic wardrobe scope: only aluminum panel flow → aluminum fabricators.
@@ -104,7 +133,11 @@ export function resolveFabricatorType(
     }
   }
 
-  return fabricatorTypeFromCategoryId(data.categoryId);
+  if ("scope" in data || "estimatePayload" in data) {
+    return fabricatorTypeFromProjectCategoryId(data.categoryId);
+  }
+
+  return fabricatorTypeFromUserCategoryId(data.categoryId);
 }
 
 export function resolveBidProjectTaxonomy(

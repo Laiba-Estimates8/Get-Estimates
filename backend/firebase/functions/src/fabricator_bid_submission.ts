@@ -62,6 +62,25 @@ function isOpenBidProject(data: Record<string, unknown>, now: Date): boolean {
   return true;
 }
 
+function submittedBidStatusFromProject(
+  projectData: Record<string, unknown>,
+  responseDocId: string,
+  responseData: Record<string, unknown>,
+): string {
+  const acceptedResponseId = trimOrEmpty(projectData.acceptedResponseId);
+  const homeownerDecision = trimOrEmpty(responseData.homeownerDecision).toLowerCase();
+  if (acceptedResponseId && acceptedResponseId === responseDocId) {
+    return "Accepted";
+  }
+  if (homeownerDecision === "rejected") {
+    return "Rejected";
+  }
+  if (acceptedResponseId && acceptedResponseId !== responseDocId) {
+    return "Rejected";
+  }
+  return "Pending";
+}
+
 function bidBudgetPkr(data: Record<string, unknown>): number {
   const payload = data.estimatePayload;
   if (payload && typeof payload === "object" && !Array.isArray(payload)) {
@@ -512,6 +531,97 @@ export const submitFabricatorBid = functions.https.onCall(
 
     return {
       ok: true,
+    };
+  },
+);
+
+export const listFabricatorSubmittedBidProjects = functions.https.onCall(
+  async (_data, context) => {
+    const uid = ensureAuthenticatedCaller(context);
+    const responseQuery = await db
+      .collectionGroup("responses")
+      .where("vendorId", "==", uid)
+      .orderBy("createdAt", "desc")
+      .get();
+
+    const latestByProject = new Map<string, {
+      responseDocId: string;
+      responseData: Record<string, unknown>;
+      createdAtMillis: number;
+    }>();
+
+    for (const doc of responseQuery.docs) {
+      const projectRef = doc.ref.parent.parent;
+      if (!projectRef) {
+        continue;
+      }
+      const projectId = projectRef.id;
+      const responseData = (doc.data() || {}) as Record<string, unknown>;
+      const createdAtMillis = toMillis(responseData.createdAt) || 0;
+      const previous = latestByProject.get(projectId);
+      if (!previous || createdAtMillis >= previous.createdAtMillis) {
+        latestByProject.set(projectId, {
+          responseDocId: doc.id,
+          responseData,
+          createdAtMillis,
+        });
+      }
+    }
+
+    const rows: Array<Record<string, unknown>> = [];
+    for (const [projectId, responseEntry] of latestByProject.entries()) {
+      const projectData = await loadProject(projectId);
+      if (trimOrEmpty(projectData.source) === "fabricator_app") {
+        continue;
+      }
+
+      const payload = (projectData.estimatePayload &&
+        typeof projectData.estimatePayload === "object" &&
+        !Array.isArray(projectData.estimatePayload)) ?
+        projectData.estimatePayload as Record<string, unknown> :
+        {};
+      const scope = trimOrEmpty(projectData.scope);
+      const projectTitle = trimOrEmpty(projectData.projectTitle) || scope || "Project";
+      const homeownerName = trimOrEmpty(projectData.homeownerName) || "Customer";
+      const quotationAmount = typeof responseEntry.responseData.quotationAmount === "number" ?
+        Math.round(responseEntry.responseData.quotationAmount as number) :
+        0;
+
+      rows.push({
+        projectId,
+        projectTitle,
+        homeownerName,
+        scope,
+        estimatePayload: payload,
+        estimatedAmountByApp: bidBudgetPkr(projectData),
+        createdAtMillis: toMillis(projectData.createdAt) || 0,
+        responseDocId: responseEntry.responseDocId,
+        responseCreatedAtMillis: responseEntry.createdAtMillis,
+        homeownerDecision: trimOrEmpty(responseEntry.responseData.homeownerDecision),
+        quotationAmount,
+        status: submittedBidStatusFromProject(
+          projectData,
+          responseEntry.responseDocId,
+          responseEntry.responseData,
+        ),
+      });
+    }
+
+    rows.sort((a, b) =>
+      (typeof b.responseCreatedAtMillis === "number" ? b.responseCreatedAtMillis as number : 0) -
+      (typeof a.responseCreatedAtMillis === "number" ? a.responseCreatedAtMillis as number : 0),
+    );
+
+    functions.logger.info("listFabricatorSubmittedBidProjects", {
+      uid,
+      resultCount: rows.length,
+      rawCount: responseQuery.size,
+    });
+
+    return {
+      projects: rows,
+      resultCount: rows.length,
+      rawCount: responseQuery.size,
     };
   },
 );
