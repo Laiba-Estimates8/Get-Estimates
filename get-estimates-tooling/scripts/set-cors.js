@@ -1,14 +1,18 @@
 /**
- * Sets Firebase Storage CORS using the stored Firebase CLI credentials.
+ * Sets Firebase Storage CORS using the installed Google Cloud CLI.
  * Run: node set-cors.js
- * Requires: firebase login already done (uses stored refresh token).
+ *
+ * Prerequisites:
+ * - gcloud installed
+ * - gcloud auth login completed for an account with bucket update access
  */
 
-const https = require("https");
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
+const { spawnSync } = require("child_process");
 
-const BUCKET = "get-estimates-pk.firebasestorage.app";
+const BUCKET = "gs://get-estimates-pk.firebasestorage.app";
 
 const CORS_CONFIG = [
   {
@@ -17,11 +21,14 @@ const CORS_CONFIG = [
       "https://office.getestimates.pk",
       "https://get-estimates-admin.web.app",
       "https://get-estimates-admin.firebaseapp.com",
+      "https://os-getestimates-pk.web.app",
+      "https://os-getestimates-pk.firebaseapp.com",
       "http://localhost:5173",
       "http://localhost:4173",
       "http://localhost:3000",
+      "http://localhost:56331",
     ],
-    method: ["GET", "POST", "PUT", "DELETE", "HEAD"],
+    method: ["GET", "POST", "PUT", "DELETE", "HEAD", "OPTIONS"],
     responseHeader: [
       "Content-Type",
       "Authorization",
@@ -33,113 +40,64 @@ const CORS_CONFIG = [
   },
 ];
 
-// Firebase CLI stores credentials here on Windows
-const configPaths = [
-  path.join(process.env.APPDATA || "", "configstore", "firebase-tools.json"),
-  path.join(process.env.HOME || process.env.USERPROFILE || "", ".config", "configstore", "firebase-tools.json"),
-];
-
-function readFirebaseConfig() {
-  for (const p of configPaths) {
-    try {
-      if (fs.existsSync(p)) {
-        return JSON.parse(fs.readFileSync(p, "utf8"));
-      }
-    } catch {}
-  }
-  throw new Error("Could not find Firebase CLI credentials. Run: firebase login");
-}
-
-function httpsRequest(options, body) {
-  return new Promise((resolve, reject) => {
-    const req = https.request(options, (res) => {
-      let data = "";
-      res.on("data", (chunk) => (data += chunk));
-      res.on("end", () => resolve({ status: res.statusCode, body: data }));
-    });
-    req.on("error", reject);
-    if (body) req.write(body);
-    req.end();
-  });
-}
-
-async function refreshAccessToken(refreshToken) {
-  const body = new URLSearchParams({
-    grant_type: "refresh_token",
-    refresh_token: refreshToken,
-    client_id: "563584335869-fgrhgmd47bqnekij5i8b5pr03ho849e6.apps.googleusercontent.com",
-    client_secret: "j9iVZfS8ub_kAeMbTTJ6Z3Sl",
-  }).toString();
-
-  const res = await httpsRequest(
+function runGcloud(corsFilePath) {
+  const gcloudBinary = process.platform === "win32" ? "gcloud.cmd" : "gcloud";
+  return spawnSync(
+    gcloudBinary,
+    [
+      "storage",
+      "buckets",
+      "update",
+      BUCKET,
+      `--cors-file=${corsFilePath}`,
+    ],
     {
-      hostname: "oauth2.googleapis.com",
-      path: "/token",
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-        "Content-Length": Buffer.byteLength(body),
-      },
-    },
-    body
+      stdio: "pipe",
+      encoding: "utf8",
+    }
+  );
+}
+
+function main() {
+  const tempFilePath = path.join(
+    os.tmpdir(),
+    `get-estimates-storage-cors-${Date.now()}.json`
   );
 
-  if (res.status !== 200) {
-    throw new Error(`Token refresh failed (${res.status}): ${res.body}`);
-  }
-  return JSON.parse(res.body).access_token;
-}
+  fs.writeFileSync(tempFilePath, JSON.stringify(CORS_CONFIG, null, 2));
 
-async function setCors(accessToken) {
-  const body = JSON.stringify({ cors: CORS_CONFIG });
-  const encodedBucket = encodeURIComponent(BUCKET);
+  try {
+    console.log(`Applying CORS to ${BUCKET} using gcloud...`);
+    const result = runGcloud(tempFilePath);
 
-  const res = await httpsRequest(
-    {
-      hostname: "storage.googleapis.com",
-      path: `/storage/v1/b/${encodedBucket}?fields=cors`,
-      method: "PATCH",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "application/json",
-        "Content-Length": Buffer.byteLength(body),
-      },
-    },
-    body
-  );
+    if (result.status !== 0) {
+      const stderr = result.stderr?.trim();
+      const stdout = result.stdout?.trim();
+      throw new Error(
+        stderr ||
+          stdout ||
+          `gcloud exited with status ${result.status ?? "unknown"}`
+      );
+    }
 
-  return res;
-}
-
-async function main() {
-  console.log("Reading Firebase CLI credentials...");
-  const config = readFirebaseConfig();
-
-  const refreshToken = config?.tokens?.refresh_token;
-  if (!refreshToken) {
-    throw new Error(
-      "No refresh token found. Run: firebase login\n" +
-      "Config read from: " + configPaths.find(p => fs.existsSync(p))
-    );
-  }
-
-  console.log("Refreshing access token...");
-  const accessToken = await refreshAccessToken(refreshToken);
-
-  console.log(`Setting CORS on bucket: ${BUCKET}`);
-  const res = await setCors(accessToken);
-
-  if (res.status === 200) {
     console.log("\n✅ CORS configured successfully!");
     console.log("Allowed origins:", CORS_CONFIG[0].origin.join(", "));
-  } else {
-    console.error(`\n❌ Failed (HTTP ${res.status}):`);
-    console.error(res.body);
-    process.exit(1);
+    if (result.stdout?.trim()) {
+      console.log(result.stdout.trim());
+    }
+  } finally {
+    if (fs.existsSync(tempFilePath)) {
+      fs.unlinkSync(tempFilePath);
+    }
   }
 }
 
-main().catch((err) => {
-  console.error("Error:", err.message || err);
+try {
+  main();
+} catch (error) {
+  console.error("Error:", error.message || error);
+  console.error(
+    "If gcloud asks for authentication, run: gcloud auth login"
+  );
   process.exit(1);
-});
+}

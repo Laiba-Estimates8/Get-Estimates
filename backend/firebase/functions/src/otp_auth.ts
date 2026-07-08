@@ -36,6 +36,14 @@ interface PhoneIndexRecord {
   conflictingUids?: string[];
 }
 
+interface PhoneAccountLookupResult {
+  status: "active" | "conflict" | "missing";
+  uid?: string;
+  source?: string;
+  lookupSource: "index" | "auth_phone" | "users_doc" | "missing";
+  conflictingUids?: string[];
+}
+
 interface ResolveOtpAuthResultResponse {
   status: OtpResolutionStatus;
   phoneE164: string;
@@ -71,19 +79,30 @@ const FABRICATOR_ROLE = "fabricator";
 
 export function normalizePhoneE164(raw: string): string | null {
   const digits = raw.replace(/\D/g, "");
+  let localDigits: string | null = null;
+
   if (digits.length === 12 && digits.startsWith("92")) {
-    return `+${digits}`;
-  }
-  if (digits.length === 10) {
-    return `+92${digits}`;
-  }
-  if (digits.length > 12 && digits.endsWith(digits.slice(-12))) {
+    localDigits = digits.slice(2);
+  } else if (digits.length === 11 && digits.startsWith("0")) {
+    localDigits = digits.slice(1);
+  } else if (digits.length === 10) {
+    localDigits = digits;
+  } else if (digits.length > 12) {
     const tail = digits.slice(-12);
     if (tail.startsWith("92")) {
-      return `+${tail}`;
+      localDigits = tail.slice(2);
     }
   }
-  return null;
+
+  if (
+    !localDigits ||
+    localDigits.length !== 10 ||
+    !localDigits.startsWith("3")
+  ) {
+    return null;
+  }
+
+  return `+92${localDigits}`;
 }
 
 function trimOrEmpty(value: unknown): string {
@@ -259,6 +278,137 @@ async function cleanupTempUser(tempUid: string): Promise<void> {
   }
 }
 
+async function ensureAuthPhoneNumber(
+  uid: string,
+  phoneE164: string,
+): Promise<admin.auth.UserRecord> {
+  try {
+    const existingPhoneUser = await auth.getUserByPhoneNumber(phoneE164);
+    if (existingPhoneUser.uid !== uid) {
+      throw new functions.https.HttpsError(
+        "already-exists",
+        "This phone number is already linked with another account.",
+      );
+    }
+    return existingPhoneUser;
+  } catch (error) {
+    const code =
+      error instanceof functions.https.HttpsError ? error.code : undefined;
+    const authCode =
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      typeof (error as { code?: unknown }).code === "string"
+        ? String((error as { code?: string }).code)
+        : "";
+    if (code === "already-exists") {
+      throw error;
+    }
+    if (authCode !== "auth/user-not-found") {
+      throw error;
+    }
+  }
+
+  await auth.updateUser(uid, { phoneNumber: phoneE164 });
+  return auth.getUser(uid);
+}
+
+async function userExistsInAuth(uid: string): Promise<boolean> {
+  try {
+    await auth.getUser(uid);
+    return true;
+  } catch (error) {
+    functions.logger.warn("userExistsInAuth lookup failed", { uid, error });
+    return false;
+  }
+}
+
+async function lookupExistingAccountByPhone(
+  phoneE164: string,
+): Promise<PhoneAccountLookupResult> {
+  const indexSnap = await readPhoneIndex(phoneE164);
+  const indexData = (indexSnap.data() || {}) as PhoneIndexRecord;
+  const indexedUid = trimOrEmpty(indexData.uid);
+
+  if (indexSnap.exists && indexData.status === "conflict") {
+    return {
+      status: "conflict",
+      source: indexData.source,
+      lookupSource: "index",
+      conflictingUids: Array.isArray(indexData.conflictingUids)
+        ? indexData.conflictingUids.filter(
+            (value): value is string =>
+              typeof value === "string" && value.trim().length > 0,
+          )
+        : undefined,
+    };
+  }
+
+  if (indexedUid && (await userExistsInAuth(indexedUid))) {
+    return {
+      status: "active",
+      uid: indexedUid,
+      source: indexData.source,
+      lookupSource: "index",
+    };
+  }
+
+  let authPhoneUser: admin.auth.UserRecord | null = null;
+  try {
+    authPhoneUser = await auth.getUserByPhoneNumber(phoneE164);
+  } catch (_) {}
+
+  if (authPhoneUser) {
+    const authPhoneSource = sourceFromUserRecord(authPhoneUser);
+    await writePhoneIndex(phoneE164, authPhoneUser.uid, authPhoneSource);
+    return {
+      status: "active",
+      uid: authPhoneUser.uid,
+      source: authPhoneSource,
+      lookupSource: "auth_phone",
+    };
+  }
+
+  const candidates = new Map<string, string>();
+
+  const userFieldQueries = await Promise.all([
+    db.collection("users").where("phoneE164", "==", phoneE164).get(),
+    db.collection("users").where("phoneNumber", "==", phoneE164).get(),
+    db.collection("users").where("phone", "==", phoneE164).get(),
+  ]);
+
+  for (const snap of userFieldQueries) {
+    for (const doc of snap.docs) {
+      if (!doc.id.trim()) continue;
+      candidates.set(doc.id, "users_doc");
+    }
+  }
+
+  if (candidates.size === 0) {
+    return {
+      status: "missing",
+      lookupSource: "missing",
+    };
+  }
+
+  if (candidates.size > 1) {
+    return {
+      status: "conflict",
+      lookupSource: candidates.has(indexedUid) ? "index" : "users_doc",
+      conflictingUids: Array.from(candidates.keys()),
+    };
+  }
+
+  const [[uid, source]] = Array.from(candidates.entries());
+  await writePhoneIndex(phoneE164, uid, source);
+  return {
+    status: "active",
+    uid,
+    source,
+    lookupSource: source === "users_doc" ? "users_doc" : "auth_phone",
+  };
+}
+
 async function upsertCanonicalUserDoc(
   params: UpsertCanonicalUserDocParams,
 ): Promise<UpsertCanonicalUserDocResult> {
@@ -342,17 +492,15 @@ async function attachPhoneToLegacyUser(
   phoneE164: string,
 ): Promise<admin.auth.UserRecord | null> {
   try {
-    const userRecord = await auth.getUser(targetUid);
     try {
-      await auth.updateUser(targetUid, { phoneNumber: phoneE164 });
-      return await auth.getUser(targetUid);
+      return await ensureAuthPhoneNumber(targetUid, phoneE164);
     } catch (error) {
       functions.logger.warn("attachPhoneToLegacyUser update failed", {
         targetUid,
         phoneE164,
         error,
       });
-      return userRecord;
+      return await auth.getUser(targetUid);
     }
   } catch (error) {
     functions.logger.warn("attachPhoneToLegacyUser getUser failed", {
@@ -480,7 +628,10 @@ async function resolveFabricatorOtpAuth(params: {
       uid: params.callerUid,
       phoneE164: params.phoneE164,
     });
-    const userRecord = await auth.getUser(params.callerUid);
+    const userRecord = await ensureAuthPhoneNumber(
+      params.callerUid,
+      params.phoneE164,
+    );
     await writePhoneIndex(
       params.phoneE164,
       params.callerUid,
@@ -523,9 +674,8 @@ export async function resolveVerifiedOtpAuth(
       },
     }),
   );
-  const indexSnap = await readPhoneIndex(params.phoneE164);
-  const indexData = (indexSnap.data() || {}) as PhoneIndexRecord;
-  const targetUid = trimOrEmpty(indexData.uid);
+  const accountLookup = await lookupExistingAccountByPhone(params.phoneE164);
+  const targetUid = trimOrEmpty(accountLookup.uid);
 
   const logResolution = (
     result: ResolveOtpAuthResultResponse,
@@ -543,8 +693,8 @@ export async function resolveVerifiedOtpAuth(
         details: {
           resolvedUidTail: valueTail(result.uid),
           indexedUidTail: valueTail(targetUid),
-          indexStatus:
-            indexData.status || (indexSnap.exists ? "active" : "missing"),
+          indexStatus: accountLookup.status,
+          lookupSource: accountLookup.lookupSource,
         },
       }),
     );
@@ -556,15 +706,22 @@ export async function resolveVerifiedOtpAuth(
       await resolveFabricatorOtpAuth({
         callerUid: params.callerUid,
         phoneE164: params.phoneE164,
-        indexSnap,
-        indexData,
+        indexSnap: {
+          exists: accountLookup.status !== "missing",
+        } as FirebaseFirestore.DocumentSnapshot<FirebaseFirestore.DocumentData>,
+        indexData: {
+          uid: accountLookup.uid,
+          status: accountLookup.status === "conflict" ? "conflict" : "active",
+          source: accountLookup.source,
+          conflictingUids: accountLookup.conflictingUids,
+        },
         targetUid,
         profileDraft,
       }),
     );
   }
 
-  if (indexSnap.exists && indexData.status === "conflict") {
+  if (accountLookup.status === "conflict") {
     return logResolution({
       status: "phone_conflict",
       phoneE164: params.phoneE164,
@@ -573,14 +730,17 @@ export async function resolveVerifiedOtpAuth(
   }
 
   if (params.flow === "signup") {
-    if (!indexSnap.exists || !targetUid || targetUid === params.callerUid) {
+    if (!targetUid || targetUid === params.callerUid) {
       await upsertCanonicalUserDoc({
         uid: params.callerUid,
         phoneE164: params.phoneE164,
         requestedRole: HOMEOWNER_ROLE,
         draft: profileDraft,
       });
-      const userRecord = await auth.getUser(params.callerUid);
+      const userRecord = await ensureAuthPhoneNumber(
+        params.callerUid,
+        params.phoneE164,
+      );
       await writePhoneIndex(
         params.phoneE164,
         params.callerUid,
@@ -602,7 +762,7 @@ export async function resolveVerifiedOtpAuth(
     } as ResolveOtpAuthResultResponse);
   }
 
-  if (!indexSnap.exists || !targetUid) {
+  if (!targetUid) {
     if (!allowProfileCompletion) {
       await cleanupTempUser(params.callerUid);
     }
@@ -633,6 +793,7 @@ export async function resolveVerifiedOtpAuth(
       requestedRole: HOMEOWNER_ROLE,
       preserveExisting: true,
     });
+    await ensureAuthPhoneNumber(params.callerUid, params.phoneE164);
     return logResolution({
       status: "signin_success",
       phoneE164: params.phoneE164,
@@ -645,7 +806,12 @@ export async function resolveVerifiedOtpAuth(
       targetUid,
       tempUid: params.callerUid,
       phoneE164: params.phoneE164,
-      indexData,
+      indexData: {
+        uid: accountLookup.uid,
+        status: "active",
+        source: accountLookup.source,
+        conflictingUids: accountLookup.conflictingUids,
+      },
       requestedRole: HOMEOWNER_ROLE,
     }),
   );

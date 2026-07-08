@@ -17,11 +17,17 @@ class RoutePayloadArgs {
 }
 
 class ProfileRoutePayload implements RoutePayload {
-  const ProfileRoutePayload({this.popRoute, this.userId, this.readOnly});
+  const ProfileRoutePayload({
+    this.popRoute,
+    this.userId,
+    this.readOnly,
+    this.traceId,
+  });
 
   final String? popRoute;
   final String? userId;
   final bool? readOnly;
+  final String? traceId;
 
   @override
   Map<String, dynamic> toArgumentsMap() {
@@ -29,6 +35,7 @@ class ProfileRoutePayload implements RoutePayload {
       if (popRoute != null) AppRouter.fabricatorProfilePopRouteKey: popRoute,
       if (userId != null) AppRouter.fabricatorProfileUserIdKey: userId,
       if (readOnly != null) AppRouter.fabricatorProfileReadOnlyKey: readOnly,
+      if (traceId != null) 'traceId': traceId,
     };
   }
 
@@ -41,19 +48,22 @@ class ProfileRoutePayload implements RoutePayload {
         args,
         AppRouter.fabricatorProfileReadOnlyKey,
       ),
+      traceId: RouteArgs.string(args, 'traceId'),
     );
   }
 }
 
 class FabricatorOriginRoutePayload implements RoutePayload {
-  const FabricatorOriginRoutePayload({this.popRoute});
+  const FabricatorOriginRoutePayload({this.popRoute, this.traceId});
 
   final String? popRoute;
+  final String? traceId;
 
   @override
   Map<String, dynamic> toArgumentsMap() {
     return <String, dynamic>{
       if (popRoute != null) AppRouter.fabricatorPopRouteKey: popRoute,
+      if (traceId != null) 'traceId': traceId,
     };
   }
 
@@ -61,6 +71,7 @@ class FabricatorOriginRoutePayload implements RoutePayload {
     final args = RoutePayloadArgs.fromExtra(extra);
     return FabricatorOriginRoutePayload(
       popRoute: RouteArgs.string(args, AppRouter.fabricatorPopRouteKey),
+      traceId: RouteArgs.string(args, 'traceId'),
     );
   }
 }
@@ -70,11 +81,13 @@ class BidChatRoutePayload implements RoutePayload {
     required this.bidProjectId,
     required this.vendorId,
     required this.peerTitle,
+    this.traceId,
   });
 
   final String bidProjectId;
   final String vendorId;
   final String peerTitle;
+  final String? traceId;
 
   @override
   Map<String, dynamic> toArgumentsMap() {
@@ -82,6 +95,7 @@ class BidChatRoutePayload implements RoutePayload {
       'bidProjectId': bidProjectId,
       'vendorId': vendorId,
       'peerTitle': peerTitle,
+      if (traceId != null) 'traceId': traceId,
     };
   }
 
@@ -91,6 +105,7 @@ class BidChatRoutePayload implements RoutePayload {
       bidProjectId: RouteArgs.string(args, 'bidProjectId') ?? '',
       vendorId: RouteArgs.string(args, 'vendorId') ?? '',
       peerTitle: RouteArgs.string(args, 'peerTitle') ?? 'Chat',
+      traceId: RouteArgs.string(args, 'traceId'),
     );
   }
 }
@@ -101,12 +116,14 @@ class SubmitBidRoutePayload implements RoutePayload {
     required this.customerBudget,
     required this.projectTitle,
     this.readOnly = false,
+    this.traceId,
   });
 
   final String projectId;
   final int customerBudget;
   final String projectTitle;
   final bool readOnly;
+  final String? traceId;
 
   @override
   Map<String, dynamic> toArgumentsMap() {
@@ -115,6 +132,7 @@ class SubmitBidRoutePayload implements RoutePayload {
       'customerBudget': customerBudget,
       'projectTitle': projectTitle,
       'readOnly': readOnly,
+      if (traceId != null) 'traceId': traceId,
     };
   }
 
@@ -125,6 +143,7 @@ class SubmitBidRoutePayload implements RoutePayload {
       customerBudget: RouteArgs.intValue(args, 'customerBudget') ?? 0,
       projectTitle: RouteArgs.string(args, 'projectTitle') ?? 'Project',
       readOnly: readOnly ?? RouteArgs.boolValue(args, 'readOnly') ?? false,
+      traceId: RouteArgs.string(args, 'traceId'),
     );
   }
 }

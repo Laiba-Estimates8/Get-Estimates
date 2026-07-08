@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:app/core/di/injector.dart';
+import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/auth/application/usecases/resolve_otp_verification_route_context_usecase.dart';
@@ -62,7 +63,7 @@ class _LoginSignupPageFiveOtpVerificationState
     if (_routeArgsRead) return;
     _routeArgsRead = true;
     final routeContext = _resolveRouteContext(
-      ModalRoute.of(context)?.settings.arguments,
+      RouteArgs.fromContext(context),
     );
     _verificationId = routeContext.verificationId;
     _sessionId = routeContext.sessionId;

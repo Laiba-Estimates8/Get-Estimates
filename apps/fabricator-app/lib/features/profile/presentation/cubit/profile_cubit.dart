@@ -63,6 +63,7 @@ class ProfileCubit extends Cubit<ProfileState> {
   final RequestAccountDeletionUseCase _requestAccountDeletion;
 
   StreamSubscription<Result<FabricatorProfile>>? _subscription;
+  bool _isSigningOut = false;
 
   Future<void> initialize({String? userId}) async {
     await _subscription?.cancel();
@@ -76,6 +77,9 @@ class ProfileCubit extends Cubit<ProfileState> {
     _subscription = _watchProfile(userId: userId).listen((result) {
       result.when(
         success: (profile) {
+          if (_isSigningOut) {
+            return;
+          }
           emit(
             state.copyWith(
               loading: false,
@@ -85,6 +89,9 @@ class ProfileCubit extends Cubit<ProfileState> {
           );
         },
         failure: (failure) {
+          if (_isSigningOut) {
+            return;
+          }
           emit(state.copyWith(loading: false, error: failure.message));
         },
       );
@@ -92,6 +99,9 @@ class ProfileCubit extends Cubit<ProfileState> {
   }
 
   Future<void> signOut() async {
+    _isSigningOut = true;
+    await _subscription?.cancel();
+    _subscription = null;
     emit(state.copyWith(processing: true, clearError: true));
     final result = await _signOut();
     result.when(
@@ -105,12 +115,16 @@ class ProfileCubit extends Cubit<ProfileState> {
         );
       },
       failure: (failure) {
+        _isSigningOut = false;
         emit(state.copyWith(processing: false, error: failure.message));
       },
     );
   }
 
   Future<void> requestAccountDeletion() async {
+    _isSigningOut = true;
+    await _subscription?.cancel();
+    _subscription = null;
     emit(state.copyWith(processing: true, clearError: true));
     final result = await _requestAccountDeletion();
     result.when(
@@ -124,6 +138,7 @@ class ProfileCubit extends Cubit<ProfileState> {
         );
       },
       failure: (failure) {
+        _isSigningOut = false;
         emit(state.copyWith(processing: false, error: failure.message));
       },
     );

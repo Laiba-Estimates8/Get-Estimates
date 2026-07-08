@@ -135,6 +135,20 @@
       ]
     },
     {
+      "collectionGroup": "bid_projects",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "homeownerCityNormalized",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
       "collectionGroup": "notifications",
       "queryScope": "COLLECTION",
       "fields": [

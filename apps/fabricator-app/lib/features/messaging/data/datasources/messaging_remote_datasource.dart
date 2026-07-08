@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app/core/logging/fabricator_logger.dart';
 import 'package:app/features/messaging/data/models/support_chat_message_remote_model.dart';
 import 'package:app/features/messaging/data/models/support_thread_remote_model.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -18,9 +19,11 @@ class MessagingRemoteDataSource {
   String supportThreadIdForUser(String uid) => 'fabricator_support_$uid';
 
   Stream<Map<String, dynamic>?> watchCurrentUserData(String uid) {
-    return _firestore.collection('users').doc(uid).snapshots().map(
-      (snapshot) => snapshot.data(),
-    );
+    return _firestore
+        .collection('users')
+        .doc(uid)
+        .snapshots()
+        .map((snapshot) => snapshot.data());
   }
 
   Stream<SupportThreadRemoteModel> watchSupportThreadSummary(String uid) {
@@ -42,19 +45,80 @@ class MessagingRemoteDataSource {
   }
 
   Future<void> ensureSupportThread(String uid) async {
+    final traceId = FabricatorLogger.traceId('support-http');
+    final stopwatch = Stopwatch()..start();
     final callable = _functions.httpsCallable('ensureFabricatorSupportThread');
-    await callable.call<Map<String, dynamic>>(<String, dynamic>{'uid': uid});
+    FabricatorLogger.httpRequestStart(
+      feature: 'messaging',
+      route: 'support_chat',
+      endpoint: 'ensureFabricatorSupportThread',
+      uid: uid,
+      traceId: traceId,
+    );
+    try {
+      await callable.call<Map<String, dynamic>>(<String, dynamic>{'uid': uid});
+      FabricatorLogger.httpResponseSuccess(
+        feature: 'messaging',
+        route: 'support_chat',
+        endpoint: 'ensureFabricatorSupportThread',
+        uid: uid,
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: traceId,
+      );
+    } catch (error) {
+      FabricatorLogger.httpResponseError(
+        feature: 'messaging',
+        route: 'support_chat',
+        endpoint: 'ensureFabricatorSupportThread',
+        uid: uid,
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: traceId,
+        error: error,
+      );
+      rethrow;
+    }
   }
 
   Future<void> sendSupportMessage({
     required String uid,
     required String text,
   }) async {
+    final traceId = FabricatorLogger.traceId('support-http');
+    final stopwatch = Stopwatch()..start();
     final callable = _functions.httpsCallable('sendFabricatorSupportMessage');
-    await callable.call<Map<String, dynamic>>(<String, dynamic>{
-      'uid': uid,
-      'text': text,
-    });
+    FabricatorLogger.httpRequestStart(
+      feature: 'messaging',
+      route: 'support_chat',
+      endpoint: 'sendFabricatorSupportMessage',
+      uid: uid,
+      traceId: traceId,
+      fields: {'textLength': text.trim().length},
+    );
+    try {
+      await callable.call<Map<String, dynamic>>(<String, dynamic>{
+        'uid': uid,
+        'text': text,
+      });
+      FabricatorLogger.httpResponseSuccess(
+        feature: 'messaging',
+        route: 'support_chat',
+        endpoint: 'sendFabricatorSupportMessage',
+        uid: uid,
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: traceId,
+      );
+    } catch (error) {
+      FabricatorLogger.httpResponseError(
+        feature: 'messaging',
+        route: 'support_chat',
+        endpoint: 'sendFabricatorSupportMessage',
+        uid: uid,
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: traceId,
+        error: error,
+      );
+      rethrow;
+    }
   }
 
   Stream<T> _pollSupportThreadState<T>(
@@ -96,23 +160,55 @@ class MessagingRemoteDataSource {
   }
 
   Future<_SupportThreadState> _loadSupportThreadState(String uid) async {
+    final traceId = FabricatorLogger.traceId('support-http');
+    final stopwatch = Stopwatch()..start();
     final callable = _functions.httpsCallable('getFabricatorSupportThread');
-    final response = await callable.call<Map<String, dynamic>>(
-      <String, dynamic>{'uid': uid},
+    FabricatorLogger.httpRequestStart(
+      feature: 'messaging',
+      route: 'support_chat',
+      endpoint: 'getFabricatorSupportThread',
+      uid: uid,
+      traceId: traceId,
     );
+    late final HttpsCallableResult<Map<String, dynamic>> response;
+    try {
+      response = await callable.call<Map<String, dynamic>>(<String, dynamic>{
+        'uid': uid,
+      });
+      FabricatorLogger.httpResponseSuccess(
+        feature: 'messaging',
+        route: 'support_chat',
+        endpoint: 'getFabricatorSupportThread',
+        uid: uid,
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: traceId,
+      );
+    } catch (error) {
+      FabricatorLogger.httpResponseError(
+        feature: 'messaging',
+        route: 'support_chat',
+        endpoint: 'getFabricatorSupportThread',
+        uid: uid,
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: traceId,
+        error: error,
+      );
+      rethrow;
+    }
     final data = Map<String, dynamic>.from(response.data);
-    final rawMessages = (data['messages'] as List<dynamic>? ?? const <dynamic>[])
-        .whereType<Object?>()
-        .map((entry) => Map<String, dynamic>.from(entry! as Map))
-        .map(
-          (entry) => SupportChatMessageRemoteModel(
-            id: (entry['id'] ?? '').toString(),
-            senderId: (entry['senderId'] ?? '').toString(),
-            text: (entry['text'] ?? '').toString(),
-            createdAt: _toDateTimeFromMillis(entry['createdAtMillis']),
-          ),
-        )
-        .toList(growable: false);
+    final rawMessages =
+        (data['messages'] as List<dynamic>? ?? const <dynamic>[])
+            .whereType<Object?>()
+            .map((entry) => Map<String, dynamic>.from(entry! as Map))
+            .map(
+              (entry) => SupportChatMessageRemoteModel(
+                id: (entry['id'] ?? '').toString(),
+                senderId: (entry['senderId'] ?? '').toString(),
+                text: (entry['text'] ?? '').toString(),
+                createdAt: _toDateTimeFromMillis(entry['createdAtMillis']),
+              ),
+            )
+            .toList(growable: false);
     return _SupportThreadState(
       threadId: (data['threadId'] ?? supportThreadIdForUser(uid)).toString(),
       lastMessage: (data['lastMessage'] ?? '').toString(),

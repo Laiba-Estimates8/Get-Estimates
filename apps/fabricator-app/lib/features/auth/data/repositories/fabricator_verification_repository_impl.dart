@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:app/core/fabricator/fabricator_account_state.dart';
+import 'package:app/core/logging/fabricator_logger.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/features/auth/domain/entities/fabricator_verification_submission.dart';
 import 'package:app/features/auth/domain/repositories/fabricator_verification_repository.dart';
@@ -91,8 +92,8 @@ class FabricatorVerificationRepositoryImpl
       'storageBucketOption=${app.options.storageBucket} '
       'storageBucketResolved=${resolvedStorageBucketLabel()} '
       'uid=${user.uid} '
-      'authPhone=${user.phoneNumber} '
-      'authEmail=${user.email} '
+      'authPhone=${FabricatorLogger.redactPhone(user.phoneNumber)} '
+      'authEmail=${FabricatorLogger.redactEmail(user.email)} '
       'storageAttempt=${_storageLabel(storage)} '
       'userRole=$role '
       'accountStatus=$accountStatus '

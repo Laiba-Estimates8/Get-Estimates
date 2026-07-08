@@ -12,6 +12,69 @@ Record a new entry whenever one or more of these change:
 - Storage policy
 - hosting-backed backend contract that changes app/backend behavior
 
+## 2026-07-08 - Bid Project City Scoping For Fabricator Marketplace Access
+
+- `schema_version`: `2026.07.08.1`
+- `firestore_rules_version`: `2026.07.08.1`
+- `firestore_indexes_version`: `2026.07.08.1`
+- `storage_policy_version`: `2026.07.04.3`
+
+What changed:
+
+- `bid_projects` now carries `homeownerCity` and `homeownerCityNormalized` so homeowner marketplace posts keep the city contract on the shared project document
+- the fabricator marketplace query now has a shared composite index for `bid_projects(homeownerCityNormalized, createdAt desc)`
+- root Firestore rules now require direct fabricator bid-project and bid-response access to match both the shared trade taxonomy and the homeowner city
+
+Why:
+
+- fabricators needed to see only homeowner bid projects from their own selected city, such as `LAHORE` seeing `LAHORE` projects only
+- the shared backend previously exposed city-agnostic bid-project listing access, which left city filtering entirely to the client and did not protect direct document access by city
+
+Related migration record:
+
+- [2026-07-08-001-bid-project-city-scoping.md](./migrations/2026-07-08-001-bid-project-city-scoping.md)
+
+## 2026-07-08 - Fabricator Same-Phone Identity Rule Compatibility
+
+- `schema_version`: `2026.07.08.1`
+- `firestore_rules_version`: `2026.07.08.2`
+- `firestore_indexes_version`: `2026.07.08.1`
+- `storage_policy_version`: `2026.07.04.3`
+
+What changed:
+
+- root Firestore rules now recognize a signed-in fabricator through caller-owned `fabricators/{uid}` or `fabricators_verification/{uid}` documents in addition to the shared `users/{uid}` role fields
+
+Why:
+
+- same-phone canonical account reuse can legitimately sign a fabricator into the fabricator app on a uid whose shared `users/{uid}` role shape is still homeowner-first or otherwise not purely `fabricator`
+- those sessions were then denied on fabricator bid-project list queries even though the caller already owned the fabricator profile and verification records used by the app
+
+Related migration record:
+
+- [2026-07-08-002-fabricator-same-phone-identity-rule-compatibility.md](./migrations/2026-07-08-002-fabricator-same-phone-identity-rule-compatibility.md)
+
+## 2026-07-08 - Fabricator Bid Rule Fallbacks For Legacy Account Shapes
+
+- `schema_version`: `2026.07.08.1`
+- `firestore_rules_version`: `2026.07.08.3`
+- `firestore_indexes_version`: `2026.07.08.1`
+- `storage_policy_version`: `2026.07.04.3`
+
+What changed:
+
+- root Firestore bid-access helpers now recognize fabricator callers through additional shared user markers including `accountStatus`, `verificationStatus`, `fabricatorType`, `workCategoryCode`, and `fabricatedWorkCategoryCode`
+- fabricator city and trade resolution now fall back to the caller-owned `fabricators/{uid}` document when the shared `users/{uid}` record is incomplete or still homeowner-first
+
+Why:
+
+- some live fabricator sessions still arrive on partially-migrated shared account shapes where the app can classify the user as a fabricator, but the stricter Firestore helper could still reject bid listing and project reads
+- the live bid screens need the same fallback tolerance in rules that the fabricator app already uses in its own access-state handling
+
+Related migration record:
+
+- [2026-07-08-003-fabricator-bid-rule-fallbacks-for-legacy-account-shapes.md](./migrations/2026-07-08-003-fabricator-bid-rule-fallbacks-for-legacy-account-shapes.md)
+
 ## 2026-07-03 - Baseline Governance And Contract Documentation
 
 - `schema_version`: `2026.07.03.1`
