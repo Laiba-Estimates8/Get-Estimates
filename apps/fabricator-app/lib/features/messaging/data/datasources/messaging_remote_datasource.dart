@@ -48,36 +48,33 @@ class MessagingRemoteDataSource {
     final traceId = FabricatorLogger.traceId('support-http');
     final stopwatch = Stopwatch()..start();
     final callable = _functions.httpsCallable('ensureFabricatorSupportThread');
-    FabricatorLogger.info('http_request_start', {
-      'method': 'callable',
-      'endpoint': 'ensureFabricatorSupportThread',
-      'feature': 'messaging',
-      'route': 'support_chat',
-      'uid': uid,
-      'traceId': traceId,
-    });
+    FabricatorLogger.httpRequestStart(
+      feature: 'messaging',
+      route: 'support_chat',
+      endpoint: 'ensureFabricatorSupportThread',
+      uid: uid,
+      traceId: traceId,
+    );
     try {
       await callable.call<Map<String, dynamic>>(<String, dynamic>{'uid': uid});
-      FabricatorLogger.info('http_response_success', {
-        'method': 'callable',
-        'endpoint': 'ensureFabricatorSupportThread',
-        'feature': 'messaging',
-        'route': 'support_chat',
-        'uid': uid,
-        'durationMs': stopwatch.elapsedMilliseconds,
-        'traceId': traceId,
-      });
+      FabricatorLogger.httpResponseSuccess(
+        feature: 'messaging',
+        route: 'support_chat',
+        endpoint: 'ensureFabricatorSupportThread',
+        uid: uid,
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: traceId,
+      );
     } catch (error) {
-      FabricatorLogger.error('http_response_error', {
-        'method': 'callable',
-        'endpoint': 'ensureFabricatorSupportThread',
-        'feature': 'messaging',
-        'route': 'support_chat',
-        'uid': uid,
-        'durationMs': stopwatch.elapsedMilliseconds,
-        'traceId': traceId,
-        'errorType': error.runtimeType,
-      });
+      FabricatorLogger.httpResponseError(
+        feature: 'messaging',
+        route: 'support_chat',
+        endpoint: 'ensureFabricatorSupportThread',
+        uid: uid,
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: traceId,
+        error: error,
+      );
       rethrow;
     }
   }
@@ -89,40 +86,37 @@ class MessagingRemoteDataSource {
     final traceId = FabricatorLogger.traceId('support-http');
     final stopwatch = Stopwatch()..start();
     final callable = _functions.httpsCallable('sendFabricatorSupportMessage');
-    FabricatorLogger.info('http_request_start', {
-      'method': 'callable',
-      'endpoint': 'sendFabricatorSupportMessage',
-      'feature': 'messaging',
-      'route': 'support_chat',
-      'uid': uid,
-      'traceId': traceId,
-      'textLength': text.trim().length,
-    });
+    FabricatorLogger.httpRequestStart(
+      feature: 'messaging',
+      route: 'support_chat',
+      endpoint: 'sendFabricatorSupportMessage',
+      uid: uid,
+      traceId: traceId,
+      fields: {'textLength': text.trim().length},
+    );
     try {
       await callable.call<Map<String, dynamic>>(<String, dynamic>{
         'uid': uid,
         'text': text,
       });
-      FabricatorLogger.info('http_response_success', {
-        'method': 'callable',
-        'endpoint': 'sendFabricatorSupportMessage',
-        'feature': 'messaging',
-        'route': 'support_chat',
-        'uid': uid,
-        'durationMs': stopwatch.elapsedMilliseconds,
-        'traceId': traceId,
-      });
+      FabricatorLogger.httpResponseSuccess(
+        feature: 'messaging',
+        route: 'support_chat',
+        endpoint: 'sendFabricatorSupportMessage',
+        uid: uid,
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: traceId,
+      );
     } catch (error) {
-      FabricatorLogger.error('http_response_error', {
-        'method': 'callable',
-        'endpoint': 'sendFabricatorSupportMessage',
-        'feature': 'messaging',
-        'route': 'support_chat',
-        'uid': uid,
-        'durationMs': stopwatch.elapsedMilliseconds,
-        'traceId': traceId,
-        'errorType': error.runtimeType,
-      });
+      FabricatorLogger.httpResponseError(
+        feature: 'messaging',
+        route: 'support_chat',
+        endpoint: 'sendFabricatorSupportMessage',
+        uid: uid,
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: traceId,
+        error: error,
+      );
       rethrow;
     }
   }
@@ -169,39 +163,36 @@ class MessagingRemoteDataSource {
     final traceId = FabricatorLogger.traceId('support-http');
     final stopwatch = Stopwatch()..start();
     final callable = _functions.httpsCallable('getFabricatorSupportThread');
-    FabricatorLogger.info('http_request_start', {
-      'method': 'callable',
-      'endpoint': 'getFabricatorSupportThread',
-      'feature': 'messaging',
-      'route': 'support_chat',
-      'uid': uid,
-      'traceId': traceId,
-    });
+    FabricatorLogger.httpRequestStart(
+      feature: 'messaging',
+      route: 'support_chat',
+      endpoint: 'getFabricatorSupportThread',
+      uid: uid,
+      traceId: traceId,
+    );
     late final HttpsCallableResult<Map<String, dynamic>> response;
     try {
       response = await callable.call<Map<String, dynamic>>(<String, dynamic>{
         'uid': uid,
       });
-      FabricatorLogger.info('http_response_success', {
-        'method': 'callable',
-        'endpoint': 'getFabricatorSupportThread',
-        'feature': 'messaging',
-        'route': 'support_chat',
-        'uid': uid,
-        'durationMs': stopwatch.elapsedMilliseconds,
-        'traceId': traceId,
-      });
+      FabricatorLogger.httpResponseSuccess(
+        feature: 'messaging',
+        route: 'support_chat',
+        endpoint: 'getFabricatorSupportThread',
+        uid: uid,
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: traceId,
+      );
     } catch (error) {
-      FabricatorLogger.error('http_response_error', {
-        'method': 'callable',
-        'endpoint': 'getFabricatorSupportThread',
-        'feature': 'messaging',
-        'route': 'support_chat',
-        'uid': uid,
-        'durationMs': stopwatch.elapsedMilliseconds,
-        'traceId': traceId,
-        'errorType': error.runtimeType,
-      });
+      FabricatorLogger.httpResponseError(
+        feature: 'messaging',
+        route: 'support_chat',
+        endpoint: 'getFabricatorSupportThread',
+        uid: uid,
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: traceId,
+        error: error,
+      );
       rethrow;
     }
     final data = Map<String, dynamic>.from(response.data);

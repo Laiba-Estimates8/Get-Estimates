@@ -1,5 +1,4 @@
 import 'package:app/core/di/injector.dart';
-import 'package:app/core/logging/app_logger.dart';
 import 'package:app/core/logging/route_logging.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/features/auth/presentation/cubit/auth_sign_in_cubit.dart';
@@ -34,7 +33,6 @@ void main() {
       await configureDependencies();
 
       expect(getIt.isRegistered<LocalStorageService>(), isTrue);
-      expect(getIt.isRegistered<AppLogger>(), isTrue);
       expect(getIt.isRegistered<RouteLoggingCoordinator>(), isTrue);
       expect(getIt.isRegistered<AuthSignInCubit>(), isTrue);
       expect(getIt.isRegistered<PhoneEntryCubit>(), isTrue);

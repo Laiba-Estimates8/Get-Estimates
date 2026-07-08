@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app/core/logging/fabricator_logger.dart';
 import 'package:app/features/notifications/data/models/fabricator_notification_remote_model.dart';
 import 'package:app/features/notifications/data/models/notifications_remote_snapshot.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -11,12 +12,82 @@ class NotificationsRemoteDataSource {
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
 
+  String _traceId(String operation) {
+    return FabricatorLogger.traceId('notifications.$operation');
+  }
+
+  Map<String, Object?> _firestoreLogFields({
+    required String traceId,
+    required String operation,
+    String collection = 'notifications',
+    String queryShape = '',
+    List<String> filters = const [],
+    List<String> orderBy = const [],
+    int? limit,
+    String uid = '',
+    String route = '',
+    int? durationMs,
+    int? resultCount,
+    int? unreadCount,
+    List<String> types = const [],
+    String outcome = '',
+  }) {
+    return {
+      'feature': 'notifications',
+      'operation': operation,
+      'collection': collection,
+      'queryShape': queryShape,
+      'filters': filters,
+      'orderBy': orderBy,
+      'limit': limit,
+      'uid': uid,
+      'city': '',
+      'route': route,
+      'traceId': traceId,
+      'durationMs': ?durationMs,
+      'resultCount': ?resultCount,
+      'unreadCount': ?unreadCount,
+      if (types.isNotEmpty) 'types': types,
+      if (outcome.isNotEmpty) 'outcome': outcome,
+    };
+  }
+
+  void _logFirestoreEvent(
+    String eventName,
+    Map<String, Object?> fields, {
+    Object? error,
+    StackTrace? stackTrace,
+  }) {
+    final payload = <String, Object?>{
+      ...fields,
+      if (error != null) 'error': error.toString(),
+      if (stackTrace != null) 'stackTrace': stackTrace.toString(),
+    };
+    if (eventName.endsWith('_error')) {
+      FabricatorLogger.error(eventName, payload);
+      return;
+    }
+    FabricatorLogger.info(eventName, payload);
+  }
+
   Stream<NotificationsRemoteSnapshot> watchNotifications() {
     late final StreamController<NotificationsRemoteSnapshot> controller;
     StreamSubscription<User?>? authSubscription;
     StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? targetSubscription;
     final mergedItems = <String, FabricatorNotificationRemoteModel>{};
     var activeUserId = '';
+    var activeTraceId = '';
+    var activeStopwatch = Stopwatch();
+
+    List<String> currentTypes() {
+      final types = mergedItems.values.map((item) => item.type).toSet().toList()
+        ..sort();
+      return types;
+    }
+
+    int unreadCount() {
+      return mergedItems.values.where((item) => !item.isRead).length;
+    }
 
     void emitMerged() {
       final items = mergedItems.values.toList()
@@ -40,6 +111,22 @@ class NotificationsRemoteDataSource {
       for (final doc in snapshot.docs) {
         mergedItems[doc.id] = _mapDoc(doc);
       }
+      _logFirestoreEvent(
+        mergedItems.isEmpty
+            ? 'firestore_query_empty'
+            : 'firestore_query_success',
+        _firestoreLogFields(
+          traceId: activeTraceId,
+          operation: 'watch_notifications',
+          queryShape: 'notifications.where(targetUserId).snapshots',
+          filters: <String>['targetUserId == $activeUserId'],
+          uid: activeUserId,
+          durationMs: activeStopwatch.elapsedMilliseconds,
+          resultCount: mergedItems.length,
+          unreadCount: unreadCount(),
+          types: currentTypes(),
+        ),
+      );
       emitMerged();
     }
 
@@ -55,7 +142,25 @@ class NotificationsRemoteDataSource {
           .collection('notifications')
           .where('targetUserId', isEqualTo: userId)
           .snapshots()
-          .listen(replaceItems, onError: controller.addError);
+          .listen(
+            replaceItems,
+            onError: (Object error, StackTrace stackTrace) {
+              _logFirestoreEvent(
+                'firestore_query_error',
+                _firestoreLogFields(
+                  traceId: activeTraceId,
+                  operation: 'watch_notifications',
+                  queryShape: 'notifications.where(targetUserId).snapshots',
+                  filters: <String>['targetUserId == $userId'],
+                  uid: userId,
+                  durationMs: activeStopwatch.elapsedMilliseconds,
+                ),
+                error: error,
+                stackTrace: stackTrace,
+              );
+              controller.addError(error, stackTrace);
+            },
+          );
     }
 
     controller = StreamController<NotificationsRemoteSnapshot>.broadcast(
@@ -64,6 +169,16 @@ class NotificationsRemoteDataSource {
           (user) async {
             await clearSubscriptions();
             if (user == null) {
+              final traceId = _traceId('watch_notifications_signed_out');
+              _logFirestoreEvent(
+                'firestore_query_empty',
+                _firestoreLogFields(
+                  traceId: traceId,
+                  operation: 'watch_notifications',
+                  outcome: 'requires_sign_in',
+                  resultCount: 0,
+                ),
+              );
               if (!controller.isClosed) {
                 controller.add(
                   const NotificationsRemoteSnapshot(
@@ -75,9 +190,35 @@ class NotificationsRemoteDataSource {
               return;
             }
             activeUserId = user.uid;
+            activeTraceId = _traceId('watch_notifications');
+            activeStopwatch = Stopwatch()..start();
+            _logFirestoreEvent(
+              'firestore_query_start',
+              _firestoreLogFields(
+                traceId: activeTraceId,
+                operation: 'watch_notifications',
+                queryShape: 'notifications.where(targetUserId).snapshots',
+                filters: <String>['targetUserId == ${user.uid}'],
+                uid: user.uid,
+              ),
+            );
             listenForUser(user.uid);
           },
-          onError: controller.addError,
+          onError: (Object error, StackTrace stackTrace) {
+            final traceId = _traceId('watch_notifications_auth_state');
+            _logFirestoreEvent(
+              'firestore_query_error',
+              _firestoreLogFields(
+                traceId: traceId,
+                operation: 'watch_notifications_auth_state',
+                collection: 'authStateChanges',
+                uid: activeUserId,
+              ),
+              error: error,
+              stackTrace: stackTrace,
+            );
+            controller.addError(error, stackTrace);
+          },
         );
       },
       onCancel: () async {

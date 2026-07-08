@@ -9,7 +9,6 @@ import 'package:app/features/bid_projects/domain/repositories/bid_projects_repos
 import 'package:app/shared/config/fabricator_category_map.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 
 bool isFabricatorBidProjectOpen(Map<String, dynamic> data, DateTime now) {
@@ -1111,7 +1110,14 @@ class FirestoreFabricatorBidProjectsRepository
               ),
             );
           } catch (error) {
-            debugPrint('[BidProjects] watchMySubmittedBids: $error');
+            FabricatorLogger.warning('firestore_response_hydrate_failed', {
+              'feature': 'bid_projects',
+              'route': '/projects',
+              'traceId': traceId,
+              'operation': operation,
+              'responseProjectId': entry.key,
+              'errorType': error.runtimeType.toString(),
+            }, error: error);
           }
         }
         cards.sort((a, b) {

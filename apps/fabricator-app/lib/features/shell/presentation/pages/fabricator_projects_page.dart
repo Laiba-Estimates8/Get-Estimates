@@ -1,3 +1,4 @@
+import 'package:app/core/logging/fabricator_logger.dart';
 import 'package:go_router/go_router.dart';
 import 'package:app/core/di/injector.dart';
 import 'package:app/core/router/app_router.dart';
@@ -19,11 +20,23 @@ class FabricatorProjectsPage extends StatelessWidget {
   static const _designHeight = 812.0;
 
   void _handleBack(BuildContext context) {
+    final traceId = FabricatorLogger.ensureTraceId('shell-projects');
     final nav = Navigator.of(context);
     if (nav.canPop()) {
+      FabricatorLogger.uiAction('shell_projects_back', <String, Object?>{
+        'traceId': traceId,
+        'feature': 'shell_projects',
+        'outcome': 'pop',
+      });
       nav.pop();
       return;
     }
+    FabricatorLogger.uiAction('shell_projects_back', <String, Object?>{
+      'traceId': traceId,
+      'feature': 'shell_projects',
+      'routeName': AppRouter.fabricatorInterface,
+      'outcome': 'goHome',
+    });
     context.goNamed(AppRouter.fabricatorInterface);
   }
 

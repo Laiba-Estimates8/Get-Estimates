@@ -74,8 +74,8 @@ class ProfileRemoteDataSource {
       },
     );
     Map<String, dynamic>? fabricatorData;
+    final fabricatorStopwatch = Stopwatch()..start();
     try {
-      final fabricatorStopwatch = Stopwatch()..start();
       FabricatorLogger.info('firestore_query_start', {
         'feature': 'profile',
         'route': 'profile',
@@ -106,13 +106,14 @@ class ProfileRemoteDataSource {
       );
       fabricatorData = fabricatorSnapshot.data();
     } on FirebaseException catch (error) {
-      FabricatorLogger.warning('firestore_query_error', {
+      FabricatorLogger.error('firestore_query_error', {
         'feature': 'profile',
         'route': 'profile',
         'collection': 'fabricators',
         'documentPath': 'fabricators/{uid}',
         'uid': targetUserId,
         'traceId': traceId,
+        'durationMs': fabricatorStopwatch.elapsedMilliseconds,
         'errorCode': error.code,
       });
       fabricatorData = null;
@@ -131,6 +132,7 @@ class ProfileRemoteDataSource {
         ? _auth.currentUser
         : null;
     final traceId = FabricatorLogger.traceId('profile-watch');
+    final stopwatch = Stopwatch()..start();
     FabricatorLogger.info('firestore_stream_subscribe', {
       'feature': 'profile',
       'route': 'profile',
@@ -150,6 +152,7 @@ class ProfileRemoteDataSource {
           'collection': 'users',
           'documentPath': 'users/{uid}',
           'uid': currentUserId,
+          'durationMs': stopwatch.elapsedMilliseconds,
           'traceId': traceId,
         },
       );
@@ -303,22 +306,38 @@ class ProfileRemoteDataSource {
     final traceId = FabricatorLogger.traceId('profile-signout');
     final stopwatch = Stopwatch()..start();
     final uid = _auth.currentUser?.uid;
-    FabricatorLogger.info('auth_repository_write_start', {
-      'feature': 'profile',
-      'route': 'profile',
-      'endpoint': 'FirebaseAuth.signOut',
-      'uid': uid,
-      'traceId': traceId,
-    });
-    await _auth.signOut();
-    FabricatorLogger.info('auth_repository_write_success', {
-      'feature': 'profile',
-      'route': 'profile',
-      'endpoint': 'FirebaseAuth.signOut',
-      'uid': uid,
-      'durationMs': stopwatch.elapsedMilliseconds,
-      'traceId': traceId,
-    });
+    FabricatorLogger.repositoryWriteStart(
+      feature: 'profile',
+      route: 'profile',
+      operation: 'signOutRemoteAuth',
+      uid: uid,
+      traceId: traceId,
+      fields: {'endpoint': 'FirebaseAuth.signOut'},
+    );
+    try {
+      await _auth.signOut();
+      FabricatorLogger.repositoryWriteSuccess(
+        feature: 'profile',
+        route: 'profile',
+        operation: 'signOutRemoteAuth',
+        uid: uid,
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: traceId,
+        fields: {'endpoint': 'FirebaseAuth.signOut'},
+      );
+    } catch (error) {
+      FabricatorLogger.repositoryWriteError(
+        feature: 'profile',
+        route: 'profile',
+        operation: 'signOutRemoteAuth',
+        uid: uid,
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: traceId,
+        error: error,
+        fields: {'endpoint': 'FirebaseAuth.signOut'},
+      );
+      rethrow;
+    }
   }
 
   Future<void> requestCurrentAccountDeletion() async {

@@ -1616,7 +1616,18 @@ class _InspirationGalleryCardState extends State<_InspirationGalleryCard>
         ),
       );
     } catch (e, st) {
-      debugPrint('Fabricator home carousel load failed: $e\n$st');
+      FabricatorLogger.error(
+        'shell_home_carousel_load_failed',
+        <String, Object?>{
+          'feature': 'shell',
+          'route': '/role/fabricator',
+          'traceId': FabricatorLogger.activeTraceId,
+          'owner': '_FadingGalleryCarouselState',
+          'errorType': e.runtimeType.toString(),
+        },
+        error: e,
+        stackTrace: st,
+      );
       if (!mounted) return;
       setState(() {
         _slides = const [];

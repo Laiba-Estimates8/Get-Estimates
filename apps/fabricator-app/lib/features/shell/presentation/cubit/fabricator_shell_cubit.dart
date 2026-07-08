@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app/core/logging/fabricator_logger.dart';
 import 'package:app/core/result/result.dart';
 import 'package:app/features/shell/application/usecases/watch_fabricator_shell_usecase.dart';
 import 'package:app/features/shell/domain/entities/fabricator_shell_snapshot.dart';
@@ -47,10 +48,26 @@ class FabricatorShellCubit extends Cubit<FabricatorShellState> {
 
   Future<void> start() async {
     await _subscription?.cancel();
+    final traceId = FabricatorLogger.ensureTraceId('shell');
+    FabricatorLogger.info('cubit_watch_start', <String, Object?>{
+      'traceId': traceId,
+      'feature': 'shell',
+      'owner': runtimeType.toString(),
+      'operation': 'start',
+    });
     emit(state.copyWith(loading: true, clearError: true));
     _subscription = _watchShellUseCase().listen((result) {
       result.when(
         success: (snapshot) {
+          FabricatorLogger.info('cubit_watch_result', <String, Object?>{
+            'traceId': traceId,
+            'feature': 'shell',
+            'owner': runtimeType.toString(),
+            'status': snapshot.availability == FabricatorShellAvailability.available
+                ? 'ready'
+                : 'signedOut',
+            'hasCurrentUserId': snapshot.currentUserId.isNotEmpty,
+          });
           emit(
             state.copyWith(
               loading: false,
@@ -60,6 +77,12 @@ class FabricatorShellCubit extends Cubit<FabricatorShellState> {
           );
         },
         failure: (failure) {
+          FabricatorLogger.error('cubit_watch_error', <String, Object?>{
+            'traceId': traceId,
+            'feature': 'shell',
+            'owner': runtimeType.toString(),
+            'error': failure.message,
+          });
           emit(state.copyWith(loading: false, error: failure.message));
         },
       );

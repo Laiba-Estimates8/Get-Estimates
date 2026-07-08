@@ -37,6 +37,18 @@ class LogRedactor {
     'phoneNumber',
     'phoneE164',
     'mobile',
+    'phoneDigits',
+    'contactPersonMobileNumber',
+    'authPhone',
+  };
+
+  static const identityKeys = <String>{
+    'cnic',
+    'nationalId',
+    'identityNumber',
+    'license',
+    'licenseNumber',
+    'kyc',
   };
 
   static Map<String, Object?> redactMap(Map<String, Object?> values) {
@@ -59,7 +71,7 @@ class LogRedactor {
     final normalizedKey = key.trim().toLowerCase();
     if (value == null) return null;
 
-    if (sensitiveHeaderKeys.contains(normalizedKey)) {
+    if (_matchesSensitiveHeaderKey(normalizedKey)) {
       return _maskedLabel(normalizedKey, 'REDACTED_HEADER');
     }
     if (_matchesKey(normalizedKey, tokenKeys)) {
@@ -71,23 +83,26 @@ class LogRedactor {
     if (_matchesKey(normalizedKey, phoneKeys)) {
       return maskPhone(value.toString());
     }
+    if (_matchesKey(normalizedKey, identityKeys)) {
+      return 'REDACTED_IDENTITY';
+    }
     if (value is Map) {
       return redactMap(
-        value.map(
-          (mapKey, mapValue) => MapEntry(mapKey.toString(), mapValue),
-        ),
+        value.map((mapKey, mapValue) => MapEntry(mapKey.toString(), mapValue)),
       );
     }
     if (value is List) {
       return value
-          .map((item) => item is Map
-              ? redactMap(
-                  item.map(
-                    (mapKey, mapValue) =>
-                        MapEntry(mapKey.toString(), mapValue),
-                  ),
-                )
-              : item)
+          .map(
+            (item) => item is Map
+                ? redactMap(
+                    item.map(
+                      (mapKey, mapValue) =>
+                          MapEntry(mapKey.toString(), mapValue),
+                    ),
+                  )
+                : item,
+          )
           .toList(growable: false);
     }
     if (value is String && _looksLikeJson(value)) {
@@ -97,10 +112,25 @@ class LogRedactor {
           return jsonEncode(
             redactMap(
               decoded.map(
-                (mapKey, mapValue) =>
-                    MapEntry(mapKey.toString(), mapValue),
+                (mapKey, mapValue) => MapEntry(mapKey.toString(), mapValue),
               ),
             ),
+          );
+        }
+        if (decoded is List) {
+          return jsonEncode(
+            decoded
+                .map(
+                  (item) => item is Map
+                      ? redactMap(
+                          item.map(
+                            (mapKey, mapValue) =>
+                                MapEntry(mapKey.toString(), mapValue),
+                          ),
+                        )
+                      : item,
+                )
+                .toList(growable: false),
           );
         }
       } catch (_) {
@@ -126,8 +156,10 @@ class LogRedactor {
   static String maskPhone(String value) {
     final trimmed = value.trim();
     if (trimmed.isEmpty) return trimmed;
-    if (trimmed.length <= 4) return '****';
-    final lastFour = trimmed.substring(trimmed.length - 4);
+    final digits = trimmed.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isEmpty) return '****';
+    if (digits.length <= 4) return '****';
+    final lastFour = digits.substring(digits.length - 4);
     return '***$lastFour';
   }
 
@@ -144,6 +176,16 @@ class LogRedactor {
       }
     }
     return false;
+  }
+
+  static bool _matchesSensitiveHeaderKey(String key) {
+    if (sensitiveHeaderKeys.contains(key)) {
+      return true;
+    }
+    return key.contains('authorization') ||
+        key.contains('authheader') ||
+        key.contains('api-key') ||
+        key.contains('cookie');
   }
 
   static String _maskedLabel(String key, String fallback) {

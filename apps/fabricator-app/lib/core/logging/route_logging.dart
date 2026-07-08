@@ -1,7 +1,4 @@
-import 'dart:math';
-
-import 'package:app/core/logging/app_logger.dart';
-import 'package:app/core/logging/log_metadata.dart';
+import 'package:app/core/logging/fabricator_logger.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
@@ -29,24 +26,26 @@ class RouteLogPageState {
 }
 
 class RouteLoggingCoordinator {
-  RouteLoggingCoordinator._({
-    required AppLogger logger,
-    required FirebaseAuth auth,
-  }) : _logger = logger,
-       _auth = auth;
+  RouteLoggingCoordinator._({FirebaseAuth? auth}) : _auth = auth;
 
   static final RouteLoggingCoordinator instance = RouteLoggingCoordinator._(
-    logger: FabricatorAppLogger.instance,
     auth: FirebaseAuth.instance,
   );
 
-  final AppLogger _logger;
-  final FirebaseAuth _auth;
+  factory RouteLoggingCoordinator.forTest() {
+    return RouteLoggingCoordinator._();
+  }
+
+  final FirebaseAuth? _auth;
   final Map<String, RouteLogPageState> _pendingStarts =
       <String, RouteLogPageState>{};
-  final Random _random = Random();
 
   String? _currentRoute;
+
+  void debugResetState() {
+    _pendingStarts.clear();
+    _currentRoute = null;
+  }
 
   NavigatorObserver buildObserver() {
     return _RouteLoggingObserver(this);
@@ -59,58 +58,54 @@ class RouteLoggingCoordinator {
       return existing;
     }
 
-    final path = state.uri.toString().isEmpty ? state.matchedLocation : state.uri.toString();
-    final routeName = state.name ?? state.topRoute?.name ?? state.matchedLocation;
+    final path = _pathForState(state);
+    final routeName = _routeNameForState(state);
     final fromRoute = _currentRoute;
+    final traceId = _traceIdForState(state);
     final snapshot = RouteLogPageState(
       pageKey: pageKey,
       routeName: routeName,
       path: path,
       feature: inferFeatureFromPath(path),
-      traceId: _nextTraceId(),
+      traceId: traceId,
       startedAtMicros: DateTime.now().microsecondsSinceEpoch,
       fromRoute: fromRoute,
-      uid: _auth.currentUser?.uid,
+      uid: _auth?.currentUser?.uid,
     );
+    FabricatorLogger.activateTrace(traceId);
     _pendingStarts[pageKey] = snapshot;
-    _logger.info(
+    FabricatorLogger.info(
       'route_navigate_start',
-      metadata: LogMetadata(
-        feature: snapshot.feature,
-        route: snapshot.path,
-        uid: snapshot.uid,
-        traceId: snapshot.traceId,
-        values: <String, Object?>{
-          'routeName': snapshot.routeName,
-          'path': snapshot.path,
-          'fromRoute': snapshot.fromRoute,
-          'toRoute': snapshot.path,
-        },
+      _routeFields(
+        snapshot,
+        fromRoute: snapshot.fromRoute,
+        toRoute: snapshot.path,
       ),
     );
     return snapshot;
   }
 
   void logRedirect(GoRouterState state, String targetLocation) {
-    final path = state.uri.toString().isEmpty ? state.matchedLocation : state.uri.toString();
-    final routeName = state.name ?? state.topRoute?.name ?? state.matchedLocation;
-    final traceId = _nextTraceId();
-    final uid = _auth.currentUser?.uid;
-    final feature = inferFeatureFromPath(path);
-    final metadata = LogMetadata(
-      feature: feature,
-      route: path,
-      uid: uid,
+    final path = _pathForState(state);
+    final traceId = _traceIdForState(state);
+    FabricatorLogger.activateTrace(traceId);
+    final snapshot = RouteLogPageState(
+      pageKey: state.pageKey.value,
+      routeName: _routeNameForState(state),
+      path: path,
+      feature: inferFeatureFromPath(path),
       traceId: traceId,
-      values: <String, Object?>{
-        'routeName': routeName,
-        'path': path,
-        'fromRoute': _currentRoute,
-        'toRoute': targetLocation,
-      },
+      startedAtMicros: DateTime.now().microsecondsSinceEpoch,
+      fromRoute: _currentRoute,
+      uid: _auth?.currentUser?.uid,
     );
-    _logger.info('route_redirect', metadata: metadata);
-    _logger.warn('route_blocked', metadata: metadata);
+    final fields = _routeFields(
+      snapshot,
+      fromRoute: snapshot.fromRoute,
+      toRoute: targetLocation,
+    );
+    FabricatorLogger.info('route_redirect', fields);
+    FabricatorLogger.warning('route_blocked', fields);
   }
 
   void onPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
@@ -119,20 +114,14 @@ class RouteLoggingCoordinator {
     final durationMs = _durationMs(payload.startedAtMicros);
     _currentRoute = payload.path;
     _pendingStarts.remove(payload.pageKey);
-    _logger.info(
+    FabricatorLogger.info(
       'route_navigate_complete',
-      metadata: LogMetadata(
-        feature: payload.feature,
-        route: payload.path,
-        uid: payload.uid ?? _auth.currentUser?.uid,
-        traceId: payload.traceId,
+      _routeFields(
+        payload,
+        uid: payload.uid ?? _auth?.currentUser?.uid,
         durationMs: durationMs,
-        values: <String, Object?>{
-          'routeName': payload.routeName,
-          'path': payload.path,
-          'fromRoute': _routeName(previousRoute) ?? payload.fromRoute,
-          'toRoute': payload.path,
-        },
+        fromRoute: _routeName(previousRoute) ?? payload.fromRoute,
+        toRoute: payload.path,
       ),
     );
   }
@@ -147,19 +136,13 @@ class RouteLoggingCoordinator {
     if (payload == null) return;
     _currentRoute = _routeName(previousRoute);
     _pendingStarts.remove(payload.pageKey);
-    _logger.info(
+    FabricatorLogger.info(
       'route_pop',
-      metadata: LogMetadata(
-        feature: payload.feature,
-        route: payload.path,
-        uid: payload.uid ?? _auth.currentUser?.uid,
-        traceId: payload.traceId,
-        values: <String, Object?>{
-          'routeName': payload.routeName,
-          'path': payload.path,
-          'fromRoute': payload.path,
-          'toRoute': _routeName(previousRoute),
-        },
+      _routeFields(
+        payload,
+        uid: payload.uid ?? _auth?.currentUser?.uid,
+        fromRoute: payload.path,
+        toRoute: _routeName(previousRoute),
       ),
     );
   }
@@ -207,10 +190,61 @@ class RouteLoggingCoordinator {
     return 'router';
   }
 
-  String _nextTraceId() {
-    final timestamp = DateTime.now().microsecondsSinceEpoch;
-    final random = _random.nextInt(0xFFFFFF).toRadixString(16).padLeft(6, '0');
-    return 'rt-$timestamp-$random';
+  Map<String, Object?> _routeFields(
+    RouteLogPageState payload, {
+    String? uid,
+    int? durationMs,
+    String? fromRoute,
+    String? toRoute,
+  }) {
+    return <String, Object?>{
+      'feature': payload.feature,
+      'route': payload.path,
+      'uid': uid ?? payload.uid,
+      'traceId': payload.traceId,
+      'durationMs': durationMs,
+      'routeName': payload.routeName,
+      'path': payload.path,
+      'fromRoute': fromRoute,
+      'toRoute': toRoute,
+    };
+  }
+
+  String _pathForState(GoRouterState state) {
+    final uri = state.uri.toString();
+    return uri.isEmpty ? state.matchedLocation : uri;
+  }
+
+  String _routeNameForState(GoRouterState state) {
+    return state.name ?? state.topRoute?.name ?? state.matchedLocation;
+  }
+
+  String _traceIdForState(GoRouterState state) {
+    final incomingTraceId = _traceIdFromExtra(state.extra);
+    final traceId = incomingTraceId ?? FabricatorLogger.traceId('route');
+    return traceId;
+  }
+
+  String? _traceIdFromExtra(Object? extra) {
+    if (extra == null) return null;
+    if (extra is Map) {
+      return _stringValue(extra['traceId']);
+    }
+    try {
+      final Object? value = (extra as dynamic).toArgumentsMap();
+      if (value is Map) {
+        return _stringValue(value['traceId']);
+      }
+    } catch (_) {
+      return null;
+    }
+    return null;
+  }
+
+  String? _stringValue(Object? value) {
+    final normalized = value?.toString().trim();
+    if (normalized == null || normalized.isEmpty) return null;
+    return normalized;
   }
 
   int _durationMs(int startedAtMicros) {
