@@ -892,6 +892,13 @@ service cloud.firestore {
       return bidProjectOwnedByCaller(bidProjectDoc(projectId).data);
     }
 
+    function fabricatorHasOwnBidProjectResponse(projectId) {
+      return isSignedIn() &&
+        exists(
+          /databases/$(database)/documents/bid_projects/$(projectId)/responses/$(request.auth.uid)
+        );
+    }
+
     function responseChangedKeysAreHomeownerDecisionOnly() {
       return request.resource.data.diff(resource.data).changedKeys().hasOnly([
         'status',
@@ -1027,7 +1034,10 @@ service cloud.firestore {
     match /bid_projects/{projectId} {
       // Homeowners post projects; fabricators read listings matching their
       // category/sub-category and city.
-      allow get: if isSignedIn() && canReadBidProject(resource.data);
+      allow get: if isSignedIn() && (
+        canReadBidProject(resource.data) ||
+        fabricatorHasOwnBidProjectResponse(projectId)
+      );
       allow list: if isSignedIn() && (
         isAdminOrSupport() ||
         isOfficeBidStaff() ||
