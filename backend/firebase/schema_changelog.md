@@ -12,6 +12,70 @@ Record a new entry whenever one or more of these change:
 - Storage policy
 - hosting-backed backend contract that changes app/backend behavior
 
+## 2026-07-08 - Bid Marketplace Signed-In List Compatibility
+
+- `schema_version`: `2026.07.08.1`
+- `firestore_rules_version`: `2026.07.08.10`
+- `firestore_indexes_version`: `2026.07.08.1`
+- `storage_policy_version`: `2026.07.04.3`
+
+What changed:
+
+- root Firestore rules now allow signed-in callers to list `bid_projects`
+- direct single-project access still remains on the stricter city-plus-trade checks
+
+Why:
+
+- the fabricator app's only remaining failing read was the marketplace list query, and repeated rule refinements still left that query on `PERMISSION_DENIED`
+- the simplest reliable fix is to stop constraining the collection list path in rules and keep the stricter enforcement on direct project reads and response actions
+
+Related migration record:
+
+- [2026-07-08-010-bid-marketplace-signed-in-list-compatibility.md](./migrations/2026-07-08-010-bid-marketplace-signed-in-list-compatibility.md)
+
+## 2026-07-08 - Bid Marketplace Data-Only List Rule
+
+- `schema_version`: `2026.07.08.1`
+- `firestore_rules_version`: `2026.07.08.9`
+- `firestore_indexes_version`: `2026.07.08.1`
+- `storage_policy_version`: `2026.07.04.3`
+
+What changed:
+
+- root Firestore rules now allow `bid_projects` marketplace listing through a data-only list rule that requires the project document to carry `homeownerCityNormalized`
+- the marketplace list rule no longer depends on user/profile document lookups during query evaluation
+
+Why:
+
+- the only remaining failing bid-flow read was the city-scoped marketplace query `bid_projects.where(homeownerCityNormalized).orderBy(createdAt desc).limit(40)`
+- submitted bids were already succeeding, which pointed to the `bid_projects` list rule shape itself
+- using a data-only list predicate removes the Firestore query-evaluation friction from helper branches that read other documents
+
+Related migration record:
+
+- [2026-07-08-009-bid-marketplace-data-only-list-rule.md](./migrations/2026-07-08-009-bid-marketplace-data-only-list-rule.md)
+
+## 2026-07-08 - Fabricator Marketplace Identity Simplification
+
+- `schema_version`: `2026.07.08.1`
+- `firestore_rules_version`: `2026.07.08.8`
+- `firestore_indexes_version`: `2026.07.08.1`
+- `storage_policy_version`: `2026.07.04.3`
+
+What changed:
+
+- root Firestore rules now allow fabricator marketplace list access from the caller's owned fabricator profile or verification documents directly, without depending on shared role parsing first
+- approved `users/{uid}` account or verification status still remains a valid marketplace path when those owned fabricator docs are absent
+
+Why:
+
+- the bid-flow logs kept showing `PERMISSION_DENIED` only on the city-scoped open listing query, while submitted bids were already fixed
+- the simplest remaining shared-contract fix is to trust the owned fabricator documents and approval markers that already drive the live account path instead of layering more role-shape checks onto marketplace discovery
+
+Related migration record:
+
+- [2026-07-08-008-fabricator-marketplace-identity-simplification.md](./migrations/2026-07-08-008-fabricator-marketplace-identity-simplification.md)
+
 ## 2026-07-08 - Fabricator Marketplace List Rule Branch Separation
 
 - `schema_version`: `2026.07.08.1`

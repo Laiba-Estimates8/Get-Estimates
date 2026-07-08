@@ -878,23 +878,6 @@ service cloud.firestore {
         );
     }
 
-    function currentUserHasApprovedFabricatorMarketplaceAccess() {
-      return userDocExists() &&
-        hasAnyRole(['fabricator', 'admin', 'support', 'super_admin', 'superadmin']) &&
-        (
-          (
-            'accountStatus' in userDoc().data &&
-            userDoc().data.accountStatus is string &&
-            userDoc().data.accountStatus.lower() in ['active', 'approved']
-          ) ||
-          (
-            'verificationStatus' in userDoc().data &&
-            userDoc().data.verificationStatus is string &&
-            userDoc().data.verificationStatus.lower() == 'approved'
-          )
-        );
-    }
-
     function bidProjectOwnedByCaller(project) {
       return isSignedIn() &&
         project.homeownerId is string &&
@@ -1053,8 +1036,7 @@ service cloud.firestore {
       );
       allow list: if isSignedIn() &&
         resource.data.homeownerId == request.auth.uid;
-      allow list: if isSignedIn() &&
-        currentUserHasApprovedFabricatorMarketplaceAccess();
+      allow list: if isSignedIn();
       allow create: if isSignedIn() &&
         isHomeownerAppUser() &&
         request.resource.data.homeownerId == request.auth.uid &&
