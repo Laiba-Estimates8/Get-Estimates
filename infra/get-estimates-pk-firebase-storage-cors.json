@@ -2,9 +2,15 @@
   {
     "origin": [
       "https://admin.getestimates.pk",
+      "https://office.getestimates.pk",
       "https://get-estimates-admin.web.app",
+      "https://get-estimates-admin.firebaseapp.com",
+      "https://os-getestimates-pk.web.app",
+      "https://os-getestimates-pk.firebaseapp.com",
       "http://localhost:5173",
-      "http://localhost:3000"
+      "http://localhost:4173",
+      "http://localhost:3000",
+      "http://localhost:56331"
     ],
     "method": ["GET", "HEAD", "POST", "PUT", "DELETE", "OPTIONS"],
     "responseHeader": [

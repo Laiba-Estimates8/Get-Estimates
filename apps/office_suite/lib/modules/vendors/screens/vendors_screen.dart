@@ -940,9 +940,9 @@ class _DocumentsTabState extends State<_DocumentsTab> {
           if (widget.record.licenseUrl.isNotEmpty)
             _DocCard(
               title: 'Submitted License',
-              subtitle: widget.record.licensePath.isEmpty
-                  ? widget.record.licenseUrl
-                  : widget.record.licensePath,
+              documentUrl: widget.record.licenseUrl,
+              documentPath: widget.record.licensePath,
+              fabricatorName: _fabricatorDisplayName(widget.record),
               icon: Icons.verified_outlined,
             )
           else
@@ -961,7 +961,8 @@ class _DocumentsTabState extends State<_DocumentsTab> {
                 padding: const EdgeInsets.only(bottom: 8),
                 child: _DocCard(
                   title: 'Business Document',
-                  subtitle: url,
+                  documentUrl: url,
+                  fabricatorName: _fabricatorDisplayName(widget.record),
                   icon: Icons.description_outlined,
                 ),
               ),
@@ -970,6 +971,20 @@ class _DocumentsTabState extends State<_DocumentsTab> {
       ),
     );
   }
+}
+
+String _fabricatorDisplayName(FabricatorVerificationRecord record) {
+  final businessName = record.businessName.trim();
+  if (businessName.isNotEmpty) {
+    return businessName;
+  }
+
+  final ownerName = record.ownerName.trim();
+  if (ownerName.isNotEmpty) {
+    return ownerName;
+  }
+
+  return 'Fabricator document';
 }
 
 class _ProjectsTab extends StatelessWidget {
@@ -1232,56 +1247,322 @@ class _EditField extends StatelessWidget {
   }
 }
 
-class _DocCard extends StatelessWidget {
+class _DocCard extends StatefulWidget {
   const _DocCard({
     required this.title,
-    required this.subtitle,
+    required this.documentUrl,
+    required this.fabricatorName,
     required this.icon,
+    this.documentPath = '',
   });
 
   final String title;
-  final String subtitle;
+  final String documentUrl;
+  final String documentPath;
+  final String fabricatorName;
   final IconData icon;
 
   @override
+  State<_DocCard> createState() => _DocCardState();
+}
+
+class _DocCardState extends State<_DocCard> {
+  bool _expanded = false;
+
+  void _showPreviewDialog(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (context) {
+        return Dialog(
+          insetPadding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 900, maxHeight: 700),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 12, 12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              widget.title,
+                              style: AppText.body.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              _documentDisplayName,
+                              style: AppText.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: const Icon(Icons.close),
+                      ),
+                    ],
+                  ),
+                ),
+                Flexible(
+                  child: InteractiveViewer(
+                    minScale: 0.8,
+                    maxScale: 4,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: Image.network(
+                        widget.documentUrl,
+                        fit: BoxFit.contain,
+                        errorBuilder: (context, error, stackTrace) {
+                          return _DocPreviewUnavailable(
+                            title: 'Preview unavailable',
+                            message:
+                                'This document could not be loaded as an image.',
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  String get _documentDisplayName {
+    final resolved = _extractDocumentFileName(
+      widget.documentPath.isNotEmpty ? widget.documentPath : widget.documentUrl,
+    );
+    if (resolved.isNotEmpty) {
+      return resolved;
+    }
+
+    return widget.fabricatorName;
+  }
+
+  bool get _canPreviewInline => _isImageDocument(widget.documentUrl);
+
+  @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
       decoration: BoxDecoration(
         color: AppColors.background,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(
+          color: _expanded
+              ? _kFabColor.withValues(alpha: 0.22)
+              : AppColors.border,
+        ),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
         children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: _kFabColor.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(10),
+          InkWell(
+            onTap: () => setState(() => _expanded = !_expanded),
+            borderRadius: BorderRadius.circular(12),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: _kFabColor.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(widget.icon, color: _kFabColor, size: 18),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.title,
+                          style: AppText.body.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          _documentDisplayName,
+                          style: AppText.bodySmall,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          widget.fabricatorName,
+                          style: AppText.bodySmall.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(
+                    _expanded
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
+                    color: _kFabColor,
+                  ),
+                ],
+              ),
             ),
-            child: Icon(icon, color: _kFabColor, size: 18),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: AppText.body.copyWith(fontWeight: FontWeight.w700),
+          AnimatedCrossFade(
+            duration: const Duration(milliseconds: 180),
+            crossFadeState: _expanded
+                ? CrossFadeState.showSecond
+                : CrossFadeState.showFirst,
+            firstChild: const SizedBox.shrink(),
+            secondChild: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+              child: Container(
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.border),
                 ),
-                const SizedBox(height: 4),
-                SelectableText(subtitle, style: AppText.bodySmall),
-              ],
+                padding: const EdgeInsets.all(12),
+                child: _canPreviewInline
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: GestureDetector(
+                              onTap: () => _showPreviewDialog(context),
+                              child: AspectRatio(
+                                aspectRatio: 16 / 10,
+                                child: Image.network(
+                                  widget.documentUrl,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (context, error, stackTrace) {
+                                    return const _DocPreviewUnavailable(
+                                      title: 'Preview unavailable',
+                                      message:
+                                          'This image could not be loaded right now.',
+                                    );
+                                  },
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            'Tap the preview to open a larger view.',
+                            style: AppText.bodySmall.copyWith(
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      )
+                    : const _DocPreviewUnavailable(
+                        title: 'Preview unavailable',
+                        message:
+                            'This document is not an image, so no inline preview is shown.',
+                      ),
+              ),
             ),
           ),
         ],
       ),
     );
   }
+}
+
+class _DocPreviewUnavailable extends StatelessWidget {
+  const _DocPreviewUnavailable({required this.title, required this.message});
+
+  final String title;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      constraints: const BoxConstraints(minHeight: 180),
+      decoration: BoxDecoration(
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.insert_drive_file_outlined,
+                color: AppColors.textHint,
+                size: 30,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                title,
+                style: AppText.body.copyWith(fontWeight: FontWeight.w600),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                message,
+                style: AppText.bodySmall.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+String _extractDocumentFileName(String source) {
+  final trimmed = source.trim();
+  if (trimmed.isEmpty) {
+    return '';
+  }
+
+  final uri = Uri.tryParse(trimmed);
+  var candidate = trimmed;
+
+  if (uri != null && uri.pathSegments.isNotEmpty) {
+    candidate = Uri.decodeComponent(uri.pathSegments.last);
+  }
+
+  candidate = candidate.split('?').first;
+  if (candidate.contains('/')) {
+    candidate = candidate.split('/').last;
+  }
+
+  return Uri.decodeComponent(candidate).trim();
+}
+
+bool _isImageDocument(String source) {
+  final fileName = _extractDocumentFileName(source).toLowerCase();
+  return fileName.endsWith('.png') ||
+      fileName.endsWith('.jpg') ||
+      fileName.endsWith('.jpeg') ||
+      fileName.endsWith('.webp') ||
+      fileName.endsWith('.gif');
 }
 
 class _EmptyDocsCard extends StatelessWidget {

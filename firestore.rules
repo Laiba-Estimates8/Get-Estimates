@@ -875,6 +875,8 @@ service cloud.firestore {
       // Homeowners post projects; fabricators read listings matching their category/sub-category.
       allow get: if isSignedIn() && canReadBidProject(resource.data);
       allow list: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeBidStaff() ||
         resource.data.homeownerId == request.auth.uid ||
         isProjectAdminUid() ||
         isEmailSuperAdmin() ||
