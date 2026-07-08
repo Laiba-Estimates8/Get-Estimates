@@ -1,0 +1,480 @@
+import * as admin from "firebase-admin";
+import * as functions from "firebase-functions/v1";
+
+import {resolveFabricatorType} from "./bid_project_taxonomy";
+
+if (!admin.apps.length) {
+  admin.initializeApp();
+}
+
+const db = admin.firestore();
+
+function trimOrEmpty(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function normalizeCity(value: unknown): string {
+  return trimOrEmpty(value).toUpperCase().replace(/\s+/g, " ");
+}
+
+function cityFromData(data: Record<string, unknown>): string {
+  const homeownerCityNormalized = trimOrEmpty(data.homeownerCityNormalized);
+  if (homeownerCityNormalized) {
+    return homeownerCityNormalized;
+  }
+
+  for (const key of ["homeownerCity", "city", "location", "address", "businessAddress", "businessLocation"]) {
+    const value = trimOrEmpty(data[key]);
+    if (value) {
+      return normalizeCity(value);
+    }
+  }
+
+  return "";
+}
+
+function toMillis(value: unknown): number | null {
+  if (value instanceof admin.firestore.Timestamp) {
+    return value.toMillis();
+  }
+  if (value instanceof Date) {
+    return value.getTime();
+  }
+  return null;
+}
+
+function isOpenBidProject(data: Record<string, unknown>, now: Date): boolean {
+  const acceptedResponseId = trimOrEmpty(data.acceptedResponseId);
+  if (acceptedResponseId) {
+    return false;
+  }
+
+  const status = trimOrEmpty(data.status).toLowerCase() || "live";
+  if (status === "closed" || status === "cancelled") {
+    return false;
+  }
+
+  const expiresAtMillis = toMillis(data.expiresAt);
+  if (expiresAtMillis !== null && expiresAtMillis <= now.getTime()) {
+    return false;
+  }
+
+  return true;
+}
+
+function bidBudgetPkr(data: Record<string, unknown>): number {
+  const payload = data.estimatePayload;
+  if (payload && typeof payload === "object" && !Array.isArray(payload)) {
+    const estimatePayload = payload as Record<string, unknown>;
+    if (typeof estimatePayload.budgetPkr === "number") {
+      return Math.round(estimatePayload.budgetPkr);
+    }
+    if (typeof estimatePayload.totalBudget === "number") {
+      return Math.round(estimatePayload.totalBudget);
+    }
+  }
+
+  return typeof data.estimatedAmountByApp === "number" ?
+    Math.round(data.estimatedAmountByApp) :
+    0;
+}
+
+function ensureAuthenticatedCaller(
+  context: functions.https.CallableContext,
+): string {
+  const uid = trimOrEmpty(context.auth?.uid);
+  if (!uid) {
+    throw new functions.https.HttpsError(
+      "unauthenticated",
+      "You must be signed in to continue.",
+    );
+  }
+  return uid;
+}
+
+async function loadAccessProfile(uid: string): Promise<{
+  userData: Record<string, unknown>;
+  fabricatorData: Record<string, unknown>;
+  cityNormalized: string;
+  tradeType: string;
+}> {
+  const [userSnap, fabricatorSnap] = await Promise.all([
+    db.collection("users").doc(uid).get(),
+    db.collection("fabricators").doc(uid).get(),
+  ]);
+
+  const userData = (userSnap.data() || {}) as Record<string, unknown>;
+  const fabricatorData = (fabricatorSnap.data() || {}) as Record<string, unknown>;
+
+  return {
+    userData,
+    fabricatorData,
+    cityNormalized: cityFromData(userData) || cityFromData(fabricatorData),
+    tradeType: resolveFabricatorType(userData) || resolveFabricatorType(fabricatorData),
+  };
+}
+
+async function loadProject(projectId: string): Promise<Record<string, unknown>> {
+  const projectSnap = await db.collection("bid_projects").doc(projectId).get();
+  if (!projectSnap.exists) {
+    throw new functions.https.HttpsError(
+      "not-found",
+      "Project not found.",
+    );
+  }
+
+  return (projectSnap.data() || {}) as Record<string, unknown>;
+}
+
+async function loadProjectCityNormalized(
+  projectData: Record<string, unknown>,
+): Promise<string> {
+  const direct = cityFromData(projectData);
+  if (direct) {
+    return direct;
+  }
+
+  const homeownerId = trimOrEmpty(projectData.homeownerId);
+  if (!homeownerId) {
+    return "";
+  }
+
+  const homeownerSnap = await db.collection("users").doc(homeownerId).get();
+  const homeownerData = (homeownerSnap.data() || {}) as Record<string, unknown>;
+  return cityFromData(homeownerData);
+}
+
+async function loadExistingResponse(
+  projectId: string,
+  vendorUid: string,
+): Promise<{id: string; data: Record<string, unknown>} | null> {
+  const direct = await db
+    .collection("bid_projects")
+    .doc(projectId)
+    .collection("responses")
+    .doc(vendorUid)
+    .get();
+  if (direct.exists) {
+    return {
+      id: direct.id,
+      data: (direct.data() || {}) as Record<string, unknown>,
+    };
+  }
+
+  const query = await db
+    .collection("bid_projects")
+    .doc(projectId)
+    .collection("responses")
+    .where("vendorId", "==", vendorUid)
+    .limit(1)
+    .get();
+
+  if (query.empty) {
+    return null;
+  }
+
+  const doc = query.docs[0]!;
+  return {
+    id: doc.id,
+    data: (doc.data() || {}) as Record<string, unknown>,
+  };
+}
+
+async function assertVendorCanAccessProject(
+  uid: string,
+  projectData: Record<string, unknown>,
+): Promise<{
+  cityNormalized: string;
+  projectCityNormalized: string;
+}> {
+  const accessProfile = await loadAccessProfile(uid);
+  if (!accessProfile.cityNormalized) {
+    throw new functions.https.HttpsError(
+      "failed-precondition",
+      "Your city is missing from your fabricator profile.",
+    );
+  }
+
+  if (!accessProfile.tradeType) {
+    throw new functions.https.HttpsError(
+      "failed-precondition",
+      "Your fabricator trade is missing from your profile.",
+    );
+  }
+
+  if (trimOrEmpty(projectData.source) === "fabricator_app") {
+    throw new functions.https.HttpsError(
+      "permission-denied",
+      "This project is not available for bidding.",
+    );
+  }
+
+  if (trimOrEmpty(projectData.homeownerId) === uid) {
+    throw new functions.https.HttpsError(
+      "permission-denied",
+      "You cannot bid on your own project.",
+    );
+  }
+
+  const projectTradeType = resolveFabricatorType(projectData);
+  if (!projectTradeType || projectTradeType !== accessProfile.tradeType) {
+    throw new functions.https.HttpsError(
+      "permission-denied",
+      "This project is not available for your trade.",
+    );
+  }
+
+  const projectCityNormalized = await loadProjectCityNormalized(projectData);
+  if (
+    !projectCityNormalized ||
+    projectCityNormalized !== accessProfile.cityNormalized
+  ) {
+    throw new functions.https.HttpsError(
+      "permission-denied",
+      "This project is only available in your city.",
+    );
+  }
+
+  return {
+    cityNormalized: accessProfile.cityNormalized,
+    projectCityNormalized,
+  };
+}
+
+function materialSpecFromPayload(
+  payload: Record<string, unknown>,
+): string {
+  const material = trimOrEmpty(payload.material) || trimOrEmpty(payload.materialLabel);
+  return material || "—";
+}
+
+function windowsLine(scope: string, payload: Record<string, unknown>): string {
+  if (scope === "windows") {
+    const count = payload.panelCount ?? payload.windowCount;
+    if (typeof count === "number") {
+      return `${Math.round(count)} windows`;
+    }
+  }
+  return scope || "Estimate";
+}
+
+function sizeLine(payload: Record<string, unknown>): string {
+  const width = payload.width ?? payload.length;
+  const height = payload.height;
+  if (width !== undefined && height !== undefined) {
+    return `${width} × ${height}`;
+  }
+  return "—";
+}
+
+function quantityLine(scope: string, payload: Record<string, unknown>): string {
+  if (scope === "windows") {
+    const count = payload.panelCount ?? payload.windowCount;
+    if (typeof count === "number") {
+      return `${Math.round(count)} windows`;
+    }
+  }
+  return "—";
+}
+
+function mapExistingResponse(
+  existingResponse: {id: string; data: Record<string, unknown>} | null,
+): Record<string, unknown> | null {
+  if (existingResponse === null) {
+    return null;
+  }
+
+  const data = existingResponse.data;
+  return {
+    responseDocId: existingResponse.id,
+    vendorId: trimOrEmpty(data.vendorId),
+    vendorName: trimOrEmpty(data.vendorName) || "Fabricator",
+    companyName: trimOrEmpty(data.companyName) || trimOrEmpty(data.businessName) || trimOrEmpty(data.vendorCompany) || "—",
+    quotationAmount: typeof data.quotationAmount === "number" ? Math.round(data.quotationAmount) : 0,
+    customerBudget: typeof data.customerBudget === "number" ? Math.round(data.customerBudget) : 0,
+    differenceValue: typeof data.differenceValue === "number" ? Math.round(data.differenceValue) : 0,
+    differencePercent: typeof data.differencePercent === "number" ? data.differencePercent : 0,
+    proposalText: trimOrEmpty(data.proposalText),
+    status: trimOrEmpty(data.status) || "Submitted",
+    createdAtMillis: toMillis(data.createdAt),
+    updatedAtMillis: toMillis(data.updatedAt),
+    homeownerDecision: trimOrEmpty(data.homeownerDecision),
+  };
+}
+
+export const getFabricatorBidProjectContext = functions.https.onCall(
+  async (data, context) => {
+    const uid = ensureAuthenticatedCaller(context);
+    const projectId = trimOrEmpty(data?.projectId);
+    if (!projectId) {
+      throw new functions.https.HttpsError(
+        "invalid-argument",
+        "projectId is required.",
+      );
+    }
+
+    const projectData = await loadProject(projectId);
+    const existingResponse = await loadExistingResponse(projectId, uid);
+    const hasExistingResponse = existingResponse !== null;
+
+    if (!hasExistingResponse && !isOpenBidProject(projectData, new Date())) {
+      throw new functions.https.HttpsError(
+        "permission-denied",
+        "This project is no longer open for bidding.",
+      );
+    }
+
+    await assertVendorCanAccessProject(uid, projectData);
+
+    const scope = trimOrEmpty(projectData.scope);
+    const payload = (projectData.estimatePayload &&
+        typeof projectData.estimatePayload === "object" &&
+        !Array.isArray(projectData.estimatePayload)) ?
+      projectData.estimatePayload as Record<string, unknown> :
+      {};
+
+    const title = trimOrEmpty(projectData.projectTitle) || scope || "Project";
+
+    return {
+      projectId,
+      projectTitle: title,
+      customerName: trimOrEmpty(projectData.homeownerName) || "—",
+      windowsText: windowsLine(scope, payload),
+      sizeText: sizeLine(payload),
+      quantityText: quantityLine(scope, payload),
+      frameSpec: trimOrEmpty(payload.frameColor) || trimOrEmpty(payload.frame) || "—",
+      openableSpec: trimOrEmpty(payload.openableType) || trimOrEmpty(payload.openable) || "—",
+      materialSpec: materialSpecFromPayload(payload),
+      customerBudgetPkr: bidBudgetPkr(projectData),
+      projectData: JSON.parse(JSON.stringify(projectData)),
+      existingResponse: mapExistingResponse(existingResponse),
+    };
+  },
+);
+
+export const submitFabricatorBid = functions.https.onCall(
+  async (data, context) => {
+    const uid = ensureAuthenticatedCaller(context);
+    const projectId = trimOrEmpty(data?.projectId);
+    const customerBudget = typeof data?.customerBudget === "number" ?
+      Math.round(data.customerBudget) :
+      0;
+    const quotationAmount = typeof data?.quotationAmount === "number" ?
+      Math.round(data.quotationAmount) :
+      0;
+    const proposalText = trimOrEmpty(data?.proposalText);
+
+    if (!projectId) {
+      throw new functions.https.HttpsError(
+        "invalid-argument",
+        "projectId is required.",
+      );
+    }
+    if (quotationAmount <= 0) {
+      throw new functions.https.HttpsError(
+        "invalid-argument",
+        "Please enter a valid quoted price.",
+      );
+    }
+    if (!proposalText) {
+      throw new functions.https.HttpsError(
+        "invalid-argument",
+        "Proposal description is required.",
+      );
+    }
+
+    const existingResponse = await loadExistingResponse(projectId, uid);
+    if (existingResponse !== null) {
+      throw new functions.https.HttpsError(
+        "already-exists",
+        "You already submitted a bid for this project.",
+      );
+    }
+
+    const projectData = await loadProject(projectId);
+    if (!isOpenBidProject(projectData, new Date())) {
+      throw new functions.https.HttpsError(
+        "failed-precondition",
+        "This project is no longer open for bidding.",
+      );
+    }
+
+    await assertVendorCanAccessProject(uid, projectData);
+
+    const [userSnap, fabricatorSnap] = await Promise.all([
+      db.collection("users").doc(uid).get(),
+      db.collection("fabricators").doc(uid).get(),
+    ]);
+    const userData = (userSnap.data() || {}) as Record<string, unknown>;
+    const fabricatorData = (fabricatorSnap.data() || {}) as Record<string, unknown>;
+
+    const vendorName = trimOrEmpty(userData.fullName) ||
+      trimOrEmpty(userData.name) ||
+      trimOrEmpty(fabricatorData.fullName) ||
+      trimOrEmpty(fabricatorData.name) ||
+      "Fabricator";
+    const companyName = trimOrEmpty(fabricatorData.companyName) ||
+      trimOrEmpty(fabricatorData.businessName) ||
+      trimOrEmpty(fabricatorData.companyPersonName);
+    const differenceValue = quotationAmount - customerBudget;
+    const differencePercent = customerBudget === 0 ?
+      0 :
+      (differenceValue / customerBudget) * 100;
+
+    const responseRef = db
+      .collection("bid_projects")
+      .doc(projectId)
+      .collection("responses")
+      .doc(uid);
+
+    await responseRef.set({
+      vendorId: uid,
+      vendorName,
+      companyName,
+      quotationAmount,
+      customerBudget,
+      differenceValue,
+      differencePercent,
+      proposalText,
+      status: "Submitted",
+      homeownerDecision: "",
+      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      source: "fabricator_app",
+    });
+
+    const homeownerId = trimOrEmpty(projectData.homeownerId);
+    const homeownerName = trimOrEmpty(projectData.homeownerName) || "Customer";
+    const projectTitle = trimOrEmpty(projectData.projectTitle) ||
+      trimOrEmpty(projectData.scope) ||
+      "Project";
+
+    await db
+      .collection("bid_projects")
+      .doc(projectId)
+      .collection("vendor_chats")
+      .doc(uid)
+      .set({
+        bidProjectId: projectId,
+        homeownerId,
+        homeownerName,
+        vendorId: uid,
+        projectTitle,
+        lastMessage: `Bid submitted: PKR ${quotationAmount.toLocaleString("en-PK")}`,
+        lastMessageType: "system_bid",
+        lastMessageAt: admin.firestore.FieldValue.serverTimestamp(),
+        lastSenderId: uid,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      }, {merge: true});
+
+    functions.logger.info("submitFabricatorBid", {
+      projectId,
+      uid,
+      quotationAmount,
+    });
+
+    return {
+      ok: true,
+    };
+  },
+);

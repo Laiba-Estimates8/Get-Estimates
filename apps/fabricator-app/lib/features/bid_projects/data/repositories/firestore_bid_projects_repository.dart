@@ -259,14 +259,6 @@ class FirestoreFabricatorBidProjectsRepository
     return '—';
   }
 
-  String _quantityLine(String scope, Map<String, dynamic> payload) {
-    if (scope == 'windows') {
-      final count = payload['panelCount'] ?? payload['windowCount'];
-      if (count is num) return '${count.round()} windows';
-    }
-    return '—';
-  }
-
   List<String> _extraTags(Map<String, dynamic> payload) {
     final material = (payload['material'] ?? payload['materialLabel'])
         ?.toString()
@@ -382,26 +374,6 @@ class FirestoreFabricatorBidProjectsRepository
       return false;
     }
     return vendorCityNormalized == projectCityNormalized;
-  }
-
-  Future<void> _ensureVendorCanAccessProject({
-    required String vendorUid,
-    required Map<String, dynamic> projectData,
-  }) async {
-    final accessProfile = await _loadAccessProfile(vendorUid);
-    if (!_vendorMatchesAllowedTaxonomy(
-      userData: accessProfile.userData,
-      projectData: projectData,
-    )) {
-      throw StateError('This project is not available for your trade.');
-    }
-    final matchesCity = await _vendorMatchesProjectCity(
-      vendorCityNormalized: accessProfile.cityNormalized,
-      projectData: projectData,
-    );
-    if (!matchesCity) {
-      throw StateError('This project is only available in your city.');
-    }
   }
 
   String _tradeTypeFromLegacyCategoryId(String categoryId) {
@@ -594,6 +566,183 @@ class FirestoreFabricatorBidProjectsRepository
     }
   }
 
+  FabricatorBidProjectResponse? _responseFromCallableMap(Object? raw) {
+    if (raw is! Map) {
+      return null;
+    }
+    final data = Map<String, dynamic>.from(raw.cast<String, dynamic>());
+    return FabricatorBidProjectResponse(
+      responseDocId: (data['responseDocId'] ?? '').toString().trim(),
+      vendorId: (data['vendorId'] ?? '').toString().trim(),
+      vendorName: (data['vendorName'] ?? 'Fabricator').toString().trim(),
+      companyName: (data['companyName'] ?? '—').toString().trim(),
+      quotationAmount: bidProjectsInt(data['quotationAmount']),
+      customerBudget: bidProjectsInt(data['customerBudget']),
+      differenceValue: bidProjectsInt(data['differenceValue']),
+      differencePercent: (data['differencePercent'] is num)
+          ? (data['differencePercent'] as num).toDouble()
+          : 0,
+      proposalText: (data['proposalText'] ?? '').toString().trim(),
+      status: (data['status'] ?? 'Submitted').toString().trim(),
+      createdAt: bidProjectsDateTime(
+        (data['createdAtMillis'] is num)
+            ? DateTime.fromMillisecondsSinceEpoch(
+                (data['createdAtMillis'] as num).round(),
+              )
+            : null,
+      ),
+      updatedAt: bidProjectsDateTime(
+        (data['updatedAtMillis'] is num)
+            ? DateTime.fromMillisecondsSinceEpoch(
+                (data['updatedAtMillis'] as num).round(),
+              )
+            : null,
+      ),
+      homeownerDecision: (data['homeownerDecision'] ?? '').toString().trim(),
+    );
+  }
+
+  Future<FabricatorBidProjectContext> _loadBidProjectContextViaCallable({
+    required String projectId,
+    required String uid,
+    required String traceId,
+    required Stopwatch stopwatch,
+  }) async {
+    FabricatorLogger.httpRequestStart(
+      feature: 'bid_projects',
+      route: '/projects/bids/submit',
+      endpoint: 'getFabricatorBidProjectContext',
+      uid: uid,
+      traceId: traceId,
+      fields: <String, Object?>{
+        'operation': 'load_project_context',
+        'projectId': projectId,
+      },
+    );
+    try {
+      final callable = _functions.httpsCallable(
+        'getFabricatorBidProjectContext',
+      );
+      final response = await callable.call<Map<String, dynamic>>(
+        <String, dynamic>{'projectId': projectId},
+      );
+      final data = Map<String, dynamic>.from(response.data);
+      final projectData = Map<String, dynamic>.from(
+        (data['projectData'] as Map?)?.cast<String, dynamic>() ??
+            const <String, dynamic>{},
+      );
+      final context = FabricatorBidProjectContext(
+        projectId: (data['projectId'] ?? projectId).toString().trim(),
+        projectTitle: (data['projectTitle'] ?? 'Project').toString().trim(),
+        customerName: (data['customerName'] ?? '—').toString().trim(),
+        windowsText: (data['windowsText'] ?? '').toString().trim(),
+        sizeText: (data['sizeText'] ?? '—').toString().trim(),
+        quantityText: (data['quantityText'] ?? '—').toString().trim(),
+        frameSpec: (data['frameSpec'] ?? '—').toString().trim(),
+        openableSpec: (data['openableSpec'] ?? '—').toString().trim(),
+        materialSpec: (data['materialSpec'] ?? '—').toString().trim(),
+        customerBudgetPkr: bidProjectsInt(data['customerBudgetPkr']),
+        projectData: projectData,
+        existingResponse: _responseFromCallableMap(data['existingResponse']),
+      );
+      FabricatorLogger.httpResponseSuccess(
+        feature: 'bid_projects',
+        route: '/projects/bids/submit',
+        endpoint: 'getFabricatorBidProjectContext',
+        uid: uid,
+        traceId: traceId,
+        durationMs: stopwatch.elapsedMilliseconds,
+        fields: <String, Object?>{
+          'operation': 'load_project_context',
+          'projectId': projectId,
+          'hasExistingResponse': context.hasExistingResponse,
+          'querySource': 'callable_bid_project_context',
+        },
+      );
+      return context;
+    } catch (error, stackTrace) {
+      FabricatorLogger.httpResponseError(
+        feature: 'bid_projects',
+        route: '/projects/bids/submit',
+        endpoint: 'getFabricatorBidProjectContext',
+        uid: uid,
+        traceId: traceId,
+        durationMs: stopwatch.elapsedMilliseconds,
+        error: error,
+        fields: <String, Object?>{
+          'operation': 'load_project_context',
+          'projectId': projectId,
+          'querySource': 'callable_bid_project_context',
+        },
+        stackTrace: stackTrace,
+      );
+      rethrow;
+    }
+  }
+
+  Future<void> _submitBidViaCallable({
+    required String projectId,
+    required int customerBudget,
+    required int quotationAmount,
+    required String proposalText,
+    required String uid,
+    required String traceId,
+    required Stopwatch stopwatch,
+  }) async {
+    FabricatorLogger.httpRequestStart(
+      feature: 'bid_projects',
+      route: '/projects/bids/submit',
+      endpoint: 'submitFabricatorBid',
+      uid: uid,
+      traceId: traceId,
+      fields: <String, Object?>{
+        'operation': 'submit_bid',
+        'projectId': projectId,
+        'customerBudget': customerBudget,
+        'quotationAmount': quotationAmount,
+      },
+    );
+    try {
+      final callable = _functions.httpsCallable('submitFabricatorBid');
+      await callable.call<Map<String, dynamic>>(<String, dynamic>{
+        'projectId': projectId,
+        'customerBudget': customerBudget,
+        'quotationAmount': quotationAmount,
+        'proposalText': proposalText.trim(),
+      });
+      FabricatorLogger.httpResponseSuccess(
+        feature: 'bid_projects',
+        route: '/projects/bids/submit',
+        endpoint: 'submitFabricatorBid',
+        uid: uid,
+        traceId: traceId,
+        durationMs: stopwatch.elapsedMilliseconds,
+        fields: <String, Object?>{
+          'operation': 'submit_bid',
+          'projectId': projectId,
+          'querySource': 'callable_bid_submit',
+        },
+      );
+    } catch (error, stackTrace) {
+      FabricatorLogger.httpResponseError(
+        feature: 'bid_projects',
+        route: '/projects/bids/submit',
+        endpoint: 'submitFabricatorBid',
+        uid: uid,
+        traceId: traceId,
+        durationMs: stopwatch.elapsedMilliseconds,
+        error: error,
+        fields: <String, Object?>{
+          'operation': 'submit_bid',
+          'projectId': projectId,
+          'querySource': 'callable_bid_submit',
+        },
+        stackTrace: stackTrace,
+      );
+      rethrow;
+    }
+  }
+
   FabricatorBidProjectResponse _mapResponse(
     String responseDocId,
     Map<String, dynamic> data,
@@ -730,88 +879,12 @@ class FirestoreFabricatorBidProjectsRepository
     }
     final traceId = _traceId('load_project_context');
     final stopwatch = Stopwatch()..start();
-    const operation = 'load_project_context';
-    _logFirestoreEvent(
-      'firestore_query_start',
-      _firestoreLogFields(
-        traceId: traceId,
-        operation: operation,
-        collection: 'bid_projects',
-        documentPath: 'bid_projects/$projectId',
-        uid: uid,
-      ),
+    return _loadBidProjectContextViaCallable(
+      projectId: projectId,
+      uid: uid,
+      traceId: traceId,
+      stopwatch: stopwatch,
     );
-    try {
-      final data = await _projectData(projectId);
-      await _ensureVendorCanAccessProject(vendorUid: uid, projectData: data);
-      final existingResponse = await _loadExistingResponse(
-        projectId: projectId,
-        vendorUid: uid,
-      );
-      final scope = (data['scope'] ?? '').toString().trim();
-      final payload = Map<String, dynamic>.from(
-        (data['estimatePayload'] as Map?)?.cast<String, dynamic>() ?? const {},
-      );
-      final title = ((data['projectTitle'] ?? '').toString().trim()).isNotEmpty
-          ? (data['projectTitle'] ?? '').toString().trim()
-          : (scope.isNotEmpty ? scope : 'Project');
-      final material = (payload['material'] ?? payload['materialLabel'])
-          ?.toString()
-          .trim();
-      final context = FabricatorBidProjectContext(
-        projectId: projectId,
-        projectTitle: title,
-        customerName: ((data['homeownerName'] ?? '').toString().trim()).isEmpty
-            ? '—'
-            : (data['homeownerName'] ?? '').toString().trim(),
-        windowsText: _windowsLine(scope, payload),
-        sizeText: _sizeLine(payload),
-        quantityText: _quantityLine(scope, payload),
-        frameSpec: (payload['frameColor'] ?? payload['frame'] ?? '—')
-            .toString(),
-        openableSpec: (payload['openableType'] ?? payload['openable'] ?? '—')
-            .toString(),
-        materialSpec: material == null || material.isEmpty
-            ? '—'
-            : material.toString(),
-        customerBudgetPkr: fabricatorProjectCustomerBudget(data),
-        projectData: data,
-        existingResponse: existingResponse,
-      );
-      final city = await _projectCityNormalized(data);
-      _logFirestoreEvent(
-        'firestore_query_success',
-        _firestoreLogFields(
-          traceId: traceId,
-          operation: operation,
-          collection: 'bid_projects',
-          documentPath: 'bid_projects/$projectId',
-          uid: uid,
-          city: city,
-          durationMs: stopwatch.elapsedMilliseconds,
-          resultCount: 1,
-          outcome: existingResponse == null
-              ? 'project_context_without_existing_response'
-              : 'project_context_with_existing_response',
-        ),
-      );
-      return context;
-    } catch (error, stackTrace) {
-      _logFirestoreEvent(
-        'firestore_query_error',
-        _firestoreLogFields(
-          traceId: traceId,
-          operation: operation,
-          collection: 'bid_projects',
-          documentPath: 'bid_projects/$projectId',
-          uid: uid,
-          durationMs: stopwatch.elapsedMilliseconds,
-        ),
-        error: error,
-        stackTrace: stackTrace,
-      );
-      rethrow;
-    }
   }
 
   @override
@@ -866,92 +939,14 @@ class FirestoreFabricatorBidProjectsRepository
       if (existing != null) {
         throw StateError('You already submitted a bid for this project.');
       }
-      final projectData = await _projectData(projectId);
-      await _ensureVendorCanAccessProject(
-        vendorUid: uid,
-        projectData: projectData,
-      );
-      final city = await _projectCityNormalized(projectData);
-      final userData = await _userDoc(uid);
-      final fabricatorData = await _fabricatorDoc(uid);
-      final vendorName =
-          ((userData['fullName'] ??
-                      userData['name'] ??
-                      fabricatorData['fullName'] ??
-                      fabricatorData['name'] ??
-                      'Fabricator')
-                  .toString()
-                  .trim())
-              .isEmpty
-          ? 'Fabricator'
-          : (userData['fullName'] ??
-                    userData['name'] ??
-                    fabricatorData['fullName'] ??
-                    fabricatorData['name'] ??
-                    'Fabricator')
-                .toString()
-                .trim();
-      final companyName =
-          (fabricatorData['companyName'] ??
-                  fabricatorData['businessName'] ??
-                  fabricatorData['companyPersonName'] ??
-                  '')
-              .toString()
-              .trim();
-      final differenceValue = quotationAmount - customerBudget;
-      final differencePercent = customerBudget == 0
-          ? 0
-          : (differenceValue / customerBudget) * 100;
-      _logFirestoreEvent(
-        'firestore_write_start',
-        _firestoreLogFields(
-          traceId: traceId,
-          operation: '${operation}_response_write',
-          collection: 'bid_projects/$projectId/responses',
-          documentPath: 'bid_projects/$projectId/responses/$uid',
-          uid: uid,
-          city: city,
-        ),
-      );
-      await _firestore
-          .collection('bid_projects')
-          .doc(projectId)
-          .collection('responses')
-          .doc(uid)
-          .set({
-            'vendorId': uid,
-            'vendorName': vendorName,
-            'companyName': companyName,
-            'quotationAmount': quotationAmount,
-            'customerBudget': customerBudget,
-            'differenceValue': differenceValue,
-            'differencePercent': differencePercent,
-            'proposalText': proposalText.trim(),
-            'status': 'Submitted',
-            'homeownerDecision': '',
-            'createdAt': FieldValue.serverTimestamp(),
-            'updatedAt': FieldValue.serverTimestamp(),
-            'source': 'fabricator_app',
-          }, SetOptions(merge: false));
-      _logFirestoreEvent(
-        'firestore_write_success',
-        _firestoreLogFields(
-          traceId: traceId,
-          operation: '${operation}_response_write',
-          collection: 'bid_projects/$projectId/responses',
-          documentPath: 'bid_projects/$projectId/responses/$uid',
-          uid: uid,
-          city: city,
-          durationMs: stopwatch.elapsedMilliseconds,
-        ),
-      );
-      await _upsertVendorChatSummary(
-        bidProjectId: projectId,
-        vendorId: uid,
-        lastMessage: 'Bid submitted: ${_formatPkr(quotationAmount)}',
-        lastMessageType: 'system_bid',
-        lastSenderId: uid,
+      await _submitBidViaCallable(
+        projectId: projectId,
+        customerBudget: customerBudget,
+        quotationAmount: quotationAmount,
+        proposalText: proposalText,
+        uid: uid,
         traceId: traceId,
+        stopwatch: stopwatch,
       );
     } catch (error, stackTrace) {
       _logFirestoreEvent(

@@ -14,6 +14,10 @@ admin.initializeApp();
 import {enrichBidProjectTaxonomyOnWrite, backfillAllBidProjectTaxonomy} from "./bid_project_taxonomy_enrich";
 import {listFabricatorOpenBidProjects} from "./fabricator_bid_marketplace";
 import {
+  getFabricatorBidProjectContext,
+  submitFabricatorBid,
+} from "./fabricator_bid_submission";
+import {
   ensureFabricatorSupportThread,
   getFabricatorSupportThread,
   sendFabricatorSupportMessage,
@@ -25,12 +29,14 @@ import {requestHybridOtp, verifyHybridOtp} from "./whatsapp_otp";
 export {
   enrichBidProjectTaxonomyOnWrite,
   ensureFabricatorSupportThread,
+  getFabricatorBidProjectContext,
   getFabricatorSupportThread,
   listFabricatorOpenBidProjects,
   onThumbnailCreated,
   requestHybridOtp,
   resolveOtpAuthResult,
   sendFabricatorSupportMessage,
+  submitFabricatorBid,
   verifyHybridOtp,
 };
 
