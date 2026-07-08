@@ -1,30 +1,60 @@
 {
   "version": "0.2.0",
-  "configurations": [
+  "inputs": [
     {
-      "name": "homeowner-app (debug real phone)",
-      "request": "launch",
-      "type": "dart"
+      "id": "androidEmulatorId",
+      "type": "promptString",
+      "description": "Android emulator device id from `flutter devices`",
+      "default": "emulator-5554"
     },
     {
-      "name": "homeowner-app (debug test phone bypass)",
+      "id": "androidRealDeviceId",
+      "type": "promptString",
+      "description": "Android real device id from `flutter devices`",
+      "default": "R58N0000000"
+    }
+  ],
+  "configurations": [
+    {
+      "name": "Homeowner Debug Emulator Test Number",
       "request": "launch",
       "type": "dart",
+      "flutterMode": "debug",
+      "deviceId": "${input:androidEmulatorId}",
       "toolArgs": [
         "--dart-define=PHONE_AUTH_DEBUG_BYPASS=true"
       ]
     },
     {
-      "name": "homeowner-app (profile mode)",
+      "name": "Homeowner Debug Emulator Real Number",
       "request": "launch",
       "type": "dart",
-      "flutterMode": "profile"
+      "flutterMode": "debug",
+      "deviceId": "${input:androidEmulatorId}"
     },
     {
-      "name": "homeowner-app (release mode)",
+      "name": "Homeowner Debug Real Device Test Number",
       "request": "launch",
       "type": "dart",
-      "flutterMode": "release"
+      "flutterMode": "debug",
+      "deviceId": "${input:androidRealDeviceId}",
+      "toolArgs": [
+        "--dart-define=PHONE_AUTH_DEBUG_BYPASS=true"
+      ]
+    },
+    {
+      "name": "Homeowner Debug Real Device Real Number",
+      "request": "launch",
+      "type": "dart",
+      "flutterMode": "debug",
+      "deviceId": "${input:androidRealDeviceId}"
+    },
+    {
+      "name": "Homeowner Release Real Device Real Number",
+      "request": "launch",
+      "type": "dart",
+      "flutterMode": "release",
+      "deviceId": "${input:androidRealDeviceId}"
     }
   ]
 }

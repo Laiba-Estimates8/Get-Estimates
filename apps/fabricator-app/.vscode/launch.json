@@ -1,27 +1,60 @@
 {
-    // Use IntelliSense to learn about possible attributes.
-    // Hover to view descriptions of existing attributes.
-    // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
-    "version": "0.2.0",
-    "configurations": [
-        
-
-        {
-            "name": "fabricator-app",
-            "request": "launch",
-            "type": "dart"
-        },
-        {
-            "name": "fabricator-app (profile mode)",
-            "request": "launch",
-            "type": "dart",
-            "flutterMode": "profile"
-        },
-        {
-            "name": "fabricator-app (release mode)",
-            "request": "launch",
-            "type": "dart",
-            "flutterMode": "release"
-        }
-    ]
+  "version": "0.2.0",
+  "inputs": [
+    {
+      "id": "androidEmulatorId",
+      "type": "promptString",
+      "description": "Android emulator device id from `flutter devices`",
+      "default": "emulator-5554"
+    },
+    {
+      "id": "androidRealDeviceId",
+      "type": "promptString",
+      "description": "Android real device id from `flutter devices`",
+      "default": "R58N0000000"
+    }
+  ],
+  "configurations": [
+    {
+      "name": "Fabricator Debug Emulator Test Number",
+      "request": "launch",
+      "type": "dart",
+      "flutterMode": "debug",
+      "deviceId": "${input:androidEmulatorId}",
+      "toolArgs": [
+        "--dart-define=PHONE_AUTH_DEBUG_BYPASS=true"
+      ]
+    },
+    {
+      "name": "Fabricator Debug Emulator Real Number",
+      "request": "launch",
+      "type": "dart",
+      "flutterMode": "debug",
+      "deviceId": "${input:androidEmulatorId}"
+    },
+    {
+      "name": "Fabricator Debug Real Device Test Number",
+      "request": "launch",
+      "type": "dart",
+      "flutterMode": "debug",
+      "deviceId": "${input:androidRealDeviceId}",
+      "toolArgs": [
+        "--dart-define=PHONE_AUTH_DEBUG_BYPASS=true"
+      ]
+    },
+    {
+      "name": "Fabricator Debug Real Device Real Number",
+      "request": "launch",
+      "type": "dart",
+      "flutterMode": "debug",
+      "deviceId": "${input:androidRealDeviceId}"
+    },
+    {
+      "name": "Fabricator Release Real Device Real Number",
+      "request": "launch",
+      "type": "dart",
+      "flutterMode": "release",
+      "deviceId": "${input:androidRealDeviceId}"
+    }
+  ]
 }

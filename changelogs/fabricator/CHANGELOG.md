@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/fabricator-app`.
 
 ## Latest Entries
 
+- [2026-07-08](./2026-07-08.md) - Added app-local OTP launch profiles for fabricator emulator, real-device, test-number, and real-number runs.
 - [2026-07-07](./2026-07-07.md) - Documented the cross-app bid proposal flow completion plan and remaining fabricator submit/notification work.
 - [2026-07-06](./2026-07-06.md) - Added WhatsApp-first OTP with third-attempt phone fallback and hybrid session persistence.
 - [2026-07-04](./2026-07-04.md) - Enabled Android release shrinking, stabilized fabricator verification permissions, aligned shared Firebase ownership, and split fabricator support into its own support queue with a richer live chat entry flow.
