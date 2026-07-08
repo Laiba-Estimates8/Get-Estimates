@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/admin-panel`.
 
 ## Latest Entries
 
+- [2026-07-08](./2026-07-08.md) - Fixed homeowner category module loading and safer category list handling in the admin panel.
 - [2026-07-07](./2026-07-07.md) - Added bold section headings to admin product preview descriptions.
 - [2026-07-05](./2026-07-05.md) - Added website blog publishing and defaulted Architecture layout-plan uploads to locked for homeowner purchase gating.
 - [2026-07-04](./2026-07-04.md) - Added remaining reporter permission path unblock, mood board upload loading ring, scoped Social Planner rules unblock, reporter planner permission reload fix, Social Tracking QA final-comment control cleanup, reporter role permission mapping, monthly deliverables graph, calendar filter, and details toggle, removed selected-date summary card, submission tabs, dynamic submission progress targets, reporter idea edit workflow, reporter module name alignment, reporter tab add button, multi-picture mood boards, clickable previews, reporter calendar day types, admin read-only calendar labels, reporter image removal, final-comment-based progress, full comment history with final highlighting, border-traced compact progress pills, Firestore/Storage reporter permission deployment, save gating, reporter edit fallback, admin review-only planner permissions, refined count pill sizes, and fabricator support queue recognition in the support inbox.
