@@ -5,7 +5,7 @@
 | Contract Area | Version | Notes |
 | --- | --- | --- |
 | `schema_version` | `2026.07.08.1` | Adds bid-project homeowner city fields so the marketplace can scope fabricator listings by city |
-| `firestore_rules_version` | `2026.07.08.7` | Separates bid-project list rule branches for fabricator marketplace callers while keeping direct bid-project reads strict and collection-group compatibility in place |
+| `firestore_rules_version` | `2026.07.08.10` | Uses signed-in bid-project list compatibility while keeping direct bid-project reads strict |
 | `firestore_indexes_version` | `2026.07.08.1` | Matches the city-scoped `bid_projects(homeownerCityNormalized, createdAt desc)` marketplace query |
 | `storage_policy_version` | `2026.07.04.3` | Matches the current root `storage.rules` baseline after fabricator license owner-upload simplification |
 
