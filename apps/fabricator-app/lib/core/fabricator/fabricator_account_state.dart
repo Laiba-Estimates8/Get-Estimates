@@ -115,9 +115,23 @@ bool isFabricatorPendingApprovalUser(Map<String, dynamic>? userData) {
   if (!isFabricatorRoleAllowed(userData)) return false;
   final accountStatus = normalizedFabricatorAccountStatus(userData);
   final verificationStatus = normalizedFabricatorVerificationStatus(userData);
-  return accountStatus == 'verification_pending' ||
-      accountStatus == 'pending' ||
-      verificationStatus == 'pending';
+  bool isPendingLike(String value) {
+    if (value.isEmpty) return false;
+    return value == 'verification_pending' ||
+        value == 'pending' ||
+        value == 'submitted' ||
+        value == 'in_review' ||
+        value == 'under_review' ||
+        value == 'awaiting_approval' ||
+        value == 'approval_pending' ||
+        value == 'verification_submitted' ||
+        value.contains('pending') ||
+        value.contains('review') ||
+        value.contains('submitted') ||
+        value.contains('awaiting');
+  }
+
+  return isPendingLike(accountStatus) || isPendingLike(verificationStatus);
 }
 
 bool isFabricatorVerificationRequiredUser(Map<String, dynamic>? userData) {

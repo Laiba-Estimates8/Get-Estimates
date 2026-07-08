@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:app/core/di/injector.dart';
+import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/auth/application/usecases/resolve_phone_entry_route_context_usecase.dart';
@@ -56,7 +57,7 @@ class _LoginSignupPageFourPhoneNumberState
     if (_routeArgsRead) return;
     _routeArgsRead = true;
     final routeContext = _resolveRouteContext(
-      ModalRoute.of(context)?.settings.arguments,
+      RouteArgs.fromContext(context),
     );
     _flowKind = routeContext.flowKind;
     _restoredPendingPhoneAuth = routeContext.restoredPendingPhoneAuth;
@@ -176,9 +177,12 @@ class _LoginSignupPageFourPhoneNumberState
               : (draft.fullName.trim().isNotEmpty
                     ? draft.fullName.trim()
                     : 'Fabricator');
-          final isLoading =
-              state.status == PhoneEntryStatus.requestingOtp ||
-              state.status == PhoneEntryStatus.restoringPending;
+          final isWhatsappLoading =
+              state.status == PhoneEntryStatus.requestingOtp &&
+              state.requestedChannel == 'whatsapp';
+          final isPhoneLoading =
+              state.status == PhoneEntryStatus.requestingOtp &&
+              state.requestedChannel == 'phone';
           final canSend = state.canSend;
 
           return ResponsivePage(
@@ -410,9 +414,7 @@ class _LoginSignupPageFourPhoneNumberState
                               enabled:
                                   canSend &&
                                   OtpChannelEntryOptions.enableWhatsappOtp,
-                              loading:
-                                  isLoading &&
-                                  OtpChannelEntryOptions.enableWhatsappOtp,
+                              loading: isWhatsappLoading,
                               onTap: _sendOtp,
                             ),
                           if (OtpChannelEntryOptions.showWhatsappButton &&
@@ -426,7 +428,7 @@ class _LoginSignupPageFourPhoneNumberState
                               enabled:
                                   canSend &&
                                   OtpChannelEntryOptions.enablePhoneOtp,
-                              loading: false,
+                              loading: isPhoneLoading,
                               onTap: _sendPhoneOtp,
                             ),
                           SizedBox(height: data.sy(6).clamp(4.0, 8.0)),

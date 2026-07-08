@@ -26,6 +26,7 @@ class PhoneEntryState {
     required this.phoneDigits,
     required this.agreed,
     required this.allowGuestProfileCompletion,
+    required this.requestedChannel,
     this.message,
     this.navigation,
   });
@@ -38,6 +39,7 @@ class PhoneEntryState {
         phoneDigits: '',
         agreed: false,
         allowGuestProfileCompletion: false,
+        requestedChannel: null,
       );
 
   final PhoneEntryStatus status;
@@ -46,6 +48,7 @@ class PhoneEntryState {
   final String phoneDigits;
   final bool agreed;
   final bool allowGuestProfileCompletion;
+  final String? requestedChannel;
   final String? message;
   final AuthNavigationResult? navigation;
 
@@ -62,6 +65,8 @@ class PhoneEntryState {
     String? phoneDigits,
     bool? agreed,
     bool? allowGuestProfileCompletion,
+    String? requestedChannel,
+    bool clearRequestedChannel = false,
     String? message,
     bool clearMessage = false,
     AuthNavigationResult? navigation,
@@ -75,6 +80,9 @@ class PhoneEntryState {
       agreed: agreed ?? this.agreed,
       allowGuestProfileCompletion:
           allowGuestProfileCompletion ?? this.allowGuestProfileCompletion,
+      requestedChannel: clearRequestedChannel
+          ? null
+          : requestedChannel ?? this.requestedChannel,
       message: clearMessage ? null : message ?? this.message,
       navigation: clearNavigation ? null : navigation ?? this.navigation,
     );
@@ -108,6 +116,7 @@ class PhoneEntryCubit extends Cubit<PhoneEntryState> {
         agreed: normalizedDigits.isNotEmpty || state.agreed,
         allowGuestProfileCompletion: allowGuestProfileCompletion,
         status: PhoneEntryStatus.idle,
+        clearRequestedChannel: true,
         clearMessage: true,
         clearNavigation: true,
       ),
@@ -137,6 +146,7 @@ class PhoneEntryCubit extends Cubit<PhoneEntryState> {
     emit(
       state.copyWith(
         status: PhoneEntryStatus.requestingOtp,
+        requestedChannel: preferredChannel,
         clearMessage: true,
         clearNavigation: true,
       ),
@@ -168,6 +178,7 @@ class PhoneEntryCubit extends Cubit<PhoneEntryState> {
           emit(
             state.copyWith(
               status: PhoneEntryStatus.failure,
+              clearRequestedChannel: true,
               message: failure.message,
               clearNavigation: true,
             ),
@@ -178,6 +189,7 @@ class PhoneEntryCubit extends Cubit<PhoneEntryState> {
       emit(
         state.copyWith(
           status: PhoneEntryStatus.failure,
+          clearRequestedChannel: true,
           message: _friendlyAsyncError(error),
           clearNavigation: true,
         ),
@@ -189,6 +201,7 @@ class PhoneEntryCubit extends Cubit<PhoneEntryState> {
     emit(
       state.copyWith(
         status: PhoneEntryStatus.restoringPending,
+        clearRequestedChannel: true,
         clearMessage: true,
         clearNavigation: true,
       ),
@@ -207,10 +220,11 @@ class PhoneEntryCubit extends Cubit<PhoneEntryState> {
       failure: (failure) {
         emit(
           state.copyWith(
-            status: PhoneEntryStatus.failure,
-            message: failure.message,
-            clearNavigation: true,
-          ),
+              status: PhoneEntryStatus.failure,
+              clearRequestedChannel: true,
+              message: failure.message,
+              clearNavigation: true,
+            ),
         );
       },
     );
@@ -220,6 +234,7 @@ class PhoneEntryCubit extends Cubit<PhoneEntryState> {
     emit(
       state.copyWith(
         status: PhoneEntryStatus.idle,
+        clearRequestedChannel: true,
         clearMessage: true,
         clearNavigation: true,
       ),

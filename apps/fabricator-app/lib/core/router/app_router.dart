@@ -363,12 +363,7 @@ class AppRouter {
       ),
       _route(
         path: fabricatorProfile,
-        builder: (state) => FabricatorProtectedRouteGate(
-          routeName: fabricatorProfile,
-          routeArguments: _args(state),
-          allowVerificationRequired: true,
-          child: const FabricatorProfilePage(),
-        ),
+        builder: (_) => const FabricatorProfilePage(),
       ),
       _route(
         path: fabricatorEditProfile,
