@@ -41,22 +41,21 @@ You are working in `E:\Get-Estimates` on `apps/homeowner-app`.
 
 ## Goal
 
-Finish the homeowner state-level logging coverage, connect shell and profile surfaces to the shared trace model, and produce one end-to-end trace proof.
+Finish the remaining homeowner state-logging polish and add a follow-up verification artifact beyond the already-landed automated trace proof.
 
 ## Required End State
 
-- add or refine a homeowner Bloc observer that emits structured state and error logs
-- ensure shell and profile surfaces emit useful UI action logs where needed
+- treat the homeowner Bloc observer and automated profile trace-proof test as already present
+- audit owned shell and profile paths for missing semantic UI action or Cubit result logs
+- improve trace propagation only where the current shell/profile flow still drops context
+- document one follow-up verification artifact beyond the automated test:
+  - ideally one real runtime trace capture
+  - or one additional automated trace covering a second homeowner surface
 - preserve the existing homeowner shell and profile behavior
-- add one automated trace-proof test that proves one shared `traceId` across:
-  - route start or complete
-  - UI action
-  - Cubit state transition
-  - repository or service event
-- leave behind one concrete verification artifact, not only theoretical support
 
 ## Do Not Do
 
+- do not rebuild the observer or trace-proof setup from scratch
 - do not rewrite shell or profile product behavior beyond what trace propagation requires
 - do not instrument unrelated repository internals owned by other lanes
 - do not widen into fabricator logging
@@ -81,7 +80,7 @@ Owned paths:
 Files changed:
 State coverage gaps closed:
 Shell or profile logging changes:
-Trace verification added:
+Follow-up trace verification added:
 Verification commands run:
 Remaining blockers:
 Changelog entry summary:

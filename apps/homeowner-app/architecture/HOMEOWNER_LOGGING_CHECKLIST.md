@@ -5,7 +5,7 @@ App: `apps/homeowner-app`
 
 ## Purpose
 
-Use this checklist to move the homeowner app onto one consistent logging system built around `HomeownerLogger` for:
+Use this checklist to track the homeowner app migration onto one consistent logging system built around `HomeownerLogger` for:
 
 - app startup and bootstrap errors
 - named-route navigation through `AppRouter.onGenerateRoute`
@@ -19,7 +19,7 @@ Use this checklist to move the homeowner app onto one consistent logging system 
 - Cubit and BLoC state transitions
 - shared trace and correlation ids
 
-The target is operational debugging through one logger backend, not scattered `debugPrint` or `appDebugLog` output.
+The target is operational debugging through one logger backend, not scattered `debugPrint` output or long-term legacy-style `appDebugLog` message strings.
 
 ## Success Criteria
 
@@ -160,39 +160,81 @@ Required fields:
 
 ### Phase 1 - Foundation
 
-- [ ] Add `logger` package support to homeowner app
-- [ ] Create `lib/core/logging/` homeowner logging infrastructure
-- [ ] Add `HomeownerLogger` as the one shared entry point
-- [ ] Add metadata shaping for `feature`, `route`, `uid`, and `traceId`
-- [ ] Add redaction helpers and test coverage
-- [ ] Redirect `appDebugLog` and `appDebugStack` into `HomeownerLogger`
+- [x] Add `logger` package support to homeowner app
+- [x] Create `lib/core/logging/` homeowner logging infrastructure
+- [x] Add `HomeownerLogger` as the one shared entry point
+- [x] Add metadata shaping for `feature`, `route`, `uid`, and `traceId`
+- [x] Add redaction helpers and test coverage
+- [x] Redirect `appDebugLog` and `appDebugStack` into `HomeownerLogger`
+
+Delivered in code:
+
+- `lib/core/logging/homeowner_logger.dart`
+- `lib/core/logging/log_metadata.dart`
+- `lib/core/logging/log_redactor.dart`
+- `lib/core/utils/app_debug_log.dart`
+- `test/core/logging/homeowner_logger_test.dart`
 
 ### Phase 2 - Route Logging
 
-- [ ] Add named-route logging around `AppRouter.onGenerateRoute`
-- [ ] Log route start and route complete consistently
-- [ ] Log route pop events
-- [ ] Log protected-route blocks before auth prompt flow
-- [ ] Preserve existing zero-duration transitions and visible route behavior
+- [x] Add named-route logging around `AppRouter.onGenerateRoute`
+- [x] Log route start and route complete consistently
+- [x] Log route pop events
+- [x] Log protected-route blocks before auth prompt flow
+- [x] Preserve existing zero-duration transitions and visible route behavior
+
+Delivered in code:
+
+- `lib/core/logging/route_logging.dart`
+- `lib/app/router/app_router.dart`
+- `lib/core/navigation/route_to_frame_instrumentation.dart`
+- `lib/features/shell/presentation/widgets/homeowner_protected_route_gate.dart`
+- `test/core/logging/route_logging_test.dart`
 
 ### Phase 3 - Startup, Auth, And Notification Logging
 
-- [ ] Log startup and bootstrap failures in `main.dart`
-- [ ] Log auth and OTP request/result/error flows
-- [ ] Log homeowner auth gate prompt, dismissal, and resume behavior
-- [ ] Log notification setup, token persistence, payload routing, and failure paths
+- [x] Log startup and bootstrap failures in `main.dart`
+- [x] Log auth and OTP request/result/error flows
+- [x] Log homeowner auth gate prompt, dismissal, and resume behavior
+- [x] Log notification setup, token persistence, payload routing, and failure paths
+
+Delivered in code:
+
+- `lib/main.dart`
+- `lib/app/startup/splash_page.dart`
+- `lib/features/auth/**`
+- `lib/core/services/notification_service.dart`
+- `lib/features/notifications/application/homeowner_notification_navigation.dart`
+
+Open gap:
+
+- some auth and onboarding-adjacent pages still emit legacy-style `appDebugLog(...)` strings that now flow through `HomeownerLogger.dev(...)` rather than fully structured event maps
 
 ### Phase 4 - Projects, Messaging, And Estimate Flow Logging
 
-- [ ] Log homeowner projects and bid-view loading paths
-- [ ] Log messaging-center and support-thread errors with structured fields
-- [ ] Log estimate marketplace posting, save/delete, and share failures through structured events
-- [ ] Log gallery and image-resolution failures through the shared logger
+- [x] Log homeowner projects and bid-view loading paths
+- [x] Log messaging-center and support-thread errors with structured fields
+- [x] Log estimate marketplace posting, save/delete, and share failures through structured events
+- [x] Log gallery and image-resolution failures through the shared logger
+
+Delivered in code:
+
+- `lib/features/projects/data/repositories/firestore_homeowner_projects_repository.dart`
+- `lib/features/bid_projects/data/repositories/firestore_bid_projects_repository.dart`
+- `lib/features/messaging/data/repositories/homeowner_messaging_center.dart`
+- `lib/features/messaging/data/repositories/homeowner_support_chat_repository.dart`
+- `lib/features/estimates/**`
+- `lib/features/inspiration_gallery/**`
+- `lib/core/images/firestore_image_uri_resolver.dart`
+
+Open gap:
+
+- several gallery, onboarding, checkout, and home-page listeners still use legacy message strings through `appDebugLog(...)` instead of fully normalized event families
 
 ### Phase 5 - State Logging
 
-- [ ] Add a homeowner Bloc observer
-- [ ] Ensure the observer covers homeowner Cubits for:
+- [x] Add a homeowner Bloc observer
+- [~] Ensure the observer covers homeowner Cubits for:
   - auth phone entry
   - OTP verification
   - guest profile completion
@@ -203,11 +245,28 @@ Required fields:
   - AI chat
   - space designer
 
+Delivered in code:
+
+- `lib/shared/presentation/bloc_observer/homeowner_app_bloc_observer.dart`
+- `lib/app/app.dart`
+- explicit profile and edit-profile Cubit logs in:
+  - `lib/features/profile/presentation/cubit/homeowner_profile_cubit.dart`
+  - `lib/features/profile/presentation/cubit/homeowner_edit_profile_cubit.dart`
+
+Open gap:
+
+- the global observer is active, but not every homeowner Cubit surface appears to emit semantic `cubit_watch_*` style events beyond the profile-owned lane
+- shell and profile UI actions are covered, but projects, notifications, and auth Cubits could still use more explicit semantic state-result events if the team wants parity with the fabricator pass
+
 ### Phase 6 - Trace Verification
 
-- [ ] Add one automated trace-proof test
-- [ ] Verify one homeowner route -> UI -> Cubit -> repository or service chain uses the same `traceId`
-- [ ] Capture one live runtime flow manually after automated coverage is green
+- [x] Add one automated trace-proof test
+- [x] Verify one homeowner route -> UI -> Cubit -> repository or service chain uses the same `traceId`
+- [~] Capture one live runtime flow manually after automated coverage is green
+
+Delivered in code:
+
+- `test/features/profile/presentation/homeowner_profile_trace_test.dart`
 
 ## Initial High-Priority Surfaces
 
@@ -233,11 +292,15 @@ Required fields:
 
 ## Current Status Summary
 
-- homeowner docs pack: planned
-- homeowner logger foundation: partially started in working tree
-- homeowner route logging: not complete
-- homeowner state logging: not complete
-- homeowner trace verification: not started
+- homeowner docs pack: complete
+- homeowner logger foundation: complete
+- homeowner route logging: complete
+- homeowner startup/auth/notifications logging: complete for the primary touched surfaces
+- homeowner projects/messaging/estimate/gallery logging: complete for the primary touched surfaces
+- homeowner state logging: materially improved, with observer + profile lane complete and some semantic coverage still optional
+- homeowner automated trace verification: complete
+- homeowner manual runtime trace capture: still recommended
+- homeowner legacy debug bridge cleanup: still worth a second pass on remaining `appDebugLog(...)` call sites
 
 ## Agent Split
 
@@ -246,9 +309,15 @@ Use together with:
 - `apps/homeowner-app/architecture/logging-agent-prompts/README.md`
 - `apps/homeowner-app/architecture/logging-agent-prompts/DISPATCHER.md`
 
-Recommended split:
+Current completion status:
 
-1. Logger foundation + route logging
-2. Startup + auth + notifications
-3. Projects + messaging + estimates + gallery
-4. State logging + shell/profile integration + trace verification
+1. Logger foundation + route logging: completed
+2. Startup + auth + notifications: completed
+3. Projects + messaging + estimates + gallery: completed
+4. State logging + shell/profile integration + trace verification: completed
+
+## Suggested Next Pass
+
+1. Convert the remaining high-noise `appDebugLog(...)` surfaces in onboarding, gallery presentation, checkout stores, and selected shell listeners into structured `HomeownerLogger` events.
+2. Decide whether more homeowner Cubits should emit semantic `cubit_watch_*` or `ui_action` events beyond the profile and shell surfaces already covered.
+3. Capture one live homeowner runtime trace on device or emulator for OTP, notifications, or project opening to complement the automated profile trace proof.
