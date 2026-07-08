@@ -428,8 +428,20 @@ service cloud.firestore {
         hasAnyRole(['superadmin', 'cto', 'operationsmanager', 'admin', 'cx']);
     }
 
+    function hasOwnFabricatorProfileDoc() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/fabricators/$(request.auth.uid));
+    }
+
+    function hasOwnFabricatorVerificationDoc() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/fabricators_verification/$(request.auth.uid));
+    }
+
     function isFabricatorAppUser() {
-      return hasRole('fabricator');
+      return hasRole('fabricator') ||
+        hasOwnFabricatorProfileDoc() ||
+        hasOwnFabricatorVerificationDoc();
     }
 
     function isHomeownerAppUser() {

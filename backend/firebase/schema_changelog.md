@@ -34,6 +34,26 @@ Related migration record:
 
 - [2026-07-08-001-bid-project-city-scoping.md](./migrations/2026-07-08-001-bid-project-city-scoping.md)
 
+## 2026-07-08 - Fabricator Same-Phone Identity Rule Compatibility
+
+- `schema_version`: `2026.07.08.1`
+- `firestore_rules_version`: `2026.07.08.2`
+- `firestore_indexes_version`: `2026.07.08.1`
+- `storage_policy_version`: `2026.07.04.3`
+
+What changed:
+
+- root Firestore rules now recognize a signed-in fabricator through caller-owned `fabricators/{uid}` or `fabricators_verification/{uid}` documents in addition to the shared `users/{uid}` role fields
+
+Why:
+
+- same-phone canonical account reuse can legitimately sign a fabricator into the fabricator app on a uid whose shared `users/{uid}` role shape is still homeowner-first or otherwise not purely `fabricator`
+- those sessions were then denied on fabricator bid-project list queries even though the caller already owned the fabricator profile and verification records used by the app
+
+Related migration record:
+
+- [2026-07-08-002-fabricator-same-phone-identity-rule-compatibility.md](./migrations/2026-07-08-002-fabricator-same-phone-identity-rule-compatibility.md)
+
 ## 2026-07-03 - Baseline Governance And Contract Documentation
 
 - `schema_version`: `2026.07.03.1`

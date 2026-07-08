@@ -661,24 +661,39 @@ class FirestoreFabricatorBidProjectsRepository
         return Stream.value(const <FabricatorSubmittedBidProject>[]);
       }
       return _firestore
-          .collection('bid_projects')
+          .collectionGroup('responses')
+          .where('vendorId', isEqualTo: user.uid)
           .orderBy('createdAt', descending: true)
           .snapshots()
           .asyncMap((snapshot) async {
             final latestByProject = <String, FabricatorBidProjectResponse>{};
             final projectById = <String, Map<String, dynamic>>{};
+            final homeownerCityCache = <String, String>{};
+            final accessProfile = await _loadAccessProfile(user.uid);
             for (final doc in snapshot.docs) {
-              final projectId = doc.id;
-              final projectData = doc.data();
+              final projectRef = doc.reference.parent.parent;
+              if (projectRef == null) {
+                continue;
+              }
+              final projectId = projectRef.id;
+              final response = _mapResponse(doc.id, doc.data());
+              if (response.vendorId != user.uid) continue;
+              final projectData = await _projectData(projectId);
               if ((projectData['source'] ?? '').toString().trim() ==
                   'fabricator_app') {
                 continue;
               }
-              final response = await _loadExistingResponse(
-                projectId: projectId,
-                vendorUid: user.uid,
-              );
-              if (response == null) {
+              if (!_vendorMatchesAllowedTaxonomy(
+                userData: accessProfile.userData,
+                projectData: projectData,
+              )) {
+                continue;
+              }
+              if (!await _vendorMatchesProjectCity(
+                vendorCityNormalized: accessProfile.cityNormalized,
+                projectData: projectData,
+                cache: homeownerCityCache,
+              )) {
                 continue;
               }
               projectById[projectId] = projectData;
