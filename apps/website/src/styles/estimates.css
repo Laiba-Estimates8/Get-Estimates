@@ -182,11 +182,11 @@
 }
 .est-nav__logo img {
   height:34px; width:auto; object-fit:contain;
-  filter: drop-shadow(0 2px 6px rgba(0,0,0,.18));
+  filter: none;
   transition: filter var(--t-smooth);
 }
 .est-nav--scrolled .est-nav__logo img { 
-  filter: drop-shadow(0 2px 6px rgba(0,0,0,.18));
+  filter: none;
 }
 
 /* Center links with magnetic hover effect */
@@ -1901,7 +1901,7 @@
 
 .est-cat {
   display:flex; flex-direction:column; align-items:stretch; text-align:left;
-  padding: 12px;
+  padding: 0;
   border-radius: 22px;
   overflow:hidden;
   background:linear-gradient(180deg, #fcfdfc 0%, #f4f7f3 100%);
@@ -1918,13 +1918,14 @@
   display:flex;
   align-items:center;
   justify-content:center;
-  margin-bottom: 14px;
+  margin:0 0 14px;
+  overflow:hidden;
 }
 .est-cat__photo-shell {
   width: 100%;
   aspect-ratio: 1.55 / 1;
   overflow: hidden;
-  border-radius: 18px;
+  border-radius: 22px 22px 0 0;
   background: #e7ece7;
 }
 .est-cat__photo {
@@ -1940,7 +1941,7 @@
 .est-cat:hover .est-cat__photo { transform: scale(1.04); }
 
 .est-cat__name {
-  padding: 0 2px 2px;
+  padding: 0 18px 18px;
   font-size: clamp(13px, 1.05vw, 15px);
   font-weight: 600;
   line-height: 1.25;
@@ -2293,12 +2294,17 @@
   justify-content: center;
   gap: 8px;
   background: linear-gradient(135deg, #52b788 0%, #2d6a4f 100%);
-  color: #fff;
+  color: #ffffff !important;
   font-size: 14px;
   font-weight: 800;
   text-decoration: none;
   box-shadow: 0 14px 28px rgba(45,106,79,.22);
   transition: transform var(--t-fast), box-shadow var(--t-fast), filter var(--t-fast);
+}
+.est-faq__all span,
+.est-faq__all strong,
+.est-faq__all small {
+  color: #ffffff !important;
 }
 .est-faq__all:hover {
   transform: translateY(-2px);
@@ -2617,10 +2623,12 @@
 .est-furn-footer__tagline { margin:0 0 18px; font-size:13px; line-height:1.65; color:rgba(255,255,255,.45); max-width:320px; }
 .est-furn-footer__social { display:flex; gap:8px; }
 .est-furn-footer__social a {
+  --footer-icon-size: 15px;
   width:34px; height:34px; border-radius:50%;
   background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.1);
   display:flex; align-items:center; justify-content:center;
   color:rgba(255,255,255,.92);
+  line-height:0;
   transition:background var(--t-fast),transform var(--t-fast);
 }
 .est-furn-footer__social a:hover {
@@ -2630,7 +2638,40 @@
   transform:translateY(-2px);
 }
 .est-furn-footer__social img { filter:brightness(0) invert(1); }
-.est-furn-footer__social svg { width:15px; height:15px; fill:currentColor; display:block; }
+.est-furn-footer__social svg {
+  width:var(--footer-icon-size);
+  height:var(--footer-icon-size);
+  fill:currentColor;
+  display:block;
+  flex:0 0 var(--footer-icon-size);
+  overflow:visible;
+}
+.est-furn-footer__social a[aria-label="Instagram"] { --footer-icon-size: 14px; }
+.est-furn-footer__social a[aria-label="Threads"] { --footer-icon-size: 16px; }
+.est-furn-footer__social a[aria-label="X"] { --footer-icon-size: 15px; }
+.est-furn-footer__social a[aria-label="Snapchat"] { --footer-icon-size: 13px; }
+.est-furn-footer__social a[aria-label="TikTok"] { --footer-icon-size: 14px; }
+.est-furn-footer__social a[aria-label="Google"] { --footer-icon-size: 15px; }
+.est-furn-footer__social a[aria-label="Email"] { --footer-icon-size: 14px; }
+.est-furn-footer__social a[aria-label="Discord"] { --footer-icon-size: 15px; }
+.est-furn-footer__social a[aria-label="YouTube"] { --footer-icon-size: 16px; }
+.est-furn-footer__social a[aria-label="LinkedIn"] { --footer-icon-size: 14px; }
+.est-furn-footer__social a[aria-label="Instagram"] {
+  color: #ff8abf;
+}
+
+.est-furn-footer__social a[aria-label="Threads"] {
+  color: #f5f7fa;
+}
+
+.est-furn-footer__social a[aria-label="X"] {
+  color: #f5f7fa;
+}
+
+.est-furn-footer__social a[aria-label="Snapchat"] {
+  color: #ffe45c;
+}
+
 .est-furn-footer__social a[aria-label="TikTok"] { color:#ffffff; }
 .est-furn-footer__social a[aria-label="Google"] { color:#ffffff; }
 .est-furn-footer__social a[aria-label="Email"] { color:#f5f7fa; }
@@ -2743,7 +2784,7 @@
   max-width: clamp(200px, 25vw, 400px);
   height: auto;
   opacity: 1;
-  filter: drop-shadow(0 4px 18px rgba(0,0,0,0.18));
+  filter: none;
   transition: all 0.3s ease;
 }
 
@@ -2796,6 +2837,22 @@
 .est-hero__btn-icon {
   width: 32px;
   height: 32px;
+  object-fit: contain;
+  flex: 0 0 32px;
+  display: block;
+}
+
+.est-hero__btn-icon--app-store-image {
+  object-fit: cover;
+  clip-path: inset(18% round 7px);
+  transform: scale(1.14);
+  transform-origin: center;
+}
+
+.est-hero__btn-icon--play-store-image {
+  object-fit: contain;
+  transform: scale(1.06);
+  transform-origin: center;
 }
 
 .est-hero__btn-copy {
@@ -4722,7 +4779,7 @@
   top: 86px;
   z-index: 8;
   margin-bottom: 18px;
-  padding: 8px 0 10px;
+  padding: 8px 4px 10px;
   background: #ffffff;
 }
 .inspiration-page__chip-row {
@@ -4732,10 +4789,10 @@
   gap: 10px;
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 16px 18px;
+  padding: 16px 20px;
   margin: 0;
   cursor: grab;
-  scroll-padding-inline: 16px;
+  scroll-padding-inline: 20px;
   scroll-snap-type: x proximity;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
@@ -4808,11 +4865,11 @@
 @media (max-width: 760px) {
   .inspiration-page__filters {
     margin-inline: -16px;
-    padding-inline: 16px;
+    padding-inline: 18px;
   }
 
   .inspiration-page__chip-row {
-    padding-inline: 12px;
+    padding-inline: 16px;
   }
 }
 .inspiration-page__status {
@@ -5669,7 +5726,7 @@
 
 .estimates-page .est-nav__logo img {
   height: 30px;
-  filter: drop-shadow(0 3px 10px rgba(0, 0, 0, 0.22));
+  filter: none;
 }
 
 .estimates-page .est-nav__link {
@@ -5801,7 +5858,7 @@
 
 .estimates-page .est-cat {
   border-radius: 26px;
-  padding: 14px;
+  padding: 0;
   transition: transform var(--t-slow), box-shadow var(--t-slow), border-color var(--t-slow);
 }
 
@@ -5814,7 +5871,7 @@
 .estimates-page .est-cat__photo-shell,
 .estimates-page .est-ways-card__visual-inner,
 .estimates-page .est-feat__visual {
-  border-radius: 18px;
+  border-radius: 26px 26px 0 0;
 }
 
 .estimates-page .est-cat__photo,
@@ -5827,6 +5884,7 @@
   color: var(--luxury-ink);
   font-size: clamp(1rem, 1.1vw, 1.18rem);
   font-weight: 900;
+  padding: 0 18px 18px;
 }
 
 .estimates-page .est-ways-card {
@@ -6131,6 +6189,11 @@
   color: #ffffff !important;
   font-weight: 900;
   box-shadow: 0 14px 28px rgba(43, 111, 82, 0.2);
+}
+
+.blog-page__card-link *,
+.blog-page__comment-submit * {
+  color: #ffffff !important;
 }
 
 .blog-page__modal-card {
