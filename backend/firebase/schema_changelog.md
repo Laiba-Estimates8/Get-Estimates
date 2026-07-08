@@ -54,6 +54,27 @@ Related migration record:
 
 - [2026-07-08-002-fabricator-same-phone-identity-rule-compatibility.md](./migrations/2026-07-08-002-fabricator-same-phone-identity-rule-compatibility.md)
 
+## 2026-07-08 - Fabricator Bid Rule Fallbacks For Legacy Account Shapes
+
+- `schema_version`: `2026.07.08.1`
+- `firestore_rules_version`: `2026.07.08.3`
+- `firestore_indexes_version`: `2026.07.08.1`
+- `storage_policy_version`: `2026.07.04.3`
+
+What changed:
+
+- root Firestore bid-access helpers now recognize fabricator callers through additional shared user markers including `accountStatus`, `verificationStatus`, `fabricatorType`, `workCategoryCode`, and `fabricatedWorkCategoryCode`
+- fabricator city and trade resolution now fall back to the caller-owned `fabricators/{uid}` document when the shared `users/{uid}` record is incomplete or still homeowner-first
+
+Why:
+
+- some live fabricator sessions still arrive on partially-migrated shared account shapes where the app can classify the user as a fabricator, but the stricter Firestore helper could still reject bid listing and project reads
+- the live bid screens need the same fallback tolerance in rules that the fabricator app already uses in its own access-state handling
+
+Related migration record:
+
+- [2026-07-08-003-fabricator-bid-rule-fallbacks-for-legacy-account-shapes.md](./migrations/2026-07-08-003-fabricator-bid-rule-fallbacks-for-legacy-account-shapes.md)
+
 ## 2026-07-03 - Baseline Governance And Contract Documentation
 
 - `schema_version`: `2026.07.03.1`
