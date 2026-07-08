@@ -12,6 +12,48 @@ Record a new entry whenever one or more of these change:
 - Storage policy
 - hosting-backed backend contract that changes app/backend behavior
 
+## 2026-07-08 - Fabricator Marketplace Caller Rule Simplification
+
+- `schema_version`: `2026.07.08.1`
+- `firestore_rules_version`: `2026.07.08.6`
+- `firestore_indexes_version`: `2026.07.08.1`
+- `storage_policy_version`: `2026.07.04.3`
+
+What changed:
+
+- root Firestore rules now gate fabricator `bid_projects` marketplace list reads through an explicit approved-caller helper derived from the shared `users/{uid}` role and approval fields
+- direct single-project access still remains on the stricter city-plus-trade path under `canReadBidProject(...)`
+
+Why:
+
+- live runtime logs still showed `PERMISSION_DENIED` on `bid_projects.where(homeownerCityNormalized).orderBy(createdAt desc).limit(40)` after the previous marketplace list alignment deploy
+- the submitted-bids collection-group query was already succeeding, so the remaining issue was isolated to the marketplace list gate itself rather than general fabricator identity
+
+Related migration record:
+
+- [2026-07-08-006-fabricator-marketplace-caller-rule-simplification.md](./migrations/2026-07-08-006-fabricator-marketplace-caller-rule-simplification.md)
+
+## 2026-07-08 - Fabricator Marketplace Listing Rule Alignment
+
+- `schema_version`: `2026.07.08.1`
+- `firestore_rules_version`: `2026.07.08.5`
+- `firestore_indexes_version`: `2026.07.08.1`
+- `storage_policy_version`: `2026.07.04.3`
+
+What changed:
+
+- root Firestore rules now scope fabricator `bid_projects` collection listing access by homeowner city instead of using the broader fabricator-app caller check alone
+- direct single-project and bid-response access still keep the stricter city-plus-trade checks already enforced by `canReadBidProject(...)`
+
+Why:
+
+- live fabricator logs showed the submitted-bids collection-group query succeeding after the previous rule deploy, but the open marketplace listing query `bid_projects.where(homeownerCityNormalized).orderBy(createdAt desc).limit(40)` was still denied
+- the fabricator app lists marketplace projects by city first and then applies trade filtering client-side before opening a project, so the shared backend listing rule needs to align with that staged access pattern without loosening direct project reads
+
+Related migration record:
+
+- [2026-07-08-005-fabricator-marketplace-listing-rule-alignment.md](./migrations/2026-07-08-005-fabricator-marketplace-listing-rule-alignment.md)
+
 ## 2026-07-08 - Fabricator Bid Query Permission Compatibility
 
 - `schema_version`: `2026.07.08.1`
