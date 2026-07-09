@@ -681,12 +681,12 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
     final result = await FabricatorAuthGate.requireAuth(
       context,
       intent: FabricatorAuthIntent(
-        routeName: AppRouter.fabricatorLiveChat,
+        routeName: AppRouter.fabricatorMessages,
         routeArguments: extra,
       ),
-      title: 'Log in to chat with support',
+      title: 'Log in to open your messages',
       message:
-          'Enter your phone number to start a support chat with Get Estimates.',
+          'Enter your phone number to open your support and project chats.',
       allowVerificationRequired: true,
       allowApprovalPending: true,
     );
@@ -694,7 +694,7 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
         result != FabricatorAuthRequirementResult.granted) {
       return;
     }
-    context.pushNamed(AppRouter.fabricatorLiveChat, extra: extra);
+    context.pushNamed(AppRouter.fabricatorMessages, extra: extra);
   }
 
   Widget _buildAccountCard(

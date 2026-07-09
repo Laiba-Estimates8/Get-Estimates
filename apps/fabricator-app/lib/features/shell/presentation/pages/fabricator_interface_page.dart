@@ -1916,11 +1916,11 @@ class _HeaderIcons extends StatelessWidget {
         InkWell(
           onTap: () {
             final traceId = _logDashboardAction(
-              'shell_home_support_chat_tap',
-              routeName: AppRouter.fabricatorLiveChat,
+              'shell_home_messages_tap',
+              routeName: AppRouter.fabricatorMessages,
             );
             context.pushNamed(
-              AppRouter.fabricatorLiveChat,
+              AppRouter.fabricatorMessages,
               extra: FabricatorOriginRoutePayload(
                 popRoute: AppRouter.fabricatorInterface,
                 traceId: traceId,
