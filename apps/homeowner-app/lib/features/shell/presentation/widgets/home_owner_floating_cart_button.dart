@@ -62,7 +62,7 @@ class HomeOwnerFloatingCartButton extends StatelessWidget {
                 onTap!();
                 return;
               }
-              Navigator.of(context).pushNamed(AppRouter.homeOwnerCheckout);
+              AppRouter.push(context, AppRouter.homeOwnerCheckout);
             },
             customBorder: const CircleBorder(),
             child: Stack(

@@ -431,7 +431,8 @@ class _LoginSignupPageFourPhoneNumberState
           isError: true,
         );
         if (!mounted) return;
-        Navigator.of(context).pushReplacementNamed(
+        AppRouter.go(
+          context,
           AppRouter.loginSignupSixSignIn,
           arguments: {'phoneNumber': _phoneController.text},
         );

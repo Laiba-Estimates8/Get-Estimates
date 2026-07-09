@@ -291,9 +291,7 @@ class _HomeOwnerCeilingsPageState extends State<HomeOwnerCeilingsPage> {
                   Navigator.of(context).pop();
                   return;
                 }
-                Navigator.of(
-                  context,
-                ).pushReplacementNamed(AppRouter.homeOwnerInterface);
+                AppRouter.go(context, AppRouter.homeOwnerInterface);
               },
             ),
             sheetChild: _loadingRooms
@@ -314,7 +312,8 @@ class _HomeOwnerCeilingsPageState extends State<HomeOwnerCeilingsPage> {
                         selected: selected,
                         onTap: () {
                           setState(() => _selectedIndex = index);
-                          Navigator.of(context).pushNamed(
+                          AppRouter.push(
+                            context,
                             AppRouter.homeOwnerInspirationGallery,
                             arguments: {
                               'flowKind': 'ceilings',

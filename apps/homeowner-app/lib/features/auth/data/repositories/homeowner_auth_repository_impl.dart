@@ -284,9 +284,7 @@ class HomeownerAuthRepositoryImpl implements HomeownerAuthRepository {
         durationMs: stopwatch.elapsedMilliseconds,
         error: error,
         stackTrace: stackTrace,
-        fields: {
-          'errorCode': _errorCodeOf(error),
-        },
+        fields: {'errorCode': _errorCodeOf(error)},
       );
       rethrow;
     }
@@ -315,7 +313,9 @@ class HomeownerAuthRepositoryImpl implements HomeownerAuthRepository {
       'resolveOtpAuthResult',
     );
     try {
-      final response = await callable.call<Map<String, dynamic>>(request.toMap());
+      final response = await callable.call<Map<String, dynamic>>(
+        request.toMap(),
+      );
       final data = Map<String, dynamic>.from(response.data);
       final resolution = OtpAuthResolution(
         status: parseOtpAuthResolutionStatus((data['status'] as String?) ?? ''),
@@ -414,9 +414,7 @@ class HomeownerAuthRepositoryImpl implements HomeownerAuthRepository {
       uid: previousUid,
       traceId: traceId,
       durationMs: stopwatch.elapsedMilliseconds,
-      fields: {
-        'hadCurrentUser': true,
-      },
+      fields: {'hadCurrentUser': true},
     );
   }
 

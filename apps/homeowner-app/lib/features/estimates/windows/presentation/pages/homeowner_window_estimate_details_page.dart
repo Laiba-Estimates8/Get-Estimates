@@ -1308,7 +1308,8 @@ class _HomeOwnerWindowEstimateDetailsPageState
                 }
                 return;
               }
-              Navigator.of(context).pushNamed(
+              AppRouter.push(
+                context,
                 AppRouter.homeOwnerWindowEstimateType,
                 arguments: {
                   'windowEstimates': _windowDrafts

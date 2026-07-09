@@ -47,6 +47,18 @@ class HomeownerLoggedPageRoute<T> extends PageRouteBuilder<T> {
   final HomeownerRouteLoggingCoordinator coordinator;
 }
 
+Widget wrapHomeownerLoggedChild({
+  required HomeownerRouteLoggingCoordinator coordinator,
+  required HomeownerRouteLogState logState,
+  required Widget child,
+}) {
+  return _HomeownerRouteLogScope(
+    coordinator: coordinator,
+    logState: logState,
+    child: child,
+  );
+}
+
 class HomeownerRouteLoggingCoordinator {
   HomeownerRouteLoggingCoordinator._({this._auth});
 
@@ -205,7 +217,23 @@ class HomeownerRouteLoggingCoordinator {
     if (route is HomeownerLoggedPageRoute<dynamic>) {
       return route.logState;
     }
-    return null;
+    final routeName = route.settings.name;
+    if (routeName == null || routeName.isEmpty) {
+      return null;
+    }
+    final traceId =
+        _traceIdFromObject(route.settings.arguments) ??
+        HomeownerLogger.activeTraceId ??
+        HomeownerLogger.traceId('route');
+    return HomeownerRouteLogState(
+      routeName: routeName,
+      path: routeName,
+      feature: inferHomeownerFeatureFromPath(routeName),
+      traceId: traceId,
+      startedAtMicros: DateTime.now().microsecondsSinceEpoch,
+      fromRoute: _currentRoute,
+      uid: _auth?.currentUser?.uid,
+    );
   }
 
   String? _routeName(Route<dynamic>? route) {

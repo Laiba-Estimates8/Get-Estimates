@@ -46,7 +46,7 @@ class _FabricatorInterfacePageState extends State<FabricatorInterfacePage> {
     setState(() => _selectedIndex = index);
     await Future<void>.delayed(const Duration(milliseconds: 100));
     if (!mounted) return;
-    await Navigator.of(context).pushNamed(_items[index].routeName);
+    await AppRouter.push(context, _items[index].routeName);
     if (!mounted) return;
     setState(() => _selectedIndex = index);
   }

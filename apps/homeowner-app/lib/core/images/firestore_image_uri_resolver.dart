@@ -31,10 +31,7 @@ class FirestoreImageUriResolver {
           route: 'firestore_image_uri_resolver',
           operation: 'resolveGsUri',
           durationMs: DateTime.now().difference(startedAt).inMilliseconds,
-          fields: <String, Object?>{
-            'storageUri': key,
-            'cacheWrite': true,
-          },
+          fields: <String, Object?>{'storageUri': key, 'cacheWrite': true},
         );
         return url;
       } catch (e, st) {
@@ -45,9 +42,7 @@ class FirestoreImageUriResolver {
           durationMs: DateTime.now().difference(startedAt).inMilliseconds,
           error: e,
           stackTrace: st,
-          fields: <String, Object?>{
-            'storageUri': key,
-          },
+          fields: <String, Object?>{'storageUri': key},
         );
         return null;
       } finally {

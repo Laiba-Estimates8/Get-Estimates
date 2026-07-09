@@ -531,7 +531,9 @@ class _HomeownerGuestPhoneAuthSheetState
     );
   }
 
-  Future<void> _finishSuccessfulAuthCloseAndResume(String successMessage) async {
+  Future<void> _finishSuccessfulAuthCloseAndResume(
+    String successMessage,
+  ) async {
     if (!mounted) return;
     HomeownerLogger.info('auth_guest_sheet_success_close', {
       'feature': 'auth',
@@ -697,7 +699,9 @@ class _HomeownerGuestPhoneAuthSheetState
     if (_isLoading) return;
     switch (_step) {
       case HomeownerGuestAuthSheetStep.phone:
-        Navigator.of(context).pop(const HomeownerGuestAuthSheetResult.dismissed());
+        Navigator.of(
+          context,
+        ).pop(const HomeownerGuestAuthSheetResult.dismissed());
         return;
       case HomeownerGuestAuthSheetStep.otp:
         await _clearGuestAuthState();

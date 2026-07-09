@@ -744,7 +744,8 @@ class _HomeOwnerAluminumPanelsDetailsPageState
           HomeOwnerWizardNextButton(
             data: data,
             enabled: canProceed,
-            onPressed: () => Navigator.of(context).pushNamed(
+            onPressed: () => AppRouter.push(
+              context,
               AppRouter.homeOwnerAluminumPanelsDesign,
               arguments: <String, dynamic>{
                 'panelCount': _panelCount,

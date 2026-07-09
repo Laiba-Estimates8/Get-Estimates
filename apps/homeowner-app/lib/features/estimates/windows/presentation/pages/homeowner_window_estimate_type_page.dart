@@ -454,9 +454,11 @@ class _HomeOwnerWindowEstimateTypePageState
       final fmo = (first['material_origin'] ?? '').toString().trim();
       if (fmo.isNotEmpty) args['materialOrigin'] = fmo;
     }
-    final result = await Navigator.of(
+    final result = await AppRouter.push(
       context,
-    ).pushNamed(AppRouter.homeOwnerWindowEstimateDetails, arguments: args);
+      AppRouter.homeOwnerWindowEstimateDetails,
+      arguments: args,
+    );
     if (!mounted) return;
     if (result is Map) {
       final raw = result['windowEstimates'];
@@ -747,7 +749,8 @@ class _HomeOwnerWindowEstimateTypePageState
           HomeOwnerWizardNextButton(
             data: data,
             enabled: _canProceedToGallery,
-            onPressed: () => Navigator.of(context).pushNamed(
+            onPressed: () => AppRouter.push(
+              context,
               AppRouter.homeOwnerInspirationGallery,
               arguments: {
                 'windowEstimates': _windowEstimatesMergedWithTypeStep(),

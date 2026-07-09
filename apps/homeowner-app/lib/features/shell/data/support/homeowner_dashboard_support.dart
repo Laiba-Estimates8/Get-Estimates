@@ -44,7 +44,9 @@ class HomeownerDashboardSupport {
         .map((snap) => snap.docs.isNotEmpty);
   }
 
-  Stream<List<HomeownerSavedEstimateRecord>> watchSavedEstimates(String userId) {
+  Stream<List<HomeownerSavedEstimateRecord>> watchSavedEstimates(
+    String userId,
+  ) {
     return _firestore
         .collection('saved_estimates')
         .where('userId', isEqualTo: userId)

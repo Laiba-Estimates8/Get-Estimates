@@ -104,13 +104,12 @@ class EstimateTileData {
 
 Future<void> _navigateHomeQuickTab(BuildContext context, int index) async {
   if (index == 0) {
-    await Navigator.of(
-      context,
-    ).pushNamed(AppRouter.homeOwnerLetsCalculateDoorsGate);
+    await AppRouter.push(context, AppRouter.homeOwnerLetsCalculateDoorsGate);
   } else if (index == 1) {
-    await Navigator.of(context).pushNamed(AppRouter.homeOwnerWindowEstimate);
+    await AppRouter.push(context, AppRouter.homeOwnerWindowEstimate);
   } else if (index == 2) {
-    await Navigator.of(context).pushNamed(
+    await AppRouter.push(
+      context,
       AppRouter.homeOwnerSafetyGrills,
       arguments: const {
         'flowKind': 'safetyGrills',
@@ -119,13 +118,13 @@ Future<void> _navigateHomeQuickTab(BuildContext context, int index) async {
       },
     );
   } else if (index == 3) {
-    await Navigator.of(context).pushNamed(AppRouter.homeOwnerWardrobePanels);
+    await AppRouter.push(context, AppRouter.homeOwnerWardrobePanels);
   } else if (index == 4) {
-    await Navigator.of(context).pushNamed(AppRouter.homeOwnerSpaceDesigner);
+    await AppRouter.push(context, AppRouter.homeOwnerSpaceDesigner);
   } else if (index == 5) {
-    await Navigator.of(context).pushNamed(AppRouter.homeOwnerCeilings);
+    await AppRouter.push(context, AppRouter.homeOwnerCeilings);
   } else if (index == 6) {
-    await Navigator.of(context).pushNamed(AppRouter.homeOwnerExteriorPlotSizes);
+    await AppRouter.push(context, AppRouter.homeOwnerExteriorPlotSizes);
   } else if (index == 7) {
     await AppMessagePopup.showFromBottom(
       context,
@@ -976,7 +975,8 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
       host.showHomeOwnerSavedTab(tab);
       return;
     }
-    Navigator.of(context).pushNamed(
+    AppRouter.push(
+      context,
       AppRouter.homeOwnerEstimates,
       arguments: {kHomeOwnerSavedTabArg: tab.name},
     );
@@ -984,7 +984,8 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
 
   void _openSavedDesign(BuildContext context, HomeOwnerSavedDesignItem item) {
     final url = item.previewImageUrl.trim();
-    Navigator.of(context).pushNamed(
+    AppRouter.push(
+      context,
       AppRouter.homeOwnerInspirationProductDetails,
       arguments: {
         'designId': item.designId,
@@ -1008,7 +1009,8 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
 
   void _openSavedAsset(BuildContext context, HomeOwnerSavedAssetItem item) {
     final url = item.previewImageUrl.trim();
-    Navigator.of(context).pushNamed(
+    AppRouter.push(
+      context,
       AppRouter.homeOwnerInspirationProductDetails,
       arguments: {
         'designId': item.productId,
@@ -1910,9 +1912,7 @@ class _HeroTopIconsWithScrollState extends State<_HeroTopIconsWithScroll> {
                     if (shell != null) {
                       shell.selectHomeOwnerMainTab(3);
                     } else {
-                      Navigator.of(
-                        context,
-                      ).pushNamed(AppRouter.homeOwnerProfile);
+                      AppRouter.push(context, AppRouter.homeOwnerProfile);
                     }
                   },
                 ),
@@ -2034,13 +2034,13 @@ class _HeroHeaderSearchStripState extends State<_HeroHeaderSearchStrip> {
             final mainIds = _homeSearchOrderedMatchedMainIds(q.toLowerCase());
             final categoryId = mainIds.length == 1 ? mainIds.first : null;
             _dismissOverlayKeepQuery();
-            final nav = Navigator.of(context);
             final args = <String, dynamic>{if (q.isNotEmpty) 'searchQuery': q};
             if (categoryId != null) {
               args['categoryId'] = categoryId;
             }
             unawaited(
-              nav.pushNamed(
+              AppRouter.push(
+                context,
                 AppRouter.homeOwnerInspirationGallery,
                 arguments: args.isEmpty ? null : args,
               ),
@@ -2474,7 +2474,8 @@ class _HomeInspirationCard extends StatelessWidget {
     return GestureDetector(
       onTap: () {
         onBeforeNavigate();
-        Navigator.of(context).pushNamed(
+        AppRouter.push(
+          context,
           AppRouter.homeOwnerInspirationGallery,
           arguments: <String, dynamic>{
             'categoryId': item.categoryId,
@@ -3710,7 +3711,7 @@ class _EstimatorCardState extends State<_EstimatorCard>
   Widget _buildCalculateButton(BuildContext context, ResponsivePageData data) {
     return InkWell(
       onTap: () {
-        Navigator.of(context).pushNamed(AppRouter.homeOwnerInspirationGallery);
+        AppRouter.push(context, AppRouter.homeOwnerInspirationGallery);
       },
       borderRadius: BorderRadius.circular(data.sr(10)),
       child: Container(
@@ -3864,7 +3865,8 @@ class _EstimateListTile extends StatelessWidget {
     final tile = EstimateTileData.fromSnapshot(document, () {
       if (!context.mounted) return;
       final d = document.data;
-      Navigator.of(context).pushNamed(
+      AppRouter.push(
+        context,
         savedEstimateDetailRoute(d),
         arguments: savedEstimateOpenArguments(
           d,
@@ -3993,7 +3995,7 @@ class _HeaderIcons extends StatelessWidget {
               hasUnread: HomeownerMessagingCenter.instance.chatHeaderUnread,
               onTap: () {
                 HomeownerMessagingCenter.instance.clearChatHeaderUnread();
-                Navigator.of(context).pushNamed(AppRouter.homeOwnerChatThreads);
+                AppRouter.push(context, AppRouter.homeOwnerChatThreads);
               },
             );
           },
@@ -4004,8 +4006,7 @@ class _HeaderIcons extends StatelessWidget {
         _notificationCircleIcon(
           context,
           hasUnread: hasUnreadNotifications,
-          onTap: () =>
-              Navigator.of(context).pushNamed(AppRouter.homeOwnerNotification),
+          onTap: () => AppRouter.push(context, AppRouter.homeOwnerNotification),
         ),
       ],
     );

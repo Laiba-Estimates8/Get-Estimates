@@ -761,7 +761,8 @@ class _HomeOwnerAluminumPanelsSummaryPageState
   }
 
   void _editSavedEstimate() {
-    Navigator.of(context).pushNamed(
+    AppRouter.push(
+      context,
       AppRouter.homeOwnerAluminumPanelsDetails,
       arguments: <String, dynamic>{
         'panelCount': _panelCount,

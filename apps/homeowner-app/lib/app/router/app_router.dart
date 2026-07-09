@@ -49,6 +49,7 @@ import 'package:app/features/profile/presentation/pages/homeowner_fabricator_pro
 import 'package:app/features/shell/presentation/widgets/homeowner_protected_route_gate.dart';
 import 'package:app/shared/widgets/estimate_folder_icons.dart';
 import 'package:app/app/router/home_owner_saved_tab.dart';
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/core/logging/route_logging.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
@@ -147,61 +148,131 @@ class AppRouter {
       HomeownerRouteLoggingCoordinator.instance;
   static final NavigatorObserver _routeLoggingObserver = _routeLogging
       .buildObserver();
-  static final GlobalKey<NavigatorState> _rootNavigatorKey =
-      GlobalKey<NavigatorState>();
-  static final GlobalKey<NavigatorState> _legacyNavigatorKey = AppNavigator.key;
+  static final GlobalKey<NavigatorState> _rootNavigatorKey = AppNavigator.key;
 
   static List<NavigatorObserver> get navigatorObservers => <NavigatorObserver>[
     _routeLoggingObserver,
   ];
 
   static void go(BuildContext context, String routeName, {Object? arguments}) {
-    GoRouter.of(context).go(routeName, extra: arguments);
+    final routeArguments = _routeArgumentsWithTraceId(arguments);
+    final traceId = _traceIdFromNavigationArguments(routeArguments);
+    HomeownerLogger.activateTrace(traceId);
+    HomeownerLogger.info('navigation_go_request', <String, Object?>{
+      'feature': inferHomeownerFeatureFromPath(routeName),
+      'route': routeName,
+      'traceId': traceId,
+      'targetRoute': routeName,
+      'fromRoute': HomeownerRouteLoggingCoordinator.debugCurrentRoutePath,
+      'hasArguments': routeArguments != null,
+      if (routeArguments != null)
+        'argumentsType': routeArguments.runtimeType.toString(),
+    });
+    GoRouter.of(context).go(routeName, extra: routeArguments);
   }
 
   static Future<T?> push<T extends Object?>(
     BuildContext context,
     String routeName, {
     Object? arguments,
-  }) {
-    return GoRouter.of(context).push<T>(routeName, extra: arguments);
+  }) async {
+    final routeArguments = _routeArgumentsWithTraceId(arguments);
+    final traceId = _traceIdFromNavigationArguments(routeArguments);
+    HomeownerLogger.activateTrace(traceId);
+    HomeownerLogger.info('navigation_push_request', <String, Object?>{
+      'feature': inferHomeownerFeatureFromPath(routeName),
+      'route': routeName,
+      'traceId': traceId,
+      'targetRoute': routeName,
+      'fromRoute': HomeownerRouteLoggingCoordinator.debugCurrentRoutePath,
+      'hasArguments': routeArguments != null,
+      if (routeArguments != null)
+        'argumentsType': routeArguments.runtimeType.toString(),
+    });
+    final result = await GoRouter.of(
+      context,
+    ).push<T>(routeName, extra: routeArguments);
+    HomeownerLogger.info('navigation_push_complete', <String, Object?>{
+      'feature': inferHomeownerFeatureFromPath(routeName),
+      'route': routeName,
+      'traceId': traceId,
+      'targetRoute': routeName,
+      'returnedNull': result == null,
+      if (result != null) 'resultType': result.runtimeType.toString(),
+    });
+    return result;
   }
 
   static GoRouter buildRouter({String initialLocation = splash}) {
     return GoRouter(
       navigatorKey: _rootNavigatorKey,
       initialLocation: _normalizeLocation(initialLocation),
+      observers: <NavigatorObserver>[_routeLoggingObserver],
       routes: <RouteBase>[
         GoRoute(
           path: splash,
           name: splash,
-          pageBuilder: (context, state) {
-            return NoTransitionPage<void>(
-              key: state.pageKey,
-              name: splash,
-              child: _HomeownerLegacyNavigatorHost(
-                routeName: _legacyRouteNameFromUri(state.uri),
-                routeArguments: state.extra,
-              ),
-            );
-          },
+          pageBuilder: (context, state) => _pageForState(state),
         ),
         GoRoute(
           path: '/:legacyPath(.*)',
           name: 'homeowner-legacy-route',
-          pageBuilder: (context, state) {
-            return NoTransitionPage<void>(
-              key: state.pageKey,
-              name: state.uri.path,
-              child: _HomeownerLegacyNavigatorHost(
-                routeName: _legacyRouteNameFromUri(state.uri),
-                routeArguments: state.extra,
-              ),
-            );
-          },
+          pageBuilder: (context, state) => _pageForState(state),
         ),
       ],
     );
+  }
+
+  static CustomTransitionPage<void> _pageForState(GoRouterState state) {
+    final routeName = _legacyRouteNameFromUri(state.uri);
+    final routeArguments = _routeArgumentsWithTraceId(state.extra);
+    final settings = RouteSettings(name: routeName, arguments: routeArguments);
+    final logState = _routeLogging.startRoute(
+      settings,
+      explicitPath: routeName,
+      traceSource: routeArguments,
+    );
+    return CustomTransitionPage<void>(
+      key: state.pageKey,
+      name: routeName,
+      arguments: routeArguments,
+      transitionDuration: _transitionDuration,
+      reverseTransitionDuration: _transitionDuration,
+      child: wrapHomeownerLoggedChild(
+        coordinator: _routeLogging,
+        logState: logState,
+        child: _buildRouteChild(routeName, routeArguments),
+      ),
+      transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+          child,
+    );
+  }
+
+  static Object? _routeArgumentsWithTraceId(Object? arguments) {
+    final traceId = (arguments is Map ? arguments['traceId'] : null)
+        ?.toString()
+        .trim();
+    final effectiveTraceId = traceId == null || traceId.isEmpty
+        ? HomeownerLogger.traceId('route')
+        : traceId;
+    if (arguments is Map) {
+      return <String, dynamic>{...arguments, 'traceId': effectiveTraceId};
+    }
+    if (arguments != null) {
+      return arguments;
+    }
+    return <String, dynamic>{'traceId': effectiveTraceId};
+  }
+
+  static String _traceIdFromNavigationArguments(Object? arguments) {
+    final traceId = (arguments is Map ? arguments['traceId'] : null)
+        ?.toString()
+        .trim();
+    if (traceId != null && traceId.isNotEmpty) {
+      return traceId;
+    }
+    return HomeownerLogger.activeTraceId ??
+        HomeownerLogger.ensureTraceId('nav');
   }
 
   static String _normalizeLocation(String location) {
@@ -264,589 +335,321 @@ class AppRouter {
     );
   }
 
-  static Route<dynamic> onGenerateRoute(RouteSettings settings) {
-    logOnGenerateRouteStart(settings.name);
-    switch (settings.name) {
+  static Widget _buildRouteChild(String routeName, Object? arguments) {
+    logOnGenerateRouteStart(routeName);
+    switch (routeName) {
       case splash:
-        return _buildRoute(child: const SplashPage(), settings: settings);
+        return const SplashPage();
       case testWatermark:
         if (!kDebugMode) {
-          return _buildRoute(child: const SplashPage(), settings: settings);
+          return const SplashPage();
         }
-        return _buildRoute(
-          child: const TestWatermarkScreen(),
-          settings: settings,
-        );
+        return const TestWatermarkScreen();
       case onboardingTwo:
-        return _buildRoute(
-          child: const OnboardingPageTwo(),
-          settings: settings,
-        );
+        return const OnboardingPageTwo();
       case onboardingThree:
-        return _buildRoute(
-          child: const OnboardingPageThree(),
-          settings: settings,
-        );
+        return const OnboardingPageThree();
       case loginSignupOne:
-        return _buildRoute(
-          child: const LoginSignupPageOne(),
-          settings: settings,
-        );
+        return const LoginSignupPageOne();
       case loginSignupThreeSignUpForm:
-        return _buildRoute(
-          child: const LoginSignupPageThreeSignUpForm(),
-          settings: settings,
-        );
+        return const LoginSignupPageThreeSignUpForm();
       case loginSignupFourPhoneNumber:
-        return _buildRoute(
-          child: const LoginSignupPageFourPhoneNumber(),
-          settings: settings,
-        );
+        return const LoginSignupPageFourPhoneNumber();
       case loginSignupFiveOtpVerification:
-        return _buildRoute(
-          child: const LoginSignupPageFiveOtpVerification(),
-          settings: settings,
-        );
+        return const LoginSignupPageFiveOtpVerification();
       case loginSignupSixSignIn:
-        return _buildRoute(
-          child: const LoginSignupPageSixSignIn(),
-          settings: settings,
-        );
+        return const LoginSignupPageSixSignIn();
       case homeOwnerInterface:
-        return _buildRoute(
-          child: const HomeOwnerMainShell(initialTabIndex: 0),
-          settings: settings,
-        );
+        return const HomeOwnerMainShell(initialTabIndex: 0);
       case homeOwnerLetsCalculate:
-        return _buildRoute(
-          child: const HomeOwnerLetsCalculatePage(),
-          settings: settings,
-        );
+        return const HomeOwnerLetsCalculatePage();
       case homeOwnerLetsCalculateDoorsGate:
-        return _buildRoute(
-          child: const HomeOwnerLetsCalculateDoorsGatePage(),
-          settings: settings,
-        );
+        return const HomeOwnerLetsCalculateDoorsGatePage();
       case homeOwnerWardrobePanels:
-        return _buildRoute(
-          child: const HomeOwnerWardrobePanelsPage(),
-          settings: settings,
-        );
+        return const HomeOwnerWardrobePanelsPage();
       case homeOwnerAluminumPanels:
-        return _buildRoute(
-          child: const HomeOwnerAluminumPanelsPage(),
-          settings: settings,
-        );
+        return const HomeOwnerAluminumPanelsPage();
       case homeOwnerAluminumPanelsDetails:
-        return _buildRoute(
-          child: const HomeOwnerAluminumPanelsDetailsPage(),
-          settings: settings,
-        );
+        return const HomeOwnerAluminumPanelsDetailsPage();
       case homeOwnerAluminumPanelsDesign:
-        return _buildRoute(
-          child: const HomeOwnerAluminumPanelsDesignPage(),
-          settings: settings,
-        );
+        return const HomeOwnerAluminumPanelsDesignPage();
       case homeOwnerAluminumPanelsSummary:
-        final args = RouteArgs.fromObject(settings.arguments);
-        return _buildRoute(
-          child: HomeOwnerAluminumPanelsSummaryPage(
-            designId:
-                RouteArgs.string(args, 'designId') ?? 'aluminum-panel-design',
-            title: RouteArgs.string(args, 'title') ?? 'Aluminum Panel Design',
-            previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
-            previewImageUrl: RouteArgs.string(args, 'previewImageUrl'),
-            previewImageAssets: RouteArgs.stringList(
-              args,
-              'previewImageAssets',
-            ),
-            flowLabel: RouteArgs.string(args, 'flowLabel') ?? 'Aluminum Panels',
-            lengthText: RouteArgs.string(args, 'length') ?? '0',
-            heightText: RouteArgs.string(args, 'height') ?? '0',
-            viewingSavedEstimate:
-                RouteArgs.boolValue(args, 'viewingSavedEstimate') ?? false,
-            savedEstimateFirestoreDocId: RouteArgs.string(
-              args,
-              'savedEstimateFirestoreDocId',
-            ),
+        final args = RouteArgs.fromObject(arguments);
+        return HomeOwnerAluminumPanelsSummaryPage(
+          designId:
+              RouteArgs.string(args, 'designId') ?? 'aluminum-panel-design',
+          title: RouteArgs.string(args, 'title') ?? 'Aluminum Panel Design',
+          previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
+          previewImageUrl: RouteArgs.string(args, 'previewImageUrl'),
+          previewImageAssets: RouteArgs.stringList(args, 'previewImageAssets'),
+          flowLabel: RouteArgs.string(args, 'flowLabel') ?? 'Aluminum Panels',
+          lengthText: RouteArgs.string(args, 'length') ?? '0',
+          heightText: RouteArgs.string(args, 'height') ?? '0',
+          viewingSavedEstimate:
+              RouteArgs.boolValue(args, 'viewingSavedEstimate') ?? false,
+          savedEstimateFirestoreDocId: RouteArgs.string(
+            args,
+            'savedEstimateFirestoreDocId',
           ),
-          settings: settings,
         );
       case homeOwnerSpaceDesigner:
-        return _buildRoute(
-          child: const HomeOwnerSpaceDesignerPage(),
-          settings: settings,
-        );
+        return const HomeOwnerSpaceDesignerPage();
       case homeOwnerExteriorPlotSizes:
-        return _buildRoute(
-          child: const HomeOwnerExteriorPlotSizesPage(),
-          settings: settings,
-        );
+        return const HomeOwnerExteriorPlotSizesPage();
       case homeOwnerCeilings:
-        return _buildRoute(
-          child: const HomeOwnerCeilingsPage(),
-          settings: settings,
-        );
+        return const HomeOwnerCeilingsPage();
       case homeOwnerSafetyGrills:
-        return _buildRoute(
-          child: const HomeOwnerSafetyGrillsPage(),
-          settings: settings,
-        );
+        return const HomeOwnerSafetyGrillsPage();
       case homeOwnerSafetyGrillsDimensions:
-        return _buildRoute(
-          child: const HomeOwnerSafetyGrillsDimensionsPage(),
-          settings: settings,
-        );
+        return const HomeOwnerSafetyGrillsDimensionsPage();
       case homeOwnerCeilingsDimensions:
-        return _buildRoute(
-          child: const HomeOwnerCeilingsDimensionsPage(),
-          settings: settings,
-        );
+        return const HomeOwnerCeilingsDimensionsPage();
       case homeOwnerSafetyGrillsEstimate:
-        final args = RouteArgs.fromObject(settings.arguments);
-        return _buildRoute(
-          child: HomeOwnerSafetyGrillsEstimatePage(
-            estimateName:
-                RouteArgs.string(args, 'estimateName') ?? 'Railings & Grills',
-            lengthText: RouteArgs.string(args, 'length') ?? '0',
-            heightText: RouteArgs.string(args, 'height') ?? '0',
-            previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
-            previewImageAssets: RouteArgs.stringList(
-              args,
-              'previewImageAssets',
-            ),
-            flowKind: RouteArgs.string(args, 'flowKind'),
-            flowLabel: RouteArgs.string(args, 'flowLabel'),
-            materialPricePerSqft: RouteArgs.doubleValue(
-              args,
-              'materialPricePerSqft',
-            ),
-            productId: RouteArgs.string(args, 'productId'),
-            inspirationDesignId: RouteArgs.string(args, 'inspirationDesignId'),
-            productDescription: RouteArgs.string(args, 'productDescription'),
-            estimateSessionId: RouteArgs.intValue(args, 'estimateSessionId'),
-            estimateDesignId: RouteArgs.string(args, 'estimateDesignId'),
-            folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(args),
-            viewingSavedEstimate:
-                RouteArgs.boolValue(args, 'viewingSavedEstimate') ?? false,
-            savedEstimateFirestoreDocId: RouteArgs.string(
-              args,
-              'savedEstimateFirestoreDocId',
-            ),
+        final args = RouteArgs.fromObject(arguments);
+        return HomeOwnerSafetyGrillsEstimatePage(
+          estimateName:
+              RouteArgs.string(args, 'estimateName') ?? 'Railings & Grills',
+          lengthText: RouteArgs.string(args, 'length') ?? '0',
+          heightText: RouteArgs.string(args, 'height') ?? '0',
+          previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
+          previewImageAssets: RouteArgs.stringList(args, 'previewImageAssets'),
+          flowKind: RouteArgs.string(args, 'flowKind'),
+          flowLabel: RouteArgs.string(args, 'flowLabel'),
+          materialPricePerSqft: RouteArgs.doubleValue(
+            args,
+            'materialPricePerSqft',
           ),
-          settings: settings,
+          productId: RouteArgs.string(args, 'productId'),
+          inspirationDesignId: RouteArgs.string(args, 'inspirationDesignId'),
+          productDescription: RouteArgs.string(args, 'productDescription'),
+          estimateSessionId: RouteArgs.intValue(args, 'estimateSessionId'),
+          estimateDesignId: RouteArgs.string(args, 'estimateDesignId'),
+          folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(args),
+          viewingSavedEstimate:
+              RouteArgs.boolValue(args, 'viewingSavedEstimate') ?? false,
+          savedEstimateFirestoreDocId: RouteArgs.string(
+            args,
+            'savedEstimateFirestoreDocId',
+          ),
         );
       case homeOwnerMainGateEstimate:
-        final args = RouteArgs.fromObject(settings.arguments);
-        return _buildRoute(
-          child: HomeOwnerMainGateEstimatePage(
-            estimateName: RouteArgs.string(args, 'estimateName') ?? 'Main Gate',
-            lengthText: RouteArgs.string(args, 'length') ?? '0',
-            heightText: RouteArgs.string(args, 'height') ?? '0',
-            pillarOption:
-                RouteArgs.string(args, 'pillarOption') ?? 'Without MS Pillar',
-            previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
-            previewImageAssets: RouteArgs.stringList(
-              args,
-              'previewImageAssets',
-            ),
-            flowLabel: RouteArgs.string(args, 'flowLabel'),
-            materialPricePerSqft: RouteArgs.doubleValue(
-              args,
-              'materialPricePerSqft',
-            ),
-            productId: RouteArgs.string(args, 'productId'),
-            inspirationDesignId: RouteArgs.string(args, 'inspirationDesignId'),
-            productDescription: RouteArgs.string(args, 'productDescription'),
-            estimateSessionId: RouteArgs.intValue(args, 'estimateSessionId'),
-            estimateDesignId: RouteArgs.string(args, 'estimateDesignId'),
-            folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(args),
-            viewingSavedEstimate:
-                RouteArgs.boolValue(args, 'viewingSavedEstimate') ?? false,
-            savedEstimateFirestoreDocId: RouteArgs.string(
-              args,
-              'savedEstimateFirestoreDocId',
-            ),
+        final args = RouteArgs.fromObject(arguments);
+        return HomeOwnerMainGateEstimatePage(
+          estimateName: RouteArgs.string(args, 'estimateName') ?? 'Main Gate',
+          lengthText: RouteArgs.string(args, 'length') ?? '0',
+          heightText: RouteArgs.string(args, 'height') ?? '0',
+          pillarOption:
+              RouteArgs.string(args, 'pillarOption') ?? 'Without MS Pillar',
+          previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
+          previewImageAssets: RouteArgs.stringList(args, 'previewImageAssets'),
+          flowLabel: RouteArgs.string(args, 'flowLabel'),
+          materialPricePerSqft: RouteArgs.doubleValue(
+            args,
+            'materialPricePerSqft',
           ),
-          settings: settings,
+          productId: RouteArgs.string(args, 'productId'),
+          inspirationDesignId: RouteArgs.string(args, 'inspirationDesignId'),
+          productDescription: RouteArgs.string(args, 'productDescription'),
+          estimateSessionId: RouteArgs.intValue(args, 'estimateSessionId'),
+          estimateDesignId: RouteArgs.string(args, 'estimateDesignId'),
+          folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(args),
+          viewingSavedEstimate:
+              RouteArgs.boolValue(args, 'viewingSavedEstimate') ?? false,
+          savedEstimateFirestoreDocId: RouteArgs.string(
+            args,
+            'savedEstimateFirestoreDocId',
+          ),
         );
       case homeOwnerCeilingsEstimate:
-        final args = RouteArgs.fromObject(settings.arguments);
-        return _buildRoute(
-          child: HomeOwnerCeilingsEstimatePage(
-            estimateName: RouteArgs.string(args, 'estimateName') ?? 'Ceilings',
-            lengthText: RouteArgs.string(args, 'length') ?? '0',
-            heightText: RouteArgs.string(args, 'height') ?? '0',
-            previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
-            previewImageAssets: RouteArgs.stringList(
-              args,
-              'previewImageAssets',
-            ),
-            flowLabel: RouteArgs.string(args, 'flowLabel'),
-            ceilingRoomId: RouteArgs.string(args, 'ceilingRoomId'),
-            materialPricePerSqft: RouteArgs.doubleValue(
-              args,
-              'materialPricePerSqft',
-            ),
-            productId: RouteArgs.string(args, 'productId'),
-            inspirationDesignId: RouteArgs.string(args, 'inspirationDesignId'),
-            productDescription: RouteArgs.string(args, 'productDescription'),
-            estimateSessionId: RouteArgs.intValue(args, 'estimateSessionId'),
-            estimateDesignId: RouteArgs.string(args, 'estimateDesignId'),
-            folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(args),
-            viewingSavedEstimate:
-                RouteArgs.boolValue(args, 'viewingSavedEstimate') ?? false,
-            savedEstimateFirestoreDocId: RouteArgs.string(
-              args,
-              'savedEstimateFirestoreDocId',
-            ),
+        final args = RouteArgs.fromObject(arguments);
+        return HomeOwnerCeilingsEstimatePage(
+          estimateName: RouteArgs.string(args, 'estimateName') ?? 'Ceilings',
+          lengthText: RouteArgs.string(args, 'length') ?? '0',
+          heightText: RouteArgs.string(args, 'height') ?? '0',
+          previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
+          previewImageAssets: RouteArgs.stringList(args, 'previewImageAssets'),
+          flowLabel: RouteArgs.string(args, 'flowLabel'),
+          ceilingRoomId: RouteArgs.string(args, 'ceilingRoomId'),
+          materialPricePerSqft: RouteArgs.doubleValue(
+            args,
+            'materialPricePerSqft',
           ),
-          settings: settings,
+          productId: RouteArgs.string(args, 'productId'),
+          inspirationDesignId: RouteArgs.string(args, 'inspirationDesignId'),
+          productDescription: RouteArgs.string(args, 'productDescription'),
+          estimateSessionId: RouteArgs.intValue(args, 'estimateSessionId'),
+          estimateDesignId: RouteArgs.string(args, 'estimateDesignId'),
+          folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(args),
+          viewingSavedEstimate:
+              RouteArgs.boolValue(args, 'viewingSavedEstimate') ?? false,
+          savedEstimateFirestoreDocId: RouteArgs.string(
+            args,
+            'savedEstimateFirestoreDocId',
+          ),
         );
       case homeOwnerInspirationGallery:
-        return _buildRoute(
-          child: const HomeOwnerInspirationGalleryPage(),
-          settings: settings,
-        );
+        return const HomeOwnerInspirationGalleryPage();
       case homeOwnerInspirationProductDetails:
-        return _buildRoute(
-          child: HomeOwnerInspirationProductDetailsPage(
-            routeArguments: RouteArgs.fromObject(settings.arguments),
-          ),
-          settings: settings,
+        return HomeOwnerInspirationProductDetailsPage(
+          routeArguments: RouteArgs.fromObject(arguments),
         );
       case homeOwnerHomeBrowsePlaceholder:
-        final args = RouteArgs.fromObject(settings.arguments);
-        return _buildRoute(
-          child: HomeOwnerHomeBrowsePlaceholderPage(
-            title: RouteArgs.string(args, 'title') ?? 'Browse',
-          ),
-          settings: settings,
+        final args = RouteArgs.fromObject(arguments);
+        return HomeOwnerHomeBrowsePlaceholderPage(
+          title: RouteArgs.string(args, 'title') ?? 'Browse',
         );
       case homeOwnerWindowEstimate:
-        return _buildRoute(
-          child: const HomeOwnerWindowEstimatePage(),
-          settings: settings,
-        );
+        return const HomeOwnerWindowEstimatePage();
       case homeOwnerWindowEstimateDetails:
-        return _buildRoute(
-          child: const HomeOwnerWindowEstimateDetailsPage(),
-          settings: settings,
-        );
+        return const HomeOwnerWindowEstimateDetailsPage();
       case homeOwnerWindowEstimateType:
-        return _buildRoute(
-          child: const HomeOwnerWindowEstimateTypePage(),
-          settings: settings,
-        );
+        return const HomeOwnerWindowEstimateTypePage();
       case homeOwnerWindowEstimateSummary:
-        final args = RouteArgs.fromObject(settings.arguments);
-        return _buildRoute(
-          child: HomeOwnerWindowEstimateSummaryPage(
-            designId: RouteArgs.string(args, 'designId') ?? 'window-design',
-            title: RouteArgs.string(args, 'title') ?? 'Window Design',
-            windowEstimates: RouteArgs.list(args, 'windowEstimates'),
-            previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
-            previewImageAssets: RouteArgs.stringList(
-              args,
-              'previewImageAssets',
-            ),
-            materialType: RouteArgs.string(args, 'materialType') ?? 'UPVC',
-            folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(args),
-            initialSelectedWindowIndex: RouteArgs.intValue(
-              args,
-              'selectedWindowIndex',
-            ),
-            viewingSavedEstimate:
-                RouteArgs.boolValue(args, 'viewingSavedEstimate') ?? false,
-            savedEstimateFirestoreDocId: RouteArgs.string(
-              args,
-              'savedEstimateFirestoreDocId',
-            ),
+        final args = RouteArgs.fromObject(arguments);
+        return HomeOwnerWindowEstimateSummaryPage(
+          designId: RouteArgs.string(args, 'designId') ?? 'window-design',
+          title: RouteArgs.string(args, 'title') ?? 'Window Design',
+          windowEstimates: RouteArgs.list(args, 'windowEstimates'),
+          previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
+          previewImageAssets: RouteArgs.stringList(args, 'previewImageAssets'),
+          materialType: RouteArgs.string(args, 'materialType') ?? 'UPVC',
+          folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(args),
+          initialSelectedWindowIndex: RouteArgs.intValue(
+            args,
+            'selectedWindowIndex',
           ),
-          settings: settings,
+          viewingSavedEstimate:
+              RouteArgs.boolValue(args, 'viewingSavedEstimate') ?? false,
+          savedEstimateFirestoreDocId: RouteArgs.string(
+            args,
+            'savedEstimateFirestoreDocId',
+          ),
         );
       case homeOwnerEstimatePreview:
-        final args = RouteArgs.fromObject(settings.arguments);
-        return _buildRoute(
-          child: HomeOwnerEstimatePreviewPage(
-            designId: RouteArgs.string(args, 'designId') ?? 'window-design',
-            title: RouteArgs.string(args, 'title') ?? 'Window Estimate',
-            previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
-            previewImageAssets: RouteArgs.stringList(
-              args,
-              'previewImageAssets',
-            ),
-            dateText: RouteArgs.string(args, 'dateText'),
-          ),
-          settings: settings,
+        final args = RouteArgs.fromObject(arguments);
+        return HomeOwnerEstimatePreviewPage(
+          designId: RouteArgs.string(args, 'designId') ?? 'window-design',
+          title: RouteArgs.string(args, 'title') ?? 'Window Estimate',
+          previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
+          previewImageAssets: RouteArgs.stringList(args, 'previewImageAssets'),
+          dateText: RouteArgs.string(args, 'dateText'),
         );
       case homeOwnerNotification:
-        return _buildRoute(
-          child: _protectedHomeownerRoute(
-            routeName: homeOwnerNotification,
-            arguments: settings.arguments,
-            message:
-                'Enter your phone number to view your homeowner notifications.',
-            child: const HomeownerNotificationPage(),
-          ),
-          settings: settings,
+        return _protectedHomeownerRoute(
+          routeName: homeOwnerNotification,
+          arguments: arguments,
+          message:
+              'Enter your phone number to view your homeowner notifications.',
+          child: const HomeownerNotificationPage(),
         );
       case homeOwnerEstimates:
-        final estArgs = RouteArgs.fromObject(settings.arguments);
-        return _buildRoute(
-          child: _protectedHomeownerRoute(
-            routeName: homeOwnerEstimates,
-            arguments: settings.arguments,
-            message:
-                'Enter your phone number to open your saved estimates and synced items.',
-            child: HomeOwnerMainShell(
-              initialTabIndex: 1,
-              highlightEstimateId: RouteArgs.string(
-                estArgs,
-                HomeownerShellRouteNames.estimateHighlightIdArg,
-              ),
-              initialSavedTab: parseHomeOwnerSavedTab(
-                RouteArgs.string(estArgs, kHomeOwnerSavedTabArg),
-              ),
+        final estArgs = RouteArgs.fromObject(arguments);
+        return _protectedHomeownerRoute(
+          routeName: homeOwnerEstimates,
+          arguments: arguments,
+          message:
+              'Enter your phone number to open your saved estimates and synced items.',
+          child: HomeOwnerMainShell(
+            initialTabIndex: 1,
+            highlightEstimateId: RouteArgs.string(
+              estArgs,
+              HomeownerShellRouteNames.estimateHighlightIdArg,
+            ),
+            initialSavedTab: parseHomeOwnerSavedTab(
+              RouteArgs.string(estArgs, kHomeOwnerSavedTabArg),
             ),
           ),
-          settings: settings,
         );
       case homeOwnerProjects:
-        return _buildRoute(
-          child: _protectedHomeownerRoute(
-            routeName: homeOwnerProjects,
-            arguments: settings.arguments,
-            message:
-                'Enter your phone number to manage your homeowner projects.',
-            child: const HomeOwnerMainShell(initialTabIndex: 2),
-          ),
-          settings: settings,
+        return _protectedHomeownerRoute(
+          routeName: homeOwnerProjects,
+          arguments: arguments,
+          message: 'Enter your phone number to manage your homeowner projects.',
+          child: const HomeOwnerMainShell(initialTabIndex: 2),
         );
       case homeOwnerProfile:
-        return _buildRoute(
-          child: _protectedHomeownerRoute(
-            routeName: homeOwnerProfile,
-            arguments: settings.arguments,
-            message:
-                'Enter your phone number to open profile, settings, and account tools.',
-            child: const HomeOwnerMainShell(initialTabIndex: 3),
-          ),
-          settings: settings,
+        return _protectedHomeownerRoute(
+          routeName: homeOwnerProfile,
+          arguments: arguments,
+          message:
+              'Enter your phone number to open profile, settings, and account tools.',
+          child: const HomeOwnerMainShell(initialTabIndex: 3),
         );
       case homeOwnerEditProfile:
-        return _buildRoute(
-          child: _protectedHomeownerRoute(
-            routeName: homeOwnerEditProfile,
-            arguments: settings.arguments,
-            child: const HomeownerEditProfilePage(),
-          ),
-          settings: settings,
+        return _protectedHomeownerRoute(
+          routeName: homeOwnerEditProfile,
+          arguments: arguments,
+          child: const HomeownerEditProfilePage(),
         );
       case homeOwnerHelp:
-        return _buildRoute(
-          child: const HomeOwnerHelpPage(),
-          settings: settings,
-        );
+        return const HomeOwnerHelpPage();
       case homeOwnerAiChat:
-        return _buildRoute(
-          child: const HomeOwnerAiChatPage(),
-          settings: settings,
-        );
+        return const HomeOwnerAiChatPage();
       case homeOwnerLiveChat:
-        return _buildRoute(
-          child: _protectedHomeownerRoute(
-            routeName: homeOwnerLiveChat,
-            arguments: settings.arguments,
-            message:
-                'Enter your phone number to chat with support from your account.',
-            child: const HomeOwnerLiveChatPage(),
-          ),
-          settings: settings,
+        return _protectedHomeownerRoute(
+          routeName: homeOwnerLiveChat,
+          arguments: arguments,
+          message:
+              'Enter your phone number to chat with support from your account.',
+          child: const HomeOwnerLiveChatPage(),
         );
       case homeOwnerChatThreads:
-        return _buildRoute(
-          child: _protectedHomeownerRoute(
-            routeName: homeOwnerChatThreads,
-            arguments: settings.arguments,
-            message:
-                'Enter your phone number to open your homeowner message threads.',
-            child: const HomeOwnerChatThreadsPage(),
-          ),
-          settings: settings,
+        return _protectedHomeownerRoute(
+          routeName: homeOwnerChatThreads,
+          arguments: arguments,
+          message:
+              'Enter your phone number to open your homeowner message threads.',
+          child: const HomeOwnerChatThreadsPage(),
         );
       case homeOwnerProjectBids:
-        return _buildRoute(
-          child: _protectedHomeownerRoute(
-            routeName: homeOwnerProjectBids,
-            arguments: settings.arguments,
-            message:
-                'Enter your phone number to review bids and respond to vendors.',
-            child: const HomeOwnerProjectBidsPage(),
-          ),
-          settings: settings,
+        return _protectedHomeownerRoute(
+          routeName: homeOwnerProjectBids,
+          arguments: arguments,
+          message:
+              'Enter your phone number to review bids and respond to vendors.',
+          child: const HomeOwnerProjectBidsPage(),
         );
       case homeOwnerBidVendorChat:
-        return _buildRoute(
-          child: _protectedHomeownerRoute(
-            routeName: homeOwnerBidVendorChat,
-            arguments: settings.arguments,
-            message:
-                'Enter your phone number to chat with a vendor about your bid.',
-            child: const HomeOwnerBidVendorChatPage(),
-          ),
-          settings: settings,
+        return _protectedHomeownerRoute(
+          routeName: homeOwnerBidVendorChat,
+          arguments: arguments,
+          message:
+              'Enter your phone number to chat with a vendor about your bid.',
+          child: const HomeOwnerBidVendorChatPage(),
         );
       case homeOwnerFabricatorProfile:
-        return _buildRoute(
-          child: _protectedHomeownerRoute(
-            routeName: homeOwnerFabricatorProfile,
-            arguments: settings.arguments,
-            child: const HomeOwnerFabricatorProfilePage(),
-          ),
-          settings: settings,
+        return _protectedHomeownerRoute(
+          routeName: homeOwnerFabricatorProfile,
+          arguments: arguments,
+          child: const HomeOwnerFabricatorProfilePage(),
         );
       case homeOwnerCheckout:
-        return _buildRoute(
-          child: _protectedHomeownerRoute(
-            routeName: homeOwnerCheckout,
-            arguments: settings.arguments,
-            message: 'Enter your phone number to continue to checkout.',
-            child: const HomeOwnerCheckoutPage(),
-          ),
-          settings: settings,
+        return _protectedHomeownerRoute(
+          routeName: homeOwnerCheckout,
+          arguments: arguments,
+          message: 'Enter your phone number to continue to checkout.',
+          child: const HomeOwnerCheckoutPage(),
         );
       case homeOwnerCheckoutPaymentProof:
-        final proofArgs = RouteArgs.fromObject(settings.arguments);
-        return _buildRoute(
-          child: _protectedHomeownerRoute(
-            routeName: homeOwnerCheckoutPaymentProof,
-            arguments: settings.arguments,
-            message:
-                'Enter your phone number to continue payment verification.',
-            child: HomeOwnerCheckoutPaymentProofPage.fromRouteArgs(proofArgs),
-          ),
-          settings: settings,
+        final proofArgs = RouteArgs.fromObject(arguments);
+        return _protectedHomeownerRoute(
+          routeName: homeOwnerCheckoutPaymentProof,
+          arguments: arguments,
+          message: 'Enter your phone number to continue payment verification.',
+          child: HomeOwnerCheckoutPaymentProofPage.fromRouteArgs(proofArgs),
         );
       case fabricatorInterface:
-        return _buildRoute(
-          child: const FabricatorInterfacePage(),
-          settings: settings,
-        );
+        return const FabricatorInterfacePage();
       case fabricatorMainGate:
-        return _buildRoute(
-          child: const HomeOwnerInspirationGalleryPage(),
-          settings: RouteSettings(
-            name: settings.name,
-            arguments: const <String, dynamic>{
-              'flowKind': 'mainGate',
-              'flowLabel': 'Main Gate',
-              'materialType': 'UPVC',
-            },
-          ),
-        );
+        return const HomeOwnerInspirationGalleryPage();
       case fabricatorWindowsEstimate:
-        return _buildRoute(
-          child: const HomeOwnerWindowEstimatePage(),
-          settings: settings,
-        );
+        return const HomeOwnerWindowEstimatePage();
       case fabricatorSafetyGrills:
-        return _buildRoute(
-          child: const HomeOwnerSafetyGrillsPage(),
-          settings: RouteSettings(
-            name: settings.name,
-            arguments: const {
-              'flowKind': 'safetyGrills',
-              'flowLabel': 'Railings & Grills',
-              'materialType': 'UPVC',
-            },
-          ),
-        );
+        return const HomeOwnerSafetyGrillsPage();
       case fabricatorWardrobePanels:
-        return _buildRoute(
-          child: const HomeOwnerWardrobePanelsPage(),
-          settings: settings,
-        );
+        return const HomeOwnerWardrobePanelsPage();
       default:
-        return _buildRoute(child: const SplashPage(), settings: settings);
+        return const SplashPage();
     }
-  }
-}
-
-class _HomeownerLegacyNavigatorHost extends StatefulWidget {
-  const _HomeownerLegacyNavigatorHost({
-    required this.routeName,
-    this.routeArguments,
-  });
-
-  final String routeName;
-  final Object? routeArguments;
-
-  @override
-  State<_HomeownerLegacyNavigatorHost> createState() =>
-      _HomeownerLegacyNavigatorHostState();
-}
-
-class _HomeownerLegacyNavigatorHostState
-    extends State<_HomeownerLegacyNavigatorHost> {
-  String? _lastSyncedRouteName;
-  Object? _lastSyncedRouteArguments;
-
-  @override
-  void initState() {
-    super.initState();
-    _lastSyncedRouteName = widget.routeName;
-    _lastSyncedRouteArguments = widget.routeArguments;
-  }
-
-  @override
-  void didUpdateWidget(covariant _HomeownerLegacyNavigatorHost oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.routeName == widget.routeName &&
-        identical(oldWidget.routeArguments, widget.routeArguments)) {
-      return;
-    }
-    _syncLegacyRoute();
-  }
-
-  void _syncLegacyRoute() {
-    final targetRouteName = widget.routeName;
-    final targetRouteArguments = widget.routeArguments;
-    if (_lastSyncedRouteName == targetRouteName &&
-        identical(_lastSyncedRouteArguments, targetRouteArguments)) {
-      return;
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final navigator = AppRouter._legacyNavigatorKey.currentState;
-      if (!mounted || navigator == null) {
-        return;
-      }
-      _lastSyncedRouteName = targetRouteName;
-      _lastSyncedRouteArguments = targetRouteArguments;
-      navigator.pushNamedAndRemoveUntil(
-        targetRouteName,
-        (route) => false,
-        arguments: targetRouteArguments,
-      );
-    });
-  }
-
-  List<Route<dynamic>> _buildInitialRoutes() {
-    return <Route<dynamic>>[
-      AppRouter.onGenerateRoute(
-        RouteSettings(name: widget.routeName, arguments: widget.routeArguments),
-      ),
-    ];
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Navigator(
-      key: AppRouter._legacyNavigatorKey,
-      observers: AppRouter.navigatorObservers,
-      onGenerateInitialRoutes: (navigator, initialRouteName) =>
-          _buildInitialRoutes(),
-      onGenerateRoute: AppRouter.onGenerateRoute,
-    );
   }
 }

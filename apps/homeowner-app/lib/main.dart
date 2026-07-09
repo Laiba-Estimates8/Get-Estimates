@@ -1,6 +1,7 @@
-// Global nav: [AppRouter.onGenerateRoute] uses zero-duration transitions so
-// [pushNamed] screens open on the first frame. [AppTheme] [PageTransitionsTheme]
-// applies if any route uses theme-driven transitions. See app_router.dart.
+// Global nav: homeowner routes run through [AppRouter] and GoRouter-backed
+// zero-duration page transitions so route changes paint on the first frame.
+// [AppTheme] [PageTransitionsTheme] still applies to any explicit route that
+// opts into theme-driven transitions. See app_router.dart.
 import 'package:app/app/app.dart';
 import 'package:app/features/checkout/data/stores/cart_store.dart';
 import 'package:app/features/checkout/data/stores/saved_payment_card_store.dart';
