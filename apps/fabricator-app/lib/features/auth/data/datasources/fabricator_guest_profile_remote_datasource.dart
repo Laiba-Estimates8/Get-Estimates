@@ -51,6 +51,10 @@ class FabricatorGuestProfileRemoteDataSource {
       },
     );
     final existing = snapshot.data() ?? const <String, dynamic>{};
+    final verificationDocument = await _firestore
+        .collection('fabricators_verification')
+        .doc(user.uid)
+        .get();
     final accountStatus = (existing['accountStatus'] ?? '')
         .toString()
         .trim()
@@ -67,6 +71,16 @@ class FabricatorGuestProfileRemoteDataSource {
         accountStatus == 'verification_pending' ||
         accountStatus == 'pending' ||
         verificationStatus == 'pending';
+    final verificationDocStatus = (verificationDocument.data()?['status'] ?? '')
+        .toString()
+        .trim()
+        .toLowerCase();
+    final hasPendingVerificationSubmission =
+        verificationDocument.exists &&
+        (verificationDocStatus == 'pending' ||
+            verificationDocStatus == 'submitted' ||
+            verificationDocStatus == 'under_review' ||
+            verificationDocStatus == 'awaiting_approval');
 
     final payload = <String, dynamic>{
       'uid': user.uid,
@@ -87,7 +101,7 @@ class FabricatorGuestProfileRemoteDataSource {
       payload['role'] = 'fabricator';
     }
 
-    if (!isApproved && !isPending) {
+    if (!isApproved && (!isPending || !hasPendingVerificationSubmission)) {
       payload['accountStatus'] = 'verification_required';
       payload['verificationStatus'] = 'not_submitted';
     }
