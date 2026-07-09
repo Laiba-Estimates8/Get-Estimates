@@ -131,7 +131,7 @@ class FabricatorApprovalRejectedSheet extends StatelessWidget {
                       await Future<void>.delayed(Duration.zero);
                       if (!launchContext.mounted) return;
                       GoRouter.of(launchContext).pushNamed(
-                        AppRouter.fabricatorLiveChat,
+                        AppRouter.fabricatorMessages,
                         extra: <String, dynamic>{
                           AppRouter.fabricatorPopRouteKey:
                               AppRouter.fabricatorInterface,

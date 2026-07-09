@@ -124,19 +124,19 @@ class _FabricatorHelpPageState extends State<FabricatorHelpPage> {
                         final result = await FabricatorAuthGate.requireAuth(
                           context,
                           intent: FabricatorAuthIntent(
-                            routeName: AppRouter.fabricatorLiveChat,
+                            routeName: AppRouter.fabricatorMessages,
                             routeArguments: extra,
                           ),
-                          title: 'Log in to chat with support',
+                          title: 'Log in to open your messages',
                           message:
-                              'Enter your phone number to start a support chat with Get Estimates.',
+                              'Enter your phone number to open your support and project chats.',
                         );
                         if (!context.mounted ||
                             result != FabricatorAuthRequirementResult.granted) {
                           return;
                         }
                         context.pushNamed(
-                          AppRouter.fabricatorLiveChat,
+                          AppRouter.fabricatorMessages,
                           extra: extra,
                         );
                       },
