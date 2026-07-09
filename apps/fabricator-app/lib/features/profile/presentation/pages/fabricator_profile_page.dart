@@ -3,6 +3,7 @@ import 'package:app/core/di/injector.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/router/route_payloads.dart';
+import 'package:app/core/logging/fabricator_logger.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_theme_controller.dart';
 import 'package:app/features/auth/domain/entities/fabricator_auth_access_state.dart';
@@ -37,15 +38,32 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
   }
 
   Future<void> _confirmLogout(BuildContext context) async {
+    final traceId = FabricatorLogger.traceId('profile-logout');
+    FabricatorLogger.uiAction('profile_logout_tap', <String, Object?>{
+      'traceId': traceId,
+      'feature': 'profile',
+      'routeName': AppRouter.fabricatorProfile,
+    });
     final confirmed = await AppMessagePopup.confirm(
       context,
       title: 'Are you sure?',
       message: 'Are you sure you want to log out of your account?',
       confirmLabel: 'Logout',
     );
+    FabricatorLogger.uiAction('profile_logout_confirm_result', <String, Object?>{
+      'traceId': traceId,
+      'feature': 'profile',
+      'routeName': AppRouter.fabricatorProfile,
+      'confirmed': confirmed,
+    });
     if (!confirmed || !context.mounted) {
       return;
     }
+    FabricatorLogger.uiAction('profile_logout_signout_start', <String, Object?>{
+      'traceId': traceId,
+      'feature': 'profile',
+      'routeName': AppRouter.fabricatorProfile,
+    });
     await context.read<ProfileCubit>().signOut();
   }
 
@@ -177,7 +195,8 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
                             data.sx(16),
                             data.sy(59),
                             data.sx(16),
-                            data.fabricatorBottomNavOuterHeight + data.sy(20),
+                            data.fabricatorNavOverlayHeight(context) +
+                                data.sy(64),
                           ),
                           child: Column(
                             children: [
@@ -817,35 +836,40 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
     return SizedBox(
       width: double.infinity,
       height: data.sy(52).clamp(48.0, 54.0),
-      child: InkWell(
-        onTap: enabled ? onTap : null,
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: data.sx(12)),
-          child: Row(
-            children: [
-              Icon(
-                icon,
-                color: labelColor.withValues(alpha: enabled ? 1 : 0.45),
-                size: data.sr(16),
-              ),
-              SizedBox(width: data.sx(20)),
-              Text(
-                label,
-                style: TextStyle(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: enabled ? onTap : null,
+          splashColor: labelColor.withValues(alpha: 0.08),
+          highlightColor: labelColor.withValues(alpha: 0.04),
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: data.sx(12)),
+            child: Row(
+              children: [
+                Icon(
+                  icon,
                   color: labelColor.withValues(alpha: enabled ? 1 : 0.45),
-                  fontSize: data.sp(14).clamp(12.0, 14.0),
-                  fontWeight: FontWeight.w500,
+                  size: data.sr(16),
                 ),
-              ),
-              if (!enabled) ...[
-                const Spacer(),
-                SizedBox(
-                  width: data.sr(16),
-                  height: data.sr(16),
-                  child: const CircularProgressIndicator(strokeWidth: 2),
+                SizedBox(width: data.sx(20)),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      color: labelColor.withValues(alpha: enabled ? 1 : 0.45),
+                      fontSize: data.sp(14).clamp(12.0, 14.0),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
                 ),
+                if (!enabled)
+                  SizedBox(
+                    width: data.sr(16),
+                    height: data.sr(16),
+                    child: const CircularProgressIndicator(strokeWidth: 2),
+                  ),
               ],
-            ],
+            ),
           ),
         ),
       ),

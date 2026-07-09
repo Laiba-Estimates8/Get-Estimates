@@ -212,6 +212,8 @@ class ProfileRepositoryImpl implements ProfileRepository {
     );
     try {
       await _remoteDataSource.signOut();
+      await _localStorageService.clearPendingPhoneAuth();
+      await _localStorageService.clearPendingFabricatorAuthIntent();
       await _localStorageService.setIsLoggedIn(false);
       await _localDataSource.clearCurrentProfile();
       FabricatorLogger.repositoryWriteSuccess(
@@ -248,6 +250,8 @@ class ProfileRepositoryImpl implements ProfileRepository {
     try {
       await _remoteDataSource.requestCurrentAccountDeletion();
       await _remoteDataSource.signOut();
+      await _localStorageService.clearPendingPhoneAuth();
+      await _localStorageService.clearPendingFabricatorAuthIntent();
       await _localStorageService.setIsLoggedIn(false);
       await _localDataSource.clearCurrentProfile();
       FabricatorLogger.repositoryWriteSuccess(

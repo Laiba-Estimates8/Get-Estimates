@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app/core/logging/fabricator_logger.dart';
 import 'package:app/core/result/result.dart';
 import 'package:app/features/profile/application/usecases/request_account_deletion_usecase.dart';
 import 'package:app/features/profile/application/usecases/sign_out_usecase.dart';
@@ -65,8 +66,56 @@ class ProfileCubit extends Cubit<ProfileState> {
   StreamSubscription<Result<FabricatorProfile>>? _subscription;
   bool _isSigningOut = false;
 
+  Future<void> _cancelProfileWatch(String operation) async {
+    final subscription = _subscription;
+    if (subscription == null) {
+      return;
+    }
+    _subscription = null;
+    final traceId = FabricatorLogger.traceId('profile-cubit');
+    FabricatorLogger.info('profile_cubit_step', <String, Object?>{
+      'traceId': traceId,
+      'feature': 'profile',
+      'route': 'profile',
+      'operation': operation,
+      'step': 'cancel_profile_watch_start',
+    });
+    try {
+      await subscription.cancel().timeout(const Duration(seconds: 2));
+      FabricatorLogger.info('profile_cubit_step', <String, Object?>{
+        'traceId': traceId,
+        'feature': 'profile',
+        'route': 'profile',
+        'operation': operation,
+        'step': 'cancel_profile_watch_done',
+      });
+    } on TimeoutException {
+      FabricatorLogger.warning('profile_cubit_step', <String, Object?>{
+        'traceId': traceId,
+        'feature': 'profile',
+        'route': 'profile',
+        'operation': operation,
+        'step': 'cancel_profile_watch_timeout',
+      });
+    } catch (error, stackTrace) {
+      FabricatorLogger.error(
+        'profile_cubit_step',
+        <String, Object?>{
+          'traceId': traceId,
+          'feature': 'profile',
+          'route': 'profile',
+          'operation': operation,
+          'step': 'cancel_profile_watch_error',
+          'errorType': error.runtimeType.toString(),
+        },
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
   Future<void> initialize({String? userId}) async {
-    await _subscription?.cancel();
+    await _cancelProfileWatch('initialize');
     emit(
       state.copyWith(
         loading: true,
@@ -100,12 +149,33 @@ class ProfileCubit extends Cubit<ProfileState> {
 
   Future<void> signOut() async {
     _isSigningOut = true;
-    await _subscription?.cancel();
-    _subscription = null;
+    final traceId = FabricatorLogger.traceId('profile-cubit');
+    FabricatorLogger.info('profile_cubit_step', <String, Object?>{
+      'traceId': traceId,
+      'feature': 'profile',
+      'route': 'profile',
+      'operation': 'signOut',
+      'step': 'sign_out_start',
+    });
+    await _cancelProfileWatch('signOut');
     emit(state.copyWith(processing: true, clearError: true));
+    FabricatorLogger.info('profile_cubit_step', <String, Object?>{
+      'traceId': traceId,
+      'feature': 'profile',
+      'route': 'profile',
+      'operation': 'signOut',
+      'step': 'sign_out_usecase_start',
+    });
     final result = await _signOut();
     result.when(
       success: (_) {
+        FabricatorLogger.info('profile_cubit_step', <String, Object?>{
+          'traceId': traceId,
+          'feature': 'profile',
+          'route': 'profile',
+          'operation': 'signOut',
+          'step': 'sign_out_success',
+        });
         emit(
           state.copyWith(
             processing: false,
@@ -116,6 +186,14 @@ class ProfileCubit extends Cubit<ProfileState> {
       },
       failure: (failure) {
         _isSigningOut = false;
+        FabricatorLogger.warning('profile_cubit_step', <String, Object?>{
+          'traceId': traceId,
+          'feature': 'profile',
+          'route': 'profile',
+          'operation': 'signOut',
+          'step': 'sign_out_failure',
+          'message': failure.message,
+        });
         emit(state.copyWith(processing: false, error: failure.message));
       },
     );
@@ -123,12 +201,33 @@ class ProfileCubit extends Cubit<ProfileState> {
 
   Future<void> requestAccountDeletion() async {
     _isSigningOut = true;
-    await _subscription?.cancel();
-    _subscription = null;
+    final traceId = FabricatorLogger.traceId('profile-cubit');
+    FabricatorLogger.info('profile_cubit_step', <String, Object?>{
+      'traceId': traceId,
+      'feature': 'profile',
+      'route': 'profile',
+      'operation': 'requestAccountDeletion',
+      'step': 'delete_account_start',
+    });
+    await _cancelProfileWatch('requestAccountDeletion');
     emit(state.copyWith(processing: true, clearError: true));
+    FabricatorLogger.info('profile_cubit_step', <String, Object?>{
+      'traceId': traceId,
+      'feature': 'profile',
+      'route': 'profile',
+      'operation': 'requestAccountDeletion',
+      'step': 'delete_account_usecase_start',
+    });
     final result = await _requestAccountDeletion();
     result.when(
       success: (_) {
+        FabricatorLogger.info('profile_cubit_step', <String, Object?>{
+          'traceId': traceId,
+          'feature': 'profile',
+          'route': 'profile',
+          'operation': 'requestAccountDeletion',
+          'step': 'delete_account_success',
+        });
         emit(
           state.copyWith(
             processing: false,
@@ -139,6 +238,14 @@ class ProfileCubit extends Cubit<ProfileState> {
       },
       failure: (failure) {
         _isSigningOut = false;
+        FabricatorLogger.warning('profile_cubit_step', <String, Object?>{
+          'traceId': traceId,
+          'feature': 'profile',
+          'route': 'profile',
+          'operation': 'requestAccountDeletion',
+          'step': 'delete_account_failure',
+          'message': failure.message,
+        });
         emit(state.copyWith(processing: false, error: failure.message));
       },
     );
@@ -150,7 +257,7 @@ class ProfileCubit extends Cubit<ProfileState> {
 
   @override
   Future<void> close() async {
-    await _subscription?.cancel();
+    await _cancelProfileWatch('close');
     return super.close();
   }
 }
