@@ -129,6 +129,11 @@ Important fields:
 - `saved_estimates`: `userId`, estimate payload, update timestamps
 - `notifications`: `targetUserId`, read state, type, destination context
 
+Notification write note:
+
+- end users can read and write notification documents that target their own uid through `targetUserId` or legacy `userId`
+- homeowner mark-read flows rely on that direct owner-write contract
+
 Required indexes:
 
 - `support_threads(participants array-contains, updatedAt desc)`

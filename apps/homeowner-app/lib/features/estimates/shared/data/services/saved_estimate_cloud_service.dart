@@ -176,6 +176,29 @@ class SavedEstimateCloudService {
       if (folderIconId != null && folderIconId.trim().isNotEmpty) {
         EstimateFolderIcons.putFolderIconId(cloudPayload, folderIconId.trim());
       }
+      final tokenResult = await user.getIdTokenResult(true);
+      HomeownerLogger.info('saved_estimate_auth_context', <String, Object?>{
+        'feature': 'estimates',
+        'route': screenName,
+        'uid': user.uid,
+        'isAnonymous': user.isAnonymous,
+        'providerIds': user.providerData.map((p) => p.providerId).toList(),
+        'signInProvider': tokenResult.signInProvider,
+        'claims': tokenResult.claims?.toString(),
+        'tokenLength': tokenResult.token?.length,
+        'documentPath': 'saved_estimates/$docId',
+        'designId': designId,
+        'title': title,
+      });
+      HomeownerLogger.info('saved_estimate_cloud_payload', <String, Object?>{
+        'feature': 'estimates',
+        'route': screenName,
+        'uid': user.uid,
+        'documentPath': 'saved_estimates/$docId',
+        'designId': designId,
+        'title': title,
+        'payload': cloudPayload.toString(),
+      });
       await firestore
           .collection('saved_estimates')
           .doc(docId)
