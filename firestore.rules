@@ -951,27 +951,30 @@ service cloud.firestore {
     match /users/{uid} {
       allow get: if isSignedIn() && (
         request.auth.uid == uid ||
-        isAdminOrSupport() ||
-        true
+        isProjectAdminUid() ||
+        isEmailSuperAdmin() ||
+        isOfficeSuiteEmail()
       );
       allow list: if isSignedIn() && (
-        true
+        request.auth.uid == uid ||
+        isProjectAdminUid() ||
+        isEmailSuperAdmin() ||
+        isOfficeSuiteEmail()
       );
       allow create: if isSignedIn() && (
         request.auth.uid == uid ||
         isProjectAdminUid() ||
-        isOfficeSuperAdmin() ||
-        hasAnyRole(['operationsmanager', 'admin', 'hr'])
+        isEmailSuperAdmin() ||
+        isOfficeSuiteEmail()
       );
       allow update: if isSignedIn() && (
         request.auth.uid == uid ||
         isProjectAdminUid() ||
-        isOfficeSuperAdmin() ||
-        hasAnyRole(['operationsmanager', 'admin', 'hr', 'qc'])
+        isEmailSuperAdmin() ||
+        isOfficeSuiteEmail()
       );
-      allow delete: if isAdminIncludingProjectUid() ||
-        isOfficeSuperAdmin() ||
-        hasRole('operationsmanager');
+      allow delete: if isProjectAdminUid() ||
+        isEmailSuperAdmin();
     }
 
     // Public gallery. Only admin/support can curate gallery items.
@@ -1072,18 +1075,20 @@ service cloud.firestore {
     match /bid_projects/{projectId} {
       // Homeowners post projects; fabricators read listings matching their
       // category/sub-category and city.
+      allow get: if isSignedIn() &&
+        resource.data.homeownerId == request.auth.uid;
       allow get: if isSignedIn() && (
         canReadBidProject(resource.data) ||
         fabricatorHasOwnBidProjectResponse(projectId)
       );
+      allow list: if isSignedIn() &&
+        resource.data.homeownerId == request.auth.uid;
       allow list: if isSignedIn() && (
         isAdminOrSupport() ||
         isOfficeBidStaff() ||
         isProjectAdminUid() ||
         isEmailSuperAdmin()
       );
-      allow list: if isSignedIn() &&
-        resource.data.homeownerId == request.auth.uid;
       allow list: if isSignedIn();
       allow create: if isSignedIn() &&
         isHomeownerAppUser() &&
@@ -1155,6 +1160,10 @@ service cloud.firestore {
 
       //1:1 chat between listing homeowner and a fabricator (vendorId = fabricator uid).
       match /vendor_chats/{vendorId} {
+        allow read: if isSignedIn() &&
+          bidProjectDoc(projectId).data.homeownerId == request.auth.uid;
+        allow create, update: if isSignedIn() &&
+          bidProjectDoc(projectId).data.homeownerId == request.auth.uid;
         allow read: if isSignedIn() && (
           isAdminOrSupport() ||
           isOfficeBidStaff() ||
@@ -1169,6 +1178,14 @@ service cloud.firestore {
         );
         allow delete: if false;
         match /messages/{messageId} {
+          allow read: if isSignedIn() &&
+            bidProjectDoc(projectId).data.homeownerId == request.auth.uid;
+          allow create: if isSignedIn() &&
+            request.resource.data.senderId == request.auth.uid &&
+            bidProjectDoc(projectId).data.homeownerId == request.auth.uid &&
+            request.resource.data.text is string &&
+            request.resource.data.text.size() >= 0 &&
+            request.resource.data.text.size() < 8000;
           allow read: if isSignedIn() && (
             isAdminOrSupport() ||
             isOfficeBidStaff() ||
@@ -1394,6 +1411,12 @@ service cloud.firestore {
 
     // Support chat threads and messages.
     match /support_threads/{threadId} {
+      allow create: if isSignedIn() &&
+        isOwnHomeownerSupportThreadId(threadId);
+      allow read: if isSignedIn() &&
+        isOwnHomeownerSupportThreadId(threadId);
+      allow update: if isSignedIn() &&
+        isOwnHomeownerSupportThreadId(threadId);
       allow create: if isSignedIn() && (
         isAdminOrSupport() ||
         isOwnFabricatorSupportThreadId(threadId) ||
@@ -1419,6 +1442,11 @@ service cloud.firestore {
     }
 
     match /support_threads/{threadId}/messages/{messageId} {
+      allow read: if isSignedIn() &&
+        isOwnHomeownerSupportThreadId(threadId);
+      allow create: if isSignedIn() &&
+        isOwnHomeownerSupportThreadId(threadId) &&
+        request.resource.data.senderId == request.auth.uid;
       allow read: if isSignedIn() && (
         isSupportDeskStaff() ||
         isOfficeStaff() ||
