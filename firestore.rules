@@ -510,8 +510,31 @@ service cloud.firestore {
 
     function savedEstimateOwnedByCaller(data) {
       return isSignedIn() &&
+        data != null &&
         data.userId is string &&
         data.userId == request.auth.uid;
+    }
+
+    function savedEstimateDocOwnedByCaller(docId) {
+      return isSignedIn() &&
+        docId is string &&
+        docId.matches('^' + request.auth.uid + '_.*');
+    }
+
+    function notificationOwnedByCaller(data) {
+      return isSignedIn() &&
+        data != null && (
+          (
+            'targetUserId' in data &&
+            data.targetUserId is string &&
+            data.targetUserId == request.auth.uid
+          ) ||
+          (
+            'userId' in data &&
+            data.userId is string &&
+            data.userId == request.auth.uid
+          )
+        );
     }
 
     function isCallerSupportThreadParticipant(data) {
@@ -1457,8 +1480,9 @@ service cloud.firestore {
     // Saved estimates — homeowners store and retrieve their own estimates.
     match /saved_estimates/{docId} {
       allow get: if isSignedIn() && (
-        isAdminOrSupport() ||
-        savedEstimateOwnedByCaller(resource.data)
+        savedEstimateOwnedByCaller(resource.data) ||
+        savedEstimateDocOwnedByCaller(docId) ||
+        isAdminOrSupport()
       );
       allow list: if isSignedIn() && (
         savedEstimateOwnedByCaller(resource.data) ||
@@ -1466,19 +1490,33 @@ service cloud.firestore {
         isEmailSuperAdmin()
       );
       allow create: if isSignedIn() && (
-        isAdminOrSupport() ||
-        savedEstimateOwnedByCaller(request.resource.data)
+        savedEstimateOwnedByCaller(request.resource.data) ||
+        savedEstimateDocOwnedByCaller(docId) ||
+        isAdminOrSupport()
       );
       allow update: if isSignedIn() && (
-        isAdminOrSupport() ||
         (
-          savedEstimateOwnedByCaller(resource.data) &&
-          savedEstimateOwnedByCaller(request.resource.data)
-        )
+          (
+            savedEstimateOwnedByCaller(resource.data) ||
+            savedEstimateDocOwnedByCaller(docId)
+          ) &&
+          (
+            savedEstimateOwnedByCaller(request.resource.data) ||
+            savedEstimateDocOwnedByCaller(docId)
+          )
+        ) ||
+        isAdminOrSupport()
+      );
+      allow write: if isSignedIn() && (
+        savedEstimateDocOwnedByCaller(docId) ||
+        savedEstimateOwnedByCaller(resource.data) ||
+        savedEstimateOwnedByCaller(request.resource.data) ||
+        isAdminOrSupport()
       );
       allow delete: if isSignedIn() && (
-        isAdminOrSupport() ||
-        savedEstimateOwnedByCaller(resource.data)
+        savedEstimateOwnedByCaller(resource.data) ||
+        savedEstimateDocOwnedByCaller(docId) ||
+        isAdminOrSupport()
       );
     }
 
@@ -1487,25 +1525,26 @@ service cloud.firestore {
     // Admin/support can read and write all notifications.
     match /notifications/{notificationId} {
       allow get: if isSignedIn() && (
-        isAdminOrSupport() ||
-        resource.data.targetUserId == request.auth.uid ||
-        resource.data.userId == request.auth.uid
+        notificationOwnedByCaller(resource.data) ||
+        isAdminOrSupport()
       );
       allow list: if isSignedIn() && (
-        resource.data.targetUserId == request.auth.uid ||
-        resource.data.userId == request.auth.uid ||
+        notificationOwnedByCaller(resource.data) ||
         isProjectAdminUid() ||
         isEmailSuperAdmin()
       );
       allow create: if isSignedIn() && (
-        isAdminOrSupport() ||
-        request.resource.data.targetUserId == request.auth.uid ||
-        request.resource.data.userId == request.auth.uid
+        notificationOwnedByCaller(request.resource.data) ||
+        isAdminOrSupport()
       );
       allow update: if isSignedIn() && (
-        isAdminOrSupport() ||
-        resource.data.targetUserId == request.auth.uid ||
-        resource.data.userId == request.auth.uid
+        notificationOwnedByCaller(resource.data) ||
+        isAdminOrSupport()
+      );
+      allow write: if isSignedIn() && (
+        notificationOwnedByCaller(resource.data) ||
+        notificationOwnedByCaller(request.resource.data) ||
+        isAdminOrSupport()
       );
       allow delete: if isAdminOrSupport();
     }

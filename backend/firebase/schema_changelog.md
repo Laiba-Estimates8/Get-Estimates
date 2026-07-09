@@ -12,6 +12,30 @@ Record a new entry whenever one or more of these change:
 - Storage policy
 - hosting-backed backend contract that changes app/backend behavior
 
+## 2026-07-09 - Notification Read-State Owner Update Alignment
+
+- `schema_version`: `2026.07.09.1`
+- `firestore_rules_version`: `2026.07.09.1`
+- `firestore_indexes_version`: `2026.07.08.1`
+- `storage_policy_version`: `2026.07.04.3`
+
+What changed:
+
+- root Firestore rules now use an explicit shared ownership helper for `notifications/{notificationId}`
+- root Firestore rules now grant direct owner write access for `notifications/{notificationId}` when the doc targets the signed-in uid through `targetUserId` or legacy `userId`
+- root Firestore rules now grant direct owner write access for `saved_estimates/{docId}` when the saved estimate belongs to the signed-in `userId`
+- direct get, list, create, and write ownership checks now use the same owner helpers on both collections
+
+Why:
+
+- live homeowner notification logs still showed `markAllRead` failing on `notifications/{id}` after the narrower owner-update refinement
+- live homeowner estimate-save logs also showed `saved_estimates/{docId}` writes failing even though the app payload includes `userId`
+- the simplest reliable shared backend fix is to flatten both paths to direct owner-write access so the runtime contract matches the app's existing homeowner-owned write behavior
+
+Related migration record:
+
+- [2026-07-09-001-notification-read-state-owner-update-alignment.md](./migrations/2026-07-09-001-notification-read-state-owner-update-alignment.md)
+
 ## 2026-07-08 - Bid Marketplace Signed-In List Compatibility
 
 - `schema_version`: `2026.07.08.1`
