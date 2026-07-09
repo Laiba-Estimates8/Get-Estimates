@@ -115,6 +115,9 @@ bool isFabricatorPendingApprovalUser(Map<String, dynamic>? userData) {
   if (!isFabricatorRoleAllowed(userData)) return false;
   final accountStatus = normalizedFabricatorAccountStatus(userData);
   final verificationStatus = normalizedFabricatorVerificationStatus(userData);
+  if (verificationStatus == 'not_submitted') {
+    return false;
+  }
   bool isPendingLike(String value) {
     if (value.isEmpty) return false;
     return value == 'verification_pending' ||

@@ -226,7 +226,7 @@ class _FabricatorVerificationPageState
           return ResponsivePage(
             designWidth: _designWidth,
             designHeight: _designHeight,
-            backgroundColor: const Color(0xFFF4F7F5),
+            backgroundColor: AppColors.isDark(context) ? AppColors.darkBackground :const Color(0xFFF4F7F5) ,
             statusBarForegroundColor: Colors.black,
             builder: (context, data) {
               final isDark = AppColors.isDark(context);

@@ -21,6 +21,10 @@ Future<void> mergeFabricatorUserDocAfterPhoneSignIn({
     'traceId': traceId,
   });
   final existing = await ref.get();
+  final verificationDocument = await FirebaseFirestore.instance
+      .collection('fabricators_verification')
+      .doc(user.uid)
+      .get();
   FabricatorLogger.info(
     existing.exists ? 'firestore_query_success' : 'firestore_query_empty',
     {
@@ -84,7 +88,18 @@ Future<void> mergeFabricatorUserDocAfterPhoneSignIn({
         prevAccountStatus == 'active' ||
         prevAccountStatus == 'approved' ||
         prevVerificationStatus == 'approved';
-    if (!isApproved) {
+    final verificationDocStatus =
+        (verificationDocument.data()?['status'] as String?)
+            ?.trim()
+            .toLowerCase() ??
+        '';
+    final hasPendingVerificationSubmission =
+        verificationDocument.exists &&
+        (verificationDocStatus == 'pending' ||
+            verificationDocStatus == 'submitted' ||
+            verificationDocStatus == 'under_review' ||
+            verificationDocStatus == 'awaiting_approval');
+    if (!isApproved && !hasPendingVerificationSubmission) {
       payload['accountStatus'] = desiredAccountStatus;
       payload['verificationStatus'] = desiredVerificationStatus;
     }
