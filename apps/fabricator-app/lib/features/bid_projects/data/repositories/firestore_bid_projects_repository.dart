@@ -150,47 +150,6 @@ class FirestoreFabricatorBidProjectsRepository
     };
   }
 
-  Stream<T> _logFirestoreStreamErrors<T>(
-    Stream<T> source, {
-    required Stopwatch stopwatch,
-    required String traceId,
-    required String operation,
-    required String collection,
-    required String queryShape,
-    required List<String> filters,
-    List<String> orderBy = const [],
-    int? limit,
-    String uid = '',
-    String city = '',
-    String route = '',
-  }) {
-    return source.transform(
-      StreamTransformer<T, T>.fromHandlers(
-        handleError: (error, stackTrace, sink) {
-          _logFirestoreEvent(
-            'firestore_query_error',
-            _firestoreLogFields(
-              traceId: traceId,
-              operation: operation,
-              collection: collection,
-              queryShape: queryShape,
-              filters: filters,
-              orderBy: orderBy,
-              limit: limit,
-              uid: uid,
-              city: city,
-              route: route,
-              durationMs: stopwatch.elapsedMilliseconds,
-            ),
-            error: error,
-            stackTrace: stackTrace,
-          );
-          sink.addError(error, stackTrace);
-        },
-      ),
-    );
-  }
-
   String _postedAgo(DateTime? createdAt) {
     if (createdAt == null) return '';
     final diff = DateTime.now().difference(createdAt);
@@ -1032,92 +991,203 @@ class FirestoreFabricatorBidProjectsRepository
       final traceId = _traceId('watch_bid_threads');
       final stopwatch = Stopwatch()..start();
       const operation = 'watch_bid_threads';
-      final filters = <String>['vendorId == ${user.uid}'];
+      final filters = <String>['submittedBid.vendorId == ${user.uid}'];
       _logFirestoreEvent(
         'firestore_query_start',
         _firestoreLogFields(
           traceId: traceId,
           operation: operation,
-          collection: 'vendor_chats',
-          queryShape: 'collectionGroup(vendor_chats).where(vendorId).snapshots',
+          collection: 'bid_projects/{projectId}/vendor_chats/{vendorId}/messages',
+          queryShape: 'submitted_bid_projects + latest_vendor_chat_message',
           filters: filters,
           uid: user.uid,
         ),
       );
-      final stream = _firestore
-          .collectionGroup('vendor_chats')
-          .where('vendorId', isEqualTo: user.uid)
-          .snapshots();
-      return _logFirestoreStreamErrors<QuerySnapshot<Map<String, dynamic>>>(
-        stream,
-        stopwatch: stopwatch,
-        traceId: traceId,
-        operation: operation,
-        collection: 'vendor_chats',
-        queryShape: 'collectionGroup(vendor_chats).where(vendorId).snapshots',
-        filters: filters,
-        uid: user.uid,
-      ).map((snapshot) {
-        final threads =
-            snapshot.docs
-                .map((doc) {
-                  final data = doc.data();
-                  final projectTitle = (data['projectTitle'] ?? 'Project')
-                      .toString()
-                      .trim();
-                  final preview = (data['lastMessage'] ?? '').toString().trim();
-                  return FabricatorBidThreadSummary(
-                    bidProjectId: (data['bidProjectId'] ?? '')
-                        .toString()
-                        .trim(),
-                    vendorId: (data['vendorId'] ?? '').toString().trim(),
-                    homeownerId: (data['homeownerId'] ?? '').toString().trim(),
-                    projectTitle: projectTitle.isEmpty
-                        ? 'Project'
-                        : projectTitle,
-                    peerTitle: (data['homeownerName'] ?? 'Customer')
-                        .toString()
-                        .trim(),
-                    preview: preview.isEmpty
-                        ? 'Tap to open conversation'
-                        : preview,
-                    lastMessageType: (data['lastMessageType'] ?? 'text')
-                        .toString()
-                        .trim(),
-                    lastMessageAt: bidProjectsDateTime(
-                      data['lastMessageAt'] ?? data['updatedAt'],
-                    ),
-                    lastSenderId: (data['lastSenderId'] ?? '')
-                        .toString()
-                        .trim(),
-                  );
-                })
-                .where((thread) => thread.bidProjectId.isNotEmpty)
-                .toList()
-              ..sort((a, b) {
-                final aTime =
-                    a.lastMessageAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-                final bTime =
-                    b.lastMessageAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-                return bTime.compareTo(aTime);
-              });
+      late final StreamController<List<FabricatorBidThreadSummary>> controller;
+      StreamSubscription<List<FabricatorSubmittedBidProject>>? submittedSub;
+      final messageSubs =
+          <String, StreamSubscription<QuerySnapshot<Map<String, dynamic>>>>{};
+      final submittedByProject = <String, FabricatorSubmittedBidProject>{};
+      final threadByProject = <String, FabricatorBidThreadSummary>{};
+
+      FabricatorBidThreadSummary buildFallbackThread(
+        FabricatorSubmittedBidProject project,
+      ) {
+        return FabricatorBidThreadSummary(
+          bidProjectId: project.bidProjectId,
+          vendorId: user.uid,
+          homeownerId: '',
+          projectTitle: project.title.trim().isEmpty ? 'Project' : project.title,
+          peerTitle: project.customerName.trim().isEmpty
+              ? 'Customer'
+              : project.customerName.trim(),
+          preview: 'Tap to open conversation',
+          lastMessageType: 'text',
+          lastMessageAt: project.submittedAt,
+          lastSenderId: '',
+        );
+      }
+
+      String previewForMessage(Map<String, dynamic> data) {
+        final messageType = (data['messageType'] ?? 'text').toString().trim();
+        if (messageType == 'image') {
+          return 'Photo';
+        }
+        final preview = (data['text'] ?? '').toString().trim();
+        return preview.isEmpty ? 'Tap to open conversation' : preview;
+      }
+
+      FabricatorBidThreadSummary buildThreadFromLatestMessage(
+        FabricatorSubmittedBidProject project,
+        Map<String, dynamic> data,
+      ) {
+        return FabricatorBidThreadSummary(
+          bidProjectId: project.bidProjectId,
+          vendorId: user.uid,
+          homeownerId: '',
+          projectTitle: project.title.trim().isEmpty ? 'Project' : project.title,
+          peerTitle: project.customerName.trim().isEmpty
+              ? 'Customer'
+              : project.customerName.trim(),
+          preview: previewForMessage(data),
+          lastMessageType: (data['messageType'] ?? 'text').toString().trim(),
+          lastMessageAt: bidProjectsDateTime(data['createdAt']),
+          lastSenderId: (data['senderId'] ?? '').toString().trim(),
+        );
+      }
+
+      void emitThreads() {
+        final threads = threadByProject.values.toList()
+          ..sort((a, b) {
+            final aTime =
+                a.lastMessageAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+            final bTime =
+                b.lastMessageAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+            return bTime.compareTo(aTime);
+          });
         _logFirestoreEvent(
           threads.isEmpty ? 'firestore_query_empty' : 'firestore_query_success',
           _firestoreLogFields(
             traceId: traceId,
             operation: operation,
-            collection: 'vendor_chats',
-            queryShape:
-                'collectionGroup(vendor_chats).where(vendorId).snapshots',
+            collection: 'bid_projects/{projectId}/vendor_chats/{vendorId}/messages',
+            queryShape: 'submitted_bid_projects + latest_vendor_chat_message',
             filters: filters,
             uid: user.uid,
             durationMs: stopwatch.elapsedMilliseconds,
             resultCount: threads.length,
-            rawCount: snapshot.docs.length,
+            rawCount: submittedByProject.length,
           ),
         );
-        return threads;
-      });
+        controller.add(threads);
+      }
+
+      void listenProjectMessages(FabricatorSubmittedBidProject project) {
+        if (project.bidProjectId.trim().isEmpty ||
+            messageSubs.containsKey(project.bidProjectId)) {
+          return;
+        }
+        final stream = _firestore
+            .collection('bid_projects')
+            .doc(project.bidProjectId)
+            .collection('vendor_chats')
+            .doc(user.uid)
+            .collection('messages')
+            .orderBy('createdAt', descending: true)
+            .limit(1)
+            .snapshots();
+        messageSubs[project.bidProjectId] = stream.listen(
+          (snapshot) {
+            if (snapshot.docs.isEmpty) {
+              threadByProject[project.bidProjectId] = buildFallbackThread(
+                submittedByProject[project.bidProjectId] ?? project,
+              );
+            } else {
+              final latestProject =
+                  submittedByProject[project.bidProjectId] ?? project;
+              threadByProject[project.bidProjectId] =
+                  buildThreadFromLatestMessage(
+                    latestProject,
+                    snapshot.docs.first.data(),
+                  );
+            }
+            emitThreads();
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            _logFirestoreEvent(
+              'firestore_query_error',
+              _firestoreLogFields(
+                traceId: traceId,
+                operation: '$operation.latest_message',
+                collection:
+                    'bid_projects/${project.bidProjectId}/vendor_chats/${user.uid}/messages',
+                documentPath:
+                    'bid_projects/${project.bidProjectId}/vendor_chats/${user.uid}/messages',
+                queryShape: 'orderBy(createdAt desc).limit(1).snapshots',
+                uid: user.uid,
+                durationMs: stopwatch.elapsedMilliseconds,
+              ),
+              error: error,
+              stackTrace: stackTrace,
+            );
+            controller.addError(error, stackTrace);
+          },
+        );
+      }
+
+      controller = StreamController<List<FabricatorBidThreadSummary>>.broadcast(
+        onCancel: () async {
+          await submittedSub?.cancel();
+          for (final sub in messageSubs.values) {
+            await sub.cancel();
+          }
+        },
+      );
+
+      submittedSub = watchMySubmittedBids().listen(
+        (projects) {
+          final activeIds = <String>{};
+          for (final project in projects) {
+            if (project.bidProjectId.trim().isEmpty) {
+              continue;
+            }
+            activeIds.add(project.bidProjectId);
+            submittedByProject[project.bidProjectId] = project;
+            threadByProject[project.bidProjectId] =
+                threadByProject[project.bidProjectId] ??
+                buildFallbackThread(project);
+            listenProjectMessages(project);
+          }
+          for (final projectId in messageSubs.keys.toList()) {
+            if (activeIds.contains(projectId)) {
+              continue;
+            }
+            messageSubs.remove(projectId)?.cancel();
+            submittedByProject.remove(projectId);
+            threadByProject.remove(projectId);
+          }
+          emitThreads();
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          _logFirestoreEvent(
+            'firestore_query_error',
+            _firestoreLogFields(
+              traceId: traceId,
+              operation: '$operation.submitted_bids',
+              collection: 'bid_projects',
+              queryShape: 'watchMySubmittedBids',
+              filters: filters,
+              uid: user.uid,
+              durationMs: stopwatch.elapsedMilliseconds,
+            ),
+            error: error,
+            stackTrace: stackTrace,
+          );
+          controller.addError(error, stackTrace);
+        },
+      );
+
+      return controller.stream;
     });
   }
 

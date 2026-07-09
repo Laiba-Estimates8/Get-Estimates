@@ -1240,6 +1240,14 @@ service cloud.firestore {
         resource.data.vendorId == request.auth.uid;
     }
 
+    // Collection-group compatibility for fabricator-owned vendor chat message
+    // queries. Keep this narrow to the vendor path id so a fabricator only
+    // lists messages inside their own bid chat thread paths.
+    match /{path=**}/vendor_chats/{vendorId}/messages/{messageId} {
+      allow list: if isSignedIn() &&
+        vendorId == request.auth.uid;
+    }
+
     // Vetting requests are reviewed in admin panel.
     // Homeowner/office flows can still write if authenticated; admin/support can read all.
     match /vetting_requests/{requestId} {
