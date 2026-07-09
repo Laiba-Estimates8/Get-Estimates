@@ -28,23 +28,33 @@ class FabricatorMessagesPage extends StatelessWidget {
       child: ResponsivePage(
         designWidth: _designWidth,
         designHeight: _designHeight,
-        backgroundColor: AppColors.pageBackground(context),
+        backgroundColor: isDark
+            ? AppColors.darkBackground
+            : const Color(0xFFF0F5F3),
         statusBarForegroundColor: isDark ? Colors.white : Colors.black,
         builder: (context, data) {
+          final contentWidth = (data.width * 0.92).clamp(320.0, 860.0);
+          final horizontalInset = ((data.width - contentWidth) / 2).clamp(
+            16.0,
+            72.0,
+          );
           return BlocBuilder<MessagesCubit, MessagesState>(
             builder: (context, state) {
               final snapshot = state.snapshot;
               if (state.loading && snapshot.threads.isEmpty) {
                 return const Center(child: CircularProgressIndicator());
               }
-              if (snapshot.availability == MessagingAvailability.requiresSignIn) {
+              if (snapshot.availability ==
+                  MessagingAvailability.requiresSignIn) {
                 return FabricatorStackedRouteWithBottomChrome(
-                  backdrop: AppColors.pageBackground(context),
+                  backdrop: isDark
+                      ? AppColors.darkBackground
+                      : const Color(0xFFF0F5F3),
                   main: Padding(
                     padding: EdgeInsets.fromLTRB(
-                      data.sx(16),
+                      horizontalInset,
                       data.sy(59),
-                      data.sx(16),
+                      horizontalInset,
                       0,
                     ),
                     child: Column(
@@ -83,67 +93,50 @@ class FabricatorMessagesPage extends StatelessWidget {
               final projectThreads = _projectThreads(snapshot.threads);
 
               return FabricatorStackedRouteWithBottomChrome(
-                backdrop: AppColors.pageBackground(context),
-                main: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    data.sx(16),
-                    data.sy(59),
-                    data.sx(16),
-                    0,
-                  ),
-                  child: Column(
-                    children: [
-                      _buildTopBar(context, data),
-                      SizedBox(height: data.sy(20)),
-                      Expanded(
-                        child: Container(
-                          width: double.infinity,
-                          decoration: BoxDecoration(
-                            color: isDark ? AppColors.darkSurface : Colors.white,
-                            borderRadius: BorderRadius.circular(data.sr(24)),
-                            border: Border.all(
-                              color: isDark
-                                  ? AppColors.darkBorder
-                                  : const Color(0xFFE8EEEB),
-                            ),
+                backdrop: isDark
+                    ? AppColors.darkBackground
+                    : const Color(0xFFF0F5F3),
+                main: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        horizontalInset,
+                        data.sy(59) + 3,
+                        horizontalInset,
+                        0,
+                      ),
+                      child: _buildTopBar(context, data),
+                    ),
+                    SizedBox(height: data.sy(20)),
+                    Expanded(
+                      child: Container(
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: isDark ? AppColors.darkSurface : Colors.white,
+                          borderRadius: BorderRadius.vertical(
+                            top: Radius.circular(data.sr(24)),
                           ),
-                          child: ListView(
-                            physics: const ClampingScrollPhysics(),
-                            padding:
-                                FabricatorStackedNavLayout.scrollBottomOnly(
-                                  context,
-                                  data,
-                                ).add(
-                                  EdgeInsets.fromLTRB(
-                                    data.sx(16),
-                                    data.sy(18),
-                                    data.sx(16),
-                                    data.sy(10),
-                                  ),
-                                ),
-                            children: [
-                              Text(
-                                'Chats',
-                                style: TextStyle(
-                                  color: AppColors.textFor(context),
-                                  fontSize: data.sp(20).clamp(18.0, 22.0),
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              SizedBox(height: data.sy(4)),
-                              Text(
-                                'Support stays pinned on top. Project conversations appear below it.',
-                                style: TextStyle(
-                                  color: AppColors.mutedFor(context),
-                                  fontSize: data.sp(12).clamp(11.0, 12.0),
-                                  height: 1.4,
-                                ),
-                              ),
-                              if (state.error != null &&
-                                  supportThread == null &&
-                                  projectThreads.isEmpty) ...[
-                                SizedBox(height: data.sy(16)),
-                                Text(
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: ListView(
+                          physics: const ClampingScrollPhysics(),
+                          padding: EdgeInsets.fromLTRB(
+                            horizontalInset,
+                            data.sy(16),
+                            horizontalInset,
+                            FabricatorStackedNavLayout.scrollBottomOnly(
+                              context,
+                              data,
+                            ).bottom,
+                          ),
+                          children: [
+                            if (state.error != null &&
+                                supportThread == null &&
+                                projectThreads.isEmpty)
+                              Padding(
+                                padding: EdgeInsets.only(bottom: data.sy(14)),
+                                child: Text(
                                   state.error!,
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
@@ -151,78 +144,66 @@ class FabricatorMessagesPage extends StatelessWidget {
                                     fontSize: data.sp(13).clamp(12.0, 13.0),
                                   ),
                                 ),
-                              ],
-                              if (supportThread != null) ...[
-                                SizedBox(height: data.sy(18)),
-                                _SectionLabel(data: data, label: 'Support'),
-                                SizedBox(height: data.sy(10)),
-                                _ThreadTile(
+                              ),
+                            if (supportThread != null)
+                              _ThreadTile(
+                                data: data,
+                                icon: Icons.support_agent_rounded,
+                                title: supportThread.title,
+                                preview: supportThread.preview.isNotEmpty
+                                    ? supportThread.preview
+                                    : 'Hello! How can we help you today?',
+                                timeLabel: _threadTimeLabel(
+                                  supportThread.updatedAt,
+                                ),
+                                unreadCount: supportThread.unreadCount,
+                                emphasize: supportThread.unread,
+                                onTap: () => _openThread(
+                                  context,
+                                  snapshot.currentUserId,
+                                  supportThread,
+                                ),
+                              ),
+                            if (supportThread != null &&
+                                projectThreads.isNotEmpty)
+                              SizedBox(height: data.sy(10).clamp(8.0, 12.0)),
+                            ...projectThreads.asMap().entries.map((entry) {
+                              final index = entry.key;
+                              final item = entry.value;
+                              return Padding(
+                                padding: EdgeInsets.only(
+                                  bottom: index == projectThreads.length - 1
+                                      ? 0
+                                      : data.sy(10).clamp(8.0, 12.0),
+                                ),
+                                child: _ThreadTile(
                                   data: data,
-                                  icon: Icons.support_agent_rounded,
-                                  title: supportThread.title,
-                                  preview: supportThread.preview.isNotEmpty
-                                      ? supportThread.preview
-                                      : 'Hello! How can we help you today?',
-                                  timeLabel: _threadTimeLabel(
-                                    supportThread.updatedAt,
-                                  ),
-                                  unreadCount: supportThread.unreadCount,
-                                  emphasize: supportThread.unread,
+                                  icon: Icons.handyman_outlined,
+                                  title: item.title,
+                                  preview: item.sender.trim().isEmpty
+                                      ? item.preview
+                                      : '${item.sender} · ${item.preview}',
+                                  timeLabel: _threadTimeLabel(item.updatedAt),
+                                  unreadCount: item.unreadCount,
+                                  emphasize: item.unread,
                                   onTap: () => _openThread(
                                     context,
                                     snapshot.currentUserId,
-                                    supportThread,
+                                    item,
                                   ),
                                 ),
-                              ],
-                              if (projectThreads.isNotEmpty) ...[
-                                SizedBox(height: data.sy(20)),
-                                _SectionLabel(
-                                  data: data,
-                                  label: 'Project chats',
-                                ),
-                                SizedBox(height: data.sy(10)),
-                                ...projectThreads.asMap().entries.map((entry) {
-                                  final index = entry.key;
-                                  final item = entry.value;
-                                  return Padding(
-                                    padding: EdgeInsets.only(
-                                      bottom: index == projectThreads.length - 1
-                                          ? 0
-                                          : data.sy(10),
-                                    ),
-                                    child: _ThreadTile(
-                                      data: data,
-                                      icon: Icons.handyman_outlined,
-                                      title: item.title,
-                                      preview: item.sender.trim().isEmpty
-                                          ? item.preview
-                                          : '${item.sender} · ${item.preview}',
-                                      timeLabel: _threadTimeLabel(
-                                        item.updatedAt,
-                                      ),
-                                      unreadCount: item.unreadCount,
-                                      emphasize: item.unread,
-                                      onTap: () => _openThread(
-                                        context,
-                                        snapshot.currentUserId,
-                                        item,
-                                      ),
-                                    ),
-                                  );
-                                }),
-                              ],
-                              if (supportThread == null &&
-                                  projectThreads.isEmpty) ...[
-                                SizedBox(height: data.sy(34)),
-                                _EmptyThreadsState(data: data),
-                              ],
-                            ],
-                          ),
+                              );
+                            }),
+                            if (supportThread == null && projectThreads.isEmpty)
+                              Padding(
+                                padding: EdgeInsets.only(top: data.sy(34)),
+                                child: _EmptyThreadsState(data: data),
+                              ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
                 bottom: FabricatorBottomNav(
                   data: data,
@@ -293,7 +274,10 @@ class FabricatorMessagesPage extends StatelessWidget {
       title: 'Messages',
       onBack: () {
         final args = RouteArgs.fromContext(context);
-        final popRoute = RouteArgs.string(args, AppRouter.fabricatorPopRouteKey);
+        final popRoute = RouteArgs.string(
+          args,
+          AppRouter.fabricatorPopRouteKey,
+        );
         if (context.canPop()) {
           context.pop();
           return;
@@ -312,26 +296,6 @@ String _threadTimeLabel(DateTime? createdAt) {
   if (diff.inHours < 24) return '${diff.inHours}h';
   if (diff.inDays < 7) return '${diff.inDays}d';
   return DateFormat.MMMd().format(createdAt);
-}
-
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel({required this.data, required this.label});
-
-  final ResponsivePageData data;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      label,
-      style: TextStyle(
-        color: AppColors.mutedFor(context),
-        fontSize: data.sp(12).clamp(11.0, 12.0),
-        fontWeight: FontWeight.w700,
-        letterSpacing: 0.2,
-      ),
-    );
-  }
 }
 
 class _ThreadTile extends StatelessWidget {
@@ -358,23 +322,12 @@ class _ThreadTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = AppColors.isDark(context);
-    final tileColor = isDark
-        ? AppColors.darkBackground.withValues(alpha: 0.42)
-        : const Color(0xFFF5F8F6);
-    final titleColor = isDark ? AppColors.darkText : const Color(0xFF1F2937);
-    final previewColor = isDark
-        ? AppColors.darkMutedText
-        : const Color(0xFF6B7280);
-    final timeColor = isDark
-        ? AppColors.darkMutedText
-        : const Color(0xFF9CA3AF);
-
     return Material(
-      color: tileColor,
-      borderRadius: BorderRadius.circular(data.sr(16)),
+      color: isDark ? AppColors.darkSurface : Colors.white,
+      borderRadius: BorderRadius.circular(data.sr(14)),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(data.sr(16)),
+        borderRadius: BorderRadius.circular(data.sr(14)),
         child: Padding(
           padding: EdgeInsets.symmetric(
             horizontal: data.sx(14),
@@ -387,10 +340,16 @@ class _ThreadTile extends StatelessWidget {
                 width: data.sr(48).clamp(44.0, 52.0),
                 height: data.sr(48).clamp(44.0, 52.0),
                 decoration: BoxDecoration(
-                  gradient: AppColors.primaryGrGradient,
+                  color: isDark
+                      ? AppColors.darkSurfaceElevated
+                      : const Color(0xFFF0F5F3),
                   borderRadius: BorderRadius.circular(data.sr(12)),
                 ),
-                child: Icon(icon, color: Colors.white, size: data.sr(24)),
+                child: Icon(
+                  icon,
+                  color: AppColors.primaryGrStart,
+                  size: data.sr(24),
+                ),
               ),
               SizedBox(width: data.sx(12)),
               Expanded(
@@ -406,7 +365,9 @@ class _ThreadTile extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: titleColor,
+                              color: isDark
+                                  ? AppColors.darkText
+                                  : const Color(0xFF1F2937),
                               fontSize: data.sp(14).clamp(13.0, 14.0),
                               fontWeight: emphasize
                                   ? FontWeight.w700
@@ -422,32 +383,22 @@ class _ThreadTile extends StatelessWidget {
                                 Text(
                                   timeLabel,
                                   style: TextStyle(
-                                    color: timeColor,
+                                    color: isDark
+                                        ? AppColors.darkMutedText
+                                        : const Color(0xFF9CA3AF),
                                     fontSize: data.sp(11).clamp(10.0, 11.0),
-                                    fontWeight: FontWeight.w500,
+                                    fontWeight: FontWeight.w400,
                                   ),
                                 ),
                               if (unreadCount > 0) ...[
                                 SizedBox(width: data.sx(8)),
                                 Container(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: data.sx(7),
-                                    vertical: data.sy(3),
-                                  ),
-                                  decoration: BoxDecoration(
+                                  decoration: const BoxDecoration(
                                     color: AppColors.primaryGrStart,
-                                    borderRadius: BorderRadius.circular(
-                                      data.sr(999),
-                                    ),
+                                    shape: BoxShape.circle,
                                   ),
-                                  child: Text(
-                                    unreadCount.toString(),
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: data.sp(10).clamp(9.0, 10.0),
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
+                                  width: data.sr(8).clamp(7.0, 9.0),
+                                  height: data.sr(8).clamp(7.0, 9.0),
                                 ),
                               ],
                             ],
@@ -460,9 +411,11 @@ class _ThreadTile extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: previewColor,
+                        color: isDark
+                            ? AppColors.darkMutedText
+                            : const Color(0xFF6B7280),
                         fontSize: data.sp(12).clamp(11.0, 12.0),
-                        fontWeight: FontWeight.w500,
+                        fontWeight: FontWeight.w400,
                         height: 1.35,
                       ),
                     ),
@@ -495,7 +448,7 @@ class _EmptyThreadsState extends StatelessWidget {
               height: data.sr(64).clamp(56.0, 70.0),
               decoration: BoxDecoration(
                 color: isDark
-                    ? AppColors.darkBackground.withValues(alpha: 0.5)
+                    ? AppColors.darkSurfaceElevated
                     : const Color(0xFFF0F5F3),
                 shape: BoxShape.circle,
               ),
