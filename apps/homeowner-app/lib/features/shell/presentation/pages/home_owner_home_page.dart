@@ -306,6 +306,7 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
     );
     _authSub = HomeownerAuthSessionUseCase.instance.authenticatedUserChanges
         .listen(_onAuthChanged);
+    _onAuthChanged(HomeownerAuthSessionUseCase.instance.authenticatedUser);
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _mountHeavyBodyAfterEntryTransition(),
     );
