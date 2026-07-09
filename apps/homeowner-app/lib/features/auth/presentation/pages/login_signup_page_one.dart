@@ -320,9 +320,8 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
                                       SignUpFlow.instance.setRole(
                                         UserRole.homeOwner,
                                       );
-                                      Navigator.of(
+                                      AppRouter.go(
                                         context,
-                                      ).pushReplacementNamed(
                                         AppRouter.loginSignupThreeSignUpForm,
                                       );
                                     },
@@ -361,7 +360,8 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
                                       'toRoute': AppRouter.loginSignupSixSignIn,
                                     },
                                   );
-                                  Navigator.of(context).pushReplacementNamed(
+                                  AppRouter.go(
+                                    context,
                                     AppRouter.loginSignupSixSignIn,
                                   );
                                 },

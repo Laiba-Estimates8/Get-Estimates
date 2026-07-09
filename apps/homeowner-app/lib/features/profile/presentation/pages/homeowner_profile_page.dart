@@ -98,7 +98,7 @@ class _HomeownerProfileView extends StatelessWidget {
       }
     }
     if (popRoute != null) {
-      nav.pushReplacementNamed(popRoute);
+      AppRouter.go(context, popRoute);
       return;
     }
     final shell = tryReadHomeOwnerDashboardShellHost(context);
@@ -106,7 +106,7 @@ class _HomeownerProfileView extends StatelessWidget {
       shell.selectHomeOwnerMainTab(0);
       return;
     }
-    nav.pushReplacementNamed(AppRouter.homeOwnerInterface);
+    AppRouter.go(context, AppRouter.homeOwnerInterface);
   }
 
   @override
@@ -247,9 +247,10 @@ class _HomeownerProfileView extends StatelessWidget {
                                       'profile_open_edit',
                                       AppRouter.homeOwnerEditProfile,
                                     );
-                                    Navigator.of(
+                                    AppRouter.push(
                                       context,
-                                    ).pushNamed(AppRouter.homeOwnerEditProfile);
+                                      AppRouter.homeOwnerEditProfile,
+                                    );
                                   },
                                   child: Icon(
                                     Icons.edit_outlined,
@@ -342,9 +343,10 @@ class _HomeownerProfileView extends StatelessWidget {
                                 'profile_open_help_faq',
                                 AppRouter.homeOwnerHelp,
                               ),
-                              onTap: () => Navigator.of(
+                              onTap: () => AppRouter.push(
                                 context,
-                              ).pushNamed(AppRouter.homeOwnerHelp),
+                                AppRouter.homeOwnerHelp,
+                              ),
                             ),
                             Divider(
                               color: isDark
@@ -362,9 +364,10 @@ class _HomeownerProfileView extends StatelessWidget {
                                 'profile_open_support_chat',
                                 AppRouter.homeOwnerLiveChat,
                               ),
-                              onTap: () => Navigator.of(
+                              onTap: () => AppRouter.push(
                                 context,
-                              ).pushNamed(AppRouter.homeOwnerLiveChat),
+                                AppRouter.homeOwnerLiveChat,
+                              ),
                             ),
                           ],
                         ),

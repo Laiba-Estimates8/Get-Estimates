@@ -473,7 +473,8 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
                           );
                           return;
                         }
-                        Navigator.of(context).pushNamed(
+                        AppRouter.push(
+                          context,
                           AppRouter.homeOwnerBidVendorChat,
                           arguments: {
                             'bidProjectId': bidProjectId,
@@ -874,7 +875,8 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
   }
 
   void _openFabricatorProfile(BuildContext context, _BidData bid) {
-    Navigator.of(context).pushNamed(
+    AppRouter.push(
+      context,
       AppRouter.homeOwnerFabricatorProfile,
       arguments: {
         'vendorId': bid.vendorId,

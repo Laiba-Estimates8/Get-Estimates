@@ -374,7 +374,8 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
     bool phoneFallbackUnlocked = false,
   }) async {
     if (!mounted) return;
-    Navigator.of(context).pushReplacementNamed(
+    AppRouter.go(
+      context,
       AppRouter.loginSignupFiveOtpVerification,
       arguments: {
         'verificationId': verificationId,
@@ -519,7 +520,8 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
         isError: true,
       );
       if (!mounted) return;
-      Navigator.of(context).pushReplacementNamed(
+      AppRouter.go(
+        context,
         AppRouter.loginSignupThreeSignUpForm,
         arguments: {'phoneNumber': phoneNumber},
       );
@@ -536,9 +538,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
       await _authRepository.discardCurrentPhoneAuthSession();
       await HomeownerAuthLocalDataSource.instance.setIsLoggedIn(false);
       if (!mounted) return;
-      Navigator.of(
-        context,
-      ).pushNamedAndRemoveUntil(AppRouter.homeOwnerInterface, (route) => false);
+      AppRouter.go(context, AppRouter.homeOwnerInterface);
       return;
     }
 

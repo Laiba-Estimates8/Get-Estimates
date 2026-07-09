@@ -640,12 +640,13 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                             e.folderIconId ??
                                             EstimateFolderIcons.defaultId,
                                       ),
-                                      onView: () =>
-                                          Navigator.of(context).pushNamed(
-                                            savedEstimateDetailRoute(doc),
-                                            arguments:
-                                                savedEstimateOpenArguments(doc),
-                                          ),
+                                      onView: () => AppRouter.push(
+                                        context,
+                                        savedEstimateDetailRoute(doc),
+                                        arguments: savedEstimateOpenArguments(
+                                          doc,
+                                        ),
+                                      ),
                                     );
                                   },
                                 );
@@ -799,14 +800,14 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                             d,
                                           ),
                                     ),
-                                    onView: () =>
-                                        Navigator.of(context).pushNamed(
-                                          savedEstimateDetailRoute(d),
-                                          arguments: savedEstimateOpenArguments(
-                                            d,
-                                            firestoreDocId: doc.id,
-                                          ),
-                                        ),
+                                    onView: () => AppRouter.push(
+                                      context,
+                                      savedEstimateDetailRoute(d),
+                                      arguments: savedEstimateOpenArguments(
+                                        d,
+                                        firestoreDocId: doc.id,
+                                      ),
+                                    ),
                                   );
                                 },
                               );
@@ -839,16 +840,15 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
           shell.selectHomeOwnerMainTab(0);
           return;
         }
-        Navigator.of(
-          context,
-        ).pushReplacementNamed(AppRouter.homeOwnerInterface);
+        AppRouter.go(context, AppRouter.homeOwnerInterface);
       },
     );
   }
 
   void _openSavedDesign(HomeOwnerSavedDesignItem item) {
     final url = item.previewImageUrl.trim();
-    Navigator.of(context).pushNamed(
+    AppRouter.push(
+      context,
       AppRouter.homeOwnerInspirationProductDetails,
       arguments: {
         'designId': item.designId,
@@ -872,7 +872,8 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
 
   void _openSavedAsset(HomeOwnerSavedAssetItem item) {
     final url = item.previewImageUrl.trim();
-    Navigator.of(context).pushNamed(
+    AppRouter.push(
+      context,
       AppRouter.homeOwnerInspirationProductDetails,
       arguments: {
         'designId': item.productId,

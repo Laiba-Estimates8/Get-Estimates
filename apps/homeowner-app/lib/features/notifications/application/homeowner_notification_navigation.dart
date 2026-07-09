@@ -92,13 +92,13 @@ Future<void> navigateFromHomeOwnerNotificationData(
 
   if (action == HomeownerNotificationAction.projectPosted ||
       titleLower.contains('project posted')) {
-    await Navigator.of(context).pushNamed(AppRouter.homeOwnerProjects);
+    await AppRouter.push(context, AppRouter.homeOwnerProjects);
     return;
   }
 
   if (action == HomeownerNotificationAction.bidReceived ||
       titleLower.contains('new bid on your project')) {
-    await Navigator.of(context).pushNamed(AppRouter.homeOwnerProjectBids);
+    await AppRouter.push(context, AppRouter.homeOwnerProjectBids);
     return;
   }
 
@@ -106,10 +106,11 @@ Future<void> navigateFromHomeOwnerNotificationData(
     final bidProjectId = payload.bidProjectId;
     final vendorId = payload.vendorId;
     if (bidProjectId.isEmpty || vendorId.isEmpty) {
-      await Navigator.of(context).pushNamed(AppRouter.homeOwnerChatThreads);
+      await AppRouter.push(context, AppRouter.homeOwnerChatThreads);
       return;
     }
-    await Navigator.of(context).pushNamed(
+    await AppRouter.push(
+      context,
       AppRouter.homeOwnerBidVendorChat,
       arguments: {
         'bidProjectId': bidProjectId,
@@ -121,7 +122,8 @@ Future<void> navigateFromHomeOwnerNotificationData(
   }
 
   if (action == HomeownerNotificationAction.supportChat) {
-    await Navigator.of(context).pushNamed(
+    await AppRouter.push(
+      context,
       AppRouter.homeOwnerLiveChat,
       arguments: const {'mode': 'support'},
     );
@@ -138,7 +140,8 @@ Future<void> navigateFromHomeOwnerNotificationData(
     if (highlightId != null && highlightId.isNotEmpty) {
       args[kHomeownerEstimateHighlightIdArg] = highlightId;
     }
-    await Navigator.of(context).pushNamed(
+    await AppRouter.push(
+      context,
       AppRouter.homeOwnerEstimates,
       arguments: args.isEmpty ? null : args,
     );
@@ -146,7 +149,7 @@ Future<void> navigateFromHomeOwnerNotificationData(
   }
 
   if (context.mounted) {
-    await Navigator.of(context).pushNamed(AppRouter.homeOwnerInterface);
+    await AppRouter.push(context, AppRouter.homeOwnerInterface);
   }
 }
 

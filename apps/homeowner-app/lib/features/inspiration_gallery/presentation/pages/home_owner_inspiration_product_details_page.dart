@@ -991,7 +991,8 @@ class _HomeOwnerInspirationProductDetailsPageState
                     Navigator.of(context).pop();
                     return;
                   }
-                  Navigator.of(context).pushReplacementNamed(
+                  AppRouter.go(
+                    context,
                     AppRouter.homeOwnerInspirationGallery,
                     arguments: w.inspirationGalleryBackArguments.isNotEmpty
                         ? w.inspirationGalleryBackArguments
@@ -1189,7 +1190,8 @@ class _HomeOwnerInspirationProductDetailsPageState
                   Navigator.of(context).pop();
                   return;
                 }
-                Navigator.of(context).pushReplacementNamed(
+                AppRouter.go(
+                  context,
                   AppRouter.homeOwnerInspirationGallery,
                   arguments: w.inspirationGalleryBackArguments.isNotEmpty
                       ? w.inspirationGalleryBackArguments
@@ -1820,7 +1822,8 @@ class _HomeOwnerInspirationProductDetailsPageState
         categoryId: 'architecture',
       ),
     );
-    Navigator.of(context).pushNamed(
+    AppRouter.push(
+      context,
       AppRouter.homeOwnerCheckout,
       arguments: const <String, dynamic>{'architecturePaymentTermIndex': 2},
     );
@@ -1869,7 +1872,7 @@ class _HomeOwnerInspirationProductDetailsPageState
     _showAddedToCartSnackBar(context);
     await Future<void>.delayed(const Duration(milliseconds: 1200));
     if (!context.mounted) return;
-    await Navigator.of(context).pushNamed(AppRouter.homeOwnerCheckout);
+    await AppRouter.push(context, AppRouter.homeOwnerCheckout);
   }
 
   void _showAddedToCartSnackBar(BuildContext context) {
@@ -1952,7 +1955,8 @@ class _HomeOwnerInspirationProductDetailsPageState
   /// Launches the correct estimate / dimensions flow after "Select Design".
   void _handleSelectDesignTap(BuildContext context) {
     if (w.isCeilingsFlow) {
-      Navigator.of(context).pushNamed(
+      AppRouter.push(
+        context,
         AppRouter.homeOwnerCeilingsDimensions,
         arguments: {
           'designId': w.designId,
@@ -1984,7 +1988,8 @@ class _HomeOwnerInspirationProductDetailsPageState
           : w.isRoomDoorFlow
           ? 'roomDoor'
           : 'safetyGrills';
-      Navigator.of(context).pushNamed(
+      AppRouter.push(
+        context,
         AppRouter.homeOwnerSafetyGrillsDimensions,
         arguments: {
           'designId': w.designId,
@@ -2009,7 +2014,8 @@ class _HomeOwnerInspirationProductDetailsPageState
       return;
     }
     if (w.flowKind == 'aluminumPanel') {
-      Navigator.of(context).pushNamed(
+      AppRouter.push(
+        context,
         AppRouter.homeOwnerAluminumPanelsSummary,
         arguments: <String, dynamic>{
           'designId': w.designId,
@@ -2032,7 +2038,8 @@ class _HomeOwnerInspirationProductDetailsPageState
       return;
     }
     final userTitle = (w.homeownerEstimateName ?? '').trim();
-    Navigator.of(context).pushNamed(
+    AppRouter.push(
+      context,
       AppRouter.homeOwnerWindowEstimateSummary,
       arguments: {
         'designId': w.designId,

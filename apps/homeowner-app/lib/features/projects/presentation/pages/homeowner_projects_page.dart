@@ -117,14 +117,14 @@ class _HomeownerProjectsViewState extends State<_HomeownerProjectsView> {
                 SizedBox(height: data.sy(16)),
                 Expanded(
                   child: StreamBuilder<String?>(
-                    stream: HomeownerAuthSessionUseCase.instance
+                    stream: HomeownerAuthSessionUseCase
+                        .instance
                         .authenticatedUserChanges
                         .map((user) => user?.uid),
-                    initialData:
-                        HomeownerAuthSessionUseCase
-                            .instance
-                            .authenticatedUser
-                            ?.uid,
+                    initialData: HomeownerAuthSessionUseCase
+                        .instance
+                        .authenticatedUser
+                        ?.uid,
                     builder: (context, authSnap) {
                       if (authSnap.hasError) {
                         return _ProjectsMessageView(
@@ -256,9 +256,7 @@ class _HomeownerProjectsViewState extends State<_HomeownerProjectsView> {
           shell.selectHomeOwnerMainTab(0);
           return;
         }
-        Navigator.of(
-          context,
-        ).pushReplacementNamed(AppRouter.homeOwnerInterface);
+        AppRouter.go(context, AppRouter.homeOwnerInterface);
       },
     );
   }

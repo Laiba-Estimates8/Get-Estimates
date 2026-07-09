@@ -104,15 +104,16 @@ class _OnboardingPageThreeState extends State<OnboardingPageThree> {
                 height: (screenHeight * 0.04).clamp(28.0, 40.0),
                 child: TextButton(
                   onPressed: () {
-                    HomeownerLogger.uiAction('startup_onboarding_back', <String, Object?>{
-                      'feature': 'startup',
-                      'route': 'onboarding_three',
-                      'traceId': HomeownerLogger.ensureTraceId('startup'),
-                      'toRoute': AppRouter.onboardingTwo,
-                    });
-                    Navigator.of(
-                      context,
-                    ).pushReplacementNamed(AppRouter.onboardingTwo);
+                    HomeownerLogger.uiAction(
+                      'startup_onboarding_back',
+                      <String, Object?>{
+                        'feature': 'startup',
+                        'route': 'onboarding_three',
+                        'traceId': HomeownerLogger.ensureTraceId('startup'),
+                        'toRoute': AppRouter.onboardingTwo,
+                      },
+                    );
+                    AppRouter.go(context, AppRouter.onboardingTwo);
                   },
                   style: TextButton.styleFrom(
                     padding: EdgeInsets.zero,
@@ -207,9 +208,7 @@ class _OnboardingPageThreeState extends State<OnboardingPageThree> {
                     true,
                   );
                   if (!context.mounted) return;
-                  Navigator.of(
-                    context,
-                  ).pushReplacementNamed(AppRouter.homeOwnerInterface);
+                  AppRouter.go(context, AppRouter.homeOwnerInterface);
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.white,

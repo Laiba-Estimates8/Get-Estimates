@@ -185,9 +185,7 @@ class _SplashPageState extends State<SplashPage>
         'traceId': HomeownerLogger.ensureTraceId('startup'),
         'targetRoute': target.route,
       });
-      Navigator.of(
-        context,
-      ).pushReplacementNamed(target.route, arguments: target.arguments);
+      AppRouter.go(context, target.route, arguments: target.arguments);
       return;
     }
 
@@ -204,9 +202,7 @@ class _SplashPageState extends State<SplashPage>
       'traceId': HomeownerLogger.ensureTraceId('startup'),
       'targetRoute': target.route,
     });
-    Navigator.of(
-      context,
-    ).pushReplacementNamed(target.route, arguments: target.arguments);
+    AppRouter.go(context, target.route, arguments: target.arguments);
   }
 
   @override

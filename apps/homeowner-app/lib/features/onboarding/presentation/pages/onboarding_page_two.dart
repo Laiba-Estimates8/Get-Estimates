@@ -132,18 +132,19 @@ class _OnboardingPageTwoState extends State<OnboardingPageTwo> {
                 height: (screenHeight * 0.04).clamp(28.0, 40.0),
                 child: TextButton(
                   onPressed: () async {
-                    HomeownerLogger.uiAction('startup_onboarding_skip', <String, Object?>{
-                      'feature': 'startup',
-                      'route': 'onboarding_two',
-                      'traceId': HomeownerLogger.ensureTraceId('startup'),
-                      'toRoute': AppRouter.loginSignupOne,
-                    });
+                    HomeownerLogger.uiAction(
+                      'startup_onboarding_skip',
+                      <String, Object?>{
+                        'feature': 'startup',
+                        'route': 'onboarding_two',
+                        'traceId': HomeownerLogger.ensureTraceId('startup'),
+                        'toRoute': AppRouter.loginSignupOne,
+                      },
+                    );
                     await OnboardingLocalDataSource.instance
                         .setHasSeenOnboarding(true);
                     if (!context.mounted) return;
-                    Navigator.of(
-                      context,
-                    ).pushReplacementNamed(AppRouter.loginSignupOne);
+                    AppRouter.go(context, AppRouter.loginSignupOne);
                   },
                   style: TextButton.styleFrom(
                     padding: EdgeInsets.zero,
@@ -225,15 +226,16 @@ class _OnboardingPageTwoState extends State<OnboardingPageTwo> {
               height: (screenHeight * 0.062).clamp(48.0, 56.0),
               child: ElevatedButton(
                 onPressed: () {
-                  HomeownerLogger.uiAction('startup_onboarding_next', <String, Object?>{
-                    'feature': 'startup',
-                    'route': 'onboarding_two',
-                    'traceId': HomeownerLogger.ensureTraceId('startup'),
-                    'toRoute': AppRouter.onboardingThree,
-                  });
-                  Navigator.of(
-                    context,
-                  ).pushReplacementNamed(AppRouter.onboardingThree);
+                  HomeownerLogger.uiAction(
+                    'startup_onboarding_next',
+                    <String, Object?>{
+                      'feature': 'startup',
+                      'route': 'onboarding_two',
+                      'traceId': HomeownerLogger.ensureTraceId('startup'),
+                      'toRoute': AppRouter.onboardingThree,
+                    },
+                  );
+                  AppRouter.go(context, AppRouter.onboardingThree);
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.white,
