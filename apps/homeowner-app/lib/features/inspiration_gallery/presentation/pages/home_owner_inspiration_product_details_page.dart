@@ -1079,7 +1079,7 @@ class _HomeOwnerInspirationProductDetailsPageState
                             : (index == 0 && w.fallbackImageUrl.isNotEmpty
                                   ? w.fallbackImageUrl
                                   : null),
-                        fit: BoxFit.cover,
+                        fit: BoxFit.fill,
                         width: double.infinity,
                         height: double.infinity,
                         memCacheWidth: memPx,
