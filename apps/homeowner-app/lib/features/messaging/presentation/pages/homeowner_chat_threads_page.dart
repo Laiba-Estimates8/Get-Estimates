@@ -167,9 +167,7 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
       canPop: canPop,
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop) {
-          Navigator.of(
-            context,
-          ).pushReplacementNamed(AppRouter.homeOwnerInterface);
+          AppRouter.go(context, AppRouter.homeOwnerInterface);
         }
       },
       child: ResponsivePage(
@@ -216,7 +214,8 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
                     support?.preview ?? 'Hello! How can we help you today?',
                 timeLabel: formatMessageThreadTime(support?.lastAt),
                 onTap: () {
-                  Navigator.of(context).pushNamed(
+                  AppRouter.push(
+                    context,
                     AppRouter.homeOwnerLiveChat,
                     arguments: const {'mode': 'support'},
                   );
@@ -243,7 +242,8 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
                         lastId,
                       );
                     }
-                    Navigator.of(context).pushNamed(
+                    AppRouter.push(
+                      context,
                       AppRouter.homeOwnerBidVendorChat,
                       arguments: {
                         'bidProjectId': row.bidProjectId,
@@ -277,9 +277,7 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
                           Navigator.of(context).pop();
                           return;
                         }
-                        Navigator.of(
-                          context,
-                        ).pushReplacementNamed(AppRouter.homeOwnerInterface);
+                        AppRouter.go(context, AppRouter.homeOwnerInterface);
                       },
                     ),
                   ),

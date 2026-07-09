@@ -89,7 +89,8 @@ class HomeownerAuthGate {
       'route': _route,
       'traceId': traceId,
       'intentRoute': intent.routeName,
-      'successMessagePresent': result?.successMessage?.trim().isNotEmpty == true,
+      'successMessagePresent':
+          result?.successMessage?.trim().isNotEmpty == true,
     });
     final successMessage = result?.successMessage?.trim();
     if (successMessage?.isNotEmpty == true) {
@@ -111,9 +112,7 @@ class HomeownerAuthGate {
       'traceId': traceId,
     });
     if (!context.mounted) return;
-    Navigator.of(
-      context,
-    ).pushNamedAndRemoveUntil(AppRouter.homeOwnerInterface, (route) => false);
+    AppRouter.go(context, AppRouter.homeOwnerInterface);
   }
 
   static Future<void> completeAuthAndResume(
@@ -131,7 +130,7 @@ class HomeownerAuthGate {
         'traceId': traceId,
         'defaultRoute': defaultRoute,
       });
-      Navigator.of(context).pushNamedAndRemoveUntil(defaultRoute, (r) => false);
+      AppRouter.go(context, defaultRoute);
       return;
     }
 
@@ -142,11 +141,7 @@ class HomeownerAuthGate {
       'intentRoute': intent.routeName,
       'hasIntentArguments': intent.routeArguments != null,
     });
-    Navigator.of(context).pushNamedAndRemoveUntil(
-      intent.routeName,
-      (route) => false,
-      arguments: intent.routeArguments,
-    );
+    AppRouter.go(context, intent.routeName, arguments: intent.routeArguments);
   }
 }
 

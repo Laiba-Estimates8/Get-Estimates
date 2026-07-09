@@ -218,7 +218,8 @@ class _LoginSignupPageFourPhoneNumberState
     Map<String, Object?> arguments,
   ) async {
     if (!mounted) return;
-    Navigator.of(context).pushReplacementNamed(
+    AppRouter.go(
+      context,
       AppRouter.loginSignupFiveOtpVerification,
       arguments: arguments,
     );
@@ -909,7 +910,8 @@ class _LoginSignupPageFourPhoneNumberState
                                 baseline: TextBaseline.alphabetic,
                                 child: GestureDetector(
                                   onTap: () {
-                                    Navigator.of(context).pushReplacementNamed(
+                                    AppRouter.go(
+                                      context,
                                       AppRouter.loginSignupSixSignIn,
                                     );
                                   },
@@ -971,7 +973,7 @@ class _LoginSignupPageFourPhoneNumberState
       nav.pop();
       return;
     }
-    nav.pushReplacementNamed(AppRouter.loginSignupThreeSignUpForm);
+    AppRouter.go(context, AppRouter.loginSignupThreeSignUpForm);
   }
 }
 

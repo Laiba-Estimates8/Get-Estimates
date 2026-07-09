@@ -385,9 +385,7 @@ class _TopBar extends StatelessWidget {
               Navigator.of(context).pop();
               return;
             }
-            Navigator.of(
-              context,
-            ).pushReplacementNamed(AppRouter.homeOwnerInterface);
+            AppRouter.go(context, AppRouter.homeOwnerInterface);
           },
         ),
         if (unreadCount > 0) ...[

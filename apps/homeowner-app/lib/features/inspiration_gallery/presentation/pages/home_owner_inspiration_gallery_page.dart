@@ -1723,7 +1723,8 @@ class _HomeOwnerInspirationGalleryPageState
         flowKind == 'clothingWardrobe' ||
         flowKind == 'spaceDesigner';
 
-    Navigator.of(context).pushNamed(
+    AppRouter.push(
+      context,
       AppRouter.homeOwnerInspirationProductDetails,
       arguments: {
         'designId': item.id,
@@ -2304,7 +2305,7 @@ class _HomeOwnerInspirationGalleryPageState
                 _routeFlowKind == 'exteriorPlotAll'
             ? AppRouter.homeOwnerExteriorPlotSizes
             : AppRouter.homeOwnerSpaceDesigner;
-        Navigator.of(context).pushReplacementNamed(target);
+        AppRouter.go(context, target);
       },
     );
   }

@@ -4,7 +4,7 @@ This folder tracks day-wise changes for `apps/fabricator-app`.
 
 ## Latest Entries
 
-- [2026-07-09](./2026-07-09.md) - Fixed the fabricator logout route so sign-out returns to the auth entry screen instead of reopening the shell.
+- [2026-07-09](./2026-07-09.md) - Fixed fabricator logout guest routing and finished the remaining Fabricator go_router cleanup across routed pages plus app-owned dialogs and sheets.
 - [2026-07-08](./2026-07-08.md) - Added app-local OTP launch profiles for fabricator emulator, real-device, test-number, and real-number runs.
 - [2026-07-07](./2026-07-07.md) - Documented the cross-app bid proposal flow completion plan and remaining fabricator submit/notification work.
 - [2026-07-06](./2026-07-06.md) - Added WhatsApp-first OTP with third-attempt phone fallback and hybrid session persistence.

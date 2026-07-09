@@ -1,4 +1,5 @@
 import 'package:app/app/debug/test_watermark_screen.dart';
+import 'package:app/app/app_navigator.dart';
 import 'package:app/app/startup/splash_page.dart';
 import 'package:app/features/onboarding/presentation/pages/onboarding_page_two.dart';
 import 'package:app/features/onboarding/presentation/pages/onboarding_page_three.dart';
@@ -54,6 +55,7 @@ import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
 import 'package:app/features/auth/presentation/navigation/homeowner_auth_gate.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 class AppRouter {
   static const splash = '/';
@@ -145,10 +147,74 @@ class AppRouter {
       HomeownerRouteLoggingCoordinator.instance;
   static final NavigatorObserver _routeLoggingObserver = _routeLogging
       .buildObserver();
+  static final GlobalKey<NavigatorState> _rootNavigatorKey =
+      GlobalKey<NavigatorState>();
+  static final GlobalKey<NavigatorState> _legacyNavigatorKey = AppNavigator.key;
 
   static List<NavigatorObserver> get navigatorObservers => <NavigatorObserver>[
     _routeLoggingObserver,
   ];
+
+  static void go(BuildContext context, String routeName, {Object? arguments}) {
+    GoRouter.of(context).go(routeName, extra: arguments);
+  }
+
+  static Future<T?> push<T extends Object?>(
+    BuildContext context,
+    String routeName, {
+    Object? arguments,
+  }) {
+    return GoRouter.of(context).push<T>(routeName, extra: arguments);
+  }
+
+  static GoRouter buildRouter({String initialLocation = splash}) {
+    return GoRouter(
+      navigatorKey: _rootNavigatorKey,
+      initialLocation: _normalizeLocation(initialLocation),
+      routes: <RouteBase>[
+        GoRoute(
+          path: splash,
+          name: splash,
+          pageBuilder: (context, state) {
+            return NoTransitionPage<void>(
+              key: state.pageKey,
+              name: splash,
+              child: _HomeownerLegacyNavigatorHost(
+                routeName: _legacyRouteNameFromUri(state.uri),
+                routeArguments: state.extra,
+              ),
+            );
+          },
+        ),
+        GoRoute(
+          path: '/:legacyPath(.*)',
+          name: 'homeowner-legacy-route',
+          pageBuilder: (context, state) {
+            return NoTransitionPage<void>(
+              key: state.pageKey,
+              name: state.uri.path,
+              child: _HomeownerLegacyNavigatorHost(
+                routeName: _legacyRouteNameFromUri(state.uri),
+                routeArguments: state.extra,
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  static String _normalizeLocation(String location) {
+    final trimmed = location.trim();
+    if (trimmed.isEmpty) return splash;
+    return trimmed.startsWith('/') ? trimmed : '/$trimmed';
+  }
+
+  static String _legacyRouteNameFromUri(Uri uri) {
+    final path = uri.path.trim();
+    if (path.isEmpty) return splash;
+    return path;
+  }
 
   static PageRouteBuilder<T> _buildRoute<T>({
     required Widget child,
@@ -704,5 +770,83 @@ class AppRouter {
       default:
         return _buildRoute(child: const SplashPage(), settings: settings);
     }
+  }
+}
+
+class _HomeownerLegacyNavigatorHost extends StatefulWidget {
+  const _HomeownerLegacyNavigatorHost({
+    required this.routeName,
+    this.routeArguments,
+  });
+
+  final String routeName;
+  final Object? routeArguments;
+
+  @override
+  State<_HomeownerLegacyNavigatorHost> createState() =>
+      _HomeownerLegacyNavigatorHostState();
+}
+
+class _HomeownerLegacyNavigatorHostState
+    extends State<_HomeownerLegacyNavigatorHost> {
+  String? _lastSyncedRouteName;
+  Object? _lastSyncedRouteArguments;
+
+  @override
+  void initState() {
+    super.initState();
+    _lastSyncedRouteName = widget.routeName;
+    _lastSyncedRouteArguments = widget.routeArguments;
+  }
+
+  @override
+  void didUpdateWidget(covariant _HomeownerLegacyNavigatorHost oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.routeName == widget.routeName &&
+        identical(oldWidget.routeArguments, widget.routeArguments)) {
+      return;
+    }
+    _syncLegacyRoute();
+  }
+
+  void _syncLegacyRoute() {
+    final targetRouteName = widget.routeName;
+    final targetRouteArguments = widget.routeArguments;
+    if (_lastSyncedRouteName == targetRouteName &&
+        identical(_lastSyncedRouteArguments, targetRouteArguments)) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final navigator = AppRouter._legacyNavigatorKey.currentState;
+      if (!mounted || navigator == null) {
+        return;
+      }
+      _lastSyncedRouteName = targetRouteName;
+      _lastSyncedRouteArguments = targetRouteArguments;
+      navigator.pushNamedAndRemoveUntil(
+        targetRouteName,
+        (route) => false,
+        arguments: targetRouteArguments,
+      );
+    });
+  }
+
+  List<Route<dynamic>> _buildInitialRoutes() {
+    return <Route<dynamic>>[
+      AppRouter.onGenerateRoute(
+        RouteSettings(name: widget.routeName, arguments: widget.routeArguments),
+      ),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Navigator(
+      key: AppRouter._legacyNavigatorKey,
+      observers: AppRouter.navigatorObservers,
+      onGenerateInitialRoutes: (navigator, initialRouteName) =>
+          _buildInitialRoutes(),
+      onGenerateRoute: AppRouter.onGenerateRoute,
+    );
   }
 }

@@ -338,7 +338,8 @@ class _LoginSignupPageFiveOtpVerificationState
       isError: true,
     );
     if (!mounted) return;
-    Navigator.of(context).pushReplacementNamed(
+    AppRouter.go(
+      context,
       AppRouter.loginSignupSixSignIn,
       arguments: {'phoneNumber': _phoneNumber},
     );
@@ -353,7 +354,8 @@ class _LoginSignupPageFiveOtpVerificationState
       );
       if (!mounted) return;
       SignUpFlow.instance.setPhone(_phoneNumber);
-      Navigator.of(context).pushReplacementNamed(
+      AppRouter.go(
+        context,
         AppRouter.loginSignupThreeSignUpForm,
         arguments: {'phoneNumber': _phoneNumber},
       );
@@ -370,9 +372,7 @@ class _LoginSignupPageFiveOtpVerificationState
       await _authRepository.discardCurrentPhoneAuthSession();
       await HomeownerAuthLocalDataSource.instance.setIsLoggedIn(false);
       if (!mounted) return;
-      Navigator.of(
-        context,
-      ).pushNamedAndRemoveUntil(AppRouter.homeOwnerInterface, (route) => false);
+      AppRouter.go(context, AppRouter.homeOwnerInterface);
       return;
     }
 
@@ -913,7 +913,8 @@ class _LoginSignupPageFiveOtpVerificationState
                                   if (nav.canPop()) {
                                     nav.pop();
                                   } else {
-                                    nav.pushReplacementNamed(
+                                    AppRouter.go(
+                                      context,
                                       isSigninFlow
                                           ? AppRouter.loginSignupSixSignIn
                                           : AppRouter
