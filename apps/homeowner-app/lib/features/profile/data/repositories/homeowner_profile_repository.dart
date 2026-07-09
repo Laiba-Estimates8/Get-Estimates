@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/core/storage/local_storage_service.dart';
@@ -258,10 +260,8 @@ class HomeownerProfileRepository implements HomeownerProfileRepositoryContract {
     required String fallbackAvatarUrl,
   }) {
     if (vendorId.isEmpty) return Stream<FabricatorProfileData?>.value(null);
-    return _firestore.collection('fabricators').doc(vendorId).snapshots().map((
-      doc,
-    ) {
-      final map = doc.data() ?? const <String, dynamic>{};
+    FabricatorProfileData buildFallback([Map<String, dynamic>? source]) {
+      final map = source ?? const <String, dynamic>{};
       return FabricatorProfileData(
         name: _firstNonEmpty([
           map['fullName'],
@@ -312,6 +312,35 @@ class HomeownerProfileRepository implements HomeownerProfileRepositoryContract {
           map['totalViews'] ?? map['views'] ?? map['profileViews'],
         ),
       );
+    }
+
+    return Stream<FabricatorProfileData?>.multi((controller) {
+      controller.add(buildFallback());
+      final subscription = _firestore
+          .collection('fabricators')
+          .doc(vendorId)
+          .snapshots()
+          .listen(
+            (doc) => controller.add(buildFallback(doc.data())),
+            onError: (Object error, StackTrace stackTrace) {
+              HomeownerLogger.warning(
+                'firestore_stream_fallback',
+                <String, Object?>{
+                  'feature': 'profile',
+                  'route': AppRouter.homeOwnerFabricatorProfile,
+                  'operation': 'watchFabricatorProfile',
+                  'collection': 'fabricators',
+                  'documentPath': 'fabricators/$vendorId',
+                  'uid': vendorId,
+                  'errorType': error.runtimeType.toString(),
+                },
+                error: error,
+                stackTrace: stackTrace,
+              );
+              controller.add(buildFallback());
+            },
+          );
+      controller.onCancel = subscription.cancel;
     });
   }
 
