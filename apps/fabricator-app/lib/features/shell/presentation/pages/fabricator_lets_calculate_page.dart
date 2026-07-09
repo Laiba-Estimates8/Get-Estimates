@@ -65,14 +65,16 @@ class _FabricatorLetsCalculatePageState
                     Align(
                       alignment: Alignment.centerLeft,
                       child: InkWell(
-                        onTap: () => Navigator.of(context).maybePop(),
+                        onTap: () => context.canPop() ? context.pop() : null,
                         borderRadius: BorderRadius.circular(data.sr(10)),
                         child: Container(
                           width: data.sr(27).clamp(24.0, 27.0),
                           height: data.sr(27).clamp(24.0, 27.0),
                           decoration: BoxDecoration(
                             color: AppColors.surfaceFor(context),
-                            border: Border.all(color: AppColors.borderFor(context)),
+                            border: Border.all(
+                              color: AppColors.borderFor(context),
+                            ),
                             borderRadius: BorderRadius.circular(data.sr(10)),
                           ),
                           child: Icon(
@@ -114,13 +116,19 @@ class _FabricatorLetsCalculatePageState
                               AppRouter.fabricatorLetsCalculateDoorsGate,
                             );
                           } else if (i == 1) {
-                            context.pushNamed(AppRouter.fabricatorWindowEstimate);
+                            context.pushNamed(
+                              AppRouter.fabricatorWindowEstimate,
+                            );
                           } else if (i == 2) {
                             context.pushNamed(AppRouter.fabricatorSafetyGrills);
                           } else if (i == 3) {
-                            context.pushNamed(AppRouter.fabricatorWardrobePanels);
+                            context.pushNamed(
+                              AppRouter.fabricatorWardrobePanels,
+                            );
                           } else if (i == 4) {
-                            context.pushNamed(AppRouter.fabricatorSpaceDesigner);
+                            context.pushNamed(
+                              AppRouter.fabricatorSpaceDesigner,
+                            );
                           }
                         },
                       ),
@@ -201,14 +209,14 @@ class _NeedEstimateCard extends StatelessWidget {
                               errorBuilder: (context, error, stackTrace) {
                                 return SvgPicture.asset(
                                   item.svgAsset,
-                              fit: BoxFit.contain,
-                              colorFilter: ColorFilter.mode(
-                                selected
-                                    ? Colors.white
-                                    : AppColors.textFor(context),
-                                BlendMode.srcIn,
-                              ),
-                            );
+                                  fit: BoxFit.contain,
+                                  colorFilter: ColorFilter.mode(
+                                    selected
+                                        ? Colors.white
+                                        : AppColors.textFor(context),
+                                    BlendMode.srcIn,
+                                  ),
+                                );
                               },
                             )
                           : SvgPicture.asset(
@@ -256,7 +264,3 @@ class _NeedEstimateItem {
   final String svgAsset;
   final String? pngAsset;
 }
-
-
-
-

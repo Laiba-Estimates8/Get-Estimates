@@ -132,8 +132,7 @@ class _FabricatorHelpPageState extends State<FabricatorHelpPage> {
                               'Enter your phone number to start a support chat with Get Estimates.',
                         );
                         if (!context.mounted ||
-                            result !=
-                                FabricatorAuthRequirementResult.granted) {
+                            result != FabricatorAuthRequirementResult.granted) {
                           return;
                         }
                         context.pushNamed(
@@ -296,9 +295,8 @@ class _FabricatorHelpPageState extends State<FabricatorHelpPage> {
             popRoute = route;
           }
         }
-        final nav = Navigator.of(context);
-        if (nav.canPop()) {
-          nav.pop();
+        if (context.canPop()) {
+          context.pop();
           return;
         }
         context.goNamed(popRoute ?? AppRouter.fabricatorProfile);
@@ -313,6 +311,3 @@ class _FaqItem {
   final String title;
   final String? answer;
 }
-
-
-

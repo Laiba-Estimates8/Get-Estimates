@@ -155,7 +155,7 @@ class _FabricatorSafetyGrillsDimensionsPageState
       child: Row(
         children: [
           InkWell(
-            onTap: () => Navigator.of(context).pop(),
+            onTap: () => context.pop(),
             borderRadius: BorderRadius.circular(data.sr(10)),
             child: Container(
               width: data.sr(27).clamp(24.0, 27.0),
@@ -426,7 +426,7 @@ class _FabricatorSafetyGrillsDimensionsPageState
               Positioned.fill(
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: () => Navigator.of(context).pop(),
+                  onTap: () => context.pop(),
                   child: BackdropFilter(
                     filter: ImageFilter.blur(sigmaX: 2, sigmaY: 2),
                     child: Container(color: const Color(0x8C404040)),
@@ -481,7 +481,7 @@ class _FabricatorSafetyGrillsDimensionsPageState
                                 ),
                               ),
                               InkWell(
-                                onTap: () => Navigator.of(context).pop(),
+                                onTap: () => context.pop(),
                                 borderRadius: BorderRadius.circular(
                                   data.sr(10),
                                 ),
@@ -610,7 +610,7 @@ class _FabricatorSafetyGrillsDimensionsPageState
                                     borderRadius: BorderRadius.circular(
                                       data.sr(12),
                                     ),
-                                    onTap: () => Navigator.of(context).pop(),
+                                    onTap: () => context.pop(),
                                     child: Center(
                                       child: Text(
                                         'Submit Request',

@@ -62,9 +62,7 @@ class _LoginSignupPageFiveOtpVerificationState
     super.didChangeDependencies();
     if (_routeArgsRead) return;
     _routeArgsRead = true;
-    final routeContext = _resolveRouteContext(
-      RouteArgs.fromContext(context),
-    );
+    final routeContext = _resolveRouteContext(RouteArgs.fromContext(context));
     _verificationId = routeContext.verificationId;
     _sessionId = routeContext.sessionId;
     _phoneNumber = routeContext.phoneNumber;
@@ -331,9 +329,8 @@ class _LoginSignupPageFiveOtpVerificationState
                                         size: data.sr(13).clamp(11.0, 13.0),
                                       ),
                                       onPressed: () {
-                                        final nav = Navigator.of(context);
-                                        if (nav.canPop()) {
-                                          nav.pop();
+                                        if (context.canPop()) {
+                                          context.pop();
                                         } else {
                                           context.goNamed(
                                             AppRouter

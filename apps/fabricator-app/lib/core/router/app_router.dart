@@ -99,6 +99,8 @@ class AppRouter {
       RouteNames.fabricatorInspirationGallery;
   static const fabricatorInspirationProductDetails =
       RouteNames.fabricatorInspirationProductDetails;
+  static const fabricatorFullScreenImageGallery =
+      RouteNames.fabricatorFullScreenImageGallery;
   static const fabricatorWindowEstimate = RouteNames.fabricatorWindowEstimate;
   static const fabricatorWindowEstimateDetails =
       RouteNames.fabricatorWindowEstimateDetails;
@@ -300,6 +302,20 @@ class AppRouter {
             create: (_) =>
                 getIt<InspirationProductDetailsCubit>()..initialize(payload),
             child: const FabricatorInspirationProductDetailsPage(),
+          );
+        },
+      ),
+      _route(
+        path: fabricatorFullScreenImageGallery,
+        builder: (state) {
+          final payload = FullScreenImageGalleryRoutePayload.fromObject(
+            state.extra,
+          );
+          return FabricatorFullScreenImageGalleryPage(
+            images: payload.images,
+            initialIndex: payload.initialIndex,
+            title: payload.title,
+            fallbackAsset: payload.fallbackAsset,
           );
         },
       ),
@@ -524,26 +540,6 @@ class AppRouter {
             return FadeTransition(opacity: curved, child: child);
           },
         );
-      },
-    );
-  }
-
-  static PageRouteBuilder<T> buildDefaultRoute<T>({
-    required Widget child,
-    RouteSettings? settings,
-  }) {
-    return PageRouteBuilder<T>(
-      settings: settings ?? const RouteSettings(),
-      transitionDuration: const Duration(milliseconds: 280),
-      reverseTransitionDuration: const Duration(milliseconds: 280),
-      pageBuilder: (context, animation, secondaryAnimation) => child,
-      transitionsBuilder: (context, animation, secondaryAnimation, child) {
-        final curved = CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOut,
-          reverseCurve: Curves.easeIn,
-        );
-        return FadeTransition(opacity: curved, child: child);
       },
     );
   }

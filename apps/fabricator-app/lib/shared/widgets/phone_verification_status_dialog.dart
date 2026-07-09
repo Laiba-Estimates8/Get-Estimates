@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:app/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 enum PhoneVerificationUiState { idle, verifying, success, failed }
 
@@ -14,7 +15,7 @@ class PhoneVerificationDialogController extends ChangeNotifier {
   );
 
   PhoneVerificationUiState _state = PhoneVerificationUiState.idle;
-  NavigatorState? _dialogNavigator;
+  BuildContext? _dialogContext;
   bool _dialogMounted = false;
   String _title = 'Verifying your app...';
   String _message = 'Please wait while we confirm this app installation.';
@@ -91,7 +92,7 @@ class PhoneVerificationDialogController extends ChangeNotifier {
             _PhoneVerificationStatusDialog(controller: this),
       ).whenComplete(() {
         _dialogMounted = false;
-        _dialogNavigator = null;
+        _dialogContext = null;
         if (_state == PhoneVerificationUiState.idle) {
           notifyListeners();
         }
@@ -104,9 +105,9 @@ class PhoneVerificationDialogController extends ChangeNotifier {
     _state = PhoneVerificationUiState.idle;
     _onRetry = null;
     notifyListeners();
-    final dialogNavigator = _dialogNavigator;
-    if (_dialogMounted && dialogNavigator != null && dialogNavigator.mounted) {
-      dialogNavigator.pop();
+    final dialogContext = _dialogContext;
+    if (_dialogMounted && dialogContext != null && dialogContext.mounted) {
+      GoRouter.of(dialogContext).pop();
     }
   }
 
@@ -122,11 +123,11 @@ class PhoneVerificationDialogController extends ChangeNotifier {
     _transitionToken++;
     _state = PhoneVerificationUiState.idle;
     _onRetry = null;
-    final dialogNavigator = _dialogNavigator;
-    if (_dialogMounted && dialogNavigator != null && dialogNavigator.mounted) {
-      dialogNavigator.pop();
+    final dialogContext = _dialogContext;
+    if (_dialogMounted && dialogContext != null && dialogContext.mounted) {
+      GoRouter.of(dialogContext).pop();
     }
-    _dialogNavigator = null;
+    _dialogContext = null;
     _dialogMounted = false;
     dispose();
   }
@@ -141,7 +142,7 @@ class PhoneVerificationDialogController extends ChangeNotifier {
   }
 
   void attachDialogContext(BuildContext context) {
-    _dialogNavigator = Navigator.of(context, rootNavigator: true);
+    _dialogContext = context;
   }
 }
 
