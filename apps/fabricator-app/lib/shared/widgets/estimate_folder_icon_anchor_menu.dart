@@ -1,6 +1,7 @@
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 /// Anchored popup to pick an estimate row icon by stable id (tree-shake friendly).
 Future<void> showEstimateFolderIconAnchorMenu({
@@ -58,7 +59,7 @@ Future<void> showEstimateFolderIconAnchorMenu({
             Positioned.fill(
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: () => Navigator.of(dialogContext).pop(),
+                onTap: () => dialogContext.pop(),
                 child: const SizedBox.expand(),
               ),
             ),
@@ -138,7 +139,7 @@ Future<void> showEstimateFolderIconAnchorMenu({
                                 ),
                                 onTap: () {
                                   onSelected(opt.id);
-                                  Navigator.of(dialogContext).pop();
+                                  dialogContext.pop();
                                 },
                                 child: AnimatedContainer(
                                   duration: const Duration(milliseconds: 160),

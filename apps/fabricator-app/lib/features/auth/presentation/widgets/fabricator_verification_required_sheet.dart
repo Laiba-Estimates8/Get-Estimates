@@ -95,7 +95,7 @@ class FabricatorVerificationRequiredSheet extends StatelessWidget {
                   child: InkWell(
                     borderRadius: BorderRadius.circular(16),
                     onTap: () {
-                      Navigator.of(context).pop();
+                      context.pop();
                       context.goNamed(AppRouter.fabricatorVerification);
                     },
                     child: const SizedBox(
@@ -115,7 +115,7 @@ class FabricatorVerificationRequiredSheet extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               TextButton(
-                onPressed: () => Navigator.of(context).pop(),
+                onPressed: () => context.pop(),
                 child: const Text('Maybe later'),
               ),
             ],

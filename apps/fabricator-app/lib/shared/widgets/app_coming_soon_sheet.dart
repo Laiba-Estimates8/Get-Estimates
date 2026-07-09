@@ -1,5 +1,6 @@
 import 'package:app/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 Future<void> showComingSoonSheet(
   BuildContext context, {
@@ -89,7 +90,7 @@ Future<void> showComingSoonSheet(
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton(
-                      onPressed: () => Navigator.of(sheetContext).pop(),
+                      onPressed: () => sheetContext.pop(),
                       style: FilledButton.styleFrom(
                         backgroundColor: AppColors.primaryGrStart,
                         foregroundColor: Colors.white,

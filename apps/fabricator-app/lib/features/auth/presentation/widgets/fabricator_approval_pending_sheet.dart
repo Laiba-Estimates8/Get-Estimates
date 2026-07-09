@@ -1,5 +1,6 @@
 import 'package:app/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 class FabricatorApprovalPendingSheet extends StatelessWidget {
   const FabricatorApprovalPendingSheet({super.key, this.showReviewAction = false});
@@ -99,7 +100,7 @@ class FabricatorApprovalPendingSheet extends StatelessWidget {
                   color: Colors.transparent,
                   child: InkWell(
                     borderRadius: BorderRadius.circular(16),
-                    onTap: () => Navigator.of(context).pop(),
+                    onTap: () => context.pop(),
                     child: const SizedBox(
                       height: 52,
                       child: Center(
@@ -118,7 +119,7 @@ class FabricatorApprovalPendingSheet extends StatelessWidget {
               if (showReviewAction) ...[
                 const SizedBox(height: 10),
                 TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: () => context.pop(),
                   child: const Text('Review verification'),
                 ),
               ],

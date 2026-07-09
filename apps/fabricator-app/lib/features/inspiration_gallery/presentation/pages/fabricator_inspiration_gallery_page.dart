@@ -51,7 +51,6 @@ class _FabricatorInspirationGalleryPageState
   InspirationGalleryCubit get _galleryCubit =>
       context.read<InspirationGalleryCubit>();
   InspirationGalleryFilters get _galleryFilters => _galleryCubit.state.filters;
-  String get _activeFilter => _galleryFilters.activeFilter;
   String get _filterCategoryId => _galleryFilters.categoryId;
   String get _filterSubCategoryId => _galleryFilters.subCategoryId;
   Set<String> get _filterSelectedTags => _galleryFilters.selectedTags;
@@ -60,34 +59,6 @@ class _FabricatorInspirationGalleryPageState
       (_filterCategoryId.isNotEmpty ? 1 : 0) +
       (_filterSubCategoryId.isNotEmpty ? 1 : 0) +
       _filterSelectedTags.length;
-
-  List<String> get _appliedAdvancedFilters {
-    String labelForCategory(String id) {
-      final option = _categoryOptions.where((item) => item.id == id).toList();
-      return option.isNotEmpty ? option.first.label : id;
-    }
-
-    String labelForSubCategory(String catId, String subId) {
-      final options = _subCategoryOptionsFor(catId);
-      final match = options.where((item) => item.id == subId).toList();
-      return match.isNotEmpty ? match.first.label : subId;
-    }
-
-    final chips = <String>[];
-    if (_filterCategoryId.isNotEmpty) {
-      chips.add(labelForCategory(_filterCategoryId));
-    }
-    if (_filterSubCategoryId.isNotEmpty) {
-      chips.add(labelForSubCategory(_filterCategoryId, _filterSubCategoryId));
-    }
-    if (_filterSelectedTags.isNotEmpty) {
-      final tags =
-          _filterSelectedTags.where(isInspirationUserVisibleTag).toList()
-            ..sort();
-      chips.addAll(tags);
-    }
-    return chips;
-  }
 
   List<_FilterOption> get _categoryOptions => const [
     _FilterOption(id: 'doors_gate', label: 'Doors & Gates'),
@@ -138,37 +109,6 @@ class _FabricatorInspirationGalleryPageState
       }
     }
     return seen.toList()..sort();
-  }
-
-  void _removeAdvancedFilter(String label) {
-    var nextCategoryId = _filterCategoryId;
-    var nextSubCategoryId = _filterSubCategoryId;
-    final nextTags = Set<String>.from(_filterSelectedTags);
-    if (_filterCategoryId.isNotEmpty) {
-      final option = _categoryOptions
-          .where((item) => item.id == _filterCategoryId)
-          .toList();
-      if ((option.isNotEmpty ? option.first.label : _filterCategoryId) ==
-          label) {
-        nextCategoryId = '';
-        nextSubCategoryId = '';
-      }
-    }
-    if (_filterSubCategoryId.isNotEmpty) {
-      final option = _subCategoryOptionsFor(
-        _filterCategoryId,
-      ).where((item) => item.id == _filterSubCategoryId).toList();
-      if ((option.isNotEmpty ? option.first.label : _filterSubCategoryId) ==
-          label) {
-        nextSubCategoryId = '';
-      }
-    }
-    nextTags.remove(label);
-    _galleryCubit.removeAdvancedFilter(
-      categoryId: nextCategoryId,
-      subCategoryId: nextSubCategoryId,
-      selectedTags: nextTags,
-    );
   }
 
   void _showFilterSheet(BuildContext context, ResponsivePageData data) {
@@ -354,7 +294,7 @@ class _FabricatorInspirationGalleryPageState
                             subCategoryId: tempSubCatId,
                             selectedTags: tempTags,
                           );
-                          Navigator.of(sheetContext).pop();
+                          sheetContext.pop();
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF4E8F70),
@@ -463,7 +403,6 @@ class _FabricatorInspirationGalleryPageState
   Widget build(BuildContext context) {
     final galleryState = context.watch<InspirationGalleryCubit>().state;
     final filteredItems = galleryState.visibleItems;
-    final displayFilters = galleryState.displayFilters;
     final galleryShowsEmptyPlaceholder =
         !galleryState.loading &&
         filteredItems.isEmpty &&
@@ -524,7 +463,7 @@ class _FabricatorInspirationGalleryPageState
                             ),
                           ),
                         ),
-                        // filter row can be used in future
+                      // filter row can be used in future
                       // if (displayFilters.isNotEmpty ||
                       //     _activeFilterCount > 0) ...[
                       //   SizedBox(height: data.sy(4)),
@@ -574,8 +513,6 @@ class _FabricatorInspirationGalleryPageState
                       //   ),
                       // ],
                       SizedBox(height: data.sy(6)),
-                    
-                    
                     ],
                   ),
                 ),
@@ -689,52 +626,6 @@ class _FabricatorInspirationGalleryPageState
     );
   }
 
-  Widget _topChip(
-    BuildContext context,
-    ResponsivePageData data, {
-    required String label,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Padding(
-      padding: EdgeInsets.only(right: data.sx(8)),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(data.sr(20)),
-        child: Container(
-          padding: EdgeInsets.symmetric(horizontal: data.sx(16)),
-          decoration: BoxDecoration(
-            gradient: selected ? AppColors.primaryGrGradient : null,
-            color: selected
-                ? null
-                : (isDark ? AppColors.darkSurfaceElevated : Colors.white),
-            borderRadius: BorderRadius.circular(data.sr(20)),
-            border: Border.all(
-              color: selected
-                  ? Colors.transparent
-                  : (isDark ? AppColors.darkBorder : const Color(0xFFE5E5E5)),
-            ),
-          ),
-          child: Center(
-            child: Text(
-              label,
-              style: TextStyle(
-                color: selected
-                    ? Colors.white
-                    : (isDark
-                          ? AppColors.darkMutedText
-                          : const Color(0xFF646464)),
-                fontWeight: FontWeight.w500,
-                fontSize: data.sp(13).clamp(11.0, 13.0),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildHeader(BuildContext context, ResponsivePageData data) {
     final foreground = Theme.of(context).brightness == Brightness.dark
         ? AppColors.darkText
@@ -744,8 +635,8 @@ class _FabricatorInspirationGalleryPageState
       title: 'Inspiration Gallery',
       foregroundColor: foreground,
       onBack: () {
-        if (Navigator.of(context).canPop()) {
-          Navigator.of(context).pop();
+        if (context.canPop()) {
+          context.pop();
           return;
         }
         context.goNamed(AppRouter.fabricatorInterface);
