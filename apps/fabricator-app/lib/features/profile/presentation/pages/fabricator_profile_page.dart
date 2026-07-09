@@ -126,7 +126,7 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
             listener: (context, state) async {
               if (state.action == ProfileAction.signedOut && context.mounted) {
                 context.read<ProfileCubit>().clearAction();
-                context.goNamed(AppRouter.loginSignupOne);
+                context.goNamed(AppRouter.fabricatorInterface);
                 return;
               }
               final error = state.error;

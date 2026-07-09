@@ -12,7 +12,8 @@ import 'package:app/features/auth/presentation/pages/login_signup_page_five_otp_
 import 'package:app/features/auth/presentation/pages/login_signup_page_four_phone_number.dart';
 import 'package:app/features/auth/presentation/pages/login_signup_page_one.dart';
 import 'package:app/features/auth/presentation/pages/login_signup_page_six_sign_in.dart';
-import 'package:app/features/auth/presentation/pages/login_signup_page_three_sign_up_form.dart';
+// Kept for future reuse when the dedicated sign-up form is restored.
+// import 'package:app/features/auth/presentation/pages/login_signup_page_three_sign_up_form.dart';
 import 'package:app/features/auth/presentation/pages/reset_password_page.dart';
 import 'package:app/features/auth/presentation/pages/onboarding_page_two.dart';
 import 'package:app/features/auth/presentation/pages/splash_page.dart';
@@ -152,10 +153,11 @@ class AppRouter {
       _route(path: splash, builder: (_) => const SplashPage()),
       _route(path: onboardingTwo, builder: (_) => const OnboardingPageTwo()),
       _route(path: loginSignupOne, builder: (_) => const LoginSignupPageOne()),
-      _route(
-        path: loginSignupThreeSignUpForm,
-        builder: (_) => const LoginSignupPageThreeSignUpForm(),
-      ),
+      // Reserved for future sign-up form restoration.
+      // _route(
+      //   path: loginSignupThreeSignUpForm,
+      //   builder: (_) => const LoginSignupPageThreeSignUpForm(),
+      // ),
       _route(
         path: loginSignupFourPhoneNumber,
         builder: (_) => const LoginSignupPageFourPhoneNumber(),
