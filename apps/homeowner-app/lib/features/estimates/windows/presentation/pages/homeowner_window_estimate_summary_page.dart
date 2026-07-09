@@ -495,9 +495,11 @@ class _HomeOwnerWindowEstimateSummaryPageState
       final fmo = (estimates.first['material_origin'] ?? '').toString().trim();
       if (fmo.isNotEmpty) args['materialOrigin'] = fmo;
     }
-    final result = await Navigator.of(
+    final result = await AppRouter.push(
       context,
-    ).pushNamed(AppRouter.homeOwnerWindowEstimateDetails, arguments: args);
+      AppRouter.homeOwnerWindowEstimateDetails,
+      arguments: args,
+    );
     if (!mounted) return;
     if (result is Map) {
       final raw = result['windowEstimates'];
@@ -543,9 +545,11 @@ class _HomeOwnerWindowEstimateSummaryPageState
       final fmo = (estimates.first['material_origin'] ?? '').toString().trim();
       if (fmo.isNotEmpty) args['materialOrigin'] = fmo;
     }
-    await Navigator.of(
+    await AppRouter.push(
       context,
-    ).pushNamed(AppRouter.homeOwnerWindowEstimateType, arguments: args);
+      AppRouter.homeOwnerWindowEstimateType,
+      arguments: args,
+    );
   }
 
   void _mergeWindowEstimatesFromDetails(List<dynamic> list) {
@@ -1649,7 +1653,8 @@ class _HomeOwnerWindowEstimateSummaryPageState
   void _editSavedEstimate() => _editEstimate();
 
   void _editEstimate() {
-    Navigator.of(context).pushNamed(
+    AppRouter.push(
+      context,
       AppRouter.homeOwnerWindowEstimateDetails,
       arguments: {
         'windowCount': _windowNames.length,

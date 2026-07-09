@@ -122,9 +122,8 @@ class _HomeOwnerHelpPageState extends State<HomeOwnerHelpPage> {
                     _buildTopBar(context, data),
                     SizedBox(height: data.sy(28)),
                     InkWell(
-                      onTap: () => Navigator.of(
-                        context,
-                      ).pushNamed(AppRouter.homeOwnerAiChat),
+                      onTap: () =>
+                          AppRouter.push(context, AppRouter.homeOwnerAiChat),
                       borderRadius: BorderRadius.circular(data.sr(14)),
                       child: Container(
                         width: double.infinity,
@@ -172,9 +171,7 @@ class _HomeOwnerHelpPageState extends State<HomeOwnerHelpPage> {
                           return;
                         }
                         if (!context.mounted) return;
-                        Navigator.of(
-                          context,
-                        ).pushNamed(AppRouter.homeOwnerLiveChat);
+                        AppRouter.push(context, AppRouter.homeOwnerLiveChat);
                       },
                       borderRadius: BorderRadius.circular(data.sr(14)),
                       child: Container(

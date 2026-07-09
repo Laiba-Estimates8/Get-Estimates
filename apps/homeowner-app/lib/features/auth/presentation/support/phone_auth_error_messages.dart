@@ -75,11 +75,7 @@ void _logAuthError(
   HomeownerLogger.error(
     event,
     {
-      ..._baseAuthFields(
-        phase: phase,
-        flow: flow,
-        phoneNumber: phoneNumber,
-      ),
+      ..._baseAuthFields(phase: phase, flow: flow, phoneNumber: phoneNumber),
       'errorType': error.runtimeType.toString(),
       ...fields,
     },
@@ -97,11 +93,7 @@ void logPhoneAuthAttemptContext({
 }) {
   final providerIds = _readProviderIds(currentUser);
   HomeownerLogger.info('auth_phone_attempt_context', {
-    ..._baseAuthFields(
-      phase: phase,
-      flow: flow,
-      phoneNumber: phoneNumber,
-    ),
+    ..._baseAuthFields(phase: phase, flow: flow, phoneNumber: phoneNumber),
     'platform': defaultTargetPlatform.name,
     'currentUserPresent': currentUser != null,
     'currentUserUid': _readCurrentUserUid(currentUser),
@@ -173,9 +165,7 @@ void logPhoneAuthUnexpectedError(
     phase: phase,
     error: error,
     stackTrace: stackTrace,
-    fields: {
-      'message': '$error',
-    },
+    fields: {'message': '$error'},
   );
 }
 

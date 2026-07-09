@@ -149,9 +149,7 @@ class _HomeOwnerWindowEstimatePageState
           Navigator.of(context).pop();
           return;
         }
-        Navigator.of(
-          context,
-        ).pushReplacementNamed(AppRouter.homeOwnerInterface);
+        AppRouter.go(context, AppRouter.homeOwnerInterface);
       },
     );
   }
@@ -529,7 +527,8 @@ class _HomeOwnerWindowEstimatePageState
             enabled: canProceed,
             onPressed: () {
               final mat = _selectedMaterial!;
-              Navigator.of(context).pushNamed(
+              AppRouter.push(
+                context,
                 AppRouter.homeOwnerWindowEstimateDetails,
                 arguments: {
                   'windowCount': _windowCount,

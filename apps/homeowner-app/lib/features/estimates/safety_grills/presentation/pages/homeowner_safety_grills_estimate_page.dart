@@ -584,7 +584,8 @@ class _HomeOwnerSafetyGrillsEstimatePageState
     final flowKind = widget.flowKind?.trim();
     final flowLabel = widget.flowLabel ?? 'Railings & Grills';
     final preview = widget.previewImageAsset?.trim();
-    Navigator.of(context).pushNamed(
+    AppRouter.push(
+      context,
       AppRouter.homeOwnerSafetyGrillsDimensions,
       arguments: <String, dynamic>{
         'flowKind': (flowKind != null && flowKind.isNotEmpty)

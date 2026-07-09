@@ -226,9 +226,7 @@ class _HomeOwnerSpaceDesignerPageState
                   Navigator.of(context).pop();
                   return;
                 }
-                Navigator.of(
-                  context,
-                ).pushReplacementNamed(AppRouter.homeOwnerLetsCalculate);
+                AppRouter.go(context, AppRouter.homeOwnerLetsCalculate);
               },
             ),
             sheetChild: _loadingRooms
@@ -249,7 +247,8 @@ class _HomeOwnerSpaceDesignerPageState
                         selected: selected,
                         onTap: () {
                           setState(() => _selectedIndex = index);
-                          Navigator.of(context).pushNamed(
+                          AppRouter.push(
+                            context,
                             AppRouter.homeOwnerInspirationGallery,
                             arguments: {
                               'flowKind': 'spaceDesigner',

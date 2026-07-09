@@ -617,7 +617,8 @@ class _HomeOwnerMainGateEstimatePageState
     if (!_ensureRateReadyForActions()) return;
     final flowLabel = widget.flowLabel ?? 'Main Gate';
     final preview = widget.previewImageAsset?.trim();
-    Navigator.of(context).pushNamed(
+    AppRouter.push(
+      context,
       AppRouter.homeOwnerSafetyGrillsDimensions,
       arguments: <String, dynamic>{
         'flowKind': 'mainGate',

@@ -550,7 +550,8 @@ class _HomeOwnerEstimatePreviewPageState
   }
 
   void _onEditEstimate() {
-    Navigator.of(context).pushNamed(
+    AppRouter.push(
+      context,
       AppRouter.homeOwnerWindowEstimateDetails,
       arguments: {
         'windowCount': _windowNames.length,

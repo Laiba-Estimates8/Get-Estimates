@@ -391,9 +391,7 @@ class PurchasedAssetsStore {
       operation: 'persist_purchased_assets',
       uid: u.uid,
       traceId: HomeownerLogger.activeTraceId,
-      fields: <String, Object?>{
-        'assetCount': _assets.value.length,
-      },
+      fields: <String, Object?>{'assetCount': _assets.value.length},
     );
     try {
       await FirebaseFirestore.instance.collection('users').doc(u.uid).set({
@@ -407,9 +405,7 @@ class PurchasedAssetsStore {
         durationMs: stopwatch.elapsedMilliseconds,
         uid: u.uid,
         traceId: HomeownerLogger.activeTraceId,
-        fields: <String, Object?>{
-          'assetCount': _assets.value.length,
-        },
+        fields: <String, Object?>{'assetCount': _assets.value.length},
       );
     } catch (e, stackTrace) {
       await reportAppError(
@@ -429,9 +425,7 @@ class PurchasedAssetsStore {
         error: e,
         uid: u.uid,
         traceId: HomeownerLogger.activeTraceId,
-        fields: <String, Object?>{
-          'assetCount': _assets.value.length,
-        },
+        fields: <String, Object?>{'assetCount': _assets.value.length},
         stackTrace: stackTrace,
       );
     }

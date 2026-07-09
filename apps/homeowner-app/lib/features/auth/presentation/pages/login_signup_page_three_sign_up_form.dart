@@ -433,9 +433,8 @@ class _LoginSignupPageThreeSignUpFormState
                                             trimmedName,
                                           );
                                           SignUpFlow.instance.setCity(city);
-                                          Navigator.of(
+                                          AppRouter.go(
                                             context,
-                                          ).pushReplacementNamed(
                                             AppRouter
                                                 .loginSignupFourPhoneNumber,
                                             arguments: const {'flow': 'signup'},

@@ -3,10 +3,10 @@ import 'package:app/core/logging/route_logging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
-/// Log prefix for [RouteToFrame] timing (onGenerateRoute start vs first frame).
+/// Log prefix for [RouteToFrame] timing (route start vs first frame).
 const String kRouteToFrameLogPrefix = '[RouteToFrame]';
 
-/// Log at the very start of [AppRouter.onGenerateRoute] (before switch work).
+/// Log at the very start of route widget resolution (before switch work).
 /// Compare timestamps with [logFirstFrameAfterPaint] to estimate route-to-frame gap.
 void logOnGenerateRouteStart(Object? routeName) {
   if (kReleaseMode) return;

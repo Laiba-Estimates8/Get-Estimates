@@ -603,7 +603,8 @@ class _HomeOwnerCeilingsEstimatePageState
     if (!_ensureRateReadyForActions()) return;
     final flowLabel = widget.flowLabel ?? 'Ceilings';
     final preview = widget.previewImageAsset?.trim();
-    Navigator.of(context).pushNamed(
+    AppRouter.push(
+      context,
       AppRouter.homeOwnerCeilingsDimensions,
       arguments: <String, dynamic>{
         'flowKind': 'ceilings',

@@ -149,9 +149,7 @@ class NotificationService {
         uid: user.uid,
         traceId: HomeownerLogger.ensureTraceId('notify'),
         durationMs: stopwatch.elapsedMilliseconds,
-        fields: {
-          'token': HomeownerLogger.redactToken(trimmed),
-        },
+        fields: {'token': HomeownerLogger.redactToken(trimmed)},
       );
     } catch (e, st) {
       HomeownerLogger.repositoryWriteError(
@@ -163,9 +161,7 @@ class NotificationService {
         durationMs: stopwatch.elapsedMilliseconds,
         error: e,
         stackTrace: st,
-        fields: {
-          'token': HomeownerLogger.redactToken(trimmed),
-        },
+        fields: {'token': HomeownerLogger.redactToken(trimmed)},
       );
       await _reportMonitoringError(
         'FCM token Firestore write failed',
@@ -198,9 +194,7 @@ class NotificationService {
         uid: FirebaseAuth.instance.currentUser?.uid,
         traceId: HomeownerLogger.ensureTraceId('notify'),
         durationMs: stopwatch.elapsedMilliseconds,
-        fields: {
-          'hasToken': token != null && token.trim().isNotEmpty,
-        },
+        fields: {'hasToken': token != null && token.trim().isNotEmpty},
       );
     } catch (e, st) {
       HomeownerLogger.repositoryLoadError(
@@ -605,18 +599,17 @@ class NotificationService {
       );
 
       await _onMessageOpenedSubscription?.cancel();
-      _onMessageOpenedSubscription = FirebaseMessaging.onMessageOpenedApp.listen((
-        message,
-      ) {
-        HomeownerLogger.info('notification_message_opened_app', {
-          'feature': _kNotificationFeature,
-          'route': _kNotificationRoute,
-          'traceId': HomeownerLogger.ensureTraceId('notify'),
-          'messageId': message.messageId ?? 'unknown',
-          'dataKeys': message.data.keys.toList(),
-        });
-        unawaited(_routeRemoteMessage(message));
-      });
+      _onMessageOpenedSubscription = FirebaseMessaging.onMessageOpenedApp
+          .listen((message) {
+            HomeownerLogger.info('notification_message_opened_app', {
+              'feature': _kNotificationFeature,
+              'route': _kNotificationRoute,
+              'traceId': HomeownerLogger.ensureTraceId('notify'),
+              'messageId': message.messageId ?? 'unknown',
+              'dataKeys': message.data.keys.toList(),
+            });
+            unawaited(_routeRemoteMessage(message));
+          });
 
       unawaited(_consumeInitialMessage());
 
