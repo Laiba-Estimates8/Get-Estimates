@@ -937,16 +937,6 @@ service cloud.firestore {
         );
     }
 
-    function responseChangedKeysAreHomeownerDecisionOnly() {
-      return request.resource.data.diff(resource.data).changedKeys().hasOnly([
-        'status',
-        'homeownerDecision',
-        'homeownerDecisionAt',
-        'homeownerDecisionVendorId',
-        'updatedAt'
-      ]);
-    }
-
     // User profiles
     match /users/{uid} {
       allow get: if isSignedIn() && (
@@ -1101,25 +1091,17 @@ service cloud.firestore {
           'taxonomySource',
           'taxonomyUpdatedAt'
         ]);
+      allow write: if isSignedIn() &&
+        request.resource.data.homeownerId == request.auth.uid;
       allow update, delete: if isSignedIn() && (
         isAdminOrSupport() ||
         isOfficeBidStaff() ||
-        (
-          resource.data.homeownerId == request.auth.uid &&
-          !request.resource.data.diff(resource.data).changedKeys().hasAny([
-            'fabricatorType',
-            'fabricatorTypeLabel',
-            'categoryId',
-            'subCategoryId',
-            'categoryLabel',
-            'subCategoryLabel',
-            'taxonomySource',
-            'taxonomyUpdatedAt'
-          ])
-        )
+        resource.data.homeownerId == request.auth.uid
       );
 
       match /responses/{responseId} {
+        allow write: if isSignedIn() &&
+          bidProjectDocOwnedByCaller(projectId);
         allow read: if isSignedIn() && (
           bidProjectDocOwnedByCaller(projectId) ||
           responseId == request.auth.uid ||
@@ -1151,10 +1133,7 @@ service cloud.firestore {
           isAdminOrSupport() ||
           isOfficeBidStaff() ||
           resource.data.vendorId == request.auth.uid ||
-          (
-            bidProjectDocOwnedByCaller(projectId) &&
-            responseChangedKeysAreHomeownerDecisionOnly()
-          )
+          bidProjectDocOwnedByCaller(projectId)
         );
       }
 

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:app/core/images/firestore_image_uris.dart';
 import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/features/bid_projects/domain/entities/bid_project_models.dart';
 import 'package:app/features/bid_projects/domain/repositories/bid_projects_repository.dart';
@@ -376,7 +375,27 @@ class FirestoreHomeownerBidProjectsRepository
     if (response.responseDocId.isEmpty || response.vendorId.isEmpty) {
       throw StateError('This bid cannot be accepted.');
     }
-    await _firestore.runTransaction((transaction) async {
+    final startedAt = DateTime.now();
+    final uid = HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid;
+    final traceId = HomeownerLogger.activeTraceId;
+    HomeownerLogger.repositoryWriteStart(
+      feature: 'bid_projects',
+      route: 'homeowner_project_bids',
+      operation: 'acceptBid',
+      uid: uid,
+      traceId: traceId,
+      fields: <String, Object?>{
+        'collection': 'bid_projects',
+        'documentPath': 'bid_projects/$bidProjectId',
+        'responseDocumentPath':
+            'bid_projects/$bidProjectId/responses/${response.responseDocId}',
+        'bidProjectId': bidProjectId,
+        'responseDocId': response.responseDocId,
+        'vendorId': response.vendorId,
+      },
+    );
+    try {
+      await _firestore.runTransaction((transaction) async {
       final projectRef = _firestore
           .collection('bid_projects')
           .doc(bidProjectId);
@@ -419,7 +438,46 @@ class FirestoreHomeownerBidProjectsRepository
         'homeownerDecisionAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
-    });
+      });
+      HomeownerLogger.repositoryWriteSuccess(
+        feature: 'bid_projects',
+        route: 'homeowner_project_bids',
+        operation: 'acceptBid',
+        uid: uid,
+        traceId: traceId,
+        durationMs: DateTime.now().difference(startedAt).inMilliseconds,
+        fields: <String, Object?>{
+          'collection': 'bid_projects',
+          'documentPath': 'bid_projects/$bidProjectId',
+          'responseDocumentPath':
+              'bid_projects/$bidProjectId/responses/${response.responseDocId}',
+          'bidProjectId': bidProjectId,
+          'responseDocId': response.responseDocId,
+          'vendorId': response.vendorId,
+        },
+      );
+    } catch (error, stackTrace) {
+      HomeownerLogger.repositoryWriteError(
+        feature: 'bid_projects',
+        route: 'homeowner_project_bids',
+        operation: 'acceptBid',
+        uid: uid,
+        traceId: traceId,
+        durationMs: DateTime.now().difference(startedAt).inMilliseconds,
+        error: error,
+        stackTrace: stackTrace,
+        fields: <String, Object?>{
+          'collection': 'bid_projects',
+          'documentPath': 'bid_projects/$bidProjectId',
+          'responseDocumentPath':
+              'bid_projects/$bidProjectId/responses/${response.responseDocId}',
+          'bidProjectId': bidProjectId,
+          'responseDocId': response.responseDocId,
+          'vendorId': response.vendorId,
+        },
+      );
+      rethrow;
+    }
   }
 
   @override
@@ -430,7 +488,27 @@ class FirestoreHomeownerBidProjectsRepository
     if (response.responseDocId.isEmpty) {
       throw StateError('This bid cannot be rejected.');
     }
-    await _firestore.runTransaction((transaction) async {
+    final startedAt = DateTime.now();
+    final uid = HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid;
+    final traceId = HomeownerLogger.activeTraceId;
+    HomeownerLogger.repositoryWriteStart(
+      feature: 'bid_projects',
+      route: 'homeowner_project_bids',
+      operation: 'rejectBid',
+      uid: uid,
+      traceId: traceId,
+      fields: <String, Object?>{
+        'collection': 'bid_projects',
+        'documentPath': 'bid_projects/$bidProjectId',
+        'responseDocumentPath':
+            'bid_projects/$bidProjectId/responses/${response.responseDocId}',
+        'bidProjectId': bidProjectId,
+        'responseDocId': response.responseDocId,
+        'vendorId': response.vendorId,
+      },
+    );
+    try {
+      await _firestore.runTransaction((transaction) async {
       final projectRef = _firestore
           .collection('bid_projects')
           .doc(bidProjectId);
@@ -462,7 +540,46 @@ class FirestoreHomeownerBidProjectsRepository
         'homeownerDecisionVendorId': response.vendorId,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
-    });
+      });
+      HomeownerLogger.repositoryWriteSuccess(
+        feature: 'bid_projects',
+        route: 'homeowner_project_bids',
+        operation: 'rejectBid',
+        uid: uid,
+        traceId: traceId,
+        durationMs: DateTime.now().difference(startedAt).inMilliseconds,
+        fields: <String, Object?>{
+          'collection': 'bid_projects',
+          'documentPath': 'bid_projects/$bidProjectId',
+          'responseDocumentPath':
+              'bid_projects/$bidProjectId/responses/${response.responseDocId}',
+          'bidProjectId': bidProjectId,
+          'responseDocId': response.responseDocId,
+          'vendorId': response.vendorId,
+        },
+      );
+    } catch (error, stackTrace) {
+      HomeownerLogger.repositoryWriteError(
+        feature: 'bid_projects',
+        route: 'homeowner_project_bids',
+        operation: 'rejectBid',
+        uid: uid,
+        traceId: traceId,
+        durationMs: DateTime.now().difference(startedAt).inMilliseconds,
+        error: error,
+        stackTrace: stackTrace,
+        fields: <String, Object?>{
+          'collection': 'bid_projects',
+          'documentPath': 'bid_projects/$bidProjectId',
+          'responseDocumentPath':
+              'bid_projects/$bidProjectId/responses/${response.responseDocId}',
+          'bidProjectId': bidProjectId,
+          'responseDocId': response.responseDocId,
+          'vendorId': response.vendorId,
+        },
+      );
+      rethrow;
+    }
   }
 
   @override
@@ -642,19 +759,6 @@ class FirestoreHomeownerBidProjectsRepository
       lastMessageType: messageType,
       lastSenderId: uid,
     );
-  }
-
-  @override
-  Stream<String?> watchFabricatorAvatarUri(String vendorId) {
-    if (vendorId.trim().isEmpty) {
-      return Stream<String?>.value(null);
-    }
-    return _firestore.collection('fabricators').doc(vendorId).snapshots().map((
-      snapshot,
-    ) {
-      final uri = resolveFirestoreImageUri(snapshot.data())?.trim() ?? '';
-      return uri.isEmpty ? null : uri;
-    });
   }
 
   @override
