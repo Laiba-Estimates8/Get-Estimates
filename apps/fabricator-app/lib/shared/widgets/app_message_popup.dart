@@ -83,7 +83,7 @@ class _MessagePopupDialog extends StatelessWidget {
           Positioned.fill(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: () => Navigator.of(context).maybePop(),
+              onTap: () => Navigator.of(context, rootNavigator: true).pop(),
               child: ClipRect(
                 child: BackdropFilter(
                   filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
@@ -162,7 +162,8 @@ class _MessagePopupDialog extends StatelessWidget {
                       SizedBox(
                         width: double.infinity,
                         child: FilledButton(
-                          onPressed: () => Navigator.of(context).maybePop(),
+                          onPressed: () =>
+                              Navigator.of(context, rootNavigator: true).pop(),
                           style: FilledButton.styleFrom(
                             backgroundColor: AppColors.primaryGrStart,
                             foregroundColor: Colors.white,
@@ -212,7 +213,8 @@ class _ConfirmPopupDialog extends StatelessWidget {
           Positioned.fill(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: () => Navigator.of(context).maybePop(false),
+              onTap: () =>
+                  Navigator.of(context, rootNavigator: true).pop(false),
               child: ClipRect(
                 child: BackdropFilter(
                   filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
@@ -275,8 +277,10 @@ class _ConfirmPopupDialog extends StatelessWidget {
                         children: [
                           Expanded(
                             child: OutlinedButton(
-                              onPressed: () =>
-                                  Navigator.of(context).maybePop(false),
+                              onPressed: () => Navigator.of(
+                                context,
+                                rootNavigator: true,
+                              ).pop(false),
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: textColor,
                                 side: BorderSide(
@@ -295,8 +299,10 @@ class _ConfirmPopupDialog extends StatelessWidget {
                           const SizedBox(width: 12),
                           Expanded(
                             child: FilledButton(
-                              onPressed: () =>
-                                  Navigator.of(context).maybePop(true),
+                              onPressed: () => Navigator.of(
+                                context,
+                                rootNavigator: true,
+                              ).pop(true),
                               style: FilledButton.styleFrom(
                                 backgroundColor: isDestructive
                                     ? Colors.red
