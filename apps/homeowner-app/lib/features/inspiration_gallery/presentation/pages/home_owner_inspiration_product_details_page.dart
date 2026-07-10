@@ -830,11 +830,17 @@ class _HomeOwnerInspirationProductDetailsPageState
         final responsiveNavSpacer = _isReadMoreExpanded
             ? data.sy(8)
             : data.height * 0.2;
-        final heroHeightForLayout = data.sy(380).clamp(320.0, 390.0);
+        final heroHeightForLayout = _heroCarouselLogicalHeight(data);
+        final useTabletShowcaseLayout =
+            data.width >= 900 && data.width > (data.height * 1.05);
+        final mobileFixedPanelBottomReserve =
+            stackedBottomInset + stickyActionFloaterReserve + data.sy(8);
         final viewportBottomFence =
-            stackedBottomInset +
-            stickyActionFloaterReserve +
-            gapBetweenContainers +
+            (useTabletShowcaseLayout
+                ? stackedBottomInset +
+                    stickyActionFloaterReserve +
+                    gapBetweenContainers
+                : mobileFixedPanelBottomReserve) +
             (_isReadMoreExpanded ? data.sy(4) : 0.0);
         final chromeAboveDesc = _chromeAboveDescription(
           data,
@@ -865,8 +871,6 @@ class _HomeOwnerInspirationProductDetailsPageState
           math.max(120.0, rawExpandedDescViewport),
           expandedHardCapPx,
         );
-        final useTabletShowcaseLayout =
-            data.width >= 900 && data.width > (data.height * 1.05);
         final stickyFloaterWidth = useTabletShowcaseLayout
             ? homeOwnerConstrainedContentWidth(
                 data,
@@ -877,39 +881,42 @@ class _HomeOwnerInspirationProductDetailsPageState
         return Stack(
           fit: StackFit.expand,
           children: [
-            SingleChildScrollView(
-              controller: _pageScrollController,
-              physics: const BouncingScrollPhysics(),
-              padding: EdgeInsets.only(
-                bottom:
-                    stackedBottomInset +
-                    stickyActionFloaterReserve +
-                    gapBetweenContainers +
-                    responsiveNavSpacer,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+            if (useTabletShowcaseLayout)
+              Padding(
+                padding: EdgeInsets.only(
+                  bottom:
+                      stackedBottomInset +
+                      stickyActionFloaterReserve +
+                      gapBetweenContainers +
+                      responsiveNavSpacer,
+                ),
+                child: _buildTabletShowcaseLayout(
+                  context,
+                  data,
+                  expandedDescriptionViewportHeight:
+                      expandedDescViewportHeight,
+                ),
+              )
+            else
+              Column(
                 children: [
-                  if (useTabletShowcaseLayout)
-                    _buildTabletShowcaseLayout(
-                      context,
-                      data,
-                      expandedDescriptionViewportHeight:
-                          expandedDescViewportHeight,
-                    )
-                  else ...[
-                    _buildHero(context, data),
-                    _buildDetailsCard(
-                      context,
-                      data,
-                      expandedDescriptionViewportHeight:
-                          expandedDescViewportHeight,
+                  _buildHero(context, data),
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        bottom: mobileFixedPanelBottomReserve,
+                      ),
+                      child: _buildDetailsCard(
+                        context,
+                        data,
+                        expandedDescriptionViewportHeight:
+                            expandedDescViewportHeight,
+                        fillAvailableHeight: true,
+                      ),
                     ),
-                  ],
-                  SizedBox(height: responsiveNavSpacer),
+                  ),
                 ],
               ),
-            ),
             if (showStickyFloater)
               Positioned(
                 left: (data.width - stickyFloaterWidth) / 2,
@@ -1254,10 +1261,23 @@ class _HomeOwnerInspirationProductDetailsPageState
     ResponsivePageData data, {
     required double expandedDescriptionViewportHeight,
     bool useTabletShowcaseSpacing = false,
+    bool fillAvailableHeight = false,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
+    final desc = w.description.trim();
+    final hasDesc = desc.isNotEmpty;
+    final textStyle = TextStyle(
+      color: hasDesc
+          ? (isDark ? AppColors.darkText : const Color(0xFF22141E))
+          : (isDark ? AppColors.darkMutedText : const Color(0xFF9CA3AF)),
+      fontSize: data.sp(14).clamp(12.0, 14.0),
+      height: 1.4,
+      fontWeight: FontWeight.w500,
+    );
+
+    final card = Container(
       width: double.infinity,
+      height: fillAvailableHeight ? double.infinity : null,
       margin: EdgeInsets.only(
         top: useTabletShowcaseSpacing ? 0 : data.sy(6).clamp(2.0, 8.0),
       ),
@@ -1280,7 +1300,7 @@ class _HomeOwnerInspirationProductDetailsPageState
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
+        mainAxisSize: fillAvailableHeight ? MainAxisSize.max : MainAxisSize.min,
         children: [
           Row(
             children: [
@@ -1351,73 +1371,68 @@ class _HomeOwnerInspirationProductDetailsPageState
           if (_isArchitecturePlotInspirationFlow)
             _buildArchitecturePriceRow(data),
           SizedBox(height: data.sy(12)),
-          Builder(
-            builder: (_) {
-              final desc = w.description.trim();
-              final hasDesc = desc.isNotEmpty;
-              final textStyle = TextStyle(
-                color: hasDesc
-                    ? (isDark ? AppColors.darkText : const Color(0xFF22141E))
-                    : (isDark
-                          ? AppColors.darkMutedText
-                          : const Color(0xFF9CA3AF)),
-                fontSize: data.sp(14).clamp(12.0, 14.0),
-                height: 1.4,
-                fontWeight: FontWeight.w500,
-              );
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (!_isReadMoreExpanded)
-                    Text(
-                      hasDesc ? desc : 'No details',
-                      style: textStyle,
-                      maxLines: 4,
-                      overflow: TextOverflow.ellipsis,
-                    )
-                  else
-                    SizedBox(
-                      height: expandedDescriptionViewportHeight,
-                      width: double.infinity,
-                      child: ScrollConfiguration(
-                        behavior: const _HiddenScrollbarScrollBehavior(),
-                        child: SingleChildScrollView(
-                          physics: const BouncingScrollPhysics(),
-                          child: Text(
-                            hasDesc ? desc : 'No details',
-                            style: textStyle,
-                          ),
-                        ),
-                      ),
-                    ),
-                  if (hasDesc) ...[
-                    SizedBox(height: data.sy(4)),
-                    InkWell(
-                      onTap: () {
-                        setState(() {
-                          _isReadMoreExpanded = !_isReadMoreExpanded;
-                        });
-                      },
-                      child: Text(
-                        _isReadMoreExpanded ? 'Read Less' : 'Read More',
-                        style: TextStyle(
-                          color: isDark
-                              ? AppColors.darkMutedText
-                              : const Color(0xFF4A5565),
-                          fontSize: data.sp(14).clamp(12.0, 14.0),
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              );
-            },
-          ),
+          if (!_isReadMoreExpanded)
+            Text(
+              hasDesc ? desc : 'No details',
+              style: textStyle,
+              maxLines: 4,
+              overflow: TextOverflow.ellipsis,
+            )
+          else if (fillAvailableHeight)
+            Expanded(
+              child: ScrollConfiguration(
+                behavior: const _HiddenScrollbarScrollBehavior(),
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  child: Text(
+                    hasDesc ? desc : 'No details',
+                    style: textStyle,
+                  ),
+                ),
+              ),
+            )
+          else
+            SizedBox(
+              height: expandedDescriptionViewportHeight,
+              width: double.infinity,
+              child: ScrollConfiguration(
+                behavior: const _HiddenScrollbarScrollBehavior(),
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  child: Text(
+                    hasDesc ? desc : 'No details',
+                    style: textStyle,
+                  ),
+                ),
+              ),
+            ),
+          if (hasDesc) ...[
+            SizedBox(height: data.sy(4)),
+            InkWell(
+              onTap: () {
+                setState(() {
+                  _isReadMoreExpanded = !_isReadMoreExpanded;
+                });
+              },
+              child: Text(
+                _isReadMoreExpanded ? 'Read Less' : 'Read More',
+                style: TextStyle(
+                  color: isDark
+                      ? AppColors.darkMutedText
+                      : const Color(0xFF4A5565),
+                  fontSize: data.sp(14).clamp(12.0, 14.0),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
+    if (!fillAvailableHeight) {
+      return card;
+    }
+    return SizedBox.expand(child: card);
   }
 
   Widget _buildTabletGalleryPanel(
