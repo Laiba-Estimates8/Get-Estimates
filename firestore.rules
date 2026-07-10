@@ -937,6 +937,13 @@ service cloud.firestore {
         );
     }
 
+    function canReadBidProjectDocument(projectId, project) {
+      return canReadBidProject(project) ||
+        isProjectAdminUid() ||
+        isEmailSuperAdmin() ||
+        fabricatorHasOwnBidProjectResponse(projectId);
+    }
+
     function bidProjectOwnedByCaller(project) {
       return isSignedIn() &&
         project.homeownerId is string &&
@@ -1086,22 +1093,8 @@ service cloud.firestore {
     match /bid_projects/{projectId} {
       // Homeowners post projects; fabricators read listings matching their
       // category/sub-category and city.
-      allow get: if isSignedIn() &&
-        resource.data.homeownerId == request.auth.uid;
-      allow get: if isSignedIn() && (
-        canReadBidProject(resource.data) ||
-        fabricatorHasOwnBidProjectResponse(projectId)
-      );
-      allow list: if isSignedIn() &&
-        resource.data.homeownerId == request.auth.uid;
-      allow list: if isSignedIn() && (
-        isAdminOrSupport() ||
-        isOfficeBidStaff() ||
-        isProjectAdminUid() ||
-        isEmailSuperAdmin()
-      );
-      allow list: if isSignedIn() &&
-        canReadBidProject(resource.data);
+      allow get, list: if isSignedIn() &&
+        canReadBidProjectDocument(projectId, resource.data);
       allow create: if isSignedIn() &&
         isHomeownerAppUser() &&
         request.resource.data.homeownerId == request.auth.uid &&
