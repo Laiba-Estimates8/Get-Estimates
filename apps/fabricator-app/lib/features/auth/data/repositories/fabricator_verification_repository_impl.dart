@@ -5,7 +5,6 @@ import 'package:app/core/logging/fabricator_logger.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/features/auth/domain/entities/fabricator_verification_submission.dart';
 import 'package:app/features/auth/domain/repositories/fabricator_verification_repository.dart';
-import 'package:app/shared/config/fabricator_category_map.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -556,16 +555,7 @@ class FabricatorVerificationRepositoryImpl
     final license = await _uploadLicense(user: user, submission: submission);
     final now = FieldValue.serverTimestamp();
     final normalizedPhone = submission.contactPersonMobileNumber.trim();
-    final fabricatedWorkCategoryCode = submission.fabricatedWorkCategoryCode
-        .trim();
-    final fabricatedWorkCategoryLabel =
-        FabricatorCategoryMap.labelForWorkCategoryCode(
-          fabricatedWorkCategoryCode,
-        );
-    final mappedFabricatorType =
-        FabricatorCategoryMap.tradeTypeForWorkCategoryCode(
-          fabricatedWorkCategoryCode,
-        );
+    final workCategoryCode = submission.workCategoryCode.trim().toUpperCase();
     final fabricatorReference = _firestore.collection('fabricators').doc(uid);
     final verificationReference = _firestore
         .collection('fabricators_verification')
@@ -593,12 +583,7 @@ class FabricatorVerificationRepositoryImpl
       'ownerName': submission.companyPersonName.trim(),
       'companyPersonName': submission.companyPersonName.trim(),
       'ntnNumber': submission.ntnNumber.trim(),
-      'fabricatedWorkCategoryCode': fabricatedWorkCategoryCode,
-      'fabricatedWorkCategoryLabel': fabricatedWorkCategoryLabel,
-      'workCategoryCode': fabricatedWorkCategoryCode,
-      'workCategoryLabel': fabricatedWorkCategoryLabel,
-      if (mappedFabricatorType.isNotEmpty)
-        'fabricatorType': mappedFabricatorType,
+      'workCategoryCode': workCategoryCode,
       'contactPersonName': submission.contactPersonName.trim(),
       'phone': normalizedPhone,
       'contactPersonMobileNumber': normalizedPhone,
@@ -626,12 +611,7 @@ class FabricatorVerificationRepositoryImpl
       'companyName': submission.companyName.trim(),
       'companyPersonName': submission.companyPersonName.trim(),
       'ntnNumber': submission.ntnNumber.trim(),
-      'fabricatedWorkCategoryCode': fabricatedWorkCategoryCode,
-      'fabricatedWorkCategoryLabel': fabricatedWorkCategoryLabel,
-      'workCategoryCode': fabricatedWorkCategoryCode,
-      'workCategoryLabel': fabricatedWorkCategoryLabel,
-      if (mappedFabricatorType.isNotEmpty)
-        'fabricatorType': mappedFabricatorType,
+      'workCategoryCode': workCategoryCode,
       'contactPersonName': submission.contactPersonName.trim(),
       'contactPersonMobileNumber': normalizedPhone,
       'businessLocation': submission.businessLocation.trim(),
@@ -666,12 +646,7 @@ class FabricatorVerificationRepositoryImpl
         ),
         'accountStatus': 'verification_pending',
         'verificationStatus': 'pending',
-        'fabricatedWorkCategoryCode': fabricatedWorkCategoryCode,
-        'fabricatedWorkCategoryLabel': fabricatedWorkCategoryLabel,
-        'workCategoryCode': fabricatedWorkCategoryCode,
-        'workCategoryLabel': fabricatedWorkCategoryLabel,
-        if (mappedFabricatorType.isNotEmpty)
-          'fabricatorType': mappedFabricatorType,
+        'workCategoryCode': workCategoryCode,
         if ((existingUserData['role'] ?? '').toString().trim().isEmpty)
           'role': 'fabricator',
         'updatedAt': now,
