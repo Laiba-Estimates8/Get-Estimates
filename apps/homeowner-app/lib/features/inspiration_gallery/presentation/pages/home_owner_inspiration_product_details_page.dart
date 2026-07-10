@@ -6,7 +6,6 @@ import 'package:app/features/checkout/data/stores/cart_store.dart';
 import 'package:app/features/checkout/data/stores/user_purchased_assets_store.dart';
 import 'package:app/shared/widgets/estimate_folder_icons.dart';
 import 'package:app/core/navigation/route_args.dart';
-import 'package:app/core/images/firestore_preview_aspect_ratio.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/inspiration_gallery/data/stores/design_wishlist_store.dart';
 import 'package:app/features/inspiration_gallery/data/support/inspiration_gallery_presentation_support.dart';
@@ -28,7 +27,7 @@ import 'package:intl/intl.dart';
 const double _kInspProductDetailsDesignW = 375.0;
 const double _kInspProductDetailsDesignH = 812.0;
 
-/// Default warmup / fallback height until the active hero image ratio resolves.
+/// Matches [_buildHero] carousel height (`data.sy(380).clamp(320, 390)`).
 const double _kHeroCarouselLogicalHeight = 430.0;
 const Duration _kFirestoreProductFetchTimeout = Duration(seconds: 30);
 
@@ -329,8 +328,6 @@ class _HomeOwnerInspirationProductDetailsPageState
   final PageController _imagePageController = PageController();
   final ScrollController _pageScrollController = ScrollController();
   int _activeImageIndex = 0;
-  double _activeHeroAspectRatio = kPortraitPreviewAspectRatio;
-  String _activeHeroAspectKey = '';
   List<ArchitectureGallerySlide> get _effectiveGallerySlides {
     if (_productGallerySlides.isNotEmpty) {
       return _productGallerySlides;
@@ -415,51 +412,8 @@ class _HomeOwnerInspirationProductDetailsPageState
     );
   }
 
-  double _heroCarouselLogicalHeight(ResponsivePageData data) {
-    final ratio = _activeHeroAspectRatio.isFinite && _activeHeroAspectRatio > 0
-        ? _activeHeroAspectRatio
-        : 1.0;
-    // Keep the hero width-driven and let height follow the active image ratio
-    // directly, so square or tall uploads are not forced back into a fixed box.
-    return data.width / ratio;
-  }
-
-  Future<void> _syncActiveHeroAspectRatio() async {
-    final slides = _effectiveGallerySlides;
-    if (slides.isEmpty) {
-      if (!mounted) return;
-      if (_activeHeroAspectRatio != kPortraitPreviewAspectRatio ||
-          _activeHeroAspectKey.isNotEmpty) {
-        setState(() {
-          _activeHeroAspectRatio = kPortraitPreviewAspectRatio;
-          _activeHeroAspectKey = '';
-        });
-      }
-      return;
-    }
-
-    final index = _activeImageIndex.clamp(0, slides.length - 1);
-    final slide = slides[index];
-    final aspectKey = '${slide.uri}|${slide.fallbackUri ?? ''}';
-    _activeHeroAspectKey = aspectKey;
-
-    final ratio = await resolveFirestorePreviewAspectRatio(
-      slide.uri,
-      fallbackUri: slide.fallbackUri,
-    );
-
-    if (!mounted || _activeHeroAspectKey != aspectKey) {
-      return;
-    }
-
-    if ((_activeHeroAspectRatio - ratio).abs() < 0.001) {
-      return;
-    }
-
-    setState(() {
-      _activeHeroAspectRatio = ratio;
-    });
-  }
+  double _heroCarouselLogicalHeight(ResponsivePageData data) =>
+      data.sy(_kHeroCarouselLogicalHeight).clamp(360.0, 500.0);
 
   /// Detail pages always prefer the original uploaded image.
   ({String displayUri, String fallbackUri}) _displayAndFallbackForProductImage({
@@ -562,10 +516,8 @@ class _HomeOwnerInspirationProductDetailsPageState
     setState(() {
       _vm = _InspirationProductDetailsViewModel.parse(widget.routeArguments);
       _productGallerySlides = const [];
-      _activeImageIndex = 0;
       _productListedPricePkr = null;
     });
-    unawaited(_syncActiveHeroAspectRatio());
     _precacheAroundActiveImage();
     ArchitectureLayoutUnlockStore.instance.ensureLoaded().then((_) {
       if (mounted) setState(() {});
@@ -606,10 +558,8 @@ class _HomeOwnerInspirationProductDetailsPageState
         }
         if (slides.isNotEmpty) {
           _productGallerySlides = slides;
-          _activeImageIndex = _activeImageIndex.clamp(0, slides.length - 1);
         }
       });
-      unawaited(_syncActiveHeroAspectRatio());
     } catch (_) {
       /* ignore */
     } finally {
@@ -836,74 +786,6 @@ class _HomeOwnerInspirationProductDetailsPageState
     );
   }
 
-  Widget _buildAdaptiveGalleryImageLayer({
-    required ResponsivePageData data,
-    required String uri,
-    required String? fallbackUri,
-    required int memPx,
-    required bool blurUntilPurchase,
-  }) {
-    Widget summaryTile(BoxFit fit) {
-      return HomeOwnerSummaryImageTile(
-        uri: uri,
-        fallbackUri: fallbackUri,
-        fit: fit,
-        width: double.infinity,
-        height: double.infinity,
-        memCacheWidth: memPx,
-        memCacheHeight: memPx,
-        fallbackAsset: 'assets/images/placeholder_image.png',
-      );
-    }
-
-    final tile = Center(child: summaryTile(BoxFit.fitWidth));
-
-    if (!blurUntilPurchase) {
-      return tile;
-    }
-
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Positioned.fill(
-          child: ImageFiltered(
-            imageFilter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-            child: tile,
-          ),
-        ),
-        Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.lock_rounded,
-                color: Colors.white.withValues(alpha: 0.95),
-                size: data.sr(40).clamp(32.0, 44.0),
-              ),
-              SizedBox(height: data.sy(8)),
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: data.sx(24)),
-                child: Text(
-                  'Purchased layouts unlock here after checkout payment confirmation.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.95),
-                    fontSize: data.sp(13).clamp(12.0, 14.0),
-                    fontWeight: FontWeight.w600,
-                    height: 1.35,
-                    shadows: const [
-                      Shadow(color: Colors.black54, blurRadius: 8),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -920,13 +802,8 @@ class _HomeOwnerInspirationProductDetailsPageState
             backgroundColor: isDark
                 ? AppColors.darkBackground
                 : const Color(0xFFF0F5F3),
-            body: SafeArea(
-              bottom: false,
-              child: Center(
-                child: const CircularProgressIndicator(
-                  color: Color(0xFF4B8F6F),
-                ),
-              ),
+            body: Center(
+              child: const CircularProgressIndicator(color: Color(0xFF4B8F6F)),
             ),
           );
         }
@@ -953,9 +830,7 @@ class _HomeOwnerInspirationProductDetailsPageState
         final responsiveNavSpacer = _isReadMoreExpanded
             ? data.sy(8)
             : data.height * 0.2;
-        // Keep the whole outer hero area aligned with the active image ratio,
-        // not the old fixed portrait placeholder height.
-        final heroHeightForLayout = _heroCarouselLogicalHeight(data);
+        final heroHeightForLayout = data.sy(380).clamp(320.0, 390.0);
         final viewportBottomFence =
             stackedBottomInset +
             stickyActionFloaterReserve +
@@ -999,50 +874,48 @@ class _HomeOwnerInspirationProductDetailsPageState
                 maxWidth: 920,
               )
             : data.width - data.sx(16);
-        return SafeArea(
-          bottom: false,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              SingleChildScrollView(
-                controller: _pageScrollController,
-                physics: const BouncingScrollPhysics(),
-                padding: EdgeInsets.only(
-                  bottom:
-                      stackedBottomInset +
-                      stickyActionFloaterReserve +
-                      gapBetweenContainers +
-                      responsiveNavSpacer,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (useTabletShowcaseLayout)
-                      _buildTabletShowcaseLayout(
-                        context,
-                        data,
-                        expandedDescriptionViewportHeight:
-                            expandedDescViewportHeight,
-                      )
-                    else ...[
-                      _buildHero(context, data),
-                      _buildDetailsCard(
-                        context,
-                        data,
-                        expandedDescriptionViewportHeight:
-                            expandedDescViewportHeight,
-                      ),
-                    ],
-                    SizedBox(height: responsiveNavSpacer),
-                  ],
-                ),
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            SingleChildScrollView(
+              controller: _pageScrollController,
+              physics: const BouncingScrollPhysics(),
+              padding: EdgeInsets.only(
+                bottom:
+                    stackedBottomInset +
+                    stickyActionFloaterReserve +
+                    gapBetweenContainers +
+                    responsiveNavSpacer,
               ),
-              if (showStickyFloater)
-                Positioned(
-                  left: (data.width - stickyFloaterWidth) / 2,
-                  bottom: stackedBottomInset,
-                  child: Material(
-                    color: Colors.transparent,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (useTabletShowcaseLayout)
+                    _buildTabletShowcaseLayout(
+                      context,
+                      data,
+                      expandedDescriptionViewportHeight:
+                          expandedDescViewportHeight,
+                    )
+                  else ...[
+                    _buildHero(context, data),
+                    _buildDetailsCard(
+                      context,
+                      data,
+                      expandedDescriptionViewportHeight:
+                          expandedDescViewportHeight,
+                    ),
+                  ],
+                  SizedBox(height: responsiveNavSpacer),
+                ],
+              ),
+            ),
+            if (showStickyFloater)
+              Positioned(
+                left: (data.width - stickyFloaterWidth) / 2,
+                bottom: stackedBottomInset,
+                child: Material(
+                  color: Colors.transparent,
                   child: Container(
                     width: stickyFloaterWidth,
                     padding: EdgeInsets.symmetric(
@@ -1078,10 +951,9 @@ class _HomeOwnerInspirationProductDetailsPageState
                 useViewPaddingBottomInset: true,
                 onTabSelected: (i) =>
                     HomeOwnerBottomNav.navigateToDashboardTab(context, i),
-                  ),
-                ),
-            ],
-          ),
+              ),
+            ),
+          ],
         );
       },
     );
@@ -1159,9 +1031,7 @@ class _HomeOwnerInspirationProductDetailsPageState
   Widget _buildHero(BuildContext context, ResponsivePageData data) {
     final carouselLogicalH = _heroCarouselLogicalHeight(data);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOutCubic,
+    return SizedBox(
       width: double.infinity,
       height: carouselLogicalH,
       child: Stack(
@@ -1182,7 +1052,6 @@ class _HomeOwnerInspirationProductDetailsPageState
                   setState(() {
                     _activeImageIndex = index;
                   });
-                  unawaited(_syncActiveHeroAspectRatio());
                   _precacheAroundActiveImage(
                     centerIndex: index,
                     logicalSize: carouselLogicalH,
@@ -1199,23 +1068,78 @@ class _HomeOwnerInspirationProductDetailsPageState
                               MediaQuery.devicePixelRatioOf(context))
                           .round();
                   final slideFallback = slide?.fallbackUri?.trim() ?? '';
-                  return ColoredBox(
+                  Widget tile = ColoredBox(
                     color: isDark
                         ? AppColors.darkSurface
                         : const Color(0xFFF0F5F3),
-                    child: _buildAdaptiveGalleryImageLayer(
-                      data: data,
-                      uri: _galleryImages[index],
-                      fallbackUri: slideFallback.isNotEmpty
-                          ? slideFallback
-                          : (index == 0 && w.fallbackImageUrl.isNotEmpty
-                                ? w.fallbackImageUrl
-                                : null),
-                      memPx: memPx,
-                      blurUntilPurchase:
-                          slide != null && _blurLayoutSlide(slide),
+                    child: Center(
+                      child: HomeOwnerSummaryImageTile(
+                        uri: _galleryImages[index],
+                        fallbackUri: slideFallback.isNotEmpty
+                            ? slideFallback
+                            : (index == 0 && w.fallbackImageUrl.isNotEmpty
+                                  ? w.fallbackImageUrl
+                                  : null),
+                        fit: BoxFit.fill,
+                        width: double.infinity,
+                        height: double.infinity,
+                        memCacheWidth: memPx,
+                        memCacheHeight: memPx,
+                        fallbackAsset: 'assets/images/placeholder_image.png',
+                      ),
                     ),
                   );
+                  if (slide != null && _blurLayoutSlide(slide)) {
+                    tile = Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Positioned.fill(
+                          child: ImageFiltered(
+                            imageFilter: ImageFilter.blur(
+                              sigmaX: 22,
+                              sigmaY: 22,
+                            ),
+                            child: tile,
+                          ),
+                        ),
+                        Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.lock_rounded,
+                                color: Colors.white.withValues(alpha: 0.95),
+                                size: data.sr(40).clamp(32.0, 44.0),
+                              ),
+                              SizedBox(height: data.sy(8)),
+                              Padding(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: data.sx(24),
+                                ),
+                                child: Text(
+                                  'Purchased layouts unlock here after checkout payment confirmation.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.95),
+                                    fontSize: data.sp(13).clamp(12.0, 14.0),
+                                    fontWeight: FontWeight.w600,
+                                    height: 1.35,
+                                    shadows: const [
+                                      Shadow(
+                                        color: Colors.black54,
+                                        blurRadius: 8,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                  }
+                  return tile;
                 },
               ),
             ),
@@ -1280,7 +1204,7 @@ class _HomeOwnerInspirationProductDetailsPageState
             Positioned(
               left: 0,
               right: 0,
-              bottom: data.sy(18).clamp(14.0, 22.0),
+              bottom: data.sy(8).clamp(6.0, 10.0),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: List.generate(_galleryImages.length, (index) {
@@ -1552,18 +1476,77 @@ class _HomeOwnerInspirationProductDetailsPageState
                                     MediaQuery.devicePixelRatioOf(context))
                                 .round();
                         final slideFallback = slide?.fallbackUri?.trim() ?? '';
-                        return _buildAdaptiveGalleryImageLayer(
-                          data: data,
+                        Widget tile = HomeOwnerSummaryImageTile(
                           uri: _galleryImages[index],
                           fallbackUri: slideFallback.isNotEmpty
                               ? slideFallback
                               : (index == 0 && w.fallbackImageUrl.isNotEmpty
                                     ? w.fallbackImageUrl
                                     : null),
-                          memPx: memPx,
-                          blurUntilPurchase:
-                              slide != null && _blurLayoutSlide(slide),
+                          fit: BoxFit.contain,
+                          width: double.infinity,
+                          height: double.infinity,
+                          memCacheWidth: memPx,
+                          memCacheHeight: memPx,
+                          fallbackAsset: 'assets/images/placeholder_image.png',
                         );
+                        if (slide != null && _blurLayoutSlide(slide)) {
+                          tile = Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              Positioned.fill(
+                                child: ImageFiltered(
+                                  imageFilter: ImageFilter.blur(
+                                    sigmaX: 22,
+                                    sigmaY: 22,
+                                  ),
+                                  child: tile,
+                                ),
+                              ),
+                              Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.lock_rounded,
+                                      color: Colors.white.withValues(
+                                        alpha: 0.95,
+                                      ),
+                                      size: data.sr(40).clamp(32.0, 44.0),
+                                    ),
+                                    SizedBox(height: data.sy(8)),
+                                    Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: data.sx(24),
+                                      ),
+                                      child: Text(
+                                        'Purchased layouts unlock here after checkout payment confirmation.',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          color: Colors.white.withValues(
+                                            alpha: 0.95,
+                                          ),
+                                          fontSize: data
+                                              .sp(13)
+                                              .clamp(12.0, 14.0),
+                                          fontWeight: FontWeight.w600,
+                                          height: 1.35,
+                                          shadows: const [
+                                            Shadow(
+                                              color: Colors.black54,
+                                              blurRadius: 8,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          );
+                        }
+                        return tile;
                       },
                     ),
                   ),
