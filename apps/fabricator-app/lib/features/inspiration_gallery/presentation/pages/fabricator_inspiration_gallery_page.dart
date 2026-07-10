@@ -5,7 +5,6 @@ import 'package:app/core/images/firestore_preview_aspect_ratio.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_filters.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_item.dart';
-import 'package:app/features/inspiration_gallery/data/models/inspiration_gallery_item_model.dart';
 import 'package:app/features/inspiration_gallery/presentation/cubit/inspiration_gallery_cubit.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_back_title_header_row.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
@@ -101,21 +100,10 @@ class _FabricatorInspirationGalleryPageState
     }
   }
 
-  List<String> get _tagOptions {
-    final seen = <String>{};
-    for (final item in _galleryCubit.state.items) {
-      for (final tag in item.allTags) {
-        if (isInspirationUserVisibleTag(tag)) seen.add(tag);
-      }
-    }
-    return seen.toList()..sort();
-  }
-
   void _showFilterSheet(BuildContext context, ResponsivePageData data) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     var tempCatId = _filterCategoryId;
     var tempSubCatId = _filterSubCategoryId;
-    final tempTags = Set<String>.from(_filterSelectedTags);
 
     showModalBottomSheet<void>(
       context: context,
@@ -125,7 +113,6 @@ class _FabricatorInspirationGalleryPageState
         builder: (sheetContext, setSheet) {
           final categories = _categoryOptions;
           final subCategories = _subCategoryOptionsFor(tempCatId);
-          final tags = _tagOptions;
           return DraggableScrollableSheet(
             initialChildSize: 0.62,
             minChildSize: 0.4,
@@ -175,7 +162,6 @@ class _FabricatorInspirationGalleryPageState
                           onPressed: () => setSheet(() {
                             tempCatId = '';
                             tempSubCatId = '';
-                            tempTags.clear();
                           }),
                           style: TextButton.styleFrom(
                             foregroundColor: const Color(0xFF4E8F70),
@@ -251,30 +237,6 @@ class _FabricatorInspirationGalleryPageState
                           ),
                           SizedBox(height: data.sy(20)),
                         ],
-                        if (tags.isNotEmpty) ...[
-                          _filterLabel('Tags', data),
-                          SizedBox(height: data.sy(10)),
-                          Wrap(
-                            spacing: data.sx(8),
-                            runSpacing: data.sy(8),
-                            children: tags.map((tag) {
-                              final selected = tempTags.contains(tag);
-                              return _filterChip(
-                                label: tag,
-                                selected: selected,
-                                data: data,
-                                onTap: () => setSheet(() {
-                                  if (selected) {
-                                    tempTags.remove(tag);
-                                  } else {
-                                    tempTags.add(tag);
-                                  }
-                                }),
-                              );
-                            }).toList(),
-                          ),
-                          SizedBox(height: data.sy(8)),
-                        ],
                       ],
                     ),
                   ),
@@ -292,7 +254,10 @@ class _FabricatorInspirationGalleryPageState
                           _galleryCubit.applyAdvancedFilters(
                             categoryId: tempCatId,
                             subCategoryId: tempSubCatId,
-                            selectedTags: tempTags,
+                            // Tags still exist for gallery classification and
+                            // search, but the user-facing sheet now applies only
+                            // category and sub-category to avoid huge tag lists.
+                            selectedTags: const <String>{},
                           );
                           sheetContext.pop();
                         },
