@@ -4,8 +4,8 @@
 
 | Contract Area | Version | Notes |
 | --- | --- | --- |
-| `schema_version` | `2026.07.08.1` | Adds bid-project homeowner city fields so the marketplace can scope fabricator listings by city |
-| `firestore_rules_version` | `2026.07.08.3` | Broadens fabricator identity, trade, and city rule fallbacks for partially-migrated same-phone accounts while keeping bid-project city and trade checks in place |
+| `schema_version` | `2026.07.10.1` | Adds the protected `blogsdrafts` draft-source collection for admin Blog Manager imports |
+| `firestore_rules_version` | `2026.07.10.1` | Allows recognized admin-panel publisher profiles to read `blogsdrafts` while keeping it non-public and client read-only |
 | `firestore_indexes_version` | `2026.07.08.1` | Matches the city-scoped `bid_projects(homeownerCityNormalized, createdAt desc)` marketplace query |
 | `storage_policy_version` | `2026.07.04.3` | Matches the current root `storage.rules` baseline after fabricator license owner-upload simplification |
 

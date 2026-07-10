@@ -24,6 +24,7 @@ Shared Firebase deployment authority is only:
 - `app_config`
 - `categories`
 - `blog_posts`
+- `blogsdrafts`
 - `products`
 - `inspiration_gallery`
 - `bid_projects`
