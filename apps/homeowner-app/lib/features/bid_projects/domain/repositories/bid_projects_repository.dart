@@ -32,8 +32,6 @@ abstract class HomeownerBidProjectsRepositoryContract {
     String imageMime,
   });
 
-  Stream<String?> watchFabricatorAvatarUri(String vendorId);
-
   Future<List<String>> loadSavedEstimateImageUrisForDesign({
     required String designId,
     String? homeownerId,

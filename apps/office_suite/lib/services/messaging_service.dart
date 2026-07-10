@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
-import 'package:office_suite/core/debug/app_logger.dart';
+import 'package:office_suite/core/logging/office_suite_logger.dart';
 import 'package:office_suite/models/chat_models.dart';
 import 'package:office_suite/services/user_management_service.dart';
 
@@ -22,6 +22,16 @@ class MessagingService {
       _db.collection('chat_threads');
   CollectionReference<Map<String, dynamic>> get _hrThreads =>
       _db.collection('hr_threads');
+
+  Map<String, Object?> _traceFields(
+    String? traceId, [
+    Map<String, Object?> fields = const <String, Object?>{},
+  ]) {
+    return <String, Object?>{
+      if (traceId != null && traceId.trim().isNotEmpty) 'traceId': traceId,
+      ...fields,
+    };
+  }
 
   bool canMessageRole(String peerRole, {String? viewerRole}) {
     if (_viewerHasGlobalMessaging(viewerRole)) return true;
@@ -56,12 +66,7 @@ class MessagingService {
     final roles = kOfficeStaffRoles.toList(growable: false);
     final chunks = <List<String>>[];
     for (var i = 0; i < roles.length; i += _roleChunkSize) {
-      chunks.add(
-        roles.sublist(
-          i,
-          (i + _roleChunkSize).clamp(0, roles.length),
-        ),
-      );
+      chunks.add(roles.sublist(i, (i + _roleChunkSize).clamp(0, roles.length)));
     }
     return chunks;
   }
@@ -72,29 +77,43 @@ class MessagingService {
     required String excludeUid,
     required String viewerRole,
     int limit = 25,
+    String? traceId,
   }) async {
     final q = query.trim().toLowerCase();
     if (q.isEmpty) return const [];
+    final activeTraceId =
+        traceId ?? OfficeSuiteLogger.ensureTraceId('messaging');
 
-    AppLogger.firestore(
+    OfficeSuiteLogger.firestore(
       'searchEmployeesForMessaging query=$q excludeUid=$excludeUid viewerRole=$viewerRole',
+      fields: _traceFields(activeTraceId),
     );
-    AppLogger.firestore(
-      'users query start path=users roleChunks=${_officeRoleChunks()}',
+    OfficeSuiteLogger.info(
+      'firestore_query_start',
+      _traceFields(activeTraceId, <String, Object?>{
+        'feature': 'messaging',
+        'collection': 'users',
+        'action': 'search_employees_for_messaging',
+        'excludeUid': excludeUid,
+        'viewerRole': viewerRole,
+        'query': q,
+      }),
     );
     try {
       final matches = <Map<String, dynamic>>[];
       final seenUserIds = <String>{};
       for (final chunk in _officeRoleChunks()) {
-        AppLogger.firestore(
+        OfficeSuiteLogger.firestore(
           'users query chunk start roles=$chunk query=$q excludeUid=$excludeUid',
+          fields: _traceFields(activeTraceId),
         );
         final snap = await _db
             .collection('users')
             .where('role', whereIn: chunk)
             .get();
-        AppLogger.firestore(
+        OfficeSuiteLogger.firestore(
           'users query chunk result roles=$chunk docs=${snap.docs.length}',
+          fields: _traceFields(activeTraceId),
         );
 
         for (final doc in snap.docs) {
@@ -112,17 +131,43 @@ class MessagingService {
           a,
         ).toLowerCase().compareTo(_employeeDisplayName(b).toLowerCase()),
       );
-      final trimmed = matches.length <= limit ? matches : matches.sublist(0, limit);
-      AppLogger.messaging(
+      final trimmed = matches.length <= limit
+          ? matches
+          : matches.sublist(0, limit);
+      OfficeSuiteLogger.messaging(
         'searchEmployeesForMessaging success query=$q results=${trimmed.length}',
+        fields: _traceFields(activeTraceId),
+      );
+      OfficeSuiteLogger.info(
+        'firestore_query_success',
+        _traceFields(activeTraceId, <String, Object?>{
+          'feature': 'messaging',
+          'collection': 'users',
+          'action': 'search_employees_for_messaging',
+          'excludeUid': excludeUid,
+          'viewerRole': viewerRole,
+          'query': q,
+          'resultCount': trimmed.length,
+        }),
       );
       return trimmed;
     } catch (error, stackTrace) {
-      AppLogger.messaging(
+      OfficeSuiteLogger.messaging(
         'searchEmployeesForMessaging error query=$q excludeUid=$excludeUid error=$error',
+        fields: _traceFields(activeTraceId),
       );
-      AppLogger.firestore(
-        'users query error for messaging search stack=$stackTrace',
+      OfficeSuiteLogger.error(
+        'firestore_query_error',
+        _traceFields(activeTraceId, <String, Object?>{
+          'feature': 'messaging',
+          'collection': 'users',
+          'action': 'search_employees_for_messaging',
+          'excludeUid': excludeUid,
+          'viewerRole': viewerRole,
+          'query': q,
+        }),
+        error: error,
+        stackTrace: stackTrace,
       );
       rethrow;
     }
@@ -145,8 +190,10 @@ class MessagingService {
   }
 
   Stream<List<ChatThreadModel>> streamEmployeeThreadsForUser(String uid) {
-    AppLogger.messaging('streamEmployeeThreadsForUser subscribe uid=$uid');
-    AppLogger.firestore(
+    OfficeSuiteLogger.messaging(
+      'streamEmployeeThreadsForUser subscribe uid=$uid',
+    );
+    OfficeSuiteLogger.firestore(
       'chat_threads query start participants arrayContains uid=$uid',
     );
     return _employeeThreads
@@ -165,25 +212,26 @@ class MessagingService {
             }
             return b.updatedAt.compareTo(a.updatedAt);
           });
-          AppLogger.messaging(
+          OfficeSuiteLogger.messaging(
             'streamEmployeeThreadsForUser uid=$uid docs=${snap.docs.length} visible=${list.length}',
           );
           return list;
-        }).handleError((error, stackTrace) {
-          AppLogger.messaging(
+        })
+        .handleError((error, stackTrace) {
+          OfficeSuiteLogger.messaging(
             'streamEmployeeThreadsForUser error uid=$uid error=$error',
           );
-          AppLogger.firestore(
+          OfficeSuiteLogger.firestore(
             'chat_threads query error uid=$uid stack=$stackTrace',
           );
         });
   }
 
   Stream<List<ChatMessageModel>> streamEmployeeMessages(String threadId) {
-    AppLogger.messaging(
+    OfficeSuiteLogger.messaging(
       'streamEmployeeMessages subscribe threadId=$threadId',
     );
-    AppLogger.firestore(
+    OfficeSuiteLogger.firestore(
       'chat_threads/$threadId/messages query start orderBy=createdAt',
     );
     return _employeeThreads
@@ -193,15 +241,16 @@ class MessagingService {
         .snapshots()
         .map((snap) {
           final list = snap.docs.map(ChatMessageModel.fromFirestore).toList();
-          AppLogger.messaging(
+          OfficeSuiteLogger.messaging(
             'streamEmployeeMessages threadId=$threadId docs=${snap.docs.length}',
           );
           return list;
-        }).handleError((error, stackTrace) {
-          AppLogger.messaging(
+        })
+        .handleError((error, stackTrace) {
+          OfficeSuiteLogger.messaging(
             'streamEmployeeMessages error threadId=$threadId error=$error',
           );
-          AppLogger.firestore(
+          OfficeSuiteLogger.firestore(
             'chat_threads/$threadId/messages stream error stack=$stackTrace',
           );
         });
@@ -212,10 +261,14 @@ class MessagingService {
     required String currentUserRole,
     required String peerUserId,
     required String peerRole,
+    String? traceId,
   }) async {
-    AppLogger.messaging(
+    final activeTraceId =
+        traceId ?? OfficeSuiteLogger.ensureTraceId('messaging');
+    OfficeSuiteLogger.messaging(
       'getOrCreateEmployeeThread currentUserId=$currentUserId peerUserId=$peerUserId '
       'currentUserRole=$currentUserRole peerRole=$peerRole',
+      fields: _traceFields(activeTraceId),
     );
     if (!canMessageRole(peerRole, viewerRole: currentUserRole)) {
       throw 'Messaging to this role is not allowed.';
@@ -230,8 +283,9 @@ class MessagingService {
         .where('threadKey', isEqualTo: key)
         .limit(1)
         .get();
-    AppLogger.firestore(
+    OfficeSuiteLogger.firestore(
       'chat_threads legacy lookup threadKey=$key currentUserId=$currentUserId docs=${legacy.docs.length}',
+      fields: _traceFields(activeTraceId),
     );
     if (legacy.docs.isNotEmpty) {
       final threadId = legacy.docs.first.id;
@@ -244,6 +298,17 @@ class MessagingService {
 
     final docRef = _employeeThreads.doc(key);
     final now = FieldValue.serverTimestamp();
+    OfficeSuiteLogger.info(
+      'firestore_write_start',
+      _traceFields(activeTraceId, <String, Object?>{
+        'feature': 'messaging',
+        'collection': 'chat_threads',
+        'docId': key,
+        'action': 'create_employee_thread',
+        'uid': currentUserId,
+        'peerUserId': peerUserId,
+      }),
+    );
     await docRef.set({
       'threadType': 'employee',
       'threadKey': key,
@@ -254,8 +319,20 @@ class MessagingService {
       'createdAt': now,
       'updatedAt': now,
     });
-    AppLogger.firestore(
+    OfficeSuiteLogger.firestore(
       'chat_threads/$key created participants=[$currentUserId,$peerUserId]',
+      fields: _traceFields(activeTraceId),
+    );
+    OfficeSuiteLogger.info(
+      'firestore_write_success',
+      _traceFields(activeTraceId, <String, Object?>{
+        'feature': 'messaging',
+        'collection': 'chat_threads',
+        'docId': key,
+        'action': 'create_employee_thread',
+        'uid': currentUserId,
+        'peerUserId': peerUserId,
+      }),
     );
     await _unhideEmployeeThreadForUser(
       threadId: docRef.id,
@@ -269,14 +346,28 @@ class MessagingService {
     required String senderId,
     required String senderRole,
     required String text,
+    String? traceId,
   }) async {
     final message = text.trim();
     if (message.isEmpty) return;
-    AppLogger.messaging(
+    final activeTraceId =
+        traceId ?? OfficeSuiteLogger.ensureTraceId('messaging');
+    OfficeSuiteLogger.messaging(
       'sendEmployeeText threadId=$threadId senderId=$senderId senderRole=$senderRole length=${message.length}',
+      fields: _traceFields(activeTraceId),
     );
     final threadRef = _employeeThreads.doc(threadId);
     try {
+      OfficeSuiteLogger.info(
+        'firestore_write_start',
+        _traceFields(activeTraceId, <String, Object?>{
+          'feature': 'messaging',
+          'collection': 'chat_threads/messages',
+          'docId': threadId,
+          'action': 'send_employee_text',
+          'uid': senderId,
+        }),
+      );
       await threadRef.collection('messages').add({
         'senderId': senderId,
         'senderRole': canonicalRole(senderRole),
@@ -286,23 +377,45 @@ class MessagingService {
         'seenAt': FieldValue.serverTimestamp(),
         'createdAt': FieldValue.serverTimestamp(),
       });
-      AppLogger.messaging(
+      OfficeSuiteLogger.messaging(
         'sendEmployeeText message write success threadId=$threadId senderId=$senderId',
+        fields: _traceFields(activeTraceId),
       );
       await _bumpEmployeeUnread(
         threadId: threadId,
         senderId: senderId,
         lastMessage: message,
       );
-      AppLogger.messaging(
+      OfficeSuiteLogger.messaging(
         'sendEmployeeText unread update success threadId=$threadId senderId=$senderId',
+        fields: _traceFields(activeTraceId),
+      );
+      OfficeSuiteLogger.info(
+        'firestore_write_success',
+        _traceFields(activeTraceId, <String, Object?>{
+          'feature': 'messaging',
+          'collection': 'chat_threads/messages',
+          'docId': threadId,
+          'action': 'send_employee_text',
+          'uid': senderId,
+        }),
       );
     } catch (error, stackTrace) {
-      AppLogger.messaging(
+      OfficeSuiteLogger.messaging(
         'sendEmployeeText error threadId=$threadId senderId=$senderId error=$error',
+        fields: _traceFields(activeTraceId),
       );
-      AppLogger.firestore(
-        'chat_threads/$threadId sendEmployeeText stack=$stackTrace',
+      OfficeSuiteLogger.error(
+        'firestore_write_error',
+        _traceFields(activeTraceId, <String, Object?>{
+          'feature': 'messaging',
+          'collection': 'chat_threads/messages',
+          'docId': threadId,
+          'action': 'send_employee_text',
+          'uid': senderId,
+        }),
+        error: error,
+        stackTrace: stackTrace,
       );
       rethrow;
     }
@@ -315,10 +428,13 @@ class MessagingService {
     required Uint8List bytes,
     required String fileName,
     required String mimeType,
+    String? traceId,
   }) async {
     if (bytes.length > maxMediaBytes) {
       throw 'File exceeds 10MB limit.';
     }
+    final activeTraceId =
+        traceId ?? OfficeSuiteLogger.ensureTraceId('messaging');
     final folder = mimeType.startsWith('video/') ? 'videos' : 'images';
     final path =
         'chat_media/employee/$threadId/$folder/${DateTime.now().millisecondsSinceEpoch}_$fileName';
@@ -326,12 +442,24 @@ class MessagingService {
     await ref.putData(bytes, SettableMetadata(contentType: mimeType));
     final url = await ref.getDownloadURL();
 
-    AppLogger.messaging(
+    OfficeSuiteLogger.messaging(
       'sendEmployeeMedia threadId=$threadId senderId=$senderId senderRole=$senderRole '
       'fileName=$fileName mimeType=$mimeType bytes=${bytes.length}',
+      fields: _traceFields(activeTraceId),
     );
     final threadRef = _employeeThreads.doc(threadId);
     try {
+      OfficeSuiteLogger.info(
+        'firestore_write_start',
+        _traceFields(activeTraceId, <String, Object?>{
+          'feature': 'messaging',
+          'collection': 'chat_threads/messages',
+          'docId': threadId,
+          'action': 'send_employee_media',
+          'uid': senderId,
+          'mimeType': mimeType,
+        }),
+      );
       await threadRef.collection('messages').add({
         'senderId': senderId,
         'senderRole': canonicalRole(senderRole),
@@ -342,23 +470,47 @@ class MessagingService {
         'seenAt': FieldValue.serverTimestamp(),
         'createdAt': FieldValue.serverTimestamp(),
       });
-      AppLogger.messaging(
+      OfficeSuiteLogger.messaging(
         'sendEmployeeMedia message write success threadId=$threadId senderId=$senderId',
+        fields: _traceFields(activeTraceId),
       );
       await _bumpEmployeeUnread(
         threadId: threadId,
         senderId: senderId,
         lastMessage: mimeType.startsWith('video/') ? '[Video]' : '[Image]',
       );
-      AppLogger.messaging(
+      OfficeSuiteLogger.messaging(
         'sendEmployeeMedia unread update success threadId=$threadId senderId=$senderId',
+        fields: _traceFields(activeTraceId),
+      );
+      OfficeSuiteLogger.info(
+        'firestore_write_success',
+        _traceFields(activeTraceId, <String, Object?>{
+          'feature': 'messaging',
+          'collection': 'chat_threads/messages',
+          'docId': threadId,
+          'action': 'send_employee_media',
+          'uid': senderId,
+          'mimeType': mimeType,
+        }),
       );
     } catch (error, stackTrace) {
-      AppLogger.messaging(
+      OfficeSuiteLogger.messaging(
         'sendEmployeeMedia error threadId=$threadId senderId=$senderId error=$error',
+        fields: _traceFields(activeTraceId),
       );
-      AppLogger.firestore(
-        'chat_threads/$threadId sendEmployeeMedia stack=$stackTrace',
+      OfficeSuiteLogger.error(
+        'firestore_write_error',
+        _traceFields(activeTraceId, <String, Object?>{
+          'feature': 'messaging',
+          'collection': 'chat_threads/messages',
+          'docId': threadId,
+          'action': 'send_employee_media',
+          'uid': senderId,
+          'mimeType': mimeType,
+        }),
+        error: error,
+        stackTrace: stackTrace,
       );
       rethrow;
     }
@@ -388,8 +540,10 @@ class MessagingService {
   Stream<List<ChatThreadModel>> streamHrThreadsForRequester(
     String requesterId,
   ) {
-    AppLogger.hr('streamHrThreadsForRequester subscribe requesterId=$requesterId');
-    AppLogger.firestore(
+    OfficeSuiteLogger.hr(
+      'streamHrThreadsForRequester subscribe requesterId=$requesterId',
+    );
+    OfficeSuiteLogger.firestore(
       'hr_threads query start requesterId=$requesterId',
     );
     return _hrThreads
@@ -398,15 +552,16 @@ class MessagingService {
         .map((snap) {
           final list = snap.docs.map(ChatThreadModel.fromFirestore).toList();
           list.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-          AppLogger.hr(
+          OfficeSuiteLogger.hr(
             'streamHrThreadsForRequester requesterId=$requesterId docs=${snap.docs.length}',
           );
           return list;
-        }).handleError((error, stackTrace) {
-          AppLogger.hr(
+        })
+        .handleError((error, stackTrace) {
+          OfficeSuiteLogger.hr(
             'streamHrThreadsForRequester error requesterId=$requesterId error=$error',
           );
-          AppLogger.firestore(
+          OfficeSuiteLogger.firestore(
             'hr_threads requester stream error stack=$stackTrace',
           );
         });
@@ -417,8 +572,8 @@ class MessagingService {
   }
 
   Stream<List<ChatThreadModel>> streamOpenHrInboxForHr(String hrId) {
-    AppLogger.hr('streamOpenHrInboxForHr subscribe hrId=$hrId');
-    AppLogger.firestore(
+    OfficeSuiteLogger.hr('streamOpenHrInboxForHr subscribe hrId=$hrId');
+    OfficeSuiteLogger.firestore(
       'hr_threads open query start hrId=$hrId status=open',
     );
     return _hrThreads
@@ -427,23 +582,24 @@ class MessagingService {
         .map((snap) {
           final list = snap.docs.map(ChatThreadModel.fromFirestore).toList();
           list.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-          AppLogger.hr(
+          OfficeSuiteLogger.hr(
             'streamOpenHrInboxForHr hrId=$hrId docs=${snap.docs.length}',
           );
           return list;
-        }).handleError((error, stackTrace) {
-          AppLogger.hr(
+        })
+        .handleError((error, stackTrace) {
+          OfficeSuiteLogger.hr(
             'streamOpenHrInboxForHr error hrId=$hrId error=$error',
           );
-          AppLogger.firestore(
+          OfficeSuiteLogger.firestore(
             'hr_threads open stream error hrId=$hrId stack=$stackTrace',
           );
         });
   }
 
   Stream<List<ChatThreadModel>> streamAssignedHrThreadsForHr(String hrId) {
-    AppLogger.hr('streamAssignedHrThreadsForHr subscribe hrId=$hrId');
-    AppLogger.firestore(
+    OfficeSuiteLogger.hr('streamAssignedHrThreadsForHr subscribe hrId=$hrId');
+    OfficeSuiteLogger.firestore(
       'hr_threads assigned query start hrId=$hrId assignedHrId==$hrId',
     );
     return _hrThreads
@@ -455,23 +611,24 @@ class MessagingService {
               .where((thread) => thread.status != HrThreadStatus.closed)
               .toList();
           list.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-          AppLogger.hr(
+          OfficeSuiteLogger.hr(
             'streamAssignedHrThreadsForHr hrId=$hrId docs=${snap.docs.length} visible=${list.length}',
           );
           return list;
-        }).handleError((error, stackTrace) {
-          AppLogger.hr(
+        })
+        .handleError((error, stackTrace) {
+          OfficeSuiteLogger.hr(
             'streamAssignedHrThreadsForHr error hrId=$hrId error=$error',
           );
-          AppLogger.firestore(
+          OfficeSuiteLogger.firestore(
             'hr_threads assigned stream error hrId=$hrId stack=$stackTrace',
           );
         });
   }
 
   Stream<List<ChatThreadModel>> streamClosedHrThreadsForHr(String hrId) {
-    AppLogger.hr('streamClosedHrThreadsForHr subscribe hrId=$hrId');
-    AppLogger.firestore(
+    OfficeSuiteLogger.hr('streamClosedHrThreadsForHr subscribe hrId=$hrId');
+    OfficeSuiteLogger.firestore(
       'hr_threads closed query start hrId=$hrId status=closed',
     );
     return _hrThreads
@@ -480,23 +637,24 @@ class MessagingService {
         .map((snap) {
           final list = snap.docs.map(ChatThreadModel.fromFirestore).toList();
           list.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-          AppLogger.hr(
+          OfficeSuiteLogger.hr(
             'streamClosedHrThreadsForHr hrId=$hrId docs=${snap.docs.length}',
           );
           return list;
-        }).handleError((error, stackTrace) {
-          AppLogger.hr(
+        })
+        .handleError((error, stackTrace) {
+          OfficeSuiteLogger.hr(
             'streamClosedHrThreadsForHr error hrId=$hrId error=$error',
           );
-          AppLogger.firestore(
+          OfficeSuiteLogger.firestore(
             'hr_threads closed stream error hrId=$hrId stack=$stackTrace',
           );
         });
   }
 
   Stream<List<ChatMessageModel>> streamHrMessages(String threadId) {
-    AppLogger.hr('streamHrMessages subscribe threadId=$threadId');
-    AppLogger.firestore(
+    OfficeSuiteLogger.hr('streamHrMessages subscribe threadId=$threadId');
+    OfficeSuiteLogger.firestore(
       'hr_threads/$threadId/messages query start orderBy=createdAt',
     );
     return _hrThreads
@@ -506,13 +664,16 @@ class MessagingService {
         .snapshots()
         .map((snap) {
           final list = snap.docs.map(ChatMessageModel.fromFirestore).toList();
-          AppLogger.hr(
+          OfficeSuiteLogger.hr(
             'streamHrMessages threadId=$threadId docs=${snap.docs.length}',
           );
           return list;
-        }).handleError((error, stackTrace) {
-          AppLogger.hr('streamHrMessages error threadId=$threadId error=$error');
-          AppLogger.firestore(
+        })
+        .handleError((error, stackTrace) {
+          OfficeSuiteLogger.hr(
+            'streamHrMessages error threadId=$threadId error=$error',
+          );
+          OfficeSuiteLogger.firestore(
             'hr_threads/$threadId/messages stream error stack=$stackTrace',
           );
         });
@@ -523,13 +684,25 @@ class MessagingService {
     required String requesterRole,
     required String requesterName,
     required String firstMessage,
+    String? traceId,
   }) async {
     final msg = firstMessage.trim();
     if (msg.isEmpty) throw 'Message is required.';
-    AppLogger.hr(
+    final activeTraceId = traceId ?? OfficeSuiteLogger.ensureTraceId('hr');
+    OfficeSuiteLogger.hr(
       'createHrThread requesterId=$requesterId requesterRole=$requesterRole requesterName=$requesterName',
+      fields: _traceFields(activeTraceId),
     );
     final now = FieldValue.serverTimestamp();
+    OfficeSuiteLogger.info(
+      'firestore_write_start',
+      _traceFields(activeTraceId, <String, Object?>{
+        'feature': 'hr',
+        'collection': 'hr_threads',
+        'action': 'create_hr_thread',
+        'uid': requesterId,
+      }),
+    );
     final thread = await _hrThreads.add({
       'threadType': 'hr',
       'requesterId': requesterId,
@@ -555,30 +728,61 @@ class MessagingService {
       'seenAt': FieldValue.serverTimestamp(),
       'createdAt': FieldValue.serverTimestamp(),
     });
-    AppLogger.firestore('hr_threads/${thread.id} created');
+    OfficeSuiteLogger.firestore(
+      'hr_threads/${thread.id} created',
+      fields: _traceFields(activeTraceId),
+    );
+    OfficeSuiteLogger.info(
+      'firestore_write_success',
+      _traceFields(activeTraceId, <String, Object?>{
+        'feature': 'hr',
+        'collection': 'hr_threads',
+        'docId': thread.id,
+        'action': 'create_hr_thread',
+        'uid': requesterId,
+      }),
+    );
     try {
-      AppLogger.firestore('hr_threads/${thread.id} post-create requester get start');
-      final threadSnap = await thread.get(const GetOptions(source: Source.server));
-      AppLogger.firestore(
-        'hr_threads/${thread.id} post-create requester get exists=${threadSnap.exists}',
+      OfficeSuiteLogger.firestore(
+        'hr_threads/${thread.id} post-create requester get start',
+        fields: _traceFields(activeTraceId),
       );
-      AppLogger.firestore(
+      final threadSnap = await thread.get(
+        const GetOptions(source: Source.server),
+      );
+      OfficeSuiteLogger.firestore(
+        'hr_threads/${thread.id} post-create requester get exists=${threadSnap.exists}',
+        fields: _traceFields(activeTraceId),
+      );
+      OfficeSuiteLogger.firestore(
         'hr_threads/${thread.id}/messages post-create requester query start limit=5',
+        fields: _traceFields(activeTraceId),
       );
       final msgSnap = await thread
           .collection('messages')
           .orderBy('createdAt')
           .limit(5)
           .get(const GetOptions(source: Source.server));
-      AppLogger.firestore(
+      OfficeSuiteLogger.firestore(
         'hr_threads/${thread.id}/messages post-create requester query docs=${msgSnap.docs.length}',
+        fields: _traceFields(activeTraceId),
       );
     } catch (error, stackTrace) {
-      AppLogger.hr(
+      OfficeSuiteLogger.hr(
         'createHrThread post-create verification error threadId=${thread.id} requesterId=$requesterId error=$error',
+        fields: _traceFields(activeTraceId),
       );
-      AppLogger.firestore(
-        'hr_threads/${thread.id} post-create verification stack=$stackTrace',
+      OfficeSuiteLogger.error(
+        'firestore_query_error',
+        _traceFields(activeTraceId, <String, Object?>{
+          'feature': 'hr',
+          'collection': 'hr_threads',
+          'docId': thread.id,
+          'action': 'verify_created_hr_thread',
+          'uid': requesterId,
+        }),
+        error: error,
+        stackTrace: stackTrace,
       );
     }
     return thread.id;
@@ -588,8 +792,13 @@ class MessagingService {
     required String threadId,
     required String hrId,
     required String hrName,
+    String? traceId,
   }) async {
-    AppLogger.hr('claimHrThread threadId=$threadId hrId=$hrId hrName=$hrName');
+    final activeTraceId = traceId ?? OfficeSuiteLogger.ensureTraceId('hr');
+    OfficeSuiteLogger.hr(
+      'claimHrThread threadId=$threadId hrId=$hrId hrName=$hrName',
+      fields: _traceFields(activeTraceId),
+    );
     final ref = _hrThreads.doc(threadId);
     await _db.runTransaction((tx) async {
       final snap = await tx.get(ref);
@@ -614,8 +823,13 @@ class MessagingService {
   Future<void> closeHrThread({
     required String threadId,
     required String hrId,
+    String? traceId,
   }) async {
-    AppLogger.hr('closeHrThread threadId=$threadId hrId=$hrId');
+    final activeTraceId = traceId ?? OfficeSuiteLogger.ensureTraceId('hr');
+    OfficeSuiteLogger.hr(
+      'closeHrThread threadId=$threadId hrId=$hrId',
+      fields: _traceFields(activeTraceId),
+    );
     final ref = _hrThreads.doc(threadId);
     await _db.runTransaction((tx) async {
       final snap = await tx.get(ref);
@@ -639,18 +853,22 @@ class MessagingService {
     required String senderId,
     required String senderRole,
     required String text,
+    String? traceId,
   }) async {
     final message = text.trim();
     if (message.isEmpty) return;
-    AppLogger.hr(
+    final activeTraceId = traceId ?? OfficeSuiteLogger.ensureTraceId('hr');
+    OfficeSuiteLogger.hr(
       'sendHrText threadId=$threadId senderId=$senderId senderRole=$senderRole length=${message.length}',
+      fields: _traceFields(activeTraceId),
     );
     final ref = _hrThreads.doc(threadId);
     try {
       final snap = await ref.get();
       final status = (snap.data()?['status'] ?? '').toString();
-      AppLogger.hr(
+      OfficeSuiteLogger.hr(
         'sendHrText thread status threadId=$threadId status=$status exists=${snap.exists}',
+        fields: _traceFields(activeTraceId),
       );
       if (status == 'closed') throw 'Thread is closed.';
       await ref.collection('messages').add({
@@ -662,8 +880,9 @@ class MessagingService {
         'seenAt': FieldValue.serverTimestamp(),
         'createdAt': FieldValue.serverTimestamp(),
       });
-      AppLogger.hr(
+      OfficeSuiteLogger.hr(
         'sendHrText message write success threadId=$threadId senderId=$senderId',
+        fields: _traceFields(activeTraceId),
       );
       var metadataSyncFailed = false;
       try {
@@ -672,13 +891,15 @@ class MessagingService {
           senderRole: canonicalRole(senderRole),
           lastMessage: message,
         );
-        AppLogger.hr(
+        OfficeSuiteLogger.hr(
           'sendHrText unread update success threadId=$threadId senderId=$senderId',
+          fields: _traceFields(activeTraceId),
         );
       } catch (error) {
         metadataSyncFailed = true;
-        AppLogger.hr(
+        OfficeSuiteLogger.hr(
           'sendHrText metadata sync warning threadId=$threadId senderId=$senderId error=$error',
+          fields: _traceFields(activeTraceId),
         );
       }
       try {
@@ -688,21 +909,33 @@ class MessagingService {
         );
       } catch (error) {
         metadataSyncFailed = true;
-        AppLogger.hr(
+        OfficeSuiteLogger.hr(
           'sendHrText readback warning threadId=$threadId senderId=$senderId error=$error',
+          fields: _traceFields(activeTraceId),
         );
       }
       if (metadataSyncFailed) {
-        AppLogger.hr(
+        OfficeSuiteLogger.hr(
           'sendHrText completed with warning threadId=$threadId senderId=$senderId messageSaved=true',
+          fields: _traceFields(activeTraceId),
         );
       }
     } catch (error, stackTrace) {
-      AppLogger.hr(
+      OfficeSuiteLogger.hr(
         'sendHrText error threadId=$threadId senderId=$senderId error=$error',
+        fields: _traceFields(activeTraceId),
       );
-      AppLogger.firestore(
-        'hr_threads/$threadId sendHrText stack=$stackTrace',
+      OfficeSuiteLogger.error(
+        'firestore_write_error',
+        _traceFields(activeTraceId, <String, Object?>{
+          'feature': 'hr',
+          'collection': 'hr_threads/messages',
+          'docId': threadId,
+          'action': 'send_hr_text',
+          'uid': senderId,
+        }),
+        error: error,
+        stackTrace: stackTrace,
       );
       rethrow;
     }
@@ -715,20 +948,24 @@ class MessagingService {
     required Uint8List bytes,
     required String fileName,
     required String mimeType,
+    String? traceId,
   }) async {
     if (bytes.length > maxMediaBytes) {
       throw 'File exceeds 10MB limit.';
     }
-    AppLogger.hr(
+    final activeTraceId = traceId ?? OfficeSuiteLogger.ensureTraceId('hr');
+    OfficeSuiteLogger.hr(
       'sendHrMedia threadId=$threadId senderId=$senderId senderRole=$senderRole '
       'fileName=$fileName mimeType=$mimeType bytes=${bytes.length}',
+      fields: _traceFields(activeTraceId),
     );
     final ref = _hrThreads.doc(threadId);
     try {
       final snap = await ref.get();
       final status = (snap.data()?['status'] ?? '').toString();
-      AppLogger.hr(
+      OfficeSuiteLogger.hr(
         'sendHrMedia thread status threadId=$threadId status=$status exists=${snap.exists}',
+        fields: _traceFields(activeTraceId),
       );
       if (status == 'closed') throw 'Thread is closed.';
 
@@ -749,8 +986,9 @@ class MessagingService {
         'seenAt': FieldValue.serverTimestamp(),
         'createdAt': FieldValue.serverTimestamp(),
       });
-      AppLogger.hr(
+      OfficeSuiteLogger.hr(
         'sendHrMedia message write success threadId=$threadId senderId=$senderId',
+        fields: _traceFields(activeTraceId),
       );
       var metadataSyncFailed = false;
       try {
@@ -759,13 +997,15 @@ class MessagingService {
           senderRole: canonicalRole(senderRole),
           lastMessage: mimeType.startsWith('video/') ? '[Video]' : '[Image]',
         );
-        AppLogger.hr(
+        OfficeSuiteLogger.hr(
           'sendHrMedia unread update success threadId=$threadId senderId=$senderId',
+          fields: _traceFields(activeTraceId),
         );
       } catch (error) {
         metadataSyncFailed = true;
-        AppLogger.hr(
+        OfficeSuiteLogger.hr(
           'sendHrMedia metadata sync warning threadId=$threadId senderId=$senderId error=$error',
+          fields: _traceFields(activeTraceId),
         );
       }
       try {
@@ -775,21 +1015,34 @@ class MessagingService {
         );
       } catch (error) {
         metadataSyncFailed = true;
-        AppLogger.hr(
+        OfficeSuiteLogger.hr(
           'sendHrMedia readback warning threadId=$threadId senderId=$senderId error=$error',
+          fields: _traceFields(activeTraceId),
         );
       }
       if (metadataSyncFailed) {
-        AppLogger.hr(
+        OfficeSuiteLogger.hr(
           'sendHrMedia completed with warning threadId=$threadId senderId=$senderId messageSaved=true',
+          fields: _traceFields(activeTraceId),
         );
       }
     } catch (error, stackTrace) {
-      AppLogger.hr(
+      OfficeSuiteLogger.hr(
         'sendHrMedia error threadId=$threadId senderId=$senderId error=$error',
+        fields: _traceFields(activeTraceId),
       );
-      AppLogger.firestore(
-        'hr_threads/$threadId sendHrMedia stack=$stackTrace',
+      OfficeSuiteLogger.error(
+        'firestore_write_error',
+        _traceFields(activeTraceId, <String, Object?>{
+          'feature': 'hr',
+          'collection': 'hr_threads/messages',
+          'docId': threadId,
+          'action': 'send_hr_media',
+          'uid': senderId,
+          'mimeType': mimeType,
+        }),
+        error: error,
+        stackTrace: stackTrace,
       );
       rethrow;
     }
@@ -892,7 +1145,7 @@ class MessagingService {
     final ref = _hrThreads.doc(threadId);
     final isHrSender = canonicalRole(senderRole) == 'hr';
     try {
-      AppLogger.firestore(
+      OfficeSuiteLogger.firestore(
         'hr_threads/$threadId unread update start senderRole=$senderRole mode=${isHrSender ? 'hr_to_requester' : 'requester_to_hr'}',
       );
       await ref.update({
@@ -901,14 +1154,14 @@ class MessagingService {
         'unreadHr': isHrSender ? 0 : FieldValue.increment(1),
         'updatedAt': FieldValue.serverTimestamp(),
       });
-      AppLogger.hr(
+      OfficeSuiteLogger.hr(
         '_bumpHrUnread success threadId=$threadId senderRole=$senderRole lastMessage=$lastMessage',
       );
     } catch (error, stackTrace) {
-      AppLogger.hr(
+      OfficeSuiteLogger.hr(
         '_bumpHrUnread error threadId=$threadId senderRole=$senderRole error=$error',
       );
-      AppLogger.firestore(
+      OfficeSuiteLogger.firestore(
         'hr_threads/$threadId unread update stack=$stackTrace',
       );
       rethrow;
@@ -921,11 +1174,11 @@ class MessagingService {
   }) async {
     final ref = _hrThreads.doc(threadId);
     try {
-      AppLogger.firestore(
+      OfficeSuiteLogger.firestore(
         'hr_threads/$threadId verify start context=$contextLabel',
       );
       final threadSnap = await ref.get(const GetOptions(source: Source.server));
-      AppLogger.firestore(
+      OfficeSuiteLogger.firestore(
         'hr_threads/$threadId verify thread exists=${threadSnap.exists} context=$contextLabel',
       );
       final messageSnap = await ref
@@ -933,14 +1186,14 @@ class MessagingService {
           .orderBy('createdAt')
           .limit(5)
           .get(const GetOptions(source: Source.server));
-      AppLogger.firestore(
+      OfficeSuiteLogger.firestore(
         'hr_threads/$threadId verify messages docs=${messageSnap.docs.length} context=$contextLabel',
       );
     } catch (error, stackTrace) {
-      AppLogger.hr(
+      OfficeSuiteLogger.hr(
         '_verifyHrThreadReadable error threadId=$threadId context=$contextLabel error=$error',
       );
-      AppLogger.firestore(
+      OfficeSuiteLogger.firestore(
         'hr_threads/$threadId verify stack context=$contextLabel stack=$stackTrace',
       );
       rethrow;

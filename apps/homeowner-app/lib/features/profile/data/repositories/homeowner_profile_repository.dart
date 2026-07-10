@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:app/app/router/app_router.dart';
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/images/firestore_image_uris.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
@@ -7,7 +11,21 @@ import 'package:app/features/profile/domain/entities/homeowner_profile_data.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
-class HomeownerProfileRepository {
+abstract class HomeownerProfileRepositoryContract {
+  Stream<HomeownerProfileData?> watchCurrentProfile();
+  Future<HomeownerProfileData?> fetchCurrentProfile();
+  Future<void> updateProfileName(String name);
+  Future<void> signOut();
+  Future<void> scheduleAccountDeletion();
+  Stream<FabricatorProfileData?> watchFabricatorProfile({
+    required String vendorId,
+    required String fallbackName,
+    required String fallbackCompany,
+    required String fallbackAvatarUrl,
+  });
+}
+
+class HomeownerProfileRepository implements HomeownerProfileRepositoryContract {
   HomeownerProfileRepository({
     FirebaseFirestore? firestore,
     FirebaseAuth? auth,
@@ -21,15 +39,43 @@ class HomeownerProfileRepository {
   final FirebaseAuth _auth;
   final HomeownerAuthRepositoryImpl _authenticationRepository;
 
+  @override
   Stream<HomeownerProfileData?> watchCurrentProfile() {
     final user = HomeownerAuthSessionUseCase.instance.authenticatedUser;
     if (user == null) {
+      HomeownerLogger.repositoryLoadSuccess(
+        feature: 'profile',
+        route: AppRouter.homeOwnerProfile,
+        operation: 'watchCurrentProfile.no_user',
+        durationMs: 0,
+        traceId: HomeownerLogger.activeTraceId,
+      );
       return Stream<HomeownerProfileData?>.value(null);
     }
+    HomeownerLogger.repositoryLoadStart(
+      feature: 'profile',
+      route: AppRouter.homeOwnerProfile,
+      operation: 'watchCurrentProfile',
+      uid: user.uid,
+      traceId: HomeownerLogger.activeTraceId,
+    );
     return _firestore.collection('users').doc(user.uid).snapshots().map((doc) {
       final data = doc.data();
       final name = _nameFromSources(user, data);
       final phone = _phoneFromSources(user, data);
+      HomeownerLogger.repositoryLoadSuccess(
+        feature: 'profile',
+        route: AppRouter.homeOwnerProfile,
+        operation: 'watchCurrentProfile.stream_event',
+        uid: user.uid,
+        traceId: HomeownerLogger.activeTraceId,
+        durationMs: 0,
+        fields: <String, Object?>{
+          'hasDocument': data != null,
+          'hasName': name.isNotEmpty,
+          'hasPhone': phone.isNotEmpty,
+        },
+      );
       return HomeownerProfileData(
         name: name.isEmpty ? 'User' : name,
         phoneNumber: phone.isEmpty ? '+00 000 0000000' : phone,
@@ -37,17 +83,45 @@ class HomeownerProfileRepository {
     });
   }
 
+  @override
   Future<HomeownerProfileData?> fetchCurrentProfile() async {
     final user = _auth.currentUser;
     if (user == null) return null;
+    final startedAt = DateTime.now();
+    HomeownerLogger.repositoryLoadStart(
+      feature: 'profile',
+      route: AppRouter.homeOwnerEditProfile,
+      operation: 'fetchCurrentProfile',
+      uid: user.uid,
+      traceId: HomeownerLogger.activeTraceId,
+    );
     try {
       final doc = await _firestore.collection('users').doc(user.uid).get();
       final data = doc.data();
+      HomeownerLogger.repositoryLoadSuccess(
+        feature: 'profile',
+        route: AppRouter.homeOwnerEditProfile,
+        operation: 'fetchCurrentProfile',
+        uid: user.uid,
+        traceId: HomeownerLogger.activeTraceId,
+        durationMs: DateTime.now().difference(startedAt).inMilliseconds,
+        fields: <String, Object?>{'hasDocument': data != null},
+      );
       return HomeownerProfileData(
         name: _nameFromSources(user, data),
         phoneNumber: _phoneFromSources(user, data),
       );
-    } catch (_) {
+    } catch (error, stackTrace) {
+      HomeownerLogger.repositoryLoadError(
+        feature: 'profile',
+        route: AppRouter.homeOwnerEditProfile,
+        operation: 'fetchCurrentProfile',
+        uid: user.uid,
+        traceId: HomeownerLogger.activeTraceId,
+        durationMs: DateTime.now().difference(startedAt).inMilliseconds,
+        error: error,
+        stackTrace: stackTrace,
+      );
       return HomeownerProfileData(
         name: _nameFromSources(user, null),
         phoneNumber: _phoneFromSources(user, null),
@@ -55,35 +129,130 @@ class HomeownerProfileRepository {
     }
   }
 
+  @override
   Future<void> updateProfileName(String name) async {
     final user = _auth.currentUser;
     if (user == null) {
       throw StateError('Sign in again to save changes.');
     }
-    await user.updateDisplayName(name);
-    await _firestore.collection('users').doc(user.uid).set({
-      'fullName': name,
-      'name': name,
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    final startedAt = DateTime.now();
+    HomeownerLogger.repositoryWriteStart(
+      feature: 'profile',
+      route: AppRouter.homeOwnerEditProfile,
+      operation: 'updateProfileName',
+      uid: user.uid,
+      traceId: HomeownerLogger.activeTraceId,
+    );
+    try {
+      await user.updateDisplayName(name);
+      await _firestore.collection('users').doc(user.uid).set({
+        'fullName': name,
+        'name': name,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      HomeownerLogger.repositoryWriteSuccess(
+        feature: 'profile',
+        route: AppRouter.homeOwnerEditProfile,
+        operation: 'updateProfileName',
+        uid: user.uid,
+        traceId: HomeownerLogger.activeTraceId,
+        durationMs: DateTime.now().difference(startedAt).inMilliseconds,
+      );
+    } catch (error, stackTrace) {
+      HomeownerLogger.repositoryWriteError(
+        feature: 'profile',
+        route: AppRouter.homeOwnerEditProfile,
+        operation: 'updateProfileName',
+        uid: user.uid,
+        traceId: HomeownerLogger.activeTraceId,
+        durationMs: DateTime.now().difference(startedAt).inMilliseconds,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      rethrow;
+    }
   }
 
+  @override
   Future<void> signOut() async {
-    await _authenticationRepository.signOut();
-    await LocalStorageService.instance.setIsLoggedIn(false);
+    final user = _auth.currentUser;
+    final startedAt = DateTime.now();
+    HomeownerLogger.repositoryWriteStart(
+      feature: 'profile',
+      route: AppRouter.homeOwnerProfile,
+      operation: 'signOut',
+      uid: user?.uid,
+      traceId: HomeownerLogger.activeTraceId,
+    );
+    try {
+      await _authenticationRepository.signOut();
+      await LocalStorageService.instance.setIsLoggedIn(false);
+      HomeownerLogger.repositoryWriteSuccess(
+        feature: 'profile',
+        route: AppRouter.homeOwnerProfile,
+        operation: 'signOut',
+        uid: user?.uid,
+        traceId: HomeownerLogger.activeTraceId,
+        durationMs: DateTime.now().difference(startedAt).inMilliseconds,
+      );
+    } catch (error, stackTrace) {
+      HomeownerLogger.repositoryWriteError(
+        feature: 'profile',
+        route: AppRouter.homeOwnerProfile,
+        operation: 'signOut',
+        uid: user?.uid,
+        traceId: HomeownerLogger.activeTraceId,
+        durationMs: DateTime.now().difference(startedAt).inMilliseconds,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      rethrow;
+    }
   }
 
+  @override
   Future<void> scheduleAccountDeletion() async {
     final user = _auth.currentUser;
     if (user == null) return;
     final scheduledFor = DateTime.now().add(const Duration(days: 7));
-    await _firestore.collection('users').doc(user.uid).set({
-      'accountDeletionRequestedAt': FieldValue.serverTimestamp(),
-      'accountDeletionScheduledFor': Timestamp.fromDate(scheduledFor),
-      'accountStatus': 'pending_deletion',
-    }, SetOptions(merge: true));
+    final startedAt = DateTime.now();
+    HomeownerLogger.repositoryWriteStart(
+      feature: 'profile',
+      route: AppRouter.homeOwnerProfile,
+      operation: 'scheduleAccountDeletion',
+      uid: user.uid,
+      traceId: HomeownerLogger.activeTraceId,
+    );
+    try {
+      await _firestore.collection('users').doc(user.uid).set({
+        'accountDeletionRequestedAt': FieldValue.serverTimestamp(),
+        'accountDeletionScheduledFor': Timestamp.fromDate(scheduledFor),
+        'accountStatus': 'pending_deletion',
+      }, SetOptions(merge: true));
+      HomeownerLogger.repositoryWriteSuccess(
+        feature: 'profile',
+        route: AppRouter.homeOwnerProfile,
+        operation: 'scheduleAccountDeletion',
+        uid: user.uid,
+        traceId: HomeownerLogger.activeTraceId,
+        durationMs: DateTime.now().difference(startedAt).inMilliseconds,
+      );
+    } catch (error, stackTrace) {
+      HomeownerLogger.repositoryWriteError(
+        feature: 'profile',
+        route: AppRouter.homeOwnerProfile,
+        operation: 'scheduleAccountDeletion',
+        uid: user.uid,
+        traceId: HomeownerLogger.activeTraceId,
+        durationMs: DateTime.now().difference(startedAt).inMilliseconds,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      rethrow;
+    }
   }
 
+  @override
   Stream<FabricatorProfileData?> watchFabricatorProfile({
     required String vendorId,
     required String fallbackName,
@@ -91,10 +260,8 @@ class HomeownerProfileRepository {
     required String fallbackAvatarUrl,
   }) {
     if (vendorId.isEmpty) return Stream<FabricatorProfileData?>.value(null);
-    return _firestore.collection('fabricators').doc(vendorId).snapshots().map((
-      doc,
-    ) {
-      final map = doc.data() ?? const <String, dynamic>{};
+    FabricatorProfileData buildFallback([Map<String, dynamic>? source]) {
+      final map = source ?? const <String, dynamic>{};
       return FabricatorProfileData(
         name: _firstNonEmpty([
           map['fullName'],
@@ -145,6 +312,35 @@ class HomeownerProfileRepository {
           map['totalViews'] ?? map['views'] ?? map['profileViews'],
         ),
       );
+    }
+
+    return Stream<FabricatorProfileData?>.multi((controller) {
+      controller.add(buildFallback());
+      final subscription = _firestore
+          .collection('fabricators')
+          .doc(vendorId)
+          .snapshots()
+          .listen(
+            (doc) => controller.add(buildFallback(doc.data())),
+            onError: (Object error, StackTrace stackTrace) {
+              HomeownerLogger.warning(
+                'firestore_stream_fallback',
+                <String, Object?>{
+                  'feature': 'profile',
+                  'route': AppRouter.homeOwnerFabricatorProfile,
+                  'operation': 'watchFabricatorProfile',
+                  'collection': 'fabricators',
+                  'documentPath': 'fabricators/$vendorId',
+                  'uid': vendorId,
+                  'errorType': error.runtimeType.toString(),
+                },
+                error: error,
+                stackTrace: stackTrace,
+              );
+              controller.add(buildFallback());
+            },
+          );
+      controller.onCancel = subscription.cancel;
     });
   }
 

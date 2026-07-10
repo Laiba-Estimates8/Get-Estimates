@@ -1,3 +1,4 @@
+import 'package:app/app/router/app_router.dart';
 import 'package:app/app/router/homeowner_shell_route_names.dart';
 import 'package:app/shared/models/homeowner_auth_access.dart';
 import 'package:app/features/auth/presentation/navigation/homeowner_auth_gate.dart';
@@ -13,8 +14,6 @@ class HomeOwnerShellNavigation {
     BuildContext context,
     HomeOwnerNavTab tab,
   ) async {
-    final navigator = Navigator.of(context);
-
     if (tab.requiresAuthentication && !HomeownerAuthGate.isAuthenticated) {
       await HomeownerAuthGate.requireAuth(
         context,
@@ -29,15 +28,16 @@ class HomeOwnerShellNavigation {
 
     switch (tab) {
       case HomeOwnerNavTab.home:
-        navigator.pushReplacementNamed(HomeownerShellRouteNames.home);
+        AppRouter.go(context, HomeownerShellRouteNames.home);
       case HomeOwnerNavTab.saved:
         SavedEstimatesStore.instance.clearGlow();
-        navigator.pushReplacementNamed(HomeownerShellRouteNames.saved);
+        AppRouter.go(context, HomeownerShellRouteNames.saved);
       case HomeOwnerNavTab.projects:
         SavedProjectsStore.instance.clearGlow();
-        navigator.pushReplacementNamed(HomeownerShellRouteNames.projects);
+        AppRouter.go(context, HomeownerShellRouteNames.projects);
       case HomeOwnerNavTab.profile:
-        navigator.pushReplacementNamed(
+        AppRouter.go(
+          context,
           HomeownerShellRouteNames.profile,
           arguments: {
             HomeownerShellRouteNames.profilePopRouteKey:

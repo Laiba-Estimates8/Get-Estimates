@@ -1,11 +1,11 @@
 import 'dart:async' show unawaited;
 
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/shared/models/homeowner_auth_access.dart';
 import 'package:app/features/auth/presentation/navigation/homeowner_auth_gate.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/core/services/firebase_initializer.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:flutter/material.dart';
@@ -77,6 +77,7 @@ class _SplashPageState extends State<SplashPage>
   }
 
   Future<_StartupTarget> _resolveTargetRoute() async {
+    final traceId = HomeownerLogger.ensureTraceId('startup');
     var target = const _StartupTarget(route: AppRouter.onboardingTwo);
     try {
       await LocalStorageService.instance.ensureInitialized();
@@ -149,13 +150,27 @@ class _SplashPageState extends State<SplashPage>
           : route == AppRouter.onboardingTwo
           ? 'onboarding'
           : 'guest-home';
-      appDebugLog(
-        '[STARTUP_FLOW] SplashPage: hasSeenOnboarding=$seenOnboarding '
-        'accessState=$accessState -> $targetLabel',
-      );
+      HomeownerLogger.info('startup_route_resolved', {
+        'feature': 'startup',
+        'route': 'splash_page',
+        'traceId': traceId,
+        'hasSeenOnboarding': seenOnboarding,
+        'accessState': accessState.name,
+        'targetRoute': route,
+        'targetLabel': targetLabel,
+      });
     } catch (e, st) {
-      appDebugLog('[STARTUP_FLOW] SplashPage._resolveTargetRoute failed: $e');
-      appDebugStack(stackTrace: st);
+      HomeownerLogger.error(
+        'startup_route_resolve_failed',
+        {
+          'feature': 'startup',
+          'route': 'splash_page',
+          'traceId': traceId,
+          'errorType': e.runtimeType.toString(),
+        },
+        error: e,
+        stackTrace: st,
+      );
     }
     return target;
   }
@@ -164,9 +179,13 @@ class _SplashPageState extends State<SplashPage>
     final target = await _targetRoute;
     if (!mounted) return;
     if (target.isPhoneAuthRestore) {
-      Navigator.of(
-        context,
-      ).pushReplacementNamed(target.route, arguments: target.arguments);
+      HomeownerLogger.info('startup_restore_pending_otp_route', {
+        'feature': 'startup',
+        'route': 'splash_page',
+        'traceId': HomeownerLogger.ensureTraceId('startup'),
+        'targetRoute': target.route,
+      });
+      AppRouter.go(context, target.route, arguments: target.arguments);
       return;
     }
 
@@ -177,9 +196,13 @@ class _SplashPageState extends State<SplashPage>
   Future<void> _onIntroEnd() async {
     final target = await _targetRoute;
     if (!mounted) return;
-    Navigator.of(
-      context,
-    ).pushReplacementNamed(target.route, arguments: target.arguments);
+    HomeownerLogger.info('startup_intro_complete_navigate', {
+      'feature': 'startup',
+      'route': 'splash_page',
+      'traceId': HomeownerLogger.ensureTraceId('startup'),
+      'targetRoute': target.route,
+    });
+    AppRouter.go(context, target.route, arguments: target.arguments);
   }
 
   @override

@@ -38,28 +38,28 @@ class FinanceService {
   }) async {
     final txnId = _generateId();
     final ref = _col.doc();
-    await ref.set(FinanceTransactionModel(
-      id: ref.id,
-      transactionId: txnId,
-      type: type,
-      category: category,
-      concernName: concernName,
-      amount: amount,
-      remarks: remarks,
-      createdAt: DateTime.now(),
-      createdBy: createdBy,
-      createdByName: createdByName,
-      paymentStatus: paymentStatus,
-      paidAt:
-          paymentStatus == FinancePaymentStatus.paid ? DateTime.now() : null,
-    ).toFirestore());
+    await ref.set(
+      FinanceTransactionModel(
+        id: ref.id,
+        transactionId: txnId,
+        type: type,
+        category: category,
+        concernName: concernName,
+        amount: amount,
+        remarks: remarks,
+        createdAt: DateTime.now(),
+        createdBy: createdBy,
+        createdByName: createdByName,
+        paymentStatus: paymentStatus,
+        paidAt: paymentStatus == FinancePaymentStatus.paid
+            ? DateTime.now()
+            : null,
+      ).toFirestore(),
+    );
     return ref.id;
   }
 
-  Future<void> updateTransaction(
-    String id,
-    Map<String, dynamic> data,
-  ) =>
+  Future<void> updateTransaction(String id, Map<String, dynamic> data) =>
       _col.doc(id).update(data);
 
   Future<void> deleteTransaction(String id) => _col.doc(id).delete();

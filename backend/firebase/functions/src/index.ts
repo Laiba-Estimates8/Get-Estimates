@@ -12,6 +12,16 @@ import {onRequest} from "firebase-functions/v2/https";
 admin.initializeApp();
 
 import {enrichBidProjectTaxonomyOnWrite, backfillAllBidProjectTaxonomy} from "./bid_project_taxonomy_enrich";
+import {listFabricatorOpenBidProjects} from "./fabricator_bid_marketplace";
+import {
+  getFabricatorBidProjectContext,
+  getFabricatorBidChatMessages,
+  getHomeownerBidChatMessages,
+  listFabricatorSubmittedBidProjects,
+  sendHomeownerBidChatMessage,
+  sendFabricatorBidChatMessage,
+  submitFabricatorBid,
+} from "./fabricator_bid_submission";
 import {
   ensureFabricatorSupportThread,
   getFabricatorSupportThread,
@@ -24,11 +34,19 @@ import {requestHybridOtp, verifyHybridOtp} from "./whatsapp_otp";
 export {
   enrichBidProjectTaxonomyOnWrite,
   ensureFabricatorSupportThread,
+  getFabricatorBidChatMessages,
+  getFabricatorBidProjectContext,
+  getHomeownerBidChatMessages,
+  listFabricatorSubmittedBidProjects,
   getFabricatorSupportThread,
+  listFabricatorOpenBidProjects,
   onThumbnailCreated,
   requestHybridOtp,
   resolveOtpAuthResult,
+  sendHomeownerBidChatMessage,
+  sendFabricatorBidChatMessage,
   sendFabricatorSupportMessage,
+  submitFabricatorBid,
   verifyHybridOtp,
 };
 

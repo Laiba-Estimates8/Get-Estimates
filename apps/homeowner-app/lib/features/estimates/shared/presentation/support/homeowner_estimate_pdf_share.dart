@@ -1,6 +1,6 @@
 import 'dart:async' show unawaited;
 
-import 'package:app/core/utils/app_debug_log.dart';
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -67,7 +67,15 @@ Future<void> homeOwnerShareEstimatePdf(
 
     await Printing.sharePdf(bytes: bytes, filename: safeName);
   } catch (e, st) {
-    appDebugLog('homeOwnerShareEstimatePdf failed: $e\n$st');
+    HomeownerLogger.repositoryWriteError(
+      feature: 'estimates',
+      route: 'estimate_pdf_share',
+      operation: 'shareEstimatePdf',
+      durationMs: 0,
+      error: e,
+      stackTrace: st,
+      fields: <String, Object?>{'filename': filename},
+    );
     if (!context.mounted) return;
     if (nav.canPop()) nav.pop();
     await AppMessagePopup.show(

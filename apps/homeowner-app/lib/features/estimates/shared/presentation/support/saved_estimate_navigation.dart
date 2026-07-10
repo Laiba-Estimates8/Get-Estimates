@@ -40,6 +40,12 @@ Map<String, dynamic> savedEstimateOpenArguments(
 /// `Navigator.pushNamed` arguments for [savedEstimateDetailRoute].
 Map<String, dynamic> savedEstimateDetailArguments(Map<String, dynamic> doc) {
   final type = (doc['type'] ?? '').toString().toLowerCase();
+  final productDescription = (doc['productDescription'] ?? '')
+      .toString()
+      .trim();
+  final inspirationDesignId = (doc['inspirationDesignId'] ?? '')
+      .toString()
+      .trim();
   if (type.contains('main gate') || type.contains('main-gate')) {
     final preview = (doc['previewImageAsset'] ?? '').toString().trim();
     final pid = (doc['productId'] ?? '').toString().trim();
@@ -57,6 +63,10 @@ Map<String, dynamic> savedEstimateDetailArguments(Map<String, dynamic> doc) {
       if (doc['previewImageAssets'] is List)
         'previewImageAssets': doc['previewImageAssets'],
       if (pid.isNotEmpty) 'productId': pid,
+      if (inspirationDesignId.isNotEmpty)
+        'inspirationDesignId': inspirationDesignId,
+      if (productDescription.isNotEmpty)
+        'productDescription': productDescription,
       if (doc['materialPricePerSqft'] != null)
         'materialPricePerSqft': doc['materialPricePerSqft'],
     };
@@ -77,6 +87,10 @@ Map<String, dynamic> savedEstimateDetailArguments(Map<String, dynamic> doc) {
       if (doc['previewImageAssets'] is List)
         'previewImageAssets': doc['previewImageAssets'],
       if (pid.isNotEmpty) 'productId': pid,
+      if (inspirationDesignId.isNotEmpty)
+        'inspirationDesignId': inspirationDesignId,
+      if (productDescription.isNotEmpty)
+        'productDescription': productDescription,
       if (doc['materialPricePerSqft'] != null)
         'materialPricePerSqft': doc['materialPricePerSqft'],
       if ((doc['ceilingRoomId'] ?? '').toString().trim().isNotEmpty)
@@ -101,6 +115,10 @@ Map<String, dynamic> savedEstimateDetailArguments(Map<String, dynamic> doc) {
       if (doc['previewImageAssets'] is List)
         'previewImageAssets': doc['previewImageAssets'],
       if (pid.isNotEmpty) 'productId': pid,
+      if (inspirationDesignId.isNotEmpty)
+        'inspirationDesignId': inspirationDesignId,
+      if (productDescription.isNotEmpty)
+        'productDescription': productDescription,
       if (doc['materialPricePerSqft'] != null)
         'materialPricePerSqft': doc['materialPricePerSqft'],
     };
@@ -121,6 +139,10 @@ Map<String, dynamic> savedEstimateDetailArguments(Map<String, dynamic> doc) {
       if (doc['previewImageAssets'] is List)
         'previewImageAssets': doc['previewImageAssets'],
       if (pid.isNotEmpty) 'productId': pid,
+      if (inspirationDesignId.isNotEmpty)
+        'inspirationDesignId': inspirationDesignId,
+      if (productDescription.isNotEmpty)
+        'productDescription': productDescription,
       if (doc['materialPricePerSqft'] != null)
         'materialPricePerSqft': doc['materialPricePerSqft'],
     };

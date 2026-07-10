@@ -1,5 +1,5 @@
 import 'package:audioplayers/audioplayers.dart';
-import 'package:flutter/foundation.dart';
+import 'package:office_suite/core/logging/office_suite_logger.dart';
 
 /// Plays the in-app notification chime when a department feed gains a new alert.
 ///
@@ -27,11 +27,16 @@ class NotificationSound {
     _lastPlayed = now;
     try {
       await _player.stop();
-      await _player.play(AssetSource('sounds/notification.mp3'),
-          volume: 0.85);
+      await _player.play(AssetSource('sounds/notification.mp3'), volume: 0.85);
     } catch (e) {
       // Audio failures are best-effort — never let them break the dashboard.
-      debugPrint('[NotificationSound] play failed: $e');
+      OfficeSuiteLogger.warning('notification_sound_error', <String, Object?>{
+        'feature': 'notifications',
+        'scope': 'notification_sound',
+        'action': 'play',
+        'outcome': 'error',
+        'traceId': OfficeSuiteLogger.ensureTraceId('notifications'),
+      }, error: e);
     }
   }
 

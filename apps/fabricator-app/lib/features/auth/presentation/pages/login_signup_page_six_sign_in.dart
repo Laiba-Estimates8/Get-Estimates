@@ -267,7 +267,10 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                                                   if (!context.mounted) return;
                                                   context.goNamed(
                                                     AppRouter
-                                                        .loginSignupThreeSignUpForm,
+                                                        .loginSignupFourPhoneNumber,
+                                                    extra: const {
+                                                      'flow': 'phone-signup',
+                                                    },
                                                   );
                                                 },
                                                 child: Text(

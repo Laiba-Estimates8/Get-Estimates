@@ -17,15 +17,16 @@ class TasksService {
     return _db.collection(_col).snapshots();
   }
 
-  Stream<QuerySnapshot> getTasksByStatusStream(String status,
-          {String? assignedTo}) =>
-      assignedTo != null
-          ? _db
-              .collection(_col)
-              .where('assignedTo', isEqualTo: assignedTo)
-              .where('status', isEqualTo: status)
-              .snapshots()
-          : _db.collection(_col).where('status', isEqualTo: status).snapshots();
+  Stream<QuerySnapshot> getTasksByStatusStream(
+    String status, {
+    String? assignedTo,
+  }) => assignedTo != null
+      ? _db
+            .collection(_col)
+            .where('assignedTo', isEqualTo: assignedTo)
+            .where('status', isEqualTo: status)
+            .snapshots()
+      : _db.collection(_col).where('status', isEqualTo: status).snapshots();
 
   // ── Futures ───────────────────────────────────────────────────────────────
 
@@ -57,15 +58,14 @@ class TasksService {
     String? assignedById,
     String? assignedByName,
     String? assignedByRole,
-  }) =>
-      updateTask(id, {
-        'assignedTo': userId,
-        'status': TaskStatus.pending,
-        'assignedById': assignedById,
-        'assignedByName': assignedByName,
-        'assignedByRole': assignedByRole,
-        'assignedAt': Timestamp.now(),
-      });
+  }) => updateTask(id, {
+    'assignedTo': userId,
+    'status': TaskStatus.pending,
+    'assignedById': assignedById,
+    'assignedByName': assignedByName,
+    'assignedByRole': assignedByRole,
+    'assignedAt': Timestamp.now(),
+  });
 
   Future<void> updateStatus(String id, String status) =>
       updateTask(id, {'status': status});
@@ -93,24 +93,24 @@ class TasksService {
     String? notes,
     List<String> attachmentUrls = const [],
     String? quotationUrl,
-  }) =>
-      updateTask(taskId, {
-        'status': TaskStatus.completed,
-        'completionSubmitted': true,
-        'constructionStage': constructionStage,
-        'guardGift': guardGift,
-        'ownerGift': ownerGift,
-        'meetingWithOwner': meetingWithOwner,
-        'windowsRequired': windowsRequired,
-        'windowsType': windowsType,
-        'gatesRequired': gatesRequired,
-        'panelsRequired': panelsRequired,
-        'reminderDate':
-            reminderDate != null ? Timestamp.fromDate(reminderDate) : null,
-        'notes': notes,
-        'attachmentUrls': attachmentUrls,
-        'quotationUrl': quotationUrl,
-      });
+  }) => updateTask(taskId, {
+    'status': TaskStatus.completed,
+    'completionSubmitted': true,
+    'constructionStage': constructionStage,
+    'guardGift': guardGift,
+    'ownerGift': ownerGift,
+    'meetingWithOwner': meetingWithOwner,
+    'windowsRequired': windowsRequired,
+    'windowsType': windowsType,
+    'gatesRequired': gatesRequired,
+    'panelsRequired': panelsRequired,
+    'reminderDate': reminderDate != null
+        ? Timestamp.fromDate(reminderDate)
+        : null,
+    'notes': notes,
+    'attachmentUrls': attachmentUrls,
+    'quotationUrl': quotationUrl,
+  });
 
   /// Creates a vetting task originating from CX department.
   Future<String> createVettingTask({

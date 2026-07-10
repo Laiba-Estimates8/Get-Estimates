@@ -101,16 +101,16 @@ class FinanceTransactionModel {
   }
 
   Map<String, dynamic> toFirestore() => {
-        'transactionId': transactionId,
-        'type': type,
-        'category': category,
-        'concernName': concernName,
-        'amount': amount,
-        'remarks': remarks,
-        'createdAt': FieldValue.serverTimestamp(),
-        'createdBy': createdBy,
-        'createdByName': createdByName,
-        'paymentStatus': paymentStatus,
-        'paidAt': paidAt != null ? Timestamp.fromDate(paidAt!) : null,
-      };
+    'transactionId': transactionId,
+    'type': type,
+    'category': category,
+    'concernName': concernName,
+    'amount': amount,
+    'remarks': remarks,
+    'createdAt': FieldValue.serverTimestamp(),
+    'createdBy': createdBy,
+    'createdByName': createdByName,
+    'paymentStatus': paymentStatus,
+    'paidAt': paidAt != null ? Timestamp.fromDate(paidAt!) : null,
+  };
 }

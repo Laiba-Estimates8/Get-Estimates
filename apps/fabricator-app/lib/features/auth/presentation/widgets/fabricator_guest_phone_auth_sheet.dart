@@ -393,7 +393,7 @@ class _FabricatorGuestPhoneAuthSheetState
     if (!mounted) return;
     await _verificationDialog.dismiss();
     if (!mounted) return;
-    Navigator.of(context).pop(true);
+    context.pop(true);
     if (!widget.hostContext.mounted) return;
 
     if (widget.resumeInline) {
@@ -474,7 +474,7 @@ class _FabricatorGuestPhoneAuthSheetState
       if (!mounted) return;
       await _verificationDialog.dismiss();
       if (!mounted) return;
-      Navigator.of(context).pop(true);
+      context.pop(true);
       if (!widget.hostContext.mounted) return;
       widget.hostContext.goNamed(
         AppRouter.fabricatorInterface,
@@ -493,7 +493,7 @@ class _FabricatorGuestPhoneAuthSheetState
   Future<void> _handleBack() async {
     if (_submittingProfile) return;
     if (_step == FabricatorGuestAuthSheetStep.phone) {
-      Navigator.of(context).pop(false);
+      context.pop(false);
       return;
     }
     if (_step == FabricatorGuestAuthSheetStep.profile) {

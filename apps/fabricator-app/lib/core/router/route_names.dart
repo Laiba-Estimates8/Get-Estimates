@@ -42,6 +42,8 @@ class RouteNames {
       '/role/fabricator/page-2-inspiration-gallery';
   static const fabricatorInspirationProductDetails =
       '/role/fabricator/page-2-inspiration-product-details';
+  static const fabricatorFullScreenImageGallery =
+      '/role/fabricator/page-2-inspiration-full-screen-gallery';
   static const fabricatorWindowEstimate =
       '/role/fabricator/page-2-window-estimate';
   static const fabricatorWindowEstimateDetails =

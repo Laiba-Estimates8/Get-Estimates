@@ -1,6 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:office_suite/core/debug/app_logger.dart';
+import 'package:office_suite/core/logging/office_suite_logger.dart';
 import 'package:office_suite/services/user_management_service.dart'
     show
         UserManagementService,
@@ -28,6 +28,40 @@ class AuthService {
 
   Stream<User?> get authStateChanges => _auth.authStateChanges();
 
+  void _logAuthFlow(
+    String outcome, {
+    required String action,
+    String? uid,
+    String? email,
+    String? employeeId,
+    Map<String, Object?> fields = const <String, Object?>{},
+    Object? error,
+    StackTrace? stackTrace,
+  }) {
+    final payload = <String, Object?>{
+      'feature': 'auth',
+      'route': '/auth',
+      'action': action,
+      'outcome': outcome,
+      'traceId': OfficeSuiteLogger.ensureTraceId('auth'),
+      if (uid != null && uid.trim().isNotEmpty) 'uid': uid.trim(),
+      if (email != null && email.trim().isNotEmpty) 'email': email.trim(),
+      if (employeeId != null && employeeId.trim().isNotEmpty)
+        'employeeId': employeeId.trim(),
+      ...fields,
+    };
+    if (error != null) {
+      OfficeSuiteLogger.error(
+        'auth_flow',
+        payload,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return;
+    }
+    OfficeSuiteLogger.info('auth_flow', payload);
+  }
+
   /// Signs in with the employee's **work email** (same as Create User / HR list).
   ///
   /// Accepts a full address or local part only (`jane` → `jane@getestimates.pk`).
@@ -43,8 +77,12 @@ class AuthService {
     }
 
     final candidates = officeLoginEmailCandidates(raw);
-    AppLogger.auth(
-      'signInWithEmployeeId raw=$raw candidates=$candidates',
+    _logAuthFlow(
+      'start',
+      action: 'sign_in_with_employee_id',
+      employeeId: raw.contains('@') ? null : raw,
+      email: raw.contains('@') ? raw : null,
+      fields: <String, Object?>{'candidateCount': candidates.length},
     );
     if (candidates.isEmpty) {
       throw 'Enter a valid work email (e.g. jane@getestimates.pk or jane).';
@@ -55,7 +93,7 @@ class AuthService {
 
     for (final email in candidates) {
       try {
-        AppLogger.auth('signInWithEmployeeId attempt email=$email');
+        _logAuthFlow('attempt', action: 'sign_in_candidate', email: email);
         if (_isBootstrapSuperAdmin(email, trimmedPassword)) {
           return _bootstrapSuperAdminSignIn(email: email);
         }
@@ -78,8 +116,7 @@ class AuthService {
   Future<UserCredential?> signInWithEmailAndPassword({
     required String email,
     required String password,
-  }) =>
-      _signIn(email: email.trim().toLowerCase(), password: password.trim());
+  }) => _signIn(email: email.trim().toLowerCase(), password: password.trim());
 
   Future<UserCredential?> _signIn({
     required String email,
@@ -87,7 +124,7 @@ class AuthService {
   }) async {
     final normalizedEmail = email.trim().toLowerCase();
     final trimmedPassword = password.trim();
-    AppLogger.auth('signIn email=$normalizedEmail');
+    _logAuthFlow('start', action: 'sign_in_with_email', email: normalizedEmail);
 
     if (_isBootstrapSuperAdmin(normalizedEmail, trimmedPassword)) {
       return _bootstrapSuperAdminSignIn(email: normalizedEmail);
@@ -167,16 +204,22 @@ class AuthService {
     try {
       final existing = await _db.collection('users').doc(uid).get();
       final existingData = existing.data() ?? <String, dynamic>{};
-      final existingEid =
-          (existingData['employeeId'] as String? ?? '').trim();
+      final existingEid = (existingData['employeeId'] as String? ?? '').trim();
       final looksLikeSaId = existingEid.toUpperCase().startsWith('SA');
       if (existingEid.isNotEmpty && existingEid != uid && looksLikeSaId) {
         resolvedEmployeeId = existingEid;
       } else {
         resolvedEmployeeId = generateEmployeeId('superadmin');
       }
-    } catch (e) {
-      AppLogger.auth('bootstrap employeeId resolve failed uid=$uid error=$e');
+    } catch (e, st) {
+      _logAuthFlow(
+        'error',
+        action: 'bootstrap_resolve_employee_id',
+        uid: uid,
+        email: email,
+        error: e,
+        stackTrace: st,
+      );
       resolvedEmployeeId = generateEmployeeId('superadmin');
     }
 
@@ -192,8 +235,23 @@ class AuthService {
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
-    } catch (e) {
-      AppLogger.auth('bootstrap users.set failed uid=$uid error=$e');
+      _logAuthFlow(
+        'success',
+        action: 'bootstrap_upsert_user_doc',
+        uid: uid,
+        email: email,
+        employeeId: resolvedEmployeeId,
+      );
+    } catch (e, st) {
+      _logAuthFlow(
+        'error',
+        action: 'bootstrap_upsert_user_doc',
+        uid: uid,
+        email: email,
+        employeeId: resolvedEmployeeId,
+        error: e,
+        stackTrace: st,
+      );
     }
 
     await _cleanupLegacyOfficeStaff(keepUid: uid);
@@ -247,11 +305,20 @@ class AuthService {
         if (ops >= 400) break;
       }
       await batch.commit();
-      AppLogger.auth(
-        'cleanupLegacyOfficeStaff removed=$ops keepUid=$keepUid',
+      _logAuthFlow(
+        'success',
+        action: 'cleanup_legacy_office_staff',
+        uid: keepUid,
+        fields: <String, Object?>{'deletedCount': ops},
       );
-    } catch (e) {
-      AppLogger.auth('cleanupLegacyOfficeStaff skipped keepUid=$keepUid error=$e');
+    } catch (e, st) {
+      _logAuthFlow(
+        'error',
+        action: 'cleanup_legacy_office_staff',
+        uid: keepUid,
+        error: e,
+        stackTrace: st,
+      );
     }
   }
 

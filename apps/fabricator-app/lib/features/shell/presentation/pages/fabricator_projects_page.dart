@@ -21,14 +21,13 @@ class FabricatorProjectsPage extends StatelessWidget {
 
   void _handleBack(BuildContext context) {
     final traceId = FabricatorLogger.ensureTraceId('shell-projects');
-    final nav = Navigator.of(context);
-    if (nav.canPop()) {
+    if (context.canPop()) {
       FabricatorLogger.uiAction('shell_projects_back', <String, Object?>{
         'traceId': traceId,
         'feature': 'shell_projects',
         'outcome': 'pop',
       });
-      nav.pop();
+      context.pop();
       return;
     }
     FabricatorLogger.uiAction('shell_projects_back', <String, Object?>{
@@ -49,9 +48,8 @@ class FabricatorProjectsPage extends StatelessWidget {
       child: Builder(
         builder: (context) {
           final isDark = AppColors.isDark(context);
-          final canPop = Navigator.of(context).canPop();
           return PopScope(
-            canPop: canPop,
+            canPop: context.canPop(),
             onPopInvokedWithResult: (didPop, result) {
               if (!didPop) _handleBack(context);
             },

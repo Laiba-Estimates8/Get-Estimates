@@ -374,8 +374,8 @@ class _FabricatorEstimatesPageState extends State<FabricatorEstimatesPage> {
       data: data,
       title: _showDesigns ? 'My Designs' : 'My Estimates',
       onBack: () {
-        if (Navigator.of(context).canPop()) {
-          Navigator.of(context).pop();
+        if (context.canPop()) {
+          context.pop();
           return;
         }
         context.goNamed(AppRouter.fabricatorInterface);

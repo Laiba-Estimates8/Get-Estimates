@@ -12,28 +12,6 @@ Record a new entry whenever one or more of these change:
 - Storage policy
 - hosting-backed backend contract that changes app/backend behavior
 
-## 2026-07-10 - Admin Blog Draft Source Collection
-
-- `schema_version`: `2026.07.10.1`
-- `firestore_rules_version`: `2026.07.10.1`
-- `firestore_indexes_version`: `2026.07.08.1`
-- `storage_policy_version`: `2026.07.04.3`
-
-What changed:
-
-- added the protected `blogsdrafts` collection contract as an admin-only source of imported website blog drafts
-- allowed recognized admin-panel publisher profiles to read `blogsdrafts`
-- kept `blogsdrafts` non-public and blocked client create, update, and delete writes through Firestore rules
-
-Why:
-
-- the admin Blog Manager needs to show existing imported Firebase blog drafts stored in `blogsdrafts`
-- public website readers should continue to consume only published `blog_posts`
-
-Related migration record:
-
-- [2026-07-10-001-admin-blog-draft-source-collection.md](./migrations/2026-07-10-001-admin-blog-draft-source-collection.md)
-
 ## 2026-07-08 - Bid Project City Scoping For Fabricator Marketplace Access
 
 - `schema_version`: `2026.07.08.1`

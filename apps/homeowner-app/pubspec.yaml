@@ -67,6 +67,8 @@ dependencies:
   error_monitoring_sdk:
     path: ../../security-monitoring-bridge/apps/mobile-sdk
   flutter_native_splash: ^2.4.7
+  logger: ^2.7.0
+  go_router: ^14.8.1
 dev_dependencies:
   flutter_test:
     sdk: flutter

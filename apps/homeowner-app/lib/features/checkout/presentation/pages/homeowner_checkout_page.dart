@@ -518,7 +518,8 @@ class _HomeOwnerCheckoutPageState extends State<HomeOwnerCheckoutPage> {
     await Future<void>.delayed(const Duration(milliseconds: 400));
     if (!mounted) return;
     setState(() => _placingOrder = false);
-    await Navigator.of(context).pushNamed(
+    await AppRouter.push(
+      context,
       AppRouter.homeOwnerCheckoutPaymentProof,
       arguments: <String, dynamic>{
         'totalFormatted': _formatPkr(_grandTotal),
@@ -817,9 +818,8 @@ class _CheckoutEmptyState extends StatelessWidget {
                       child: _PrimaryGradientButton(
                         data: data,
                         label: 'Browse Now',
-                        onTap: () => Navigator.of(
-                          context,
-                        ).pushReplacementNamed(AppRouter.homeOwnerInterface),
+                        onTap: () =>
+                            AppRouter.go(context, AppRouter.homeOwnerInterface),
                       ),
                     ),
                   ],

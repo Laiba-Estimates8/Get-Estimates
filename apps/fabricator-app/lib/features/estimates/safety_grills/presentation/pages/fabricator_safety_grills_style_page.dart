@@ -312,7 +312,7 @@ class _FabricatorSafetyGrillsStylePageState
       child: Row(
         children: [
           InkWell(
-            onTap: () => Navigator.of(context).pop(),
+            onTap: () => context.pop(),
             borderRadius: BorderRadius.circular(data.sr(10)),
             child: Container(
               width: data.sr(27).clamp(24.0, 27.0),

@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:office_suite/core/debug/app_logger.dart';
+import 'package:office_suite/core/logging/office_suite_logger.dart';
 import 'package:office_suite/models/chat_models.dart';
 import 'package:office_suite/services/auth_service.dart';
 import 'package:office_suite/services/messaging_service.dart';
@@ -56,7 +56,7 @@ class _MessagingScreenState extends State<MessagingScreen>
   }
 
   Future<void> _openThread(ChatThreadModel thread) async {
-    AppLogger.messaging(
+    OfficeSuiteLogger.messaging(
       'openThread threadId=${thread.id} myUid=$_myUid participants=${thread.participants}',
     );
     setState(() => _selectedThread = thread);
@@ -71,7 +71,7 @@ class _MessagingScreenState extends State<MessagingScreen>
     if (thread == null) return;
     final shouldStar = !thread.starredBy.contains(_myUid);
     try {
-      AppLogger.messaging(
+      OfficeSuiteLogger.messaging(
         'toggleSelectedThreadBookmark threadId=${thread.id} shouldStar=$shouldStar userId=$_myUid',
       );
       await _messaging.toggleEmployeeThreadStar(
@@ -90,7 +90,7 @@ class _MessagingScreenState extends State<MessagingScreen>
         ),
       );
     } catch (e) {
-      AppLogger.messaging(
+      OfficeSuiteLogger.messaging(
         'toggleSelectedThreadBookmark error threadId=${thread.id} userId=$_myUid error=$e',
       );
       if (!mounted) return;
@@ -126,7 +126,7 @@ class _MessagingScreenState extends State<MessagingScreen>
     if (!confirmed) return;
 
     try {
-      AppLogger.messaging(
+      OfficeSuiteLogger.messaging(
         'deleteSelectedThreadForMe threadId=${thread.id} userId=$_myUid',
       );
       await _messaging.hideEmployeeThreadForUser(
@@ -139,7 +139,7 @@ class _MessagingScreenState extends State<MessagingScreen>
         const SnackBar(content: Text('Conversation deleted from your inbox.')),
       );
     } catch (e) {
-      AppLogger.messaging(
+      OfficeSuiteLogger.messaging(
         'deleteSelectedThreadForMe error threadId=${thread.id} userId=$_myUid error=$e',
       );
       if (!mounted) return;
@@ -153,21 +153,36 @@ class _MessagingScreenState extends State<MessagingScreen>
     if (_selectedThread == null || _sending) return;
     final text = _messageCtrl.text.trim();
     if (text.isEmpty) return;
+    final traceId = OfficeSuiteLogger.ensureTraceId('messaging');
+    OfficeSuiteLogger.uiAction(
+      'messaging_send_text_tap',
+      feature: 'messaging',
+      route: '/messaging',
+      uid: _myUid,
+      fields: <String, Object?>{
+        'threadId': _selectedThread!.id,
+        'length': text.length,
+        'traceId': traceId,
+      },
+    );
     setState(() => _sending = true);
     try {
-      AppLogger.messaging(
+      OfficeSuiteLogger.messaging(
         'sendText threadId=${_selectedThread!.id} userId=$_myUid length=${text.length}',
+        fields: <String, Object?>{'traceId': traceId},
       );
       await _messaging.sendEmployeeText(
         threadId: _selectedThread!.id,
         senderId: _myUid,
         senderRole: widget.role,
         text: text,
+        traceId: traceId,
       );
       _messageCtrl.clear();
     } catch (e) {
-      AppLogger.messaging(
+      OfficeSuiteLogger.messaging(
         'sendText error threadId=${_selectedThread?.id} userId=$_myUid error=$e',
+        fields: <String, Object?>{'traceId': traceId},
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
@@ -205,10 +220,25 @@ class _MessagingScreenState extends State<MessagingScreen>
       ).showSnackBar(const SnackBar(content: Text('File exceeds 10MB limit.')));
       return;
     }
+    final traceId = OfficeSuiteLogger.ensureTraceId('messaging');
+    OfficeSuiteLogger.uiAction(
+      'messaging_send_media_tap',
+      feature: 'messaging',
+      route: '/messaging',
+      uid: _myUid,
+      fields: <String, Object?>{
+        'threadId': _selectedThread!.id,
+        'fileName': file.name,
+        'mimeType': mime,
+        'bytes': bytes.length,
+        'traceId': traceId,
+      },
+    );
     setState(() => _sending = true);
     try {
-      AppLogger.messaging(
+      OfficeSuiteLogger.messaging(
         'sendMedia threadId=${_selectedThread!.id} userId=$_myUid file=${file.name} bytes=${bytes.length} mime=$mime',
+        fields: <String, Object?>{'traceId': traceId},
       );
       await _messaging.sendEmployeeMedia(
         threadId: _selectedThread!.id,
@@ -217,10 +247,12 @@ class _MessagingScreenState extends State<MessagingScreen>
         bytes: bytes,
         fileName: file.name,
         mimeType: mime,
+        traceId: traceId,
       );
     } catch (e) {
-      AppLogger.messaging(
+      OfficeSuiteLogger.messaging(
         'sendMedia error threadId=${_selectedThread?.id} userId=$_myUid error=$e',
+        fields: <String, Object?>{'traceId': traceId},
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
@@ -233,7 +265,7 @@ class _MessagingScreenState extends State<MessagingScreen>
 
   @override
   Widget build(BuildContext context) {
-    AppLogger.page(
+    OfficeSuiteLogger.page(
       'messaging_screen_build role=${widget.role} uid=$_myUid selectedThread=${_selectedThread?.id}',
     );
     return StreamBuilder<Object?>(
@@ -364,7 +396,7 @@ class _MessagingScreenState extends State<MessagingScreen>
               stream: _messaging.streamEmployeeThreadsForUser(_myUid),
               builder: (context, snap) {
                 if (snap.hasError) {
-                  AppLogger.messaging(
+                  OfficeSuiteLogger.messaging(
                     'thread_column stream error uid=$_myUid error=${snap.error}',
                   );
                   return Center(
@@ -376,13 +408,13 @@ class _MessagingScreenState extends State<MessagingScreen>
                 }
                 if (snap.connectionState == ConnectionState.waiting &&
                     !snap.hasData) {
-                  AppLogger.messaging(
+                  OfficeSuiteLogger.messaging(
                     'thread_column waiting uid=$_myUid search=$_search tab=${_tabCtrl.index}',
                   );
                   return const Center(child: CircularProgressIndicator());
                 }
                 var all = snap.data ?? const <ChatThreadModel>[];
-                AppLogger.messaging(
+                OfficeSuiteLogger.messaging(
                   'thread_column snapshot uid=$_myUid docs=${all.length} search=$_search tab=${_tabCtrl.index}',
                 );
                 final selectedId = _selectedThread?.id;
@@ -542,21 +574,19 @@ class _MessagingScreenState extends State<MessagingScreen>
               stream: _messaging.streamEmployeeMessages(thread.id),
               builder: (context, snap) {
                 if (snap.hasError) {
-                  AppLogger.messaging(
+                  OfficeSuiteLogger.messaging(
                     'chat_panel message stream error threadId=${thread.id} error=${snap.error}',
                   );
                   return Center(
                     child: Text(
                       'Messages are unavailable: ${snap.error}',
-                      style: AppText.bodySmall.copyWith(
-                        color: AppColors.error,
-                      ),
+                      style: AppText.bodySmall.copyWith(color: AppColors.error),
                       textAlign: TextAlign.center,
                     ),
                   );
                 }
                 final messages = snap.data ?? const <ChatMessageModel>[];
-                AppLogger.messaging(
+                OfficeSuiteLogger.messaging(
                   'chat_panel snapshot threadId=${thread.id} messages=${messages.length}',
                 );
                 if (messages.isEmpty) {
@@ -633,10 +663,7 @@ class _MessagingScreenState extends State<MessagingScreen>
 }
 
 class _MessagingPeerTile extends StatelessWidget {
-  const _MessagingPeerTile({
-    required this.peerId,
-    required this.builder,
-  });
+  const _MessagingPeerTile({required this.peerId, required this.builder});
 
   final String peerId;
   final Widget Function(Map<String, dynamic>? user) builder;
@@ -651,13 +678,13 @@ class _MessagingPeerTile extends StatelessWidget {
       future: loadMessagingUserByUid(peerId),
       builder: (context, snap) {
         if (snap.hasError) {
-          AppLogger.messaging(
+          OfficeSuiteLogger.messaging(
             'peer_tile lookup error peerId=$peerId error=${snap.error}',
           );
           return builder(null);
         }
         if (snap.hasData) {
-          AppLogger.messaging(
+          OfficeSuiteLogger.messaging(
             'peer_tile lookup result peerId=$peerId exists=${snap.data != null}',
           );
         }
@@ -801,6 +828,7 @@ class _NewChatDialogState extends State<_NewChatDialog> {
 
   Future<void> _searchEmployees() async {
     final query = _searchCtrl.text.trim();
+    final traceId = OfficeSuiteLogger.ensureTraceId('messaging');
     setState(() {
       _lookupError = null;
       _targetUser = null;
@@ -815,13 +843,22 @@ class _NewChatDialogState extends State<_NewChatDialog> {
       return;
     }
     try {
-      AppLogger.messaging(
+      OfficeSuiteLogger.uiAction(
+        'messaging_search_employee_tap',
+        feature: 'messaging',
+        route: '/messaging',
+        uid: widget.myUid,
+        fields: <String, Object?>{'query': query, 'traceId': traceId},
+      );
+      OfficeSuiteLogger.messaging(
         'new_chat search start query=$query viewerRole=${widget.currentUserRole} myUid=${widget.myUid}',
+        fields: <String, Object?>{'traceId': traceId},
       );
       final list = await widget.messaging.searchEmployeesForMessaging(
         query: query,
         excludeUid: widget.myUid,
         viewerRole: widget.currentUserRole,
+        traceId: traceId,
       );
       if (!mounted) return;
       setState(() {
@@ -833,24 +870,40 @@ class _NewChatDialogState extends State<_NewChatDialog> {
           _targetUser = list.first;
         }
       });
-      AppLogger.messaging(
+      OfficeSuiteLogger.messaging(
         'new_chat search result query=$query results=${list.length} selected=${_targetUser?['uid']}',
+        fields: <String, Object?>{'traceId': traceId},
       );
     } catch (e) {
-      AppLogger.messaging(
+      OfficeSuiteLogger.messaging(
         'new_chat search error query=$query myUid=${widget.myUid} error=$e',
+        fields: <String, Object?>{'traceId': traceId},
       );
       if (!mounted) return;
       setState(() {
         _searching = false;
-        _lookupError = 'Search failed because the employee directory could not be read. Details: $e';
+        _lookupError =
+            'Search failed because the employee directory could not be read. Details: $e';
       });
     }
   }
 
   void _selectEmployee(Map<String, dynamic> user) {
-    AppLogger.messaging(
+    final traceId = OfficeSuiteLogger.ensureTraceId('messaging');
+    OfficeSuiteLogger.uiAction(
+      'messaging_select_employee',
+      feature: 'messaging',
+      route: '/messaging',
+      uid: widget.myUid,
+      fields: <String, Object?>{
+        'targetUid': user['uid'],
+        'targetRole': user['role'],
+        'traceId': traceId,
+      },
+    );
+    OfficeSuiteLogger.messaging(
       'new_chat select employee uid=${user['uid']} role=${user['role']}',
+      fields: <String, Object?>{'traceId': traceId},
     );
     setState(() {
       _targetUser = user;
@@ -861,23 +914,38 @@ class _NewChatDialogState extends State<_NewChatDialog> {
   Future<void> _startOrOpenThread() async {
     final target = _targetUser;
     if (target == null || _creating) return;
+    final traceId = OfficeSuiteLogger.ensureTraceId('messaging');
     setState(() => _creating = true);
     try {
-      AppLogger.messaging(
+      OfficeSuiteLogger.uiAction(
+        'messaging_start_thread_tap',
+        feature: 'messaging',
+        route: '/messaging',
+        uid: widget.myUid,
+        fields: <String, Object?>{
+          'targetUid': target['uid'],
+          'targetRole': target['role'],
+          'traceId': traceId,
+        },
+      );
+      OfficeSuiteLogger.messaging(
         'new_chat start thread targetUid=${target['uid']} targetRole=${target['role']} myUid=${widget.myUid} viewerRole=${widget.currentUserRole}',
+        fields: <String, Object?>{'traceId': traceId},
       );
       final threadId = await widget.messaging.getOrCreateEmployeeThread(
         currentUserId: widget.myUid,
         currentUserRole: widget.currentUserRole,
         peerUserId: (target['uid'] ?? '').toString(),
         peerRole: (target['role'] ?? '').toString(),
+        traceId: traceId,
       );
       final snap = await FirebaseFirestore.instance
           .collection('chat_threads')
           .doc(threadId)
           .get(const GetOptions(source: Source.server));
-      AppLogger.messaging(
+      OfficeSuiteLogger.messaging(
         'new_chat load created thread threadId=$threadId exists=${snap.exists}',
+        fields: <String, Object?>{'traceId': traceId},
       );
       if (!mounted) return;
       if (!snap.exists) {
@@ -887,8 +955,9 @@ class _NewChatDialogState extends State<_NewChatDialog> {
       await widget.onThreadStarted(thread);
       if (mounted) Navigator.pop(context);
     } catch (e) {
-      AppLogger.messaging(
+      OfficeSuiteLogger.messaging(
         'new_chat start error targetUid=${target['uid']} myUid=${widget.myUid} error=$e',
+        fields: <String, Object?>{'traceId': traceId},
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
@@ -994,7 +1063,9 @@ class _NewChatDialogState extends State<_NewChatDialog> {
                                     alpha: 0.12,
                                   ),
                                   child: Text(
-                                    name.isNotEmpty ? name[0].toUpperCase() : '?',
+                                    name.isNotEmpty
+                                        ? name[0].toUpperCase()
+                                        : '?',
                                     style: const TextStyle(
                                       fontWeight: FontWeight.w700,
                                       color: AppColors.primary,
@@ -1077,8 +1148,10 @@ class _NewChatDialogState extends State<_NewChatDialog> {
                               child: Center(
                                 child: Text(
                                   (resolveName(_targetUser, 'U').isNotEmpty)
-                                      ? resolveName(_targetUser, 'U')[0]
-                                            .toUpperCase()
+                                      ? resolveName(
+                                          _targetUser,
+                                          'U',
+                                        )[0].toUpperCase()
                                       : 'U',
                                   style: const TextStyle(
                                     fontWeight: FontWeight.w700,

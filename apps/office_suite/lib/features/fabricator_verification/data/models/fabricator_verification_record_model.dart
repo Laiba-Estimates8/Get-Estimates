@@ -12,8 +12,7 @@ class FabricatorVerificationRecordModel {
     required this.ownerName,
     required this.phone,
     required this.ntnNumber,
-    required this.fabricatedWorkCategoryCode,
-    required this.fabricatorType,
+    required this.workCategoryCode,
     required this.kycStatus,
     required this.licenseUrl,
     required this.licensePath,
@@ -36,8 +35,7 @@ class FabricatorVerificationRecordModel {
   final String ownerName;
   final String phone;
   final String ntnNumber;
-  final String fabricatedWorkCategoryCode;
-  final String fabricatorType;
+  final String workCategoryCode;
   final String kycStatus;
   final String licenseUrl;
   final String licensePath;
@@ -61,8 +59,7 @@ class FabricatorVerificationRecordModel {
       ownerName: ownerName,
       phone: phone,
       ntnNumber: ntnNumber,
-      fabricatedWorkCategoryCode: fabricatedWorkCategoryCode,
-      fabricatorType: fabricatorType,
+      workCategoryCode: workCategoryCode,
       kycStatus: kycStatus,
       licenseUrl: licenseUrl,
       licensePath: licensePath,
@@ -120,12 +117,14 @@ class FabricatorVerificationRecordModel {
 
     String mapLegacyFabricatorTypeToCategory(String value) {
       switch (value.trim().toLowerCase()) {
-        case 'iron_steel':
-          return 'FWC-1';
         case 'aluminum_upvc':
+          return 'FWC-1';
+        case 'iron_steel':
           return 'FWC-2';
-        case 'ceilings':
+        case 'wood':
           return 'FWC-3';
+        case 'ceilings':
+          return 'FWC-4';
         default:
           return value.trim();
       }
@@ -151,13 +150,13 @@ class FabricatorVerificationRecordModel {
                 fabricatorData['fabricatorType'] ??
                 '')
             .toString();
-    final fabricatedWorkCategoryCode = firstString([
-      userData['fabricatedWorkCategoryCode'],
-      verificationData['fabricatedWorkCategoryCode'],
-      fabricatorData['fabricatedWorkCategoryCode'],
+    final workCategoryCode = firstString([
       userData['workCategoryCode'],
       verificationData['workCategoryCode'],
       fabricatorData['workCategoryCode'],
+      userData['fabricatedWorkCategoryCode'],
+      verificationData['fabricatedWorkCategoryCode'],
+      fabricatorData['fabricatedWorkCategoryCode'],
       mapLegacyFabricatorTypeToCategory(legacyType),
     ]);
 
@@ -208,8 +207,7 @@ class FabricatorVerificationRecordModel {
         verificationData['ntnNumber'],
         fabricatorData['ntnNumber'],
       ]),
-      fabricatedWorkCategoryCode: fabricatedWorkCategoryCode,
-      fabricatorType: legacyType.trim(),
+      workCategoryCode: workCategoryCode,
       kycStatus: normalizedKycStatus(verificationStatus),
       licenseUrl: licenseUrl,
       licensePath: firstString([

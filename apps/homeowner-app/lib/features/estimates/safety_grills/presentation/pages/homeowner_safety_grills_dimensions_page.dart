@@ -1012,7 +1012,8 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                 nextArgs['estimateSessionId'] =
                     DateTime.now().millisecondsSinceEpoch;
               }
-              Navigator.of(context).pushNamed(
+              AppRouter.push(
+                context,
                 isMainGate
                     ? AppRouter.homeOwnerMainGateEstimate
                     : isCeilings

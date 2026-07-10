@@ -1,5 +1,6 @@
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/localization/app_localizations.dart';
+import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -14,6 +15,21 @@ class OnboardingPageTwo extends StatefulWidget {
 class _OnboardingPageTwoState extends State<OnboardingPageTwo> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
+  bool _isSubmitting = false;
+
+  Future<void> _handleGetStarted() async {
+    if (_isSubmitting) return;
+    setState(() => _isSubmitting = true);
+    try {
+      await LocalStorageService.instance.setHasSeenOnboarding(true);
+      if (!mounted) return;
+      context.goNamed(AppRouter.fabricatorInterface);
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -111,9 +127,7 @@ class _OnboardingPageTwoState extends State<OnboardingPageTwo> {
                 width: data.sx(311),
                 height: data.sy(50),
                 child: ElevatedButton(
-                  onPressed: () {
-                    context.goNamed(AppRouter.fabricatorInterface);
-                  },
+                  onPressed: _isSubmitting ? null : _handleGetStarted,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.white,
                     foregroundColor: const Color(0xFF2D6B52),
@@ -124,13 +138,21 @@ class _OnboardingPageTwoState extends State<OnboardingPageTwo> {
                       ),
                     ),
                   ),
-                  child: Text(
-                    l10n.getStarted,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: data.sp(16).clamp(14.0, 17.0),
-                    ),
-                  ),
+                  child: _isSubmitting
+                      ? SizedBox(
+                          width: data.sr(18).clamp(16.0, 18.0),
+                          height: data.sr(18).clamp(16.0, 18.0),
+                          child: const CircularProgressIndicator(
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : Text(
+                          l10n.getStarted,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: data.sp(16).clamp(14.0, 17.0),
+                          ),
+                        ),
                 ),
               ),
             ),

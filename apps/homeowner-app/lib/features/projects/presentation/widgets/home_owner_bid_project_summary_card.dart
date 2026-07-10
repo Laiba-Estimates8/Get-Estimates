@@ -855,7 +855,8 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
                         );
                         return;
                       }
-                      Navigator.of(context).pushNamed(
+                      AppRouter.push(
+                        context,
                         AppRouter.homeOwnerProjectBids,
                         arguments: {'bidProjectId': effectiveProjectId},
                       );

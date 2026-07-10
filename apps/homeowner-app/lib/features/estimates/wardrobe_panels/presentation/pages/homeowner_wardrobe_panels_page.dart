@@ -72,7 +72,8 @@ class _HomeOwnerWardrobePanelsPageState
     if (!mounted) return;
 
     if (i == 0) {
-      await Navigator.of(context).pushNamed(
+      await AppRouter.push(
+        context,
         AppRouter.homeOwnerInspirationGallery,
         arguments: const {
           'flowKind': 'kitchenWardrobe',
@@ -82,7 +83,8 @@ class _HomeOwnerWardrobePanelsPageState
         },
       );
     } else if (i == 1) {
-      await Navigator.of(context).pushNamed(
+      await AppRouter.push(
+        context,
         AppRouter.homeOwnerInspirationGallery,
         arguments: const {
           'flowKind': 'clothingWardrobe',
@@ -92,7 +94,8 @@ class _HomeOwnerWardrobePanelsPageState
         },
       );
     } else if (i == 2) {
-      await Navigator.of(context).pushNamed(
+      await AppRouter.push(
+        context,
         AppRouter.homeOwnerAluminumPanels,
         arguments: const {
           'flowKind': 'aluminumPanel',

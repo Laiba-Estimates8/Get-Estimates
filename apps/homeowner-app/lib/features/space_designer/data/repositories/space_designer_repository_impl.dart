@@ -155,8 +155,8 @@ class SpaceDesignerRepositoryImpl implements SpaceDesignerRepository {
           iconBackgroundValue: room.iconSvgBase64 != null
               ? room.iconBackgroundValue
               : (Color.lerp(baseColor, Colors.white, 0.88) ??
-                      Color(room.iconBackgroundValue))
-                  .toARGB32(),
+                        Color(room.iconBackgroundValue))
+                    .toARGB32(),
           imageUrl: imageUris.isEmpty ? null : imageUris.first,
           iconSvgBase64: room.iconSvgBase64,
         ),
@@ -179,8 +179,7 @@ class SpaceDesignerRepositoryImpl implements SpaceDesignerRepository {
           iconKey: 'label_outline_rounded',
           iconColorValue: color.toARGB32(),
           iconBackgroundValue:
-              (Color.lerp(color, Colors.white, 0.88) ??
-                      const Color(0xFFF0F5F3))
+              (Color.lerp(color, Colors.white, 0.88) ?? const Color(0xFFF0F5F3))
                   .toARGB32(),
           imageUrl: imageUris.isEmpty ? null : imageUris.first,
         ),

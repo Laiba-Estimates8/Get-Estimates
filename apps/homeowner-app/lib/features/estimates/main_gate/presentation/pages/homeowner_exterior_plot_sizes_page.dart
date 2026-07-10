@@ -146,7 +146,8 @@ class _HomeOwnerExteriorPlotSizesPageState
                     Navigator.of(ctx).pop();
                     Future.microtask(() {
                       if (!context.mounted) return;
-                      Navigator.of(context).pushNamed(
+                      AppRouter.push(
+                        context,
                         AppRouter.homeOwnerInspirationGallery,
                         arguments: {
                           'flowKind': 'exteriorPlotAll',
@@ -228,7 +229,8 @@ class _HomeOwnerExteriorPlotSizesPageState
                     onTap: () {
                       setState(() => _selectedIndex = i);
                       final item = _plots[i];
-                      Navigator.of(context).pushNamed(
+                      AppRouter.push(
+                        context,
                         AppRouter.homeOwnerInspirationGallery,
                         arguments: {
                           'flowKind': 'exteriorPlot',

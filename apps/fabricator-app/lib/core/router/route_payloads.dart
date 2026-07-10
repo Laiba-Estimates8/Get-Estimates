@@ -309,6 +309,46 @@ class InspirationProductDetailsRoutePayload implements RoutePayload {
   }
 }
 
+class FullScreenImageGalleryRoutePayload implements RoutePayload {
+  const FullScreenImageGalleryRoutePayload({
+    required this.images,
+    required this.initialIndex,
+    required this.title,
+    this.fallbackAsset = 'assets/images/placeholder_image.png',
+  });
+
+  final List<String> images;
+  final int initialIndex;
+  final String title;
+  final String fallbackAsset;
+
+  @override
+  Map<String, dynamic> toArgumentsMap() {
+    return <String, dynamic>{
+      'images': images,
+      'initialIndex': initialIndex,
+      'title': title,
+      'fallbackAsset': fallbackAsset,
+    };
+  }
+
+  static FullScreenImageGalleryRoutePayload fromObject(Object? extra) {
+    final args = RoutePayloadArgs.fromExtra(extra);
+    final images = (RouteArgs.list(args, 'images') ?? const <dynamic>[])
+        .map((item) => item.toString().trim())
+        .where((item) => item.isNotEmpty)
+        .toList(growable: false);
+    return FullScreenImageGalleryRoutePayload(
+      images: images,
+      initialIndex: RouteArgs.intValue(args, 'initialIndex') ?? 0,
+      title: RouteArgs.string(args, 'title') ?? 'Preview',
+      fallbackAsset:
+          RouteArgs.string(args, 'fallbackAsset') ??
+          'assets/images/placeholder_image.png',
+    );
+  }
+}
+
 class InspirationGalleryRoutePayload implements RoutePayload {
   const InspirationGalleryRoutePayload({
     this.searchQuery,

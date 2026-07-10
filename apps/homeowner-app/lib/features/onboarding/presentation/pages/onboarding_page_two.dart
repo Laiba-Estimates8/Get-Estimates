@@ -1,7 +1,7 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/l10n/app_localizations.dart';
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/features/onboarding/data/datasources/onboarding_local_data_source.dart';
 import 'package:flutter/material.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
@@ -21,7 +21,12 @@ class _OnboardingPageTwoState extends State<OnboardingPageTwo> {
   @override
   void initState() {
     super.initState();
-    appDebugLog('[STARTUP_FLOW] OnboardingPageTwo.initState');
+    HomeownerLogger.info('startup_onboarding_page_visible', <String, Object?>{
+      'feature': 'startup',
+      'route': 'onboarding_two',
+      'traceId': HomeownerLogger.ensureTraceId('startup'),
+      'page': 'OnboardingPageTwo',
+    });
   }
 
   @override
@@ -127,17 +132,19 @@ class _OnboardingPageTwoState extends State<OnboardingPageTwo> {
                 height: (screenHeight * 0.04).clamp(28.0, 40.0),
                 child: TextButton(
                   onPressed: () async {
-                    appDebugLog(
-                      '[STARTUP_FLOW] OnboardingPageTwo Skip -> '
-                      'setHasSeenOnboarding(true) then '
-                      'pushReplacementNamed(${AppRouter.loginSignupOne})',
+                    HomeownerLogger.uiAction(
+                      'startup_onboarding_skip',
+                      <String, Object?>{
+                        'feature': 'startup',
+                        'route': 'onboarding_two',
+                        'traceId': HomeownerLogger.ensureTraceId('startup'),
+                        'toRoute': AppRouter.loginSignupOne,
+                      },
                     );
                     await OnboardingLocalDataSource.instance
                         .setHasSeenOnboarding(true);
                     if (!context.mounted) return;
-                    Navigator.of(
-                      context,
-                    ).pushReplacementNamed(AppRouter.loginSignupOne);
+                    AppRouter.go(context, AppRouter.loginSignupOne);
                   },
                   style: TextButton.styleFrom(
                     padding: EdgeInsets.zero,
@@ -219,13 +226,16 @@ class _OnboardingPageTwoState extends State<OnboardingPageTwo> {
               height: (screenHeight * 0.062).clamp(48.0, 56.0),
               child: ElevatedButton(
                 onPressed: () {
-                  appDebugLog(
-                    '[STARTUP_FLOW] OnboardingPageTwo Next -> '
-                    'pushReplacementNamed(${AppRouter.onboardingThree})',
+                  HomeownerLogger.uiAction(
+                    'startup_onboarding_next',
+                    <String, Object?>{
+                      'feature': 'startup',
+                      'route': 'onboarding_two',
+                      'traceId': HomeownerLogger.ensureTraceId('startup'),
+                      'toRoute': AppRouter.onboardingThree,
+                    },
                   );
-                  Navigator.of(
-                    context,
-                  ).pushReplacementNamed(AppRouter.onboardingThree);
+                  AppRouter.go(context, AppRouter.onboardingThree);
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.white,

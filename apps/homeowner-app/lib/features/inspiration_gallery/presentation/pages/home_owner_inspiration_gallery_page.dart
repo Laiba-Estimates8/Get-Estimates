@@ -1,9 +1,9 @@
 import 'dart:async' show unawaited;
 
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/shared/models/home_owner_category_map.dart';
 import 'package:app/shared/widgets/estimate_folder_icons.dart';
-import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/inspiration_gallery/data/repositories/inspiration_gallery_session_repository.dart';
@@ -31,6 +31,9 @@ class HomeOwnerInspirationGalleryPage extends StatefulWidget {
 
 class _HomeOwnerInspirationGalleryPageState
     extends State<HomeOwnerInspirationGalleryPage> {
+  static const String _feature = 'gallery';
+  static const String _route = 'homeowner_inspiration_gallery';
+
   /// Matches [HomeOwnerCategoryMap] window types; used for legacy Firestore rows.
   static const _kWindowGallerySubCategoryIds = {
     'sliding_window',
@@ -57,6 +60,7 @@ class _HomeOwnerInspirationGalleryPageState
   final TextEditingController _searchController = TextEditingController();
   String _activeFilter = 'All';
   bool _loading = true;
+  bool _refreshing = false;
   String _error = '';
   List<String> _filters = const ['All'];
   List<_GalleryItemData> _items = const [];
@@ -316,6 +320,54 @@ class _HomeOwnerInspirationGalleryPageState
     final category = (data['category'] ?? '').toString().trim();
     if (category.isNotEmpty) return category;
     return 'General';
+  }
+
+  double _initialAspectRatioFromData(Map<String, dynamic> data) {
+    double? readRatio(dynamic value) {
+      if (value is num && value > 0) return value.toDouble();
+      if (value is String) {
+        final parsed = double.tryParse(value.trim());
+        if (parsed != null && parsed > 0) return parsed;
+      }
+      return null;
+    }
+
+    double? readDimension(dynamic value) {
+      if (value is num && value > 0) return value.toDouble();
+      if (value is String) {
+        final parsed = double.tryParse(value.trim());
+        if (parsed != null && parsed > 0) return parsed;
+      }
+      return null;
+    }
+
+    final explicitRatio =
+        readRatio(data['aspectRatio']) ??
+        readRatio(data['previewAspectRatio']) ??
+        readRatio(data['imageAspectRatio']);
+    if (explicitRatio != null) {
+      return explicitRatio.clamp(
+        inspirationPortraitPreviewAspectRatio,
+        inspirationSquarePreviewAspectRatio,
+      );
+    }
+
+    final width =
+        readDimension(data['previewWidth']) ??
+        readDimension(data['imageWidth']) ??
+        readDimension(data['width']);
+    final height =
+        readDimension(data['previewHeight']) ??
+        readDimension(data['imageHeight']) ??
+        readDimension(data['height']);
+    if (width != null && height != null && height > 0) {
+      return (width / height).clamp(
+        inspirationPortraitPreviewAspectRatio,
+        inspirationSquarePreviewAspectRatio,
+      );
+    }
+
+    return inspirationPortraitPreviewAspectRatio;
   }
 
   bool _matchesCeilingSelection(
@@ -717,16 +769,6 @@ class _HomeOwnerInspirationGalleryPageState
     }
   }
 
-  List<String> get _tagOptions {
-    final seen = <String>{};
-    for (final item in _items) {
-      for (final t in item.allTags) {
-        if (isInspirationUserVisibleTag(t)) seen.add(t);
-      }
-    }
-    return seen.toList()..sort();
-  }
-
   ({String categoryId, String subCategoryId, Set<String> tags})
   _routePresetFilters(
     List<_GalleryItemData> scopedItems,
@@ -890,7 +932,7 @@ class _HomeOwnerInspirationGalleryPageState
             subCategory: (data['subCategory'] ?? '').toString().trim(),
             subCategoryId: subCategoryId,
             productId: (data['productId'] ?? '').toString().trim(),
-            initialAspectRatio: inspirationPortraitPreviewAspectRatio,
+            initialAspectRatio: _initialAspectRatioFromData(data),
           );
         })
         .whereType<_GalleryItemData>()
@@ -947,7 +989,7 @@ class _HomeOwnerInspirationGalleryPageState
             subCategory: (data['subCategory'] ?? '').toString().trim(),
             subCategoryId: subCategoryId,
             productId: doc.id,
-            initialAspectRatio: inspirationPortraitPreviewAspectRatio,
+            initialAspectRatio: _initialAspectRatioFromData(data),
           );
         })
         .whereType<_GalleryItemData>()
@@ -1162,6 +1204,7 @@ class _HomeOwnerInspirationGalleryPageState
       _filters = ['All', ...availableTags];
       _activeFilter = nextFilter;
       _loading = false;
+      _refreshing = false;
 
       if (usedRouteFallback) {
         _filterCategoryId = '';
@@ -1208,9 +1251,14 @@ class _HomeOwnerInspirationGalleryPageState
     });
 
     final loadSw = _galleryLoadStopwatch;
-    appDebugLog(
-      '[Gallery] layout/render took ${loadSw?.elapsedMilliseconds ?? 0}ms total',
-    );
+    HomeownerLogger.info('gallery_render_ready', <String, Object?>{
+      'feature': _feature,
+      'route': _route,
+      'traceId': HomeownerLogger.ensureTraceId('gallery'),
+      'durationMs': loadSw?.elapsedMilliseconds ?? 0,
+      'itemCount': _items.length,
+      'filterCount': _filters.length,
+    });
 
     // Prefetch thumbnails for the first visible rows (http, gs://, base64).
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1219,16 +1267,40 @@ class _HomeOwnerInspirationGalleryPageState
           .map((e) => e.imageUrl ?? '')
           .where((u) => u.trim().isNotEmpty)
           .toList(growable: false);
-      appDebugLog('[Gallery] starting precache of ${uris.length} images');
+      HomeownerLogger.info('gallery_precache_start', <String, Object?>{
+        'feature': _feature,
+        'route': _route,
+        'traceId': HomeownerLogger.ensureTraceId('gallery'),
+        'imageCount': uris.length,
+        'limit': 30,
+      });
       unawaited(
         warmInspirationGalleryUris(context, uris, limit: 30)
             .then(
-              (_) => appDebugLog(
-                '[Gallery] precache complete in ~${loadSw?.elapsedMilliseconds ?? 0}ms',
+              (_) => HomeownerLogger.info(
+                'gallery_precache_success',
+                <String, Object?>{
+                  'feature': _feature,
+                  'route': _route,
+                  'traceId': HomeownerLogger.ensureTraceId('gallery'),
+                  'durationMs': loadSw?.elapsedMilliseconds ?? 0,
+                  'imageCount': uris.length,
+                },
               ),
             )
             .catchError(
-              (Object e) => appDebugLog('[Gallery] precache error: $e'),
+              (Object e, StackTrace st) => HomeownerLogger.error(
+                'gallery_precache_error',
+                <String, Object?>{
+                  'feature': _feature,
+                  'route': _route,
+                  'traceId': HomeownerLogger.ensureTraceId('gallery'),
+                  'errorType': e.runtimeType.toString(),
+                  'imageCount': uris.length,
+                },
+                error: e,
+                stackTrace: st,
+              ),
             ),
       );
     });
@@ -1240,7 +1312,16 @@ class _HomeOwnerInspirationGalleryPageState
 
     final sw = Stopwatch()..start();
     _galleryLoadStopwatch = sw;
-    appDebugLog('[Gallery] load start');
+    HomeownerLogger.repositoryLoadStart(
+      feature: _feature,
+      route: _route,
+      operation: 'loadGalleryItems',
+      traceId: HomeownerLogger.ensureTraceId('gallery'),
+      fields: <String, Object?>{
+        'forceRefresh': forceRefresh,
+        'isArchitectureGalleryRoute': _isArchitectureGalleryRoute,
+      },
+    );
 
     // FIX 5: reuse in-memory repository cache within 10-minute TTL.
     if (!forceRefresh &&
@@ -1251,27 +1332,51 @@ class _HomeOwnerInspirationGalleryPageState
         (item) =>
             item.categoryId.trim().isNotEmpty ? item.categoryId : item.category,
       );
-      appDebugLog(
-        '[Gallery] session cache hit, items=${cached.length} at ${sw.elapsedMilliseconds}ms',
+      HomeownerLogger.repositoryLoadSuccess(
+        feature: _feature,
+        route: _route,
+        operation: 'loadGalleryItems',
+        traceId: HomeownerLogger.ensureTraceId('gallery'),
+        durationMs: sw.elapsedMilliseconds,
+        fields: <String, Object?>{
+          'source': 'session_cache',
+          'itemCount': cached.length,
+          'forceRefresh': forceRefresh,
+        },
       );
       _applyLoadedItems(cached, applyPending: true);
       return;
     }
 
     try {
-      setState(() {
-        _loading = true;
-        _error = '';
-      });
+      if (mounted) {
+        setState(() {
+          _error = '';
+          if (_items.isEmpty) {
+            _loading = true;
+          } else {
+            _refreshing = true;
+          }
+        });
+      }
 
       final sources = await fetchActiveInspirationDocumentSet(
         forceRefresh: forceRefresh,
       );
       final galleryDocs = sources.galleryDocs;
       final productDocs = sources.productDocs;
-      appDebugLog(
-        '[Gallery] Firestore fetch took ${sw.elapsedMilliseconds}ms, '
-        'galleryDocs=${galleryDocs.length}, productDocs=${productDocs.length}',
+      HomeownerLogger.repositoryLoadSuccess(
+        feature: _feature,
+        route: _route,
+        operation: 'loadGalleryItems',
+        traceId: HomeownerLogger.ensureTraceId('gallery'),
+        durationMs: sw.elapsedMilliseconds,
+        fields: <String, Object?>{
+          'source': 'firestore',
+          'galleryDocCount': galleryDocs.length,
+          'productDocCount': productDocs.length,
+          'forceRefresh': forceRefresh,
+        },
       );
       final galleryMapped = _buildRawGalleryItems(galleryDocs);
       final productMapped = _buildProductGalleryItems(productDocs);
@@ -1291,7 +1396,19 @@ class _HomeOwnerInspirationGalleryPageState
       // FIX 1: show gallery with hero images only (no products whereIn batch).
       _applyLoadedItems(rawMapped, applyPending: true);
     } catch (e, st) {
-      appDebugLog('Inspiration gallery load failed: $e\n$st');
+      HomeownerLogger.repositoryLoadError(
+        feature: _feature,
+        route: _route,
+        operation: 'loadGalleryItems',
+        traceId: HomeownerLogger.ensureTraceId('gallery'),
+        durationMs: sw.elapsedMilliseconds,
+        error: e,
+        stackTrace: st,
+        fields: <String, Object?>{
+          'forceRefresh': forceRefresh,
+          'isArchitectureGalleryRoute': _isArchitectureGalleryRoute,
+        },
+      );
       await reportInspirationGalleryLoadError(
         e,
         st,
@@ -1300,6 +1417,7 @@ class _HomeOwnerInspirationGalleryPageState
       if (!mounted) return;
       setState(() {
         _loading = false;
+        _refreshing = false;
         if (isInspirationGalleryFailedPrecondition(e)) {
           _error =
               'Search index is still building. Try again in a few minutes, or ask your admin to deploy Firestore indexes.';
@@ -1312,6 +1430,8 @@ class _HomeOwnerInspirationGalleryPageState
     }
   }
 
+  Future<void> _refreshGalleryItems() => _loadGalleryItems(forceRefresh: true);
+
   @override
   void dispose() {
     _searchController.dispose();
@@ -1322,7 +1442,6 @@ class _HomeOwnerInspirationGalleryPageState
     final isDark = Theme.of(context).brightness == Brightness.dark;
     var tempCatId = _filterCategoryId;
     var tempSubCatId = _filterSubCategoryId;
-    final tempTags = Set<String>.from(_filterSelectedTags);
 
     showModalBottomSheet<void>(
       context: context,
@@ -1332,7 +1451,6 @@ class _HomeOwnerInspirationGalleryPageState
         builder: (ctx, setSheet) {
           final categories = _categoryOptions;
           final subCategories = _subCategoryOptionsFor(tempCatId);
-          final tags = _tagOptions;
           return DraggableScrollableSheet(
             initialChildSize: 0.62,
             minChildSize: 0.4,
@@ -1384,7 +1502,6 @@ class _HomeOwnerInspirationGalleryPageState
                           onPressed: () => setSheet(() {
                             tempCatId = '';
                             tempSubCatId = '';
-                            tempTags.clear();
                           }),
                           style: TextButton.styleFrom(
                             foregroundColor: const Color(0xFF4E8F70),
@@ -1459,31 +1576,7 @@ class _HomeOwnerInspirationGalleryPageState
                           ),
                           SizedBox(height: data.sy(20)),
                         ],
-                        if (tags.isNotEmpty) ...[
-                          _filterLabel('Tags', data),
-                          SizedBox(height: data.sy(10)),
-                          Wrap(
-                            spacing: data.sx(8),
-                            runSpacing: data.sy(8),
-                            children: tags.map((tag) {
-                              final sel = tempTags.contains(tag);
-                              return _filterChip(
-                                label: tag,
-                                selected: sel,
-                                data: data,
-                                onTap: () => setSheet(() {
-                                  sel
-                                      ? tempTags.remove(tag)
-                                      : tempTags.add(tag);
-                                }),
-                              );
-                            }).toList(),
-                          ),
-                          SizedBox(height: data.sy(8)),
-                        ],
-                        if (categories.isEmpty &&
-                            subCategories.isEmpty &&
-                            tags.isEmpty)
+                        if (categories.isEmpty && subCategories.isEmpty)
                           Padding(
                             padding: EdgeInsets.symmetric(
                               vertical: data.sy(32),
@@ -1519,9 +1612,10 @@ class _HomeOwnerInspirationGalleryPageState
                           setState(() {
                             _filterCategoryId = tempCatId;
                             _filterSubCategoryId = tempSubCatId;
-                            _filterSelectedTags
-                              ..clear()
-                              ..addAll(tempTags);
+                            // Tags are still part of gallery metadata and search,
+                            // but homeowners should not see or carry forward the
+                            // huge tag list from this filter sheet.
+                            _filterSelectedTags.clear();
                             if (_activeFilter != 'All' &&
                                 !_filters.contains(_activeFilter)) {
                               _activeFilter = 'All';
@@ -1652,7 +1746,8 @@ class _HomeOwnerInspirationGalleryPageState
         flowKind == 'clothingWardrobe' ||
         flowKind == 'spaceDesigner';
 
-    Navigator.of(context).pushNamed(
+    AppRouter.push(
+      context,
       AppRouter.homeOwnerInspirationProductDetails,
       arguments: {
         'designId': item.id,
@@ -1860,7 +1955,7 @@ class _HomeOwnerInspirationGalleryPageState
         .toList();
 
     final galleryShowsEmptyPlaceholder =
-        !_loading && filteredItems.isEmpty && _error.isEmpty;
+        !_loading && !_refreshing && filteredItems.isEmpty && _error.isEmpty;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     const darkHeaderBackground = Color(0xFF000000);
     final pageBackground = isDark
@@ -2087,44 +2182,50 @@ class _HomeOwnerInspirationGalleryPageState
                     Expanded(
                       child: ClipRect(
                         child: galleryShowsEmptyPlaceholder
-                            ? Center(
-                                child: Padding(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: data.sx(24),
+                            ? RefreshIndicator(
+                                onRefresh: _refreshGalleryItems,
+                                child: ListView(
+                                  physics:
+                                      const AlwaysScrollableScrollPhysics(
+                                        parent: ClampingScrollPhysics(),
+                                      ),
+                                  padding: scrollNavPad.add(
+                                    EdgeInsets.symmetric(
+                                      horizontal: data.sx(24),
+                                    ),
                                   ),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.image_search_rounded,
-                                        size: data.sr(52).clamp(44.0, 56.0),
-                                        color: const Color(0xFFD1D5DB),
+                                  children: [
+                                    SizedBox(height: data.height * 0.18),
+                                    Icon(
+                                      Icons.image_search_rounded,
+                                      size: data.sr(52).clamp(44.0, 56.0),
+                                      color: const Color(0xFFD1D5DB),
+                                    ),
+                                    SizedBox(height: data.sy(14)),
+                                    Text(
+                                      'No designs found',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: data
+                                            .sp(16)
+                                            .clamp(14.0, 16.0),
+                                        color: const Color(0xFF6B7280),
                                       ),
-                                      SizedBox(height: data.sy(14)),
-                                      Text(
-                                        'No designs found',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                          fontSize: data
-                                              .sp(16)
-                                              .clamp(14.0, 16.0),
-                                          color: const Color(0xFF6B7280),
-                                        ),
+                                    ),
+                                    SizedBox(height: data.sy(6)),
+                                    Text(
+                                      'Images matching your selection will\nappear here once uploaded.',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontSize: data
+                                            .sp(13)
+                                            .clamp(11.0, 13.0),
+                                        color: const Color(0xFF9CA3AF),
+                                        height: 1.5,
                                       ),
-                                      SizedBox(height: data.sy(6)),
-                                      Text(
-                                        'Images matching your selection will\nappear here once uploaded.',
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          fontSize: data
-                                              .sp(13)
-                                              .clamp(11.0, 13.0),
-                                          color: const Color(0xFF9CA3AF),
-                                          height: 1.5,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                                    ),
+                                  ],
                                 ),
                               )
                             : LayoutBuilder(
@@ -2143,37 +2244,45 @@ class _HomeOwnerInspirationGalleryPageState
                                           (crossAxisSpacing *
                                               (gridColumns - 1))) /
                                       gridColumns;
-                                  return MasonryGridView.builder(
-                                    physics: const ClampingScrollPhysics(),
-                                    padding: scrollNavPad.add(
-                                      EdgeInsets.only(
-                                        bottom: data.sy(8),
-                                        left: horizontalGridPadding,
-                                        right: horizontalGridPadding,
+                                  return RefreshIndicator(
+                                    onRefresh: _refreshGalleryItems,
+                                    child: MasonryGridView.builder(
+                                      physics:
+                                          const AlwaysScrollableScrollPhysics(
+                                            parent: ClampingScrollPhysics(),
+                                          ),
+                                      cacheExtent: tileWidth * 8,
+                                      padding: scrollNavPad.add(
+                                        EdgeInsets.only(
+                                          bottom: data.sy(8),
+                                          left: horizontalGridPadding,
+                                          right: horizontalGridPadding,
+                                        ),
                                       ),
+                                      gridDelegate:
+                                          SliverSimpleGridDelegateWithFixedCrossAxisCount(
+                                            crossAxisCount: gridColumns,
+                                          ),
+                                      mainAxisSpacing: data.sy(12),
+                                      crossAxisSpacing: crossAxisSpacing,
+                                      itemCount: filteredItems.length,
+                                      itemBuilder: (context, index) {
+                                        final item = filteredItems[index];
+                                        return RepaintBoundary(
+                                          child: _GalleryCard(
+                                            key: ValueKey(item.id),
+                                            data: data,
+                                            item: item,
+                                            tileWidth: tileWidth,
+                                            isLiked: DesignWishlist.instance
+                                                .isSaved(item.id),
+                                            onTap: () => _onTapGalleryItem(item),
+                                            onToggleLike: () =>
+                                                _onToggleLike(item),
+                                          ),
+                                        );
+                                      },
                                     ),
-                                    gridDelegate:
-                                        SliverSimpleGridDelegateWithFixedCrossAxisCount(
-                                          crossAxisCount: gridColumns,
-                                        ),
-                                    mainAxisSpacing: data.sy(12),
-                                    crossAxisSpacing: crossAxisSpacing,
-                                    itemCount: filteredItems.length,
-                                    itemBuilder: (context, index) {
-                                      final item = filteredItems[index];
-                                      return RepaintBoundary(
-                                        child: _GalleryCard(
-                                          data: data,
-                                          item: item,
-                                          tileWidth: tileWidth,
-                                          isLiked: DesignWishlist.instance
-                                              .isSaved(item.id),
-                                          onTap: () => _onTapGalleryItem(item),
-                                          onToggleLike: () =>
-                                              _onToggleLike(item),
-                                        ),
-                                      );
-                                    },
                                   );
                                 },
                               ),
@@ -2182,7 +2291,7 @@ class _HomeOwnerInspirationGalleryPageState
                   ],
                 ),
                 // Full-screen centered loading overlay
-                if (_loading)
+                if (_loading && _items.isEmpty)
                   Positioned.fill(
                     child: ColoredBox(
                       color: pageBackground.withValues(
@@ -2194,6 +2303,17 @@ class _HomeOwnerInspirationGalleryPageState
                           strokeWidth: 2.5,
                         ),
                       ),
+                    ),
+                  ),
+                if (_refreshing && _items.isNotEmpty)
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: const LinearProgressIndicator(
+                      minHeight: 2,
+                      color: Color(0xFF4E8F70),
+                      backgroundColor: Colors.transparent,
                     ),
                   ),
                 Positioned(
@@ -2233,7 +2353,7 @@ class _HomeOwnerInspirationGalleryPageState
                 _routeFlowKind == 'exteriorPlotAll'
             ? AppRouter.homeOwnerExteriorPlotSizes
             : AppRouter.homeOwnerSpaceDesigner;
-        Navigator.of(context).pushReplacementNamed(target);
+        AppRouter.go(context, target);
       },
     );
   }
@@ -2344,6 +2464,7 @@ class _HomeOwnerInspirationGalleryPageState
 
 class _GalleryCard extends StatelessWidget {
   const _GalleryCard({
+    super.key,
     required this.data,
     required this.item,
     required this.tileWidth,
@@ -2372,90 +2493,78 @@ class _GalleryCard extends StatelessWidget {
         : item.imageUrl;
     final fallbackUri = (item.fallbackImageUrl ?? '').trim();
 
-    return FutureBuilder<double>(
-      future: resolveInspirationPreviewAspectRatio(
-        preferredImageUri ?? '',
-        fallbackUri: fallbackUri,
-      ),
-      initialData: item.initialAspectRatio,
-      builder: (context, snapshot) {
-        final ratio = (snapshot.data ?? item.initialAspectRatio).clamp(
-          inspirationPortraitPreviewAspectRatio,
-          inspirationSquarePreviewAspectRatio,
-        );
-        final memPx = (tileWidth * MediaQuery.devicePixelRatioOf(context))
-            .round();
-        final memCacheHeight = (memPx / ratio).round();
+    final ratio = item.initialAspectRatio.clamp(
+      inspirationPortraitPreviewAspectRatio,
+      inspirationSquarePreviewAspectRatio,
+    );
+    final memPx = (tileWidth * MediaQuery.devicePixelRatioOf(context)).round();
+    final memCacheHeight = (memPx / ratio).round();
 
-        return InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(data.sr(12)),
-          child: AspectRatio(
-            aspectRatio: ratio,
-            child: Container(
-              decoration: BoxDecoration(
-                color: isDark ? AppColors.darkSurface : Colors.white,
-                borderRadius: BorderRadius.circular(data.sr(12)),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if ((preferredImageUri ?? '').trim().isNotEmpty)
-                    Positioned.fill(
-                      child: LayoutBuilder(
-                        builder: (context, constraints) => FirestoreImage(
-                          uri: preferredImageUri,
-                          fit: BoxFit.cover,
-                          width: constraints.maxWidth,
-                          height: constraints.maxHeight,
-                          memCacheWidth: memPx,
-                          memCacheHeight: memCacheHeight,
-                          fadeInDuration: Duration.zero,
-                          placeholder: ColoredBox(
-                            color: isDark
-                                ? AppColors.darkSurfaceElevated
-                                : const Color(0xFFE5E7EB),
-                          ),
-                        ),
-                      ),
-                    )
-                  else
-                    ColoredBox(
-                      color: isDark
-                          ? AppColors.darkSurfaceElevated
-                          : const Color(0xFFE5E7EB),
-                    ),
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Color(0x0022141E), Color(0x6B22141E)],
-                        stops: [0.7, 1.0],
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    top: data.sy(6),
-                    right: data.sx(6),
-                    child: InkWell(
-                      onTap: onToggleLike,
-                      child: Icon(
-                        isLiked
-                            ? Icons.favorite
-                            : Icons.favorite_border_rounded,
-                        color: isLiked ? const Color(0xFFE74C5B) : Colors.white,
-                        size: data.sr(24).clamp(20.0, 24.0),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(data.sr(12)),
+      child: AspectRatio(
+        aspectRatio: ratio,
+        child: Container(
+          decoration: BoxDecoration(
+            color: isDark ? AppColors.darkSurface : Colors.white,
+            borderRadius: BorderRadius.circular(data.sr(12)),
           ),
-        );
-      },
+          clipBehavior: Clip.antiAlias,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if ((preferredImageUri ?? '').trim().isNotEmpty)
+                Positioned.fill(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) => FirestoreImage(
+                      uri: preferredImageUri,
+                      fit: BoxFit.cover,
+                      width: constraints.maxWidth,
+                      height: constraints.maxHeight,
+                      memCacheWidth: memPx,
+                      memCacheHeight: memCacheHeight,
+                      fadeInDuration: Duration.zero,
+                      placeholder: ColoredBox(
+                        color: isDark
+                            ? AppColors.darkSurfaceElevated
+                            : const Color(0xFFE5E7EB),
+                      ),
+                    ),
+                  ),
+                )
+              else
+                ColoredBox(
+                  color: isDark
+                      ? AppColors.darkSurfaceElevated
+                      : const Color(0xFFE5E7EB),
+                ),
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0x0022141E), Color(0x6B22141E)],
+                    stops: [0.7, 1.0],
+                  ),
+                ),
+              ),
+              Positioned(
+                top: data.sy(6),
+                right: data.sx(6),
+                child: InkWell(
+                  onTap: onToggleLike,
+                  child: Icon(
+                    isLiked ? Icons.favorite : Icons.favorite_border_rounded,
+                    color: isLiked ? const Color(0xFFE74C5B) : Colors.white,
+                    size: data.sr(24).clamp(20.0, 24.0),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

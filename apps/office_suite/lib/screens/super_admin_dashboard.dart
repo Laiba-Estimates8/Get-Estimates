@@ -11,6 +11,7 @@ import 'package:office_suite/theme/breakpoints.dart';
 import 'package:office_suite/widgets/responsive/adaptive_layout.dart';
 import 'package:office_suite/constants/module_nav.dart';
 import 'package:office_suite/screens/finance_ledger_screen.dart';
+import 'package:office_suite/core/logging/office_suite_logger.dart';
 
 class SuperAdminDashboard extends StatelessWidget {
   const SuperAdminDashboard({super.key});
@@ -53,8 +54,10 @@ class _SuperAdminHomeViewState extends State<SuperAdminHomeView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Overview',
-                    style: AppText.h2.copyWith(fontWeight: FontWeight.w700)),
+                Text(
+                  'Overview',
+                  style: AppText.h2.copyWith(fontWeight: FontWeight.w700),
+                ),
                 const SizedBox(height: 2),
                 Text(
                   'Real-time data across all departments',
@@ -133,7 +136,7 @@ class _StreamStatRow extends StatelessWidget {
   }
 }
 
-class _StreamStatCard extends StatelessWidget {
+class _StreamStatCard extends StatefulWidget {
   const _StreamStatCard({
     required this.title,
     required this.icon,
@@ -150,47 +153,112 @@ class _StreamStatCard extends StatelessWidget {
 
   Widget _wrap(Widget child) {
     if (targetRoute == null) return child;
-    return Builder(builder: (ctx) {
-      return InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => RoleDashboardWithModules.openModule(ctx, targetRoute!),
-        child: child,
-      );
+    return Builder(
+      builder: (ctx) {
+        return InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => RoleDashboardWithModules.openModule(ctx, targetRoute!),
+          child: child,
+        );
+      },
+    );
+  }
+
+  @override
+  State<_StreamStatCard> createState() => _StreamStatCardState();
+}
+
+class _StreamStatCardState extends State<_StreamStatCard> {
+  int? _lastLoggedCount;
+  String? _lastLoggedState;
+
+  String get _traceId => OfficeSuiteLogger.ensureTraceId('dashboard');
+
+  @override
+  void initState() {
+    super.initState();
+    OfficeSuiteLogger.info('firestore_stream_subscribe', <String, Object?>{
+      'feature': 'dashboard',
+      'route': widget.targetRoute ?? '__dashboard__',
+      'owner': '_StreamStatCard',
+      'streamTitle': widget.title,
+      'traceId': _traceId,
+    });
+  }
+
+  void _logState(String state, int count) {
+    if (_lastLoggedState == state && _lastLoggedCount == count) {
+      return;
+    }
+    _lastLoggedState = state;
+    _lastLoggedCount = count;
+    OfficeSuiteLogger.info('firestore_stream_event', <String, Object?>{
+      'feature': 'dashboard',
+      'route': widget.targetRoute ?? '__dashboard__',
+      'owner': '_StreamStatCard',
+      'streamTitle': widget.title,
+      'streamState': state,
+      'resultCount': count,
+      'traceId': _traceId,
     });
   }
 
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<QuerySnapshot>(
-      stream: stream,
+      stream: widget.stream,
       builder: (context, snap) {
         if (snap.hasError) {
-          debugPrint('[SuperAdmin KPI:$title] stream error: ${snap.error}');
-          return _wrap(AnimatedStatCard(
-            title: title,
-            value: 'ERR',
-            icon: Icons.error_outline,
-            color: Colors.red,
-            subtitle: _shortError(snap.error),
-          ));
+          final state = _streamErrorState(snap.error);
+          OfficeSuiteLogger.error('firestore_stream_error', <String, Object?>{
+            'feature': 'dashboard',
+            'route': widget.targetRoute ?? '__dashboard__',
+            'owner': '_StreamStatCard',
+            'streamTitle': widget.title,
+            'streamState': state,
+            'traceId': _traceId,
+          }, error: snap.error);
+          return widget._wrap(
+            AnimatedStatCard(
+              title: widget.title,
+              value: 'ERR',
+              icon: Icons.error_outline,
+              color: Colors.red,
+              subtitle: _shortError(snap.error),
+            ),
+          );
         }
         if (snap.connectionState == ConnectionState.waiting) {
-          return _wrap(AnimatedStatCard(
-            title: title,
-            value: '…',
-            icon: icon,
-            color: color,
-          ));
+          return widget._wrap(
+            AnimatedStatCard(
+              title: widget.title,
+              value: '…',
+              icon: widget.icon,
+              color: widget.color,
+            ),
+          );
         }
         final count = snap.hasData ? snap.data!.docs.length : 0;
-        return _wrap(AnimatedStatCard(
-          title: title,
-          value: '$count',
-          icon: icon,
-          color: color,
-        ));
+        _logState(count == 0 ? 'empty' : 'success', count);
+        return widget._wrap(
+          AnimatedStatCard(
+            title: widget.title,
+            value: '$count',
+            icon: widget.icon,
+            color: widget.color,
+          ),
+        );
       },
     );
+  }
+
+  String _streamErrorState(Object? error) {
+    final text = '$error';
+    if (text.contains('permission-denied') ||
+        text.contains('PERMISSION_DENIED')) {
+      return 'denied';
+    }
+    return 'error';
   }
 
   String _shortError(Object? error) {

@@ -70,13 +70,13 @@ class AttendanceModel {
   }
 
   Map<String, dynamic> toFirestore() => {
-        'userId': userId,
-        'checkIn': Timestamp.fromDate(checkIn),
-        'checkOut': checkOut != null ? Timestamp.fromDate(checkOut!) : null,
-        'latitude': latitude,
-        'longitude': longitude,
-        'checkOutLatitude': checkOutLatitude,
-        'checkOutLongitude': checkOutLongitude,
-        'status': status,
-      };
+    'userId': userId,
+    'checkIn': Timestamp.fromDate(checkIn),
+    'checkOut': checkOut != null ? Timestamp.fromDate(checkOut!) : null,
+    'latitude': latitude,
+    'longitude': longitude,
+    'checkOutLatitude': checkOutLatitude,
+    'checkOutLongitude': checkOutLongitude,
+    'status': status,
+  };
 }

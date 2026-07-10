@@ -74,11 +74,13 @@ class VettingRequestModel {
       receiptNumber: data['receiptNumber'],
       receiptEmail: data['receiptEmail'],
       categoryQuantities:
-          (data['categoryQuantities'] as Map<String, dynamic>? ?? const {})
-              .map((k, v) => MapEntry(k, (v as num?)?.toInt() ?? 0)),
+          (data['categoryQuantities'] as Map<String, dynamic>? ?? const {}).map(
+            (k, v) => MapEntry(k, (v as num?)?.toInt() ?? 0),
+          ),
       categoryCharges:
-          (data['categoryCharges'] as Map<String, dynamic>? ?? const {})
-              .map((k, v) => MapEntry(k, (v as num?)?.toDouble() ?? 0)),
+          (data['categoryCharges'] as Map<String, dynamic>? ?? const {}).map(
+            (k, v) => MapEntry(k, (v as num?)?.toDouble() ?? 0),
+          ),
       assignedTo: data['assignedTo'],
       assignedToEmail: data['assignedToEmail'],
       createdBy: data['createdBy'],
@@ -113,8 +115,9 @@ class VettingRequestModel {
       'assignedToEmail': assignedToEmail,
       'createdBy': createdBy,
       'createdAt': Timestamp.fromDate(createdAt),
-      'completedAt':
-          completedAt != null ? Timestamp.fromDate(completedAt!) : null,
+      'completedAt': completedAt != null
+          ? Timestamp.fromDate(completedAt!)
+          : null,
     };
   }
 }

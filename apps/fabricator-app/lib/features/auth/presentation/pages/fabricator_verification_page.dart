@@ -102,9 +102,9 @@ class _FabricatorVerificationPageState
     _companyNameController.text = draft.companyName;
     _companyPersonController.text = draft.companyPersonName;
     _ntnController.text = draft.ntnNumber;
-    _selectedWorkCategory = draft.fabricatedWorkCategoryCode.trim().isEmpty
+    _selectedWorkCategory = draft.workCategoryCode.trim().isEmpty
         ? null
-        : draft.fabricatedWorkCategoryCode.trim();
+        : draft.workCategoryCode.trim();
     _contactNameController.text = draft.contactPersonName;
     _contactMobileController.text = draft.contactPersonMobileNumber;
     _businessLocationController.text = draft.businessLocation;
@@ -140,7 +140,7 @@ class _FabricatorVerificationPageState
       companyName: _companyNameController.text.trim(),
       companyPersonName: _companyPersonController.text.trim(),
       ntnNumber: _ntnController.text.trim(),
-      fabricatedWorkCategoryCode: (_selectedWorkCategory ?? '').trim(),
+      workCategoryCode: (_selectedWorkCategory ?? '').trim(),
       contactPersonName: _contactNameController.text.trim(),
       contactPersonMobileNumber: _contactMobileController.text.trim(),
       businessLocation: _businessLocationController.text.trim(),
@@ -178,7 +178,7 @@ class _FabricatorVerificationPageState
         companyName: _companyNameController.text.trim(),
         companyPersonName: _companyPersonController.text.trim(),
         ntnNumber: _ntnController.text.trim(),
-        fabricatedWorkCategoryCode: _selectedWorkCategory!.trim(),
+        workCategoryCode: _selectedWorkCategory!.trim(),
         contactPersonName: _contactNameController.text.trim(),
         contactPersonMobileNumber: _contactMobileController.text.trim(),
         businessLocation: _businessLocationController.text.trim(),
@@ -226,7 +226,7 @@ class _FabricatorVerificationPageState
           return ResponsivePage(
             designWidth: _designWidth,
             designHeight: _designHeight,
-            backgroundColor: const Color(0xFFF4F7F5),
+            backgroundColor: AppColors.isDark(context) ? AppColors.darkBackground :const Color(0xFFF4F7F5) ,
             statusBarForegroundColor: Colors.black,
             builder: (context, data) {
               final isDark = AppColors.isDark(context);

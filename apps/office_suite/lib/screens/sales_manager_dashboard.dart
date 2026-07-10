@@ -44,8 +44,8 @@ class _SalesManagerHomeView extends StatelessWidget {
       builder: (context, leadsSnap) {
         final leads = leadsSnap.hasData
             ? leadsSnap.data!.docs
-                .map((d) => LeadModel.fromFirestore(d))
-                .toList()
+                  .map((d) => LeadModel.fromFirestore(d))
+                  .toList()
             : <LeadModel>[];
 
         final total = leads.length;
@@ -62,20 +62,24 @@ class _SalesManagerHomeView extends StatelessWidget {
             children: [
               // ── Pipeline stats ──
               AppSectionHeader(
-                  title: 'Sales Pipeline', subtitle: 'Live pipeline overview'),
+                title: 'Sales Pipeline',
+                subtitle: 'Live pipeline overview',
+              ),
               const SizedBox(height: 12),
               StreamBuilder<QuerySnapshot>(
                 stream: tasksService.getTasksStream(),
                 builder: (context, taskSnap) {
                   final tasks = taskSnap.hasData
                       ? taskSnap.data!.docs
-                          .map((d) => TaskModel.fromFirestore(d))
-                          .toList()
+                            .map((d) => TaskModel.fromFirestore(d))
+                            .toList()
                       : <TaskModel>[];
                   final pendingToAssign = tasks
-                      .where((t) =>
-                          t.status == TaskStatus.pending &&
-                          t.assignedTo.trim().isEmpty)
+                      .where(
+                        (t) =>
+                            t.status == TaskStatus.pending &&
+                            t.assignedTo.trim().isEmpty,
+                      )
                       .length;
 
                   final cards = <Widget>[
@@ -111,7 +115,9 @@ class _SalesManagerHomeView extends StatelessWidget {
                       onTap: () {
                         TasksScreen.queueManagerStatus(TaskStatus.pending);
                         RoleDashboardWithModules.openModule(
-                            context, routeTasks);
+                          context,
+                          routeTasks,
+                        );
                       },
                     ),
                   ];
@@ -120,14 +126,21 @@ class _SalesManagerHomeView extends StatelessWidget {
                     spacing: 10,
                     runSpacing: 10,
                     children: cards.map((w) {
-                      final columns = adaptiveColumns(context,
-                          compact: 2, medium: 2, expanded: 4);
-                      final width = (MediaQuery.of(context).size.width -
+                      final columns = adaptiveColumns(
+                        context,
+                        compact: 2,
+                        medium: 2,
+                        expanded: 4,
+                      );
+                      final width =
+                          (MediaQuery.of(context).size.width -
                               (adaptivePagePadding(context) * 2) -
                               ((columns - 1) * 10)) /
                           columns;
                       return SizedBox(
-                          width: width.clamp(150, 320).toDouble(), child: w);
+                        width: width.clamp(150, 320).toDouble(),
+                        child: w,
+                      );
                     }).toList(),
                   );
                 },
@@ -146,49 +159,56 @@ class _SalesManagerHomeView extends StatelessWidget {
                 child: Column(
                   children: leads
                       .take(5)
-                      .map((l) => Padding(
-                            padding: const EdgeInsets.only(top: 10),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 36,
-                                  height: 36,
-                                  decoration: BoxDecoration(
-                                    color: _statusColor(l.status)
-                                        .withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Icon(Icons.person_outline,
-                                      color: _statusColor(l.status), size: 18),
+                      .map(
+                        (l) => Padding(
+                          padding: const EdgeInsets.only(top: 10),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 36,
+                                height: 36,
+                                decoration: BoxDecoration(
+                                  color: _statusColor(
+                                    l.status,
+                                  ).withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(10),
                                 ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        l.customerName.isNotEmpty
-                                            ? l.customerName
-                                            : l.address,
-                                        style: AppText.body.copyWith(
-                                            fontWeight: FontWeight.w600),
-                                      ),
-                                      Text(
-                                        l.phone.isNotEmpty
-                                            ? l.phone
-                                            : (l.assignedTo ?? 'Unassigned'),
-                                        style: AppText.bodySmall,
-                                      ),
-                                    ],
-                                  ),
+                                child: Icon(
+                                  Icons.person_outline,
+                                  color: _statusColor(l.status),
+                                  size: 18,
                                 ),
-                                AppStatusBadge(
-                                    label: l.status,
-                                    color: _statusColor(l.status)),
-                              ],
-                            ),
-                          ))
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      l.customerName.isNotEmpty
+                                          ? l.customerName
+                                          : l.address,
+                                      style: AppText.body.copyWith(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    Text(
+                                      l.phone.isNotEmpty
+                                          ? l.phone
+                                          : (l.assignedTo ?? 'Unassigned'),
+                                      style: AppText.bodySmall,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              AppStatusBadge(
+                                label: l.status,
+                                color: _statusColor(l.status),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
                       .toList(),
                 ),
               ),

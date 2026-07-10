@@ -2,10 +2,10 @@ import 'dart:async' show unawaited;
 import 'dart:math' as math;
 
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
 import 'package:app/features/auth/application/models/sign_up_flow.dart';
 import 'package:app/features/auth/data/support/homeowner_auth_notification_initializer.dart';
-import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/shared/widgets/legal_dialog.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
@@ -24,22 +24,43 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
   void initState() {
     super.initState();
     logFirstFrameAfterPaint(runtimeType);
-    appDebugLog(
-      "[STARTUP_FLOW] LoginSignupPageOne (Let's get started) initState",
-    );
+    HomeownerLogger.info('startup_login_signup_entry_visible', {
+      'feature': 'startup',
+      'route': 'login_signup_one',
+      'traceId': HomeownerLogger.ensureTraceId('startup'),
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_initializeNotifications());
     });
   }
 
   Future<void> _initializeNotifications() async {
+    final startedAt = DateTime.now();
     try {
-      await HomeownerAuthNotificationInitializer.instance.initialize();
-    } catch (e, st) {
-      appDebugLog(
-        "[STARTUP_FLOW] LoginSignupPageOne NotificationService.init failed: $e",
+      HomeownerLogger.repositoryLoadStart(
+        feature: 'notifications',
+        route: 'login_signup_one',
+        operation: 'initializeNotificationsFromStartupEntry',
+        traceId: HomeownerLogger.ensureTraceId('notify'),
       );
-      appDebugStack(stackTrace: st);
+      await HomeownerAuthNotificationInitializer.instance.initialize();
+      HomeownerLogger.repositoryLoadSuccess(
+        feature: 'notifications',
+        route: 'login_signup_one',
+        operation: 'initializeNotificationsFromStartupEntry',
+        traceId: HomeownerLogger.ensureTraceId('notify'),
+        durationMs: DateTime.now().difference(startedAt).inMilliseconds,
+      );
+    } catch (e, st) {
+      HomeownerLogger.repositoryLoadError(
+        feature: 'notifications',
+        route: 'login_signup_one',
+        operation: 'initializeNotificationsFromStartupEntry',
+        traceId: HomeownerLogger.ensureTraceId('notify'),
+        durationMs: DateTime.now().difference(startedAt).inMilliseconds,
+        error: e,
+        stackTrace: st,
+      );
     }
   }
 
@@ -283,16 +304,24 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
                                   color: Colors.transparent,
                                   child: InkWell(
                                     onTap: () {
-                                      appDebugLog(
-                                        '[STARTUP_FLOW] LoginSignupPageOne Sign Up -> '
-                                        'pushReplacementNamed(${AppRouter.loginSignupThreeSignUpForm})',
+                                      HomeownerLogger.uiAction(
+                                        'auth_signup_route_selected',
+                                        {
+                                          'feature': 'auth',
+                                          'route': 'login_signup_one',
+                                          'traceId':
+                                              HomeownerLogger.ensureTraceId(
+                                                'auth',
+                                              ),
+                                          'toRoute': AppRouter
+                                              .loginSignupThreeSignUpForm,
+                                        },
                                       );
                                       SignUpFlow.instance.setRole(
                                         UserRole.homeOwner,
                                       );
-                                      Navigator.of(
+                                      AppRouter.go(
                                         context,
-                                      ).pushReplacementNamed(
                                         AppRouter.loginSignupThreeSignUpForm,
                                       );
                                     },
@@ -320,11 +349,19 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
                               height: data.sy(50).clamp(44.0, 50.0),
                               child: OutlinedButton(
                                 onPressed: () {
-                                  appDebugLog(
-                                    '[STARTUP_FLOW] LoginSignupPageOne Sign In -> '
-                                    'pushReplacementNamed(${AppRouter.loginSignupSixSignIn})',
+                                  HomeownerLogger.uiAction(
+                                    'auth_signin_route_selected',
+                                    {
+                                      'feature': 'auth',
+                                      'route': 'login_signup_one',
+                                      'traceId': HomeownerLogger.ensureTraceId(
+                                        'auth',
+                                      ),
+                                      'toRoute': AppRouter.loginSignupSixSignIn,
+                                    },
                                   );
-                                  Navigator.of(context).pushReplacementNamed(
+                                  AppRouter.go(
+                                    context,
                                     AppRouter.loginSignupSixSignIn,
                                   );
                                 },

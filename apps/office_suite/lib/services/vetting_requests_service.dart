@@ -15,8 +15,9 @@ class VettingRequestsService {
     return _firestore.collection(_collection).snapshots();
   }
 
-  Future<List<VettingRequestModel>> getVettingRequests(
-      {String? assignedTo}) async {
+  Future<List<VettingRequestModel>> getVettingRequests({
+    String? assignedTo,
+  }) async {
     Query query = _firestore.collection(_collection);
     if (assignedTo != null && assignedTo.isNotEmpty) {
       query = query.where('assignedTo', isEqualTo: assignedTo);
@@ -33,21 +34,28 @@ class VettingRequestsService {
   }
 
   Future<void> updateVettingRequest(
-      String id, Map<String, dynamic> data) async {
+    String id,
+    Map<String, dynamic> data,
+  ) async {
     await _firestore.collection(_collection).doc(id).update(data);
   }
 
   Future<void> assignVettingRequest(
-      String id, String userId, String email) async {
+    String id,
+    String userId,
+    String email,
+  ) async {
     await updateVettingRequest(id, {
       'assignedTo': userId,
       'assignedToEmail': email,
-      'status': 'In Progress'
+      'status': 'In Progress',
     });
   }
 
   Future<void> completeVettingRequest(String id) async {
-    await updateVettingRequest(
-        id, {'status': 'Completed', 'completedAt': Timestamp.now()});
+    await updateVettingRequest(id, {
+      'status': 'Completed',
+      'completedAt': Timestamp.now(),
+    });
   }
 }

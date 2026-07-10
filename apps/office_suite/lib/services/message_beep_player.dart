@@ -35,15 +35,12 @@ Uint8List _generateBeepWav({
 
   void writeString(String s) => bytes.add(s.codeUnits);
   void writeUint32LE(int v) => bytes.add([
-        v & 0xff,
-        (v >> 8) & 0xff,
-        (v >> 16) & 0xff,
-        (v >> 24) & 0xff,
-      ]);
-  void writeUint16LE(int v) => bytes.add([
-        v & 0xff,
-        (v >> 8) & 0xff,
-      ]);
+    v & 0xff,
+    (v >> 8) & 0xff,
+    (v >> 16) & 0xff,
+    (v >> 24) & 0xff,
+  ]);
+  void writeUint16LE(int v) => bytes.add([v & 0xff, (v >> 8) & 0xff]);
 
   writeString('RIFF');
   writeUint32LE(fileSize);

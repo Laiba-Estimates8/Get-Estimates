@@ -18,10 +18,10 @@ class SplashPage extends StatefulWidget {
 
 class _SplashPageState extends State<SplashPage>
     with SingleTickerProviderStateMixin {
-  static const _seg0 = 'designs';
+  static const _seg0 = 'bid';
   static const _seg1 = ' to ';
   static const _seg2 = 'estimates';
-  static const _totalChars = 7 + 4 + 9;
+  static const _totalChars = 3 + 4 + 9;
   static const _textPhaseDuration = Duration(milliseconds: 1600);
   static const _typingFraction = 1000.0 / 1600.0;
   static const _holdFraction = 1400.0 / 1600.0;

@@ -1,17 +1,24 @@
+import 'package:app/core/logging/homeowner_logger.dart';
+import 'package:app/core/logging/route_logging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:app/core/utils/app_debug_log.dart';
 
-/// Log prefix for [RouteToFrame] timing (onGenerateRoute start vs first frame).
+/// Log prefix for [RouteToFrame] timing (route start vs first frame).
 const String kRouteToFrameLogPrefix = '[RouteToFrame]';
 
-/// Log at the very start of [AppRouter.onGenerateRoute] (before switch work).
+/// Log at the very start of route widget resolution (before switch work).
 /// Compare timestamps with [logFirstFrameAfterPaint] to estimate route-to-frame gap.
 void logOnGenerateRouteStart(Object? routeName) {
   if (kReleaseMode) return;
   final name = routeName?.toString() ?? '(null)';
-  final t = DateTime.now().microsecondsSinceEpoch;
-  appDebugLog('$kRouteToFrameLogPrefix onGenerateRoute_start name=$name t=$t');
+  HomeownerLogger.debug('route_generate_start', <String, Object?>{
+    'feature': inferHomeownerFeatureFromPath(name),
+    'route': name,
+    'routeName': name,
+    'path': name,
+    'traceId': HomeownerLogger.activeTraceId,
+    'message': '$kRouteToFrameLogPrefix onGenerateRoute_start',
+  });
 }
 
 /// Schedule a log after the next frame is presented (use from [State.initState]).
@@ -19,8 +26,17 @@ void logFirstFrameAfterPaint(Object typeLabel) {
   if (kReleaseMode) return;
   final label = typeLabel is Type ? typeLabel.toString() : typeLabel.toString();
   WidgetsBinding.instance.addPostFrameCallback((_) {
-    final t = DateTime.now().microsecondsSinceEpoch;
-    appDebugLog('$kRouteToFrameLogPrefix first_frame type=$label t=$t');
+    final routePath =
+        HomeownerRouteLoggingCoordinator.debugCurrentRoutePath ?? '(unknown)';
+    HomeownerLogger.debug('route_first_frame_debug', <String, Object?>{
+      'feature': inferHomeownerFeatureFromPath(routePath),
+      'route': routePath,
+      'routeName': routePath,
+      'path': routePath,
+      'traceId': HomeownerLogger.activeTraceId,
+      'type': label,
+      'message': '$kRouteToFrameLogPrefix first_frame',
+    });
   });
 }
 

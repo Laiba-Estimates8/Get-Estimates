@@ -32,9 +32,9 @@ class VendorsService {
   }
 
   Future<void> verifyVendor(String id) => updateVendor(id, {
-        'kycStatus': FabricatorKycStatus.approved,
-        'verifiedAt': Timestamp.now(),
-      });
+    'kycStatus': FabricatorKycStatus.approved,
+    'verifiedAt': Timestamp.now(),
+  });
 
   Future<void> rejectVendor(String id) =>
       updateVendor(id, {'kycStatus': FabricatorKycStatus.rejected});
@@ -49,7 +49,9 @@ class VendorsService {
       .snapshots();
 
   Future<String> addProject(
-      String fabricatorId, FabricatorProjectModel project) async {
+    String fabricatorId,
+    FabricatorProjectModel project,
+  ) async {
     final ref = await _db
         .collection(_col)
         .doc(fabricatorId)
@@ -59,7 +61,10 @@ class VendorsService {
   }
 
   Future<void> updateProject(
-      String fabricatorId, String projectId, Map<String, dynamic> data) async {
+    String fabricatorId,
+    String projectId,
+    Map<String, dynamic> data,
+  ) async {
     data['updatedAt'] = Timestamp.now();
     await _db
         .collection(_col)

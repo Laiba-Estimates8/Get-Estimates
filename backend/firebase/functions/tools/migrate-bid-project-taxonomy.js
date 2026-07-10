@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Backfill categoryId / subCategoryId on all bid_projects (marketplace listings).
+ * Backfill workCategoryCode on all bid_projects (marketplace listings).
  *
  * Prerequisites:
  *   - `firebase login` (uses CLI access token), or
@@ -164,8 +164,7 @@ async function main() {
     }
     await doc.ref.set(
       {
-        fabricatorType: taxonomy.fabricatorType,
-        fabricatorTypeLabel: taxonomy.fabricatorTypeLabel,
+        workCategoryCode: taxonomy.workCategoryCode,
         taxonomySource: "migration",
         taxonomyUpdatedAt: serverTimestamp(),
       },

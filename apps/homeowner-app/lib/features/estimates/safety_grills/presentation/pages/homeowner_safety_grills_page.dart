@@ -226,7 +226,8 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
     await Future<void>.delayed(const Duration(milliseconds: 120));
     if (!mounted) return;
     final choice = _items[index];
-    await Navigator.of(context).pushNamed(
+    await AppRouter.push(
+      context,
       AppRouter.homeOwnerInspirationGallery,
       arguments: <String, dynamic>{
         ...args,

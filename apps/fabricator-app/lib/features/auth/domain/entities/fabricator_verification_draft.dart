@@ -3,7 +3,7 @@ class FabricatorVerificationDraft {
     this.companyName = '',
     this.companyPersonName = '',
     this.ntnNumber = '',
-    this.fabricatedWorkCategoryCode = '',
+    this.workCategoryCode = '',
     this.contactPersonName = '',
     this.contactPersonMobileNumber = '',
     this.businessLocation = '',
@@ -14,7 +14,7 @@ class FabricatorVerificationDraft {
   final String companyName;
   final String companyPersonName;
   final String ntnNumber;
-  final String fabricatedWorkCategoryCode;
+  final String workCategoryCode;
   final String contactPersonName;
   final String contactPersonMobileNumber;
   final String businessLocation;
@@ -28,7 +28,7 @@ class FabricatorVerificationDraft {
       companyName.trim().isEmpty &&
       companyPersonName.trim().isEmpty &&
       ntnNumber.trim().isEmpty &&
-      fabricatedWorkCategoryCode.trim().isEmpty &&
+      workCategoryCode.trim().isEmpty &&
       contactPersonName.trim().isEmpty &&
       contactPersonMobileNumber.trim().isEmpty &&
       businessLocation.trim().isEmpty &&
@@ -38,7 +38,7 @@ class FabricatorVerificationDraft {
     String? companyName,
     String? companyPersonName,
     String? ntnNumber,
-    String? fabricatedWorkCategoryCode,
+    String? workCategoryCode,
     String? contactPersonName,
     String? contactPersonMobileNumber,
     String? businessLocation,
@@ -49,8 +49,7 @@ class FabricatorVerificationDraft {
       companyName: companyName ?? this.companyName,
       companyPersonName: companyPersonName ?? this.companyPersonName,
       ntnNumber: ntnNumber ?? this.ntnNumber,
-      fabricatedWorkCategoryCode:
-          fabricatedWorkCategoryCode ?? this.fabricatedWorkCategoryCode,
+      workCategoryCode: workCategoryCode ?? this.workCategoryCode,
       contactPersonName: contactPersonName ?? this.contactPersonName,
       contactPersonMobileNumber:
           contactPersonMobileNumber ?? this.contactPersonMobileNumber,

@@ -520,17 +520,17 @@ class _FabricatorKYCCard extends StatelessWidget {
                           ),
                         ),
                       if (record.phone.isNotEmpty &&
-                          record.fabricatedWorkCategoryCode.isNotEmpty)
+                          record.workCategoryCode.isNotEmpty)
                         Text(
                           ' • ',
                           style: AppText.bodySmall.copyWith(
                             color: AppColors.textHint,
                           ),
                         ),
-                      if (record.fabricatedWorkCategoryCode.isNotEmpty)
+                      if (record.workCategoryCode.isNotEmpty)
                         Expanded(
                           child: Text(
-                            record.fabricatedWorkCategoryCode,
+                            record.displayWorkCategory,
                             style: AppText.bodySmall.copyWith(
                               color: AppColors.textHint,
                             ),

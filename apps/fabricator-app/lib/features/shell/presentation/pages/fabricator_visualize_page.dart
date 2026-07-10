@@ -99,8 +99,8 @@ class _FabricatorWindowEstimatePageState
       title: 'Window Estimate',
       foregroundColor: const Color(0xFF090909),
       onBack: () {
-        if (Navigator.of(context).canPop()) {
-          Navigator.of(context).pop();
+        if (context.canPop()) {
+          context.pop();
           return;
         }
         context.goNamed(AppRouter.fabricatorInterface);
