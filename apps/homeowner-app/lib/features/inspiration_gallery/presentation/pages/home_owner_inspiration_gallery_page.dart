@@ -720,16 +720,6 @@ class _HomeOwnerInspirationGalleryPageState
     }
   }
 
-  List<String> get _tagOptions {
-    final seen = <String>{};
-    for (final item in _items) {
-      for (final t in item.allTags) {
-        if (isInspirationUserVisibleTag(t)) seen.add(t);
-      }
-    }
-    return seen.toList()..sort();
-  }
-
   ({String categoryId, String subCategoryId, Set<String> tags})
   _routePresetFilters(
     List<_GalleryItemData> scopedItems,
@@ -1393,7 +1383,6 @@ class _HomeOwnerInspirationGalleryPageState
     final isDark = Theme.of(context).brightness == Brightness.dark;
     var tempCatId = _filterCategoryId;
     var tempSubCatId = _filterSubCategoryId;
-    final tempTags = Set<String>.from(_filterSelectedTags);
 
     showModalBottomSheet<void>(
       context: context,
@@ -1403,7 +1392,6 @@ class _HomeOwnerInspirationGalleryPageState
         builder: (ctx, setSheet) {
           final categories = _categoryOptions;
           final subCategories = _subCategoryOptionsFor(tempCatId);
-          final tags = _tagOptions;
           return DraggableScrollableSheet(
             initialChildSize: 0.62,
             minChildSize: 0.4,
@@ -1455,7 +1443,6 @@ class _HomeOwnerInspirationGalleryPageState
                           onPressed: () => setSheet(() {
                             tempCatId = '';
                             tempSubCatId = '';
-                            tempTags.clear();
                           }),
                           style: TextButton.styleFrom(
                             foregroundColor: const Color(0xFF4E8F70),
@@ -1530,31 +1517,7 @@ class _HomeOwnerInspirationGalleryPageState
                           ),
                           SizedBox(height: data.sy(20)),
                         ],
-                        if (tags.isNotEmpty) ...[
-                          _filterLabel('Tags', data),
-                          SizedBox(height: data.sy(10)),
-                          Wrap(
-                            spacing: data.sx(8),
-                            runSpacing: data.sy(8),
-                            children: tags.map((tag) {
-                              final sel = tempTags.contains(tag);
-                              return _filterChip(
-                                label: tag,
-                                selected: sel,
-                                data: data,
-                                onTap: () => setSheet(() {
-                                  sel
-                                      ? tempTags.remove(tag)
-                                      : tempTags.add(tag);
-                                }),
-                              );
-                            }).toList(),
-                          ),
-                          SizedBox(height: data.sy(8)),
-                        ],
-                        if (categories.isEmpty &&
-                            subCategories.isEmpty &&
-                            tags.isEmpty)
+                        if (categories.isEmpty && subCategories.isEmpty)
                           Padding(
                             padding: EdgeInsets.symmetric(
                               vertical: data.sy(32),
@@ -1590,9 +1553,10 @@ class _HomeOwnerInspirationGalleryPageState
                           setState(() {
                             _filterCategoryId = tempCatId;
                             _filterSubCategoryId = tempSubCatId;
-                            _filterSelectedTags
-                              ..clear()
-                              ..addAll(tempTags);
+                            // Tags are still part of gallery metadata and search,
+                            // but homeowners should not see or carry forward the
+                            // huge tag list from this filter sheet.
+                            _filterSelectedTags.clear();
                             if (_activeFilter != 'All' &&
                                 !_filters.contains(_activeFilter)) {
                               _activeFilter = 'All';
