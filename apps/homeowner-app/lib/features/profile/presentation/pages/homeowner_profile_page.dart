@@ -1,19 +1,22 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/app_footer_version_label.dart';
 import 'package:app/core/logging/homeowner_logger.dart';
-import 'package:app/features/auth/presentation/navigation/homeowner_auth_gate.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_theme_controller.dart';
+import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
+import 'package:app/features/auth/presentation/navigation/homeowner_auth_gate.dart';
 import 'package:app/features/profile/data/repositories/homeowner_profile_repository.dart';
+import 'package:app/features/profile/domain/entities/homeowner_profile_data.dart';
 import 'package:app/features/profile/presentation/cubit/homeowner_profile_cubit.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_dashboard_shell_host.dart';
+import 'package:app/shared/models/homeowner_auth_access.dart';
+import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
-import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-class HomeownerProfilePage extends StatelessWidget {
+class HomeownerProfilePage extends StatefulWidget {
   const HomeownerProfilePage({super.key, this.repository});
 
   static const _designWidth = 375.0;
@@ -21,18 +24,44 @@ class HomeownerProfilePage extends StatelessWidget {
   final HomeownerProfileRepositoryContract? repository;
 
   @override
+  State<HomeownerProfilePage> createState() => _HomeownerProfilePageState();
+}
+
+class _HomeownerProfilePageState extends State<HomeownerProfilePage> {
+  @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) =>
-          HomeownerProfileCubit(repository ?? HomeownerProfileRepository())
-            ..start(),
-      child: const _HomeownerProfileView(),
+    return StreamBuilder<dynamic>(
+      stream: HomeownerAuthSessionUseCase.instance.authenticatedUserChanges,
+      initialData: HomeownerAuthSessionUseCase.instance.authenticatedUser,
+      builder: (context, snapshot) {
+        final user =
+            snapshot.data ??
+            HomeownerAuthSessionUseCase.instance.authenticatedUser;
+        final accessState = HomeownerAuthSessionUseCase.instance
+            .currentAccessState(currentUser: user);
+        final isGuestProfile = accessState == HomeownerAuthAccessState.guest;
+        return BlocProvider(
+          key: ValueKey<String>(user?.uid ?? 'guest-homeowner-profile'),
+          create: (_) {
+            final cubit = HomeownerProfileCubit(
+              widget.repository ?? HomeownerProfileRepository(),
+            );
+            if (!isGuestProfile) {
+              cubit.start();
+            }
+            return cubit;
+          },
+          child: _HomeownerProfileView(isGuestProfile: isGuestProfile),
+        );
+      },
     );
   }
 }
 
 class _HomeownerProfileView extends StatelessWidget {
-  const _HomeownerProfileView();
+  const _HomeownerProfileView({required this.isGuestProfile});
+
+  final bool isGuestProfile;
 
   void _logAction(
     String action,
@@ -48,6 +77,7 @@ class _HomeownerProfileView extends StatelessWidget {
   }
 
   Future<void> _confirmLogout(BuildContext context) async {
+    if (isGuestProfile) return;
     _logAction('profile_logout_prompt_open', AppRouter.homeOwnerProfile);
     final confirmed = await AppMessagePopup.confirm(
       context,
@@ -58,12 +88,10 @@ class _HomeownerProfileView extends StatelessWidget {
     if (!confirmed || !context.mounted) return;
     _logAction('profile_logout_confirmed', AppRouter.homeOwnerProfile);
     await context.read<HomeownerProfileCubit>().logout();
-    if (context.mounted) {
-      await HomeownerAuthGate.goToGuestHome(context);
-    }
   }
 
   Future<void> _confirmDeleteAccount(BuildContext context) async {
+    if (isGuestProfile) return;
     _logAction('profile_delete_prompt_open', AppRouter.homeOwnerProfile);
     final confirmed = await AppMessagePopup.confirm(
       context,
@@ -75,9 +103,6 @@ class _HomeownerProfileView extends StatelessWidget {
     if (!confirmed || !context.mounted) return;
     _logAction('profile_delete_confirmed', AppRouter.homeOwnerProfile);
     await context.read<HomeownerProfileCubit>().deleteAccount();
-    if (context.mounted) {
-      await HomeownerAuthGate.goToGuestHome(context);
-    }
   }
 
   void _onProfileBackPressed(BuildContext context) {
@@ -107,6 +132,41 @@ class _HomeownerProfileView extends StatelessWidget {
       return;
     }
     AppRouter.go(context, AppRouter.homeOwnerInterface);
+  }
+
+  Future<void> _openContactSupport(BuildContext context) async {
+    if (!isGuestProfile) {
+      AppRouter.push(context, AppRouter.homeOwnerLiveChat);
+      return;
+    }
+    final result = await HomeownerAuthGate.requireAuth(
+      context,
+      intent: const HomeownerAuthIntent(
+        routeName: AppRouter.homeOwnerLiveChat,
+        fallbackRouteName: AppRouter.homeOwnerProfile,
+      ),
+      title: 'Log in to contact support',
+      message: 'Enter your phone number to open support chat.',
+    );
+    if (!context.mounted ||
+        result == HomeownerAuthRequirementResult.dismissed) {
+      return;
+    }
+    AppRouter.push(context, AppRouter.homeOwnerLiveChat);
+  }
+
+  HomeownerProfileData _resolvedProfile(HomeownerProfileData? profile) {
+    if (isGuestProfile) {
+      return const HomeownerProfileData(
+        name: 'Guest123',
+        phoneNumber: 'Not signed in',
+      );
+    }
+    return profile ??
+        const HomeownerProfileData(
+          name: 'User',
+          phoneNumber: '+00 000 0000000',
+        );
   }
 
   @override
@@ -161,13 +221,7 @@ class _HomeownerProfileView extends StatelessWidget {
             final now = DateTime.now();
             return BlocBuilder<HomeownerProfileCubit, HomeownerProfileState>(
               builder: (context, state) {
-                final profile = state.profile;
-                final name = profile?.name.trim().isNotEmpty == true
-                    ? profile!.name
-                    : 'User';
-                final phone = profile?.phoneNumber.trim().isNotEmpty == true
-                    ? profile!.phoneNumber
-                    : '+00 000 0000000';
+                final profile = _resolvedProfile(state.profile);
 
                 return SingleChildScrollView(
                   padding: EdgeInsets.fromLTRB(
@@ -194,7 +248,7 @@ class _HomeownerProfileView extends StatelessWidget {
                           children: [
                             Row(
                               children: [
-                                _avatar(data, name),
+                                _avatar(data, profile.name),
                                 SizedBox(width: data.sx(16)),
                                 Expanded(
                                   child: Column(
@@ -202,7 +256,7 @@ class _HomeownerProfileView extends StatelessWidget {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        name,
+                                        profile.name,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
@@ -228,7 +282,9 @@ class _HomeownerProfileView extends StatelessWidget {
                                           ),
                                         ),
                                         child: Text(
-                                          'Home Owner',
+                                          isGuestProfile
+                                              ? 'Guest'
+                                              : 'Home Owner',
                                           style: TextStyle(
                                             color: Colors.white,
                                             fontSize: data
@@ -241,25 +297,26 @@ class _HomeownerProfileView extends StatelessWidget {
                                     ],
                                   ),
                                 ),
-                                InkWell(
-                                  onTap: () {
-                                    _logAction(
-                                      'profile_open_edit',
-                                      AppRouter.homeOwnerEditProfile,
-                                    );
-                                    AppRouter.push(
-                                      context,
-                                      AppRouter.homeOwnerEditProfile,
-                                    );
-                                  },
-                                  child: Icon(
-                                    Icons.edit_outlined,
-                                    color: isDark
-                                        ? AppColors.darkText
-                                        : Colors.black,
-                                    size: data.sr(18),
+                                if (!isGuestProfile)
+                                  InkWell(
+                                    onTap: () {
+                                      _logAction(
+                                        'profile_open_edit',
+                                        AppRouter.homeOwnerEditProfile,
+                                      );
+                                      AppRouter.push(
+                                        context,
+                                        AppRouter.homeOwnerEditProfile,
+                                      );
+                                    },
+                                    child: Icon(
+                                      Icons.edit_outlined,
+                                      color: isDark
+                                          ? AppColors.darkText
+                                          : Colors.black,
+                                      size: data.sr(18),
+                                    ),
                                   ),
-                                ),
                               ],
                             ),
                             SizedBox(height: data.sy(16)),
@@ -274,7 +331,7 @@ class _HomeownerProfileView extends StatelessWidget {
                                 ),
                                 SizedBox(width: data.sx(12)),
                                 Text(
-                                  phone,
+                                  profile.phoneNumber,
                                   style: TextStyle(
                                     color: isDark
                                         ? AppColors.darkText
@@ -284,6 +341,55 @@ class _HomeownerProfileView extends StatelessWidget {
                                 ),
                               ],
                             ),
+                            if (isGuestProfile) ...[
+                              SizedBox(height: data.sy(12)),
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.email_outlined,
+                                    color: isDark
+                                        ? AppColors.darkText
+                                        : Colors.black,
+                                    size: data.sr(16),
+                                  ),
+                                  SizedBox(width: data.sx(12)),
+                                  Text(
+                                    'guest123@example.com',
+                                    style: TextStyle(
+                                      color: isDark
+                                          ? AppColors.darkText
+                                          : Colors.black,
+                                      fontSize: data.sp(14).clamp(12.0, 14.0),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              SizedBox(height: data.sy(18)),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  'About',
+                                  style: TextStyle(
+                                    color: isDark
+                                        ? AppColors.darkText
+                                        : Colors.black,
+                                    fontSize: data.sp(16).clamp(14.0, 16.0),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              SizedBox(height: data.sy(8)),
+                              Text(
+                                'Browse the homeowner experience, open the estimates saved on this device, and sign in when you want to sync projects, chat, or manage your account.',
+                                style: TextStyle(
+                                  color: isDark
+                                      ? AppColors.darkText
+                                      : Colors.black,
+                                  fontSize: data.sp(14).clamp(12.0, 14.0),
+                                  height: 1.45,
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -364,46 +470,45 @@ class _HomeownerProfileView extends StatelessWidget {
                                 'profile_open_support_chat',
                                 AppRouter.homeOwnerLiveChat,
                               ),
-                              onTap: () => AppRouter.push(
-                                context,
-                                AppRouter.homeOwnerLiveChat,
+                              onTap: () => _openContactSupport(context),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (!isGuestProfile) ...[
+                        SizedBox(height: data.sy(24)),
+                        _glassCard(
+                          data: data,
+                          color: isDark
+                              ? AppColors.darkSurface.withValues(alpha: 0.92)
+                              : const Color.fromRGBO(255, 255, 255, 0.85),
+                          padding: EdgeInsets.zero,
+                          child: Column(
+                            children: [
+                              _simpleActionRow(
+                                data: data,
+                                icon: Icons.logout,
+                                label: 'Logout',
+                                labelColor: isDark
+                                    ? AppColors.darkText
+                                    : Colors.black,
+                                onTap: state.processing
+                                    ? null
+                                    : () => _confirmLogout(context),
                               ),
-                            ),
-                          ],
+                              _simpleActionRow(
+                                data: data,
+                                icon: Icons.delete_outline,
+                                label: 'Delete Account',
+                                labelColor: Colors.red,
+                                onTap: state.processing
+                                    ? null
+                                    : () => _confirmDeleteAccount(context),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      SizedBox(height: data.sy(24)),
-                      _glassCard(
-                        data: data,
-                        color: isDark
-                            ? AppColors.darkSurface.withValues(alpha: 0.92)
-                            : const Color.fromRGBO(255, 255, 255, 0.85),
-                        padding: EdgeInsets.zero,
-                        child: Column(
-                          children: [
-                            _simpleActionRow(
-                              data: data,
-                              icon: Icons.logout,
-                              label: 'Logout',
-                              labelColor: isDark
-                                  ? AppColors.darkText
-                                  : Colors.black,
-                              onTap: state.processing
-                                  ? null
-                                  : () => _confirmLogout(context),
-                            ),
-                            _simpleActionRow(
-                              data: data,
-                              icon: Icons.delete_outline,
-                              label: 'Delete Account',
-                              labelColor: Colors.red,
-                              onTap: state.processing
-                                  ? null
-                                  : () => _confirmDeleteAccount(context),
-                            ),
-                          ],
-                        ),
-                      ),
+                      ],
                       SizedBox(height: data.sy(60)),
                       Text(
                         AppFooterVersionLabel.line(now),

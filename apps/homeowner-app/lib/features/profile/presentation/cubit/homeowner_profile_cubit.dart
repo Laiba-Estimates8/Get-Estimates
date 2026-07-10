@@ -50,7 +50,8 @@ class HomeownerProfileCubit extends Cubit<HomeownerProfileState> {
   StreamSubscription<HomeownerProfileData?>? _subscription;
 
   void start() {
-    _subscription?.cancel();
+    unawaited(_subscription?.cancel());
+    _subscription = null;
     HomeownerLogger.info('cubit_watch_start', <String, Object?>{
       'owner': runtimeType.toString(),
       'feature': 'profile',
@@ -99,6 +100,8 @@ class HomeownerProfileCubit extends Cubit<HomeownerProfileState> {
       'route': 'profile',
       'traceId': HomeownerLogger.activeTraceId,
     });
+    await _subscription?.cancel();
+    _subscription = null;
     emit(state.copyWith(processing: true, clearError: true));
     try {
       await _repository.signOut();
@@ -108,7 +111,14 @@ class HomeownerProfileCubit extends Cubit<HomeownerProfileState> {
         'route': 'profile',
         'traceId': HomeownerLogger.activeTraceId,
       });
-      emit(state.copyWith(processing: false, clearError: true));
+      emit(
+        state.copyWith(
+          loading: false,
+          processing: false,
+          profile: null,
+          clearError: true,
+        ),
+      );
     } catch (error, stackTrace) {
       HomeownerLogger.error(
         'profile_logout_error',
@@ -133,6 +143,8 @@ class HomeownerProfileCubit extends Cubit<HomeownerProfileState> {
       'route': 'profile',
       'traceId': HomeownerLogger.activeTraceId,
     });
+    await _subscription?.cancel();
+    _subscription = null;
     emit(state.copyWith(processing: true, clearError: true));
     try {
       await _repository.scheduleAccountDeletion();
@@ -143,7 +155,14 @@ class HomeownerProfileCubit extends Cubit<HomeownerProfileState> {
         'route': 'profile',
         'traceId': HomeownerLogger.activeTraceId,
       });
-      emit(state.copyWith(processing: false, clearError: true));
+      emit(
+        state.copyWith(
+          loading: false,
+          processing: false,
+          profile: null,
+          clearError: true,
+        ),
+      );
     } catch (error, stackTrace) {
       HomeownerLogger.error(
         'profile_delete_account_error',
