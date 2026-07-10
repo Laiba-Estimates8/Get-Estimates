@@ -2,6 +2,7 @@ import 'package:app/core/logging/fabricator_logger.dart';
 import 'package:app/features/auth/data/mappers/synthetic_auth_email.dart';
 import 'package:app/features/profile/data/models/fabricator_profile_remote_model.dart';
 import 'package:app/features/profile/domain/entities/update_fabricator_profile_input.dart';
+import 'package:app/shared/config/fabricator_category_map.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -74,6 +75,7 @@ class ProfileRemoteDataSource {
       },
     );
     Map<String, dynamic>? fabricatorData;
+    Map<String, dynamic>? verificationData;
     final fabricatorStopwatch = Stopwatch()..start();
     try {
       FabricatorLogger.info('firestore_query_start', {
@@ -118,11 +120,56 @@ class ProfileRemoteDataSource {
       });
       fabricatorData = null;
     }
+    final verificationStopwatch = Stopwatch()..start();
+    try {
+      FabricatorLogger.info('firestore_query_start', {
+        'feature': 'profile',
+        'route': 'profile',
+        'collection': 'fabricators_verification',
+        'documentPath': 'fabricators_verification/{uid}',
+        'uid': targetUserId,
+        'source': source.name,
+        'traceId': traceId,
+      });
+      final verificationSnapshot = await _firestore
+          .collection('fabricators_verification')
+          .doc(targetUserId)
+          .get(GetOptions(source: source));
+      FabricatorLogger.info(
+        verificationSnapshot.exists
+            ? 'firestore_query_success'
+            : 'firestore_query_empty',
+        {
+          'feature': 'profile',
+          'route': 'profile',
+          'collection': 'fabricators_verification',
+          'documentPath': 'fabricators_verification/{uid}',
+          'uid': targetUserId,
+          'source': source.name,
+          'durationMs': verificationStopwatch.elapsedMilliseconds,
+          'traceId': traceId,
+        },
+      );
+      verificationData = verificationSnapshot.data();
+    } on FirebaseException catch (error) {
+      FabricatorLogger.error('firestore_query_error', {
+        'feature': 'profile',
+        'route': 'profile',
+        'collection': 'fabricators_verification',
+        'documentPath': 'fabricators_verification/{uid}',
+        'uid': targetUserId,
+        'traceId': traceId,
+        'durationMs': verificationStopwatch.elapsedMilliseconds,
+        'errorCode': error.code,
+      });
+      verificationData = null;
+    }
     return _composeProfile(
       userId: targetUserId,
       authUser: authUser,
       userData: userSnapshot.data(),
       fabricatorData: fabricatorData,
+      verificationData: verificationData,
     );
   }
 
@@ -141,9 +188,8 @@ class ProfileRemoteDataSource {
       'uid': currentUserId,
       'traceId': traceId,
     });
-    yield* _firestore.collection('users').doc(currentUserId).snapshots().map((
-      snapshot,
-    ) {
+    await for (final snapshot
+        in _firestore.collection('users').doc(currentUserId).snapshots()) {
       FabricatorLogger.info(
         snapshot.exists ? 'firestore_stream_event' : 'firestore_query_empty',
         {
@@ -156,13 +202,31 @@ class ProfileRemoteDataSource {
           'traceId': traceId,
         },
       );
-      return _composeProfile(
+      Map<String, dynamic>? fabricatorData;
+      Map<String, dynamic>? verificationData;
+      try {
+        final results = await Future.wait([
+          _firestore.collection('fabricators').doc(currentUserId).get(),
+          _firestore
+              .collection('fabricators_verification')
+              .doc(currentUserId)
+              .get(),
+        ]);
+        fabricatorData = results[0].data();
+        verificationData = results[1].data();
+      } on FirebaseException {
+        fabricatorData = null;
+        verificationData = null;
+      }
+
+      yield _composeProfile(
         userId: currentUserId,
         authUser: authUser,
         userData: snapshot.data(),
-        fabricatorData: null,
+        fabricatorData: fabricatorData,
+        verificationData: verificationData,
       );
-    });
+    }
   }
 
   Future<void> updateCurrentProfile(UpdateFabricatorProfileInput input) async {
@@ -380,6 +444,7 @@ class ProfileRemoteDataSource {
     required User? authUser,
     required Map<String, dynamic>? userData,
     required Map<String, dynamic>? fabricatorData,
+    required Map<String, dynamic>? verificationData,
   }) {
     final fullName = _firstNonEmpty(
       fabricatorData?['fullName'],
@@ -408,6 +473,20 @@ class ProfileRemoteDataSource {
       fabricatorData?['description'],
       userData?['about'],
     );
+    final workCategoryCode = _firstNonEmpty(
+      fabricatorData?['workCategoryCode'],
+      verificationData?['workCategoryCode'],
+      userData?['workCategoryCode'],
+      fabricatorData?['fabricatedWorkCategoryCode'],
+      verificationData?['fabricatedWorkCategoryCode'],
+    ).toUpperCase();
+    final workCategoryLabel = _firstNonEmpty(
+      fabricatorData?['workCategoryLabel'],
+      verificationData?['workCategoryLabel'],
+      fabricatorData?['fabricatedWorkCategoryLabel'],
+      verificationData?['fabricatedWorkCategoryLabel'],
+      FabricatorCategoryMap.labelForWorkCategoryCode(workCategoryCode),
+    );
 
     return FabricatorProfileRemoteModel(
       userId: userId,
@@ -415,6 +494,8 @@ class ProfileRemoteDataSource {
       phoneNumber: phoneNumber,
       email: email,
       about: about,
+      workCategoryCode: workCategoryCode,
+      workCategoryLabel: workCategoryLabel,
       hasPasswordProvider: authUser == null
           ? false
           : _hasPasswordProvider(authUser),

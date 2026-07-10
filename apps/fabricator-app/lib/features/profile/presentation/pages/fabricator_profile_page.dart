@@ -350,6 +350,8 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
             email: 'guest123@example.com',
             about:
                 'Browse the fabricator profile experience, FAQs, theme settings, and sign in when you need support chat or account features.',
+            workCategoryCode: '',
+            workCategoryLabel: '',
             hasPasswordProvider: false,
           )
         : state.profile ??
@@ -360,6 +362,8 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
                 email: 'user@example.com',
                 about:
                     'Professional fabricator available for residential and commercial projects.',
+                workCategoryCode: '',
+                workCategoryLabel: '',
                 hasPasswordProvider: false,
               );
 
@@ -485,6 +489,44 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
               ),
             ],
           ),
+          if (!isGuestProfile && profile.hasWorkCategory) ...[
+            SizedBox(height: data.sy(12)),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.category_outlined,
+                  color: textColor,
+                  size: data.sr(16),
+                ),
+                SizedBox(width: data.sx(12)),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Work category',
+                        style: TextStyle(
+                          color: textColor.withValues(alpha: 0.72),
+                          fontSize: data.sp(12).clamp(11.0, 12.0),
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      SizedBox(height: data.sy(2)),
+                      Text(
+                        profile.displayWorkCategory,
+                        style: TextStyle(
+                          color: textColor,
+                          fontSize: data.sp(14).clamp(12.0, 14.0),
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
           if (isReadOnlyProfile || isGuestProfile) ...[
             SizedBox(height: data.sy(12)),
             Row(

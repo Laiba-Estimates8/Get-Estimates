@@ -10,6 +10,8 @@ extension FabricatorProfileRemoteModelMapper on FabricatorProfileRemoteModel {
       phoneNumber: phoneNumber,
       email: email,
       about: about,
+      workCategoryCode: workCategoryCode,
+      workCategoryLabel: workCategoryLabel,
       hasPasswordProvider: hasPasswordProvider,
     );
   }
@@ -21,6 +23,8 @@ extension FabricatorProfileRemoteModelMapper on FabricatorProfileRemoteModel {
       phoneNumber: phoneNumber,
       email: email,
       about: about,
+      workCategoryCode: workCategoryCode,
+      workCategoryLabel: workCategoryLabel,
       hasPasswordProvider: hasPasswordProvider,
     );
   }
@@ -34,6 +38,8 @@ extension FabricatorProfileLocalModelMapper on FabricatorProfileLocalModel {
       phoneNumber: phoneNumber,
       email: email,
       about: about,
+      workCategoryCode: workCategoryCode,
+      workCategoryLabel: workCategoryLabel,
       hasPasswordProvider: hasPasswordProvider,
     );
   }

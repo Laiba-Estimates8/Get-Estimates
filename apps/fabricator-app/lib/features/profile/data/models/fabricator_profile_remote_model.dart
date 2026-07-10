@@ -5,6 +5,8 @@ class FabricatorProfileRemoteModel {
     required this.phoneNumber,
     required this.email,
     required this.about,
+    required this.workCategoryCode,
+    required this.workCategoryLabel,
     required this.hasPasswordProvider,
   });
 
@@ -13,5 +15,7 @@ class FabricatorProfileRemoteModel {
   final String phoneNumber;
   final String email;
   final String about;
+  final String workCategoryCode;
+  final String workCategoryLabel;
   final bool hasPasswordProvider;
 }
