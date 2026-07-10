@@ -20,6 +20,7 @@ class PhoneVerificationDialogController extends ChangeNotifier {
   String _message = 'Please wait while we confirm this app installation.';
   PhoneVerificationRetryCallback? _onRetry;
   int _transitionToken = 0;
+  bool _isDisposed = false;
 
   PhoneVerificationUiState get state => _state;
   String get title => _title;
@@ -37,6 +38,7 @@ class PhoneVerificationDialogController extends ChangeNotifier {
     String title = 'Verifying your app…',
     String message = 'Please wait while we confirm this app installation.',
   }) async {
+    if (_isDisposed) return;
     _transitionToken++;
     _state = PhoneVerificationUiState.verifying;
     _title = title;
@@ -47,7 +49,7 @@ class PhoneVerificationDialogController extends ChangeNotifier {
   }
 
   void updateVerifyingMessage({String? title, required String message}) {
-    if (_state != PhoneVerificationUiState.verifying) return;
+    if (_isDisposed || _state != PhoneVerificationUiState.verifying) return;
     if (title != null) {
       _title = title;
     }
@@ -61,6 +63,7 @@ class PhoneVerificationDialogController extends ChangeNotifier {
     String message = 'Your app has been verified.',
     Duration visibleDuration = defaultSuccessVisibleDuration,
   }) async {
+    if (_isDisposed) return;
     final token = ++_transitionToken;
     _state = PhoneVerificationUiState.success;
     _title = title;
@@ -78,6 +81,7 @@ class PhoneVerificationDialogController extends ChangeNotifier {
         'We could not verify this app installation. Please try again or use an officially distributed build.',
     PhoneVerificationRetryCallback? onRetry,
   }) async {
+    if (_isDisposed) return;
     _transitionToken++;
     _state = PhoneVerificationUiState.failed;
     _title = title;
@@ -88,7 +92,7 @@ class PhoneVerificationDialogController extends ChangeNotifier {
   }
 
   Future<void> ensureVisible(BuildContext context) async {
-    if (_dialogMounted) return;
+    if (_isDisposed || _dialogMounted) return;
     _dialogMounted = true;
     unawaited(
       showGeneralDialog<void>(
@@ -102,7 +106,7 @@ class PhoneVerificationDialogController extends ChangeNotifier {
       ).whenComplete(() {
         _dialogMounted = false;
         _dialogContext = null;
-        if (_state == PhoneVerificationUiState.idle) {
+        if (!_isDisposed && _state == PhoneVerificationUiState.idle) {
           notifyListeners();
         }
       }),
@@ -110,14 +114,12 @@ class PhoneVerificationDialogController extends ChangeNotifier {
   }
 
   Future<void> dismiss() async {
+    if (_isDisposed) return;
     _transitionToken++;
     _state = PhoneVerificationUiState.idle;
     _onRetry = null;
     notifyListeners();
-    final dialogContext = _dialogContext;
-    if (dialogContext != null) {
-      Navigator.of(dialogContext, rootNavigator: true).pop();
-    }
+    _closeDialogIfPossible();
   }
 
   Future<void> retry() async {
@@ -129,20 +131,20 @@ class PhoneVerificationDialogController extends ChangeNotifier {
   }
 
   void disposeController() {
+    if (_isDisposed) return;
     _transitionToken++;
     _state = PhoneVerificationUiState.idle;
     _onRetry = null;
-    final dialogContext = _dialogContext;
-    if (dialogContext != null) {
-      Navigator.of(dialogContext, rootNavigator: true).pop();
-    }
+    _closeDialogIfPossible();
     _dialogContext = null;
     _dialogMounted = false;
+    _isDisposed = true;
     dispose();
   }
 
   Future<void> _dismissAfterDelay(int token, Duration delay) async {
     await Future<void>.delayed(delay);
+    if (_isDisposed) return;
     if (_transitionToken != token ||
         _state != PhoneVerificationUiState.success) {
       return;
@@ -151,7 +153,19 @@ class PhoneVerificationDialogController extends ChangeNotifier {
   }
 
   void attachDialogContext(BuildContext context) {
+    if (_isDisposed) return;
     _dialogContext = context;
+  }
+
+  void _closeDialogIfPossible() {
+    final dialogContext = _dialogContext;
+    if (dialogContext == null || !dialogContext.mounted) {
+      return;
+    }
+    final navigator = Navigator.maybeOf(dialogContext, rootNavigator: true);
+    if (navigator?.canPop() ?? false) {
+      navigator!.pop();
+    }
   }
 }
 
