@@ -60,6 +60,7 @@ class _HomeOwnerInspirationGalleryPageState
   final TextEditingController _searchController = TextEditingController();
   String _activeFilter = 'All';
   bool _loading = true;
+  bool _refreshing = false;
   String _error = '';
   List<String> _filters = const ['All'];
   List<_GalleryItemData> _items = const [];
@@ -319,6 +320,54 @@ class _HomeOwnerInspirationGalleryPageState
     final category = (data['category'] ?? '').toString().trim();
     if (category.isNotEmpty) return category;
     return 'General';
+  }
+
+  double _initialAspectRatioFromData(Map<String, dynamic> data) {
+    double? readRatio(dynamic value) {
+      if (value is num && value > 0) return value.toDouble();
+      if (value is String) {
+        final parsed = double.tryParse(value.trim());
+        if (parsed != null && parsed > 0) return parsed;
+      }
+      return null;
+    }
+
+    double? readDimension(dynamic value) {
+      if (value is num && value > 0) return value.toDouble();
+      if (value is String) {
+        final parsed = double.tryParse(value.trim());
+        if (parsed != null && parsed > 0) return parsed;
+      }
+      return null;
+    }
+
+    final explicitRatio =
+        readRatio(data['aspectRatio']) ??
+        readRatio(data['previewAspectRatio']) ??
+        readRatio(data['imageAspectRatio']);
+    if (explicitRatio != null) {
+      return explicitRatio.clamp(
+        inspirationPortraitPreviewAspectRatio,
+        inspirationSquarePreviewAspectRatio,
+      );
+    }
+
+    final width =
+        readDimension(data['previewWidth']) ??
+        readDimension(data['imageWidth']) ??
+        readDimension(data['width']);
+    final height =
+        readDimension(data['previewHeight']) ??
+        readDimension(data['imageHeight']) ??
+        readDimension(data['height']);
+    if (width != null && height != null && height > 0) {
+      return (width / height).clamp(
+        inspirationPortraitPreviewAspectRatio,
+        inspirationSquarePreviewAspectRatio,
+      );
+    }
+
+    return inspirationPortraitPreviewAspectRatio;
   }
 
   bool _matchesCeilingSelection(
@@ -883,7 +932,7 @@ class _HomeOwnerInspirationGalleryPageState
             subCategory: (data['subCategory'] ?? '').toString().trim(),
             subCategoryId: subCategoryId,
             productId: (data['productId'] ?? '').toString().trim(),
-            initialAspectRatio: inspirationPortraitPreviewAspectRatio,
+            initialAspectRatio: _initialAspectRatioFromData(data),
           );
         })
         .whereType<_GalleryItemData>()
@@ -940,7 +989,7 @@ class _HomeOwnerInspirationGalleryPageState
             subCategory: (data['subCategory'] ?? '').toString().trim(),
             subCategoryId: subCategoryId,
             productId: doc.id,
-            initialAspectRatio: inspirationPortraitPreviewAspectRatio,
+            initialAspectRatio: _initialAspectRatioFromData(data),
           );
         })
         .whereType<_GalleryItemData>()
@@ -1155,6 +1204,7 @@ class _HomeOwnerInspirationGalleryPageState
       _filters = ['All', ...availableTags];
       _activeFilter = nextFilter;
       _loading = false;
+      _refreshing = false;
 
       if (usedRouteFallback) {
         _filterCategoryId = '';
@@ -1299,10 +1349,16 @@ class _HomeOwnerInspirationGalleryPageState
     }
 
     try {
-      setState(() {
-        _loading = true;
-        _error = '';
-      });
+      if (mounted) {
+        setState(() {
+          _error = '';
+          if (_items.isEmpty) {
+            _loading = true;
+          } else {
+            _refreshing = true;
+          }
+        });
+      }
 
       final sources = await fetchActiveInspirationDocumentSet(
         forceRefresh: forceRefresh,
@@ -1361,6 +1417,7 @@ class _HomeOwnerInspirationGalleryPageState
       if (!mounted) return;
       setState(() {
         _loading = false;
+        _refreshing = false;
         if (isInspirationGalleryFailedPrecondition(e)) {
           _error =
               'Search index is still building. Try again in a few minutes, or ask your admin to deploy Firestore indexes.';
@@ -1372,6 +1429,8 @@ class _HomeOwnerInspirationGalleryPageState
       });
     }
   }
+
+  Future<void> _refreshGalleryItems() => _loadGalleryItems(forceRefresh: true);
 
   @override
   void dispose() {
@@ -1896,7 +1955,7 @@ class _HomeOwnerInspirationGalleryPageState
         .toList();
 
     final galleryShowsEmptyPlaceholder =
-        !_loading && filteredItems.isEmpty && _error.isEmpty;
+        !_loading && !_refreshing && filteredItems.isEmpty && _error.isEmpty;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     const darkHeaderBackground = Color(0xFF000000);
     final pageBackground = isDark
@@ -2123,44 +2182,50 @@ class _HomeOwnerInspirationGalleryPageState
                     Expanded(
                       child: ClipRect(
                         child: galleryShowsEmptyPlaceholder
-                            ? Center(
-                                child: Padding(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: data.sx(24),
+                            ? RefreshIndicator(
+                                onRefresh: _refreshGalleryItems,
+                                child: ListView(
+                                  physics:
+                                      const AlwaysScrollableScrollPhysics(
+                                        parent: ClampingScrollPhysics(),
+                                      ),
+                                  padding: scrollNavPad.add(
+                                    EdgeInsets.symmetric(
+                                      horizontal: data.sx(24),
+                                    ),
                                   ),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.image_search_rounded,
-                                        size: data.sr(52).clamp(44.0, 56.0),
-                                        color: const Color(0xFFD1D5DB),
+                                  children: [
+                                    SizedBox(height: data.height * 0.18),
+                                    Icon(
+                                      Icons.image_search_rounded,
+                                      size: data.sr(52).clamp(44.0, 56.0),
+                                      color: const Color(0xFFD1D5DB),
+                                    ),
+                                    SizedBox(height: data.sy(14)),
+                                    Text(
+                                      'No designs found',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: data
+                                            .sp(16)
+                                            .clamp(14.0, 16.0),
+                                        color: const Color(0xFF6B7280),
                                       ),
-                                      SizedBox(height: data.sy(14)),
-                                      Text(
-                                        'No designs found',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                          fontSize: data
-                                              .sp(16)
-                                              .clamp(14.0, 16.0),
-                                          color: const Color(0xFF6B7280),
-                                        ),
+                                    ),
+                                    SizedBox(height: data.sy(6)),
+                                    Text(
+                                      'Images matching your selection will\nappear here once uploaded.',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontSize: data
+                                            .sp(13)
+                                            .clamp(11.0, 13.0),
+                                        color: const Color(0xFF9CA3AF),
+                                        height: 1.5,
                                       ),
-                                      SizedBox(height: data.sy(6)),
-                                      Text(
-                                        'Images matching your selection will\nappear here once uploaded.',
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          fontSize: data
-                                              .sp(13)
-                                              .clamp(11.0, 13.0),
-                                          color: const Color(0xFF9CA3AF),
-                                          height: 1.5,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                                    ),
+                                  ],
                                 ),
                               )
                             : LayoutBuilder(
@@ -2179,37 +2244,45 @@ class _HomeOwnerInspirationGalleryPageState
                                           (crossAxisSpacing *
                                               (gridColumns - 1))) /
                                       gridColumns;
-                                  return MasonryGridView.builder(
-                                    physics: const ClampingScrollPhysics(),
-                                    padding: scrollNavPad.add(
-                                      EdgeInsets.only(
-                                        bottom: data.sy(8),
-                                        left: horizontalGridPadding,
-                                        right: horizontalGridPadding,
+                                  return RefreshIndicator(
+                                    onRefresh: _refreshGalleryItems,
+                                    child: MasonryGridView.builder(
+                                      physics:
+                                          const AlwaysScrollableScrollPhysics(
+                                            parent: ClampingScrollPhysics(),
+                                          ),
+                                      cacheExtent: tileWidth * 8,
+                                      padding: scrollNavPad.add(
+                                        EdgeInsets.only(
+                                          bottom: data.sy(8),
+                                          left: horizontalGridPadding,
+                                          right: horizontalGridPadding,
+                                        ),
                                       ),
+                                      gridDelegate:
+                                          SliverSimpleGridDelegateWithFixedCrossAxisCount(
+                                            crossAxisCount: gridColumns,
+                                          ),
+                                      mainAxisSpacing: data.sy(12),
+                                      crossAxisSpacing: crossAxisSpacing,
+                                      itemCount: filteredItems.length,
+                                      itemBuilder: (context, index) {
+                                        final item = filteredItems[index];
+                                        return RepaintBoundary(
+                                          child: _GalleryCard(
+                                            key: ValueKey(item.id),
+                                            data: data,
+                                            item: item,
+                                            tileWidth: tileWidth,
+                                            isLiked: DesignWishlist.instance
+                                                .isSaved(item.id),
+                                            onTap: () => _onTapGalleryItem(item),
+                                            onToggleLike: () =>
+                                                _onToggleLike(item),
+                                          ),
+                                        );
+                                      },
                                     ),
-                                    gridDelegate:
-                                        SliverSimpleGridDelegateWithFixedCrossAxisCount(
-                                          crossAxisCount: gridColumns,
-                                        ),
-                                    mainAxisSpacing: data.sy(12),
-                                    crossAxisSpacing: crossAxisSpacing,
-                                    itemCount: filteredItems.length,
-                                    itemBuilder: (context, index) {
-                                      final item = filteredItems[index];
-                                      return RepaintBoundary(
-                                        child: _GalleryCard(
-                                          data: data,
-                                          item: item,
-                                          tileWidth: tileWidth,
-                                          isLiked: DesignWishlist.instance
-                                              .isSaved(item.id),
-                                          onTap: () => _onTapGalleryItem(item),
-                                          onToggleLike: () =>
-                                              _onToggleLike(item),
-                                        ),
-                                      );
-                                    },
                                   );
                                 },
                               ),
@@ -2218,7 +2291,7 @@ class _HomeOwnerInspirationGalleryPageState
                   ],
                 ),
                 // Full-screen centered loading overlay
-                if (_loading)
+                if (_loading && _items.isEmpty)
                   Positioned.fill(
                     child: ColoredBox(
                       color: pageBackground.withValues(
@@ -2230,6 +2303,17 @@ class _HomeOwnerInspirationGalleryPageState
                           strokeWidth: 2.5,
                         ),
                       ),
+                    ),
+                  ),
+                if (_refreshing && _items.isNotEmpty)
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: const LinearProgressIndicator(
+                      minHeight: 2,
+                      color: Color(0xFF4E8F70),
+                      backgroundColor: Colors.transparent,
                     ),
                   ),
                 Positioned(
@@ -2380,6 +2464,7 @@ class _HomeOwnerInspirationGalleryPageState
 
 class _GalleryCard extends StatelessWidget {
   const _GalleryCard({
+    super.key,
     required this.data,
     required this.item,
     required this.tileWidth,
@@ -2408,90 +2493,78 @@ class _GalleryCard extends StatelessWidget {
         : item.imageUrl;
     final fallbackUri = (item.fallbackImageUrl ?? '').trim();
 
-    return FutureBuilder<double>(
-      future: resolveInspirationPreviewAspectRatio(
-        preferredImageUri ?? '',
-        fallbackUri: fallbackUri,
-      ),
-      initialData: item.initialAspectRatio,
-      builder: (context, snapshot) {
-        final ratio = (snapshot.data ?? item.initialAspectRatio).clamp(
-          inspirationPortraitPreviewAspectRatio,
-          inspirationSquarePreviewAspectRatio,
-        );
-        final memPx = (tileWidth * MediaQuery.devicePixelRatioOf(context))
-            .round();
-        final memCacheHeight = (memPx / ratio).round();
+    final ratio = item.initialAspectRatio.clamp(
+      inspirationPortraitPreviewAspectRatio,
+      inspirationSquarePreviewAspectRatio,
+    );
+    final memPx = (tileWidth * MediaQuery.devicePixelRatioOf(context)).round();
+    final memCacheHeight = (memPx / ratio).round();
 
-        return InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(data.sr(12)),
-          child: AspectRatio(
-            aspectRatio: ratio,
-            child: Container(
-              decoration: BoxDecoration(
-                color: isDark ? AppColors.darkSurface : Colors.white,
-                borderRadius: BorderRadius.circular(data.sr(12)),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if ((preferredImageUri ?? '').trim().isNotEmpty)
-                    Positioned.fill(
-                      child: LayoutBuilder(
-                        builder: (context, constraints) => FirestoreImage(
-                          uri: preferredImageUri,
-                          fit: BoxFit.cover,
-                          width: constraints.maxWidth,
-                          height: constraints.maxHeight,
-                          memCacheWidth: memPx,
-                          memCacheHeight: memCacheHeight,
-                          fadeInDuration: Duration.zero,
-                          placeholder: ColoredBox(
-                            color: isDark
-                                ? AppColors.darkSurfaceElevated
-                                : const Color(0xFFE5E7EB),
-                          ),
-                        ),
-                      ),
-                    )
-                  else
-                    ColoredBox(
-                      color: isDark
-                          ? AppColors.darkSurfaceElevated
-                          : const Color(0xFFE5E7EB),
-                    ),
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Color(0x0022141E), Color(0x6B22141E)],
-                        stops: [0.7, 1.0],
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    top: data.sy(6),
-                    right: data.sx(6),
-                    child: InkWell(
-                      onTap: onToggleLike,
-                      child: Icon(
-                        isLiked
-                            ? Icons.favorite
-                            : Icons.favorite_border_rounded,
-                        color: isLiked ? const Color(0xFFE74C5B) : Colors.white,
-                        size: data.sr(24).clamp(20.0, 24.0),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(data.sr(12)),
+      child: AspectRatio(
+        aspectRatio: ratio,
+        child: Container(
+          decoration: BoxDecoration(
+            color: isDark ? AppColors.darkSurface : Colors.white,
+            borderRadius: BorderRadius.circular(data.sr(12)),
           ),
-        );
-      },
+          clipBehavior: Clip.antiAlias,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if ((preferredImageUri ?? '').trim().isNotEmpty)
+                Positioned.fill(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) => FirestoreImage(
+                      uri: preferredImageUri,
+                      fit: BoxFit.cover,
+                      width: constraints.maxWidth,
+                      height: constraints.maxHeight,
+                      memCacheWidth: memPx,
+                      memCacheHeight: memCacheHeight,
+                      fadeInDuration: Duration.zero,
+                      placeholder: ColoredBox(
+                        color: isDark
+                            ? AppColors.darkSurfaceElevated
+                            : const Color(0xFFE5E7EB),
+                      ),
+                    ),
+                  ),
+                )
+              else
+                ColoredBox(
+                  color: isDark
+                      ? AppColors.darkSurfaceElevated
+                      : const Color(0xFFE5E7EB),
+                ),
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0x0022141E), Color(0x6B22141E)],
+                    stops: [0.7, 1.0],
+                  ),
+                ),
+              ),
+              Positioned(
+                top: data.sy(6),
+                right: data.sx(6),
+                child: InkWell(
+                  onTap: onToggleLike,
+                  child: Icon(
+                    isLiked ? Icons.favorite : Icons.favorite_border_rounded,
+                    color: isLiked ? const Color(0xFFE74C5B) : Colors.white,
+                    size: data.sr(24).clamp(20.0, 24.0),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
