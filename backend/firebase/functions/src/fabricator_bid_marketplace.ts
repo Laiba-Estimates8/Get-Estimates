@@ -1,7 +1,7 @@
 import * as admin from "firebase-admin";
 import * as functions from "firebase-functions/v1";
 
-import {resolveFabricatorType} from "./bid_project_taxonomy";
+import {resolveWorkCategoryCode} from "./bid_project_taxonomy";
 
 if (!admin.apps.length) {
   admin.initializeApp();
@@ -120,7 +120,7 @@ function ensureAuthenticatedCaller(
 
 async function loadAccessProfile(uid: string): Promise<{
   cityNormalized: string;
-  tradeType: string;
+  workCategoryCode: string;
 }> {
   const [userSnap, fabricatorSnap] = await Promise.all([
     db.collection("users").doc(uid).get(),
@@ -132,7 +132,8 @@ async function loadAccessProfile(uid: string): Promise<{
 
   return {
     cityNormalized: cityFromData(userData) || cityFromData(fabricatorData),
-    tradeType: resolveFabricatorType(userData) || resolveFabricatorType(fabricatorData),
+    workCategoryCode:
+      resolveWorkCategoryCode(userData) || resolveWorkCategoryCode(fabricatorData),
   };
 }
 
@@ -191,7 +192,7 @@ export const listFabricatorOpenBidProjects = functions.https.onCall(
     const uid = ensureAuthenticatedCaller(context);
     const accessProfile = await loadAccessProfile(uid);
 
-    if (!accessProfile.cityNormalized || !accessProfile.tradeType) {
+    if (!accessProfile.cityNormalized || !accessProfile.workCategoryCode) {
       return {
         cityNormalized: accessProfile.cityNormalized,
         listings: [],
@@ -224,8 +225,11 @@ export const listFabricatorOpenBidProjects = functions.https.onCall(
         continue;
       }
 
-      const projectTradeType = resolveFabricatorType(data);
-      if (!projectTradeType || projectTradeType !== accessProfile.tradeType) {
+      const projectWorkCategoryCode = resolveWorkCategoryCode(data);
+      if (
+        !projectWorkCategoryCode ||
+        projectWorkCategoryCode !== accessProfile.workCategoryCode
+      ) {
         continue;
       }
 
@@ -265,7 +269,7 @@ export const listFabricatorOpenBidProjects = functions.https.onCall(
     functions.logger.info("listFabricatorOpenBidProjects", {
       uid,
       cityNormalized: accessProfile.cityNormalized,
-      tradeType: accessProfile.tradeType,
+      workCategoryCode: accessProfile.workCategoryCode,
       rawCount: querySnapshot.size,
       resultCount: listings.length,
     });

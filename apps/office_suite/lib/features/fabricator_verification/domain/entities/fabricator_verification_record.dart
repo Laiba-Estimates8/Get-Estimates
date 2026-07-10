@@ -8,8 +8,7 @@ class FabricatorVerificationRecord {
     required this.ownerName,
     required this.phone,
     required this.ntnNumber,
-    required this.fabricatedWorkCategoryCode,
-    required this.fabricatorType,
+    required this.workCategoryCode,
     required this.kycStatus,
     required this.licenseUrl,
     required this.licensePath,
@@ -32,8 +31,7 @@ class FabricatorVerificationRecord {
   final String ownerName;
   final String phone;
   final String ntnNumber;
-  final String fabricatedWorkCategoryCode;
-  final String fabricatorType;
+  final String workCategoryCode;
   final String kycStatus;
   final String licenseUrl;
   final String licensePath;
@@ -69,5 +67,20 @@ class FabricatorVerificationRecord {
         .where((part) => part.isNotEmpty)
         .map((part) => '${part[0].toUpperCase()}${part.substring(1)}')
         .join(' ');
+  }
+
+  String get displayWorkCategory {
+    switch (workCategoryCode.trim().toUpperCase()) {
+      case 'FWC-1':
+        return 'Aluminum, uPVC & Glass';
+      case 'FWC-2':
+        return 'Steel & Iron';
+      case 'FWC-3':
+        return 'Wood';
+      case 'FWC-4':
+        return 'Ceilings';
+      default:
+        return workCategoryCode;
+    }
   }
 }

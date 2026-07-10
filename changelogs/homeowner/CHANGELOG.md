@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/homeowner-app`.
 
 ## Latest Entries
 
+- [2026-07-10](./2026-07-10.md) - Changed homeowner marketplace bid posts to store only one shared `FWC-*` routing code for fabricator matching.
 - [2026-07-09](./2026-07-09.md) - Changed the homeowner product-details hero carousel to fit images by height instead of cropping with cover.
 - [2026-07-08](./2026-07-08.md) - Added app-local OTP launch profiles for homeowner emulator, real-device, test-number, and real-number runs.
 - [2026-07-07](./2026-07-07.md) - Corrected the homeowner migration docs to reflect the remaining core-boundary cleanup lane.

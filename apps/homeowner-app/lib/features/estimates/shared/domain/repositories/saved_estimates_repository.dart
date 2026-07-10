@@ -15,6 +15,8 @@ abstract class SavedEstimatesRepository {
     String? pillarOption,
     String? previewImageAsset,
     String? productId,
+    String? inspirationDesignId,
+    String? productDescription,
     double? materialPricePerSqft,
     bool triggerGlow = true,
   });

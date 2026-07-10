@@ -18,7 +18,7 @@ The shared backend assumes:
 - `users/{uid}` is the canonical shared role/profile document
 - both `role` and `roles[]` may exist during compatibility periods
 - fabricator compatibility may also rely on caller-owned `fabricators/{uid}` or `fabricators_verification/{uid}` documents during shared same-phone multi-role sessions
-- fabricator bid access may also rely on shared user status and trade markers such as `accountStatus`, `verificationStatus`, `fabricatorType`, `workCategoryCode`, and `fabricatedWorkCategoryCode` when legacy role normalization has not fully converged yet
+- fabricator bid access now uses `workCategoryCode` as the shared authoritative trade marker, with legacy fallback reads tolerated temporarily for older documents
 
 ## Role Model
 
