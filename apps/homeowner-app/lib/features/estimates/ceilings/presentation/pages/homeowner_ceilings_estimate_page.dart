@@ -800,6 +800,12 @@ class _HomeOwnerCeilingsEstimatePageState
       productId: widget.productId?.trim().isNotEmpty == true
           ? widget.productId!.trim()
           : null,
+      inspirationDesignId: widget.inspirationDesignId?.trim().isNotEmpty == true
+          ? widget.inspirationDesignId!.trim()
+          : null,
+      productDescription: widget.productDescription?.trim().isNotEmpty == true
+          ? widget.productDescription!.trim()
+          : null,
       materialPricePerSqft: _ratePerSqft,
     );
 
@@ -830,6 +836,14 @@ class _HomeOwnerCeilingsEstimatePageState
     final pid = widget.productId?.trim();
     if (pid != null && pid.isNotEmpty) {
       payload['productId'] = pid;
+    }
+    final inspirationDesignId = widget.inspirationDesignId?.trim();
+    if (inspirationDesignId != null && inspirationDesignId.isNotEmpty) {
+      payload['inspirationDesignId'] = inspirationDesignId;
+    }
+    final productDescription = widget.productDescription?.trim();
+    if (productDescription != null && productDescription.isNotEmpty) {
+      payload['productDescription'] = productDescription;
     }
     final result = await const SavedEstimateCloudService().saveEstimate(
       designId: _designId,
@@ -905,7 +919,7 @@ class _HomeOwnerCeilingsEstimatePageState
         productId: widget.productId,
         inspirationDesignId: widget.inspirationDesignId,
         productDescription: widget.productDescription,
-        productTitle: title,
+        productTitle: flowLabel,
         previewImageAssets: imageUris,
         fallbackPreviewAsset:
             widget.previewImageAsset ?? _fallbackPreviewImageAsset,

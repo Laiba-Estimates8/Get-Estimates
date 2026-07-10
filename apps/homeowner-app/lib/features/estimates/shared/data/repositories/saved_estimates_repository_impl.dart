@@ -24,6 +24,8 @@ class SavedEstimatesRepositoryImpl implements SavedEstimatesRepository {
           pillarOption: entry.pillarOption,
           previewImageAsset: entry.previewImageAsset,
           productId: entry.productId,
+          inspirationDesignId: entry.inspirationDesignId,
+          productDescription: entry.productDescription,
           materialPricePerSqft: entry.materialPricePerSqft,
         ),
       )
@@ -45,6 +47,8 @@ class SavedEstimatesRepositoryImpl implements SavedEstimatesRepository {
     String? pillarOption,
     String? previewImageAsset,
     String? productId,
+    String? inspirationDesignId,
+    String? productDescription,
     double? materialPricePerSqft,
     bool triggerGlow = true,
   }) {
@@ -58,6 +62,8 @@ class SavedEstimatesRepositoryImpl implements SavedEstimatesRepository {
       pillarOption: pillarOption,
       previewImageAsset: previewImageAsset,
       productId: productId,
+      inspirationDesignId: inspirationDesignId,
+      productDescription: productDescription,
       materialPricePerSqft: materialPricePerSqft,
       triggerGlow: triggerGlow,
     );

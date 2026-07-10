@@ -12,6 +12,29 @@ Record a new entry whenever one or more of these change:
 - Storage policy
 - hosting-backed backend contract that changes app/backend behavior
 
+## 2026-07-10 - Single Work-Category Code Contract
+
+- `schema_version`: `2026.07.10.1`
+- `firestore_rules_version`: `2026.07.10.1`
+- `firestore_indexes_version`: `2026.07.08.1`
+- `storage_policy_version`: `2026.07.04.3`
+
+What changed:
+
+- shared fabricator verification writes now store only `workCategoryCode`
+- homeowner marketplace bid posts now store only `workCategoryCode`
+- root Firestore rules now authorize fabricator bid visibility by matching `workCategoryCode`
+- shared Firebase Functions taxonomy helpers now backfill or derive `workCategoryCode` instead of persisting label and trade-type mirror fields
+
+Why:
+
+- fabricator work-category updates were taking too long because the same meaning had to stay synchronized across multiple stored fields
+- keeping one authoritative FWC code reduces update cost, removes mismatch risk, and keeps homeowner-to-fabricator bid filtering on a single shared contract
+
+Related migration record:
+
+- [2026-07-10-001-single-work-category-code-contract.md](./migrations/2026-07-10-001-single-work-category-code-contract.md)
+
 ## 2026-07-09 - Notification Read-State Owner Update Alignment
 
 - `schema_version`: `2026.07.09.1`

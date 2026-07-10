@@ -1022,7 +1022,7 @@ class _HomeOwnerAluminumPanelsSummaryPageState
           selectionLabel: 'Aluminum',
           sectionTitle: 'Panel ${_selectedPanelIndex + 1}',
           inspirationDesignId: widget.designId,
-          productTitle: widget.title,
+          productTitle: flowLabel,
           previewImageUrl: widget.previewImageUrl,
           previewImageAssets: imageUris,
           fallbackPreviewAsset:

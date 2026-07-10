@@ -267,16 +267,13 @@
   ],
   "projectContractRecommendation": {
     "recommendedFields": [
-      "primaryFabricatorType",
-      "allowedFabricatorTypes",
       "workCategoryCode",
-      "workCategoryLabel",
       "scope",
       "subCategoryId",
       "homeownerCity",
       "homeownerCityNormalized"
     ],
-    "visibilityRule": "city matches AND account approved AND project open AND vendor not already responded AND fabricatorType in allowedFabricatorTypes"
+    "visibilityRule": "city matches AND account approved AND project open AND vendor not already responded AND fabricator workCategoryCode matches project workCategoryCode"
   },
   "currentExample": {
     "fabricatorUser": {
@@ -290,17 +287,14 @@
       "normalizedCity": "LAHORE",
       "accountStatus": "approved",
       "verificationStatus": "approved",
-      "workCategoryCode": "FWC-1",
-      "workCategoryLabel": "Aluminum, uPVC & Glass",
-      "fabricatorType": "aluminum_upvc"
+      "workCategoryCode": "FWC-1"
     },
     "fabricatorProfile": {
       "uid": "SviZVpeMxUP8mTzHBotUp5YED2h2",
       "businessAddress": "Lahore",
       "businessLocation": "Lahore",
       "kycStatus": "Approved",
-      "workCategoryCode": "FWC-1",
-      "fabricatorType": "aluminum_upvc"
+      "workCategoryCode": "FWC-1"
     },
     "bidProject": {
       "projectId": "WRf7O3jBkcZ6Yv9ouQWj",
@@ -308,8 +302,6 @@
       "homeownerCity": "Lahore",
       "homeownerCityNormalized": "LAHORE",
       "workCategoryCode": "FWC-2",
-      "workCategoryLabel": "Steel & Iron",
-      "fabricatorType": "iron_steel",
       "status": "Live"
     },
     "evaluation": {
@@ -318,7 +310,7 @@
       "projectOpen": true,
       "tradeMatch": false,
       "shouldQualify": false,
-      "reason": "The fabricator is aluminum_upvc but the bid project is main_gate mapped to iron_steel."
+      "reason": "The fabricator is FWC-1 but the bid project is FWC-2."
     }
   }
 }

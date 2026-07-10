@@ -195,7 +195,8 @@ class _VendorsScreenState extends State<VendorsScreen> {
       return item.businessName.toLowerCase().contains(q) ||
           item.ownerName.toLowerCase().contains(q) ||
           item.phone.toLowerCase().contains(q) ||
-          item.fabricatedWorkCategoryCode.toLowerCase().contains(q);
+          item.workCategoryCode.toLowerCase().contains(q) ||
+          item.displayWorkCategory.toLowerCase().contains(q);
     }).toList();
   }
 
@@ -490,10 +491,10 @@ class _FabricatorCard extends StatelessWidget {
                           icon: Icons.phone_outlined,
                           text: record.phone,
                         ),
-                      if (record.fabricatedWorkCategoryCode.isNotEmpty)
+                      if (record.workCategoryCode.isNotEmpty)
                         _MiniInfo(
                           icon: Icons.category_outlined,
-                          text: record.fabricatedWorkCategoryCode,
+                          text: record.displayWorkCategory,
                         ),
                       if (record.businessAddress.isNotEmpty)
                         _MiniInfo(
@@ -773,17 +774,11 @@ class _ProfileTab extends StatelessWidget {
               label: 'NTN Number',
               value: record.ntnNumber,
             ),
-          if (record.fabricatedWorkCategoryCode.isNotEmpty)
+          if (record.workCategoryCode.isNotEmpty)
             _ProfileRow(
               icon: Icons.category_outlined,
-              label: 'Fabricated Work Category',
-              value: record.fabricatedWorkCategoryCode,
-            ),
-          if (record.fabricatorType.isNotEmpty)
-            _ProfileRow(
-              icon: Icons.account_tree_outlined,
-              label: 'Mapped Fabricator Type',
-              value: record.fabricatorType,
+              label: 'Work Category',
+              value: '${record.displayWorkCategory} (${record.workCategoryCode})',
             ),
           const Divider(height: 24),
           _ProfileRow(

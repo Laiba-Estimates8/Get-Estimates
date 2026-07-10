@@ -206,10 +206,7 @@ Reason:
 
 For `bid_projects`, prefer storing:
 
-- `primaryFabricatorType`
-- `allowedFabricatorTypes`
 - `workCategoryCode`
-- `workCategoryLabel`
 - `scope`
 - `subCategoryId`
 - `homeownerCityNormalized`
@@ -220,20 +217,7 @@ Example:
 {
   "scope": "main_gate",
   "subCategoryId": "main_gate",
-  "primaryFabricatorType": "iron_steel",
-  "allowedFabricatorTypes": ["iron_steel"],
-  "homeownerCityNormalized": "LAHORE"
-}
-```
-
-Example for multi-trade visibility:
-
-```json
-{
-  "scope": "entrance_door",
-  "subCategoryId": "entrance_door",
-  "primaryFabricatorType": "wood",
-  "allowedFabricatorTypes": ["wood", "iron_steel"],
+  "workCategoryCode": "FWC-2",
   "homeownerCityNormalized": "LAHORE"
 }
 ```
@@ -247,7 +231,7 @@ city matches
 AND account is approved
 AND project is open
 AND vendor has not already bid
-AND fabricatorType is in allowedFabricatorTypes
+AND fabricator workCategoryCode matches project workCategoryCode
 ```
 
 ## Known Gaps In Current Implementation
@@ -264,8 +248,8 @@ These gaps should be corrected in code before the full product rule is considere
 
 ## Recommended Implementation Order
 
-1. add `allowedFabricatorTypes` to homeowner marketplace post creation
-2. compute `allowedFabricatorTypes` from main category plus sub-category
-3. update fabricator bid discovery to match against `allowedFabricatorTypes`
+1. keep `workCategoryCode` as the only stored trade-routing field
+2. derive labels from the shared FWC map instead of storing label fields
+3. update fabricator bid discovery to match on `workCategoryCode`
 4. keep city match as a second required filter
 5. hide non-biddable homeowner categories from the fabricator bid marketplace

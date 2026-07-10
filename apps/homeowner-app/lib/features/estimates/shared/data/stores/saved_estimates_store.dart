@@ -14,6 +14,8 @@ class SavedEstimateEntry {
     this.pillarOption,
     this.previewImageAsset,
     this.productId,
+    this.inspirationDesignId,
+    this.productDescription,
     this.materialPricePerSqft,
   });
 
@@ -35,6 +37,8 @@ class SavedEstimateEntry {
 
   /// Firestore `products` doc id when estimate came from inspiration gallery.
   final String? productId;
+  final String? inspirationDesignId;
+  final String? productDescription;
 
   /// Resolved PKR/sq ft used for the estimate total when saved.
   final double? materialPricePerSqft;
@@ -64,6 +68,8 @@ class SavedEstimatesStore {
     String? pillarOption,
     String? previewImageAsset,
     String? productId,
+    String? inspirationDesignId,
+    String? productDescription,
     double? materialPricePerSqft,
     bool triggerGlow = true,
   }) {
@@ -87,6 +93,8 @@ class SavedEstimatesStore {
       pillarOption: pillarOption,
       previewImageAsset: previewImageAsset,
       productId: productId,
+      inspirationDesignId: inspirationDesignId,
+      productDescription: productDescription,
       materialPricePerSqft: materialPricePerSqft,
     );
 
