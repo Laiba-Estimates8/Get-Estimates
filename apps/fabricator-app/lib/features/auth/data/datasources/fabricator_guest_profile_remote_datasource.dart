@@ -55,32 +55,10 @@ class FabricatorGuestProfileRemoteDataSource {
         .collection('fabricators_verification')
         .doc(user.uid)
         .get();
-    final accountStatus = (existing['accountStatus'] ?? '')
-        .toString()
-        .trim()
-        .toLowerCase();
-    final verificationStatus = (existing['verificationStatus'] ?? '')
-        .toString()
-        .trim()
-        .toLowerCase();
-    final isApproved =
-        accountStatus == 'active' ||
-        accountStatus == 'approved' ||
-        verificationStatus == 'approved';
-    final isPending =
-        accountStatus == 'verification_pending' ||
-        accountStatus == 'pending' ||
-        verificationStatus == 'pending';
-    final verificationDocStatus = (verificationDocument.data()?['status'] ?? '')
-        .toString()
-        .trim()
-        .toLowerCase();
-    final hasPendingVerificationSubmission =
-        verificationDocument.exists &&
-        (verificationDocStatus == 'pending' ||
-            verificationDocStatus == 'submitted' ||
-            verificationDocStatus == 'under_review' ||
-            verificationDocStatus == 'awaiting_approval');
+    final fabricatorDocument = await _firestore
+        .collection('fabricators')
+        .doc(user.uid)
+        .get();
 
     final payload = <String, dynamic>{
       'uid': user.uid,
@@ -101,10 +79,13 @@ class FabricatorGuestProfileRemoteDataSource {
       payload['role'] = 'fabricator';
     }
 
-    if (!isApproved && (!isPending || !hasPendingVerificationSubmission)) {
-      payload['accountStatus'] = 'verification_required';
-      payload['verificationStatus'] = 'not_submitted';
-    }
+    final canonicalStatuses = buildFabricatorUserStatusFields(
+      userData: existing,
+      fabricatorData: fabricatorDocument.data(),
+      verificationData: verificationDocument.data(),
+    );
+    payload['accountStatus'] = canonicalStatuses['accountStatus'];
+    payload['verificationStatus'] = canonicalStatuses['verificationStatus'];
     if (!snapshot.exists) {
       payload['role'] = 'fabricator';
       payload['createdAt'] = FieldValue.serverTimestamp();

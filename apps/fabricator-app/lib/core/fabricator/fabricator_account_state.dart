@@ -95,6 +95,173 @@ String normalizedFabricatorVerificationStatus(Map<String, dynamic>? userData) {
       .toLowerCase();
 }
 
+String normalizedFabricatorKycStatus(Map<String, dynamic>? fabricatorData) {
+  return (fabricatorData?['kycStatus'] ?? '').toString().trim().toLowerCase();
+}
+
+String normalizedFabricatorVerificationDocStatus(
+  Map<String, dynamic>? verificationData,
+) {
+  return (verificationData?['status'] ?? '').toString().trim().toLowerCase();
+}
+
+String normalizedFabricatorVerificationDocDecision(
+  Map<String, dynamic>? verificationData,
+) {
+  return (verificationData?['verificationStatus'] ?? '')
+      .toString()
+      .trim()
+      .toLowerCase();
+}
+
+bool isFabricatorApprovedLikeStatus(String value) {
+  if (value.isEmpty) return false;
+  return value == 'active' ||
+      value == 'approved' ||
+      value == 'approval_granted' ||
+      value == 'verified';
+}
+
+bool isFabricatorRejectedLikeStatus(String value) {
+  if (value.isEmpty) return false;
+  return value == 'rejected' ||
+      value == 'declined' ||
+      value == 'verification_rejected' ||
+      value == 'approval_rejected' ||
+      value.contains('reject') ||
+      value.contains('declin');
+}
+
+bool isFabricatorPendingLikeStatus(String value) {
+  if (value.isEmpty) return false;
+  if (value == 'not_submitted') return false;
+  return value == 'verification_pending' ||
+      value == 'pending' ||
+      value == 'submitted' ||
+      value == 'in_review' ||
+      value == 'under_review' ||
+      value == 'awaiting_approval' ||
+      value == 'approval_pending' ||
+      value == 'verification_submitted' ||
+      value.contains('pending') ||
+      value.contains('review') ||
+      value.contains('submitted') ||
+      value.contains('awaiting');
+}
+
+bool _authoritativeFabricatorRecordsRejected({
+  Map<String, dynamic>? fabricatorData,
+  Map<String, dynamic>? verificationData,
+}) {
+  return isFabricatorRejectedLikeStatus(
+        normalizedFabricatorKycStatus(fabricatorData),
+      ) ||
+      isFabricatorRejectedLikeStatus(
+        normalizedFabricatorVerificationDocStatus(verificationData),
+      ) ||
+      isFabricatorRejectedLikeStatus(
+        normalizedFabricatorVerificationDocDecision(verificationData),
+      );
+}
+
+bool _authoritativeFabricatorRecordsApproved({
+  Map<String, dynamic>? fabricatorData,
+  Map<String, dynamic>? verificationData,
+}) {
+  return isFabricatorApprovedLikeStatus(
+        normalizedFabricatorKycStatus(fabricatorData),
+      ) ||
+      isFabricatorApprovedLikeStatus(
+        normalizedFabricatorVerificationDocStatus(verificationData),
+      ) ||
+      isFabricatorApprovedLikeStatus(
+        normalizedFabricatorVerificationDocDecision(verificationData),
+      );
+}
+
+bool _authoritativeFabricatorRecordsPending({
+  Map<String, dynamic>? fabricatorData,
+  Map<String, dynamic>? verificationData,
+}) {
+  return isFabricatorPendingLikeStatus(
+        normalizedFabricatorKycStatus(fabricatorData),
+      ) ||
+      isFabricatorPendingLikeStatus(
+        normalizedFabricatorVerificationDocStatus(verificationData),
+      ) ||
+      isFabricatorPendingLikeStatus(
+        normalizedFabricatorVerificationDocDecision(verificationData),
+      );
+}
+
+Map<String, String> buildFabricatorUserStatusFields({
+  Map<String, dynamic>? userData,
+  Map<String, dynamic>? fabricatorData,
+  Map<String, dynamic>? verificationData,
+}) {
+  if (_authoritativeFabricatorRecordsRejected(
+    fabricatorData: fabricatorData,
+    verificationData: verificationData,
+  )) {
+    return const <String, String>{
+      'accountStatus': 'verification_rejected',
+      'verificationStatus': 'rejected',
+    };
+  }
+
+  if (_authoritativeFabricatorRecordsApproved(
+    fabricatorData: fabricatorData,
+    verificationData: verificationData,
+  )) {
+    return const <String, String>{
+      'accountStatus': 'approved',
+      'verificationStatus': 'approved',
+    };
+  }
+
+  if (_authoritativeFabricatorRecordsPending(
+    fabricatorData: fabricatorData,
+    verificationData: verificationData,
+  )) {
+    return const <String, String>{
+      'accountStatus': 'verification_pending',
+      'verificationStatus': 'pending',
+    };
+  }
+
+  final accountStatus = normalizedFabricatorAccountStatus(userData);
+  final verificationStatus = normalizedFabricatorVerificationStatus(userData);
+
+  if (isFabricatorRejectedLikeStatus(accountStatus) ||
+      isFabricatorRejectedLikeStatus(verificationStatus)) {
+    return const <String, String>{
+      'accountStatus': 'verification_rejected',
+      'verificationStatus': 'rejected',
+    };
+  }
+
+  if (isFabricatorApprovedLikeStatus(accountStatus) ||
+      isFabricatorApprovedLikeStatus(verificationStatus)) {
+    return const <String, String>{
+      'accountStatus': 'approved',
+      'verificationStatus': 'approved',
+    };
+  }
+
+  if (isFabricatorPendingLikeStatus(accountStatus) ||
+      isFabricatorPendingLikeStatus(verificationStatus)) {
+    return const <String, String>{
+      'accountStatus': 'verification_pending',
+      'verificationStatus': 'pending',
+    };
+  }
+
+  return const <String, String>{
+    'accountStatus': 'verification_required',
+    'verificationStatus': 'not_submitted',
+  };
+}
+
 bool isFabricatorRoleAllowed(Map<String, dynamic>? userData) {
   return userHasNormalizedRole(userData, 'fabricator') ||
       userHasNormalizedRole(userData, 'admin') ||
@@ -103,52 +270,88 @@ bool isFabricatorRoleAllowed(Map<String, dynamic>? userData) {
 }
 
 bool isFabricatorApprovedUser(Map<String, dynamic>? userData) {
+  return isFabricatorApprovedUserRecords(userData: userData);
+}
+
+bool isFabricatorApprovedUserRecords({
+  Map<String, dynamic>? userData,
+  Map<String, dynamic>? fabricatorData,
+  Map<String, dynamic>? verificationData,
+}) {
   if (!isFabricatorRoleAllowed(userData)) return false;
-  final accountStatus = normalizedFabricatorAccountStatus(userData);
-  final verificationStatus = normalizedFabricatorVerificationStatus(userData);
-  return accountStatus == 'active' ||
-      accountStatus == 'approved' ||
-      verificationStatus == 'approved';
+  final statuses = buildFabricatorUserStatusFields(
+    userData: userData,
+    fabricatorData: fabricatorData,
+    verificationData: verificationData,
+  );
+  return statuses['verificationStatus'] == 'approved';
 }
 
 bool isFabricatorPendingApprovalUser(Map<String, dynamic>? userData) {
-  if (!isFabricatorRoleAllowed(userData)) return false;
-  final accountStatus = normalizedFabricatorAccountStatus(userData);
-  final verificationStatus = normalizedFabricatorVerificationStatus(userData);
-  if (verificationStatus == 'not_submitted') {
-    return false;
-  }
-  bool isPendingLike(String value) {
-    if (value.isEmpty) return false;
-    return value == 'verification_pending' ||
-        value == 'pending' ||
-        value == 'submitted' ||
-        value == 'in_review' ||
-        value == 'under_review' ||
-        value == 'awaiting_approval' ||
-        value == 'approval_pending' ||
-        value == 'verification_submitted' ||
-        value.contains('pending') ||
-        value.contains('review') ||
-        value.contains('submitted') ||
-        value.contains('awaiting');
-  }
+  return isFabricatorPendingApprovalUserRecords(userData: userData);
+}
 
-  return isPendingLike(accountStatus) || isPendingLike(verificationStatus);
+bool isFabricatorPendingApprovalUserRecords({
+  Map<String, dynamic>? userData,
+  Map<String, dynamic>? fabricatorData,
+  Map<String, dynamic>? verificationData,
+}) {
+  if (!isFabricatorRoleAllowed(userData)) return false;
+  final statuses = buildFabricatorUserStatusFields(
+    userData: userData,
+    fabricatorData: fabricatorData,
+    verificationData: verificationData,
+  );
+  return statuses['verificationStatus'] == 'pending';
 }
 
 bool isFabricatorVerificationRequiredUser(Map<String, dynamic>? userData) {
+  return isFabricatorVerificationRequiredUserRecords(userData: userData);
+}
+
+bool isFabricatorVerificationRequiredUserRecords({
+  Map<String, dynamic>? userData,
+  Map<String, dynamic>? fabricatorData,
+  Map<String, dynamic>? verificationData,
+}) {
   if (!isFabricatorRoleAllowed(userData)) return false;
-  if (isFabricatorApprovedUser(userData) ||
-      isFabricatorPendingApprovalUser(userData)) {
+  if (isFabricatorApprovedUserRecords(
+        userData: userData,
+        fabricatorData: fabricatorData,
+        verificationData: verificationData,
+      ) ||
+      isFabricatorPendingApprovalUserRecords(
+        userData: userData,
+        fabricatorData: fabricatorData,
+        verificationData: verificationData,
+      ) ||
+      isFabricatorRejectedUserRecords(
+        userData: userData,
+        fabricatorData: fabricatorData,
+        verificationData: verificationData,
+      )) {
     return false;
   }
-  final accountStatus = normalizedFabricatorAccountStatus(userData);
-  final verificationStatus = normalizedFabricatorVerificationStatus(userData);
-  return accountStatus.isEmpty ||
-      accountStatus == 'verification_required' ||
-      verificationStatus.isEmpty ||
-      verificationStatus == 'not_submitted';
+  final statuses = buildFabricatorUserStatusFields(
+    userData: userData,
+    fabricatorData: fabricatorData,
+    verificationData: verificationData,
+  );
+  return statuses['verificationStatus'] == 'not_submitted';
+}
+
+bool isFabricatorRejectedUserRecords({
+  Map<String, dynamic>? userData,
+  Map<String, dynamic>? fabricatorData,
+  Map<String, dynamic>? verificationData,
+}) {
+  if (!isFabricatorRoleAllowed(userData)) return false;
+  final statuses = buildFabricatorUserStatusFields(
+    userData: userData,
+    fabricatorData: fabricatorData,
+    verificationData: verificationData,
+  );
+  return statuses['verificationStatus'] == 'rejected';
 }
 
 String routeForFabricatorUserState(Map<String, dynamic>? userData) {
