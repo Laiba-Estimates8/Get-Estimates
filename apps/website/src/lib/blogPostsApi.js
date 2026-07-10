@@ -38,10 +38,6 @@ function readEnv(name) {
   return import.meta.env?.[name]?.toString().trim() ?? "";
 }
 
-function fieldMaskQuery(fields) {
-  return fields.map((field) => `&mask.fieldPaths=${encodeURIComponent(field)}`).join("");
-}
-
 function firestoreValueToJs(value) {
   if (!value || typeof value !== "object") return null;
   if ("stringValue" in value) return value.stringValue;
@@ -134,7 +130,7 @@ async function loadPublishedBlogPosts() {
   }
 
   const endpoint =
-    `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents:runQuery?key=${apiKey}${fieldMaskQuery(BLOG_FIELD_MASKS)}`;
+    `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents:runQuery?key=${apiKey}`;
 
   const response = await fetch(endpoint, {
     method: "POST",
@@ -142,6 +138,9 @@ async function loadPublishedBlogPosts() {
     body: JSON.stringify({
       structuredQuery: {
         from: [{ collectionId: "blog_posts" }],
+        select: {
+          fields: BLOG_FIELD_MASKS.map((fieldPath) => ({ fieldPath })),
+        },
         where: {
           fieldFilter: {
             field: { fieldPath: "status" },
