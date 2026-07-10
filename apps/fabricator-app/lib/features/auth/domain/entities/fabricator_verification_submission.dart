@@ -3,7 +3,7 @@ class FabricatorVerificationSubmission {
     required this.companyName,
     required this.companyPersonName,
     required this.ntnNumber,
-    required this.fabricatedWorkCategoryCode,
+    required this.workCategoryCode,
     required this.contactPersonName,
     required this.contactPersonMobileNumber,
     required this.businessLocation,
@@ -14,7 +14,7 @@ class FabricatorVerificationSubmission {
   final String companyName;
   final String companyPersonName;
   final String ntnNumber;
-  final String fabricatedWorkCategoryCode;
+  final String workCategoryCode;
   final String contactPersonName;
   final String contactPersonMobileNumber;
   final String businessLocation;

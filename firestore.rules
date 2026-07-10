@@ -471,10 +471,6 @@ service cloud.firestore {
           ]
         ) ||
         (
-          'fabricatorType' in data &&
-          isFabricatorTradeType(data.fabricatorType)
-        ) ||
-        (
           'workCategoryCode' in data &&
           data.workCategoryCode is string &&
           data.workCategoryCode != ''
@@ -563,11 +559,7 @@ service cloud.firestore {
         'ownerName',
         'companyPersonName',
         'ntnNumber',
-        'fabricatedWorkCategoryCode',
-        'fabricatedWorkCategoryLabel',
         'workCategoryCode',
-        'workCategoryLabel',
-        'fabricatorType',
         'contactPersonName',
         'phone',
         'contactPersonMobileNumber',
@@ -590,11 +582,7 @@ service cloud.firestore {
         'ownerName',
         'companyPersonName',
         'ntnNumber',
-        'fabricatedWorkCategoryCode',
-        'fabricatedWorkCategoryLabel',
         'workCategoryCode',
-        'workCategoryLabel',
-        'fabricatorType',
         'contactPersonName',
         'phone',
         'contactPersonMobileNumber',
@@ -613,10 +601,6 @@ service cloud.firestore {
         request.resource.data.uid == request.auth.uid &&
         request.resource.data.keys().hasOnly(fabricatorOwnerProfileCreateKeys()) &&
         (
-          !('fabricatorType' in request.resource.data) ||
-          isFabricatorTradeType(request.resource.data.fabricatorType)
-        ) &&
-        (
           !('kycStatus' in request.resource.data) ||
           (
             request.resource.data.kycStatus is string &&
@@ -634,10 +618,6 @@ service cloud.firestore {
         request.resource.data.uid == request.auth.uid &&
         request.resource.data.diff(resource.data).changedKeys().hasOnly(
           fabricatorOwnerProfileUpdateKeys()
-        ) &&
-        (
-          !('fabricatorType' in request.resource.data) ||
-          isFabricatorTradeType(request.resource.data.fabricatorType)
         ) &&
         (
           !('kycStatus' in request.resource.data) ||
@@ -659,11 +639,7 @@ service cloud.firestore {
         'companyName',
         'companyPersonName',
         'ntnNumber',
-        'fabricatedWorkCategoryCode',
-        'fabricatedWorkCategoryLabel',
         'workCategoryCode',
-        'workCategoryLabel',
-        'fabricatorType',
         'contactPersonName',
         'contactPersonMobileNumber',
         'businessLocation',
@@ -684,11 +660,7 @@ service cloud.firestore {
         'companyName',
         'companyPersonName',
         'ntnNumber',
-        'fabricatedWorkCategoryCode',
-        'fabricatedWorkCategoryLabel',
         'workCategoryCode',
-        'workCategoryLabel',
-        'fabricatorType',
         'contactPersonName',
         'contactPersonMobileNumber',
         'businessLocation',
@@ -709,10 +681,6 @@ service cloud.firestore {
           fabricatorOwnerVerificationCreateKeys()
         ) &&
         (
-          !('fabricatorType' in request.resource.data) ||
-          isFabricatorTradeType(request.resource.data.fabricatorType)
-        ) &&
-        (
           'status' in request.resource.data &&
           request.resource.data.status is string &&
           request.resource.data.status.lower() in ['pending', 'submitted', 'resubmitted']
@@ -729,10 +697,6 @@ service cloud.firestore {
         request.resource.data.fabricatorId == request.auth.uid &&
         request.resource.data.diff(resource.data).changedKeys().hasOnly(
           fabricatorOwnerVerificationUpdateKeys()
-        ) &&
-        (
-          !('fabricatorType' in request.resource.data) ||
-          isFabricatorTradeType(request.resource.data.fabricatorType)
         ) &&
         (
           'status' in request.resource.data &&
@@ -791,69 +755,103 @@ service cloud.firestore {
           : '';
     }
 
-    function tradeTypeFromFabricatedWorkCategoryCode(code) {
-      return code == 'FWC-1' ? 'aluminum_upvc' :
-        code == 'FWC-2' ? 'iron_steel' :
-        code == 'FWC-3' ? 'wood' :
-        code == 'FWC-4' ? 'ceilings' : '';
+    function normalizeWorkCategoryCode(code) {
+      return code is string && code in ['FWC-1', 'FWC-2', 'FWC-3', 'FWC-4']
+        ? code
+        : '';
     }
 
-    /// Three trades on `users/{uid}.fabricatorType` (or legacy `categoryId`).
-    function fabricatorTradeTypeFromUser() {
-      let fabricatedWorkCategoryCode = userDocExists() &&
-        userDoc().data.fabricatedWorkCategoryCode is string
-          ? userDoc().data.fabricatedWorkCategoryCode
-          : (
-            userDocExists() && userDoc().data.workCategoryCode is string
-              ? userDoc().data.workCategoryCode
-              : (
-                hasOwnFabricatorProfileDoc() &&
-                ownFabricatorDoc().data.workCategoryCode is string
-                  ? ownFabricatorDoc().data.workCategoryCode
-                  : ''
-              )
-          );
-      let fabricatedWorkCategoryTrade =
-        tradeTypeFromFabricatedWorkCategoryCode(fabricatedWorkCategoryCode);
-      let ft = userDocExists() && userDoc().data.fabricatorType is string
-        ? userDoc().data.fabricatorType
+    function workCategoryCodeFromLegacyUserCategoryId(categoryId) {
+      return categoryId == 'windows' || categoryId == 'wardrobe_panels'
+        ? 'FWC-1'
         : (
-          hasOwnFabricatorProfileDoc() &&
-          ownFabricatorDoc().data.fabricatorType is string
-            ? ownFabricatorDoc().data.fabricatorType
-            : ''
-        );
-      return fabricatedWorkCategoryTrade != '' ? fabricatedWorkCategoryTrade :
-        (isFabricatorTradeType(ft) ? ft :
-        tradeTypeFromLegacyCategoryId(
-          userDocExists() && userDoc().data.categoryId is string
-            ? userDoc().data.categoryId
-            : (
-              hasOwnFabricatorProfileDoc() &&
-              ownFabricatorDoc().data.categoryId is string
-                ? ownFabricatorDoc().data.categoryId
-                : ''
-            )
-        ));
+          categoryId == 'safety_grills' ||
+          categoryId == 'doors_gate' ||
+          categoryId == 'railings_grills'
+        )
+          ? 'FWC-2'
+          : categoryId == 'ceilings'
+            ? 'FWC-4'
+            : '';
     }
 
-    function fabricatorTradeTypeFromProject(project) {
-      let ft = project.fabricatorType;
+    function workCategoryCodeFromProjectScope(project) {
       let scopeTrade = tradeTypeFromProjectScope(
         project.scope is string ? project.scope : ''
       );
       let payloadTrade = tradeTypeFromEstimatePayload(project);
-      return isFabricatorTradeType(ft) ? ft :
-        (scopeTrade != '' ? scopeTrade :
-        (payloadTrade != '' ? payloadTrade :
-        tradeTypeFromLegacyProjectCategoryId(
-          project.categoryId is string ? project.categoryId : ''
-        )));
+      return scopeTrade == 'aluminum_upvc' || payloadTrade == 'aluminum_upvc'
+        ? 'FWC-1'
+        : scopeTrade == 'iron_steel'
+          ? 'FWC-2'
+          : scopeTrade == 'wood'
+            ? 'FWC-3'
+            : scopeTrade == 'ceilings'
+              ? 'FWC-4'
+              : '';
+    }
+
+    function workCategoryCodeFromLegacyProjectCategoryId(categoryId) {
+      let tradeType = tradeTypeFromLegacyProjectCategoryId(categoryId);
+      return tradeType == 'aluminum_upvc'
+        ? 'FWC-1'
+        : tradeType == 'iron_steel'
+          ? 'FWC-2'
+          : tradeType == 'wood'
+            ? 'FWC-3'
+            : tradeType == 'ceilings'
+              ? 'FWC-4'
+              : '';
+    }
+
+    function workCategoryCodeFromUser() {
+      return normalizeWorkCategoryCode(
+        userDocExists() && userDoc().data.workCategoryCode is string
+          ? userDoc().data.workCategoryCode
+          : (
+            hasOwnFabricatorProfileDoc() &&
+            ownFabricatorDoc().data.workCategoryCode is string
+              ? ownFabricatorDoc().data.workCategoryCode
+              : (
+                userDocExists() &&
+                userDoc().data.fabricatedWorkCategoryCode is string
+                  ? userDoc().data.fabricatedWorkCategoryCode
+                  : workCategoryCodeFromLegacyUserCategoryId(
+                    userDocExists() && userDoc().data.categoryId is string
+                      ? userDoc().data.categoryId
+                      : (
+                        hasOwnFabricatorProfileDoc() &&
+                        ownFabricatorDoc().data.categoryId is string
+                          ? ownFabricatorDoc().data.categoryId
+                          : ''
+                      )
+                  )
+              )
+          )
+      );
+    }
+
+    function workCategoryCodeFromProject(project) {
+      return normalizeWorkCategoryCode(
+        project.workCategoryCode is string
+          ? project.workCategoryCode
+          : (
+            project.fabricatedWorkCategoryCode is string
+              ? project.fabricatedWorkCategoryCode
+              : (
+                workCategoryCodeFromProjectScope(project) != ''
+                  ? workCategoryCodeFromProjectScope(project)
+                  : workCategoryCodeFromLegacyProjectCategoryId(
+                    project.categoryId is string ? project.categoryId : ''
+                  )
+              )
+          )
+      );
     }
 
     function fabricatorCanAccessBidTaxonomy(project) {
-      return fabricatorTradeTypeFromUser() != '' &&
-        fabricatorTradeTypeFromUser() == fabricatorTradeTypeFromProject(project);
+      return workCategoryCodeFromUser() != '' &&
+        workCategoryCodeFromUser() == workCategoryCodeFromProject(project);
     }
 
     function normalizedBidCity(value) {
@@ -1279,11 +1277,7 @@ service cloud.firestore {
           'ownerName',
           'companyPersonName',
           'ntnNumber',
-          'fabricatedWorkCategoryCode',
-          'fabricatedWorkCategoryLabel',
           'workCategoryCode',
-          'workCategoryLabel',
-          'fabricatorType',
           'contactPersonName',
           'phone',
           'contactPersonMobileNumber',
@@ -1314,11 +1308,7 @@ service cloud.firestore {
           'ownerName',
           'companyPersonName',
           'ntnNumber',
-          'fabricatedWorkCategoryCode',
-          'fabricatedWorkCategoryLabel',
           'workCategoryCode',
-          'workCategoryLabel',
-          'fabricatorType',
           'contactPersonName',
           'phone',
           'contactPersonMobileNumber',
@@ -1358,11 +1348,7 @@ service cloud.firestore {
           'companyName',
           'companyPersonName',
           'ntnNumber',
-          'fabricatedWorkCategoryCode',
-          'fabricatedWorkCategoryLabel',
           'workCategoryCode',
-          'workCategoryLabel',
-          'fabricatorType',
           'contactPersonName',
           'contactPersonMobileNumber',
           'businessLocation',
@@ -1392,11 +1378,7 @@ service cloud.firestore {
           'companyName',
           'companyPersonName',
           'ntnNumber',
-          'fabricatedWorkCategoryCode',
-          'fabricatedWorkCategoryLabel',
           'workCategoryCode',
-          'workCategoryLabel',
-          'fabricatorType',
           'contactPersonName',
           'contactPersonMobileNumber',
           'businessLocation',

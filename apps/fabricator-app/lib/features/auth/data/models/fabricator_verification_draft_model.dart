@@ -5,7 +5,7 @@ class FabricatorVerificationDraftModel {
     required this.companyName,
     required this.companyPersonName,
     required this.ntnNumber,
-    required this.fabricatedWorkCategoryCode,
+    required this.workCategoryCode,
     required this.contactPersonName,
     required this.contactPersonMobileNumber,
     required this.businessLocation,
@@ -20,7 +20,7 @@ class FabricatorVerificationDraftModel {
       companyName: draft.companyName,
       companyPersonName: draft.companyPersonName,
       ntnNumber: draft.ntnNumber,
-      fabricatedWorkCategoryCode: draft.fabricatedWorkCategoryCode,
+      workCategoryCode: draft.workCategoryCode,
       contactPersonName: draft.contactPersonName,
       contactPersonMobileNumber: draft.contactPersonMobileNumber,
       businessLocation: draft.businessLocation,
@@ -36,8 +36,10 @@ class FabricatorVerificationDraftModel {
       companyName: (json['companyName'] as String?) ?? '',
       companyPersonName: (json['companyPersonName'] as String?) ?? '',
       ntnNumber: (json['ntnNumber'] as String?) ?? '',
-      fabricatedWorkCategoryCode:
-          (json['fabricatedWorkCategoryCode'] as String?) ?? '',
+      workCategoryCode:
+          (json['workCategoryCode'] as String?) ??
+          (json['fabricatedWorkCategoryCode'] as String?) ??
+          '',
       contactPersonName: (json['contactPersonName'] as String?) ?? '',
       contactPersonMobileNumber:
           (json['contactPersonMobileNumber'] as String?) ?? '',
@@ -50,7 +52,7 @@ class FabricatorVerificationDraftModel {
   final String companyName;
   final String companyPersonName;
   final String ntnNumber;
-  final String fabricatedWorkCategoryCode;
+  final String workCategoryCode;
   final String contactPersonName;
   final String contactPersonMobileNumber;
   final String businessLocation;
@@ -62,7 +64,7 @@ class FabricatorVerificationDraftModel {
       companyName: companyName,
       companyPersonName: companyPersonName,
       ntnNumber: ntnNumber,
-      fabricatedWorkCategoryCode: fabricatedWorkCategoryCode,
+      workCategoryCode: workCategoryCode,
       contactPersonName: contactPersonName,
       contactPersonMobileNumber: contactPersonMobileNumber,
       businessLocation: businessLocation,
@@ -76,7 +78,7 @@ class FabricatorVerificationDraftModel {
       'companyName': companyName,
       'companyPersonName': companyPersonName,
       'ntnNumber': ntnNumber,
-      'fabricatedWorkCategoryCode': fabricatedWorkCategoryCode,
+      'workCategoryCode': workCategoryCode,
       'contactPersonName': contactPersonName,
       'contactPersonMobileNumber': contactPersonMobileNumber,
       'businessLocation': businessLocation,
