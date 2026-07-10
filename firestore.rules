@@ -1100,7 +1100,8 @@ service cloud.firestore {
         isProjectAdminUid() ||
         isEmailSuperAdmin()
       );
-      allow list: if isSignedIn();
+      allow list: if isSignedIn() &&
+        canReadBidProject(resource.data);
       allow create: if isSignedIn() &&
         isHomeownerAppUser() &&
         request.resource.data.homeownerId == request.auth.uid &&
