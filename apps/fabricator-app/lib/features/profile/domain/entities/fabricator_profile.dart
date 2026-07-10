@@ -5,6 +5,8 @@ class FabricatorProfile {
     required this.phoneNumber,
     required this.email,
     required this.about,
+    required this.workCategoryCode,
+    required this.workCategoryLabel,
     required this.hasPasswordProvider,
   });
 
@@ -13,6 +15,8 @@ class FabricatorProfile {
   final String phoneNumber;
   final String email;
   final String about;
+  final String workCategoryCode;
+  final String workCategoryLabel;
   final bool hasPasswordProvider;
 
   String get displayName => fullName.trim().isEmpty ? 'User' : fullName.trim();
@@ -35,6 +39,18 @@ class FabricatorProfile {
   String get displayAbout => about.trim().isEmpty
       ? 'Professional fabricator available for residential and commercial projects.'
       : about.trim();
+
+  bool get hasWorkCategory =>
+      workCategoryLabel.trim().isNotEmpty || workCategoryCode.trim().isNotEmpty;
+
+  String get displayWorkCategory {
+    final label = workCategoryLabel.trim();
+    if (label.isNotEmpty) {
+      return label;
+    }
+    final code = workCategoryCode.trim();
+    return code.isEmpty ? 'Not selected' : code;
+  }
 
   String get initials {
     final parts = displayName.split(RegExp(r'\s+'));
