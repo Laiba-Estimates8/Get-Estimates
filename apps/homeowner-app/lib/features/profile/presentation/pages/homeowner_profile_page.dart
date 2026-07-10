@@ -88,6 +88,8 @@ class _HomeownerProfileView extends StatelessWidget {
     if (!confirmed || !context.mounted) return;
     _logAction('profile_logout_confirmed', AppRouter.homeOwnerProfile);
     await context.read<HomeownerProfileCubit>().logout();
+    if (!context.mounted) return;
+    _returnSignedOutUserToHome(context);
   }
 
   Future<void> _confirmDeleteAccount(BuildContext context) async {
@@ -103,6 +105,17 @@ class _HomeownerProfileView extends StatelessWidget {
     if (!confirmed || !context.mounted) return;
     _logAction('profile_delete_confirmed', AppRouter.homeOwnerProfile);
     await context.read<HomeownerProfileCubit>().deleteAccount();
+    if (!context.mounted) return;
+    _returnSignedOutUserToHome(context);
+  }
+
+  void _returnSignedOutUserToHome(BuildContext context) {
+    final shell = tryReadHomeOwnerDashboardShellHost(context);
+    if (shell != null) {
+      shell.selectHomeOwnerMainTab(0);
+      return;
+    }
+    AppRouter.go(context, AppRouter.homeOwnerInterface);
   }
 
   void _onProfileBackPressed(BuildContext context) {
