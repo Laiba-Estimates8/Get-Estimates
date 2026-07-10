@@ -190,8 +190,6 @@ class FabricatorCategoryMap {
   );
 
   static const wardrobePanelsSubCategories = <FabricatorCategoryItem>[
-    kitchenWardrobe,
-    clothingWardrobe,
     aluminumPanel,
   ];
 
@@ -209,7 +207,7 @@ class FabricatorCategoryMap {
     };
 
     return {
-      'version': 3,
+      'version': 4,
       'mainCategories': mainCategories.map(mapItem).toList(),
       'subCategories': {
         'doors_gate': doorsAndGateSubCategories.map(mapItem).toList(),

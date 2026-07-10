@@ -30,8 +30,10 @@ class OfficeTimingScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Office Timing',
-                style: AppText.h2.copyWith(fontWeight: FontWeight.w700)),
+            Text(
+              'Office Timing',
+              style: AppText.h2.copyWith(fontWeight: FontWeight.w700),
+            ),
             const SizedBox(height: 4),
             Text(
               'Set duty start/end time per department. Late rules and default late fee are applied in salary logs.',
@@ -53,7 +55,8 @@ class OfficeTimingScreen extends StatelessWidget {
                     final sm = (data['startMinute'] as num?)?.toInt() ?? 0;
                     final eh = (data['endHour'] as num?)?.toInt() ?? 18;
                     final em = (data['endMinute'] as num?)?.toInt() ?? 0;
-                    final grace = (data['lateGraceMinutes'] as num?)?.toInt() ??
+                    final grace =
+                        (data['lateGraceMinutes'] as num?)?.toInt() ??
                         (data['graceMinutes'] as num?)?.toInt() ??
                         15;
                     final lateFee =
@@ -72,22 +75,29 @@ class OfficeTimingScreen extends StatelessWidget {
                                     child: Text(
                                       dept.label,
                                       style: AppText.body.copyWith(
-                                          fontWeight: FontWeight.w700),
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                     ),
                                   ),
                                   OutlinedButton.icon(
                                     onPressed: () => _openEditDialog(
                                       context: context,
                                       dept: dept,
-                                      initialStart:
-                                          TimeOfDay(hour: sh, minute: sm),
-                                      initialEnd:
-                                          TimeOfDay(hour: eh, minute: em),
+                                      initialStart: TimeOfDay(
+                                        hour: sh,
+                                        minute: sm,
+                                      ),
+                                      initialEnd: TimeOfDay(
+                                        hour: eh,
+                                        minute: em,
+                                      ),
                                       initialGrace: grace,
                                       initialLateFee: lateFee,
                                     ),
-                                    icon: const Icon(Icons.edit_outlined,
-                                        size: 16),
+                                    icon: const Icon(
+                                      Icons.edit_outlined,
+                                      size: 16,
+                                    ),
                                     label: const Text('Edit'),
                                   ),
                                 ],
@@ -101,7 +111,8 @@ class OfficeTimingScreen extends StatelessWidget {
                                   _tag('End: ${_fmt(eh, em)}'),
                                   _tag('Grace: ${grace}m'),
                                   _tag(
-                                      'Late fee/day: PKR ${lateFee.toStringAsFixed(0)}'),
+                                    'Late fee/day: PKR ${lateFee.toStringAsFixed(0)}',
+                                  ),
                                 ],
                               ),
                             ],
@@ -148,8 +159,9 @@ class OfficeTimingScreen extends StatelessWidget {
     var start = initialStart;
     var end = initialEnd;
     final graceCtrl = TextEditingController(text: initialGrace.toString());
-    final lateFeeCtrl =
-        TextEditingController(text: initialLateFee.toStringAsFixed(0));
+    final lateFeeCtrl = TextEditingController(
+      text: initialLateFee.toStringAsFixed(0),
+    );
     final formKey = GlobalKey<FormState>();
 
     await showDialog<void>(
@@ -216,7 +228,8 @@ class OfficeTimingScreen extends StatelessWidget {
                       TextFormField(
                         controller: lateFeeCtrl,
                         keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true),
+                          decimal: true,
+                        ),
                         decoration: const InputDecoration(
                           labelText: 'Default late fee per day (PKR)',
                           border: OutlineInputBorder(),
@@ -247,17 +260,17 @@ class OfficeTimingScreen extends StatelessWidget {
                         .collection('office_timing')
                         .doc(dept.key)
                         .set({
-                      'department': dept.key,
-                      'departmentLabel': dept.label,
-                      'startHour': start.hour,
-                      'startMinute': start.minute,
-                      'endHour': end.hour,
-                      'endMinute': end.minute,
-                      'graceMinutes': grace,
-                      'lateGraceMinutes': grace,
-                      'lateFeePerDay': lateFee,
-                      'updatedAt': FieldValue.serverTimestamp(),
-                    }, SetOptions(merge: true));
+                          'department': dept.key,
+                          'departmentLabel': dept.label,
+                          'startHour': start.hour,
+                          'startMinute': start.minute,
+                          'endHour': end.hour,
+                          'endMinute': end.minute,
+                          'graceMinutes': grace,
+                          'lateGraceMinutes': grace,
+                          'lateFeePerDay': lateFee,
+                          'updatedAt': FieldValue.serverTimestamp(),
+                        }, SetOptions(merge: true));
                     if (!ctx.mounted) return;
                     Navigator.of(ctx).pop();
                     ScaffoldMessenger.of(context).showSnackBar(

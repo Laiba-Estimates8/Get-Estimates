@@ -55,8 +55,9 @@ class HomeownerNotificationPayload {
 
   Map<String, dynamic> toMap() => Map<String, dynamic>.from(_data);
 
-  HomeownerNotificationAction get action =>
-      parseHomeownerNotificationAction(_data[kHomeownerNotificationActionKey]?.toString());
+  HomeownerNotificationAction get action => parseHomeownerNotificationAction(
+    _data[kHomeownerNotificationActionKey]?.toString(),
+  );
 
   String get bidProjectId => (_data['bidProjectId'] ?? '').toString().trim();
 
@@ -70,10 +71,9 @@ class HomeownerNotificationPayload {
     required String peerTitle,
   }) {
     return {
-      kHomeownerNotificationActionKey:
-          homeownerNotificationActionValue(
-            HomeownerNotificationAction.fabricatorChat,
-          ),
+      kHomeownerNotificationActionKey: homeownerNotificationActionValue(
+        HomeownerNotificationAction.fabricatorChat,
+      ),
       'bidProjectId': bidProjectId,
       'vendorId': vendorId,
       'peerTitle': peerTitle,
@@ -82,10 +82,9 @@ class HomeownerNotificationPayload {
 
   static Map<String, dynamic> supportChat() {
     return {
-      kHomeownerNotificationActionKey:
-          homeownerNotificationActionValue(
-            HomeownerNotificationAction.supportChat,
-          ),
+      kHomeownerNotificationActionKey: homeownerNotificationActionValue(
+        HomeownerNotificationAction.supportChat,
+      ),
     };
   }
 }

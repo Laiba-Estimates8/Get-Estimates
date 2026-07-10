@@ -61,8 +61,7 @@ class _CXHomeView extends StatelessWidget {
         final open = tickets.where((t) => t.statusKey == 'open').length;
         final inProg = tickets.where((t) => t.statusKey == 'pending').length;
         final resolved = tickets
-            .where((t) =>
-                t.statusKey == 'resolved' || t.statusKey == 'closed')
+            .where((t) => t.statusKey == 'resolved' || t.statusKey == 'closed')
             .length;
         return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: FirebaseFirestore.instance
@@ -70,7 +69,8 @@ class _CXHomeView extends StatelessWidget {
               .orderBy('createdAt', descending: true)
               .snapshots(),
           builder: (context, bidSnap) {
-            final bidDocs = bidSnap.data?.docs ??
+            final bidDocs =
+                bidSnap.data?.docs ??
                 const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
             final newBids = _newBidsCount(bidDocs);
 
@@ -87,7 +87,9 @@ class _CXHomeView extends StatelessWidget {
                         color: Colors.orange,
                         icon: Icons.mark_email_unread_outlined,
                         onTap: () => RoleDashboardWithModules.openModule(
-                            context, routeTickets),
+                          context,
+                          routeTickets,
+                        ),
                       ),
                       const SizedBox(width: 8),
                       _CXStat(
@@ -96,7 +98,9 @@ class _CXHomeView extends StatelessWidget {
                         color: Colors.blue,
                         icon: Icons.hourglass_top_outlined,
                         onTap: () => RoleDashboardWithModules.openModule(
-                            context, routeTickets),
+                          context,
+                          routeTickets,
+                        ),
                       ),
                       const SizedBox(width: 8),
                       _CXStat(
@@ -105,7 +109,9 @@ class _CXHomeView extends StatelessWidget {
                         color: Colors.green,
                         icon: Icons.verified_outlined,
                         onTap: () => RoleDashboardWithModules.openModule(
-                            context, routeTickets),
+                          context,
+                          routeTickets,
+                        ),
                       ),
                       const SizedBox(width: 8),
                       _CXStat(
@@ -114,7 +120,9 @@ class _CXHomeView extends StatelessWidget {
                         color: Colors.purple,
                         icon: Icons.visibility_outlined,
                         onTap: () => RoleDashboardWithModules.openModule(
-                            context, routeBidEye),
+                          context,
+                          routeBidEye,
+                        ),
                       ),
                     ],
                   ),
@@ -124,28 +132,37 @@ class _CXHomeView extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Support Tickets',
-                          style: TextStyle(
-                              fontWeight: FontWeight.bold, fontSize: 16)),
+                      const Text(
+                        'Support Tickets',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
                       FilledButton.icon(
                         onPressed: () => _createTicket(context, service),
                         icon: const Icon(Icons.add, size: 18),
                         label: const Text('New Ticket'),
                         style: FilledButton.styleFrom(
-                            backgroundColor:
-                                Theme.of(context).colorScheme.primary),
+                          backgroundColor: Theme.of(
+                            context,
+                          ).colorScheme.primary,
+                        ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 8),
                   if (tickets.isEmpty)
                     const Card(
-                        child: Padding(
-                            padding: EdgeInsets.all(24),
-                            child: Center(child: Text('No tickets yet.'))))
+                      child: Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Center(child: Text('No tickets yet.')),
+                      ),
+                    )
                   else
-                    ...tickets
-                        .map((t) => _TicketCard(ticket: t, service: service)),
+                    ...tickets.map(
+                      (t) => _TicketCard(ticket: t, service: service),
+                    ),
                 ],
               ),
             );
@@ -162,14 +179,18 @@ class _CXHomeView extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         title: const Text('New Support Ticket'),
         content: TextField(
-            controller: ctrl,
-            decoration: const InputDecoration(labelText: 'Subject')),
+          controller: ctrl,
+          decoration: const InputDecoration(labelText: 'Subject'),
+        ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
             style: FilledButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.primary),
+              backgroundColor: Theme.of(context).colorScheme.primary,
+            ),
             onPressed: () async {
               if (ctrl.text.trim().isEmpty) return;
               await service.createDeskTicket(subject: ctrl.text.trim());
@@ -207,12 +228,19 @@ class _TicketCard extends StatelessWidget {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(ticket.ticketDisplayCode,
-                style:
-                    TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.grey[800])),
+            Text(
+              ticket.ticketDisplayCode,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: Colors.grey[800],
+              ),
+            ),
             const SizedBox(height: 2),
-            Text(ticket.subject,
-                style: const TextStyle(fontWeight: FontWeight.bold)),
+            Text(
+              ticket.subject,
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
             const SizedBox(height: 2),
             Text(
               '${ticket.queueLabel} • ${ticket.requesterSummary}',
@@ -234,14 +262,20 @@ class _TicketCard extends StatelessWidget {
             color: _color(ticket.statusLabel).withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(10),
           ),
-          child: Text(ticket.statusLabel,
-              style: TextStyle(
-                  color: _color(ticket.statusLabel),
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold)),
+          child: Text(
+            ticket.statusLabel,
+            style: TextStyle(
+              color: _color(ticket.statusLabel),
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
         ),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => _ChatScreen(ticket: ticket, service: service))),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => _ChatScreen(ticket: ticket, service: service),
+          ),
+        ),
       ),
     );
   }
@@ -281,8 +315,9 @@ class _ChatScreenState extends State<_ChatScreen> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content:
-              Text('Status → ${TicketModel.statusLabelFromKey(statusKey)}'),
+          content: Text(
+            'Status → ${TicketModel.statusLabelFromKey(statusKey)}',
+          ),
         ),
       );
     }
@@ -296,8 +331,10 @@ class _ChatScreenState extends State<_ChatScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title:
-            Text(widget.ticket.subject, style: const TextStyle(fontSize: 15)),
+        title: Text(
+          widget.ticket.subject,
+          style: const TextStyle(fontSize: 15),
+        ),
         backgroundColor: const Color(0xFF3C2A11),
         foregroundColor: Colors.white,
         actions: [
@@ -305,8 +342,7 @@ class _ChatScreenState extends State<_ChatScreen> {
             icon: const Icon(Icons.more_vert),
             itemBuilder: (_) => [
               const PopupMenuItem(value: 'open', child: Text('Open')),
-              const PopupMenuItem(
-                  value: 'pending', child: Text('In progress')),
+              const PopupMenuItem(value: 'pending', child: Text('In progress')),
               const PopupMenuItem(value: 'resolved', child: Text('Resolved')),
               const PopupMenuItem(value: 'closed', child: Text('Closed')),
             ],
@@ -326,8 +362,10 @@ class _ChatScreenState extends State<_ChatScreen> {
               final label = TicketModel.statusLabelFromKey(sk);
               return Container(
                 color: Colors.grey.shade100,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -338,7 +376,9 @@ class _ChatScreenState extends State<_ChatScreen> {
                           Text(
                             widget.ticket.ticketDisplayCode,
                             style: const TextStyle(
-                                fontWeight: FontWeight.bold, fontSize: 13),
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
                           ),
                           const SizedBox(height: 4),
                           Row(
@@ -347,7 +387,9 @@ class _ChatScreenState extends State<_ChatScreen> {
                                 child: Text(
                                   '${widget.ticket.queueLabel} • ${widget.ticket.requesterSummary}',
                                   style: const TextStyle(
-                                      fontSize: 12, color: Colors.grey),
+                                    fontSize: 12,
+                                    color: Colors.grey,
+                                  ),
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
@@ -359,13 +401,17 @@ class _ChatScreenState extends State<_ChatScreen> {
                               const Text(
                                 'Status:',
                                 style: TextStyle(
-                                    fontSize: 12, color: Colors.grey),
+                                  fontSize: 12,
+                                  color: Colors.grey,
+                                ),
                               ),
                               const SizedBox(width: 6),
                               Text(
                                 label,
                                 style: const TextStyle(
-                                    fontWeight: FontWeight.bold, fontSize: 12),
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
+                                ),
                               ),
                             ],
                           ),
@@ -374,8 +420,10 @@ class _ChatScreenState extends State<_ChatScreen> {
                     ),
                     if (widget.ticket.bidId != null)
                       Chip(
-                        label: Text('Bid: ${widget.ticket.bidId}',
-                            style: const TextStyle(fontSize: 10)),
+                        label: Text(
+                          'Bid: ${widget.ticket.bidId}',
+                          style: const TextStyle(fontSize: 10),
+                        ),
                         backgroundColor: Colors.purple.shade50,
                         padding: EdgeInsets.zero,
                         visualDensity: VisualDensity.compact,
@@ -398,16 +446,16 @@ class _ChatScreenState extends State<_ChatScreen> {
                 final docs = mSnap.data!.docs;
                 if (docs.isEmpty) {
                   return const Center(
-                    child: Text('No messages yet. Start the support conversation.'),
+                    child: Text(
+                      'No messages yet. Start the support conversation.',
+                    ),
                   );
                 }
                 return ListView.builder(
                   padding: const EdgeInsets.all(12),
                   itemCount: docs.length,
-                  itemBuilder: (context, i) => _MessageBubble(
-                    doc: docs[i],
-                    ticket: widget.ticket,
-                  ),
+                  itemBuilder: (context, i) =>
+                      _MessageBubble(doc: docs[i], ticket: widget.ticket),
                 );
               },
             ),
@@ -428,9 +476,12 @@ class _ChatScreenState extends State<_ChatScreen> {
                     decoration: InputDecoration(
                       hintText: 'Type a message…',
                       border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24)),
+                        borderRadius: BorderRadius.circular(24),
+                      ),
                       contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 10),
+                        horizontal: 16,
+                        vertical: 10,
+                      ),
                     ),
                     onSubmitted: (_) => _send(),
                   ),
@@ -444,7 +495,10 @@ class _ChatScreenState extends State<_ChatScreen> {
                           height: 16,
                           width: 16,
                           child: CircularProgressIndicator(
-                              strokeWidth: 2, color: Colors.white))
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
                       : const Icon(Icons.send, color: Colors.white),
                 ),
               ],
@@ -486,8 +540,9 @@ class _MessageBubble extends StatelessWidget {
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 4),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        constraints:
-            BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.7),
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.of(context).size.width * 0.7,
+        ),
         decoration: BoxDecoration(
           color: isCx ? const Color(0xFF3C2A11) : Colors.grey.shade200,
           borderRadius: BorderRadius.only(
@@ -498,16 +553,22 @@ class _MessageBubble extends StatelessWidget {
           ),
         ),
         child: Column(
-          crossAxisAlignment:
-              isCx ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+          crossAxisAlignment: isCx
+              ? CrossAxisAlignment.end
+              : CrossAxisAlignment.start,
           children: [
-            Text(text,
-                style: TextStyle(color: isCx ? Colors.white : Colors.black87)),
+            Text(
+              text,
+              style: TextStyle(color: isCx ? Colors.white : Colors.black87),
+            ),
             const SizedBox(height: 4),
-            Text('$senderLabel$timeSuffix',
-                style: TextStyle(
-                    fontSize: 10,
-                    color: isCx ? Colors.white60 : Colors.grey.shade600)),
+            Text(
+              '$senderLabel$timeSuffix',
+              style: TextStyle(
+                fontSize: 10,
+                color: isCx ? Colors.white60 : Colors.grey.shade600,
+              ),
+            ),
           ],
         ),
       ),
@@ -541,14 +602,19 @@ class _CXStat extends StatelessWidget {
               children: [
                 Icon(icon, color: color, size: 18),
                 const SizedBox(height: 6),
-                Text(value,
-                    style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: color)),
-                Text(label,
-                    style: const TextStyle(fontSize: 10),
-                    textAlign: TextAlign.center),
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                    color: color,
+                  ),
+                ),
+                Text(
+                  label,
+                  style: const TextStyle(fontSize: 10),
+                  textAlign: TextAlign.center,
+                ),
               ],
             ),
           ),

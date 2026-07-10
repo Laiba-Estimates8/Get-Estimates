@@ -2,7 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:office_suite/models/chat_models.dart';
-import 'package:office_suite/core/debug/app_logger.dart';
+import 'package:office_suite/core/logging/office_suite_logger.dart';
 import 'package:office_suite/services/auth_service.dart';
 import 'package:office_suite/services/messaging_service.dart';
 import 'package:office_suite/theme/app_theme.dart';
@@ -78,7 +78,7 @@ class _HrReachScreenState extends State<HrReachScreen>
 
   void _handleTabChanged() {
     if (!mounted || _tabCtrl.indexIsChanging) return;
-    AppLogger.hr(
+    OfficeSuiteLogger.hr(
       'HrReachScreen tab changed uid=$_uid role=${widget.role} isHr=$_isHr tab=${_tabCtrl.index}',
     );
     setState(() {});
@@ -88,7 +88,7 @@ class _HrReachScreenState extends State<HrReachScreen>
     final uid = _uid.trim();
     if (uid.isEmpty || _streamUid == uid) return;
     _streamUid = uid;
-    AppLogger.hr(
+    OfficeSuiteLogger.hr(
       'HrReachScreen init streams uid=$uid role=${widget.role} isHr=$_isHr',
     );
     _openHrStream = _messaging.streamOpenHrInboxForHr(uid);
@@ -100,7 +100,18 @@ class _HrReachScreenState extends State<HrReachScreen>
   // ── Actions ──────────────────────────────────────────────────────────────
 
   Future<void> _newHrRequest() async {
-    AppLogger.hr('HrReachScreen new request dialog uid=$_uid role=${widget.role}');
+    final traceId = OfficeSuiteLogger.ensureTraceId('hr');
+    OfficeSuiteLogger.uiAction(
+      'hr_request_dialog_open',
+      feature: 'hr',
+      route: '/hr-reach',
+      uid: _uid,
+      fields: <String, Object?>{'role': widget.role, 'traceId': traceId},
+    );
+    OfficeSuiteLogger.hr(
+      'HrReachScreen new request dialog uid=$_uid role=${widget.role}',
+      fields: <String, Object?>{'traceId': traceId},
+    );
     final ctrl = TextEditingController();
     var submitting = false;
     await showDialog<void>(
@@ -108,7 +119,10 @@ class _HrReachScreenState extends State<HrReachScreen>
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => Dialog(
           backgroundColor: Colors.transparent,
-          insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 24,
+            vertical: 40,
+          ),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
             child: Container(
@@ -124,10 +138,14 @@ class _HrReachScreenState extends State<HrReachScreen>
                     child: Row(
                       children: [
                         const Expanded(
-                            child: Text('Reach HR', style: AppText.h2)),
+                          child: Text('Reach HR', style: AppText.h2),
+                        ),
                         IconButton(
-                            icon: const Icon(Icons.close),
-                            onPressed: submitting ? null : () => Navigator.pop(ctx)),
+                          icon: const Icon(Icons.close),
+                          onPressed: submitting
+                              ? null
+                              : () => Navigator.pop(ctx),
+                        ),
                       ],
                     ),
                   ),
@@ -143,18 +161,23 @@ class _HrReachScreenState extends State<HrReachScreen>
                             color: _kHrColor.withValues(alpha: 0.06),
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
-                                color: _kHrColor.withValues(alpha: 0.2)),
+                              color: _kHrColor.withValues(alpha: 0.2),
+                            ),
                           ),
                           child: Row(
                             children: [
-                              Icon(Icons.support_agent_outlined,
-                                  color: _kHrColor, size: 20),
+                              Icon(
+                                Icons.support_agent_outlined,
+                                color: _kHrColor,
+                                size: 20,
+                              ),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
                                   'Your request will be seen by the HR team and assigned to an HR representative.',
-                                  style: AppText.bodySmall
-                                      .copyWith(color: _kHrColor),
+                                  style: AppText.bodySmall.copyWith(
+                                    color: _kHrColor,
+                                  ),
                                 ),
                               ),
                             ],
@@ -180,8 +203,24 @@ class _HrReachScreenState extends State<HrReachScreen>
                                   if (text.isEmpty) return;
                                   setDialogState(() => submitting = true);
                                   try {
-                                    AppLogger.firestore('users/$_uid get for HR request creator name');
-                                    final user = await FirebaseFirestore.instance
+                                    OfficeSuiteLogger.uiAction(
+                                      'hr_request_submit_tap',
+                                      feature: 'hr',
+                                      route: '/hr-reach',
+                                      uid: _uid,
+                                      fields: <String, Object?>{
+                                        'messageLength': text.length,
+                                        'traceId': traceId,
+                                      },
+                                    );
+                                    OfficeSuiteLogger.firestore(
+                                      'users/$_uid get for HR request creator name',
+                                      fields: <String, Object?>{
+                                        'traceId': traceId,
+                                      },
+                                    );
+                                    final user = await FirebaseFirestore
+                                        .instance
                                         .collection('users')
                                         .doc(_uid)
                                         .get();
@@ -189,14 +228,17 @@ class _HrReachScreenState extends State<HrReachScreen>
                                       requesterId: _uid,
                                       requesterRole: widget.role,
                                       requesterName:
-                                          (user.data()?['name'] ?? _uid).toString(),
+                                          (user.data()?['name'] ?? _uid)
+                                              .toString(),
                                       firstMessage: text,
+                                      traceId: traceId,
                                     );
                                     if (ctx.mounted) Navigator.pop(ctx);
                                   } catch (e) {
                                     if (ctx.mounted) {
-                                      ScaffoldMessenger.of(ctx)
-                                          .showSnackBar(SnackBar(content: Text('$e')));
+                                      ScaffoldMessenger.of(ctx).showSnackBar(
+                                        SnackBar(content: Text('$e')),
+                                      );
                                     }
                                     if (ctx.mounted) {
                                       setDialogState(() => submitting = false);
@@ -213,9 +255,12 @@ class _HrReachScreenState extends State<HrReachScreen>
                                   ),
                                 )
                               : const Icon(Icons.send_rounded, size: 16),
-                          label: Text(submitting ? 'Submitting…' : 'Submit Request'),
-                          style:
-                              FilledButton.styleFrom(backgroundColor: _kHrColor),
+                          label: Text(
+                            submitting ? 'Submitting…' : 'Submit Request',
+                          ),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: _kHrColor,
+                          ),
                         ),
                       ],
                     ),
@@ -230,16 +275,38 @@ class _HrReachScreenState extends State<HrReachScreen>
   }
 
   Future<void> _claim(ChatThreadModel thread) async {
+    final traceId = OfficeSuiteLogger.ensureTraceId('hr');
     try {
-      AppLogger.hr(
-        'HrReachScreen claim start threadId=${thread.id} uid=$_uid status=${thread.status} assignedHrId=${thread.assignedHrId}',
+      OfficeSuiteLogger.uiAction(
+        'hr_thread_claim_tap',
+        feature: 'hr',
+        route: '/hr-reach',
+        uid: _uid,
+        fields: <String, Object?>{
+          'threadId': thread.id,
+          'status': thread.status?.name,
+          'traceId': traceId,
+        },
       );
-      AppLogger.firestore('users/$_uid get for HR claim name threadId=${thread.id}');
-      final user =
-          await FirebaseFirestore.instance.collection('users').doc(_uid).get();
+      OfficeSuiteLogger.hr(
+        'HrReachScreen claim start threadId=${thread.id} uid=$_uid status=${thread.status} assignedHrId=${thread.assignedHrId}',
+        fields: <String, Object?>{'traceId': traceId},
+      );
+      OfficeSuiteLogger.firestore(
+        'users/$_uid get for HR claim name threadId=${thread.id}',
+        fields: <String, Object?>{'traceId': traceId},
+      );
+      final user = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(_uid)
+          .get();
       final hrName = (user.data()?['name'] ?? _uid).toString();
       await _messaging.claimHrThread(
-          threadId: thread.id, hrId: _uid, hrName: hrName);
+        threadId: thread.id,
+        hrId: _uid,
+        hrName: hrName,
+        traceId: traceId,
+      );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
@@ -247,14 +314,33 @@ class _HrReachScreenState extends State<HrReachScreen>
   }
 
   Future<void> _close(ChatThreadModel thread) async {
+    final traceId = OfficeSuiteLogger.ensureTraceId('hr');
     try {
-      AppLogger.hr(
-        'HrReachScreen close start threadId=${thread.id} uid=$_uid assignedHrId=${thread.assignedHrId} status=${thread.status}',
+      OfficeSuiteLogger.uiAction(
+        'hr_thread_close_tap',
+        feature: 'hr',
+        route: '/hr-reach',
+        uid: _uid,
+        fields: <String, Object?>{
+          'threadId': thread.id,
+          'status': thread.status?.name,
+          'assignedHrId': thread.assignedHrId,
+          'traceId': traceId,
+        },
       );
-      await _messaging.closeHrThread(threadId: thread.id, hrId: _uid);
+      OfficeSuiteLogger.hr(
+        'HrReachScreen close start threadId=${thread.id} uid=$_uid assignedHrId=${thread.assignedHrId} status=${thread.status}',
+        fields: <String, Object?>{'traceId': traceId},
+      );
+      await _messaging.closeHrThread(
+        threadId: thread.id,
+        hrId: _uid,
+        traceId: traceId,
+      );
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Thread closed')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Thread closed')));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
@@ -266,8 +352,21 @@ class _HrReachScreenState extends State<HrReachScreen>
     if (thread == null || _sending) return;
     final text = _messageCtrl.text.trim();
     if (text.isEmpty) return;
-    AppLogger.hr(
+    final traceId = OfficeSuiteLogger.ensureTraceId('hr');
+    OfficeSuiteLogger.uiAction(
+      'hr_send_text_tap',
+      feature: 'hr',
+      route: '/hr-reach',
+      uid: _uid,
+      fields: <String, Object?>{
+        'threadId': thread.id,
+        'length': text.length,
+        'traceId': traceId,
+      },
+    );
+    OfficeSuiteLogger.hr(
       'HrReachScreen sendText threadId=${thread.id} uid=$_uid role=${widget.role} length=${text.length}',
+      fields: <String, Object?>{'traceId': traceId},
     );
     setState(() => _sending = true);
     try {
@@ -276,6 +375,7 @@ class _HrReachScreenState extends State<HrReachScreen>
         senderId: _uid,
         senderRole: widget.role,
         text: text,
+        traceId: traceId,
       );
       _messageCtrl.clear();
     } catch (e) {
@@ -289,8 +389,17 @@ class _HrReachScreenState extends State<HrReachScreen>
   Future<void> _sendMedia() async {
     final thread = _selected;
     if (thread == null || _sending) return;
-    AppLogger.hr(
+    final traceId = OfficeSuiteLogger.ensureTraceId('hr');
+    OfficeSuiteLogger.uiAction(
+      'hr_pick_media_tap',
+      feature: 'hr',
+      route: '/hr-reach',
+      uid: _uid,
+      fields: <String, Object?>{'threadId': thread.id, 'traceId': traceId},
+    );
+    OfficeSuiteLogger.hr(
       'HrReachScreen pick media threadId=${thread.id} uid=$_uid role=${widget.role}',
+      fields: <String, Object?>{'traceId': traceId},
     );
     final pick = await FilePicker.pickFiles(
       type: FileType.custom,
@@ -301,7 +410,7 @@ class _HrReachScreenState extends State<HrReachScreen>
         'webp',
         'mp4',
         'mov',
-        'webm'
+        'webm',
       ],
       withData: true,
     );
@@ -311,13 +420,27 @@ class _HrReachScreenState extends State<HrReachScreen>
     if (bytes == null) return;
     if (bytes.length > MessagingService.maxMediaBytes) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('File exceeds 10MB limit.')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('File exceeds 10MB limit.')));
       return;
     }
     final ext = (file.extension ?? '').toLowerCase();
     final isVideo = {'mp4', 'mov', 'webm'}.contains(ext);
     final mime = isVideo ? 'video/$ext' : 'image/$ext';
+    OfficeSuiteLogger.uiAction(
+      'hr_send_media_tap',
+      feature: 'hr',
+      route: '/hr-reach',
+      uid: _uid,
+      fields: <String, Object?>{
+        'threadId': thread.id,
+        'fileName': file.name,
+        'mimeType': mime,
+        'bytes': bytes.length,
+        'traceId': traceId,
+      },
+    );
     setState(() => _sending = true);
     try {
       await _messaging.sendHrMedia(
@@ -327,6 +450,7 @@ class _HrReachScreenState extends State<HrReachScreen>
         bytes: bytes,
         fileName: file.name,
         mimeType: mime,
+        traceId: traceId,
       );
     } catch (e) {
       if (!mounted) return;
@@ -340,7 +464,7 @@ class _HrReachScreenState extends State<HrReachScreen>
 
   @override
   Widget build(BuildContext context) {
-    AppLogger.page(
+    OfficeSuiteLogger.page(
       'hr_reach_screen_build role=${widget.role} uid=$_uid selectedThread=${_selected?.id} isHr=$_isHr',
     );
     return StreamBuilder<Object?>(
@@ -381,14 +505,16 @@ class _HrReachScreenState extends State<HrReachScreen>
             _ => 'open',
           }
         : 'requester';
-    AppLogger.hr(
+    OfficeSuiteLogger.hr(
       'HrReachScreen buildThreadColumn uid=$_uid role=${widget.role} isHr=$_isHr '
       'tab=$selectedTab stream=$streamLabel selectedThread=${_selected?.id}',
     );
     final stream = _isHr
         ? switch (selectedTab) {
             0 => _openHrStream ?? _messaging.streamOpenHrInboxForHr(_uid),
-            1 => _assignedHrStream ?? _messaging.streamAssignedHrThreadsForHr(_uid),
+            1 =>
+              _assignedHrStream ??
+                  _messaging.streamAssignedHrThreadsForHr(_uid),
             2 => _closedHrStream ?? _messaging.streamClosedHrThreadsForHr(_uid),
             _ => _openHrStream ?? _messaging.streamOpenHrInboxForHr(_uid),
           }
@@ -411,8 +537,11 @@ class _HrReachScreenState extends State<HrReachScreen>
                     color: _kHrColor.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.support_agent_outlined,
-                      size: 18, color: _kHrColor),
+                  child: const Icon(
+                    Icons.support_agent_outlined,
+                    size: 18,
+                    color: _kHrColor,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -427,8 +556,9 @@ class _HrReachScreenState extends State<HrReachScreen>
                         _isHr
                             ? 'Employee support requests'
                             : 'Contact HR for support',
-                        style: AppText.label
-                            .copyWith(color: AppColors.textSecondary),
+                        style: AppText.label.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                     ],
                   ),
@@ -443,8 +573,11 @@ class _HrReachScreenState extends State<HrReachScreen>
                         color: _kHrColor,
                         borderRadius: BorderRadius.circular(19),
                       ),
-                      child:
-                          const Icon(Icons.add, size: 18, color: Colors.white),
+                      child: const Icon(
+                        Icons.add,
+                        size: 18,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
               ],
@@ -461,18 +594,16 @@ class _HrReachScreenState extends State<HrReachScreen>
               indicatorColor: _kHrColor,
               indicatorWeight: 2.5,
               isScrollable: true,
-              labelStyle:
-                  AppText.bodySmall.copyWith(fontWeight: FontWeight.w700),
+              labelStyle: AppText.bodySmall.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
               tabs: _isHr
                   ? const [
                       Tab(text: 'Inbox'),
                       Tab(text: 'Active'),
                       Tab(text: 'Closed'),
                     ]
-                  : const [
-                      Tab(text: 'My Requests'),
-                      Tab(text: 'Closed'),
-                    ],
+                  : const [Tab(text: 'My Requests'), Tab(text: 'Closed')],
             ),
           ),
 
@@ -482,31 +613,32 @@ class _HrReachScreenState extends State<HrReachScreen>
               stream: stream,
               builder: (context, snap) {
                 if (snap.hasError) {
-                  AppLogger.hr(
+                  OfficeSuiteLogger.hr(
                     'HrReachScreen thread column stream error uid=$_uid role=${widget.role} error=${snap.error}',
                   );
                   return Center(
-                    child: Text('Error: ${snap.error}',
-                        style:
-                            AppText.bodySmall.copyWith(color: AppColors.error)),
+                    child: Text(
+                      'Error: ${snap.error}',
+                      style: AppText.bodySmall.copyWith(color: AppColors.error),
+                    ),
                   );
                 }
                 if (snap.connectionState == ConnectionState.waiting &&
                     !snap.hasData) {
-                  AppLogger.hr(
+                  OfficeSuiteLogger.hr(
                     'HrReachScreen thread column waiting uid=$_uid role=${widget.role} isHr=$_isHr tab=${_tabCtrl.index}',
                   );
                   return const Center(child: CircularProgressIndicator());
                 }
                 final all = snap.data ?? const <ChatThreadModel>[];
-                AppLogger.hr(
+                OfficeSuiteLogger.hr(
                   'HrReachScreen thread column snapshot uid=$_uid role=${widget.role} docs=${all.length} isHr=$_isHr tab=${_tabCtrl.index}',
                 );
                 final latestSelected = _threadById(all, _selected?.id);
                 if (latestSelected != null &&
                     _selected != null &&
                     _threadStateChanged(_selected!, latestSelected)) {
-                  AppLogger.hr(
+                  OfficeSuiteLogger.hr(
                     'HrReachScreen sync selected thread threadId=${latestSelected.id} '
                     'assignedHrId=${latestSelected.assignedHrId} '
                     'status=${latestSelected.status} '
@@ -550,30 +682,32 @@ class _HrReachScreenState extends State<HrReachScreen>
                     final items = tabData(idx);
                     if (items.isEmpty) {
                       return const Center(
-                          child: Text('No threads', style: AppText.bodySmall));
+                        child: Text('No threads', style: AppText.bodySmall),
+                      );
                     }
                     return ListView.builder(
                       itemCount: items.length,
                       itemBuilder: (context, i) {
                         final t = items[i];
-                        final claimedByOther = _isHr &&
+                        final claimedByOther =
+                            _isHr &&
                             t.assignedHrId != null &&
                             t.assignedHrId != _uid;
 
                         final title = _isHr
                             ? (t.requesterName?.isNotEmpty == true
-                                ? t.requesterName!
-                                : t.requesterId ?? 'Employee')
+                                  ? t.requesterName!
+                                  : t.requesterId ?? 'Employee')
                             : (t.assignedHrName?.isNotEmpty == true
-                                ? 'HR: ${t.assignedHrName}'
-                                : 'Awaiting Assignment');
+                                  ? 'HR: ${t.assignedHrName}'
+                                  : 'Awaiting Assignment');
                         final role = _isHr ? (t.requesterRole ?? '') : 'hr';
                         final unread = _isHr ? t.unreadHr : t.unreadRequester;
                         final preview = t.status == HrThreadStatus.closed
                             ? 'Thread closed'
                             : (t.lastMessage.isEmpty
-                                ? 'No messages'
-                                : t.lastMessage);
+                                  ? 'No messages'
+                                  : t.lastMessage);
 
                         Widget? trailingWidget;
                         if (_isHr &&
@@ -584,20 +718,27 @@ class _HrReachScreenState extends State<HrReachScreen>
                             onTap: () => _claim(t),
                             child: Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 3),
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
                               decoration: BoxDecoration(
                                 color: _kHrColor.withValues(alpha: 0.1),
                                 borderRadius: BorderRadius.circular(6),
                               ),
-                              child: Text('Claim',
-                                  style: AppText.label.copyWith(
-                                      color: _kHrColor,
-                                      fontWeight: FontWeight.w700)),
+                              child: Text(
+                                'Claim',
+                                style: AppText.label.copyWith(
+                                  color: _kHrColor,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                             ),
                           );
                         } else {
-                          trailingWidget =
-                              _HrStatusChip(status: t.status, small: true);
+                          trailingWidget = _HrStatusChip(
+                            status: t.status,
+                            small: true,
+                          );
                         }
 
                         return ThreadTile(
@@ -611,7 +752,7 @@ class _HrReachScreenState extends State<HrReachScreen>
                           onTap: claimedByOther
                               ? () {}
                               : () async {
-                                  AppLogger.hr(
+                                  OfficeSuiteLogger.hr(
                                     'HrReachScreen thread tap threadId=${t.id} uid=$_uid tab=$idx '
                                     'status=${t.status} assignedHrId=${t.assignedHrId} unreadHr=${t.unreadHr} unreadRequester=${t.unreadRequester}',
                                   );
@@ -642,7 +783,7 @@ class _HrReachScreenState extends State<HrReachScreen>
     final isAssignedHr = _isHr && thread.assignedHrId == _uid;
     final canWrite =
         thread.status != HrThreadStatus.closed && (!_isHr || isAssignedHr);
-    AppLogger.hr(
+    OfficeSuiteLogger.hr(
       'HrReachScreen chat panel threadId=${thread.id} uid=$_uid role=${widget.role} '
       'assignedHrId=${thread.assignedHrId} isAssignedHr=$isAssignedHr '
       'status=${thread.status} canWrite=$canWrite',
@@ -651,11 +792,11 @@ class _HrReachScreenState extends State<HrReachScreen>
 
     final displayName = _isHr
         ? (thread.requesterName?.isNotEmpty == true
-            ? thread.requesterName!
-            : thread.requesterId ?? 'Employee')
+              ? thread.requesterName!
+              : thread.requesterId ?? 'Employee')
         : (thread.assignedHrName?.isNotEmpty == true
-            ? thread.assignedHrName!
-            : 'HR Team');
+              ? thread.assignedHrName!
+              : 'HR Team');
     final displayRole = _isHr ? (thread.requesterRole ?? '') : 'hr';
 
     final trailingActions = <Widget>[
@@ -667,18 +808,23 @@ class _HrReachScreenState extends State<HrReachScreen>
             decoration: BoxDecoration(
               color: AppColors.success.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(8),
-              border:
-                  Border.all(color: AppColors.success.withValues(alpha: 0.3)),
+              border: Border.all(
+                color: AppColors.success.withValues(alpha: 0.3),
+              ),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.check_circle_outline,
-                    size: 14, color: AppColors.success),
+                const Icon(
+                  Icons.check_circle_outline,
+                  size: 14,
+                  color: AppColors.success,
+                ),
                 const SizedBox(width: 4),
-                Text('Close',
-                    style:
-                        AppText.bodySmall.copyWith(color: AppColors.success)),
+                Text(
+                  'Close',
+                  style: AppText.bodySmall.copyWith(color: AppColors.success),
+                ),
               ],
             ),
           ),
@@ -704,21 +850,19 @@ class _HrReachScreenState extends State<HrReachScreen>
               stream: _messaging.streamHrMessages(thread.id),
               builder: (context, snap) {
                 if (snap.hasError) {
-                  AppLogger.hr(
+                  OfficeSuiteLogger.hr(
                     'HrReachScreen message stream error threadId=${thread.id} uid=$_uid role=${widget.role} error=${snap.error}',
                   );
                   return Center(
                     child: Text(
                       'Messages are unavailable: ${snap.error}',
-                      style: AppText.bodySmall.copyWith(
-                        color: AppColors.error,
-                      ),
+                      style: AppText.bodySmall.copyWith(color: AppColors.error),
                       textAlign: TextAlign.center,
                     ),
                   );
                 }
                 final messages = snap.data ?? const <ChatMessageModel>[];
-                AppLogger.hr(
+                OfficeSuiteLogger.hr(
                   'HrReachScreen message snapshot threadId=${thread.id} uid=$_uid docs=${messages.length}',
                 );
                 if (messages.isEmpty) {
@@ -726,9 +870,11 @@ class _HrReachScreenState extends State<HrReachScreen>
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.support_agent_outlined,
-                            size: 48,
-                            color: AppColors.textHint.withValues(alpha: 0.4)),
+                        Icon(
+                          Icons.support_agent_outlined,
+                          size: 48,
+                          color: AppColors.textHint.withValues(alpha: 0.4),
+                        ),
                         const SizedBox(height: 12),
                         const Text('No messages yet', style: AppText.bodySmall),
                       ],
@@ -751,10 +897,12 @@ class _HrReachScreenState extends State<HrReachScreen>
                           message: msg,
                           mine: msg.senderId == _uid,
                           timeLabel: _timeFmt.format(msg.createdAt),
-                          peerAvatarColor:
-                              isHrMsg ? _kHrColor : AppColors.primary,
-                          peerAvatarIcon:
-                              isHrMsg ? Icons.support_agent : Icons.person,
+                          peerAvatarColor: isHrMsg
+                              ? _kHrColor
+                              : AppColors.primary,
+                          peerAvatarIcon: isHrMsg
+                              ? Icons.support_agent
+                              : Icons.person,
                         ),
                       ],
                     );
@@ -771,8 +919,11 @@ class _HrReachScreenState extends State<HrReachScreen>
             padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
             child: Row(
               children: [
-                const Icon(Icons.lock_outline,
-                    size: 14, color: AppColors.warning),
+                const Icon(
+                  Icons.lock_outline,
+                  size: 14,
+                  color: AppColors.warning,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -807,8 +958,11 @@ class _HrReachScreenState extends State<HrReachScreen>
               color: _kHrColor.withValues(alpha: 0.08),
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.support_agent_outlined,
-                size: 36, color: _kHrColor),
+            child: const Icon(
+              Icons.support_agent_outlined,
+              size: 36,
+              color: _kHrColor,
+            ),
           ),
           const SizedBox(height: 16),
           Text(_isHr ? 'HR Request Inbox' : 'Reach HR', style: AppText.h2),
@@ -864,15 +1018,19 @@ class _HrStatusChip extends StatelessWidget {
     }
     return Container(
       padding: EdgeInsets.symmetric(
-          horizontal: small ? 6 : 8, vertical: small ? 2 : 4),
+        horizontal: small ? 6 : 8,
+        vertical: small ? 2 : 4,
+      ),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
         label,
-        style: (small ? AppText.label : AppText.bodySmall)
-            .copyWith(color: color, fontWeight: FontWeight.w700),
+        style: (small ? AppText.label : AppText.bodySmall).copyWith(
+          color: color,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }

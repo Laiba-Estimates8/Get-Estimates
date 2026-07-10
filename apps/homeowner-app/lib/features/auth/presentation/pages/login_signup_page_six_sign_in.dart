@@ -2,8 +2,8 @@ import 'dart:async' show StreamSubscription, unawaited;
 import 'dart:math' as math;
 
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/features/auth/application/models/sign_up_flow.dart';
 import 'package:app/features/auth/application/use_cases/restore_pending_homeowner_auth_use_case.dart';
 import 'package:app/features/auth/application/use_cases/start_homeowner_phone_verification_use_case.dart';
@@ -179,16 +179,22 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
     if (_verificationDialog.isVerifying) {
       if (state == AppLifecycleState.inactive ||
           state == AppLifecycleState.paused) {
-        appDebugLog(
-          '[PhoneAuth] login_signup_six lifecycle=$state while verification in progress.',
-        );
+        HomeownerLogger.info('auth_signin_verification_backgrounded', {
+          'feature': 'auth',
+          'route': 'login_signup_six',
+          'traceId': HomeownerLogger.ensureTraceId('auth'),
+          'lifecycleState': state.name,
+        });
         _verificationDialog.updateVerifyingMessage(
           message: _kExternalVerificationMessage,
         );
       } else if (state == AppLifecycleState.resumed) {
-        appDebugLog(
-          '[PhoneAuth] login_signup_six resumed while verification in progress.',
-        );
+        HomeownerLogger.info('auth_signin_verification_resumed', {
+          'feature': 'auth',
+          'route': 'login_signup_six',
+          'traceId': HomeownerLogger.ensureTraceId('auth'),
+          'lifecycleState': state.name,
+        });
         _verificationDialog.updateVerifyingMessage(
           message: _kReturnedVerificationMessage,
         );
@@ -278,10 +284,13 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
         );
         final errorDetails = PhoneAuthErrorDetails.from(e);
         if (errorDetails.code == 'missing-recaptcha-token') {
-          appDebugLog(
-            '[PhoneAuth] login_signup_six missing-recaptcha-token diagnostics: '
-            'debugMode=$kDebugMode currentUserPresent=${_authRepository.currentUser != null}',
-          );
+          HomeownerLogger.warning('auth_signin_missing_recaptcha_token', {
+            'feature': 'auth',
+            'route': 'login_signup_six',
+            'traceId': HomeownerLogger.ensureTraceId('auth'),
+            'debugMode': kDebugMode,
+            'currentUserPresent': _authRepository.currentUser != null,
+          });
         }
         if (!mounted) return;
         await HomeownerAuthLocalDataSource.instance.clearPendingPhoneAuth();
@@ -365,7 +374,8 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
     bool phoneFallbackUnlocked = false,
   }) async {
     if (!mounted) return;
-    Navigator.of(context).pushReplacementNamed(
+    AppRouter.go(
+      context,
       AppRouter.loginSignupFiveOtpVerification,
       arguments: {
         'verificationId': verificationId,
@@ -407,11 +417,14 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
   }
 
   Future<void> _finalizeVerifiedSession() async {
-    appDebugLog(
-      '[PhoneAuth][login_signup_six_finalize] '
-      'flow=${_flow.value} phone=+92${_rawPhone.isEmpty ? "empty" : "***"} '
-      'allowProfileCompletion=$_allowProfileCompletion',
-    );
+    HomeownerLogger.info('auth_signin_finalize_request', {
+      'feature': 'auth',
+      'route': 'login_signup_six',
+      'traceId': HomeownerLogger.ensureTraceId('auth'),
+      'flow': _flow.value,
+      'phone': HomeownerLogger.redactPhone('+92$_rawPhone'),
+      'allowProfileCompletion': _allowProfileCompletion,
+    });
     final resolution = await _authRepository.finalizeOtpAuth(
       OtpAuthFinalizeRequest(
         flow: _flow,
@@ -420,11 +433,14 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
       ),
     );
     if (!mounted) return;
-    appDebugLog(
-      '[PhoneAuth][login_signup_six_finalize] '
-      'status=${resolution.status.name} uid=${resolution.uid ?? "null"} '
-      'message=${resolution.message ?? "null"}',
-    );
+    HomeownerLogger.info('auth_signin_finalize_resolution', {
+      'feature': 'auth',
+      'route': 'login_signup_six',
+      'traceId': HomeownerLogger.ensureTraceId('auth'),
+      'status': resolution.status.name,
+      'uid': resolution.uid,
+      'message': resolution.message,
+    });
     switch (resolution.status) {
       case OtpAuthResolutionStatus.signinSuccess:
       case OtpAuthResolutionStatus.legacyMigrationCompleted:
@@ -456,11 +472,14 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
   Future<void> _handleResolvedSignInResolution(
     OtpAuthResolution resolution,
   ) async {
-    appDebugLog(
-      '[PhoneAuth][login_signup_six_handle_resolution] '
-      'status=${resolution.status.name} uid=${resolution.uid ?? "null"} '
-      'message=${resolution.message ?? "null"}',
-    );
+    HomeownerLogger.info('auth_signin_resolution', {
+      'feature': 'auth',
+      'route': 'login_signup_six',
+      'traceId': HomeownerLogger.ensureTraceId('auth'),
+      'status': resolution.status.name,
+      'uid': resolution.uid,
+      'message': resolution.message,
+    });
     switch (resolution.status) {
       case OtpAuthResolutionStatus.signinSuccess:
       case OtpAuthResolutionStatus.legacyMigrationCompleted:
@@ -501,7 +520,8 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
         isError: true,
       );
       if (!mounted) return;
-      Navigator.of(context).pushReplacementNamed(
+      AppRouter.go(
+        context,
         AppRouter.loginSignupThreeSignUpForm,
         arguments: {'phoneNumber': phoneNumber},
       );
@@ -518,9 +538,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
       await _authRepository.discardCurrentPhoneAuthSession();
       await HomeownerAuthLocalDataSource.instance.setIsLoggedIn(false);
       if (!mounted) return;
-      Navigator.of(
-        context,
-      ).pushNamedAndRemoveUntil(AppRouter.homeOwnerInterface, (route) => false);
+      AppRouter.go(context, AppRouter.homeOwnerInterface);
       return;
     }
 
@@ -613,9 +631,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
           canPop: false,
           onPopInvokedWithResult: (didPop, _) {
             if (!didPop) {
-              Navigator.of(
-                context,
-              ).pushReplacementNamed(AppRouter.loginSignupOne);
+              AppRouter.go(context, AppRouter.loginSignupOne);
             }
           },
           child: Stack(
@@ -669,9 +685,8 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
                 child: IconButton(
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
-                  onPressed: () => Navigator.of(
-                    context,
-                  ).pushReplacementNamed(AppRouter.loginSignupOne),
+                  onPressed: () =>
+                      AppRouter.go(context, AppRouter.loginSignupOne),
                   icon: Icon(
                     Icons.arrow_back_ios_new_rounded,
                     color: Colors.white,
@@ -792,9 +807,8 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
                                               SignUpFlow.instance.setRole(
                                                 UserRole.homeOwner,
                                               );
-                                              Navigator.of(
+                                              AppRouter.go(
                                                 context,
-                                              ).pushReplacementNamed(
                                                 AppRouter
                                                     .loginSignupThreeSignUpForm,
                                               );

@@ -7,6 +7,7 @@ import 'package:app/features/estimates/shared/presentation/cubit/estimate_action
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 class FabricatorAluminumPanelsSummaryPage extends StatefulWidget {
@@ -97,7 +98,7 @@ class _FabricatorAluminumPanelsSummaryPageState
       child: Row(
         children: [
           InkWell(
-            onTap: () => Navigator.of(context).pop(),
+            onTap: () => context.pop(),
             borderRadius: BorderRadius.circular(data.sr(10)),
             child: Container(
               width: data.sr(27).clamp(24.0, 27.0),

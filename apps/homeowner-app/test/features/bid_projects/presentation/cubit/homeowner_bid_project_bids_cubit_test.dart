@@ -128,11 +128,6 @@ class _FakeHomeownerBidProjectsRepository
   }
 
   @override
-  Stream<String?> watchFabricatorAvatarUri(String vendorId) {
-    return const Stream<String?>.empty();
-  }
-
-  @override
   Future<List<String>> loadSavedEstimateImageUrisForDesign({
     required String designId,
     String? homeownerId,

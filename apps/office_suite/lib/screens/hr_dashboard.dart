@@ -72,10 +72,13 @@ class _HRHomeViewState extends State<_HRHomeView> {
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10)),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
               ),
             ],
@@ -95,8 +98,12 @@ class _HrInsightsGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final columns =
-        adaptiveColumns(context, compact: 1, medium: 2, expanded: 3);
+    final columns = adaptiveColumns(
+      context,
+      compact: 1,
+      medium: 2,
+      expanded: 3,
+    );
     final width = MediaQuery.of(context).size.width - 32 - ((columns - 1) * 12);
     final cardWidth = (width / columns).clamp(250.0, 420.0);
 
@@ -306,9 +313,10 @@ class _InsightCardShell extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text(title,
-                      style:
-                          AppText.body.copyWith(fontWeight: FontWeight.w700)),
+                  child: Text(
+                    title,
+                    style: AppText.body.copyWith(fontWeight: FontWeight.w700),
+                  ),
                 ),
                 ?trailing,
               ],
@@ -392,27 +400,35 @@ class _CalendarAttendanceCardState extends State<_CalendarAttendanceCard> {
     final monthStart = DateTime(_month.year, _month.month, 1);
     final monthEnd = DateTime(_month.year, _month.month + 1, 0, 23, 59, 59);
     final daysInMonth = DateTime(_month.year, _month.month + 1, 0).day;
-    final firstWeekday =
-        DateTime(_month.year, _month.month, 1).weekday; // 1 = Monday
+    final firstWeekday = DateTime(
+      _month.year,
+      _month.month,
+      1,
+    ).weekday; // 1 = Monday
 
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: _payrollService.streamOfficeStaffUsers(),
       builder: (context, usersSnap) {
-        final users = (usersSnap.data?.docs ?? const [])
-            .where((d) {
-              final m = d.data();
-              return (m['isActive'] as bool?) ?? true;
-            })
-            .map((d) {
-              final m = d.data();
-              final name = (m['name'] ?? m['fullName'] ?? '').toString().trim();
-              return {'id': d.id, 'name': name};
-            })
-            .where((u) => (u['name'] as String).isNotEmpty)
-            .toList()
-          ..sort((a, b) => (a['name'] as String)
-              .toLowerCase()
-              .compareTo((b['name'] as String).toLowerCase()));
+        final users =
+            (usersSnap.data?.docs ?? const [])
+                .where((d) {
+                  final m = d.data();
+                  return (m['isActive'] as bool?) ?? true;
+                })
+                .map((d) {
+                  final m = d.data();
+                  final name = (m['name'] ?? m['fullName'] ?? '')
+                      .toString()
+                      .trim();
+                  return {'id': d.id, 'name': name};
+                })
+                .where((u) => (u['name'] as String).isNotEmpty)
+                .toList()
+              ..sort(
+                (a, b) => (a['name'] as String).toLowerCase().compareTo(
+                  (b['name'] as String).toLowerCase(),
+                ),
+              );
 
         if (_selectedUserId != null &&
             !users.any((u) => u['id'] == _selectedUserId)) {
@@ -423,10 +439,12 @@ class _CalendarAttendanceCardState extends State<_CalendarAttendanceCard> {
         final matches = _search.isEmpty
             ? const <Map<String, dynamic>>[]
             : users
-                .where((u) =>
-                    (u['name'] as String).toLowerCase().contains(_search))
-                .take(8)
-                .toList();
+                  .where(
+                    (u) =>
+                        (u['name'] as String).toLowerCase().contains(_search),
+                  )
+                  .take(8)
+                  .toList();
 
         final stream = _payrollService.streamAttendanceForRange(
           start: monthStart,
@@ -454,8 +472,9 @@ class _CalendarAttendanceCardState extends State<_CalendarAttendanceCard> {
                 if (dt.month != _month.month || dt.year != _month.year) {
                   continue;
                 }
-                byDayStatus[dt.day] =
-                    _statusKey((m['status'] ?? '').toString());
+                byDayStatus[dt.day] = _statusKey(
+                  (m['status'] ?? '').toString(),
+                );
               }
 
               return Column(
@@ -495,8 +514,8 @@ class _CalendarAttendanceCardState extends State<_CalendarAttendanceCard> {
                               _selectedUserId = u['id'] as String;
                               _selectedUserName = name;
                               _searchCtrl.text = name;
-                              _searchCtrl.selection =
-                                  TextSelection.fromPosition(
+                              _searchCtrl
+                                  .selection = TextSelection.fromPosition(
                                 TextPosition(offset: _searchCtrl.text.length),
                               );
                             });
@@ -511,8 +530,11 @@ class _CalendarAttendanceCardState extends State<_CalendarAttendanceCard> {
                       IconButton(
                         tooltip: 'Previous month',
                         onPressed: () => setState(
-                          () => _month =
-                              DateTime(_month.year, _month.month - 1, 1),
+                          () => _month = DateTime(
+                            _month.year,
+                            _month.month - 1,
+                            1,
+                          ),
                         ),
                         icon: const Icon(Icons.chevron_left),
                       ),
@@ -520,15 +542,19 @@ class _CalendarAttendanceCardState extends State<_CalendarAttendanceCard> {
                         child: Text(
                           DateFormat('MMM yyyy').format(_month),
                           textAlign: TextAlign.center,
-                          style: AppText.body
-                              .copyWith(fontWeight: FontWeight.w700),
+                          style: AppText.body.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                       IconButton(
                         tooltip: 'Next month',
                         onPressed: () => setState(
-                          () => _month =
-                              DateTime(_month.year, _month.month + 1, 1),
+                          () => _month = DateTime(
+                            _month.year,
+                            _month.month + 1,
+                            1,
+                          ),
                         ),
                         icon: const Icon(Icons.chevron_right),
                       ),
@@ -559,11 +585,11 @@ class _CalendarAttendanceCardState extends State<_CalendarAttendanceCard> {
                     itemCount: (firstWeekday - 1) + daysInMonth,
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 7,
-                      crossAxisSpacing: 4,
-                      mainAxisSpacing: 4,
-                      childAspectRatio: 1.1,
-                    ),
+                          crossAxisCount: 7,
+                          crossAxisSpacing: 4,
+                          mainAxisSpacing: 4,
+                          childAspectRatio: 1.1,
+                        ),
                     itemBuilder: (_, i) {
                       if (i < firstWeekday - 1) {
                         return const SizedBox.shrink();
@@ -598,13 +624,21 @@ class _CalendarAttendanceCardState extends State<_CalendarAttendanceCard> {
                     runSpacing: 6,
                     children: const [
                       _AttendanceLegendDot(
-                          label: 'Off Day', color: Color(0xFF9E9E9E)),
+                        label: 'Off Day',
+                        color: Color(0xFF9E9E9E),
+                      ),
                       _AttendanceLegendDot(
-                          label: 'Present', color: Color(0xFF2E7D32)),
+                        label: 'Present',
+                        color: Color(0xFF2E7D32),
+                      ),
                       _AttendanceLegendDot(
-                          label: 'Absent', color: Color(0xFFC62828)),
+                        label: 'Absent',
+                        color: Color(0xFFC62828),
+                      ),
                       _AttendanceLegendDot(
-                          label: 'Leave', color: Color(0xFF1565C0)),
+                        label: 'Leave',
+                        color: Color(0xFF1565C0),
+                      ),
                     ],
                   ),
                 ],
@@ -618,10 +652,7 @@ class _CalendarAttendanceCardState extends State<_CalendarAttendanceCard> {
 }
 
 class _AttendanceLegendDot extends StatelessWidget {
-  const _AttendanceLegendDot({
-    required this.label,
-    required this.color,
-  });
+  const _AttendanceLegendDot({required this.label, required this.color});
   final String label;
   final Color color;
 
@@ -671,18 +702,21 @@ class _PayrollOverviewCard extends StatelessWidget {
     return StreamBuilder<QuerySnapshot>(
       stream: AttendanceService().getPayrollStream(),
       builder: (context, snap) {
-        final payrolls =
-            (snap.data?.docs ?? []).map(PayrollModel.fromFirestore).toList();
+        final payrolls = (snap.data?.docs ?? [])
+            .map(PayrollModel.fromFirestore)
+            .toList();
         final monthMap = <String, double>{};
         for (final p in payrolls) {
           monthMap[p.month] = (monthMap[p.month] ?? 0) + p.netSalary;
         }
         final months = monthMap.keys.toList()..sort();
-        final recent =
-            months.length > 6 ? months.sublist(months.length - 6) : months;
+        final recent = months.length > 6
+            ? months.sublist(months.length - 6)
+            : months;
         final values = recent.map((m) => monthMap[m] ?? 0).toList();
-        final maxVal =
-            values.isEmpty ? 1.0 : values.reduce((a, b) => a > b ? a : b);
+        final maxVal = values.isEmpty
+            ? 1.0
+            : values.reduce((a, b) => a > b ? a : b);
         return _InsightCardShell(
           title: 'Payroll Overview',
           trailing: Container(
@@ -699,7 +733,8 @@ class _PayrollOverviewCard extends StatelessWidget {
                 height: 90,
                 child: values.isEmpty
                     ? Center(
-                        child: Text('No payroll history', style: AppText.label))
+                        child: Text('No payroll history', style: AppText.label),
+                      )
                     : Row(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: values.map((v) {
@@ -725,13 +760,15 @@ class _PayrollOverviewCard extends StatelessWidget {
               const SizedBox(height: 8),
               Row(
                 children: recent
-                    .map((m) => Expanded(
-                          child: Text(
-                            _monthShort(m),
-                            textAlign: TextAlign.center,
-                            style: AppText.label,
-                          ),
-                        ))
+                    .map(
+                      (m) => Expanded(
+                        child: Text(
+                          _monthShort(m),
+                          textAlign: TextAlign.center,
+                          style: AppText.label,
+                        ),
+                      ),
+                    )
                     .toList(),
               ),
             ],
@@ -753,45 +790,49 @@ class _AttendanceReportCard extends StatelessWidget {
     final start = DateTime(today.year, today.month, today.day);
     final end = DateTime(today.year, today.month, today.day, 23, 59, 59);
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: _payrollService.streamAttendanceForRange(
-        start: start,
-        end: end,
-      ),
+      stream: _payrollService.streamAttendanceForRange(start: start, end: end),
       builder: (context, snap) {
-        final rows = (snap.data?.docs ?? [])
-            .map((d) => d.data())
-            .toList();
+        final rows = (snap.data?.docs ?? []).map((d) => d.data()).toList();
         final present = rows.where((m) {
           final s = (m['status'] ?? '').toString().toLowerCase();
           return s == 'present' || s == 'onduty';
         }).length;
         final leave = rows
             .where(
-                (m) => (m['status'] ?? '').toString().toLowerCase() == 'leave')
+              (m) => (m['status'] ?? '').toString().toLowerCase() == 'leave',
+            )
             .length;
-        final absent =
-            (totalEmployees - present - leave).clamp(0, totalEmployees);
-        final attendancePct =
-            totalEmployees == 0 ? 0.0 : (present / totalEmployees) * 100;
+        final absent = (totalEmployees - present - leave).clamp(
+          0,
+          totalEmployees,
+        );
+        final attendancePct = totalEmployees == 0
+            ? 0.0
+            : (present / totalEmployees) * 100;
         return _InsightCardShell(
           title: 'Attendance Report',
           trailing: Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-                color: AppColors.success.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10)),
+              color: AppColors.success.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(10),
+            ),
             child: Text('Today', style: AppText.label),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('${attendancePct.toStringAsFixed(0)}%',
-                  style: AppText.h2.copyWith(fontWeight: FontWeight.w800)),
+              Text(
+                '${attendancePct.toStringAsFixed(0)}%',
+                style: AppText.h2.copyWith(fontWeight: FontWeight.w800),
+              ),
               const SizedBox(height: 8),
               Row(
                 children: [
                   _MiniPill(
-                      label: 'Present $present', color: AppColors.success),
+                    label: 'Present $present',
+                    color: AppColors.success,
+                  ),
                   const SizedBox(width: 6),
                   _MiniPill(label: 'Leave $leave', color: Colors.amber),
                   const SizedBox(width: 6),
@@ -832,8 +873,9 @@ class _PerformanceByCategoryCard extends StatelessWidget {
           trailing: Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-                color: AppColors.success.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10)),
+              color: AppColors.success.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(10),
+            ),
             child: Text('This Month', style: AppText.label),
           ),
           child: entries.isEmpty
@@ -847,7 +889,8 @@ class _PerformanceByCategoryCard extends StatelessWidget {
                       child: Row(
                         children: [
                           Expanded(
-                              child: Text(e.key, style: AppText.bodySmall)),
+                            child: Text(e.key, style: AppText.bodySmall),
+                          ),
                           SizedBox(
                             width: 100,
                             child: LinearProgressIndicator(
@@ -856,14 +899,18 @@ class _PerformanceByCategoryCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(8),
                               backgroundColor: AppColors.border,
                               valueColor: const AlwaysStoppedAnimation(
-                                  AppColors.chartTeal),
+                                AppColors.chartTeal,
+                              ),
                             ),
                           ),
                           const SizedBox(width: 8),
                           SizedBox(
                             width: 36,
-                            child: Text('${(pct * 100).toStringAsFixed(0)}%',
-                                style: AppText.label, textAlign: TextAlign.end),
+                            child: Text(
+                              '${(pct * 100).toStringAsFixed(0)}%',
+                              style: AppText.label,
+                              textAlign: TextAlign.end,
+                            ),
                           ),
                         ],
                       ),
@@ -886,14 +933,16 @@ class _PerformanceOverviewCard extends StatelessWidget {
         final leads = leadSnap.data?.docs ?? [];
         final total = leads.length;
         final order = leads.where((d) {
-          final s = (d.data() as Map<String, dynamic>)['status']
+          final s =
+              (d.data() as Map<String, dynamic>)['status']
                   ?.toString()
                   .toLowerCase() ??
               '';
           return s.contains('order');
         }).length;
         final junk = leads.where((d) {
-          final s = (d.data() as Map<String, dynamic>)['status']
+          final s =
+              (d.data() as Map<String, dynamic>)['status']
                   ?.toString()
                   .toLowerCase() ??
               '';
@@ -907,15 +956,18 @@ class _PerformanceOverviewCard extends StatelessWidget {
           trailing: Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-                color: AppColors.success.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10)),
+              color: AppColors.success.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(10),
+            ),
             child: Text('Last Year', style: AppText.label),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('${score.toStringAsFixed(1)}%',
-                  style: AppText.h2.copyWith(fontWeight: FontWeight.w800)),
+              Text(
+                '${score.toStringAsFixed(1)}%',
+                style: AppText.h2.copyWith(fontWeight: FontWeight.w800),
+              ),
               Text('Lead quality index', style: AppText.bodySmall),
               const SizedBox(height: 10),
               LinearProgressIndicator(
@@ -952,13 +1004,18 @@ class _EmploymentStatusCard extends StatelessWidget {
     final fieldPct = active == 0 ? 0.0 : field / active;
     return _InsightCardShell(
       title: 'Employment Status',
-      trailing:
-          const Icon(Icons.more_horiz, color: AppColors.textHint, size: 16),
+      trailing: const Icon(
+        Icons.more_horiz,
+        color: AppColors.textHint,
+        size: 16,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('$active',
-              style: AppText.h2.copyWith(fontWeight: FontWeight.w800)),
+          Text(
+            '$active',
+            style: AppText.h2.copyWith(fontWeight: FontWeight.w800),
+          ),
           Text('Active employees', style: AppText.bodySmall),
           const SizedBox(height: 10),
           Text('Office Team', style: AppText.label),
@@ -1023,26 +1080,32 @@ class _TeamPerformanceCard extends StatelessWidget {
           trailing: Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-                color: AppColors.success.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10)),
+              color: AppColors.success.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(10),
+            ),
             child: Text('Last Year', style: AppText.label),
           ),
           child: entries.isEmpty
               ? Center(
-                  child: Text('No team performance data', style: AppText.label))
+                  child: Text('No team performance data', style: AppText.label),
+                )
               : Column(
                   children: entries.take(5).map((e) {
-                    final pct =
-                        e.value == 0 ? 0.0 : (done[e.key] ?? 0) / e.value;
+                    final pct = e.value == 0
+                        ? 0.0
+                        : (done[e.key] ?? 0) / e.value;
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: Row(
                         children: [
                           SizedBox(
-                              width: 90,
-                              child: Text(e.key,
-                                  style: AppText.bodySmall,
-                                  overflow: TextOverflow.ellipsis)),
+                            width: 90,
+                            child: Text(
+                              e.key,
+                              style: AppText.bodySmall,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
                           Expanded(
                             child: LinearProgressIndicator(
                               value: pct,
@@ -1050,12 +1113,15 @@ class _TeamPerformanceCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(8),
                               backgroundColor: AppColors.border,
                               valueColor: const AlwaysStoppedAnimation(
-                                  AppColors.success),
+                                AppColors.success,
+                              ),
                             ),
                           ),
                           const SizedBox(width: 8),
-                          Text('${(pct * 100).toStringAsFixed(0)}%',
-                              style: AppText.label),
+                          Text(
+                            '${(pct * 100).toStringAsFixed(0)}%',
+                            style: AppText.label,
+                          ),
                         ],
                       ),
                     );
@@ -1082,8 +1148,10 @@ class _MiniPill extends StatelessWidget {
       ),
       child: Text(
         label,
-        style:
-            AppText.label.copyWith(color: color, fontWeight: FontWeight.w700),
+        style: AppText.label.copyWith(
+          color: color,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }
@@ -1108,7 +1176,8 @@ class _AttendanceTabState extends State<_AttendanceTab> {
   void initState() {
     super.initState();
     _searchCtrl.addListener(
-        () => setState(() => _search = _searchCtrl.text.toLowerCase().trim()));
+      () => setState(() => _search = _searchCtrl.text.toLowerCase().trim()),
+    );
   }
 
   @override
@@ -1144,7 +1213,9 @@ class _AttendanceTabState extends State<_AttendanceTab> {
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 180),
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 6),
+                        horizontal: 14,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
                         color: selected
                             ? color.withValues(alpha: 0.12)
@@ -1155,12 +1226,15 @@ class _AttendanceTabState extends State<_AttendanceTab> {
                           width: selected ? 1.5 : 1,
                         ),
                       ),
-                      child: Text(s,
-                          style: AppText.bodySmall.copyWith(
-                            color: selected ? color : AppColors.textSecondary,
-                            fontWeight:
-                                selected ? FontWeight.w700 : FontWeight.w400,
-                          )),
+                      child: Text(
+                        s,
+                        style: AppText.bodySmall.copyWith(
+                          color: selected ? color : AppColors.textSecondary,
+                          fontWeight: selected
+                              ? FontWeight.w700
+                              : FontWeight.w400,
+                        ),
+                      ),
                     ),
                   ),
                 );
@@ -1188,8 +1262,10 @@ class _AttendanceTabState extends State<_AttendanceTab> {
                       },
                     )
                   : null,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 10,
+              ),
             ),
           ),
         ),
@@ -1205,12 +1281,14 @@ class _AttendanceTabState extends State<_AttendanceTab> {
               IconButton(
                 icon: const Icon(Icons.chevron_left, size: 20),
                 onPressed: () => setState(
-                    () => _month = DateTime(_month.year, _month.month - 1)),
+                  () => _month = DateTime(_month.year, _month.month - 1),
+                ),
               ),
               IconButton(
                 icon: const Icon(Icons.chevron_right, size: 20),
                 onPressed: () => setState(
-                    () => _month = DateTime(_month.year, _month.month + 1)),
+                  () => _month = DateTime(_month.year, _month.month + 1),
+                ),
               ),
             ],
           ),
@@ -1247,8 +1325,9 @@ class _AttendanceTabState extends State<_AttendanceTab> {
                         _search.isNotEmpty
                             ? 'No employees match "$_search"'
                             : 'No employees found.',
-                        style:
-                            AppText.h3.copyWith(color: AppColors.textSecondary),
+                        style: AppText.h3.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
                         textAlign: TextAlign.center,
                       ),
                     ],
@@ -1256,20 +1335,20 @@ class _AttendanceTabState extends State<_AttendanceTab> {
                 );
               }
               return ListView.builder(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 itemCount: employees.length,
                 itemBuilder: (context, i) {
                   final emp = employees[i].data() as Map<String, dynamic>;
                   final uid = employees[i].id;
-                  final name = ((emp['fullName'] as String?)
-                              ?.trim()
-                              .isNotEmpty ??
-                          false)
+                  final name =
+                      ((emp['fullName'] as String?)?.trim().isNotEmpty ?? false)
                       ? (emp['fullName'] as String).trim()
                       : ((emp['name'] as String?)?.trim().isNotEmpty ?? false)
-                          ? (emp['name'] as String).trim()
-                          : uid;
+                      ? (emp['name'] as String).trim()
+                      : uid;
                   final role = emp['role'] as String? ?? '';
                   final empId = emp['employeeId'] as String? ?? uid;
                   final baseSalary = (emp['baseSalary'] as num?)?.toDouble();
@@ -1304,15 +1383,19 @@ class _TodayOverviewBanner extends StatelessWidget {
     return StreamBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
       stream: service.streamAllToday(),
       builder: (context, snap) {
-        final records =
-            (snap.data ?? []).map(AttendanceModel.fromFirestore).toList();
+        final records = (snap.data ?? [])
+            .map(AttendanceModel.fromFirestore)
+            .toList();
 
-        final onDuty =
-            records.where((r) => r.status == AttendanceStatus.onDuty).length;
-        final present =
-            records.where((r) => r.status == AttendanceStatus.present).length;
-        final leave =
-            records.where((r) => r.status == AttendanceStatus.leave).length;
+        final onDuty = records
+            .where((r) => r.status == AttendanceStatus.onDuty)
+            .length;
+        final present = records
+            .where((r) => r.status == AttendanceStatus.present)
+            .length;
+        final leave = records
+            .where((r) => r.status == AttendanceStatus.leave)
+            .length;
 
         return Container(
           color: AppColors.primary,
@@ -1320,21 +1403,25 @@ class _TodayOverviewBanner extends StatelessWidget {
           child: Row(
             children: [
               _BannerStat(
-                  label: 'On Duty',
-                  value: '$onDuty',
-                  color: const Color(0xFF64B5F6)),
+                label: 'On Duty',
+                value: '$onDuty',
+                color: const Color(0xFF64B5F6),
+              ),
               _BannerStat(
-                  label: 'Present',
-                  value: '$present',
-                  color: const Color(0xFF81C784)),
+                label: 'Present',
+                value: '$present',
+                color: const Color(0xFF81C784),
+              ),
               _BannerStat(
-                  label: 'On Leave',
-                  value: '$leave',
-                  color: const Color(0xFFFFD54F)),
+                label: 'On Leave',
+                value: '$leave',
+                color: const Color(0xFFFFD54F),
+              ),
               _BannerStat(
-                  label: 'Logged Today',
-                  value: '${records.length}',
-                  color: Colors.white),
+                label: 'Logged Today',
+                value: '${records.length}',
+                color: Colors.white,
+              ),
             ],
           ),
         );
@@ -1344,8 +1431,11 @@ class _TodayOverviewBanner extends StatelessWidget {
 }
 
 class _BannerStat extends StatelessWidget {
-  const _BannerStat(
-      {required this.label, required this.value, required this.color});
+  const _BannerStat({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
   final String label, value;
   final Color color;
 
@@ -1354,11 +1444,18 @@ class _BannerStat extends StatelessWidget {
     return Expanded(
       child: Column(
         children: [
-          Text(value,
-              style: TextStyle(
-                  color: color, fontSize: 22, fontWeight: FontWeight.w800)),
-          Text(label,
-              style: const TextStyle(color: Colors.white60, fontSize: 11)),
+          Text(
+            value,
+            style: TextStyle(
+              color: color,
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          Text(
+            label,
+            style: const TextStyle(color: Colors.white60, fontSize: 11),
+          ),
         ],
       ),
     );
@@ -1389,18 +1486,22 @@ class _EmployeeAttendanceCard extends StatelessWidget {
     return StreamBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
       stream: service.streamMonth(uid, month),
       builder: (context, snap) {
-        final allRecords =
-            (snap.data ?? []).map(AttendanceModel.fromFirestore).toList();
+        final allRecords = (snap.data ?? [])
+            .map(AttendanceModel.fromFirestore)
+            .toList();
 
-        final onDutyCount =
-            allRecords.where((r) => r.status == AttendanceStatus.onDuty).length;
+        final onDutyCount = allRecords
+            .where((r) => r.status == AttendanceStatus.onDuty)
+            .length;
         final presentCount = allRecords
             .where((r) => r.status == AttendanceStatus.present)
             .length;
-        final absentCount =
-            allRecords.where((r) => r.status == AttendanceStatus.absent).length;
-        final leaveCount =
-            allRecords.where((r) => r.status == AttendanceStatus.leave).length;
+        final absentCount = allRecords
+            .where((r) => r.status == AttendanceStatus.absent)
+            .length;
+        final leaveCount = allRecords
+            .where((r) => r.status == AttendanceStatus.leave)
+            .length;
 
         final filtered = statusFilter == null
             ? allRecords
@@ -1412,19 +1513,19 @@ class _EmployeeAttendanceCard extends StatelessWidget {
         }
 
         void goToProfile() => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => EmployeeProfileScreen(
-                  userId: uid,
-                  name: name,
-                  role: role,
-                  employeeId: employeeId,
-                  overrideBaseSalary: baseSalary,
-                  canEdit: true,
-                  canEditJoinDate: true,
-                ),
-              ),
-            );
+          context,
+          MaterialPageRoute(
+            builder: (_) => EmployeeProfileScreen(
+              userId: uid,
+              name: name,
+              role: role,
+              employeeId: employeeId,
+              overrideBaseSalary: baseSalary,
+              canEdit: true,
+              canEditJoinDate: true,
+            ),
+          ),
+        );
 
         return Card(
           margin: const EdgeInsets.only(bottom: 10),
@@ -1436,7 +1537,9 @@ class _EmployeeAttendanceCard extends StatelessWidget {
                 child: Text(
                   name.substring(0, 1).toUpperCase(),
                   style: AppText.body.copyWith(
-                      color: AppColors.primary, fontWeight: FontWeight.w700),
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
@@ -1452,8 +1555,9 @@ class _EmployeeAttendanceCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 _AttBadge(
-                    label: '${onDutyCount + presentCount} P',
-                    color: AppColors.success),
+                  label: '${onDutyCount + presentCount} P',
+                  color: AppColors.success,
+                ),
                 const SizedBox(width: 4),
                 _AttBadge(label: '$absentCount A', color: AppColors.error),
                 const SizedBox(width: 4),
@@ -1462,8 +1566,11 @@ class _EmployeeAttendanceCard extends StatelessWidget {
                 Tooltip(
                   message: 'View Profile',
                   child: IconButton(
-                    icon: const Icon(Icons.account_circle_outlined,
-                        color: AppColors.primary, size: 22),
+                    icon: const Icon(
+                      Icons.account_circle_outlined,
+                      color: AppColors.primary,
+                      size: 22,
+                    ),
                     onPressed: goToProfile,
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
@@ -1476,8 +1583,10 @@ class _EmployeeAttendanceCard extends StatelessWidget {
             children: [
               // HR action buttons
               Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 child: Row(
                   children: [
                     _HRActionButton(
@@ -1503,8 +1612,10 @@ class _EmployeeAttendanceCard extends StatelessWidget {
               if (filtered.isEmpty)
                 const Padding(
                   padding: EdgeInsets.all(16),
-                  child: Text('No records this month.',
-                      style: TextStyle(color: AppColors.textHint)),
+                  child: Text(
+                    'No records this month.',
+                    style: TextStyle(color: AppColors.textHint),
+                  ),
                 )
               else
                 ...filtered.map((r) => _RecordTile(record: r)),
@@ -1515,8 +1626,11 @@ class _EmployeeAttendanceCard extends StatelessWidget {
     );
   }
 
-  Future<void> _pickDateAndMark(BuildContext context, String userId,
-      {required bool isLeave}) async {
+  Future<void> _pickDateAndMark(
+    BuildContext context,
+    String userId, {
+    required bool isLeave,
+  }) async {
     final picked = await showDatePicker(
       context: context,
       initialDate: DateTime.now(),
@@ -1530,13 +1644,18 @@ class _EmployeeAttendanceCard extends StatelessWidget {
       await service.markAbsent(userId, picked);
     }
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(
-            '${isLeave ? "Leave" : "Absent"} marked for ${picked.day}/${picked.month}/${picked.year}'),
-        backgroundColor: AppColors.success,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${isLeave ? "Leave" : "Absent"} marked for ${picked.day}/${picked.month}/${picked.year}',
+          ),
+          backgroundColor: AppColors.success,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+      );
     }
   }
 }
@@ -1567,7 +1686,8 @@ class _RecordTile extends StatelessWidget {
         DateFormat('EEE, d MMM yyyy').format(record.date),
         style: AppText.bodySmall.copyWith(fontWeight: FontWeight.w600),
       ),
-      subtitle: record.status == AttendanceStatus.absent ||
+      subtitle:
+          record.status == AttendanceStatus.absent ||
               record.status == AttendanceStatus.leave
           ? null
           : Text(timeStr, style: AppText.label),
@@ -1577,9 +1697,14 @@ class _RecordTile extends StatelessWidget {
           color: color.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(12),
         ),
-        child: Text(record.status,
-            style: TextStyle(
-                color: color, fontSize: 11, fontWeight: FontWeight.w700)),
+        child: Text(
+          record.status,
+          style: TextStyle(
+            color: color,
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
       ),
     );
   }
@@ -1607,11 +1732,12 @@ class _RecordTile extends StatelessWidget {
 }
 
 class _HRActionButton extends StatelessWidget {
-  const _HRActionButton(
-      {required this.label,
-      required this.icon,
-      required this.color,
-      required this.onTap});
+  const _HRActionButton({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.onTap,
+  });
   final String label;
   final IconData icon;
   final Color color;
@@ -1633,9 +1759,13 @@ class _HRActionButton extends StatelessWidget {
           children: [
             Icon(icon, size: 14, color: color),
             const SizedBox(width: 6),
-            Text(label,
-                style: AppText.bodySmall
-                    .copyWith(color: color, fontWeight: FontWeight.w600)),
+            Text(
+              label,
+              style: AppText.bodySmall.copyWith(
+                color: color,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ],
         ),
       ),
@@ -1653,11 +1783,17 @@ class _AttBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(8)),
-      child: Text(label,
-          style: TextStyle(
-              color: color, fontSize: 10, fontWeight: FontWeight.bold)),
+        color: color.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: color,
+          fontSize: 10,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
     );
   }
 }
@@ -1705,19 +1841,23 @@ class _SalaryTabState extends State<_SalaryTab> {
   Future<void> _savePayroll() async {
     if (_result == null) return;
     final now = DateTime.now();
-    await widget.service.createPayroll(PayrollModel(
-      id: '',
-      userId: 'manual_calc',
-      month: DateFormat('yyyy-MM').format(now),
-      baseSalary: double.tryParse(_baseCtrl.text) ?? 0,
-      deductions: (double.tryParse(_absentCtrl.text) ?? 0) *
-          (double.tryParse(_deductCtrl.text) ?? 0),
-      netSalary: _result!,
-      createdAt: now,
-    ));
+    await widget.service.createPayroll(
+      PayrollModel(
+        id: '',
+        userId: 'manual_calc',
+        month: DateFormat('yyyy-MM').format(now),
+        baseSalary: double.tryParse(_baseCtrl.text) ?? 0,
+        deductions:
+            (double.tryParse(_absentCtrl.text) ?? 0) *
+            (double.tryParse(_deductCtrl.text) ?? 0),
+        netSalary: _result!,
+        createdAt: now,
+      ),
+    );
     if (mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Payroll record saved')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Payroll record saved')));
     }
   }
 
@@ -1731,47 +1871,63 @@ class _SalaryTabState extends State<_SalaryTab> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // ── Payroll history ──
-          const Text('Payroll Records',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          const Text(
+            'Payroll Records',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          ),
           const SizedBox(height: 8),
           StreamBuilder<QuerySnapshot>(
             stream: widget.service.getPayrollStream(),
             builder: (context, snap) {
               final payrolls = snap.hasData
                   ? snap.data!.docs
-                      .map((d) => PayrollModel.fromFirestore(d))
-                      .toList()
+                        .map((d) => PayrollModel.fromFirestore(d))
+                        .toList()
                   : <PayrollModel>[];
 
               if (payrolls.isEmpty) {
                 return const Card(
                   child: Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Center(child: Text('No payroll records yet.'))),
+                    padding: EdgeInsets.all(16),
+                    child: Center(child: Text('No payroll records yet.')),
+                  ),
                 );
               }
 
               return Column(
                 children: payrolls
-                    .map((p) => Card(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          child: ListTile(
-                            leading: const CircleAvatar(
-                              backgroundColor: Color(0xFF3C2A11),
-                              child: Icon(Icons.payments,
-                                  color: Colors.white, size: 18),
+                    .map(
+                      (p) => Card(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        child: ListTile(
+                          leading: const CircleAvatar(
+                            backgroundColor: Color(0xFF3C2A11),
+                            child: Icon(
+                              Icons.payments,
+                              color: Colors.white,
+                              size: 18,
                             ),
-                            title: Text(p.userId,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.bold, fontSize: 13)),
-                            subtitle: Text(
-                                'Month: ${p.month}  •  Deductions: PKR ${fmt.format(p.deductions)}'),
-                            trailing: Text('PKR ${fmt.format(p.netSalary)}',
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFF3C2A11))),
                           ),
-                        ))
+                          title: Text(
+                            p.userId,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
+                          ),
+                          subtitle: Text(
+                            'Month: ${p.month}  •  Deductions: PKR ${fmt.format(p.deductions)}',
+                          ),
+                          trailing: Text(
+                            'PKR ${fmt.format(p.netSalary)}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF3C2A11),
+                            ),
+                          ),
+                        ),
+                      ),
+                    )
                     .toList(),
               );
             },
@@ -1790,43 +1946,52 @@ class _SalaryTabState extends State<_SalaryTab> {
                     children: const [
                       Icon(Icons.calculate, color: Color(0xFF3C2A11)),
                       SizedBox(width: 8),
-                      Text('Salary Calculator',
-                          style: TextStyle(
-                              fontWeight: FontWeight.bold, fontSize: 16)),
+                      Text(
+                        'Salary Calculator',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 4),
                   Text(
-                      'Net = Base Salary − (Absent Days × Deduction/day) + KPI Bonus',
-                      style:
-                          TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                    'Net = Base Salary − (Absent Days × Deduction/day) + KPI Bonus',
+                    style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                  ),
                   const Divider(height: 24),
                   _CalcField(
-                      ctrl: _baseCtrl,
-                      label: 'Base Salary (PKR)',
-                      icon: Icons.account_balance_wallet),
+                    ctrl: _baseCtrl,
+                    label: 'Base Salary (PKR)',
+                    icon: Icons.account_balance_wallet,
+                  ),
                   const SizedBox(height: 10),
                   _CalcField(
-                      ctrl: _absentCtrl,
-                      label: 'Absent Days',
-                      icon: Icons.event_busy),
+                    ctrl: _absentCtrl,
+                    label: 'Absent Days',
+                    icon: Icons.event_busy,
+                  ),
                   const SizedBox(height: 10),
                   _CalcField(
-                      ctrl: _deductCtrl,
-                      label: 'Deduction per Absent Day (PKR)',
-                      icon: Icons.remove_circle_outline),
+                    ctrl: _deductCtrl,
+                    label: 'Deduction per Absent Day (PKR)',
+                    icon: Icons.remove_circle_outline,
+                  ),
                   const SizedBox(height: 10),
                   _CalcField(
-                      ctrl: _bonusCtrl,
-                      label: 'KPI Bonus (PKR)',
-                      icon: Icons.star),
+                    ctrl: _bonusCtrl,
+                    label: 'KPI Bonus (PKR)',
+                    icon: Icons.star,
+                  ),
                   const SizedBox(height: 16),
                   FilledButton.icon(
                     onPressed: _calculate,
                     icon: const Icon(Icons.calculate),
                     label: const Text('Calculate'),
                     style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF3C2A11)),
+                      backgroundColor: const Color(0xFF3C2A11),
+                    ),
                   ),
                   if (_result != null) ...[
                     const SizedBox(height: 16),
@@ -1836,21 +2001,23 @@ class _SalaryTabState extends State<_SalaryTab> {
                         color: const Color(0xFF3C2A11).withValues(alpha: 0.06),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
-                            color:
-                                const Color(0xFF3C2A11).withValues(alpha: 0.2)),
+                          color: const Color(0xFF3C2A11).withValues(alpha: 0.2),
+                        ),
                       ),
                       child: Column(
                         children: [
-                          const Text('Net Salary',
-                              style:
-                                  TextStyle(color: Colors.grey, fontSize: 13)),
+                          const Text(
+                            'Net Salary',
+                            style: TextStyle(color: Colors.grey, fontSize: 13),
+                          ),
                           const SizedBox(height: 4),
                           Text(
                             'PKR ${fmt.format(_result!)}',
                             style: const TextStyle(
-                                fontSize: 28,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF3C2A11)),
+                              fontSize: 28,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF3C2A11),
+                            ),
                           ),
                         ],
                       ),
@@ -1859,8 +2026,10 @@ class _SalaryTabState extends State<_SalaryTab> {
                     OutlinedButton.icon(
                       onPressed: _savePayroll,
                       icon: const Icon(Icons.save, color: Color(0xFF3C2A11)),
-                      label: const Text('Save to Payroll',
-                          style: TextStyle(color: Color(0xFF3C2A11))),
+                      label: const Text(
+                        'Save to Payroll',
+                        style: TextStyle(color: Color(0xFF3C2A11)),
+                      ),
                     ),
                   ],
                 ],
@@ -1874,8 +2043,11 @@ class _SalaryTabState extends State<_SalaryTab> {
 }
 
 class _CalcField extends StatelessWidget {
-  const _CalcField(
-      {required this.ctrl, required this.label, required this.icon});
+  const _CalcField({
+    required this.ctrl,
+    required this.label,
+    required this.icon,
+  });
   final TextEditingController ctrl;
   final String label;
   final IconData icon;
@@ -1889,8 +2061,10 @@ class _CalcField extends StatelessWidget {
         labelText: label,
         border: const OutlineInputBorder(),
         prefixIcon: Icon(icon),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 10,
+        ),
       ),
     );
   }

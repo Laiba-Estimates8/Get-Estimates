@@ -80,8 +80,8 @@ class FabricatorNotificationPage extends StatelessWidget {
       data: data,
       title: 'Notification',
       onBack: () {
-        if (Navigator.of(context).canPop()) {
-          Navigator.of(context).pop();
+        if (context.canPop()) {
+          context.pop();
           return;
         }
         context.goNamed(payload.popRoute ?? AppRouter.fabricatorInterface);

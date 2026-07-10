@@ -92,6 +92,16 @@ Required indexes:
 - `bid_projects(homeownerCityNormalized, createdAt desc)`
 - `responses(vendorId, createdAt desc)` as collection group
 
+Collection-group access note:
+
+- fabricator submitted-bid reads over `responses` are owner-only and require `vendorId == request.auth.uid`
+- fabricator bid-chat summary reads over `vendor_chats` are owner-only and require both the document id and stored `vendorId` to match `request.auth.uid`
+
+Marketplace listing note:
+
+- `bid_projects` collection listing is signed-in compatible for marketplace discovery, while direct single-project reads still require both city and trade compatibility
+- fabricator marketplace discovery may also be served by the shared callable `listFabricatorOpenBidProjects`, which applies the same city, trade, open-status, and no-existing-response filters server-side for the fabricator app feed
+
 ## Fabricator Account, Verification, And Projects
 
 | Path | Business Area | Apps | Status | Rule Ownership | Indexed | Identity / Ownership |
@@ -122,6 +132,11 @@ Important fields:
 - `support_threads`: `participants`, status, timestamps
 - `saved_estimates`: `userId`, estimate payload, update timestamps
 - `notifications`: `targetUserId`, read state, type, destination context
+
+Notification write note:
+
+- end users can read and write notification documents that target their own uid through `targetUserId` or legacy `userId`
+- homeowner mark-read flows rely on that direct owner-write contract
 
 Required indexes:
 

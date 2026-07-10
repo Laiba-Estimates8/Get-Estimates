@@ -50,7 +50,7 @@ class _LoginSignupPageThreeSignUpFormState
   }
 
   void _onSignInTap() {
-    Navigator.of(context).pushReplacementNamed(AppRouter.loginSignupSixSignIn);
+    AppRouter.go(context, AppRouter.loginSignupSixSignIn);
   }
 
   void _showLegalDialog(String title) => showLegalDialog(context, title);
@@ -118,9 +118,7 @@ class _LoginSignupPageThreeSignUpFormState
           canPop: false,
           onPopInvokedWithResult: (didPop, _) {
             if (!didPop) {
-              Navigator.of(
-                context,
-              ).pushReplacementNamed(AppRouter.loginSignupOne);
+              AppRouter.go(context, AppRouter.loginSignupOne);
             }
           },
           child: Stack(
@@ -176,9 +174,8 @@ class _LoginSignupPageThreeSignUpFormState
                 child: IconButton(
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
-                  onPressed: () => Navigator.of(
-                    context,
-                  ).pushReplacementNamed(AppRouter.loginSignupOne),
+                  onPressed: () =>
+                      AppRouter.go(context, AppRouter.loginSignupOne),
                   icon: Icon(
                     Icons.arrow_back_ios_new_rounded,
                     color: Colors.white,
@@ -436,9 +433,8 @@ class _LoginSignupPageThreeSignUpFormState
                                             trimmedName,
                                           );
                                           SignUpFlow.instance.setCity(city);
-                                          Navigator.of(
+                                          AppRouter.go(
                                             context,
-                                          ).pushReplacementNamed(
                                             AppRouter
                                                 .loginSignupFourPhoneNumber,
                                             arguments: const {'flow': 'signup'},

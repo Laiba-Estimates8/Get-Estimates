@@ -5,7 +5,7 @@ enum HomeOwnerNavTab { home, saved, projects, profile }
 extension HomeOwnerNavTabX on HomeOwnerNavTab {
   int get index => HomeOwnerNavTab.values.indexOf(this);
 
-  bool get requiresAuthentication => this != HomeOwnerNavTab.home;
+  bool get requiresAuthentication => this == HomeOwnerNavTab.projects;
 
   String get routeName {
     return switch (this) {

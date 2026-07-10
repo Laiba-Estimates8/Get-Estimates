@@ -1,30 +1,86 @@
-import 'dart:developer' as developer;
-
-import 'package:app/core/utils/app_debug_log.dart';
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:flutter/foundation.dart';
-
-String _redactPhoneNumber(String phone) {
-  if (phone.isEmpty || phone.length < 6) return '***';
-  return phone.replaceRange(3, phone.length - 2, '*' * (phone.length - 5));
-}
-
-String _redactEmail(String? email) {
-  if (email == null || email.isEmpty) return '[email redacted]';
-  if (!email.contains('@')) return '[invalid-email]';
-  final parts = email.split('@');
-  if (parts[0].length < 2) return '[email redacted]';
-  return '${parts[0][0]}***@${parts[1]}';
-}
 
 void logVerifyPhoneNumberRequest(String phase, String phoneNumber) {
   final trimmed = phoneNumber.trim();
-  final redacted = _redactPhoneNumber(trimmed);
   final plausibleE164 = RegExp(r'^\+\d{8,15}$').hasMatch(trimmed);
   final pakistanUiPattern = RegExp(r'^\+923\d{9}$').hasMatch(trimmed);
-  appDebugLog(
-    '[PhoneAuth] verifyPhoneNumber request [$phase]: '
-    'phoneNumber="$redacted" charLen=${trimmed.length} '
-    'e164ShapeOk=$plausibleE164 pkUiTenDigitPattern=$pakistanUiPattern',
+  HomeownerLogger.info('auth_phone_verification_request', {
+    'feature': 'auth',
+    'route': phase,
+    'phone': HomeownerLogger.redactPhone(trimmed),
+    'phoneLength': trimmed.length,
+    'e164ShapeOk': plausibleE164,
+    'pkUiTenDigitPattern': pakistanUiPattern,
+    'debugMode': kDebugMode,
+    'traceId': HomeownerLogger.ensureTraceId('auth'),
+  });
+}
+
+Map<String, Object?> _baseAuthFields({
+  required String phase,
+  String? flow,
+  String? phoneNumber,
+}) {
+  return <String, Object?>{
+    'feature': 'auth',
+    'route': phase,
+    'flow': flow,
+    'phone': phoneNumber == null
+        ? null
+        : HomeownerLogger.redactPhone(phoneNumber.trim()),
+    'debugMode': kDebugMode,
+    'traceId': HomeownerLogger.ensureTraceId('auth'),
+  };
+}
+
+String? _readCurrentUserUid(Object? currentUser) {
+  final dynamic user = currentUser;
+  try {
+    return user?.uid?.toString();
+  } catch (_) {
+    return null;
+  }
+}
+
+List<String> _readProviderIds(Object? currentUser) {
+  final dynamic user = currentUser;
+  try {
+    final values = user?.providerData;
+    if (values is Iterable) {
+      return values
+          .map((x) {
+            try {
+              return x.providerId?.toString();
+            } catch (_) {
+              return null;
+            }
+          })
+          .whereType<String>()
+          .toList();
+    }
+  } catch (_) {}
+  return const <String>[];
+}
+
+void _logAuthError(
+  String event, {
+  required String phase,
+  required Object error,
+  StackTrace? stackTrace,
+  String? flow,
+  String? phoneNumber,
+  Map<String, Object?> fields = const <String, Object?>{},
+}) {
+  HomeownerLogger.error(
+    event,
+    {
+      ..._baseAuthFields(phase: phase, flow: flow, phoneNumber: phoneNumber),
+      'errorType': error.runtimeType.toString(),
+      ...fields,
+    },
+    error: error,
+    stackTrace: stackTrace ?? StackTrace.current,
   );
 }
 
@@ -35,21 +91,15 @@ void logPhoneAuthAttemptContext({
   Object? currentUser,
   int? forceResendingToken,
 }) {
-  final trimmed = phoneNumber.trim();
-  final dynamic user = currentUser;
-  final providerIds =
-      user?.providerData.map((x) => x.providerId).toList() ?? const <String>[];
-  final buf = StringBuffer()
-    ..writeln('[PhoneAuth][$phase] Attempt context')
-    ..writeln('  platform: ${defaultTargetPlatform.name}')
-    ..writeln('  debugMode: $kDebugMode')
-    ..writeln('  phoneNumber: ${_redactPhoneNumber(trimmed)}')
-    ..writeln('  flow: ${flow ?? ''}')
-    ..writeln('  currentUserPresent: ${user != null}')
-    ..writeln('  currentUserUid: ${user?.uid ?? 'null'}')
-    ..writeln('  currentUserProviders: ${providerIds.join(',')}')
-    ..writeln('  forceResendingTokenPresent: ${forceResendingToken != null}');
-  appDebugLog(buf.toString());
+  final providerIds = _readProviderIds(currentUser);
+  HomeownerLogger.info('auth_phone_attempt_context', {
+    ..._baseAuthFields(phase: phase, flow: flow, phoneNumber: phoneNumber),
+    'platform': defaultTargetPlatform.name,
+    'currentUserPresent': currentUser != null,
+    'currentUserUid': _readCurrentUserUid(currentUser),
+    'currentUserProviders': providerIds,
+    'forceResendingTokenPresent': forceResendingToken != null,
+  });
 }
 
 void logPhoneAuthCallback(
@@ -58,44 +108,31 @@ void logPhoneAuthCallback(
   String? verificationId,
   int? resendToken,
 }) {
-  final verificationIdLength = verificationId?.length;
-  appDebugLog(
-    '[PhoneAuth][$phase] callback '
-    'elapsedMs=${elapsedMs ?? -1} '
-    'verificationIdLength=${verificationIdLength ?? -1} '
-    'resendTokenPresent=${resendToken != null}',
-  );
+  HomeownerLogger.info('auth_phone_callback', {
+    'feature': 'auth',
+    'route': phase,
+    'elapsedMs': elapsedMs ?? -1,
+    'verificationIdLength': verificationId?.length ?? -1,
+    'resendTokenPresent': resendToken != null,
+    'traceId': HomeownerLogger.ensureTraceId('auth'),
+  });
 }
 
 void logPhoneAuthException(String phase, Object e, {StackTrace? stackTrace}) {
   final details = PhoneAuthErrorDetails.from(e);
-  final buf = StringBuffer()
-    ..writeln('[PhoneAuth][$phase] FirebaseAuthException')
-    ..writeln('  plugin: ${details.plugin ?? ''}')
-    ..writeln('  code: ${details.code}')
-    ..writeln('  message: ${details.message}')
-    ..writeln('  email: ${_redactEmail(details.email)}')
-    ..writeln(
-      '  phoneNumber: ${details.phoneNumber != null ? _redactPhoneNumber(details.phoneNumber!) : 'null'}',
-    )
-    ..writeln('  tenantId: ${details.tenantId ?? ''}')
-    ..writeln('  toString: $e');
-
-  appDebugLog(buf.toString());
-
-  if (kDebugMode) {
-    developer.log(
-      buf.toString().trimRight(),
-      name: 'PhoneAuth',
-      error: e,
-      stackTrace: stackTrace ?? StackTrace.current,
-    );
-  }
-
-  appDebugStack(
-    label: '[PhoneAuth][$phase]',
-    stackTrace: stackTrace ?? StackTrace.current,
-    maxFrames: 25,
+  _logAuthError(
+    'auth_phone_firebase_auth_exception',
+    phase: phase,
+    error: e,
+    stackTrace: stackTrace,
+    phoneNumber: details.phoneNumber,
+    fields: {
+      'plugin': details.plugin,
+      'errorCode': details.code,
+      'message': details.message,
+      'email': HomeownerLogger.redactEmail(details.email),
+      'tenantId': details.tenantId,
+    },
   );
 }
 
@@ -105,28 +142,16 @@ void logPhoneAuthFunctionsException(
   StackTrace? stackTrace,
 }) {
   final details = PhoneAuthErrorDetails.from(e);
-  final buf = StringBuffer()
-    ..writeln('[PhoneAuth][$phase] FirebaseFunctionsException')
-    ..writeln('  code: ${details.code}')
-    ..writeln('  message: ${details.message}')
-    ..writeln('  details: ${details.details ?? ''}')
-    ..writeln('  toString: $e');
-
-  appDebugLog(buf.toString());
-
-  if (kDebugMode) {
-    developer.log(
-      buf.toString().trimRight(),
-      name: 'PhoneAuth',
-      error: e,
-      stackTrace: stackTrace ?? StackTrace.current,
-    );
-  }
-
-  appDebugStack(
-    label: '[PhoneAuth][$phase]',
-    stackTrace: stackTrace ?? StackTrace.current,
-    maxFrames: 25,
+  _logAuthError(
+    'auth_phone_functions_exception',
+    phase: phase,
+    error: e,
+    stackTrace: stackTrace,
+    fields: {
+      'errorCode': details.code,
+      'message': details.message,
+      'details': '${details.details ?? ''}',
+    },
   );
 }
 
@@ -135,14 +160,12 @@ void logPhoneAuthUnexpectedError(
   Object error, {
   StackTrace? stackTrace,
 }) {
-  appDebugLog(
-    '[PhoneAuth][$phase] unexpected error '
-    'type=${error.runtimeType} error=$error',
-  );
-  appDebugStack(
-    label: '[PhoneAuth][$phase]',
-    stackTrace: stackTrace ?? StackTrace.current,
-    maxFrames: 25,
+  _logAuthError(
+    'auth_phone_unexpected_error',
+    phase: phase,
+    error: error,
+    stackTrace: stackTrace,
+    fields: {'message': '$error'},
   );
 }
 

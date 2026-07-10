@@ -40,10 +40,12 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
-  final _passwordController =
-      TextEditingController(text: kDefaultEmployeePassword);
-  final _confirmPasswordController =
-      TextEditingController(text: kDefaultEmployeePassword);
+  final _passwordController = TextEditingController(
+    text: kDefaultEmployeePassword,
+  );
+  final _confirmPasswordController = TextEditingController(
+    text: kDefaultEmployeePassword,
+  );
   final _salaryController = TextEditingController();
   final _employeeIdController = TextEditingController();
 
@@ -108,8 +110,7 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
   }
 
   String _composePhone() {
-    var digits =
-        _phoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
+    var digits = _phoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
     if (digits.startsWith('0092')) {
       digits = digits.substring(4);
     } else if (digits.startsWith('92')) {
@@ -152,9 +153,7 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              'User created! Login email: $email',
-            ),
+            content: Text('User created! Login email: $email'),
             backgroundColor: Colors.green,
             duration: const Duration(seconds: 5),
           ),
@@ -164,10 +163,7 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error: $e'),
-            backgroundColor: Colors.red,
-          ),
+          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
         );
       }
     } finally {
@@ -195,7 +191,8 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
             child: Card(
               elevation: 4,
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16)),
+                borderRadius: BorderRadius.circular(16),
+              ),
               child: Padding(
                 padding: const EdgeInsets.all(32),
                 child: Form(
@@ -209,8 +206,11 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
                           CircleAvatar(
                             backgroundColor: primary.withValues(alpha: 0.12),
                             radius: 24,
-                            child: Icon(Icons.person_add,
-                                color: primary, size: 26),
+                            child: Icon(
+                              Icons.person_add,
+                              color: primary,
+                              size: 26,
+                            ),
                           ),
                           const SizedBox(width: 16),
                           Expanded(
@@ -219,15 +219,17 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
                               children: [
                                 Text(
                                   'New Employee',
-                                  style: theme.textTheme.titleLarge
-                                      ?.copyWith(fontWeight: FontWeight.bold),
+                                  style: theme.textTheme.titleLarge?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                                 Text(
                                   'Email is used to log in. Default password '
                                   'is "$kDefaultEmployeePassword" — share it '
                                   'with the new employee.',
-                                  style: theme.textTheme.bodySmall
-                                      ?.copyWith(color: Colors.grey[600]),
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: Colors.grey[600],
+                                  ),
                                 ),
                               ],
                             ),
@@ -257,15 +259,16 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
                         keyboardType: TextInputType.emailAddress,
                         suffixText: kCompanyEmailDomain,
                         inputFormatters: [
-                          FilteringTextInputFormatter.deny(
-                              RegExp(r'\s|@')),
+                          FilteringTextInputFormatter.deny(RegExp(r'\s|@')),
                           LengthLimitingTextInputFormatter(64),
                         ],
                         validator: (v) {
                           var value = (v ?? '').trim().toLowerCase();
                           if (value.endsWith(kCompanyEmailDomain)) {
                             value = value.substring(
-                                0, value.length - kCompanyEmailDomain.length);
+                              0,
+                              value.length - kCompanyEmailDomain.length,
+                            );
                           }
                           if (value.contains('@')) {
                             value = value.split('@').first;
@@ -291,12 +294,15 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
                         prefixText: kPhoneDialCode,
                         inputFormatters: [
                           FilteringTextInputFormatter.allow(
-                              RegExp(r'[0-9 \-]')),
+                            RegExp(r'[0-9 \-]'),
+                          ),
                           LengthLimitingTextInputFormatter(15),
                         ],
                         validator: (v) {
-                          final digits =
-                              (v ?? '').replaceAll(RegExp(r'[^0-9]'), '');
+                          final digits = (v ?? '').replaceAll(
+                            RegExp(r'[^0-9]'),
+                            '',
+                          );
                           if (digits.isEmpty) return null;
                           if (digits.length < 9 || digits.length > 12) {
                             return 'Enter a valid Pakistani phone number';
@@ -319,8 +325,11 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
                           children: [
                             Row(
                               children: [
-                                Icon(Icons.business_center_outlined,
-                                    size: 18, color: Colors.grey[700]),
+                                Icon(
+                                  Icons.business_center_outlined,
+                                  size: 18,
+                                  color: Colors.grey[700],
+                                ),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
@@ -334,7 +343,9 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
                                 if (_selectedRoles.length > 1)
                                   Container(
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 8, vertical: 2),
+                                      horizontal: 8,
+                                      vertical: 2,
+                                    ),
                                     decoration: BoxDecoration(
                                       color: primary.withValues(alpha: 0.12),
                                       borderRadius: BorderRadius.circular(20),
@@ -355,8 +366,9 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
                               'Pick one or more — the employee will see modules '
                               'from every selected role. The first selection is '
                               'their primary department.',
-                              style: theme.textTheme.bodySmall
-                                  ?.copyWith(color: Colors.grey[600]),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: Colors.grey[600],
+                              ),
                             ),
                             const SizedBox(height: 12),
                             Wrap(
@@ -364,21 +376,24 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
                               runSpacing: 8,
                               children: _kRoles.map((r) {
                                 final value = r['value']!;
-                                final selected =
-                                    _selectedRoles.contains(value);
+                                final selected = _selectedRoles.contains(value);
                                 final isPrimary =
                                     selected && _primaryRole == value;
                                 return FilterChip(
                                   selected: selected,
                                   showCheckmark: false,
                                   avatar: isPrimary
-                                      ? Icon(Icons.star,
-                                          size: 14, color: primary)
+                                      ? Icon(
+                                          Icons.star,
+                                          size: 14,
+                                          color: primary,
+                                        )
                                       : null,
                                   label: Text(r['label']!),
                                   onSelected: (_) => _toggleRole(value),
-                                  selectedColor:
-                                      primary.withValues(alpha: 0.14),
+                                  selectedColor: primary.withValues(
+                                    alpha: 0.14,
+                                  ),
                                   side: BorderSide(
                                     color: selected
                                         ? primary
@@ -416,9 +431,10 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
                         controller: _employeeIdController,
                         readOnly: true,
                         style: const TextStyle(
-                            fontFamily: 'monospace',
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 1.2),
+                          fontFamily: 'monospace',
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 1.2,
+                        ),
                         decoration: InputDecoration(
                           labelText: 'Employee ID (auto-generated)',
                           hintText: 'Select a department first',
@@ -432,13 +448,17 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
                                   tooltip: 'Copy ID',
                                   icon: const Icon(Icons.copy, size: 18),
                                   onPressed: () {
-                                    Clipboard.setData(ClipboardData(
-                                        text: _employeeIdController.text));
-                                    ScaffoldMessenger.of(context)
-                                        .showSnackBar(const SnackBar(
-                                      content: Text('Employee ID copied'),
-                                      duration: Duration(seconds: 1),
-                                    ));
+                                    Clipboard.setData(
+                                      ClipboardData(
+                                        text: _employeeIdController.text,
+                                      ),
+                                    );
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('Employee ID copied'),
+                                        duration: Duration(seconds: 1),
+                                      ),
+                                    );
                                   },
                                 ),
                               // Regenerate
@@ -450,7 +470,8 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
                             ],
                           ),
                           border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12)),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                           filled: true,
                           fillColor: Colors.grey[100],
                         ),
@@ -461,7 +482,9 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
                       const SizedBox(height: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 8),
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
                         decoration: BoxDecoration(
                           color: Colors.blue.shade50,
                           borderRadius: BorderRadius.circular(8),
@@ -469,8 +492,11 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
                         ),
                         child: Row(
                           children: [
-                            Icon(Icons.info_outline,
-                                color: Colors.blue.shade700, size: 16),
+                            Icon(
+                              Icons.info_outline,
+                              color: Colors.blue.shade700,
+                              size: 16,
+                            ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
@@ -479,7 +505,9 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
                                 'Employees log in with their email + password '
                                 '(Employee ID also works).',
                                 style: TextStyle(
-                                    fontSize: 11, color: Colors.blue.shade700),
+                                  fontSize: 11,
+                                  color: Colors.blue.shade700,
+                                ),
                               ),
                             ),
                           ],
@@ -494,10 +522,12 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
                         hint: '0.00',
                         icon: Icons.payments_outlined,
                         keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true),
+                          decimal: true,
+                        ),
                         inputFormatters: [
                           FilteringTextInputFormatter.allow(
-                              RegExp(r'^\d*\.?\d*'))
+                            RegExp(r'^\d*\.?\d*'),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 16),
@@ -508,18 +538,23 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
                         obscureText: _obscurePassword,
                         decoration: InputDecoration(
                           labelText: 'Password',
-                          hintText: 'Default: $kDefaultEmployeePassword '
+                          hintText:
+                              'Default: $kDefaultEmployeePassword '
                               '(min. 6 chars)',
                           prefixIcon: const Icon(Icons.lock_outline),
                           suffixIcon: IconButton(
-                            icon: Icon(_obscurePassword
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined),
+                            icon: Icon(
+                              _obscurePassword
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                            ),
                             onPressed: () => setState(
-                                () => _obscurePassword = !_obscurePassword),
+                              () => _obscurePassword = !_obscurePassword,
+                            ),
                           ),
                           border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12)),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                           filled: true,
                           fillColor: Colors.grey[50],
                         ),
@@ -543,14 +578,18 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
                           labelText: 'Confirm Password',
                           prefixIcon: const Icon(Icons.lock_outline),
                           suffixIcon: IconButton(
-                            icon: Icon(_obscureConfirm
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined),
+                            icon: Icon(
+                              _obscureConfirm
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                            ),
                             onPressed: () => setState(
-                                () => _obscureConfirm = !_obscureConfirm),
+                              () => _obscureConfirm = !_obscureConfirm,
+                            ),
                           ),
                           border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12)),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                           filled: true,
                           fillColor: Colors.grey[50],
                         ),
@@ -571,20 +610,25 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
                                 width: 18,
                                 height: 18,
                                 child: CircularProgressIndicator(
-                                    strokeWidth: 2, color: Colors.white),
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
                               )
                             : const Icon(Icons.check_circle_outline),
                         label: Text(
                           _isLoading ? 'Creating…' : 'Create Employee Account',
                           style: const TextStyle(
-                              fontSize: 15, fontWeight: FontWeight.bold),
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: primary,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(vertical: 16),
                           shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12)),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
                       ),
                     ],

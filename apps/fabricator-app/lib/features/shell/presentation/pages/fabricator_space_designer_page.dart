@@ -169,8 +169,8 @@ class _FabricatorSpaceDesignerPageState
       children: [
         InkWell(
           onTap: () {
-            if (Navigator.of(context).canPop()) {
-              Navigator.of(context).pop();
+            if (context.canPop()) {
+              context.pop();
               return;
             }
             context.goNamed(AppRouter.fabricatorLetsCalculate);

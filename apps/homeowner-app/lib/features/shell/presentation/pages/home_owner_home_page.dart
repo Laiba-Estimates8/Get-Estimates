@@ -8,10 +8,10 @@ import 'package:app/features/shell/presentation/navigation/home_tab_reselect_scr
 import 'package:app/shared/models/home_owner_category_map.dart';
 import 'package:app/app/router/home_owner_saved_tab.dart';
 import 'package:app/features/messaging/data/repositories/homeowner_messaging_center.dart';
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
 import 'package:app/features/checkout/data/stores/user_purchased_assets_store.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/features/inspiration_gallery/data/repositories/inspiration_gallery_session_repository.dart';
 import 'package:app/features/inspiration_gallery/data/support/inspiration_gallery_presentation_support.dart';
@@ -26,11 +26,7 @@ import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
 
 import 'package:flutter/foundation.dart'
-    show
-        ValueListenable,
-        defaultTargetPlatform,
-        kIsWeb,
-        TargetPlatform;
+    show ValueListenable, defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart'
     show RenderRepaintBoundary, ScrollCacheExtent;
@@ -108,13 +104,12 @@ class EstimateTileData {
 
 Future<void> _navigateHomeQuickTab(BuildContext context, int index) async {
   if (index == 0) {
-    await Navigator.of(
-      context,
-    ).pushNamed(AppRouter.homeOwnerLetsCalculateDoorsGate);
+    await AppRouter.push(context, AppRouter.homeOwnerLetsCalculateDoorsGate);
   } else if (index == 1) {
-    await Navigator.of(context).pushNamed(AppRouter.homeOwnerWindowEstimate);
+    await AppRouter.push(context, AppRouter.homeOwnerWindowEstimate);
   } else if (index == 2) {
-    await Navigator.of(context).pushNamed(
+    await AppRouter.push(
+      context,
       AppRouter.homeOwnerSafetyGrills,
       arguments: const {
         'flowKind': 'safetyGrills',
@@ -123,13 +118,13 @@ Future<void> _navigateHomeQuickTab(BuildContext context, int index) async {
       },
     );
   } else if (index == 3) {
-    await Navigator.of(context).pushNamed(AppRouter.homeOwnerWardrobePanels);
+    await AppRouter.push(context, AppRouter.homeOwnerWardrobePanels);
   } else if (index == 4) {
-    await Navigator.of(context).pushNamed(AppRouter.homeOwnerSpaceDesigner);
+    await AppRouter.push(context, AppRouter.homeOwnerSpaceDesigner);
   } else if (index == 5) {
-    await Navigator.of(context).pushNamed(AppRouter.homeOwnerCeilings);
+    await AppRouter.push(context, AppRouter.homeOwnerCeilings);
   } else if (index == 6) {
-    await Navigator.of(context).pushNamed(AppRouter.homeOwnerExteriorPlotSizes);
+    await AppRouter.push(context, AppRouter.homeOwnerExteriorPlotSizes);
   } else if (index == 7) {
     await AppMessagePopup.showFromBottom(
       context,
@@ -311,6 +306,7 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
     );
     _authSub = HomeownerAuthSessionUseCase.instance.authenticatedUserChanges
         .listen(_onAuthChanged);
+    _onAuthChanged(HomeownerAuthSessionUseCase.instance.authenticatedUser);
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _mountHeavyBodyAfterEntryTransition(),
     );
@@ -417,8 +413,9 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
         _estimatesWaiting = false;
       } else if (_sessionSavedEstimatesCacheUid == nextUid &&
           _sessionSavedEstimatesCache != null) {
-        _sortedEstimates =
-            List<HomeownerSavedEstimateRecord>.from(_sessionSavedEstimatesCache!);
+        _sortedEstimates = List<HomeownerSavedEstimateRecord>.from(
+          _sessionSavedEstimatesCache!,
+        );
         _estimatesWaiting = false;
       } else {
         _sortedEstimates = [];
@@ -427,7 +424,9 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
     });
     if (nextUid == null) return;
 
-    _userProfileSub = _dashboardSupport.watchUserDisplayName(nextUid).listen(
+    _userProfileSub = _dashboardSupport
+        .watchUserDisplayName(nextUid)
+        .listen(
           (displayName) {
             if (!mounted) return;
             setState(() => _userDocDisplayName = displayName);
@@ -436,11 +435,23 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
             if (mounted) {
               setState(() => _userDocDisplayName = null);
             }
-            appDebugLog('Home header profile listen error: $e');
+            HomeownerLogger.error(
+              'shell_home_header_profile_error',
+              <String, Object?>{
+                'feature': 'shell',
+                'route': AppRouter.homeOwnerInterface,
+                'traceId': HomeownerLogger.activeTraceId,
+                'operation': 'watchUserDisplayName',
+                'errorType': e.runtimeType.toString(),
+              },
+              error: e,
+            );
           },
         );
 
-    _notifSub = _dashboardSupport.watchHasUnreadNotifications(nextUid).listen(
+    _notifSub = _dashboardSupport
+        .watchHasUnreadNotifications(nextUid)
+        .listen(
           (hasUnread) {
             if (mounted) {
               setState(() => _notifHasUnread = hasUnread);
@@ -450,11 +461,23 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
             if (mounted) {
               setState(() => _notifHasUnread = false);
             }
-            appDebugLog('Home header notification listen error: $e');
+            HomeownerLogger.error(
+              'shell_home_header_notification_error',
+              <String, Object?>{
+                'feature': 'shell',
+                'route': AppRouter.homeOwnerInterface,
+                'traceId': HomeownerLogger.activeTraceId,
+                'operation': 'watchHasUnreadNotifications',
+                'errorType': e.runtimeType.toString(),
+              },
+              error: e,
+            );
           },
         );
 
-    _estimatesSub = _dashboardSupport.watchSavedEstimates(nextUid).listen(
+    _estimatesSub = _dashboardSupport
+        .watchSavedEstimates(nextUid)
+        .listen(
           (records) {
             _applySavedEstimates(records);
           },
@@ -464,16 +487,29 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
         );
 
     unawaited(
-      _dashboardSupport.fetchSavedEstimates(nextUid).then(
-        (records) {
-          if (!mounted || _uid != nextUid) return;
-          _applySavedEstimates(records);
-        },
-        onError: (Object e) {
-          if (!mounted || _uid != nextUid) return;
-          appDebugLog('saved_estimates get fallback: $e');
-        },
-      ),
+      _dashboardSupport
+          .fetchSavedEstimates(nextUid)
+          .then(
+            (records) {
+              if (!mounted || _uid != nextUid) return;
+              _applySavedEstimates(records);
+            },
+            onError: (Object e) {
+              if (!mounted || _uid != nextUid) return;
+              HomeownerLogger.warning(
+                'shell_saved_estimates_fallback_error',
+                <String, Object?>{
+                  'feature': 'shell',
+                  'route': AppRouter.homeOwnerInterface,
+                  'traceId': HomeownerLogger.activeTraceId,
+                  'operation': 'fetchSavedEstimatesFallback',
+                  'uid': nextUid,
+                  'errorType': e.runtimeType.toString(),
+                },
+                error: e,
+              );
+            },
+          ),
     );
   }
 
@@ -940,7 +976,8 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
       host.showHomeOwnerSavedTab(tab);
       return;
     }
-    Navigator.of(context).pushNamed(
+    AppRouter.push(
+      context,
       AppRouter.homeOwnerEstimates,
       arguments: {kHomeOwnerSavedTabArg: tab.name},
     );
@@ -948,7 +985,8 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
 
   void _openSavedDesign(BuildContext context, HomeOwnerSavedDesignItem item) {
     final url = item.previewImageUrl.trim();
-    Navigator.of(context).pushNamed(
+    AppRouter.push(
+      context,
       AppRouter.homeOwnerInspirationProductDetails,
       arguments: {
         'designId': item.designId,
@@ -972,7 +1010,8 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
 
   void _openSavedAsset(BuildContext context, HomeOwnerSavedAssetItem item) {
     final url = item.previewImageUrl.trim();
-    Navigator.of(context).pushNamed(
+    AppRouter.push(
+      context,
       AppRouter.homeOwnerInspirationProductDetails,
       arguments: {
         'designId': item.productId,
@@ -1874,9 +1913,7 @@ class _HeroTopIconsWithScrollState extends State<_HeroTopIconsWithScroll> {
                     if (shell != null) {
                       shell.selectHomeOwnerMainTab(3);
                     } else {
-                      Navigator.of(
-                        context,
-                      ).pushNamed(AppRouter.homeOwnerProfile);
+                      AppRouter.push(context, AppRouter.homeOwnerProfile);
                     }
                   },
                 ),
@@ -1998,13 +2035,13 @@ class _HeroHeaderSearchStripState extends State<_HeroHeaderSearchStrip> {
             final mainIds = _homeSearchOrderedMatchedMainIds(q.toLowerCase());
             final categoryId = mainIds.length == 1 ? mainIds.first : null;
             _dismissOverlayKeepQuery();
-            final nav = Navigator.of(context);
             final args = <String, dynamic>{if (q.isNotEmpty) 'searchQuery': q};
             if (categoryId != null) {
               args['categoryId'] = categoryId;
             }
             unawaited(
-              nav.pushNamed(
+              AppRouter.push(
+                context,
                 AppRouter.homeOwnerInspirationGallery,
                 arguments: args.isEmpty ? null : args,
               ),
@@ -2438,7 +2475,8 @@ class _HomeInspirationCard extends StatelessWidget {
     return GestureDetector(
       onTap: () {
         onBeforeNavigate();
-        Navigator.of(context).pushNamed(
+        AppRouter.push(
+          context,
           AppRouter.homeOwnerInspirationGallery,
           arguments: <String, dynamic>{
             'categoryId': item.categoryId,
@@ -3507,8 +3545,17 @@ class _EstimatorCardState extends State<_EstimatorCard>
         );
       }
     } catch (e, st) {
-      appDebugLog(
-        'Home carousel: could not load inspiration_gallery ($e)\n$st',
+      HomeownerLogger.error(
+        'shell_home_carousel_load_error',
+        <String, Object?>{
+          'feature': 'shell',
+          'route': AppRouter.homeOwnerInterface,
+          'traceId': HomeownerLogger.activeTraceId,
+          'operation': 'loadInspirationGalleryCarousel',
+          'errorType': e.runtimeType.toString(),
+        },
+        error: e,
+        stackTrace: st,
       );
       if (mounted) {
         setState(() {
@@ -3665,7 +3712,7 @@ class _EstimatorCardState extends State<_EstimatorCard>
   Widget _buildCalculateButton(BuildContext context, ResponsivePageData data) {
     return InkWell(
       onTap: () {
-        Navigator.of(context).pushNamed(AppRouter.homeOwnerInspirationGallery);
+        AppRouter.push(context, AppRouter.homeOwnerInspirationGallery);
       },
       borderRadius: BorderRadius.circular(data.sr(10)),
       child: Container(
@@ -3819,7 +3866,8 @@ class _EstimateListTile extends StatelessWidget {
     final tile = EstimateTileData.fromSnapshot(document, () {
       if (!context.mounted) return;
       final d = document.data;
-      Navigator.of(context).pushNamed(
+      AppRouter.push(
+        context,
         savedEstimateDetailRoute(d),
         arguments: savedEstimateOpenArguments(
           d,
@@ -3948,7 +3996,7 @@ class _HeaderIcons extends StatelessWidget {
               hasUnread: HomeownerMessagingCenter.instance.chatHeaderUnread,
               onTap: () {
                 HomeownerMessagingCenter.instance.clearChatHeaderUnread();
-                Navigator.of(context).pushNamed(AppRouter.homeOwnerChatThreads);
+                AppRouter.push(context, AppRouter.homeOwnerChatThreads);
               },
             );
           },
@@ -3959,8 +4007,7 @@ class _HeaderIcons extends StatelessWidget {
         _notificationCircleIcon(
           context,
           hasUnread: hasUnreadNotifications,
-          onTap: () =>
-              Navigator.of(context).pushNamed(AppRouter.homeOwnerNotification),
+          onTap: () => AppRouter.push(context, AppRouter.homeOwnerNotification),
         ),
       ],
     );

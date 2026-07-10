@@ -3,6 +3,7 @@ import 'package:app/core/di/injector.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/router/route_payloads.dart';
+import 'package:app/core/logging/fabricator_logger.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_theme_controller.dart';
 import 'package:app/features/auth/domain/entities/fabricator_auth_access_state.dart';
@@ -37,15 +38,35 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
   }
 
   Future<void> _confirmLogout(BuildContext context) async {
+    final traceId = FabricatorLogger.traceId('profile-logout');
+    FabricatorLogger.uiAction('profile_logout_tap', <String, Object?>{
+      'traceId': traceId,
+      'feature': 'profile',
+      'routeName': AppRouter.fabricatorProfile,
+    });
     final confirmed = await AppMessagePopup.confirm(
       context,
       title: 'Are you sure?',
       message: 'Are you sure you want to log out of your account?',
       confirmLabel: 'Logout',
     );
+    FabricatorLogger.uiAction(
+      'profile_logout_confirm_result',
+      <String, Object?>{
+        'traceId': traceId,
+        'feature': 'profile',
+        'routeName': AppRouter.fabricatorProfile,
+        'confirmed': confirmed,
+      },
+    );
     if (!confirmed || !context.mounted) {
       return;
     }
+    FabricatorLogger.uiAction('profile_logout_signout_start', <String, Object?>{
+      'traceId': traceId,
+      'feature': 'profile',
+      'routeName': AppRouter.fabricatorProfile,
+    });
     await context.read<ProfileCubit>().signOut();
   }
 
@@ -63,7 +84,10 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
     await context.read<ProfileCubit>().requestAccountDeletion();
   }
 
-  void _onProfileBackPressed(BuildContext context, ProfileRoutePayload payload) {
+  void _onProfileBackPressed(
+    BuildContext context,
+    ProfileRoutePayload payload,
+  ) {
     if (context.canPop()) {
       context.pop();
       return;
@@ -80,7 +104,9 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    final payload = ProfileRoutePayload.fromObject(RouteArgs.fromContext(context));
+    final payload = ProfileRoutePayload.fromObject(
+      RouteArgs.fromContext(context),
+    );
     final userId = payload.userId?.trim() ?? '';
     final isReadOnlyProfile = payload.readOnly == true || userId.isNotEmpty;
 
@@ -177,7 +203,8 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
                             data.sx(16),
                             data.sy(59),
                             data.sx(16),
-                            data.fabricatorBottomNavOuterHeight + data.sy(20),
+                            data.fabricatorNavOverlayHeight(context) +
+                                data.sy(64),
                           ),
                           child: Column(
                             children: [
@@ -207,9 +234,9 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
                               ],
                               if (!isReadOnlyProfile) ...[
                                 SizedBox(height: data.sy(24)),
-                                _buildHelpCard(context, data, dividerColor),
-                                SizedBox(height: data.sy(24)),
                                 _buildThemeCard(context, data),
+                                SizedBox(height: data.sy(24)),
+                                _buildHelpCard(context, data, dividerColor),
                                 if (!isGuestProfile) ...[
                                   SizedBox(height: data.sy(24)),
                                 ],
@@ -220,7 +247,8 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
                                   data,
                                   textColor,
                                   state,
-                                  showDeleteAccount: !isLimitedUnverifiedProfile,
+                                  showDeleteAccount:
+                                      !isLimitedUnverifiedProfile,
                                 ),
                               ],
                               SizedBox(height: data.sy(60)),
@@ -285,11 +313,11 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
   Widget _buildProfileCard(
     BuildContext context,
     ResponsivePageData data, {
-     required ProfileState state,
-     required bool isGuestProfile,
-     required bool isReadOnlyProfile,
-     required bool isLimitedUnverifiedProfile,
-   }) {
+    required ProfileState state,
+    required bool isGuestProfile,
+    required bool isReadOnlyProfile,
+    required bool isLimitedUnverifiedProfile,
+  }) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final cardColor = isDark
@@ -314,8 +342,7 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
       );
     }
 
-    final profile =
-        isGuestProfile
+    final profile = isGuestProfile
         ? const FabricatorProfile(
             userId: '',
             fullName: 'Guest123',
@@ -323,18 +350,22 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
             email: 'guest123@example.com',
             about:
                 'Browse the fabricator profile experience, FAQs, theme settings, and sign in when you need support chat or account features.',
+            workCategoryCode: '',
+            workCategoryLabel: '',
             hasPasswordProvider: false,
           )
         : state.profile ??
-        const FabricatorProfile(
-          userId: '',
-          fullName: 'User',
-          phoneNumber: '+00 000 0000000',
-          email: 'user@example.com',
-          about:
-              'Professional fabricator available for residential and commercial projects.',
-          hasPasswordProvider: false,
-        );
+              const FabricatorProfile(
+                userId: '',
+                fullName: 'User',
+                phoneNumber: '+00 000 0000000',
+                email: 'user@example.com',
+                about:
+                    'Professional fabricator available for residential and commercial projects.',
+                workCategoryCode: '',
+                workCategoryLabel: '',
+                hasPasswordProvider: false,
+              );
 
     return _buildProfileCardContent(
       context,
@@ -351,13 +382,13 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
   Widget _buildProfileCardContent(
     BuildContext context,
     ResponsivePageData data, {
-     required Color cardColor,
-     required Color textColor,
-     required FabricatorProfile profile,
-     required bool isGuestProfile,
-     required bool isReadOnlyProfile,
-     required bool isLimitedUnverifiedProfile,
-   }) {
+    required Color cardColor,
+    required Color textColor,
+    required FabricatorProfile profile,
+    required bool isGuestProfile,
+    required bool isReadOnlyProfile,
+    required bool isLimitedUnverifiedProfile,
+  }) {
     return _glassCard(
       data: data,
       color: cardColor,
@@ -429,7 +460,8 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
                   !isReadOnlyProfile &&
                   !isLimitedUnverifiedProfile)
                 InkWell(
-                  onTap: () => context.pushNamed(AppRouter.fabricatorEditProfile),
+                  onTap: () =>
+                      context.pushNamed(AppRouter.fabricatorEditProfile),
                   borderRadius: BorderRadius.circular(data.sr(8)),
                   child: Padding(
                     padding: EdgeInsets.all(data.sr(2)),
@@ -445,11 +477,7 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
           SizedBox(height: data.sy(16)),
           Row(
             children: [
-              Icon(
-                Icons.phone_outlined,
-                color: textColor,
-                size: data.sr(16),
-              ),
+              Icon(Icons.phone_outlined, color: textColor, size: data.sr(16)),
               SizedBox(width: data.sx(12)),
               Text(
                 profile.displayPhoneNumber,
@@ -461,15 +489,49 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
               ),
             ],
           ),
+          if (!isGuestProfile && profile.hasWorkCategory) ...[
+            SizedBox(height: data.sy(12)),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.category_outlined,
+                  color: textColor,
+                  size: data.sr(16),
+                ),
+                SizedBox(width: data.sx(12)),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Work category',
+                        style: TextStyle(
+                          color: textColor.withValues(alpha: 0.72),
+                          fontSize: data.sp(12).clamp(11.0, 12.0),
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      SizedBox(height: data.sy(2)),
+                      Text(
+                        profile.displayWorkCategory,
+                        style: TextStyle(
+                          color: textColor,
+                          fontSize: data.sp(14).clamp(12.0, 14.0),
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
           if (isReadOnlyProfile || isGuestProfile) ...[
             SizedBox(height: data.sy(12)),
             Row(
               children: [
-                Icon(
-                  Icons.email_outlined,
-                  color: textColor,
-                  size: data.sr(16),
-                ),
+                Icon(Icons.email_outlined, color: textColor, size: data.sr(16)),
                 SizedBox(width: data.sx(12)),
                 Expanded(
                   child: Text(
@@ -553,9 +615,9 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
 
   Widget _buildLimitedAccessCard(
     BuildContext context,
-    ResponsivePageData data,
-    {required FabricatorAuthAccessState? accessState,}
-  ) {
+    ResponsivePageData data, {
+    required FabricatorAuthAccessState? accessState,
+  }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardColor = isDark
         ? AppColors.darkSurface.withValues(alpha: 0.92)
@@ -662,20 +724,19 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
     final result = await FabricatorAuthGate.requireAuth(
       context,
       intent: FabricatorAuthIntent(
-        routeName: AppRouter.fabricatorLiveChat,
+        routeName: AppRouter.fabricatorMessages,
         routeArguments: extra,
       ),
-      title: 'Log in to chat with support',
+      title: 'Log in to open your messages',
       message:
-          'Enter your phone number to start a support chat with Get Estimates.',
+          'Enter your phone number to open your support and project chats.',
       allowVerificationRequired: true,
       allowApprovalPending: true,
     );
-    if (!context.mounted ||
-        result != FabricatorAuthRequirementResult.granted) {
+    if (!context.mounted || result != FabricatorAuthRequirementResult.granted) {
       return;
     }
-    context.pushNamed(AppRouter.fabricatorLiveChat, extra: extra);
+    context.pushNamed(AppRouter.fabricatorMessages, extra: extra);
   }
 
   Widget _buildAccountCard(
@@ -817,35 +878,40 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
     return SizedBox(
       width: double.infinity,
       height: data.sy(52).clamp(48.0, 54.0),
-      child: InkWell(
-        onTap: enabled ? onTap : null,
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: data.sx(12)),
-          child: Row(
-            children: [
-              Icon(
-                icon,
-                color: labelColor.withValues(alpha: enabled ? 1 : 0.45),
-                size: data.sr(16),
-              ),
-              SizedBox(width: data.sx(20)),
-              Text(
-                label,
-                style: TextStyle(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: enabled ? onTap : null,
+          splashColor: labelColor.withValues(alpha: 0.08),
+          highlightColor: labelColor.withValues(alpha: 0.04),
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: data.sx(12)),
+            child: Row(
+              children: [
+                Icon(
+                  icon,
                   color: labelColor.withValues(alpha: enabled ? 1 : 0.45),
-                  fontSize: data.sp(14).clamp(12.0, 14.0),
-                  fontWeight: FontWeight.w500,
+                  size: data.sr(16),
                 ),
-              ),
-              if (!enabled) ...[
-                const Spacer(),
-                SizedBox(
-                  width: data.sr(16),
-                  height: data.sr(16),
-                  child: const CircularProgressIndicator(strokeWidth: 2),
+                SizedBox(width: data.sx(20)),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      color: labelColor.withValues(alpha: enabled ? 1 : 0.45),
+                      fontSize: data.sp(14).clamp(12.0, 14.0),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
                 ),
+                if (!enabled)
+                  SizedBox(
+                    width: data.sr(16),
+                    height: data.sr(16),
+                    child: const CircularProgressIndicator(strokeWidth: 2),
+                  ),
               ],
-            ],
+            ),
           ),
         ),
       ),

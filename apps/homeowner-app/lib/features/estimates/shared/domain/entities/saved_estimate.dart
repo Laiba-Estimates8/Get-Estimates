@@ -10,6 +10,8 @@ class SavedEstimate {
     this.pillarOption,
     this.previewImageAsset,
     this.productId,
+    this.inspirationDesignId,
+    this.productDescription,
     this.materialPricePerSqft,
   });
 
@@ -23,5 +25,7 @@ class SavedEstimate {
   final String? pillarOption;
   final String? previewImageAsset;
   final String? productId;
+  final String? inspirationDesignId;
+  final String? productDescription;
   final double? materialPricePerSqft;
 }

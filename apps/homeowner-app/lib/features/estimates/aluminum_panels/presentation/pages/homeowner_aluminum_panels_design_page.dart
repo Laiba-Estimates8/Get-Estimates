@@ -245,7 +245,8 @@ class _HomeOwnerAluminumPanelsDesignPageState
   }
 
   void _openInspirationGallery() {
-    Navigator.of(context).pushNamed(
+    AppRouter.push(
+      context,
       AppRouter.homeOwnerInspirationGallery,
       arguments: <String, dynamic>{
         'flowKind': 'aluminumPanel',

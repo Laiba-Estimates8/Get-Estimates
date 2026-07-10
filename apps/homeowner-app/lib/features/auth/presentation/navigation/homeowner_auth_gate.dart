@@ -1,4 +1,5 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/shared/models/homeowner_auth_access.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/features/auth/presentation/widgets/homeowner_guest_phone_auth_sheet.dart';
@@ -7,6 +8,8 @@ import 'package:flutter/material.dart';
 
 class HomeownerAuthGate {
   HomeownerAuthGate._();
+  static const String _feature = 'auth';
+  static const String _route = 'homeowner_auth_gate';
 
   static HomeownerAuthSessionUseCase get _session =>
       HomeownerAuthSessionUseCase.instance;
@@ -32,8 +35,33 @@ class HomeownerAuthGate {
     String title = 'Log in to continue',
     String message = 'Enter your phone number to continue with OTP.',
   }) async {
-    if (isAuthenticated) return HomeownerAuthRequirementResult.granted;
+    final traceId = HomeownerLogger.ensureTraceId('auth');
+    if (isAuthenticated) {
+      HomeownerLogger.info('auth_gate_granted_existing_session', {
+        'feature': _feature,
+        'route': _route,
+        'traceId': traceId,
+        'intentRoute': intent.routeName,
+        'hasIntentArguments': intent.routeArguments != null,
+      });
+      return HomeownerAuthRequirementResult.granted;
+    }
+    HomeownerLogger.info('auth_gate_prompt_opened', {
+      'feature': _feature,
+      'route': _route,
+      'traceId': traceId,
+      'intentRoute': intent.routeName,
+      'hasIntentArguments': intent.routeArguments != null,
+      'sheetTitle': title,
+    });
     await _session.savePendingHomeownerAuthIntent(intent);
+    HomeownerLogger.info('auth_gate_intent_saved', {
+      'feature': _feature,
+      'route': _route,
+      'traceId': traceId,
+      'intentRoute': intent.routeName,
+      'hasIntentArguments': intent.routeArguments != null,
+    });
     if (!context.mounted) return HomeownerAuthRequirementResult.dismissed;
     final result = await showModalBottomSheet<HomeownerGuestAuthSheetResult>(
       context: context,
@@ -48,8 +76,22 @@ class HomeownerAuthGate {
     );
     if (!context.mounted) return HomeownerAuthRequirementResult.dismissed;
     if (result?.authenticated != true) {
+      HomeownerLogger.info('auth_gate_prompt_dismissed', {
+        'feature': _feature,
+        'route': _route,
+        'traceId': traceId,
+        'intentRoute': intent.routeName,
+      });
       return HomeownerAuthRequirementResult.dismissed;
     }
+    HomeownerLogger.info('auth_gate_auth_granted', {
+      'feature': _feature,
+      'route': _route,
+      'traceId': traceId,
+      'intentRoute': intent.routeName,
+      'successMessagePresent':
+          result?.successMessage?.trim().isNotEmpty == true,
+    });
     final successMessage = result?.successMessage?.trim();
     if (successMessage?.isNotEmpty == true) {
       await AppSuccessFeedback.show(context, successMessage!);
@@ -61,31 +103,45 @@ class HomeownerAuthGate {
   }
 
   static Future<void> goToGuestHome(BuildContext context) async {
+    final traceId = HomeownerLogger.ensureTraceId('auth');
     await _session.clearResolverAuthenticated();
     await _session.clearPendingHomeownerAuthIntent();
+    HomeownerLogger.info('auth_gate_return_guest_home', {
+      'feature': _feature,
+      'route': _route,
+      'traceId': traceId,
+    });
     if (!context.mounted) return;
-    Navigator.of(
-      context,
-    ).pushNamedAndRemoveUntil(AppRouter.homeOwnerInterface, (route) => false);
+    AppRouter.go(context, AppRouter.homeOwnerInterface);
   }
 
   static Future<void> completeAuthAndResume(
     BuildContext context, {
     String defaultRoute = AppRouter.homeOwnerInterface,
   }) async {
+    final traceId = HomeownerLogger.ensureTraceId('auth');
     final intent = await _session.takePendingHomeownerAuthIntent();
     if (!context.mounted) return;
 
     if (intent == null || intent.routeName.isEmpty) {
-      Navigator.of(context).pushNamedAndRemoveUntil(defaultRoute, (r) => false);
+      HomeownerLogger.info('auth_gate_resume_default_route', {
+        'feature': _feature,
+        'route': _route,
+        'traceId': traceId,
+        'defaultRoute': defaultRoute,
+      });
+      AppRouter.go(context, defaultRoute);
       return;
     }
 
-    Navigator.of(context).pushNamedAndRemoveUntil(
-      intent.routeName,
-      (route) => false,
-      arguments: intent.routeArguments,
-    );
+    HomeownerLogger.info('auth_gate_resume_intent', {
+      'feature': _feature,
+      'route': _route,
+      'traceId': traceId,
+      'intentRoute': intent.routeName,
+      'hasIntentArguments': intent.routeArguments != null,
+    });
+    AppRouter.go(context, intent.routeName, arguments: intent.routeArguments);
   }
 }
 

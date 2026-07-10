@@ -115,11 +115,7 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
         listener: (context, state) async {
           final error = state.error;
           if (error != null && error.isNotEmpty) {
-            await AppMessagePopup.show(
-              context,
-              message: error,
-              isError: true,
-            );
+            await AppMessagePopup.show(context, message: error, isError: true);
           }
         },
         child: ResponsivePage(
@@ -131,6 +127,11 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
             return BlocBuilder<LiveChatCubit, LiveChatState>(
               builder: (context, state) {
                 final snapshot = state.snapshot;
+                final contentWidth = (data.width * 0.92).clamp(320.0, 860.0);
+                final horizontalInset = ((data.width - contentWidth) / 2).clamp(
+                  16.0,
+                  72.0,
+                );
                 if (state.loading && snapshot.messages.isEmpty) {
                   return const Center(child: CircularProgressIndicator());
                 }
@@ -165,9 +166,9 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
                     Expanded(
                       child: ListView(
                         padding: EdgeInsets.fromLTRB(
-                          data.sx(20),
+                          horizontalInset,
                           data.sy(16),
-                          data.sx(20),
+                          horizontalInset,
                           data.sy(12),
                         ),
                         children: [
@@ -192,6 +193,11 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
                                       message: message.text,
                                       time: _timeLabel(message.createdAt),
                                     ),
+                            ),
+                          if (state.sending)
+                            Padding(
+                              padding: EdgeInsets.only(bottom: data.sy(16)),
+                              child: _typingBubble(context, data),
                             ),
                         ],
                       ),
@@ -247,13 +253,15 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
         ],
       ),
       child: Container(
-        height: data.sy(40).clamp(38.0, 42.0),
-        padding: EdgeInsets.symmetric(horizontal: data.sx(12)),
+        padding: EdgeInsets.symmetric(
+          horizontal: data.sx(12),
+          vertical: data.sy(6),
+        ),
         decoration: BoxDecoration(
           color: isDark
               ? AppColors.darkSurfaceElevated
               : const Color(0xFFF8F8F8),
-          borderRadius: BorderRadius.circular(data.sr(24)),
+          borderRadius: BorderRadius.circular(data.sr(26)),
           border: Border.all(
             color: isDark ? AppColors.darkBorder : const Color(0xFFE6E6E6),
           ),
@@ -263,44 +271,72 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
             Expanded(
               child: TextField(
                 controller: _messageController,
+                minLines: 1,
+                maxLines: 4,
+                textInputAction: TextInputAction.send,
                 onSubmitted: (_) => _send(context),
                 style: TextStyle(
                   color: isDark ? AppColors.darkText : const Color(0xFF646464),
-                  fontSize: data.sp(11).clamp(10.0, 12.0),
+                  fontSize: data.sp(13).clamp(12.0, 13.0),
                   fontWeight: FontWeight.w500,
+                  height: 1.35,
                 ),
                 decoration: InputDecoration(
                   isDense: true,
                   border: InputBorder.none,
-                  hintText: 'Write your message',
+                  hintText: 'Ask about verification, bids, or support',
                   hintStyle: TextStyle(
                     color: isDark
                         ? AppColors.darkMutedText
                         : const Color(0xFF797C7B),
-                    fontSize: data.sp(10).clamp(10.0, 11.0),
+                    fontSize: data.sp(12).clamp(11.0, 12.0),
                     fontWeight: FontWeight.w500,
                   ),
                 ),
               ),
             ),
+            SizedBox(width: data.sx(8)),
             ValueListenableBuilder<bool>(
               valueListenable: _hasInputNotifier,
               builder: (context, hasInput, _) {
-                return IconButton(
-                  onPressed: hasInput && !sending ? () => _send(context) : null,
-                  icon: sending
-                      ? SizedBox(
-                          width: data.sr(18),
-                          height: data.sr(18),
-                          child: const CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Icon(
-                          Icons.send_outlined,
-                          color: hasInput
-                              ? AppColors.primaryGrStart
-                              : const Color(0xFF797C7B),
-                          size: data.sr(20),
-                        ),
+                return InkWell(
+                  onTap: hasInput && !sending ? () => _send(context) : null,
+                  borderRadius: BorderRadius.circular(data.sr(999)),
+                  child: Container(
+                    width: data.sr(38).clamp(36.0, 40.0),
+                    height: data.sr(38).clamp(36.0, 40.0),
+                    decoration: BoxDecoration(
+                      gradient: hasInput && !sending
+                          ? AppColors.primaryGrGradient
+                          : null,
+                      color: hasInput && !sending
+                          ? null
+                          : (isDark
+                                ? AppColors.darkSurface
+                                : const Color(0xFFE5E7EB)),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Center(
+                      child: sending
+                          ? SizedBox(
+                              width: data.sr(18),
+                              height: data.sr(18),
+                              child: const CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : Icon(
+                              Icons.send_rounded,
+                              color: hasInput
+                                  ? Colors.white
+                                  : (isDark
+                                        ? AppColors.darkMutedText
+                                        : const Color(0xFF9CA3AF)),
+                              size: data.sr(18),
+                            ),
+                    ),
+                  ),
                 );
               },
             ),
@@ -313,60 +349,63 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
   Widget _buildIntroCard(BuildContext context, ResponsivePageData data) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(data.sx(16)),
+      padding: EdgeInsets.all(data.sr(16)),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : Colors.white,
-        borderRadius: BorderRadius.circular(data.sr(18)),
+        gradient: isDark
+            ? null
+            : const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFFF9FCFA), Color(0xFFEAF4EF)],
+              ),
+        color: isDark ? AppColors.darkSurface : null,
+        borderRadius: BorderRadius.circular(data.sr(22)),
         border: Border.all(
-          color: isDark ? AppColors.darkBorder : const Color(0xFFE2ECE6),
+          color: isDark ? AppColors.darkBorder : const Color(0xFFD8E7DE),
         ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                width: data.sr(38),
-                height: data.sr(38),
-                decoration: const BoxDecoration(
-                  gradient: AppColors.primaryGrGradient,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.support_agent_rounded,
-                  color: Colors.white,
-                ),
+          Container(
+            padding: EdgeInsets.symmetric(
+              horizontal: data.sx(10),
+              vertical: data.sy(6),
+            ),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? AppColors.darkSurfaceElevated
+                  : const Color(0xFFDDEDE3),
+              borderRadius: BorderRadius.circular(data.sr(999)),
+            ),
+            child: Text(
+              'Fabricator Support',
+              style: TextStyle(
+                color: isDark ? AppColors.darkText : const Color(0xFF2A5B45),
+                fontSize: data.sp(11).clamp(10.0, 11.0),
+                fontWeight: FontWeight.w700,
               ),
-              SizedBox(width: data.sx(12)),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Fabricator support',
-                      style: TextStyle(
-                        color: isDark ? AppColors.darkText : const Color(0xFF24352D),
-                        fontSize: data.sp(15).clamp(14.0, 16.0),
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    SizedBox(height: data.sy(2)),
-                    Text(
-                      'Chat with the Get Estimates CX team about verification, bids, or account issues.',
-                      style: TextStyle(
-                        color: isDark
-                            ? AppColors.darkMutedText
-                            : const Color(0xFF66746D),
-                        fontSize: data.sp(11).clamp(10.0, 12.0),
-                        height: 1.45,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+            ),
+          ),
+          SizedBox(height: data.sy(10)),
+          Text(
+            'Get help with verification, bid chats, account issues, and project follow-ups.',
+            style: TextStyle(
+              color: isDark ? AppColors.darkText : const Color(0xFF1E2D27),
+              fontSize: data.sp(15).clamp(14.0, 15.0),
+              fontWeight: FontWeight.w700,
+              height: 1.3,
+            ),
+          ),
+          SizedBox(height: data.sy(6)),
+          Text(
+            'The CX team can help with approval status, support messages, project communication, and account updates.',
+            style: TextStyle(
+              color: isDark ? AppColors.darkMutedText : const Color(0xFF5F6F68),
+              fontSize: data.sp(12).clamp(11.0, 12.0),
+              fontWeight: FontWeight.w500,
+              height: 1.45,
+            ),
           ),
         ],
       ),
@@ -401,14 +440,12 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
                       vertical: data.sy(9),
                     ),
                     decoration: BoxDecoration(
-                      color: isDark
-                          ? AppColors.darkSurface
-                          : const Color(0xFFF5FAF7),
+                      color: isDark ? AppColors.darkSurface : Colors.white,
                       borderRadius: BorderRadius.circular(data.sr(999)),
                       border: Border.all(
                         color: isDark
                             ? AppColors.darkBorder
-                            : const Color(0xFFD6E7DD),
+                            : const Color(0xFFD7E5DC),
                       ),
                     ),
                     child: Text(
@@ -416,9 +453,9 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
                       style: TextStyle(
                         color: isDark
                             ? AppColors.darkText
-                            : const Color(0xFF355344),
-                        fontSize: data.sp(11).clamp(10.0, 11.0),
-                        fontWeight: FontWeight.w500,
+                            : const Color(0xFF274337),
+                        fontSize: data.sp(12).clamp(11.0, 12.0),
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -453,7 +490,7 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
           ),
         ),
         SizedBox(width: data.sx(10)),
-        Expanded(
+        Flexible(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -468,44 +505,47 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
                 ),
               ),
               SizedBox(height: data.sy(6)),
-              Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: data.sx(12),
-                  vertical: data.sy(10),
-                ),
-                decoration: BoxDecoration(
-                  color: isDark ? AppColors.darkSurface : Colors.white,
-                  border: Border.all(color: AppColors.primaryGrStart),
-                  borderRadius: BorderRadius.only(
-                    topRight: Radius.circular(data.sr(20)),
-                    bottomLeft: Radius.circular(data.sr(20)),
-                    bottomRight: Radius.circular(data.sr(20)),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: data.width * 0.72),
+                child: Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: data.sx(14),
+                    vertical: data.sy(12),
                   ),
-                ),
-                child: Text(
-                  message,
-                  style: TextStyle(
+                  decoration: BoxDecoration(
                     color: isDark
-                        ? AppColors.darkText
-                        : const Color(0xFF646464),
-                    fontSize: data.sp(12).clamp(11.0, 12.0),
-                    fontWeight: FontWeight.w500,
+                        ? AppColors.darkSurface
+                        : const Color(0xFFF8FCF9),
+                    border: Border.all(color: const Color(0xFFA9D1BC)),
+                    borderRadius: BorderRadius.only(
+                      topRight: Radius.circular(data.sr(22)),
+                      bottomLeft: Radius.circular(data.sr(22)),
+                      bottomRight: Radius.circular(data.sr(22)),
+                    ),
+                  ),
+                  child: Text(
+                    message,
+                    style: TextStyle(
+                      color: isDark
+                          ? AppColors.darkText
+                          : const Color(0xFF32433B),
+                      fontSize: data.sp(13).clamp(12.0, 13.0),
+                      fontWeight: FontWeight.w500,
+                      height: 1.5,
+                    ),
                   ),
                 ),
               ),
               if (time.isNotEmpty) ...[
                 SizedBox(height: data.sy(6)),
-                Padding(
-                  padding: EdgeInsets.only(left: data.sx(90)),
-                  child: Text(
-                    time,
-                    style: TextStyle(
-                      color: isDark
-                          ? AppColors.darkMutedText
-                          : const Color(0xFF797C7B),
-                      fontSize: data.sp(10).clamp(9.0, 10.0),
-                      fontWeight: FontWeight.w500,
-                    ),
+                Text(
+                  time,
+                  style: TextStyle(
+                    color: isDark
+                        ? AppColors.darkMutedText
+                        : const Color(0xFF797C7B),
+                    fontSize: data.sp(10).clamp(9.0, 10.0),
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ],
@@ -523,26 +563,30 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Container(
-            constraints: BoxConstraints(maxWidth: data.width * 0.72),
-            padding: EdgeInsets.symmetric(
-              horizontal: data.sx(12),
-              vertical: data.sy(10),
-            ),
-            decoration: BoxDecoration(
-              gradient: AppColors.primaryGrGradient,
-              borderRadius: BorderRadius.only(
-                topLeft: Radius.circular(data.sr(20)),
-                bottomLeft: Radius.circular(data.sr(20)),
-                bottomRight: Radius.circular(data.sr(20)),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: data.width * 0.7),
+            child: Container(
+              padding: EdgeInsets.symmetric(
+                horizontal: data.sx(14),
+                vertical: data.sy(12),
               ),
-            ),
-            child: Text(
-              text,
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: data.sp(12).clamp(11.0, 12.0),
-                fontWeight: FontWeight.w500,
+              decoration: BoxDecoration(
+                gradient: isDark ? null : AppColors.primaryGrGradient,
+                color: isDark ? AppColors.darkSurfaceElevated : null,
+                borderRadius: BorderRadius.only(
+                  topLeft: Radius.circular(data.sr(22)),
+                  bottomLeft: Radius.circular(data.sr(22)),
+                  bottomRight: Radius.circular(data.sr(22)),
+                ),
+              ),
+              child: Text(
+                text,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: data.sp(13).clamp(12.0, 13.0),
+                  fontWeight: FontWeight.w600,
+                  height: 1.45,
+                ),
               ),
             ),
           ),
@@ -629,6 +673,7 @@ Widget _buildLiveChatHeader({
       ],
     ),
     child: Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         InkWell(
           onTap: () {
@@ -639,42 +684,103 @@ Widget _buildLiveChatHeader({
             context.goNamed(popRoute ?? AppRouter.fabricatorProfile);
           },
           borderRadius: BorderRadius.circular(data.sr(12)),
-          child: Container(
-            width: data.sr(36).clamp(34.0, 38.0),
-            height: data.sr(36).clamp(34.0, 38.0),
-            alignment: Alignment.center,
+          child: SizedBox(
+            width: data.sr(20),
+            height: data.sr(20),
             child: Icon(
-              Icons.arrow_back_ios_new_rounded,
+              Icons.arrow_back_rounded,
               color: isDark ? AppColors.darkText : const Color(0xFF323232),
-              size: data.sr(16),
+              size: data.sr(20),
             ),
           ),
         ),
+        SizedBox(width: data.sx(12)),
         Container(
-          width: data.sr(40).clamp(36.0, 42.0),
-          height: data.sr(40).clamp(36.0, 42.0),
+          width: data.sr(44),
+          height: data.sr(44),
           decoration: BoxDecoration(
-            border: Border.all(
-              color: isDark ? AppColors.darkBorder : const Color(0xFF4A5565),
-            ),
             shape: BoxShape.circle,
+            border: Border.all(color: const Color(0xFF4A5565)),
           ),
           child: Icon(
             headerIcon,
             color: AppColors.primaryGrStart,
-            size: data.sr(20).clamp(18.0, 20.0),
+            size: data.sr(24),
           ),
         ),
         SizedBox(width: data.sx(12)),
-        Text(
-          title,
-          style: TextStyle(
-            color: isDark ? AppColors.darkText : const Color(0xFF4A5565),
-            fontSize: data.sp(24).clamp(18.0, 24.0),
-            fontWeight: FontWeight.w600,
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: isDark ? AppColors.darkText : const Color(0xFF23323A),
+                  fontSize: data.sp(16).clamp(15.0, 16.0),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              SizedBox(height: data.sy(2)),
+              Text(
+                'AI help for verification, bids, support, and account guidance',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: isDark
+                      ? AppColors.darkMutedText
+                      : const Color(0xFF6C7A74),
+                  fontSize: data.sp(11).clamp(10.0, 11.0),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
           ),
         ),
       ],
     ),
+  );
+}
+
+Widget _typingBubble(BuildContext context, ResponsivePageData data) {
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  return Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Container(
+        width: data.sr(40),
+        height: data.sr(40),
+        decoration: BoxDecoration(
+          border: Border.all(color: const Color(0xFF4C8F70)),
+          shape: BoxShape.circle,
+        ),
+        child: const Icon(
+          Icons.support_agent_rounded,
+          color: Color(0xFF4F9672),
+        ),
+      ),
+      SizedBox(width: data.sx(10)),
+      Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: data.sx(14),
+          vertical: data.sy(12),
+        ),
+        decoration: BoxDecoration(
+          color: isDark ? AppColors.darkSurface : const Color(0xFFF8FCF9),
+          borderRadius: BorderRadius.circular(data.sr(20)),
+          border: Border.all(color: const Color(0xFFD7E5DC)),
+        ),
+        child: Text(
+          'Sending your message…',
+          style: TextStyle(
+            color: isDark ? AppColors.darkMutedText : const Color(0xFF5F6F68),
+            fontSize: data.sp(12).clamp(11.0, 12.0),
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    ],
   );
 }

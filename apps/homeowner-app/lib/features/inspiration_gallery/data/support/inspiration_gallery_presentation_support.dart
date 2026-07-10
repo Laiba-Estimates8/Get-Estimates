@@ -29,7 +29,9 @@ const double inspirationSquarePreviewAspectRatio = kSquarePreviewAspectRatio;
 Future<ActiveInspirationDocumentSet> fetchActiveInspirationDocumentSet({
   bool forceRefresh = false,
 }) async {
-  final sources = await fetchActiveInspirationSources(forceRefresh: forceRefresh);
+  final sources = await fetchActiveInspirationSources(
+    forceRefresh: forceRefresh,
+  );
   return (
     galleryDocs: [
       for (final doc in sources.galleryDocs)

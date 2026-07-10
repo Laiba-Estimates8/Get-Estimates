@@ -1916,11 +1916,11 @@ class _HeaderIcons extends StatelessWidget {
         InkWell(
           onTap: () {
             final traceId = _logDashboardAction(
-              'shell_home_support_chat_tap',
-              routeName: AppRouter.fabricatorLiveChat,
+              'shell_home_messages_tap',
+              routeName: AppRouter.fabricatorMessages,
             );
             context.pushNamed(
-              AppRouter.fabricatorLiveChat,
+              AppRouter.fabricatorMessages,
               extra: FabricatorOriginRoutePayload(
                 popRoute: AppRouter.fabricatorInterface,
                 traceId: traceId,
@@ -2033,7 +2033,7 @@ void showVettingPopup(BuildContext context, ResponsivePageData data) {
                 Positioned.fill(
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
-                    onTap: () => Navigator.of(context).pop(),
+                    onTap: () => context.pop(),
                     child: BackdropFilter(
                       filter: ui.ImageFilter.blur(sigmaX: 2, sigmaY: 2),
                       child: Container(color: const Color(0x8C404040)),
@@ -2297,7 +2297,7 @@ void showVettingPopup(BuildContext context, ResponsivePageData data) {
                                           data.sr(12),
                                         ),
                                         onTap: () =>
-                                            Navigator.of(context).pop(),
+                                            context.pop(),
                                         child: Center(
                                           child: Text(
                                             'Submit',

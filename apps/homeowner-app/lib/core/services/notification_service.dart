@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:app/core/utils/app_debug_log.dart';
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/firebase_options.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
@@ -23,6 +23,9 @@ const String _kHomeownerFcmAndroidChannelDescription =
 typedef HomeownerNotificationPayloadRouter =
     Future<void> Function(Map<String, dynamic> data);
 
+const String _kNotificationFeature = 'notifications';
+const String _kNotificationRoute = 'notification_service';
+
 Future<void> _reportMonitoringError(
   String message, {
   Object? error,
@@ -40,10 +43,17 @@ Future<void> _reportMonitoringError(
       customData: customData,
     );
   } catch (monitoringError, monitoringStackTrace) {
-    appDebugLog(
-      '[NotificationService] Monitoring report failed: $monitoringError',
+    HomeownerLogger.error(
+      'notification_monitoring_report_failed',
+      {
+        'feature': _kNotificationFeature,
+        'route': _kNotificationRoute,
+        'traceId': HomeownerLogger.ensureTraceId('notify'),
+        'errorType': monitoringError.runtimeType.toString(),
+      },
+      error: monitoringError,
+      stackTrace: monitoringStackTrace,
     );
-    appDebugStack(stackTrace: monitoringStackTrace);
   }
 }
 
@@ -55,9 +65,13 @@ Future<void> homeownerFirebaseMessagingBackgroundHandler(
 ) async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  appDebugLog(
-    '[FCM background] received messageId=${message.messageId ?? 'unknown'}',
-  );
+  HomeownerLogger.info('notification_background_message_received', {
+    'feature': _kNotificationFeature,
+    'route': _kNotificationRoute,
+    'traceId': HomeownerLogger.ensureTraceId('notify'),
+    'messageId': message.messageId ?? 'unknown',
+    'dataKeys': message.data.keys.toList(),
+  });
   try {
     final plugin = FlutterLocalNotificationsPlugin();
     await NotificationService.bootstrapLocalNotificationsForIsolate(plugin);
@@ -66,8 +80,18 @@ Future<void> homeownerFirebaseMessagingBackgroundHandler(
       message,
     );
   } catch (e, st) {
-    appDebugLog('[FCM background] display failed: $e');
-    appDebugStack(stackTrace: st);
+    HomeownerLogger.error(
+      'notification_background_display_failed',
+      {
+        'feature': _kNotificationFeature,
+        'route': _kNotificationRoute,
+        'traceId': HomeownerLogger.ensureTraceId('notify'),
+        'messageId': message.messageId ?? 'unknown',
+        'errorType': e.runtimeType.toString(),
+      },
+      error: e,
+      stackTrace: st,
+    );
     await _reportMonitoringError(
       'Background notification display failed',
       error: e,
@@ -112,15 +136,33 @@ class NotificationService {
     if (user == null) return;
     final trimmed = token.trim();
     if (trimmed.isEmpty) return;
+    final stopwatch = Stopwatch()..start();
     try {
       await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
         userFcmTokensField: FieldValue.arrayUnion([trimmed]),
         'fcmTokenLastUpdatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
-      appDebugLog('[NotificationService] FCM token stored for signed-in user');
+      HomeownerLogger.repositoryWriteSuccess(
+        feature: _kNotificationFeature,
+        route: _kNotificationRoute,
+        operation: 'persistFcmTokenToFirestore',
+        uid: user.uid,
+        traceId: HomeownerLogger.ensureTraceId('notify'),
+        durationMs: stopwatch.elapsedMilliseconds,
+        fields: {'token': HomeownerLogger.redactToken(trimmed)},
+      );
     } catch (e, st) {
-      appDebugLog('[NotificationService] FCM token Firestore write failed: $e');
-      appDebugStack(stackTrace: st);
+      HomeownerLogger.repositoryWriteError(
+        feature: _kNotificationFeature,
+        route: _kNotificationRoute,
+        operation: 'persistFcmTokenToFirestore',
+        uid: user.uid,
+        traceId: HomeownerLogger.ensureTraceId('notify'),
+        durationMs: stopwatch.elapsedMilliseconds,
+        error: e,
+        stackTrace: st,
+        fields: {'token': HomeownerLogger.redactToken(trimmed)},
+      );
       await _reportMonitoringError(
         'FCM token Firestore write failed',
         error: e,
@@ -132,14 +174,39 @@ class NotificationService {
 
   Future<void> _syncFcmTokenForSignedInUser() async {
     if (FirebaseAuth.instance.currentUser == null) return;
+    final stopwatch = Stopwatch()..start();
+    HomeownerLogger.repositoryLoadStart(
+      feature: _kNotificationFeature,
+      route: _kNotificationRoute,
+      operation: 'syncFcmTokenForSignedInUser',
+      uid: FirebaseAuth.instance.currentUser?.uid,
+      traceId: HomeownerLogger.ensureTraceId('notify'),
+    );
     try {
       final token = await FirebaseMessaging.instance.getToken();
       if (token != null && token.trim().isNotEmpty) {
         await _persistFcmTokenToFirestore(token.trim());
       }
+      HomeownerLogger.repositoryLoadSuccess(
+        feature: _kNotificationFeature,
+        route: _kNotificationRoute,
+        operation: 'syncFcmTokenForSignedInUser',
+        uid: FirebaseAuth.instance.currentUser?.uid,
+        traceId: HomeownerLogger.ensureTraceId('notify'),
+        durationMs: stopwatch.elapsedMilliseconds,
+        fields: {'hasToken': token != null && token.trim().isNotEmpty},
+      );
     } catch (e, st) {
-      appDebugLog('[NotificationService] getToken / persist failed: $e');
-      appDebugStack(stackTrace: st);
+      HomeownerLogger.repositoryLoadError(
+        feature: _kNotificationFeature,
+        route: _kNotificationRoute,
+        operation: 'syncFcmTokenForSignedInUser',
+        uid: FirebaseAuth.instance.currentUser?.uid,
+        traceId: HomeownerLogger.ensureTraceId('notify'),
+        durationMs: stopwatch.elapsedMilliseconds,
+        error: e,
+        stackTrace: st,
+      );
       await _reportMonitoringError(
         'FCM token fetch or persist failed',
         error: e,
@@ -152,7 +219,13 @@ class NotificationService {
   void _ensureFcmTokenRefreshListener() {
     _tokenRefreshSubscription ??= FirebaseMessaging.instance.onTokenRefresh
         .listen((newToken) {
-          appDebugLog('[NotificationService] FCM onTokenRefresh');
+          HomeownerLogger.info('notification_token_refresh_received', {
+            'feature': _kNotificationFeature,
+            'route': _kNotificationRoute,
+            'traceId': HomeownerLogger.ensureTraceId('notify'),
+            'uid': FirebaseAuth.instance.currentUser?.uid,
+            'token': HomeownerLogger.redactToken(newToken.trim()),
+          });
           unawaited(_persistFcmTokenToFirestore(newToken.trim()));
         });
   }
@@ -260,6 +333,14 @@ class NotificationService {
       iOS: iosDetails,
     );
 
+    HomeownerLogger.info('notification_local_display_attempt', {
+      'feature': _kNotificationFeature,
+      'route': _kNotificationRoute,
+      'traceId': HomeownerLogger.ensureTraceId('notify'),
+      'messageId': message.messageId ?? 'unknown',
+      'notificationId': id,
+      'dataKeys': message.data.keys.toList(),
+    });
     await plugin.show(
       id: id,
       title: title,
@@ -307,8 +388,18 @@ class NotificationService {
         payload: payload,
       );
     } catch (e, st) {
-      appDebugLog('[NotificationService] inbound chat show failed: $e');
-      appDebugStack(stackTrace: st);
+      HomeownerLogger.error(
+        'notification_inbound_chat_display_failed',
+        {
+          'feature': _kNotificationFeature,
+          'route': _kNotificationRoute,
+          'traceId': HomeownerLogger.ensureTraceId('notify'),
+          'notificationId': id,
+          'errorType': e.runtimeType.toString(),
+        },
+        error: e,
+        stackTrace: st,
+      );
       await _reportMonitoringError(
         'Inbound chat notification display failed',
         error: e,
@@ -321,16 +412,25 @@ class NotificationService {
   Future<void> _onLocalNotificationResponse(
     NotificationResponse response,
   ) async {
-    appDebugLog(
-      '[NotificationService] onDidReceiveNotificationResponse '
-      'id=${response.id} actionId=${response.actionId}',
-    );
+    HomeownerLogger.info('notification_local_response_received', {
+      'feature': _kNotificationFeature,
+      'route': _kNotificationRoute,
+      'traceId': HomeownerLogger.ensureTraceId('notify'),
+      'notificationId': response.id,
+      'actionId': response.actionId,
+      'hasPayload': response.payload?.trim().isNotEmpty == true,
+    });
     await _routeFromPayloadString(response.payload);
   }
 
   Future<void> _routeRemoteMessage(RemoteMessage message) async {
     if (message.data.isEmpty) {
-      appDebugLog('[NotificationService] remote open: empty data, skip route');
+      HomeownerLogger.info('notification_remote_route_skipped_empty_data', {
+        'feature': _kNotificationFeature,
+        'route': _kNotificationRoute,
+        'traceId': HomeownerLogger.ensureTraceId('notify'),
+        'messageId': message.messageId ?? 'unknown',
+      });
       return;
     }
     await _routePayload(Map<String, dynamic>.from(message.data));
@@ -339,9 +439,21 @@ class NotificationService {
   Future<void> _routePayload(Map<String, dynamic> data) async {
     final routeFromPayload = _routeFromPayload;
     if (routeFromPayload == null) {
-      appDebugLog('[NotificationService] payload route skipped: no hook');
+      HomeownerLogger.warning('notification_payload_route_skipped_no_hook', {
+        'feature': _kNotificationFeature,
+        'route': _kNotificationRoute,
+        'traceId': HomeownerLogger.ensureTraceId('notify'),
+        'payloadKeys': data.keys.toList(),
+      });
       return;
     }
+    HomeownerLogger.info('notification_payload_route_start', {
+      'feature': _kNotificationFeature,
+      'route': _kNotificationRoute,
+      'traceId': HomeownerLogger.ensureTraceId('notify'),
+      'payloadKeys': data.keys.toList(),
+      'action': data['action']?.toString(),
+    });
     await routeFromPayload(data);
   }
 
@@ -350,7 +462,11 @@ class NotificationService {
     try {
       final decoded = jsonDecode(raw);
       if (decoded is! Map) {
-        appDebugLog('[NotificationService] payload not a JSON object');
+        HomeownerLogger.warning('notification_payload_not_json_object', {
+          'feature': _kNotificationFeature,
+          'route': _kNotificationRoute,
+          'traceId': HomeownerLogger.ensureTraceId('notify'),
+        });
         return;
       }
       final map = Map<String, dynamic>.from(
@@ -358,8 +474,17 @@ class NotificationService {
       );
       await _routePayload(map);
     } catch (e, st) {
-      appDebugLog('[NotificationService] payload parse/route failed: $e');
-      appDebugStack(stackTrace: st);
+      HomeownerLogger.error(
+        'notification_payload_parse_or_route_failed',
+        {
+          'feature': _kNotificationFeature,
+          'route': _kNotificationRoute,
+          'traceId': HomeownerLogger.ensureTraceId('notify'),
+          'errorType': e.runtimeType.toString(),
+        },
+        error: e,
+        stackTrace: st,
+      );
       await _reportMonitoringError(
         'Notification payload parse or route failed',
         error: e,
@@ -372,9 +497,13 @@ class NotificationService {
   Future<void> _consumeInitialMessage() async {
     final initial = await FirebaseMessaging.instance.getInitialMessage();
     if (initial == null) return;
-    appDebugLog(
-      '[NotificationService] getInitialMessage received: ${initial.messageId ?? 'unknown'}',
-    );
+    HomeownerLogger.info('notification_initial_message_received', {
+      'feature': _kNotificationFeature,
+      'route': _kNotificationRoute,
+      'traceId': HomeownerLogger.ensureTraceId('notify'),
+      'messageId': initial.messageId ?? 'unknown',
+      'dataKeys': initial.data.keys.toList(),
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_routeRemoteMessage(initial));
     });
@@ -419,19 +548,31 @@ class NotificationService {
       provisional: false,
       sound: true,
     );
-    appDebugLog(
-      '[NotificationService] FCM requestPermission: ${settings.authorizationStatus}',
-    );
+    HomeownerLogger.info('notification_permission_result', {
+      'feature': _kNotificationFeature,
+      'route': _kNotificationRoute,
+      'traceId': HomeownerLogger.ensureTraceId('notify'),
+      'authorizationStatus': settings.authorizationStatus.name,
+    });
     return settings;
   }
 
   Future<void> initialize({bool requestPermissions = false}) async {
     if (!_supported) {
-      appDebugLog('[NotificationService] skip init (unsupported platform)');
+      HomeownerLogger.info('notification_init_skipped_unsupported_platform', {
+        'feature': _kNotificationFeature,
+        'route': _kNotificationRoute,
+        'traceId': HomeownerLogger.ensureTraceId('notify'),
+      });
       return;
     }
 
     if (!_initialized) {
+      HomeownerLogger.info('notification_init_start', {
+        'feature': _kNotificationFeature,
+        'route': _kNotificationRoute,
+        'traceId': HomeownerLogger.ensureTraceId('notify'),
+      });
       await _local.initialize(
         settings: const InitializationSettings(
           android: AndroidInitializationSettings('@mipmap/ic_launcher'),
@@ -458,21 +599,28 @@ class NotificationService {
       );
 
       await _onMessageOpenedSubscription?.cancel();
-      _onMessageOpenedSubscription = FirebaseMessaging.onMessageOpenedApp.listen((
-        message,
-      ) {
-        appDebugLog(
-          '[NotificationService] onMessageOpenedApp: ${message.messageId ?? 'unknown'}',
-        );
-        unawaited(_routeRemoteMessage(message));
-      });
+      _onMessageOpenedSubscription = FirebaseMessaging.onMessageOpenedApp
+          .listen((message) {
+            HomeownerLogger.info('notification_message_opened_app', {
+              'feature': _kNotificationFeature,
+              'route': _kNotificationRoute,
+              'traceId': HomeownerLogger.ensureTraceId('notify'),
+              'messageId': message.messageId ?? 'unknown',
+              'dataKeys': message.data.keys.toList(),
+            });
+            unawaited(_routeRemoteMessage(message));
+          });
 
       unawaited(_consumeInitialMessage());
 
       _ensureMessagingCenterStarted?.call();
 
       _initialized = true;
-      appDebugLog('[NotificationService] initialized');
+      HomeownerLogger.info('notification_init_success', {
+        'feature': _kNotificationFeature,
+        'route': _kNotificationRoute,
+        'traceId': HomeownerLogger.ensureTraceId('notify'),
+      });
     }
 
     if (requestPermissions) {
@@ -484,14 +632,40 @@ class NotificationService {
     try {
       await HapticFeedback.heavyImpact();
     } catch (e, st) {
-      appDebugLog('[NotificationService] haptic failed: $e');
-      appDebugStack(stackTrace: st);
+      HomeownerLogger.warning(
+        'notification_haptic_failed',
+        {
+          'feature': _kNotificationFeature,
+          'route': _kNotificationRoute,
+          'traceId': HomeownerLogger.ensureTraceId('notify'),
+          'messageId': message.messageId ?? 'unknown',
+        },
+        error: e,
+        stackTrace: st,
+      );
     }
     try {
+      HomeownerLogger.info('notification_foreground_message_received', {
+        'feature': _kNotificationFeature,
+        'route': _kNotificationRoute,
+        'traceId': HomeownerLogger.ensureTraceId('notify'),
+        'messageId': message.messageId ?? 'unknown',
+        'dataKeys': message.data.keys.toList(),
+      });
       await showRemoteMessageAsLocalNotification(_local, message);
     } catch (e, st) {
-      appDebugLog('[NotificationService] foreground show failed: $e');
-      appDebugStack(stackTrace: st);
+      HomeownerLogger.error(
+        'notification_foreground_display_failed',
+        {
+          'feature': _kNotificationFeature,
+          'route': _kNotificationRoute,
+          'traceId': HomeownerLogger.ensureTraceId('notify'),
+          'messageId': message.messageId ?? 'unknown',
+          'errorType': e.runtimeType.toString(),
+        },
+        error: e,
+        stackTrace: st,
+      );
       await _reportMonitoringError(
         'Foreground notification display failed',
         error: e,

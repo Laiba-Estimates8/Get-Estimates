@@ -29,9 +29,9 @@ bool pointInLahoreZone(LatLng point, List<LatLng> polygon) {
     final xj = polygon[j].longitude;
     final yj = polygon[j].latitude;
 
-    final intersects = ((yi > point.latitude) != (yj > point.latitude)) &&
-        (point.longitude <
-            (xj - xi) * (point.latitude - yi) / (yj - yi) + xi);
+    final intersects =
+        ((yi > point.latitude) != (yj > point.latitude)) &&
+        (point.longitude < (xj - xi) * (point.latitude - yi) / (yj - yi) + xi);
     if (intersects) inside = !inside;
   }
   return inside;

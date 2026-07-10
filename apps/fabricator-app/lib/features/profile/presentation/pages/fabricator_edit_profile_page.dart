@@ -266,72 +266,73 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
                                             ),
                                           ),
                                         ],
-                                        SizedBox(height: data.sy(25)),
-                                        _editableField(
-                                          context: context,
-                                          data: data,
-                                          label: 'New Password',
-                                          icon: Icons.vpn_key_outlined,
-                                          controller: _newPasswordController,
-                                          hintText: 'new password',
-                                          obscureText: _obscureNew,
-                                          suffix: IconButton(
-                                            onPressed: () {
-                                              setState(() {
-                                                _obscureNew = !_obscureNew;
-                                              });
-                                            },
-                                            padding: EdgeInsets.zero,
-                                            icon: Icon(
-                                              _obscureNew
-                                                  ? Icons.visibility_outlined
-                                                  : Icons.visibility_off_outlined,
-                                              color: isDark
-                                                  ? AppColors.darkMutedText
-                                                  : const Color.fromRGBO(
-                                                      0,
-                                                      0,
-                                                      0,
-                                                      0.65,
-                                                    ),
-                                              size: data.sr(20),
-                                            ),
-                                          ),
-                                        ),
-                                        SizedBox(height: data.sy(25)),
-                                        _editableField(
-                                          context: context,
-                                          data: data,
-                                          label: 'Retype your new password',
-                                          icon: Icons.vpn_key_outlined,
-                                          controller: _retypePasswordController,
-                                          hintText: 'new password',
-                                          obscureText: _obscureRetype,
-                                          suffix: IconButton(
-                                            onPressed: () {
-                                              setState(() {
-                                                _obscureRetype =
-                                                    !_obscureRetype;
-                                              });
-                                            },
-                                            padding: EdgeInsets.zero,
-                                            icon: Icon(
-                                              _obscureRetype
-                                                  ? Icons.visibility_outlined
-                                                  : Icons.visibility_off_outlined,
-                                              color: isDark
-                                                  ? AppColors.darkMutedText
-                                                  : const Color.fromRGBO(
-                                                      0,
-                                                      0,
-                                                      0,
-                                                      0.65,
-                                                    ),
-                                              size: data.sr(20),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
+                                        // commented out for future use.
+                                        // SizedBox(height: data.sy(25)),
+                                      //   _editableField(
+                                      //     context: context,
+                                      //     data: data,
+                                      //     label: 'New Password',
+                                      //     icon: Icons.vpn_key_outlined,
+                                      //     controller: _newPasswordController,
+                                      //     hintText: 'new password',
+                                      //     obscureText: _obscureNew,
+                                      //     suffix: IconButton(
+                                      //       onPressed: () {
+                                      //         setState(() {
+                                      //           _obscureNew = !_obscureNew;
+                                      //         });
+                                      //       },
+                                      //       padding: EdgeInsets.zero,
+                                      //       icon: Icon(
+                                      //         _obscureNew
+                                      //             ? Icons.visibility_outlined
+                                      //             : Icons.visibility_off_outlined,
+                                      //         color: isDark
+                                      //             ? AppColors.darkMutedText
+                                      //             : const Color.fromRGBO(
+                                      //                 0,
+                                      //                 0,
+                                      //                 0,
+                                      //                 0.65,
+                                      //               ),
+                                      //         size: data.sr(20),
+                                      //       ),
+                                      //     ),
+                                      //   ),
+                                      //   SizedBox(height: data.sy(25)),
+                                      //   _editableField(
+                                      //     context: context,
+                                      //     data: data,
+                                      //     label: 'Retype your new password',
+                                      //     icon: Icons.vpn_key_outlined,
+                                      //     controller: _retypePasswordController,
+                                      //     hintText: 'new password',
+                                      //     obscureText: _obscureRetype,
+                                      //     suffix: IconButton(
+                                      //       onPressed: () {
+                                      //         setState(() {
+                                      //           _obscureRetype =
+                                      //               !_obscureRetype;
+                                      //         });
+                                      //       },
+                                      //       padding: EdgeInsets.zero,
+                                      //       icon: Icon(
+                                      //         _obscureRetype
+                                      //             ? Icons.visibility_outlined
+                                      //             : Icons.visibility_off_outlined,
+                                      //         color: isDark
+                                      //             ? AppColors.darkMutedText
+                                      //             : const Color.fromRGBO(
+                                      //                 0,
+                                      //                 0,
+                                      //                 0,
+                                      //                 0.65,
+                                      //               ),
+                                      //         size: data.sr(20),
+                                      //       ),
+                                      //     ),
+                                      //   ),
+                                       ],
                                     ),
                             ),
                             Positioned(

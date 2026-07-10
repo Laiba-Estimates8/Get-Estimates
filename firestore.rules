@@ -471,10 +471,6 @@ service cloud.firestore {
           ]
         ) ||
         (
-          'fabricatorType' in data &&
-          isFabricatorTradeType(data.fabricatorType)
-        ) ||
-        (
           'workCategoryCode' in data &&
           data.workCategoryCode is string &&
           data.workCategoryCode != ''
@@ -488,10 +484,10 @@ service cloud.firestore {
     }
 
     function isFabricatorAppUser() {
-      return hasRole('fabricator') ||
-        userDataHasFabricatorSignals(userDoc().data) ||
-        hasOwnFabricatorProfileDoc() ||
-        hasOwnFabricatorVerificationDoc();
+      return hasOwnFabricatorProfileDoc() ||
+        hasOwnFabricatorVerificationDoc() ||
+        hasRole('fabricator') ||
+        userDataHasFabricatorSignals(userDoc().data);
     }
 
     function isHomeownerAppUser() {
@@ -510,8 +506,31 @@ service cloud.firestore {
 
     function savedEstimateOwnedByCaller(data) {
       return isSignedIn() &&
+        data != null &&
         data.userId is string &&
         data.userId == request.auth.uid;
+    }
+
+    function savedEstimateDocOwnedByCaller(docId) {
+      return isSignedIn() &&
+        docId is string &&
+        docId.matches('^' + request.auth.uid + '_.*');
+    }
+
+    function notificationOwnedByCaller(data) {
+      return isSignedIn() &&
+        data != null && (
+          (
+            'targetUserId' in data &&
+            data.targetUserId is string &&
+            data.targetUserId == request.auth.uid
+          ) ||
+          (
+            'userId' in data &&
+            data.userId is string &&
+            data.userId == request.auth.uid
+          )
+        );
     }
 
     function isCallerSupportThreadParticipant(data) {
@@ -540,11 +559,7 @@ service cloud.firestore {
         'ownerName',
         'companyPersonName',
         'ntnNumber',
-        'fabricatedWorkCategoryCode',
-        'fabricatedWorkCategoryLabel',
         'workCategoryCode',
-        'workCategoryLabel',
-        'fabricatorType',
         'contactPersonName',
         'phone',
         'contactPersonMobileNumber',
@@ -567,11 +582,7 @@ service cloud.firestore {
         'ownerName',
         'companyPersonName',
         'ntnNumber',
-        'fabricatedWorkCategoryCode',
-        'fabricatedWorkCategoryLabel',
         'workCategoryCode',
-        'workCategoryLabel',
-        'fabricatorType',
         'contactPersonName',
         'phone',
         'contactPersonMobileNumber',
@@ -590,10 +601,6 @@ service cloud.firestore {
         request.resource.data.uid == request.auth.uid &&
         request.resource.data.keys().hasOnly(fabricatorOwnerProfileCreateKeys()) &&
         (
-          !('fabricatorType' in request.resource.data) ||
-          isFabricatorTradeType(request.resource.data.fabricatorType)
-        ) &&
-        (
           !('kycStatus' in request.resource.data) ||
           (
             request.resource.data.kycStatus is string &&
@@ -611,10 +618,6 @@ service cloud.firestore {
         request.resource.data.uid == request.auth.uid &&
         request.resource.data.diff(resource.data).changedKeys().hasOnly(
           fabricatorOwnerProfileUpdateKeys()
-        ) &&
-        (
-          !('fabricatorType' in request.resource.data) ||
-          isFabricatorTradeType(request.resource.data.fabricatorType)
         ) &&
         (
           !('kycStatus' in request.resource.data) ||
@@ -636,11 +639,7 @@ service cloud.firestore {
         'companyName',
         'companyPersonName',
         'ntnNumber',
-        'fabricatedWorkCategoryCode',
-        'fabricatedWorkCategoryLabel',
         'workCategoryCode',
-        'workCategoryLabel',
-        'fabricatorType',
         'contactPersonName',
         'contactPersonMobileNumber',
         'businessLocation',
@@ -661,11 +660,7 @@ service cloud.firestore {
         'companyName',
         'companyPersonName',
         'ntnNumber',
-        'fabricatedWorkCategoryCode',
-        'fabricatedWorkCategoryLabel',
         'workCategoryCode',
-        'workCategoryLabel',
-        'fabricatorType',
         'contactPersonName',
         'contactPersonMobileNumber',
         'businessLocation',
@@ -686,10 +681,6 @@ service cloud.firestore {
           fabricatorOwnerVerificationCreateKeys()
         ) &&
         (
-          !('fabricatorType' in request.resource.data) ||
-          isFabricatorTradeType(request.resource.data.fabricatorType)
-        ) &&
-        (
           'status' in request.resource.data &&
           request.resource.data.status is string &&
           request.resource.data.status.lower() in ['pending', 'submitted', 'resubmitted']
@@ -706,10 +697,6 @@ service cloud.firestore {
         request.resource.data.fabricatorId == request.auth.uid &&
         request.resource.data.diff(resource.data).changedKeys().hasOnly(
           fabricatorOwnerVerificationUpdateKeys()
-        ) &&
-        (
-          !('fabricatorType' in request.resource.data) ||
-          isFabricatorTradeType(request.resource.data.fabricatorType)
         ) &&
         (
           'status' in request.resource.data &&
@@ -736,63 +723,135 @@ service cloud.firestore {
         categoryId == 'ceilings' ? 'ceilings' : '';
     }
 
-    function tradeTypeFromFabricatedWorkCategoryCode(code) {
-      return code == 'FWC-1' ? 'aluminum_upvc' :
-        code == 'FWC-2' ? 'iron_steel' :
-        code == 'FWC-3' ? 'wood' :
-        code == 'FWC-4' ? 'ceilings' : '';
+    function tradeTypeFromLegacyProjectCategoryId(categoryId) {
+      return categoryId == 'safety_grills' ||
+        categoryId == 'doors_gate' ||
+        categoryId == 'railings_grills' ? 'iron_steel' :
+        categoryId == 'windows' ? 'aluminum_upvc' :
+        categoryId == 'ceilings' ? 'ceilings' : '';
     }
 
-    /// Three trades on `users/{uid}.fabricatorType` (or legacy `categoryId`).
-    function fabricatorTradeTypeFromUser() {
-      let fabricatedWorkCategoryCode = userDocExists() &&
-        userDoc().data.fabricatedWorkCategoryCode is string
-          ? userDoc().data.fabricatedWorkCategoryCode
-          : (
-            userDocExists() && userDoc().data.workCategoryCode is string
-              ? userDoc().data.workCategoryCode
-              : (
-                hasOwnFabricatorProfileDoc() &&
-                ownFabricatorDoc().data.workCategoryCode is string
-                  ? ownFabricatorDoc().data.workCategoryCode
-                  : ''
-              )
-          );
-      let fabricatedWorkCategoryTrade =
-        tradeTypeFromFabricatedWorkCategoryCode(fabricatedWorkCategoryCode);
-      let ft = userDocExists() && userDoc().data.fabricatorType is string
-        ? userDoc().data.fabricatorType
+    function tradeTypeFromProjectScope(scope) {
+      return scope == 'main_gate' ||
+        scope == 'doors_gate' ||
+        scope == 'railings_grills' ||
+        scope == 'safety_grills' ||
+        scope == 'railings' ? 'iron_steel' :
+        scope == 'windows' ||
+        scope == 'wardrobe_panels_aluminum' ||
+        scope == 'aluminum_panels' ||
+        scope == 'aluminum_panel' ? 'aluminum_upvc' :
+        scope == 'entrance_door' ||
+        scope == 'room_door' ? 'wood' :
+        scope == 'ceilings' ? 'ceilings' : '';
+    }
+
+    function tradeTypeFromEstimatePayload(project) {
+      return project.scope == 'wardrobe_panels' &&
+        project.estimatePayload is map &&
+        project.estimatePayload.subCategoryId is string &&
+        project.estimatePayload.subCategoryId == 'aluminum_panel'
+          ? 'aluminum_upvc'
+          : '';
+    }
+
+    function normalizeWorkCategoryCode(code) {
+      return code is string && code in ['FWC-1', 'FWC-2', 'FWC-3', 'FWC-4']
+        ? code
+        : '';
+    }
+
+    function workCategoryCodeFromLegacyUserCategoryId(categoryId) {
+      return categoryId == 'windows' || categoryId == 'wardrobe_panels'
+        ? 'FWC-1'
         : (
-          hasOwnFabricatorProfileDoc() &&
-          ownFabricatorDoc().data.fabricatorType is string
-            ? ownFabricatorDoc().data.fabricatorType
-            : ''
-        );
-      return fabricatedWorkCategoryTrade != '' ? fabricatedWorkCategoryTrade :
-        (isFabricatorTradeType(ft) ? ft :
-        tradeTypeFromLegacyCategoryId(
-          userDocExists() && userDoc().data.categoryId is string
-            ? userDoc().data.categoryId
-            : (
-              hasOwnFabricatorProfileDoc() &&
-              ownFabricatorDoc().data.categoryId is string
-                ? ownFabricatorDoc().data.categoryId
-                : ''
-            )
-        ));
+          categoryId == 'safety_grills' ||
+          categoryId == 'doors_gate' ||
+          categoryId == 'railings_grills'
+        )
+          ? 'FWC-2'
+          : categoryId == 'ceilings'
+            ? 'FWC-4'
+            : '';
     }
 
-    function fabricatorTradeTypeFromProject(project) {
-      let ft = project.fabricatorType;
-      return isFabricatorTradeType(ft) ? ft :
-        tradeTypeFromLegacyCategoryId(
-          project.categoryId is string ? project.categoryId : ''
-        );
+    function workCategoryCodeFromProjectScope(project) {
+      let scopeTrade = tradeTypeFromProjectScope(
+        project.scope is string ? project.scope : ''
+      );
+      let payloadTrade = tradeTypeFromEstimatePayload(project);
+      return scopeTrade == 'aluminum_upvc' || payloadTrade == 'aluminum_upvc'
+        ? 'FWC-1'
+        : scopeTrade == 'iron_steel'
+          ? 'FWC-2'
+          : scopeTrade == 'wood'
+            ? 'FWC-3'
+            : scopeTrade == 'ceilings'
+              ? 'FWC-4'
+              : '';
+    }
+
+    function workCategoryCodeFromLegacyProjectCategoryId(categoryId) {
+      let tradeType = tradeTypeFromLegacyProjectCategoryId(categoryId);
+      return tradeType == 'aluminum_upvc'
+        ? 'FWC-1'
+        : tradeType == 'iron_steel'
+          ? 'FWC-2'
+          : tradeType == 'wood'
+            ? 'FWC-3'
+            : tradeType == 'ceilings'
+              ? 'FWC-4'
+              : '';
+    }
+
+    function workCategoryCodeFromUser() {
+      return normalizeWorkCategoryCode(
+        userDocExists() && userDoc().data.workCategoryCode is string
+          ? userDoc().data.workCategoryCode
+          : (
+            hasOwnFabricatorProfileDoc() &&
+            ownFabricatorDoc().data.workCategoryCode is string
+              ? ownFabricatorDoc().data.workCategoryCode
+              : (
+                userDocExists() &&
+                userDoc().data.fabricatedWorkCategoryCode is string
+                  ? userDoc().data.fabricatedWorkCategoryCode
+                  : workCategoryCodeFromLegacyUserCategoryId(
+                    userDocExists() && userDoc().data.categoryId is string
+                      ? userDoc().data.categoryId
+                      : (
+                        hasOwnFabricatorProfileDoc() &&
+                        ownFabricatorDoc().data.categoryId is string
+                          ? ownFabricatorDoc().data.categoryId
+                          : ''
+                      )
+                  )
+              )
+          )
+      );
+    }
+
+    function workCategoryCodeFromProject(project) {
+      return normalizeWorkCategoryCode(
+        project.workCategoryCode is string
+          ? project.workCategoryCode
+          : (
+            project.fabricatedWorkCategoryCode is string
+              ? project.fabricatedWorkCategoryCode
+              : (
+                workCategoryCodeFromProjectScope(project) != ''
+                  ? workCategoryCodeFromProjectScope(project)
+                  : workCategoryCodeFromLegacyProjectCategoryId(
+                    project.categoryId is string ? project.categoryId : ''
+                  )
+              )
+          )
+      );
     }
 
     function fabricatorCanAccessBidTaxonomy(project) {
-      return fabricatorTradeTypeFromUser() != '' &&
-        fabricatorTradeTypeFromUser() == fabricatorTradeTypeFromProject(project);
+      return workCategoryCodeFromUser() != '' &&
+        workCategoryCodeFromUser() == workCategoryCodeFromProject(project);
     }
 
     function normalizedBidCity(value) {
@@ -878,6 +937,13 @@ service cloud.firestore {
         );
     }
 
+    function canReadBidProjectDocument(projectId, project) {
+      return canReadBidProject(project) ||
+        isProjectAdminUid() ||
+        isEmailSuperAdmin() ||
+        fabricatorHasOwnBidProjectResponse(projectId);
+    }
+
     function bidProjectOwnedByCaller(project) {
       return isSignedIn() &&
         project.homeownerId is string &&
@@ -892,41 +958,41 @@ service cloud.firestore {
       return bidProjectOwnedByCaller(bidProjectDoc(projectId).data);
     }
 
-    function responseChangedKeysAreHomeownerDecisionOnly() {
-      return request.resource.data.diff(resource.data).changedKeys().hasOnly([
-        'status',
-        'homeownerDecision',
-        'homeownerDecisionAt',
-        'homeownerDecisionVendorId',
-        'updatedAt'
-      ]);
+    function fabricatorHasOwnBidProjectResponse(projectId) {
+      return isSignedIn() &&
+        exists(
+          /databases/$(database)/documents/bid_projects/$(projectId)/responses/$(request.auth.uid)
+        );
     }
 
     // User profiles
     match /users/{uid} {
       allow get: if isSignedIn() && (
         request.auth.uid == uid ||
-        isAdminOrSupport() ||
-        true
+        isProjectAdminUid() ||
+        isEmailSuperAdmin() ||
+        isOfficeSuiteEmail()
       );
       allow list: if isSignedIn() && (
-        true
+        request.auth.uid == uid ||
+        isProjectAdminUid() ||
+        isEmailSuperAdmin() ||
+        isOfficeSuiteEmail()
       );
       allow create: if isSignedIn() && (
         request.auth.uid == uid ||
         isProjectAdminUid() ||
-        isOfficeSuperAdmin() ||
-        hasAnyRole(['operationsmanager', 'admin', 'hr'])
+        isEmailSuperAdmin() ||
+        isOfficeSuiteEmail()
       );
       allow update: if isSignedIn() && (
         request.auth.uid == uid ||
         isProjectAdminUid() ||
-        isOfficeSuperAdmin() ||
-        hasAnyRole(['operationsmanager', 'admin', 'hr', 'qc'])
+        isEmailSuperAdmin() ||
+        isOfficeSuiteEmail()
       );
-      allow delete: if isAdminIncludingProjectUid() ||
-        isOfficeSuperAdmin() ||
-        hasRole('operationsmanager');
+      allow delete: if isProjectAdminUid() ||
+        isEmailSuperAdmin();
     }
 
     // Public gallery. Only admin/support can curate gallery items.
@@ -1038,15 +1104,8 @@ service cloud.firestore {
     match /bid_projects/{projectId} {
       // Homeowners post projects; fabricators read listings matching their
       // category/sub-category and city.
-      allow get: if isSignedIn() && canReadBidProject(resource.data);
-      allow list: if isSignedIn() && (
-        isAdminOrSupport() ||
-        isOfficeBidStaff() ||
-        resource.data.homeownerId == request.auth.uid ||
-        isProjectAdminUid() ||
-        isEmailSuperAdmin() ||
-        isFabricatorAppUser()
-      );
+      allow get, list: if isSignedIn() &&
+        canReadBidProjectDocument(projectId, resource.data);
       allow create: if isSignedIn() &&
         isHomeownerAppUser() &&
         request.resource.data.homeownerId == request.auth.uid &&
@@ -1058,25 +1117,17 @@ service cloud.firestore {
           'taxonomySource',
           'taxonomyUpdatedAt'
         ]);
+      allow write: if isSignedIn() &&
+        request.resource.data.homeownerId == request.auth.uid;
       allow update, delete: if isSignedIn() && (
         isAdminOrSupport() ||
         isOfficeBidStaff() ||
-        (
-          resource.data.homeownerId == request.auth.uid &&
-          !request.resource.data.diff(resource.data).changedKeys().hasAny([
-            'fabricatorType',
-            'fabricatorTypeLabel',
-            'categoryId',
-            'subCategoryId',
-            'categoryLabel',
-            'subCategoryLabel',
-            'taxonomySource',
-            'taxonomyUpdatedAt'
-          ])
-        )
+        resource.data.homeownerId == request.auth.uid
       );
 
       match /responses/{responseId} {
+        allow write: if isSignedIn() &&
+          bidProjectDocOwnedByCaller(projectId);
         allow read: if isSignedIn() && (
           bidProjectDocOwnedByCaller(projectId) ||
           responseId == request.auth.uid ||
@@ -1108,15 +1159,16 @@ service cloud.firestore {
           isAdminOrSupport() ||
           isOfficeBidStaff() ||
           resource.data.vendorId == request.auth.uid ||
-          (
-            bidProjectDocOwnedByCaller(projectId) &&
-            responseChangedKeysAreHomeownerDecisionOnly()
-          )
+          bidProjectDocOwnedByCaller(projectId)
         );
       }
 
       //1:1 chat between listing homeowner and a fabricator (vendorId = fabricator uid).
       match /vendor_chats/{vendorId} {
+        allow read: if isSignedIn() &&
+          bidProjectDoc(projectId).data.homeownerId == request.auth.uid;
+        allow create, update: if isSignedIn() &&
+          bidProjectDoc(projectId).data.homeownerId == request.auth.uid;
         allow read: if isSignedIn() && (
           isAdminOrSupport() ||
           isOfficeBidStaff() ||
@@ -1131,6 +1183,14 @@ service cloud.firestore {
         );
         allow delete: if false;
         match /messages/{messageId} {
+          allow read: if isSignedIn() &&
+            bidProjectDoc(projectId).data.homeownerId == request.auth.uid;
+          allow create: if isSignedIn() &&
+            request.resource.data.senderId == request.auth.uid &&
+            bidProjectDoc(projectId).data.homeownerId == request.auth.uid &&
+            request.resource.data.text is string &&
+            request.resource.data.text.size() >= 0 &&
+            request.resource.data.text.size() < 8000;
           allow read: if isSignedIn() && (
             isAdminOrSupport() ||
             isOfficeBidStaff() ||
@@ -1166,6 +1226,33 @@ service cloud.firestore {
       }
     }
 
+    // Collection-group compatibility for fabricator submitted-bid streams.
+    // Keep this owner-only so the fabricator app can query its own responses
+    // across bid projects without broadening direct project visibility.
+    match /{path=**}/responses/{responseId} {
+      allow list: if isSignedIn() &&
+        resource.data.vendorId is string &&
+        resource.data.vendorId == request.auth.uid;
+    }
+
+    // Fabricator bid chat summary streams also use a collection-group query
+    // over vendor chat roots. Keep list access tied to the vendor document id
+    // and stored vendor owner field.
+    match /{path=**}/vendor_chats/{vendorId} {
+      allow list: if isSignedIn() &&
+        vendorId == request.auth.uid &&
+        resource.data.vendorId is string &&
+        resource.data.vendorId == request.auth.uid;
+    }
+
+    // Collection-group compatibility for fabricator-owned vendor chat message
+    // queries. Keep this narrow to the vendor path id so a fabricator only
+    // lists messages inside their own bid chat thread paths.
+    match /{path=**}/vendor_chats/{vendorId}/messages/{messageId} {
+      allow list: if isSignedIn() &&
+        vendorId == request.auth.uid;
+    }
+
     // Vetting requests are reviewed in admin panel.
     // Homeowner/office flows can still write if authenticated; admin/support can read all.
     match /vetting_requests/{requestId} {
@@ -1195,11 +1282,7 @@ service cloud.firestore {
           'ownerName',
           'companyPersonName',
           'ntnNumber',
-          'fabricatedWorkCategoryCode',
-          'fabricatedWorkCategoryLabel',
           'workCategoryCode',
-          'workCategoryLabel',
-          'fabricatorType',
           'contactPersonName',
           'phone',
           'contactPersonMobileNumber',
@@ -1230,11 +1313,7 @@ service cloud.firestore {
           'ownerName',
           'companyPersonName',
           'ntnNumber',
-          'fabricatedWorkCategoryCode',
-          'fabricatedWorkCategoryLabel',
           'workCategoryCode',
-          'workCategoryLabel',
-          'fabricatorType',
           'contactPersonName',
           'phone',
           'contactPersonMobileNumber',
@@ -1274,11 +1353,7 @@ service cloud.firestore {
           'companyName',
           'companyPersonName',
           'ntnNumber',
-          'fabricatedWorkCategoryCode',
-          'fabricatedWorkCategoryLabel',
           'workCategoryCode',
-          'workCategoryLabel',
-          'fabricatorType',
           'contactPersonName',
           'contactPersonMobileNumber',
           'businessLocation',
@@ -1308,11 +1383,7 @@ service cloud.firestore {
           'companyName',
           'companyPersonName',
           'ntnNumber',
-          'fabricatedWorkCategoryCode',
-          'fabricatedWorkCategoryLabel',
           'workCategoryCode',
-          'workCategoryLabel',
-          'fabricatorType',
           'contactPersonName',
           'contactPersonMobileNumber',
           'businessLocation',
@@ -1337,6 +1408,12 @@ service cloud.firestore {
 
     // Support chat threads and messages.
     match /support_threads/{threadId} {
+      allow create: if isSignedIn() &&
+        isOwnHomeownerSupportThreadId(threadId);
+      allow read: if isSignedIn() &&
+        isOwnHomeownerSupportThreadId(threadId);
+      allow update: if isSignedIn() &&
+        isOwnHomeownerSupportThreadId(threadId);
       allow create: if isSignedIn() && (
         isAdminOrSupport() ||
         isOwnFabricatorSupportThreadId(threadId) ||
@@ -1362,6 +1439,11 @@ service cloud.firestore {
     }
 
     match /support_threads/{threadId}/messages/{messageId} {
+      allow read: if isSignedIn() &&
+        isOwnHomeownerSupportThreadId(threadId);
+      allow create: if isSignedIn() &&
+        isOwnHomeownerSupportThreadId(threadId) &&
+        request.resource.data.senderId == request.auth.uid;
       allow read: if isSignedIn() && (
         isSupportDeskStaff() ||
         isOfficeStaff() ||
@@ -1385,8 +1467,9 @@ service cloud.firestore {
     // Saved estimates — homeowners store and retrieve their own estimates.
     match /saved_estimates/{docId} {
       allow get: if isSignedIn() && (
-        isAdminOrSupport() ||
-        savedEstimateOwnedByCaller(resource.data)
+        savedEstimateOwnedByCaller(resource.data) ||
+        savedEstimateDocOwnedByCaller(docId) ||
+        isAdminOrSupport()
       );
       allow list: if isSignedIn() && (
         savedEstimateOwnedByCaller(resource.data) ||
@@ -1394,19 +1477,33 @@ service cloud.firestore {
         isEmailSuperAdmin()
       );
       allow create: if isSignedIn() && (
-        isAdminOrSupport() ||
-        savedEstimateOwnedByCaller(request.resource.data)
+        savedEstimateOwnedByCaller(request.resource.data) ||
+        savedEstimateDocOwnedByCaller(docId) ||
+        isAdminOrSupport()
       );
       allow update: if isSignedIn() && (
-        isAdminOrSupport() ||
         (
-          savedEstimateOwnedByCaller(resource.data) &&
-          savedEstimateOwnedByCaller(request.resource.data)
-        )
+          (
+            savedEstimateOwnedByCaller(resource.data) ||
+            savedEstimateDocOwnedByCaller(docId)
+          ) &&
+          (
+            savedEstimateOwnedByCaller(request.resource.data) ||
+            savedEstimateDocOwnedByCaller(docId)
+          )
+        ) ||
+        isAdminOrSupport()
+      );
+      allow write: if isSignedIn() && (
+        savedEstimateDocOwnedByCaller(docId) ||
+        savedEstimateOwnedByCaller(resource.data) ||
+        savedEstimateOwnedByCaller(request.resource.data) ||
+        isAdminOrSupport()
       );
       allow delete: if isSignedIn() && (
-        isAdminOrSupport() ||
-        savedEstimateOwnedByCaller(resource.data)
+        savedEstimateOwnedByCaller(resource.data) ||
+        savedEstimateDocOwnedByCaller(docId) ||
+        isAdminOrSupport()
       );
     }
 
@@ -1415,25 +1512,26 @@ service cloud.firestore {
     // Admin/support can read and write all notifications.
     match /notifications/{notificationId} {
       allow get: if isSignedIn() && (
-        isAdminOrSupport() ||
-        resource.data.targetUserId == request.auth.uid ||
-        resource.data.userId == request.auth.uid
+        notificationOwnedByCaller(resource.data) ||
+        isAdminOrSupport()
       );
       allow list: if isSignedIn() && (
-        resource.data.targetUserId == request.auth.uid ||
-        resource.data.userId == request.auth.uid ||
+        notificationOwnedByCaller(resource.data) ||
         isProjectAdminUid() ||
         isEmailSuperAdmin()
       );
       allow create: if isSignedIn() && (
-        isAdminOrSupport() ||
-        request.resource.data.targetUserId == request.auth.uid ||
-        request.resource.data.userId == request.auth.uid
+        notificationOwnedByCaller(request.resource.data) ||
+        isAdminOrSupport()
       );
       allow update: if isSignedIn() && (
-        isAdminOrSupport() ||
-        resource.data.targetUserId == request.auth.uid ||
-        resource.data.userId == request.auth.uid
+        notificationOwnedByCaller(resource.data) ||
+        isAdminOrSupport()
+      );
+      allow write: if isSignedIn() && (
+        notificationOwnedByCaller(resource.data) ||
+        notificationOwnedByCaller(request.resource.data) ||
+        isAdminOrSupport()
       );
       allow delete: if isAdminOrSupport();
     }

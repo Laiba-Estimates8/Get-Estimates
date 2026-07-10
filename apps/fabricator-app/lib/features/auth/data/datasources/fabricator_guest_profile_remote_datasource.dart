@@ -51,22 +51,14 @@ class FabricatorGuestProfileRemoteDataSource {
       },
     );
     final existing = snapshot.data() ?? const <String, dynamic>{};
-    final accountStatus = (existing['accountStatus'] ?? '')
-        .toString()
-        .trim()
-        .toLowerCase();
-    final verificationStatus = (existing['verificationStatus'] ?? '')
-        .toString()
-        .trim()
-        .toLowerCase();
-    final isApproved =
-        accountStatus == 'active' ||
-        accountStatus == 'approved' ||
-        verificationStatus == 'approved';
-    final isPending =
-        accountStatus == 'verification_pending' ||
-        accountStatus == 'pending' ||
-        verificationStatus == 'pending';
+    final verificationDocument = await _firestore
+        .collection('fabricators_verification')
+        .doc(user.uid)
+        .get();
+    final fabricatorDocument = await _firestore
+        .collection('fabricators')
+        .doc(user.uid)
+        .get();
 
     final payload = <String, dynamic>{
       'uid': user.uid,
@@ -87,10 +79,13 @@ class FabricatorGuestProfileRemoteDataSource {
       payload['role'] = 'fabricator';
     }
 
-    if (!isApproved && !isPending) {
-      payload['accountStatus'] = 'verification_required';
-      payload['verificationStatus'] = 'not_submitted';
-    }
+    final canonicalStatuses = buildFabricatorUserStatusFields(
+      userData: existing,
+      fabricatorData: fabricatorDocument.data(),
+      verificationData: verificationDocument.data(),
+    );
+    payload['accountStatus'] = canonicalStatuses['accountStatus'];
+    payload['verificationStatus'] = canonicalStatuses['verificationStatus'];
     if (!snapshot.exists) {
       payload['role'] = 'fabricator';
       payload['createdAt'] = FieldValue.serverTimestamp();

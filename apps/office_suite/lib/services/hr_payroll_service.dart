@@ -1,17 +1,27 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:office_suite/core/debug/app_logger.dart';
+import 'package:office_suite/core/logging/office_suite_logger.dart';
 import 'package:office_suite/models/attendance_model.dart';
 import 'package:office_suite/services/user_management_service.dart';
 
 class HrPayrollService {
   HrPayrollService({FirebaseFirestore? firestore})
-      : _db = firestore ?? FirebaseFirestore.instance;
+    : _db = firestore ?? FirebaseFirestore.instance;
 
   final FirebaseFirestore _db;
 
+  Map<String, Object?> _traceFields(
+    String? traceId, [
+    Map<String, Object?> fields = const <String, Object?>{},
+  ]) {
+    return <String, Object?>{
+      if (traceId != null && traceId.trim().isNotEmpty) 'traceId': traceId,
+      ...fields,
+    };
+  }
+
   Stream<QuerySnapshot<Map<String, dynamic>>> streamOfficeStaffUsers() {
-    AppLogger.hr('HrPayrollService streamOfficeStaffUsers subscribe');
-    AppLogger.firestore(
+    OfficeSuiteLogger.hr('HrPayrollService streamOfficeStaffUsers subscribe');
+    OfficeSuiteLogger.firestore(
       'users query start for payroll where role in officeStaffRoles',
     );
     return _db
@@ -19,15 +29,16 @@ class HrPayrollService {
         .where('role', whereIn: kOfficeStaffRoles.toList())
         .snapshots()
         .map((snap) {
-          AppLogger.hr(
+          OfficeSuiteLogger.hr(
             'HrPayrollService streamOfficeStaffUsers docs=${snap.docs.length}',
           );
           return snap;
-        }).handleError((error, stackTrace) {
-          AppLogger.hr(
+        })
+        .handleError((error, stackTrace) {
+          OfficeSuiteLogger.hr(
             'HrPayrollService streamOfficeStaffUsers error=$error',
           );
-          AppLogger.firestore(
+          OfficeSuiteLogger.firestore(
             'users payroll query error stack=$stackTrace',
           );
         });
@@ -38,11 +49,11 @@ class HrPayrollService {
     required DateTime end,
     String? userId,
   }) {
-    AppLogger.hr(
+    OfficeSuiteLogger.hr(
       'HrPayrollService streamAttendanceForRange subscribe '
       'start=$start end=$end userId=${userId ?? ''}',
     );
-    AppLogger.firestore(
+    OfficeSuiteLogger.firestore(
       'attendance query start start=$start end=$end userId=${userId ?? ''}',
     );
     var query = _db
@@ -52,62 +63,72 @@ class HrPayrollService {
     if (userId != null && userId.trim().isNotEmpty) {
       query = query.where('userId', isEqualTo: userId.trim());
     }
-    return query.snapshots().map((snap) {
-      AppLogger.hr(
-        'HrPayrollService streamAttendanceForRange docs=${snap.docs.length} '
-        'start=$start end=$end userId=${userId ?? ''}',
-      );
-      return snap;
-    }).handleError((error, stackTrace) {
-      AppLogger.hr(
-        'HrPayrollService streamAttendanceForRange error userId=${userId ?? ''} error=$error',
-      );
-      AppLogger.firestore(
-        'attendance range query error stack=$stackTrace',
-      );
-    });
+    return query
+        .snapshots()
+        .map((snap) {
+          OfficeSuiteLogger.hr(
+            'HrPayrollService streamAttendanceForRange docs=${snap.docs.length} '
+            'start=$start end=$end userId=${userId ?? ''}',
+          );
+          return snap;
+        })
+        .handleError((error, stackTrace) {
+          OfficeSuiteLogger.hr(
+            'HrPayrollService streamAttendanceForRange error userId=${userId ?? ''} error=$error',
+          );
+          OfficeSuiteLogger.firestore(
+            'attendance range query error stack=$stackTrace',
+          );
+        });
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> streamSalaryLogsForMonth(
     String monthKey,
   ) {
-    AppLogger.hr(
+    OfficeSuiteLogger.hr(
       'HrPayrollService streamSalaryLogsForMonth subscribe monthKey=$monthKey',
     );
-    AppLogger.firestore(
-      'salary_logs query start month=$monthKey',
-    );
+    OfficeSuiteLogger.firestore('salary_logs query start month=$monthKey');
     return _db
         .collection('salary_logs')
         .where('month', isEqualTo: monthKey)
         .snapshots()
         .map((snap) {
-          AppLogger.hr(
+          OfficeSuiteLogger.hr(
             'HrPayrollService streamSalaryLogsForMonth docs=${snap.docs.length} monthKey=$monthKey',
           );
           return snap;
-        }).handleError((error, stackTrace) {
-          AppLogger.hr(
+        })
+        .handleError((error, stackTrace) {
+          OfficeSuiteLogger.hr(
             'HrPayrollService streamSalaryLogsForMonth error monthKey=$monthKey error=$error',
           );
-          AppLogger.firestore(
+          OfficeSuiteLogger.firestore(
             'salary_logs query error month=$monthKey stack=$stackTrace',
           );
         });
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> streamOfficeTiming() {
-    AppLogger.hr('HrPayrollService streamOfficeTiming subscribe');
-    AppLogger.firestore('office_timing query start');
-    return _db.collection('office_timing').snapshots().map((snap) {
-      AppLogger.hr(
-        'HrPayrollService streamOfficeTiming docs=${snap.docs.length}',
-      );
-      return snap;
-    }).handleError((error, stackTrace) {
-      AppLogger.hr('HrPayrollService streamOfficeTiming error=$error');
-      AppLogger.firestore('office_timing query error stack=$stackTrace');
-    });
+    OfficeSuiteLogger.hr('HrPayrollService streamOfficeTiming subscribe');
+    OfficeSuiteLogger.firestore('office_timing query start');
+    return _db
+        .collection('office_timing')
+        .snapshots()
+        .map((snap) {
+          OfficeSuiteLogger.hr(
+            'HrPayrollService streamOfficeTiming docs=${snap.docs.length}',
+          );
+          return snap;
+        })
+        .handleError((error, stackTrace) {
+          OfficeSuiteLogger.hr(
+            'HrPayrollService streamOfficeTiming error=$error',
+          );
+          OfficeSuiteLogger.firestore(
+            'office_timing query error stack=$stackTrace',
+          );
+        });
   }
 
   Future<void> saveSalaryLog({
@@ -118,57 +139,98 @@ class HrPayrollService {
     required double commission,
     required double lateFee,
     required double absentDeduction,
+    String? traceId,
   }) {
     final docId = '${userId}_$monthKey';
-    AppLogger.hr(
+    final activeTraceId = traceId ?? OfficeSuiteLogger.ensureTraceId('salary');
+    OfficeSuiteLogger.hr(
       'HrPayrollService saveSalaryLog start docId=$docId userId=$userId role=$role monthKey=$monthKey',
+      fields: _traceFields(activeTraceId),
     );
-    AppLogger.firestore(
-      'salary_logs/$docId set start userId=$userId month=$monthKey',
+    OfficeSuiteLogger.info(
+      'firestore_write_start',
+      _traceFields(activeTraceId, <String, Object?>{
+        'feature': 'hr',
+        'collection': 'salary_logs',
+        'docId': docId,
+        'action': 'save_salary_log',
+        'uid': userId,
+        'monthKey': monthKey,
+      }),
     );
-    return _db.collection('salary_logs').doc(docId).set({
-      'userId': userId,
-      'role': role,
-      'month': monthKey,
-      'salary': salary,
-      'commission': commission,
-      'lateFee': lateFee,
-      'absentDeduction': absentDeduction,
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true)).then((_) {
-      AppLogger.hr(
-        'HrPayrollService saveSalaryLog success docId=$docId userId=$userId monthKey=$monthKey',
-      );
-    }).catchError((error, stackTrace) {
-      AppLogger.hr(
-        'HrPayrollService saveSalaryLog error docId=$docId userId=$userId error=$error',
-      );
-      AppLogger.firestore(
-        'salary_logs/$docId set error stack=$stackTrace',
-      );
-      throw error;
-    });
+    return _db
+        .collection('salary_logs')
+        .doc(docId)
+        .set({
+          'userId': userId,
+          'role': role,
+          'month': monthKey,
+          'salary': salary,
+          'commission': commission,
+          'lateFee': lateFee,
+          'absentDeduction': absentDeduction,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true))
+        .then((_) {
+          OfficeSuiteLogger.hr(
+            'HrPayrollService saveSalaryLog success docId=$docId userId=$userId monthKey=$monthKey',
+            fields: _traceFields(activeTraceId),
+          );
+          OfficeSuiteLogger.info(
+            'firestore_write_success',
+            _traceFields(activeTraceId, <String, Object?>{
+              'feature': 'hr',
+              'collection': 'salary_logs',
+              'docId': docId,
+              'action': 'save_salary_log',
+              'uid': userId,
+              'monthKey': monthKey,
+            }),
+          );
+        })
+        .catchError((error, stackTrace) {
+          OfficeSuiteLogger.hr(
+            'HrPayrollService saveSalaryLog error docId=$docId userId=$userId error=$error',
+            fields: _traceFields(activeTraceId),
+          );
+          OfficeSuiteLogger.error(
+            'firestore_write_error',
+            _traceFields(activeTraceId, <String, Object?>{
+              'feature': 'hr',
+              'collection': 'salary_logs',
+              'docId': docId,
+              'action': 'save_salary_log',
+              'uid': userId,
+              'monthKey': monthKey,
+            }),
+            error: error,
+            stackTrace: stackTrace,
+          );
+          throw error;
+        });
   }
 
-  Future<Map<String, dynamic>> loadOfficeTimingForRoleKey(String roleKey) async {
-    AppLogger.hr(
+  Future<Map<String, dynamic>> loadOfficeTimingForRoleKey(
+    String roleKey,
+  ) async {
+    OfficeSuiteLogger.hr(
       'HrPayrollService loadOfficeTimingForRoleKey start roleKey=$roleKey',
     );
     final timingDoc = await _db.collection('office_timing').doc(roleKey).get();
     final timing = timingDoc.data();
     if (timing != null && timing.isNotEmpty) {
-      AppLogger.hr(
+      OfficeSuiteLogger.hr(
         'HrPayrollService loadOfficeTimingForRoleKey hit roleKey=$roleKey',
       );
       return timing;
     }
 
-    AppLogger.hr(
+    OfficeSuiteLogger.hr(
       'HrPayrollService loadOfficeTimingForRoleKey fallback roleKey=$roleKey -> general',
     );
     final fallback = await _db.collection('office_timing').doc('general').get();
     final data = fallback.data() ?? <String, dynamic>{};
-    AppLogger.hr(
+    OfficeSuiteLogger.hr(
       'HrPayrollService loadOfficeTimingForRoleKey fallbackResult roleKey=$roleKey hasData=${data.isNotEmpty}',
     );
     return data;
@@ -179,12 +241,23 @@ class HrPayrollService {
     required String roleKey,
     required DateTime date,
     required String status,
+    String? traceId,
   }) async {
-    AppLogger.hr(
+    final activeTraceId = traceId ?? OfficeSuiteLogger.ensureTraceId('salary');
+    OfficeSuiteLogger.hr(
       'HrPayrollService upsertAttendanceByDate start userId=$userId roleKey=$roleKey date=$date status=$status',
+      fields: _traceFields(activeTraceId),
     );
-    AppLogger.firestore(
-      'attendance upsert start userId=$userId date=$date status=$status',
+    OfficeSuiteLogger.info(
+      'firestore_write_start',
+      _traceFields(activeTraceId, <String, Object?>{
+        'feature': 'hr',
+        'collection': 'attendance',
+        'action': 'upsert_attendance_by_date',
+        'uid': userId,
+        'status': status,
+        'date': date.toIso8601String(),
+      }),
     );
     final dayStart = DateTime(date.year, date.month, date.day);
     final dayEnd = DateTime(date.year, date.month, date.day, 23, 59, 59);
@@ -194,8 +267,9 @@ class HrPayrollService {
         .where('checkIn', isGreaterThanOrEqualTo: Timestamp.fromDate(dayStart))
         .where('checkIn', isLessThanOrEqualTo: Timestamp.fromDate(dayEnd))
         .get();
-    AppLogger.hr(
+    OfficeSuiteLogger.hr(
       'HrPayrollService upsertAttendanceByDate existingDocs=${existing.docs.length} userId=$userId date=$date',
+      fields: _traceFields(activeTraceId),
     );
 
     final timing = await loadOfficeTimingForRoleKey(roleKey);
@@ -207,10 +281,20 @@ class HrPayrollService {
     Timestamp checkInTs;
     Timestamp? checkOutTs;
     if (status == AttendanceStatus.present) {
-      final checkIn =
-          DateTime(date.year, date.month, date.day, startHour, startMinute);
-      final checkOut =
-          DateTime(date.year, date.month, date.day, endHour, endMinute);
+      final checkIn = DateTime(
+        date.year,
+        date.month,
+        date.day,
+        startHour,
+        startMinute,
+      );
+      final checkOut = DateTime(
+        date.year,
+        date.month,
+        date.day,
+        endHour,
+        endMinute,
+      );
       checkInTs = Timestamp.fromDate(checkIn);
       checkOutTs = Timestamp.fromDate(checkOut);
     } else {
@@ -227,8 +311,21 @@ class HrPayrollService {
         'latitude': null,
         'longitude': null,
       });
-      AppLogger.hr(
+      OfficeSuiteLogger.hr(
         'HrPayrollService upsertAttendanceByDate created userId=$userId date=$date status=$status',
+        fields: _traceFields(activeTraceId),
+      );
+      OfficeSuiteLogger.info(
+        'firestore_write_success',
+        _traceFields(activeTraceId, <String, Object?>{
+          'feature': 'hr',
+          'collection': 'attendance',
+          'action': 'upsert_attendance_by_date',
+          'uid': userId,
+          'status': status,
+          'date': date.toIso8601String(),
+          'mode': 'create',
+        }),
       );
       return;
     }
@@ -246,15 +343,30 @@ class HrPayrollService {
       'checkOut': checkOutTs,
       'status': status,
     });
-    AppLogger.hr(
+    OfficeSuiteLogger.hr(
       'HrPayrollService upsertAttendanceByDate updated docId=${docs.first.id} userId=$userId date=$date status=$status',
+      fields: _traceFields(activeTraceId),
+    );
+    OfficeSuiteLogger.info(
+      'firestore_write_success',
+      _traceFields(activeTraceId, <String, Object?>{
+        'feature': 'hr',
+        'collection': 'attendance',
+        'docId': docs.first.id,
+        'action': 'upsert_attendance_by_date',
+        'uid': userId,
+        'status': status,
+        'date': date.toIso8601String(),
+        'mode': 'update',
+      }),
     );
 
     if (docs.length > 1) {
       for (var i = 1; i < docs.length; i++) {
         await docs[i].reference.delete();
-        AppLogger.hr(
+        OfficeSuiteLogger.hr(
           'HrPayrollService upsertAttendanceByDate deletedDuplicate docId=${docs[i].id} userId=$userId date=$date',
+          fields: _traceFields(activeTraceId),
         );
       }
     }

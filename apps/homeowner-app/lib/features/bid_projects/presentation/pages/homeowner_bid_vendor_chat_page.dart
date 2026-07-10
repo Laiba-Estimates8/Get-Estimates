@@ -412,7 +412,8 @@ class _HomeOwnerBidVendorChatPageState
 
   @override
   Widget build(BuildContext context) {
-    final uid = HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid ?? '';
+    final uid =
+        HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid ?? '';
 
     return ResponsivePage(
       designWidth: _designWidth,
@@ -568,7 +569,9 @@ class _HomeOwnerBidVendorChatPageState
                                   final isMe = senderId == uid;
                                   final showName = !isMe;
                                   return Padding(
-                                    padding: EdgeInsets.only(bottom: data.sy(20)),
+                                    padding: EdgeInsets.only(
+                                      bottom: data.sy(20),
+                                    ),
                                     child: isMe
                                         ? _rightBubble(
                                             data,

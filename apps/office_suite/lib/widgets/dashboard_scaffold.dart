@@ -15,10 +15,11 @@ import 'package:office_suite/theme/app_theme.dart';
 import 'package:office_suite/theme/breakpoints.dart';
 import 'package:office_suite/widgets/app_logo.dart';
 import 'package:office_suite/screens/employee_profile_screen.dart';
-import 'package:office_suite/core/debug/app_logger.dart';
+import 'package:office_suite/core/logging/office_suite_logger.dart';
+import 'package:office_suite/core/logging/route_logging.dart';
 
 void _attendanceUiLog(String message) {
-  AppLogger.attendance(message);
+  OfficeSuiteLogger.attendance(message);
 }
 
 /// Responsive dashboard shell.
@@ -57,7 +58,7 @@ class DashboardScaffold extends StatefulWidget {
 class _DashboardScaffoldState extends State<DashboardScaffold> {
   @override
   Widget build(BuildContext context) {
-    AppLogger.page(
+    OfficeSuiteLogger.page(
       'dashboard_scaffold_build title=${widget.title} role=${widget.role} '
       'selectedRoute=${widget.selectedRoute ?? '__home__'} '
       'uid=${AuthService().currentUser?.uid}',
@@ -161,11 +162,13 @@ class _MediumLayout extends StatelessWidget {
         actions: [
           _HeaderMessageButton(
             role: widget.role,
+            currentRoute: widget.selectedRoute,
             onMessageTap: (route) => widget.onModuleSelected?.call(route),
           ),
           const SizedBox(width: 2),
           _HeaderNotificationButton(
             role: widget.role,
+            currentRoute: widget.selectedRoute,
             onNotificationTap: (route) => widget.onModuleSelected?.call(route),
           ),
           const SizedBox(width: 4),
@@ -222,11 +225,13 @@ class _NarrowLayout extends StatelessWidget {
         actions: [
           _HeaderMessageButton(
             role: widget.role,
+            currentRoute: widget.selectedRoute,
             onMessageTap: (route) => widget.onModuleSelected?.call(route),
           ),
           const SizedBox(width: 2),
           _HeaderNotificationButton(
             role: widget.role,
+            currentRoute: widget.selectedRoute,
             onNotificationTap: (route) => widget.onModuleSelected?.call(route),
           ),
           const SizedBox(width: 4),
@@ -298,32 +303,83 @@ class _SidebarState extends State<_Sidebar>
     final users = FirebaseFirestore.instance.collection('users');
     final authUser = AuthService().currentUser;
     final authEmail = authUser?.email?.trim() ?? '';
+    final traceId = OfficeSuiteLogger.ensureTraceId('dashboard');
+    final stopwatch = Stopwatch()..start();
+    var lookupMode = 'direct_doc';
 
     DocumentSnapshot<Map<String, dynamic>>? snap;
     Map<String, dynamic> data = <String, dynamic>{};
 
-    final direct = await users.doc(uid).get();
-    if (direct.exists) {
-      snap = direct;
-      data = direct.data() ?? <String, dynamic>{};
-    } else {
-      final byUid = await users.where('uid', isEqualTo: uid).limit(1).get();
-      if (byUid.docs.isNotEmpty) {
-        snap = byUid.docs.first;
-        data = snap.data() ?? <String, dynamic>{};
-      } else if (authEmail.isNotEmpty) {
-        final byEmail = await users
-            .where('email', isEqualTo: authEmail)
-            .limit(1)
-            .get();
-        if (byEmail.docs.isNotEmpty) {
-          snap = byEmail.docs.first;
+    OfficeSuiteLogger.info('firestore_query_start', <String, Object?>{
+      'feature': 'dashboard',
+      'route': widget.widget.selectedRoute ?? '__dashboard__',
+      'uid': uid,
+      'owner': '_DashboardScaffoldState',
+      'collection': 'users',
+      'query': 'open_my_profile_lookup',
+      'hasAuthEmail': authEmail.isNotEmpty,
+      'traceId': traceId,
+    });
+
+    try {
+      final direct = await users.doc(uid).get();
+      if (direct.exists) {
+        snap = direct;
+        data = direct.data() ?? <String, dynamic>{};
+      } else {
+        lookupMode = 'query_by_uid';
+        final byUid = await users.where('uid', isEqualTo: uid).limit(1).get();
+        if (byUid.docs.isNotEmpty) {
+          snap = byUid.docs.first;
           data = snap.data() ?? <String, dynamic>{};
+        } else if (authEmail.isNotEmpty) {
+          lookupMode = 'query_by_email';
+          final byEmail = await users
+              .where('email', isEqualTo: authEmail)
+              .limit(1)
+              .get();
+          if (byEmail.docs.isNotEmpty) {
+            snap = byEmail.docs.first;
+            data = snap.data() ?? <String, dynamic>{};
+          }
         }
       }
+    } catch (error, stackTrace) {
+      stopwatch.stop();
+      OfficeSuiteLogger.error(
+        'firestore_query_error',
+        <String, Object?>{
+          'feature': 'dashboard',
+          'route': widget.widget.selectedRoute ?? '__dashboard__',
+          'uid': uid,
+          'owner': '_DashboardScaffoldState',
+          'collection': 'users',
+          'query': 'open_my_profile_lookup',
+          'lookupMode': lookupMode,
+          'hasAuthEmail': authEmail.isNotEmpty,
+          'durationMs': stopwatch.elapsedMilliseconds,
+          'traceId': traceId,
+        },
+        error: error,
+        stackTrace: stackTrace,
+      );
+      rethrow;
     }
 
     if (data.isEmpty) {
+      stopwatch.stop();
+      OfficeSuiteLogger.info('firestore_query_empty', <String, Object?>{
+        'feature': 'dashboard',
+        'route': widget.widget.selectedRoute ?? '__dashboard__',
+        'uid': uid,
+        'owner': '_DashboardScaffoldState',
+        'collection': 'users',
+        'query': 'open_my_profile_lookup',
+        'lookupMode': lookupMode,
+        'hasAuthEmail': authEmail.isNotEmpty,
+        'durationMs': stopwatch.elapsedMilliseconds,
+        'traceId': traceId,
+      });
       final inferredEmployeeId = authEmail.contains('@')
           ? authEmail.split('@').first.toUpperCase()
           : uid;
@@ -336,13 +392,82 @@ class _SidebarState extends State<_Sidebar>
         'fullName': inferredEmployeeId,
         'isActive': true,
       };
+      OfficeSuiteLogger.info('firestore_write_start', <String, Object?>{
+        'feature': 'dashboard',
+        'route': widget.widget.selectedRoute ?? '__dashboard__',
+        'uid': uid,
+        'owner': '_DashboardScaffoldState',
+        'collection': 'users',
+        'operation': 'bootstrap_profile_document',
+        'hasAuthEmail': authEmail.isNotEmpty,
+        'traceId': traceId,
+      });
       await users.doc(uid).set(data, SetOptions(merge: true));
+      OfficeSuiteLogger.info('firestore_write_success', <String, Object?>{
+        'feature': 'dashboard',
+        'route': widget.widget.selectedRoute ?? '__dashboard__',
+        'uid': uid,
+        'owner': '_DashboardScaffoldState',
+        'collection': 'users',
+        'operation': 'bootstrap_profile_document',
+        'hasAuthEmail': authEmail.isNotEmpty,
+        'traceId': traceId,
+      });
     } else if (snap != null && snap.id != uid) {
+      stopwatch.stop();
+      OfficeSuiteLogger.info('firestore_query_success', <String, Object?>{
+        'feature': 'dashboard',
+        'route': widget.widget.selectedRoute ?? '__dashboard__',
+        'uid': uid,
+        'owner': '_DashboardScaffoldState',
+        'collection': 'users',
+        'query': 'open_my_profile_lookup',
+        'lookupMode': lookupMode,
+        'resolvedDocumentId': 'alternate_doc',
+        'hasAuthEmail': authEmail.isNotEmpty,
+        'durationMs': stopwatch.elapsedMilliseconds,
+        'traceId': traceId,
+      });
+      OfficeSuiteLogger.info('firestore_write_start', <String, Object?>{
+        'feature': 'dashboard',
+        'route': widget.widget.selectedRoute ?? '__dashboard__',
+        'uid': uid,
+        'owner': '_DashboardScaffoldState',
+        'collection': 'users',
+        'operation': 'mirror_profile_document_to_uid',
+        'hasAuthEmail': authEmail.isNotEmpty,
+        'traceId': traceId,
+      });
       await users.doc(uid).set({
         ...data,
         'uid': uid,
         if (authEmail.isNotEmpty) 'email': authEmail,
       }, SetOptions(merge: true));
+      OfficeSuiteLogger.info('firestore_write_success', <String, Object?>{
+        'feature': 'dashboard',
+        'route': widget.widget.selectedRoute ?? '__dashboard__',
+        'uid': uid,
+        'owner': '_DashboardScaffoldState',
+        'collection': 'users',
+        'operation': 'mirror_profile_document_to_uid',
+        'hasAuthEmail': authEmail.isNotEmpty,
+        'traceId': traceId,
+      });
+    } else {
+      stopwatch.stop();
+      OfficeSuiteLogger.info('firestore_query_success', <String, Object?>{
+        'feature': 'dashboard',
+        'route': widget.widget.selectedRoute ?? '__dashboard__',
+        'uid': uid,
+        'owner': '_DashboardScaffoldState',
+        'collection': 'users',
+        'query': 'open_my_profile_lookup',
+        'lookupMode': lookupMode,
+        'resolvedDocumentId': 'uid_doc',
+        'hasAuthEmail': authEmail.isNotEmpty,
+        'durationMs': stopwatch.elapsedMilliseconds,
+        'traceId': traceId,
+      });
     }
 
     final role = (data['role'] as String?)?.trim().isNotEmpty == true
@@ -529,11 +654,23 @@ class _SidebarState extends State<_Sidebar>
                           isSelected: dashboard.selectedRoute == null,
                           onTap: () {
                             if (widget.insideDrawer) Navigator.pop(context);
-                            AppLogger.nav(
-                              'sidebar_select from=${dashboard.selectedRoute ?? '__home__'} '
-                              'to=__home__ role=${dashboard.role} uid=${user?.uid}',
-                            );
-                            dashboard.onModuleSelected?.call('__home__');
+                            final didRequest =
+                                dashboard.onModuleSelected != null &&
+                                OfficeSuiteRouteLogger.requestModuleChange(
+                                  fromRoute:
+                                      dashboard.selectedRoute ??
+                                      OfficeSuiteLogger.homeRoute,
+                                  toRoute: OfficeSuiteLogger.homeRoute,
+                                  role: dashboard.role,
+                                  uid: user?.uid,
+                                  onSelect: dashboard.onModuleSelected!,
+                                );
+                            if (didRequest) {
+                              OfficeSuiteLogger.nav(
+                                'sidebar_select from=${dashboard.selectedRoute ?? OfficeSuiteLogger.homeRoute} '
+                                'to=${OfficeSuiteLogger.homeRoute} role=${dashboard.role} uid=${user?.uid}',
+                              );
+                            }
                           },
                         ),
                         const SizedBox(height: 4),
@@ -556,11 +693,23 @@ class _SidebarState extends State<_Sidebar>
                             isSelected: dashboard.selectedRoute == m.route,
                             onTap: () {
                               if (widget.insideDrawer) Navigator.pop(context);
-                              AppLogger.nav(
-                                'sidebar_select from=${dashboard.selectedRoute ?? '__home__'} '
-                                'to=${m.route} role=${dashboard.role} uid=${user?.uid}',
-                              );
-                              dashboard.onModuleSelected?.call(m.route);
+                              final didRequest =
+                                  dashboard.onModuleSelected != null &&
+                                  OfficeSuiteRouteLogger.requestModuleChange(
+                                    fromRoute:
+                                        dashboard.selectedRoute ??
+                                        OfficeSuiteLogger.homeRoute,
+                                    toRoute: m.route,
+                                    role: dashboard.role,
+                                    uid: user?.uid,
+                                    onSelect: dashboard.onModuleSelected!,
+                                  );
+                              if (didRequest) {
+                                OfficeSuiteLogger.nav(
+                                  'sidebar_select from=${dashboard.selectedRoute ?? OfficeSuiteLogger.homeRoute} '
+                                  'to=${m.route} role=${dashboard.role} uid=${user?.uid}',
+                                );
+                              }
                             },
                           ),
                         ),
@@ -725,7 +874,8 @@ class _FseWorkGate extends StatelessWidget {
               final checkIn = (data['checkIn'] as Timestamp?)?.toDate();
               final checkOut = (data['checkOut'] as Timestamp?)?.toDate();
               hasActiveShift = checkIn != null && checkOut == null;
-              hasLocation = data['latitude'] != null && data['longitude'] != null;
+              hasLocation =
+                  data['latitude'] != null && data['longitude'] != null;
               unlocked = hasActiveShift && hasLocation;
               _attendanceUiLog(
                 '_FseWorkGate selectedDoc=${active.id} uid=$uid '
@@ -743,8 +893,9 @@ class _FseWorkGate extends StatelessWidget {
                     absorbing: true,
                     child: BackdropFilter(
                       filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
-                      child:
-                          Container(color: Colors.white.withValues(alpha: 0.35)),
+                      child: Container(
+                        color: Colors.white.withValues(alpha: 0.35),
+                      ),
                     ),
                   ),
                 ),
@@ -1072,11 +1223,13 @@ class _TopBar extends StatelessWidget {
           const SizedBox(width: 12),
           _HeaderMessageButton(
             role: widget.role,
+            currentRoute: widget.selectedRoute,
             onMessageTap: (route) => widget.onModuleSelected?.call(route),
           ),
           const SizedBox(width: 2),
           _HeaderNotificationButton(
             role: widget.role,
+            currentRoute: widget.selectedRoute,
             onNotificationTap: (route) => widget.onModuleSelected?.call(route),
           ),
           const SizedBox(width: 4),
@@ -1102,9 +1255,14 @@ class _TopBar extends StatelessWidget {
 }
 
 class _HeaderNotificationButton extends StatefulWidget {
-  const _HeaderNotificationButton({required this.role, this.onNotificationTap});
+  const _HeaderNotificationButton({
+    required this.role,
+    required this.currentRoute,
+    this.onNotificationTap,
+  });
 
   final String role;
+  final String? currentRoute;
   final void Function(String route)? onNotificationTap;
 
   @override
@@ -1113,9 +1271,14 @@ class _HeaderNotificationButton extends StatefulWidget {
 }
 
 class _HeaderMessageButton extends StatefulWidget {
-  const _HeaderMessageButton({required this.role, this.onMessageTap});
+  const _HeaderMessageButton({
+    required this.role,
+    required this.currentRoute,
+    this.onMessageTap,
+  });
 
   final String role;
+  final String? currentRoute;
   final void Function(String route)? onMessageTap;
 
   @override
@@ -1132,10 +1295,20 @@ class _HeaderMessageButtonState extends State<_HeaderMessageButton> {
     return IconButton(
       tooltip: 'Messages',
       onPressed: () {
-        AppLogger.nav(
-          'header_messages_open route=$routeMessaging role=${widget.role} uid=$userId',
-        );
-        widget.onMessageTap?.call(routeMessaging);
+        final didRequest =
+            widget.onMessageTap != null &&
+            OfficeSuiteRouteLogger.requestModuleChange(
+              fromRoute: widget.currentRoute ?? OfficeSuiteLogger.homeRoute,
+              toRoute: routeMessaging,
+              role: widget.role,
+              uid: userId,
+              onSelect: widget.onMessageTap!,
+            );
+        if (didRequest) {
+          OfficeSuiteLogger.nav(
+            'header_messages_open route=$routeMessaging role=${widget.role} uid=$userId',
+          );
+        }
       },
       icon: const Icon(Icons.chat_bubble_outline_rounded, size: 20),
     );
@@ -1488,7 +1661,21 @@ class _HeaderNotificationButtonState extends State<_HeaderNotificationButton> {
                     _hideDropdown();
                     final route = item.targetRoute;
                     if (route != null && route.isNotEmpty) {
-                      widget.onNotificationTap?.call(route);
+                      final didRequest =
+                          widget.onNotificationTap != null &&
+                          OfficeSuiteRouteLogger.requestModuleChange(
+                            fromRoute:
+                                widget.currentRoute ??
+                                OfficeSuiteLogger.homeRoute,
+                            toRoute: route,
+                            role: widget.role,
+                            onSelect: widget.onNotificationTap!,
+                          );
+                      if (didRequest) {
+                        OfficeSuiteLogger.nav(
+                          'header_notification_open route=$route role=${widget.role}',
+                        );
+                      }
                     }
                   },
                   onClearAll: () {
@@ -1789,7 +1976,7 @@ class _DailyStatusBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    AppLogger.page('_DailyStatusBanner build role=$role');
+    OfficeSuiteLogger.page('_DailyStatusBanner build role=$role');
     return StreamBuilder<Object?>(
       stream: AuthService().authStateChanges,
       builder: (context, authSnap) {
@@ -1824,7 +2011,7 @@ class _BannerContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    AppLogger.page('_BannerContent build uid=$uid isFse=$isFse');
+    OfficeSuiteLogger.page('_BannerContent build uid=$uid isFse=$isFse');
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>?>(
       stream: AttendanceService().streamTodayDisplayRecord(uid),
       builder: (context, attSnap) {
@@ -2018,8 +2205,8 @@ class _AttendancePanel extends StatelessWidget {
           valueColor: checkOut != null
               ? AppColors.textPrimary
               : hasCheckin
-                  ? AppColors.warning
-                  : AppColors.textHint,
+              ? AppColors.warning
+              : AppColors.textHint,
           valueWeight: checkOut != null ? FontWeight.w700 : FontWeight.w500,
         ),
         if (isFse) ...[
@@ -2102,8 +2289,8 @@ class _AttendancePanel extends StatelessWidget {
             valueColor: checkOut != null
                 ? AppColors.textPrimary
                 : hasCheckin
-                    ? AppColors.warning
-                    : AppColors.textHint,
+                ? AppColors.warning
+                : AppColors.textHint,
             valueWeight: checkOut != null ? FontWeight.w700 : FontWeight.w500,
           ),
         ),

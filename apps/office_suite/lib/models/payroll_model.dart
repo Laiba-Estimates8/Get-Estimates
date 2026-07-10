@@ -29,10 +29,12 @@ class PayrollModel {
     final deductionsRaw = (data['deductions'] as num?)?.toDouble();
     final totalDeductionsRaw = (data['totalDeductions'] as num?)?.toDouble();
     final resolvedBase = salary ?? baseSalary ?? 0;
-    final resolvedDeductions = deductionsRaw ??
+    final resolvedDeductions =
+        deductionsRaw ??
         totalDeductionsRaw ??
         (lateFee ?? 0) + (absentDeduction ?? 0);
-    final resolvedNet = (data['netSalary'] as num?)?.toDouble() ??
+    final resolvedNet =
+        (data['netSalary'] as num?)?.toDouble() ??
         (resolvedBase + commission - resolvedDeductions);
     return PayrollModel(
       id: doc.id,

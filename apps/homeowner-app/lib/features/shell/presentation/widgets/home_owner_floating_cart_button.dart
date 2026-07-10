@@ -1,4 +1,5 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/features/checkout/data/stores/cart_store.dart';
 import 'package:app/shared/widgets/embedded_svg_picture.dart';
 import 'package:app/core/theme/app_colors.dart';
@@ -48,11 +49,20 @@ class HomeOwnerFloatingCartButton extends StatelessWidget {
           color: Colors.transparent,
           child: InkWell(
             onTap: () {
+              HomeownerLogger.uiAction(
+                'shell_open_checkout_from_cart',
+                <String, Object?>{
+                  'feature': 'shell',
+                  'route': AppRouter.homeOwnerCheckout,
+                  'traceId': HomeownerLogger.activeTraceId,
+                  'cartCount': count,
+                },
+              );
               if (onTap != null) {
                 onTap!();
                 return;
               }
-              Navigator.of(context).pushNamed(AppRouter.homeOwnerCheckout);
+              AppRouter.push(context, AppRouter.homeOwnerCheckout);
             },
             customBorder: const CircleBorder(),
             child: Stack(

@@ -15,6 +15,8 @@ class SaveSavedEstimateUseCase {
     String? pillarOption,
     String? previewImageAsset,
     String? productId,
+    String? inspirationDesignId,
+    String? productDescription,
     double? materialPricePerSqft,
     bool triggerGlow = true,
   }) {
@@ -28,6 +30,8 @@ class SaveSavedEstimateUseCase {
       pillarOption: pillarOption,
       previewImageAsset: previewImageAsset,
       productId: productId,
+      inspirationDesignId: inspirationDesignId,
+      productDescription: productDescription,
       materialPricePerSqft: materialPricePerSqft,
       triggerGlow: triggerGlow,
     );

@@ -1,0 +1,316 @@
+{
+  "version": 1,
+  "updatedAt": "2026-07-08",
+  "purpose": "Shared homeowner-to-fabricator bid eligibility mapping for marketplace visibility.",
+  "qualificationRules": {
+    "required": [
+      "signed_in",
+      "approved_account",
+      "city_match",
+      "project_open",
+      "not_already_responded",
+      "allowed_fabricator_type_match"
+    ],
+    "approvedAccountSignals": {
+      "userAccountStatus": [
+        "approved"
+      ],
+      "userVerificationStatus": [
+        "approved"
+      ],
+      "fabricatorKycStatus": [
+        "Approved"
+      ]
+    },
+    "cityComparison": {
+      "fabricatorSources": [
+        "users/{uid}.city",
+        "fabricators/{uid}.businessAddress",
+        "fabricators/{uid}.businessLocation"
+      ],
+      "projectSources": [
+        "bid_projects/{projectId}.homeownerCityNormalized",
+        "bid_projects/{projectId}.homeownerCity"
+      ],
+      "normalization": {
+        "trim": true,
+        "uppercase": true,
+        "collapseWhitespace": true
+      },
+      "comparisonRule": "normalizedFabricatorCity == normalizedProjectCity"
+    },
+    "projectOpenRule": {
+      "acceptedResponseIdMustBeEmpty": true,
+      "blockedStatuses": [
+        "closed",
+        "cancelled"
+      ],
+      "expiresAtMustBeFuture": true
+    }
+  },
+  "fabricatorTypes": [
+    {
+      "code": "FWC-1",
+      "tradeType": "aluminum_upvc",
+      "label": "Aluminum, uPVC & Glass"
+    },
+    {
+      "code": "FWC-2",
+      "tradeType": "iron_steel",
+      "label": "Steel & Iron"
+    },
+    {
+      "code": "FWC-3",
+      "tradeType": "wood",
+      "label": "Wood"
+    },
+    {
+      "code": "FWC-4",
+      "tradeType": "ceilings",
+      "label": "Ceilings"
+    }
+  ],
+  "homeownerAreas": [
+    {
+      "id": "doors_gate",
+      "label": "Doors & Gate",
+      "biddable": true,
+      "allowedFabricatorTypes": [
+        "iron_steel",
+        "wood"
+      ],
+      "subCategories": [
+        {
+          "id": "main_gate",
+          "label": "Main Gate",
+          "primaryFabricatorType": "iron_steel",
+          "allowedFabricatorTypes": [
+            "iron_steel"
+          ]
+        },
+        {
+          "id": "entrance_door",
+          "label": "Entrance Door",
+          "primaryFabricatorType": "wood",
+          "allowedFabricatorTypes": [
+            "wood",
+            "iron_steel"
+          ]
+        },
+        {
+          "id": "room_door",
+          "label": "Room Door",
+          "primaryFabricatorType": "wood",
+          "allowedFabricatorTypes": [
+            "wood"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "windows",
+      "label": "Windows",
+      "biddable": true,
+      "allowedFabricatorTypes": [
+        "aluminum_upvc"
+      ],
+      "subCategories": [
+        {
+          "id": "sliding_window",
+          "label": "Sliding",
+          "primaryFabricatorType": "aluminum_upvc",
+          "allowedFabricatorTypes": [
+            "aluminum_upvc"
+          ]
+        },
+        {
+          "id": "open_hinged_window",
+          "label": "Open Hinged",
+          "primaryFabricatorType": "aluminum_upvc",
+          "allowedFabricatorTypes": [
+            "aluminum_upvc"
+          ]
+        },
+        {
+          "id": "fixed_window",
+          "label": "Fixed",
+          "primaryFabricatorType": "aluminum_upvc",
+          "allowedFabricatorTypes": [
+            "aluminum_upvc"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "railings_grills",
+      "label": "Railings & Grills",
+      "biddable": true,
+      "allowedFabricatorTypes": [
+        "iron_steel"
+      ],
+      "subCategories": [
+        {
+          "id": "railings",
+          "label": "Railings",
+          "primaryFabricatorType": "iron_steel",
+          "allowedFabricatorTypes": [
+            "iron_steel"
+          ]
+        },
+        {
+          "id": "safety_grills",
+          "label": "Safety Grills",
+          "primaryFabricatorType": "iron_steel",
+          "allowedFabricatorTypes": [
+            "iron_steel"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wardrobe_panels",
+      "label": "Wardrobe & Panels",
+      "biddable": true,
+      "allowedFabricatorTypes": [
+        "wood",
+        "aluminum_upvc"
+      ],
+      "subCategories": [
+        {
+          "id": "kitchen_wardrobe",
+          "label": "Kitchen Wardrobe",
+          "primaryFabricatorType": "wood",
+          "allowedFabricatorTypes": [
+            "wood"
+          ]
+        },
+        {
+          "id": "clothing_wardrobe",
+          "label": "Clothing Wardrobe",
+          "primaryFabricatorType": "wood",
+          "allowedFabricatorTypes": [
+            "wood"
+          ]
+        },
+        {
+          "id": "aluminum_panel",
+          "label": "Aluminum Panel",
+          "primaryFabricatorType": "aluminum_upvc",
+          "allowedFabricatorTypes": [
+            "aluminum_upvc"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "space_designer",
+      "label": "Space Designer",
+      "biddable": false,
+      "allowedFabricatorTypes": [],
+      "resolutionRule": "Convert to a concrete execution family before bidding."
+    },
+    {
+      "id": "ceilings",
+      "label": "Ceilings",
+      "biddable": true,
+      "allowedFabricatorTypes": [
+        "ceilings"
+      ],
+      "subCategories": [
+        {
+          "id": "kitchen",
+          "label": "Kitchen",
+          "primaryFabricatorType": "ceilings",
+          "allowedFabricatorTypes": [
+            "ceilings"
+          ]
+        },
+        {
+          "id": "living_room",
+          "label": "Living Room",
+          "primaryFabricatorType": "ceilings",
+          "allowedFabricatorTypes": [
+            "ceilings"
+          ]
+        },
+        {
+          "id": "bedroom",
+          "label": "Bedroom",
+          "primaryFabricatorType": "ceilings",
+          "allowedFabricatorTypes": [
+            "ceilings"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "architecture",
+      "label": "Architecture",
+      "biddable": false,
+      "allowedFabricatorTypes": [],
+      "resolutionRule": "Planning and consultation flow, not a direct fabrication trade."
+    },
+    {
+      "id": "home_third_furnishing",
+      "label": "Furnishing",
+      "biddable": false,
+      "allowedFabricatorTypes": [],
+      "resolutionRule": "Needs a dedicated contractor type or manual routing."
+    },
+    {
+      "id": "home_third_marble_tiles",
+      "label": "Marble & Tiles",
+      "biddable": false,
+      "allowedFabricatorTypes": [],
+      "resolutionRule": "Not covered by the current 4 fabricator types."
+    }
+  ],
+  "projectContractRecommendation": {
+    "recommendedFields": [
+      "workCategoryCode",
+      "scope",
+      "subCategoryId",
+      "homeownerCity",
+      "homeownerCityNormalized"
+    ],
+    "visibilityRule": "city matches AND account approved AND project open AND vendor not already responded AND fabricator workCategoryCode matches project workCategoryCode"
+  },
+  "currentExample": {
+    "fabricatorUser": {
+      "uid": "SviZVpeMxUP8mTzHBotUp5YED2h2",
+      "role": "fabricator",
+      "roles": [
+        "fabricator",
+        "homeOwner"
+      ],
+      "city": "Lahore",
+      "normalizedCity": "LAHORE",
+      "accountStatus": "approved",
+      "verificationStatus": "approved",
+      "workCategoryCode": "FWC-1"
+    },
+    "fabricatorProfile": {
+      "uid": "SviZVpeMxUP8mTzHBotUp5YED2h2",
+      "businessAddress": "Lahore",
+      "businessLocation": "Lahore",
+      "kycStatus": "Approved",
+      "workCategoryCode": "FWC-1"
+    },
+    "bidProject": {
+      "projectId": "WRf7O3jBkcZ6Yv9ouQWj",
+      "scope": "main_gate",
+      "homeownerCity": "Lahore",
+      "homeownerCityNormalized": "LAHORE",
+      "workCategoryCode": "FWC-2",
+      "status": "Live"
+    },
+    "evaluation": {
+      "cityMatch": true,
+      "approvalMatch": true,
+      "projectOpen": true,
+      "tradeMatch": false,
+      "shouldQualify": false,
+      "reason": "The fabricator is FWC-1 but the bid project is FWC-2."
+    }
+  }
+}

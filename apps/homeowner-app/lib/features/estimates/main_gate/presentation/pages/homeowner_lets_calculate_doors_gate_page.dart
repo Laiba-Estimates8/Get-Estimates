@@ -123,7 +123,8 @@ class _HomeOwnerLetsCalculateDoorsGatePageState
                                   : (i == 2 ? _roomDoorIconScale : 1.0),
                               onTap: () {
                                 if (i == 0) {
-                                  Navigator.of(context).pushNamed(
+                                  AppRouter.push(
+                                    context,
                                     AppRouter.homeOwnerInspirationGallery,
                                     arguments: const {
                                       'flowKind': 'mainGate',
@@ -134,7 +135,8 @@ class _HomeOwnerLetsCalculateDoorsGatePageState
                                   return;
                                 }
                                 if (i == 1) {
-                                  Navigator.of(context).pushNamed(
+                                  AppRouter.push(
+                                    context,
                                     AppRouter.homeOwnerInspirationGallery,
                                     arguments: const {
                                       'flowKind': 'entranceDoor',
@@ -145,7 +147,8 @@ class _HomeOwnerLetsCalculateDoorsGatePageState
                                   return;
                                 }
                                 if (i == 2) {
-                                  Navigator.of(context).pushNamed(
+                                  AppRouter.push(
+                                    context,
                                     AppRouter.homeOwnerInspirationGallery,
                                     arguments: const {
                                       'flowKind': 'roomDoor',

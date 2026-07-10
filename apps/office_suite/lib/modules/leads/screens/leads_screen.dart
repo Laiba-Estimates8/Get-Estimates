@@ -40,7 +40,8 @@ class _LeadsScreenState extends State<LeadsScreen>
     super.initState();
     _tabCtrl = TabController(length: _tabs.length, vsync: this);
     _searchCtrl.addListener(
-        () => setState(() => _search = _searchCtrl.text.toLowerCase()));
+      () => setState(() => _search = _searchCtrl.text.toLowerCase()),
+    );
   }
 
   @override
@@ -181,8 +182,9 @@ class _LeadsScreenState extends State<LeadsScreen>
     } catch (e) {
       messenger.showSnackBar(
         SnackBar(
-            content: Text('Invalid Excel file: $e'),
-            backgroundColor: AppColors.error),
+          content: Text('Invalid Excel file: $e'),
+          backgroundColor: AppColors.error,
+        ),
       );
       return;
     }
@@ -217,8 +219,10 @@ class _LeadsScreenState extends State<LeadsScreen>
     if (iName == -1 && iPhone == -1) {
       messenger.showSnackBar(
         const SnackBar(
-            content: Text(
-                'Could not find Name or Phone column in Excel header row')),
+          content: Text(
+            'Could not find Name or Phone column in Excel header row',
+          ),
+        ),
       );
       return;
     }
@@ -232,14 +236,17 @@ class _LeadsScreenState extends State<LeadsScreen>
       builder: (ctx) => AlertDialog(
         title: const Text('Import Leads'),
         content: Text(
-            'Found $rowCount rows in the Excel file.\nImport all as new leads?'),
+          'Found $rowCount rows in the Excel file.\nImport all as new leads?',
+        ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Import')),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Import'),
+          ),
         ],
       ),
     );
@@ -294,22 +301,24 @@ class _LeadsScreenState extends State<LeadsScreen>
       if (scheme.isNotEmpty) addressParts.add(scheme);
 
       try {
-        await _service.createLead(LeadModel(
-          id: '',
-          customerName: name,
-          phone: phone,
-          address: addressParts.join(', '),
-          status: LeadStatus.newLead,
-          createdBy: uid,
-          createdAt: DateTime.now(),
-          plotNo: plotNo.isNotEmpty ? plotNo : null,
-          block: block.isNotEmpty ? block : null,
-          sector: sector.isNotEmpty ? sector : null,
-          area: area.isNotEmpty ? area : null,
-          schemeName: scheme.isNotEmpty ? scheme : null,
-          applyDate: applyDate,
-          leadSource: leadSource,
-        ));
+        await _service.createLead(
+          LeadModel(
+            id: '',
+            customerName: name,
+            phone: phone,
+            address: addressParts.join(', '),
+            status: LeadStatus.newLead,
+            createdBy: uid,
+            createdAt: DateTime.now(),
+            plotNo: plotNo.isNotEmpty ? plotNo : null,
+            block: block.isNotEmpty ? block : null,
+            sector: sector.isNotEmpty ? sector : null,
+            area: area.isNotEmpty ? area : null,
+            schemeName: scheme.isNotEmpty ? scheme : null,
+            applyDate: applyDate,
+            leadSource: leadSource,
+          ),
+        );
         imported++;
       } catch (_) {
         failed++;
@@ -321,7 +330,8 @@ class _LeadsScreenState extends State<LeadsScreen>
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-              'Import complete: $imported leads imported${failed > 0 ? ', $failed failed' : ''}'),
+            'Import complete: $imported leads imported${failed > 0 ? ', $failed failed' : ''}',
+          ),
           backgroundColor: AppColors.success,
           behavior: SnackBarBehavior.floating,
         ),
@@ -380,8 +390,10 @@ class _LeadsHeader extends StatelessWidget {
                       onPressed: searchCtrl.clear,
                     )
                   : null,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 10,
+              ),
             ),
           );
           final actions = Row(
@@ -469,8 +481,9 @@ class _LeadsList extends StatelessWidget {
           return Center(child: Text('Error: ${snap.error}'));
         }
 
-        var leads =
-            (snap.data?.docs ?? []).map(LeadModel.fromFirestore).toList();
+        var leads = (snap.data?.docs ?? [])
+            .map(LeadModel.fromFirestore)
+            .toList();
 
         if (statusFilter != null) {
           leads = leads.where((l) => l.status == statusFilter).toList();
@@ -478,21 +491,25 @@ class _LeadsList extends StatelessWidget {
 
         if (search.isNotEmpty) {
           leads = leads
-              .where((l) =>
-                  l.customerName.toLowerCase().contains(search) ||
-                  l.phone.toLowerCase().contains(search) ||
-                  l.address.toLowerCase().contains(search) ||
-                  (l.plotNo ?? '').toLowerCase().contains(search) ||
-                  (l.schemeName ?? '').toLowerCase().contains(search) ||
-                  (l.block ?? '').toLowerCase().contains(search) ||
-                  (l.sector ?? '').toLowerCase().contains(search) ||
-                  (l.area ?? '').toLowerCase().contains(search))
+              .where(
+                (l) =>
+                    l.customerName.toLowerCase().contains(search) ||
+                    l.phone.toLowerCase().contains(search) ||
+                    l.address.toLowerCase().contains(search) ||
+                    (l.plotNo ?? '').toLowerCase().contains(search) ||
+                    (l.schemeName ?? '').toLowerCase().contains(search) ||
+                    (l.block ?? '').toLowerCase().contains(search) ||
+                    (l.sector ?? '').toLowerCase().contains(search) ||
+                    (l.area ?? '').toLowerCase().contains(search),
+              )
               .toList();
         }
 
         if (leads.isEmpty) {
           return _EmptyState(
-              statusFilter: statusFilter, hasSearch: search.isNotEmpty);
+            statusFilter: statusFilter,
+            hasSearch: search.isNotEmpty,
+          );
         }
 
         return ListView.builder(
@@ -500,10 +517,7 @@ class _LeadsList extends StatelessWidget {
           itemCount: leads.length,
           itemBuilder: (context, i) => Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: _LeadCard(
-              lead: leads[i],
-              onTap: () => onTap(leads[i]),
-            ),
+            child: _LeadCard(lead: leads[i], onTap: () => onTap(leads[i])),
           ),
         );
       },
@@ -564,34 +578,44 @@ class _LeadCard extends StatelessWidget {
                 // Structured address info
                 if (lead.plotNo != null && lead.plotNo!.isNotEmpty)
                   _InfoRow(
-                      icon: Icons.grid_view_outlined,
-                      text:
-                          'Plot ${lead.plotNo}${lead.block != null && lead.block!.isNotEmpty ? ', Block ${lead.block}' : ''}${lead.sector != null && lead.sector!.isNotEmpty ? ', Sector ${lead.sector}' : ''}'),
+                    icon: Icons.grid_view_outlined,
+                    text:
+                        'Plot ${lead.plotNo}${lead.block != null && lead.block!.isNotEmpty ? ', Block ${lead.block}' : ''}${lead.sector != null && lead.sector!.isNotEmpty ? ', Sector ${lead.sector}' : ''}',
+                  ),
                 if (lead.area != null && lead.area!.isNotEmpty)
                   _InfoRow(
-                      icon: Icons.location_city_outlined, text: lead.area!),
+                    icon: Icons.location_city_outlined,
+                    text: lead.area!,
+                  ),
                 if (lead.schemeName != null && lead.schemeName!.isNotEmpty)
                   _InfoRow(icon: Icons.map_outlined, text: lead.schemeName!),
                 if (lead.applyDate != null)
                   _InfoRow(
-                      icon: Icons.calendar_today_outlined,
-                      text: 'Applied: ${_dateFmt.format(lead.applyDate!)}'),
+                    icon: Icons.calendar_today_outlined,
+                    text: 'Applied: ${_dateFmt.format(lead.applyDate!)}',
+                  ),
                 if (lead.leadSource != null && lead.leadSource!.isNotEmpty)
                   _InfoRow(
-                      icon: Icons.hub_outlined,
-                      text: 'Source: ${lead.leadSource!}'),
+                    icon: Icons.hub_outlined,
+                    text: 'Source: ${lead.leadSource!}',
+                  ),
 
                 // Fallback: show plain address if no structured fields
                 if ((lead.plotNo == null || lead.plotNo!.isEmpty) &&
                     lead.address.isNotEmpty)
                   _InfoRow(
-                      icon: Icons.location_on_outlined, text: lead.address),
+                    icon: Icons.location_on_outlined,
+                    text: lead.address,
+                  ),
 
                 Row(
                   children: [
                     if (lead.assignedTo != null) ...[
-                      Icon(Icons.assignment_ind_outlined,
-                          size: 12, color: AppColors.textHint),
+                      Icon(
+                        Icons.assignment_ind_outlined,
+                        size: 12,
+                        color: AppColors.textHint,
+                      ),
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
@@ -606,9 +630,10 @@ class _LeadCard extends StatelessWidget {
                       const SizedBox(width: 8),
                       Icon(Icons.gps_fixed, size: 11, color: AppColors.success),
                       const SizedBox(width: 3),
-                      Text('GPS',
-                          style:
-                              AppText.label.copyWith(color: AppColors.success)),
+                      Text(
+                        'GPS',
+                        style: AppText.label.copyWith(color: AppColors.success),
+                      ),
                     ],
                   ],
                 ),
@@ -636,8 +661,11 @@ class _InfoRow extends StatelessWidget {
           Icon(icon, size: 12, color: AppColors.textHint),
           const SizedBox(width: 5),
           Expanded(
-            child: Text(text,
-                style: AppText.bodySmall, overflow: TextOverflow.ellipsis),
+            child: Text(
+              text,
+              style: AppText.bodySmall,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ],
       ),
@@ -664,14 +692,16 @@ class _EmptyState extends StatelessWidget {
             hasSearch
                 ? 'No leads match your search'
                 : statusFilter != null
-                    ? 'No "$statusFilter" leads'
-                    : 'No leads yet',
+                ? 'No "$statusFilter" leads'
+                : 'No leads yet',
             style: AppText.h3.copyWith(color: AppColors.textSecondary),
           ),
           if (!hasSearch && statusFilter == null) ...[
             const SizedBox(height: 6),
-            Text('Create your first lead or import from Excel.',
-                style: AppText.bodySmall),
+            Text(
+              'Create your first lead or import from Excel.',
+              style: AppText.bodySmall,
+            ),
           ],
         ],
       ),
@@ -747,25 +777,32 @@ class _CreateLeadSheetState extends State<_CreateLeadSheet> {
     }
 
     try {
-      await widget.service.createLead(LeadModel(
-        id: '',
-        customerName: _nameCtrl.text.trim(),
-        phone: _phoneCtrl.text.trim(),
-        address: addressParts.join(', '),
-        status: LeadStatus.newLead,
-        createdBy: widget.createdBy,
-        createdAt: DateTime.now(),
-        plotNo: _plotCtrl.text.trim().isNotEmpty ? _plotCtrl.text.trim() : null,
-        block:
-            _blockCtrl.text.trim().isNotEmpty ? _blockCtrl.text.trim() : null,
-        sector:
-            _sectorCtrl.text.trim().isNotEmpty ? _sectorCtrl.text.trim() : null,
-        area: _areaCtrl.text.trim().isNotEmpty ? _areaCtrl.text.trim() : null,
-        schemeName:
-            _schemeCtrl.text.trim().isNotEmpty ? _schemeCtrl.text.trim() : null,
-        applyDate: _applyDate,
-        leadSource: _leadSource,
-      ));
+      await widget.service.createLead(
+        LeadModel(
+          id: '',
+          customerName: _nameCtrl.text.trim(),
+          phone: _phoneCtrl.text.trim(),
+          address: addressParts.join(', '),
+          status: LeadStatus.newLead,
+          createdBy: widget.createdBy,
+          createdAt: DateTime.now(),
+          plotNo: _plotCtrl.text.trim().isNotEmpty
+              ? _plotCtrl.text.trim()
+              : null,
+          block: _blockCtrl.text.trim().isNotEmpty
+              ? _blockCtrl.text.trim()
+              : null,
+          sector: _sectorCtrl.text.trim().isNotEmpty
+              ? _sectorCtrl.text.trim()
+              : null,
+          area: _areaCtrl.text.trim().isNotEmpty ? _areaCtrl.text.trim() : null,
+          schemeName: _schemeCtrl.text.trim().isNotEmpty
+              ? _schemeCtrl.text.trim()
+              : null,
+          applyDate: _applyDate,
+          leadSource: _leadSource,
+        ),
+      );
       if (mounted) {
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
@@ -773,8 +810,9 @@ class _CreateLeadSheetState extends State<_CreateLeadSheet> {
             content: const Text('Lead created successfully'),
             backgroundColor: AppColors.success,
             behavior: SnackBarBehavior.floating,
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
           ),
         );
       }
@@ -782,7 +820,9 @@ class _CreateLeadSheetState extends State<_CreateLeadSheet> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text('Error: $e'), backgroundColor: AppColors.error),
+            content: Text('Error: $e'),
+            backgroundColor: AppColors.error,
+          ),
         );
       }
     } finally {
@@ -877,7 +917,9 @@ class _CreateLeadSheetState extends State<_CreateLeadSheet> {
                   borderRadius: BorderRadius.circular(10),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 13),
+                      horizontal: 14,
+                      vertical: 13,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.background,
                       border: Border.all(color: AppColors.border),
@@ -885,8 +927,11 @@ class _CreateLeadSheetState extends State<_CreateLeadSheet> {
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.calendar_today_outlined,
-                            size: 16, color: AppColors.textHint),
+                        Icon(
+                          Icons.calendar_today_outlined,
+                          size: 16,
+                          color: AppColors.textHint,
+                        ),
                         const SizedBox(width: 10),
                         Text(
                           _applyDate != null
@@ -894,15 +939,19 @@ class _CreateLeadSheetState extends State<_CreateLeadSheet> {
                               : 'Select date',
                           style: _applyDate != null
                               ? AppText.body
-                              : AppText.bodySmall
-                                  .copyWith(color: AppColors.textHint),
+                              : AppText.bodySmall.copyWith(
+                                  color: AppColors.textHint,
+                                ),
                         ),
                         const Spacer(),
                         if (_applyDate != null)
                           GestureDetector(
                             onTap: () => setState(() => _applyDate = null),
-                            child: Icon(Icons.close,
-                                size: 16, color: AppColors.textHint),
+                            child: Icon(
+                              Icons.close,
+                              size: 16,
+                              color: AppColors.textHint,
+                            ),
                           ),
                       ],
                     ),
@@ -924,8 +973,10 @@ class _CreateLeadSheetState extends State<_CreateLeadSheet> {
                   onTap: () => setState(() => _leadSource = source),
                   child: AnimatedContainer(
                     duration: AppDuration.fast,
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 7,
+                    ),
                     decoration: BoxDecoration(
                       color: selected
                           ? AppColors.primary.withValues(alpha: 0.12)
@@ -936,14 +987,17 @@ class _CreateLeadSheetState extends State<_CreateLeadSheet> {
                         width: selected ? 1.5 : 1,
                       ),
                     ),
-                    child: Text(source,
-                        style: AppText.bodySmall.copyWith(
-                          color: selected
-                              ? AppColors.primary
-                              : AppColors.textSecondary,
-                          fontWeight:
-                              selected ? FontWeight.w700 : FontWeight.w400,
-                        )),
+                    child: Text(
+                      source,
+                      style: AppText.bodySmall.copyWith(
+                        color: selected
+                            ? AppColors.primary
+                            : AppColors.textSecondary,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w400,
+                      ),
+                    ),
                   ),
                 );
               }).toList(),
@@ -958,8 +1012,11 @@ class _CreateLeadSheetState extends State<_CreateLeadSheet> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.info_outline,
-                      size: 16, color: AppColors.textHint),
+                  const Icon(
+                    Icons.info_outline,
+                    size: 16,
+                    color: AppColors.textHint,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -978,7 +1035,10 @@ class _CreateLeadSheetState extends State<_CreateLeadSheet> {
                       height: 18,
                       width: 18,
                       child: CircularProgressIndicator(
-                          strokeWidth: 2, color: Colors.white))
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
                   : const Text('Create Lead'),
             ),
           ],
@@ -1027,8 +1087,9 @@ class _LeadDetailSheetState extends State<_LeadDetailSheet> {
           content: Text('Status updated to $s'),
           behavior: SnackBarBehavior.floating,
           backgroundColor: AppColors.success,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
         ),
       );
     }
@@ -1056,70 +1117,80 @@ class _LeadDetailSheetState extends State<_LeadDetailSheet> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(
-                    controller: nameCtrl,
-                    decoration: const InputDecoration(labelText: 'Name')),
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(labelText: 'Name'),
+                ),
                 const SizedBox(height: 10),
                 TextField(
-                    controller: phoneCtrl,
-                    decoration: const InputDecoration(labelText: 'Phone')),
+                  controller: phoneCtrl,
+                  decoration: const InputDecoration(labelText: 'Phone'),
+                ),
                 const SizedBox(height: 10),
                 Row(
                   children: [
                     Expanded(
-                        child: TextField(
-                            controller: plotCtrl,
-                            decoration:
-                                const InputDecoration(labelText: 'Plot No'))),
+                      child: TextField(
+                        controller: plotCtrl,
+                        decoration: const InputDecoration(labelText: 'Plot No'),
+                      ),
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
-                        child: TextField(
-                            controller: blockCtrl,
-                            decoration:
-                                const InputDecoration(labelText: 'Block'))),
+                      child: TextField(
+                        controller: blockCtrl,
+                        decoration: const InputDecoration(labelText: 'Block'),
+                      ),
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
-                        child: TextField(
-                            controller: sectorCtrl,
-                            decoration:
-                                const InputDecoration(labelText: 'Sector'))),
+                      child: TextField(
+                        controller: sectorCtrl,
+                        decoration: const InputDecoration(labelText: 'Sector'),
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 10),
                 TextField(
-                    controller: areaCtrl,
-                    decoration: const InputDecoration(labelText: 'Area')),
+                  controller: areaCtrl,
+                  decoration: const InputDecoration(labelText: 'Area'),
+                ),
                 const SizedBox(height: 10),
                 TextField(
-                    controller: schemeCtrl,
-                    decoration:
-                        const InputDecoration(labelText: 'Scheme Name')),
+                  controller: schemeCtrl,
+                  decoration: const InputDecoration(labelText: 'Scheme Name'),
+                ),
                 const SizedBox(height: 10),
                 TextField(
-                    controller: addressCtrl,
-                    decoration: const InputDecoration(labelText: 'Address')),
+                  controller: addressCtrl,
+                  decoration: const InputDecoration(labelText: 'Address'),
+                ),
               ],
             ),
           ),
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
             onPressed: () async {
               await widget.service.updateLead(lead.id, {
                 'customerName': nameCtrl.text.trim(),
                 'phone': phoneCtrl.text.trim(),
-                'plotNo':
-                    plotCtrl.text.trim().isEmpty ? null : plotCtrl.text.trim(),
+                'plotNo': plotCtrl.text.trim().isEmpty
+                    ? null
+                    : plotCtrl.text.trim(),
                 'block': blockCtrl.text.trim().isEmpty
                     ? null
                     : blockCtrl.text.trim(),
                 'sector': sectorCtrl.text.trim().isEmpty
                     ? null
                     : sectorCtrl.text.trim(),
-                'area':
-                    areaCtrl.text.trim().isEmpty ? null : areaCtrl.text.trim(),
+                'area': areaCtrl.text.trim().isEmpty
+                    ? null
+                    : areaCtrl.text.trim(),
                 'schemeName': schemeCtrl.text.trim().isEmpty
                     ? null
                     : schemeCtrl.text.trim(),
@@ -1181,27 +1252,33 @@ class _LeadDetailSheetState extends State<_LeadDetailSheet> {
                         ? const SizedBox(
                             width: 18,
                             height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2))
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
                         : PopupMenuButton<String>(
                             tooltip: 'Change status',
                             itemBuilder: (_) => LeadStatus.all
-                                .map((s) => PopupMenuItem(
-                                      value: s,
-                                      child: Row(
-                                        children: [
-                                          CircleAvatar(
-                                              radius: 5,
-                                              backgroundColor: _statusColor(s)),
-                                          const SizedBox(width: 10),
-                                          Text(s),
-                                        ],
-                                      ),
-                                    ))
+                                .map(
+                                  (s) => PopupMenuItem(
+                                    value: s,
+                                    child: Row(
+                                      children: [
+                                        CircleAvatar(
+                                          radius: 5,
+                                          backgroundColor: _statusColor(s),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Text(s),
+                                      ],
+                                    ),
+                                  ),
+                                )
                                 .toList(),
                             onSelected: _changeStatus,
                             child: Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 6),
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
                               decoration: BoxDecoration(
                                 border: Border.all(color: AppColors.border),
                                 borderRadius: BorderRadius.circular(8),
@@ -1209,11 +1286,15 @@ class _LeadDetailSheetState extends State<_LeadDetailSheet> {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(Icons.track_changes_outlined,
-                                      size: 14),
+                                  const Icon(
+                                    Icons.track_changes_outlined,
+                                    size: 14,
+                                  ),
                                   const SizedBox(width: 6),
-                                  Text('Update Status',
-                                      style: AppText.bodySmall),
+                                  Text(
+                                    'Update Status',
+                                    style: AppText.bodySmall,
+                                  ),
                                 ],
                               ),
                             ),
@@ -1224,62 +1305,74 @@ class _LeadDetailSheetState extends State<_LeadDetailSheet> {
           ),
           const SizedBox(height: 20),
           _DetailRow(
-              label: 'Phone',
-              value: lead.phone,
-              icon: Icons.phone_outlined,
-              canCopy: true),
+            label: 'Phone',
+            value: lead.phone,
+            icon: Icons.phone_outlined,
+            canCopy: true,
+          ),
           if (lead.plotNo != null && lead.plotNo!.isNotEmpty)
             _DetailRow(
-                label: 'Plot No',
-                value: lead.plotNo!,
-                icon: Icons.grid_view_outlined),
+              label: 'Plot No',
+              value: lead.plotNo!,
+              icon: Icons.grid_view_outlined,
+            ),
           if (lead.block != null && lead.block!.isNotEmpty)
             _DetailRow(
-                label: 'Block',
-                value: lead.block!,
-                icon: Icons.view_module_outlined),
+              label: 'Block',
+              value: lead.block!,
+              icon: Icons.view_module_outlined,
+            ),
           if (lead.sector != null && lead.sector!.isNotEmpty)
             _DetailRow(
-                label: 'Sector',
-                value: lead.sector!,
-                icon: Icons.widgets_outlined),
+              label: 'Sector',
+              value: lead.sector!,
+              icon: Icons.widgets_outlined,
+            ),
           if (lead.area != null && lead.area!.isNotEmpty)
             _DetailRow(
-                label: 'Area',
-                value: lead.area!,
-                icon: Icons.location_city_outlined),
+              label: 'Area',
+              value: lead.area!,
+              icon: Icons.location_city_outlined,
+            ),
           if (lead.schemeName != null && lead.schemeName!.isNotEmpty)
             _DetailRow(
-                label: 'Scheme Name',
-                value: lead.schemeName!,
-                icon: Icons.map_outlined),
+              label: 'Scheme Name',
+              value: lead.schemeName!,
+              icon: Icons.map_outlined,
+            ),
           if (lead.applyDate != null)
             _DetailRow(
-                label: 'Apply Date',
-                value: _dateFmt.format(lead.applyDate!),
-                icon: Icons.calendar_today_outlined),
+              label: 'Apply Date',
+              value: _dateFmt.format(lead.applyDate!),
+              icon: Icons.calendar_today_outlined,
+            ),
           if (lead.leadSource != null && lead.leadSource!.isNotEmpty)
             _DetailRow(
-                label: 'Lead Source',
-                value: lead.leadSource!,
-                icon: Icons.hub_outlined),
+              label: 'Lead Source',
+              value: lead.leadSource!,
+              icon: Icons.hub_outlined,
+            ),
           if (lead.address.isNotEmpty)
             _DetailRow(
-                label: 'Address',
-                value: lead.address,
-                icon: Icons.location_on_outlined),
+              label: 'Address',
+              value: lead.address,
+              icon: Icons.location_on_outlined,
+            ),
           _DetailRow(
-              label: 'Assigned To',
-              value: lead.assignedTo ?? 'Unassigned',
-              icon: Icons.assignment_ind_outlined),
+            label: 'Assigned To',
+            value: lead.assignedTo ?? 'Unassigned',
+            icon: Icons.assignment_ind_outlined,
+          ),
           _DetailRow(
-              label: 'Created By',
-              value: lead.createdBy ?? '-',
-              icon: Icons.person_outline),
+            label: 'Created By',
+            value: lead.createdBy ?? '-',
+            icon: Icons.person_outline,
+          ),
           _DetailRow(
-              label: 'Created At',
-              value: _formatDate(lead.createdAt),
-              icon: Icons.access_time_outlined),
+            label: 'Created At',
+            value: _formatDate(lead.createdAt),
+            icon: Icons.access_time_outlined,
+          ),
           if (lead.hasLocation)
             _DetailRow(
               label: 'GPS Location',
@@ -1307,7 +1400,7 @@ class _LeadDetailSheetState extends State<_LeadDetailSheet> {
       'Sep',
       'Oct',
       'Nov',
-      'Dec'
+      'Dec',
     ];
     return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
   }
@@ -1349,10 +1442,7 @@ class _DetailRow extends StatelessWidget {
               children: [
                 Text(label, style: AppText.label),
                 const SizedBox(height: 2),
-                Text(
-                  value,
-                  style: AppText.body.copyWith(color: valueColor),
-                ),
+                Text(value, style: AppText.body.copyWith(color: valueColor)),
               ],
             ),
           ),
@@ -1364,7 +1454,9 @@ class _DetailRow extends StatelessWidget {
                 Clipboard.setData(ClipboardData(text: value));
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                      content: Text('Copied'), duration: Duration(seconds: 1)),
+                    content: Text('Copied'),
+                    duration: Duration(seconds: 1),
+                  ),
                 );
               },
             ),

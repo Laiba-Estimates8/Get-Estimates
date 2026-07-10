@@ -4,6 +4,7 @@ import 'package:app/features/bid_projects/domain/entities/bid_project_models.dar
 import 'package:app/features/bid_projects/domain/usecases/accept_bid_usecase.dart';
 import 'package:app/features/bid_projects/domain/usecases/reject_bid_usecase.dart';
 import 'package:app/features/bid_projects/domain/usecases/watch_bid_project_view_usecase.dart';
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -88,7 +89,22 @@ class HomeownerBidProjectBidsCubit extends Cubit<HomeownerBidProjectBidsState> {
           flashMessage: 'Bid accepted. This listing is now closed.',
         ),
       );
-    } catch (error) {
+    } catch (error, stackTrace) {
+      HomeownerLogger.error(
+        'ui_action_error',
+        <String, Object?>{
+          'feature': 'bid_projects',
+          'route': 'homeowner_project_bids',
+          'action': 'acceptBid',
+          'bidProjectId': bidProjectId,
+          'responseDocId': response.responseDocId,
+          'vendorId': response.vendorId,
+          'traceId': HomeownerLogger.activeTraceId,
+          'errorType': error.runtimeType.toString(),
+        },
+        error: error,
+        stackTrace: stackTrace,
+      );
       emit(state.copyWith(mutating: false, error: '$error'));
     }
   }
@@ -107,7 +123,22 @@ class HomeownerBidProjectBidsCubit extends Cubit<HomeownerBidProjectBidsState> {
               'Bid rejected. You can continue reviewing other proposals.',
         ),
       );
-    } catch (error) {
+    } catch (error, stackTrace) {
+      HomeownerLogger.error(
+        'ui_action_error',
+        <String, Object?>{
+          'feature': 'bid_projects',
+          'route': 'homeowner_project_bids',
+          'action': 'rejectBid',
+          'bidProjectId': bidProjectId,
+          'responseDocId': response.responseDocId,
+          'vendorId': response.vendorId,
+          'traceId': HomeownerLogger.activeTraceId,
+          'errorType': error.runtimeType.toString(),
+        },
+        error: error,
+        stackTrace: stackTrace,
+      );
       emit(state.copyWith(mutating: false, error: '$error'));
     }
   }

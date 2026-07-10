@@ -3,6 +3,7 @@ import 'dart:async' show unawaited;
 import 'dart:math' as math;
 
 import 'package:app/core/router/app_router.dart';
+import 'package:app/core/router/route_payloads.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/images/firestore_preview_aspect_ratio.dart';
 import 'package:app/core/theme/app_colors.dart';
@@ -139,7 +140,7 @@ class _FabricatorInspirationProductDetailsPageState
   }
 
   void _openFullScreenGallery() {
-    _FabricatorFullScreenImageGallery.open(
+    FabricatorFullScreenImageGalleryPage.open(
       context,
       images: _galleryImages,
       initialIndex: _activeImageIndex,
@@ -175,7 +176,10 @@ class _FabricatorInspirationProductDetailsPageState
 
   @override
   Widget build(BuildContext context) {
-    return BlocListener<InspirationProductDetailsCubit, InspirationProductDetailsState>(
+    return BlocListener<
+      InspirationProductDetailsCubit,
+      InspirationProductDetailsState
+    >(
       listenWhen: (previous, current) =>
           previous.details?.designId != current.details?.designId &&
           current.details != null,
@@ -353,7 +357,7 @@ class _FabricatorInspirationProductDetailsPageState
                     fallbackUri: index == 0 && w.fallbackImageUrl.isNotEmpty
                         ? w.fallbackImageUrl
                         : null,
-                    fit: BoxFit.cover,
+                    fit: BoxFit.fill,
                     width: double.infinity,
                     height: double.infinity,
                     memCacheWidth: memPx,
@@ -405,8 +409,8 @@ class _FabricatorInspirationProductDetailsPageState
               alignment: Alignment.centerLeft,
               child: InkWell(
                 onTap: () {
-                  if (Navigator.of(context).canPop()) {
-                    Navigator.of(context).pop();
+                  if (context.canPop()) {
+                    context.pop();
                     return;
                   }
                   context.goNamed(AppRouter.fabricatorInspirationGallery);
@@ -881,8 +885,9 @@ class _FabricatorSummaryImageTile extends StatelessWidget {
   }
 }
 
-class _FabricatorFullScreenImageGallery extends StatefulWidget {
-  const _FabricatorFullScreenImageGallery({
+class FabricatorFullScreenImageGalleryPage extends StatefulWidget {
+  const FabricatorFullScreenImageGalleryPage({
+    super.key,
     required this.images,
     required this.initialIndex,
     required this.title,
@@ -906,28 +911,24 @@ class _FabricatorFullScreenImageGallery extends StatefulWidget {
       list = [fallbackAsset];
     }
     final index = initialIndex.clamp(0, list.length - 1);
-    Navigator.of(context).push<void>(
-      AppRouter.buildDefaultRoute<void>(
-        settings: const RouteSettings(
-          name: 'fabricator-full-screen-image-gallery',
-        ),
-        child: _FabricatorFullScreenImageGallery(
-          images: list,
-          initialIndex: index,
-          title: title,
-          fallbackAsset: fallbackAsset,
-        ),
+    context.pushNamed(
+      AppRouter.fabricatorFullScreenImageGallery,
+      extra: FullScreenImageGalleryRoutePayload(
+        images: list,
+        initialIndex: index,
+        title: title,
+        fallbackAsset: fallbackAsset,
       ),
     );
   }
 
   @override
-  State<_FabricatorFullScreenImageGallery> createState() =>
+  State<FabricatorFullScreenImageGalleryPage> createState() =>
       _FabricatorFullScreenImageGalleryState();
 }
 
 class _FabricatorFullScreenImageGalleryState
-    extends State<_FabricatorFullScreenImageGallery> {
+    extends State<FabricatorFullScreenImageGalleryPage> {
   late final PageController _controller;
   late int _currentIndex;
   bool _pageScrollEnabled = true;
@@ -1011,7 +1012,7 @@ class _FabricatorFullScreenImageGalleryState
               child: Row(
                 children: [
                   IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
+                    onPressed: () => context.pop(),
                     icon: const Icon(Icons.close_rounded, color: Colors.white),
                   ),
                   Expanded(

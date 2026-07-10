@@ -473,7 +473,8 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
                           );
                           return;
                         }
-                        Navigator.of(context).pushNamed(
+                        AppRouter.push(
+                          context,
                           AppRouter.homeOwnerBidVendorChat,
                           arguments: {
                             'bidProjectId': bidProjectId,
@@ -710,29 +711,16 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
                           onTap: isMutating
                               ? null
                               : () async {
-                                  final ok = await showDialog<bool>(
-                                    context: context,
-                                    builder: (ctx) => AlertDialog(
-                                      title: const Text('Accept this bid?'),
-                                      content: const Text(
+                                  final ok = await AppMessagePopup.confirm(
+                                    context,
+                                    title: 'Accept this bid?',
+                                    message:
                                         'Your marketplace listing will close and other '
                                         'fabricators will no longer be able to bid.',
-                                      ),
-                                      actions: [
-                                        TextButton(
-                                          onPressed: () =>
-                                              Navigator.pop(ctx, false),
-                                          child: const Text('Cancel'),
-                                        ),
-                                        TextButton(
-                                          onPressed: () =>
-                                              Navigator.pop(ctx, true),
-                                          child: const Text('Accept'),
-                                        ),
-                                      ],
-                                    ),
+                                    confirmLabel: 'Accept',
+                                    cancelLabel: 'Cancel',
                                   );
-                                  if (ok == true && context.mounted) {
+                                  if (ok && context.mounted) {
                                     await context
                                         .read<HomeownerBidProjectBidsCubit>()
                                         .acceptBid(
@@ -781,28 +769,17 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
                       onPressed: isMutating
                           ? null
                           : () async {
-                              final ok = await showDialog<bool>(
-                                context: context,
-                                builder: (ctx) => AlertDialog(
-                                  title: const Text('Reject this bid?'),
-                                  content: const Text(
+                              final ok = await AppMessagePopup.confirm(
+                                context,
+                                title: 'Reject this bid?',
+                                message:
                                     'This bid will be marked as rejected on your list. '
                                     'You can still review and accept other proposals.',
-                                  ),
-                                  actions: [
-                                    TextButton(
-                                      onPressed: () =>
-                                          Navigator.pop(ctx, false),
-                                      child: const Text('Cancel'),
-                                    ),
-                                    TextButton(
-                                      onPressed: () => Navigator.pop(ctx, true),
-                                      child: const Text('Reject'),
-                                    ),
-                                  ],
-                                ),
+                                confirmLabel: 'Reject',
+                                cancelLabel: 'Cancel',
+                                isDestructive: true,
                               );
-                              if (ok == true && context.mounted) {
+                              if (ok && context.mounted) {
                                 await context
                                     .read<HomeownerBidProjectBidsCubit>()
                                     .rejectBid(
@@ -874,7 +851,8 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
   }
 
   void _openFabricatorProfile(BuildContext context, _BidData bid) {
-    Navigator.of(context).pushNamed(
+    AppRouter.push(
+      context,
       AppRouter.homeOwnerFabricatorProfile,
       arguments: {
         'vendorId': bid.vendorId,
@@ -1045,32 +1023,9 @@ class _BidFabricatorAvatar extends StatelessWidget {
         ),
       );
     }
-    if (bid.vendorId.isEmpty) {
-      return _avatarShell(
-        data,
-        child: _avatarFallback(_initialsForName(bid.bidderName)),
-      );
-    }
-    return StreamBuilder<String?>(
-      stream: FirestoreHomeownerBidProjectsRepository.instance
-          .watchFabricatorAvatarUri(bid.vendorId),
-      builder: (context, snap) {
-        final uri = (snap.data ?? '').trim();
-        return _avatarShell(
-          data,
-          child: uri.isNotEmpty
-              ? FirestoreImage(
-                  uri: uri,
-                  fit: BoxFit.cover,
-                  width: data.sr(54),
-                  height: data.sr(54),
-                  placeholder: _avatarFallback(
-                    _initialsForName(bid.bidderName),
-                  ),
-                )
-              : _avatarFallback(_initialsForName(bid.bidderName)),
-        );
-      },
+    return _avatarShell(
+      data,
+      child: _avatarFallback(_initialsForName(bid.bidderName)),
     );
   }
 

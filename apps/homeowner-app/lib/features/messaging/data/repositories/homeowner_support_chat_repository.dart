@@ -1,3 +1,4 @@
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/core/services/app_error_monitoring.dart';
 import 'package:app/features/ai_chat/data/services/home_owner_ai_chat_client.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -92,9 +93,7 @@ class HomeownerSupportChatMessage {
   final DateTime? createdAt;
   final List<HomeownerSupportChatDesignSuggestion> designSuggestions;
 
-  factory HomeownerSupportChatMessage.fromFirestore(
-    Map<String, dynamic> map,
-  ) {
+  factory HomeownerSupportChatMessage.fromFirestore(Map<String, dynamic> map) {
     final rawSuggestions = map['designSuggestions'];
     return HomeownerSupportChatMessage(
       senderId: (map['senderId'] ?? '').toString(),
@@ -130,7 +129,9 @@ class HomeownerSupportChatRepository {
         .snapshots()
         .map(
           (snapshot) => snapshot.docs
-              .map((doc) => HomeownerSupportChatMessage.fromFirestore(doc.data()))
+              .map(
+                (doc) => HomeownerSupportChatMessage.fromFirestore(doc.data()),
+              )
               .toList(growable: false),
         );
   }
@@ -155,6 +156,20 @@ class HomeownerSupportChatRepository {
     try {
       await batch.commit();
     } catch (error, stackTrace) {
+      HomeownerLogger.repositoryWriteError(
+        feature: 'messaging',
+        route: 'homeowner_live_chat',
+        operation: 'sendSupportMessage',
+        uid: senderId,
+        durationMs: 0,
+        error: error,
+        stackTrace: stackTrace,
+        fields: <String, Object?>{
+          'collection': 'support_threads',
+          'documentPath': 'support_threads/$threadId/messages',
+          'messageLength': text.length,
+        },
+      );
       await reportAppError(
         screenName: 'HomeOwnerLiveChatPage',
         operation: 'sendSupportMessage',
@@ -163,7 +178,10 @@ class HomeownerSupportChatRepository {
         error: error,
         stackTrace: stackTrace,
         severity: ErrorSeverity.high,
-        context: {'threadReady': threadId.isNotEmpty, 'messageLength': text.length},
+        context: {
+          'threadReady': threadId.isNotEmpty,
+          'messageLength': text.length,
+        },
       );
       rethrow;
     }
@@ -208,6 +226,20 @@ class HomeownerSupportChatRepository {
     try {
       await batch.commit();
     } catch (error, stackTrace) {
+      HomeownerLogger.repositoryWriteError(
+        feature: 'messaging',
+        route: 'homeowner_live_chat',
+        operation: 'persistAiReply',
+        durationMs: 0,
+        error: error,
+        stackTrace: stackTrace,
+        fields: <String, Object?>{
+          'collection': 'support_threads',
+          'documentPath': 'support_threads/$threadId/messages',
+          'threadReady': threadId.isNotEmpty,
+          'suggestionCount': reply.designSuggestions.length,
+        },
+      );
       await reportAppError(
         screenName: 'HomeOwnerLiveChatPage',
         operation: 'persistAiReply',
@@ -226,15 +258,33 @@ class HomeownerSupportChatRepository {
     required String threadId,
     required String fallbackText,
   }) async {
-    await _firestore
-        .collection('support_threads')
-        .doc(threadId)
-        .collection('messages')
-        .doc()
-        .set({
-          'senderId': 'support_ai',
-          'text': fallbackText,
-          'createdAt': FieldValue.serverTimestamp(),
-        });
+    try {
+      await _firestore
+          .collection('support_threads')
+          .doc(threadId)
+          .collection('messages')
+          .doc()
+          .set({
+            'senderId': 'support_ai',
+            'text': fallbackText,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+    } catch (error, stackTrace) {
+      HomeownerLogger.repositoryWriteError(
+        feature: 'messaging',
+        route: 'homeowner_live_chat',
+        operation: 'persistFallbackAiReply',
+        durationMs: 0,
+        error: error,
+        stackTrace: stackTrace,
+        fields: <String, Object?>{
+          'collection': 'support_threads',
+          'documentPath': 'support_threads/$threadId/messages',
+          'threadReady': threadId.isNotEmpty,
+          'messageLength': fallbackText.length,
+        },
+      );
+      rethrow;
+    }
   }
 }

@@ -127,11 +127,11 @@ class FabricatorApprovalRejectedSheet extends StatelessWidget {
                   child: InkWell(
                     borderRadius: BorderRadius.circular(16),
                     onTap: () async {
-                      Navigator.of(context).pop();
+                      context.pop();
                       await Future<void>.delayed(Duration.zero);
                       if (!launchContext.mounted) return;
                       GoRouter.of(launchContext).pushNamed(
-                        AppRouter.fabricatorLiveChat,
+                        AppRouter.fabricatorMessages,
                         extra: <String, dynamic>{
                           AppRouter.fabricatorPopRouteKey:
                               AppRouter.fabricatorInterface,
@@ -176,7 +176,7 @@ class FabricatorApprovalRejectedSheet extends StatelessWidget {
                   ),
                   Expanded(
                     child: TextButton(
-                      onPressed: () => Navigator.of(context).pop(),
+                      onPressed: () => context.pop(),
                       child: const Text('Close'),
                     ),
                   ),

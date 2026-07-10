@@ -1,20 +1,28 @@
-import 'package:app/app/app_navigator.dart';
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/l10n/app_locale_controller.dart';
 import 'package:app/core/l10n/app_localizations.dart';
 import 'package:app/core/theme/app_theme.dart';
 import 'package:app/core/theme/app_theme_controller.dart';
+import 'package:app/shared/presentation/bloc_observer/homeowner_app_bloc_observer.dart';
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:go_router/go_router.dart';
 
-/// When non-empty, overrides [MaterialApp.initialRoute] (dev/testing only).
+/// When non-empty, overrides the homeowner router initial location (dev/testing only).
 /// Default is always [AppRouter.splash] so emulator matches real cold start.
 /// Examples:
 /// - `--dart-define=INITIAL_ROUTE=/role/home-owner` (jump to dashboard)
 /// - `--dart-define=INITIAL_ROUTE=/onboarding-2`
 const String _kInitialRouteFromEnv = String.fromEnvironment('INITIAL_ROUTE');
+
+final GoRouter _homeownerRouter = AppRouter.buildRouter(
+  initialLocation: _kInitialRouteFromEnv.isNotEmpty
+      ? _kInitialRouteFromEnv
+      : AppRouter.splash,
+);
 
 class _NoStretchScrollBehavior extends MaterialScrollBehavior {
   const _NoStretchScrollBehavior();
@@ -37,16 +45,28 @@ class _NoStretchScrollBehavior extends MaterialScrollBehavior {
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
+  static bool _observerInstalled = false;
+
+  static void _ensureBlocObserverInstalled() {
+    if (_observerInstalled && Bloc.observer is HomeownerAppBlocObserver) {
+      return;
+    }
+    if (Bloc.observer is! HomeownerAppBlocObserver) {
+      Bloc.observer = HomeownerAppBlocObserver();
+    }
+    _observerInstalled = true;
+  }
+
   @override
   Widget build(BuildContext context) {
+    _ensureBlocObserverInstalled();
     return ValueListenableBuilder<Locale?>(
       valueListenable: AppLocaleController.instance.localeNotifier,
       builder: (context, selectedLocale, child) {
         return ValueListenableBuilder<ThemeMode>(
           valueListenable: AppThemeController.instance.themeModeNotifier,
           builder: (context, themeMode, child) {
-            return MaterialApp(
-              navigatorKey: AppNavigator.key,
+            return MaterialApp.router(
               debugShowCheckedModeBanner: false,
               locale: selectedLocale,
               themeMode: themeMode,
@@ -83,10 +103,7 @@ class MyApp extends StatelessWidget {
                 GlobalCupertinoLocalizations.delegate,
               ],
               supportedLocales: AppLocalizations.supportedLocales,
-              initialRoute: _kInitialRouteFromEnv.isNotEmpty
-                  ? _kInitialRouteFromEnv
-                  : AppRouter.splash,
-              onGenerateRoute: AppRouter.onGenerateRoute,
+              routerConfig: _homeownerRouter,
             );
           },
         );

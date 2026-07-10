@@ -8,21 +8,29 @@ class RouteLogPageState {
     required this.pageKey,
     required this.routeName,
     required this.path,
+    required this.matchedLocation,
     required this.feature,
     required this.traceId,
     required this.startedAtMicros,
     required this.fromRoute,
     required this.uid,
+    required this.pathParameters,
+    required this.queryParameters,
+    required this.extraSummary,
   });
 
   final String pageKey;
   final String routeName;
   final String path;
+  final String matchedLocation;
   final String feature;
   final String traceId;
   final int startedAtMicros;
   final String? fromRoute;
   final String? uid;
+  final Map<String, String> pathParameters;
+  final Map<String, String> queryParameters;
+  final Map<String, Object?> extraSummary;
 }
 
 class RouteLoggingCoordinator {
@@ -62,15 +70,20 @@ class RouteLoggingCoordinator {
     final routeName = _routeNameForState(state);
     final fromRoute = _currentRoute;
     final traceId = _traceIdForState(state);
+    final extraSummary = _extraSummary(state.extra);
     final snapshot = RouteLogPageState(
       pageKey: pageKey,
       routeName: routeName,
       path: path,
+      matchedLocation: state.matchedLocation,
       feature: inferFeatureFromPath(path),
       traceId: traceId,
       startedAtMicros: DateTime.now().microsecondsSinceEpoch,
       fromRoute: fromRoute,
       uid: _auth?.currentUser?.uid,
+      pathParameters: Map<String, String>.from(state.pathParameters),
+      queryParameters: Map<String, String>.from(state.uri.queryParameters),
+      extraSummary: extraSummary,
     );
     FabricatorLogger.activateTrace(traceId);
     _pendingStarts[pageKey] = snapshot;
@@ -93,11 +106,15 @@ class RouteLoggingCoordinator {
       pageKey: state.pageKey.value,
       routeName: _routeNameForState(state),
       path: path,
+      matchedLocation: state.matchedLocation,
       feature: inferFeatureFromPath(path),
       traceId: traceId,
       startedAtMicros: DateTime.now().microsecondsSinceEpoch,
       fromRoute: _currentRoute,
       uid: _auth?.currentUser?.uid,
+      pathParameters: Map<String, String>.from(state.pathParameters),
+      queryParameters: Map<String, String>.from(state.uri.queryParameters),
+      extraSummary: _extraSummary(state.extra),
     );
     final fields = _routeFields(
       snapshot,
@@ -205,8 +222,14 @@ class RouteLoggingCoordinator {
       'durationMs': durationMs,
       'routeName': payload.routeName,
       'path': payload.path,
+      'matchedLocation': payload.matchedLocation,
       'fromRoute': fromRoute,
       'toRoute': toRoute,
+      if (payload.pathParameters.isNotEmpty)
+        'pathParameters': payload.pathParameters,
+      if (payload.queryParameters.isNotEmpty)
+        'queryParameters': payload.queryParameters,
+      if (payload.extraSummary.isNotEmpty) 'extra': payload.extraSummary,
     };
   }
 
@@ -245,6 +268,56 @@ class RouteLoggingCoordinator {
     final normalized = value?.toString().trim();
     if (normalized == null || normalized.isEmpty) return null;
     return normalized;
+  }
+
+  Map<String, Object?> _extraSummary(Object? extra) {
+    if (extra == null) return const <String, Object?>{};
+
+    if (extra is Map) {
+      return _summarizeMap(extra);
+    }
+
+    try {
+      final Object? value = (extra as dynamic).toArgumentsMap();
+      if (value is Map) {
+        return _summarizeMap(value);
+      }
+    } catch (_) {
+      // Fall through to the runtime type fallback below.
+    }
+
+    return <String, Object?>{'type': extra.runtimeType.toString()};
+  }
+
+  Map<String, Object?> _summarizeMap(Map<dynamic, dynamic> raw) {
+    final summary = <String, Object?>{};
+    raw.forEach((key, value) {
+      if (key is! String) return;
+      summary[key] = _summarizeValue(value);
+    });
+    return FabricatorLogger.safeFields(summary);
+  }
+
+  Object? _summarizeValue(Object? value) {
+    if (value == null) return null;
+    if (value is String || value is num || value is bool) {
+      return value;
+    }
+    if (value is List) {
+      return <String, Object?>{
+        'type': 'list',
+        'count': value.length,
+        if (value.isNotEmpty) 'firstType': value.first.runtimeType.toString(),
+      };
+    }
+    if (value is Map) {
+      return <String, Object?>{
+        'type': 'map',
+        'keys': value.keys.whereType<String>().take(8).toList(growable: false),
+        'count': value.length,
+      };
+    }
+    return value.runtimeType.toString();
   }
 
   int _durationMs(int startedAtMicros) {

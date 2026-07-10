@@ -7,6 +7,8 @@ class FabricatorProfileLocalModel {
     required this.phoneNumber,
     required this.email,
     required this.about,
+    required this.workCategoryCode,
+    required this.workCategoryLabel,
     required this.hasPasswordProvider,
   });
 
@@ -15,6 +17,8 @@ class FabricatorProfileLocalModel {
   final String phoneNumber;
   final String email;
   final String about;
+  final String workCategoryCode;
+  final String workCategoryLabel;
   final bool hasPasswordProvider;
 
   Map<String, dynamic> toJson() {
@@ -24,6 +28,8 @@ class FabricatorProfileLocalModel {
       'phoneNumber': phoneNumber,
       'email': email,
       'about': about,
+      'workCategoryCode': workCategoryCode,
+      'workCategoryLabel': workCategoryLabel,
       'hasPasswordProvider': hasPasswordProvider,
     };
   }
@@ -44,6 +50,8 @@ class FabricatorProfileLocalModel {
       phoneNumber: decoded['phoneNumber']?.toString() ?? '',
       email: decoded['email']?.toString() ?? '',
       about: decoded['about']?.toString() ?? '',
+      workCategoryCode: decoded['workCategoryCode']?.toString() ?? '',
+      workCategoryLabel: decoded['workCategoryLabel']?.toString() ?? '',
       hasPasswordProvider: decoded['hasPasswordProvider'] == true,
     );
   }

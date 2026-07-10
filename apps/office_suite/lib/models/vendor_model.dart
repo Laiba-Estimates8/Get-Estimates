@@ -83,21 +83,20 @@ class FabricatorModel {
   }
 
   Map<String, dynamic> toFirestore() => {
-        'businessName': businessName,
-        'ownerName': ownerName,
-        'phone': phone,
-        'email': email,
-        'whatsapp': whatsapp,
-        'businessAddress': businessAddress,
-        'legalDocumentUrls': legalDocumentUrls,
-        'agreedSharePercent': agreedSharePercent,
-        'kycStatus': kycStatus,
-        'verifiedAt':
-            verifiedAt != null ? Timestamp.fromDate(verifiedAt!) : null,
-        'notes': notes,
-        'createdAt': Timestamp.fromDate(createdAt),
-        'updatedAt': Timestamp.fromDate(updatedAt),
-      };
+    'businessName': businessName,
+    'ownerName': ownerName,
+    'phone': phone,
+    'email': email,
+    'whatsapp': whatsapp,
+    'businessAddress': businessAddress,
+    'legalDocumentUrls': legalDocumentUrls,
+    'agreedSharePercent': agreedSharePercent,
+    'kycStatus': kycStatus,
+    'verifiedAt': verifiedAt != null ? Timestamp.fromDate(verifiedAt!) : null,
+    'notes': notes,
+    'createdAt': Timestamp.fromDate(createdAt),
+    'updatedAt': Timestamp.fromDate(updatedAt),
+  };
 
   FabricatorModel copyWith({
     String? businessName,
@@ -111,23 +110,22 @@ class FabricatorModel {
     String? kycStatus,
     DateTime? verifiedAt,
     String? notes,
-  }) =>
-      FabricatorModel(
-        id: id,
-        businessName: businessName ?? this.businessName,
-        ownerName: ownerName ?? this.ownerName,
-        phone: phone ?? this.phone,
-        email: email ?? this.email,
-        whatsapp: whatsapp ?? this.whatsapp,
-        businessAddress: businessAddress ?? this.businessAddress,
-        legalDocumentUrls: legalDocumentUrls ?? this.legalDocumentUrls,
-        agreedSharePercent: agreedSharePercent ?? this.agreedSharePercent,
-        kycStatus: kycStatus ?? this.kycStatus,
-        verifiedAt: verifiedAt ?? this.verifiedAt,
-        notes: notes ?? this.notes,
-        createdAt: createdAt,
-        updatedAt: DateTime.now(),
-      );
+  }) => FabricatorModel(
+    id: id,
+    businessName: businessName ?? this.businessName,
+    ownerName: ownerName ?? this.ownerName,
+    phone: phone ?? this.phone,
+    email: email ?? this.email,
+    whatsapp: whatsapp ?? this.whatsapp,
+    businessAddress: businessAddress ?? this.businessAddress,
+    legalDocumentUrls: legalDocumentUrls ?? this.legalDocumentUrls,
+    agreedSharePercent: agreedSharePercent ?? this.agreedSharePercent,
+    kycStatus: kycStatus ?? this.kycStatus,
+    verifiedAt: verifiedAt ?? this.verifiedAt,
+    notes: notes ?? this.notes,
+    createdAt: createdAt,
+    updatedAt: DateTime.now(),
+  );
 }
 
 // ─── FabricatorProjectModel ───────────────────────────────────────────────────
@@ -171,13 +169,13 @@ class FabricatorProjectModel {
   }
 
   Map<String, dynamic> toFirestore() => {
-        'fabricatorId': fabricatorId,
-        'projectTitle': projectTitle,
-        'clientName': clientName,
-        'status': status,
-        'amount': amount,
-        'bidId': bidId,
-        'createdAt': Timestamp.fromDate(createdAt),
-        'updatedAt': Timestamp.fromDate(updatedAt),
-      };
+    'fabricatorId': fabricatorId,
+    'projectTitle': projectTitle,
+    'clientName': clientName,
+    'status': status,
+    'amount': amount,
+    'bidId': bidId,
+    'createdAt': Timestamp.fromDate(createdAt),
+    'updatedAt': Timestamp.fromDate(updatedAt),
+  };
 }

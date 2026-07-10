@@ -1,3 +1,4 @@
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/features/projects/domain/entities/homeowner_project.dart';
 import 'package:app/features/projects/domain/repositories/homeowner_projects_repository.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -14,15 +15,92 @@ class FirestoreHomeownerProjectsRepository
 
   @override
   Future<List<HomeownerProject>> loadProjects(String homeownerId) async {
-    final snapshot = await _query(homeownerId).get();
-    return _mapDocs(snapshot.docs);
+    final startedAt = DateTime.now();
+    HomeownerLogger.repositoryLoadStart(
+      feature: 'projects',
+      route: 'homeowner_projects',
+      operation: 'loadProjects',
+      uid: homeownerId,
+      fields: <String, Object?>{
+        'collection': 'bid_projects',
+        'queryShape': 'homeownerId==$homeownerId',
+      },
+    );
+    try {
+      final snapshot = await _query(homeownerId).get();
+      final projects = _mapDocs(snapshot.docs);
+      HomeownerLogger.repositoryLoadSuccess(
+        feature: 'projects',
+        route: 'homeowner_projects',
+        operation: 'loadProjects',
+        uid: homeownerId,
+        durationMs: DateTime.now().difference(startedAt).inMilliseconds,
+        fields: <String, Object?>{
+          'collection': 'bid_projects',
+          'queryShape': 'homeownerId==$homeownerId',
+          'projectCount': projects.length,
+        },
+      );
+      return projects;
+    } catch (error, stackTrace) {
+      HomeownerLogger.repositoryLoadError(
+        feature: 'projects',
+        route: 'homeowner_projects',
+        operation: 'loadProjects',
+        uid: homeownerId,
+        durationMs: DateTime.now().difference(startedAt).inMilliseconds,
+        error: error,
+        stackTrace: stackTrace,
+        fields: <String, Object?>{
+          'collection': 'bid_projects',
+          'queryShape': 'homeownerId==$homeownerId',
+        },
+      );
+      rethrow;
+    }
   }
 
   @override
   Stream<List<HomeownerProject>> watchProjects(String homeownerId) {
-    return _query(homeownerId).snapshots().map((snapshot) {
-      return _mapDocs(snapshot.docs);
+    HomeownerLogger.debug('firestore_stream_subscribe', <String, Object?>{
+      'feature': 'projects',
+      'route': 'homeowner_projects',
+      'uid': homeownerId,
+      'collection': 'bid_projects',
+      'queryShape': 'homeownerId==$homeownerId',
+      'operation': 'watchProjects',
     });
+    return _query(homeownerId)
+        .snapshots()
+        .map((snapshot) {
+          final projects = _mapDocs(snapshot.docs);
+          HomeownerLogger.debug('firestore_stream_event', <String, Object?>{
+            'feature': 'projects',
+            'route': 'homeowner_projects',
+            'uid': homeownerId,
+            'collection': 'bid_projects',
+            'queryShape': 'homeownerId==$homeownerId',
+            'operation': 'watchProjects',
+            'projectCount': projects.length,
+          });
+          return projects;
+        })
+        .handleError((Object error, StackTrace stackTrace) {
+          HomeownerLogger.error(
+            'firestore_stream_error',
+            <String, Object?>{
+              'feature': 'projects',
+              'route': 'homeowner_projects',
+              'uid': homeownerId,
+              'collection': 'bid_projects',
+              'queryShape': 'homeownerId==$homeownerId',
+              'operation': 'watchProjects',
+              'errorType': error.runtimeType.toString(),
+            },
+            error: error,
+            stackTrace: stackTrace,
+          );
+        });
   }
 
   Query<Map<String, dynamic>> _query(String homeownerId) {

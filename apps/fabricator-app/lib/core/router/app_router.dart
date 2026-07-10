@@ -12,7 +12,8 @@ import 'package:app/features/auth/presentation/pages/login_signup_page_five_otp_
 import 'package:app/features/auth/presentation/pages/login_signup_page_four_phone_number.dart';
 import 'package:app/features/auth/presentation/pages/login_signup_page_one.dart';
 import 'package:app/features/auth/presentation/pages/login_signup_page_six_sign_in.dart';
-import 'package:app/features/auth/presentation/pages/login_signup_page_three_sign_up_form.dart';
+// Kept for future reuse when the dedicated sign-up form is restored.
+// import 'package:app/features/auth/presentation/pages/login_signup_page_three_sign_up_form.dart';
 import 'package:app/features/auth/presentation/pages/reset_password_page.dart';
 import 'package:app/features/auth/presentation/pages/onboarding_page_two.dart';
 import 'package:app/features/auth/presentation/pages/splash_page.dart';
@@ -98,6 +99,8 @@ class AppRouter {
       RouteNames.fabricatorInspirationGallery;
   static const fabricatorInspirationProductDetails =
       RouteNames.fabricatorInspirationProductDetails;
+  static const fabricatorFullScreenImageGallery =
+      RouteNames.fabricatorFullScreenImageGallery;
   static const fabricatorWindowEstimate = RouteNames.fabricatorWindowEstimate;
   static const fabricatorWindowEstimateDetails =
       RouteNames.fabricatorWindowEstimateDetails;
@@ -152,10 +155,11 @@ class AppRouter {
       _route(path: splash, builder: (_) => const SplashPage()),
       _route(path: onboardingTwo, builder: (_) => const OnboardingPageTwo()),
       _route(path: loginSignupOne, builder: (_) => const LoginSignupPageOne()),
-      _route(
-        path: loginSignupThreeSignUpForm,
-        builder: (_) => const LoginSignupPageThreeSignUpForm(),
-      ),
+      // Reserved for future sign-up form restoration.
+      // _route(
+      //   path: loginSignupThreeSignUpForm,
+      //   builder: (_) => const LoginSignupPageThreeSignUpForm(),
+      // ),
       _route(
         path: loginSignupFourPhoneNumber,
         builder: (_) => const LoginSignupPageFourPhoneNumber(),
@@ -298,6 +302,20 @@ class AppRouter {
             create: (_) =>
                 getIt<InspirationProductDetailsCubit>()..initialize(payload),
             child: const FabricatorInspirationProductDetailsPage(),
+          );
+        },
+      ),
+      _route(
+        path: fabricatorFullScreenImageGallery,
+        builder: (state) {
+          final payload = FullScreenImageGalleryRoutePayload.fromObject(
+            state.extra,
+          );
+          return FabricatorFullScreenImageGalleryPage(
+            images: payload.images,
+            initialIndex: payload.initialIndex,
+            title: payload.title,
+            fallbackAsset: payload.fallbackAsset,
           );
         },
       ),
@@ -522,26 +540,6 @@ class AppRouter {
             return FadeTransition(opacity: curved, child: child);
           },
         );
-      },
-    );
-  }
-
-  static PageRouteBuilder<T> buildDefaultRoute<T>({
-    required Widget child,
-    RouteSettings? settings,
-  }) {
-    return PageRouteBuilder<T>(
-      settings: settings ?? const RouteSettings(),
-      transitionDuration: const Duration(milliseconds: 280),
-      reverseTransitionDuration: const Duration(milliseconds: 280),
-      pageBuilder: (context, animation, secondaryAnimation) => child,
-      transitionsBuilder: (context, animation, secondaryAnimation, child) {
-        final curved = CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOut,
-          reverseCurve: Curves.easeIn,
-        );
-        return FadeTransition(opacity: curved, child: child);
       },
     );
   }

@@ -112,15 +112,18 @@ class _HomeOwnerLetsCalculatePageState
                       onTap: () {
                         setState(() => _selectedIndex = i);
                         if (i == 0) {
-                          Navigator.of(context).pushNamed(
+                          AppRouter.push(
+                            context,
                             AppRouter.homeOwnerLetsCalculateDoorsGate,
                           );
                         } else if (i == 1) {
-                          Navigator.of(
+                          AppRouter.push(
                             context,
-                          ).pushNamed(AppRouter.homeOwnerWindowEstimate);
+                            AppRouter.homeOwnerWindowEstimate,
+                          );
                         } else if (i == 2) {
-                          Navigator.of(context).pushNamed(
+                          AppRouter.push(
+                            context,
                             AppRouter.homeOwnerSafetyGrills,
                             arguments: const {
                               'flowKind': 'safetyGrills',
@@ -129,17 +132,17 @@ class _HomeOwnerLetsCalculatePageState
                             },
                           );
                         } else if (i == 3) {
-                          Navigator.of(
+                          AppRouter.push(
                             context,
-                          ).pushNamed(AppRouter.homeOwnerWardrobePanels);
+                            AppRouter.homeOwnerWardrobePanels,
+                          );
                         } else if (i == 4) {
-                          Navigator.of(
+                          AppRouter.push(
                             context,
-                          ).pushNamed(AppRouter.homeOwnerSpaceDesigner);
+                            AppRouter.homeOwnerSpaceDesigner,
+                          );
                         } else if (i == 5) {
-                          Navigator.of(
-                            context,
-                          ).pushNamed(AppRouter.homeOwnerCeilings);
+                          AppRouter.push(context, AppRouter.homeOwnerCeilings);
                         }
                       },
                     ),

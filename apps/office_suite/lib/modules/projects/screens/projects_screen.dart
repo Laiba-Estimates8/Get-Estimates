@@ -44,8 +44,11 @@ class ProjectsScreen extends StatelessWidget {
                     color: _kProjectsColor.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.apartment_outlined,
-                      color: _kProjectsColor, size: 20),
+                  child: const Icon(
+                    Icons.apartment_outlined,
+                    color: _kProjectsColor,
+                    size: 20,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -80,16 +83,19 @@ class ProjectsScreen extends StatelessWidget {
                 }
                 final docs = (snap.data?.docs ?? const [])
                     .where(
-                        (d) => _ProjectData.fromMap(d.id, d.data()).isStarted)
+                      (d) => _ProjectData.fromMap(d.id, d.data()).isStarted,
+                    )
                     .toList();
                 if (docs.isEmpty) {
                   return Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.apartment_outlined,
-                            size: 52,
-                            color: AppColors.textHint.withValues(alpha: 0.6)),
+                        Icon(
+                          Icons.apartment_outlined,
+                          size: 52,
+                          color: AppColors.textHint.withValues(alpha: 0.6),
+                        ),
                         const SizedBox(height: 10),
                         Text('No started projects found', style: AppText.body),
                         const SizedBox(height: 4),
@@ -150,8 +156,10 @@ class _ProjectCard extends StatelessWidget {
                   ),
                 ),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: _kProjectsColor.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(20),
@@ -228,7 +236,8 @@ class _ProjectDetailsDialogState extends State<_ProjectDetailsDialog> {
     if (parsed == null || parsed < 0 || parsed > 100) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('Enter a valid share % between 0 and 100.')),
+          content: Text('Enter a valid share % between 0 and 100.'),
+        ),
       );
       return;
     }
@@ -247,37 +256,38 @@ class _ProjectDetailsDialogState extends State<_ProjectDetailsDialog> {
       final fabricatorShare = quote * (parsed / 100);
       final companyShare = quote - fabricatorShare;
       final uid = AuthService().currentUser?.uid ?? '';
-      final createdByName =
-          (AuthService().currentUser?.email ?? '').split('@').first;
+      final createdByName = (AuthService().currentUser?.email ?? '')
+          .split('@')
+          .first;
 
       await FirebaseFirestore.instance
           .collection('project_receipts')
           .doc(receiptNo)
           .set({
-        'receiptNumber': receiptNo,
-        'projectId': widget.project.projectId,
-        'projectName': widget.project.projectName,
-        'homeownerName': widget.project.homeownerName,
-        'fabricatorName': widget.project.fabricatorName,
-        'acceptedQuote': quote,
-        'fabricatorSharePercent': parsed,
-        'fabricatorShareAmount': fabricatorShare,
-        'companyShareAmount': companyShare,
-        'status': 'generated',
-        'createdAt': FieldValue.serverTimestamp(),
-        'createdBy': uid,
-      }, SetOptions(merge: true));
+            'receiptNumber': receiptNo,
+            'projectId': widget.project.projectId,
+            'projectName': widget.project.projectName,
+            'homeownerName': widget.project.homeownerName,
+            'fabricatorName': widget.project.fabricatorName,
+            'acceptedQuote': quote,
+            'fabricatorSharePercent': parsed,
+            'fabricatorShareAmount': fabricatorShare,
+            'companyShareAmount': companyShare,
+            'status': 'generated',
+            'createdAt': FieldValue.serverTimestamp(),
+            'createdBy': uid,
+          }, SetOptions(merge: true));
 
       await FirebaseFirestore.instance
           .collection('bid_projects')
           .doc(widget.project.projectId)
           .set({
-        'projectReceiptNumber': receiptNo,
-        'fabricatorSharePercent': parsed,
-        'fabricatorShareAmount': fabricatorShare,
-        'companyShareAmount': companyShare,
-        'receiptGeneratedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+            'projectReceiptNumber': receiptNo,
+            'fabricatorSharePercent': parsed,
+            'fabricatorShareAmount': fabricatorShare,
+            'companyShareAmount': companyShare,
+            'receiptGeneratedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
 
       await FinanceService().addTransaction(
         type: FinanceTxType.incoming,
@@ -312,9 +322,9 @@ class _ProjectDetailsDialogState extends State<_ProjectDetailsDialog> {
       Navigator.of(context).pop();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to generate receipt: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Failed to generate receipt: $e')));
     } finally {
       if (mounted) setState(() => _generating = false);
     }
@@ -325,7 +335,8 @@ class _ProjectDetailsDialogState extends State<_ProjectDetailsDialog> {
     final p = widget.project;
     final money = NumberFormat('#,##0', 'en_US');
     final quote = p.acceptedQuote ?? 0;
-    final share = double.tryParse(_shareCtrl.text.trim()) ??
+    final share =
+        double.tryParse(_shareCtrl.text.trim()) ??
         (p.fabricatorSharePercent ?? 70).toDouble();
     final fabricatorShare = quote * (share / 100);
     final companyShare = quote - fabricatorShare;
@@ -349,8 +360,10 @@ class _ProjectDetailsDialogState extends State<_ProjectDetailsDialog> {
                   const Icon(Icons.apartment_outlined, color: Colors.white),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text('Project • ${p.projectName}',
-                        style: AppText.h3.copyWith(color: Colors.white)),
+                    child: Text(
+                      'Project • ${p.projectName}',
+                      style: AppText.h3.copyWith(color: Colors.white),
+                    ),
                   ),
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
@@ -441,9 +454,11 @@ class _ProjectDetailsDialogState extends State<_ProjectDetailsDialog> {
                               ),
                             )
                           : const Icon(Icons.receipt_long_outlined),
-                      label: Text(_generating
-                          ? 'Generating...'
-                          : 'Generate Share Receipt'),
+                      label: Text(
+                        _generating
+                            ? 'Generating...'
+                            : 'Generate Share Receipt',
+                      ),
                     ),
                   ),
                 ],
@@ -504,9 +519,10 @@ class _ProjectReceiptDialogState extends State<_ProjectReceiptDialog> {
         build: (_) => pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
-            pw.Text('Project Share Receipt',
-                style:
-                    pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold)),
+            pw.Text(
+              'Project Share Receipt',
+              style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold),
+            ),
             pw.SizedBox(height: 8),
             pw.Text('Receipt #: ${widget.receiptNumber}'),
             pw.Text('Project: ${widget.projectName}'),
@@ -515,15 +531,19 @@ class _ProjectReceiptDialogState extends State<_ProjectReceiptDialog> {
             pw.Text('Fabricator: ${widget.fabricatorName}'),
             pw.SizedBox(height: 12),
             pw.Text(
-                'Accepted Quote: PKR ${money.format(widget.acceptedQuote)}'),
+              'Accepted Quote: PKR ${money.format(widget.acceptedQuote)}',
+            ),
             pw.Text(
-                'Fabricator Share (${widget.fabricatorSharePercent.toStringAsFixed(1)}%): PKR ${money.format(widget.fabricatorShareAmount)}'),
+              'Fabricator Share (${widget.fabricatorSharePercent.toStringAsFixed(1)}%): PKR ${money.format(widget.fabricatorShareAmount)}',
+            ),
             pw.Text(
-                'Company Share: PKR ${money.format(widget.companyShareAmount)}',
-                style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+              'Company Share: PKR ${money.format(widget.companyShareAmount)}',
+              style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+            ),
             pw.SizedBox(height: 14),
             pw.Text(
-                'Finance note: Due transaction for company project share created.'),
+              'Finance note: Due transaction for company project share created.',
+            ),
           ],
         ),
       ),
@@ -534,9 +554,9 @@ class _ProjectReceiptDialogState extends State<_ProjectReceiptDialog> {
   Future<void> _sendReceiptEmail() async {
     final email = _emailCtrl.text.trim();
     if (email.isEmpty || !email.contains('@')) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter valid email')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Enter valid email')));
       return;
     }
     setState(() => _sending = true);
@@ -570,9 +590,9 @@ class _ProjectReceiptDialogState extends State<_ProjectReceiptDialog> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to queue email: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Failed to queue email: $e')));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -585,9 +605,9 @@ class _ProjectReceiptDialogState extends State<_ProjectReceiptDialog> {
       await Printing.layoutPdf(onLayout: (_) async => bytes);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Download failed: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Download failed: $e')));
     } finally {
       if (mounted) setState(() => _downloading = false);
     }
@@ -608,8 +628,10 @@ class _ProjectReceiptDialogState extends State<_ProjectReceiptDialog> {
             children: [
               Text('Project Receipt Generated', style: AppText.h3),
               const SizedBox(height: 6),
-              Text('Receipt #: ${widget.receiptNumber}',
-                  style: AppText.bodySmall),
+              Text(
+                'Receipt #: ${widget.receiptNumber}',
+                style: AppText.bodySmall,
+              ),
               const SizedBox(height: 10),
               _ReceiptRow(label: 'Project', value: widget.projectName),
               _ReceiptRow(label: 'Homeowner', value: widget.homeownerName),
@@ -652,7 +674,8 @@ class _ProjectReceiptDialogState extends State<_ProjectReceiptDialog> {
                             )
                           : const Icon(Icons.download_outlined),
                       label: Text(
-                          _downloading ? 'Preparing...' : 'Download Receipt'),
+                        _downloading ? 'Preparing...' : 'Download Receipt',
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -723,65 +746,59 @@ class _ProjectData {
       'finalQuotedPrice',
       'quotedPrice',
     ]);
-    final status =
-        _firstString(m, ['status', 'projectStatus'], fallback: 'Started');
-    final acceptedProposal = _firstString(
-      m,
-      ['acceptedProposal', 'acceptedProposalText', 'acceptedBidProposal'],
-      fallback: 'Accepted',
-    );
-    final projectId =
-        _firstString(m, ['projectId', 'generatedProjectId'], fallback: id);
-    final started = acceptedQuote != null ||
+    final status = _firstString(m, [
+      'status',
+      'projectStatus',
+    ], fallback: 'Started');
+    final acceptedProposal = _firstString(m, [
+      'acceptedProposal',
+      'acceptedProposalText',
+      'acceptedBidProposal',
+    ], fallback: 'Accepted');
+    final projectId = _firstString(m, [
+      'projectId',
+      'generatedProjectId',
+    ], fallback: id);
+    final started =
+        acceptedQuote != null ||
         projectId != id ||
         m['acceptedProposalId'] != null ||
-        _containsAny(
-          status.toLowerCase(),
-          [
-            'accepted',
-            'proposal_selected',
-            'project_generated',
-            'started',
-            'active'
-          ],
-        );
+        _containsAny(status.toLowerCase(), [
+          'accepted',
+          'proposal_selected',
+          'project_generated',
+          'started',
+          'active',
+        ]);
     return _ProjectData(
       projectId: projectId,
-      projectName: _firstString(
-        m,
-        ['projectTitle', 'projectName', 'title', 'name'],
-        fallback: 'Untitled Project',
-      ),
+      projectName: _firstString(m, [
+        'projectTitle',
+        'projectName',
+        'title',
+        'name',
+      ], fallback: 'Untitled Project'),
       statusLabel: status,
-      homeownerName: _firstString(
-        m,
-        [
-          'homeownerName',
-          'homeOwnerName',
-          'ownerName',
-          'customerName',
-          'clientName'
-        ],
-      ),
-      homeownerPhone: _firstString(
-        m,
-        [
-          'homeownerPhone',
-          'homeOwnerPhone',
-          'phone',
-          'clientPhone',
-          'customerPhone'
-        ],
-      ),
-      fabricatorName: _firstString(
-        m,
-        [
-          'acceptedFabricatorName',
-          'fabricatorName',
-          'vendorName',
-          'acceptedByVendorName'
-        ],
-      ),
+      homeownerName: _firstString(m, [
+        'homeownerName',
+        'homeOwnerName',
+        'ownerName',
+        'customerName',
+        'clientName',
+      ]),
+      homeownerPhone: _firstString(m, [
+        'homeownerPhone',
+        'homeOwnerPhone',
+        'phone',
+        'clientPhone',
+        'customerPhone',
+      ]),
+      fabricatorName: _firstString(m, [
+        'acceptedFabricatorName',
+        'fabricatorName',
+        'vendorName',
+        'acceptedByVendorName',
+      ]),
       acceptedProposal: acceptedProposal,
       acceptedQuote: acceptedQuote,
       fabricatorSharePercent: _firstNum(m, [
@@ -797,8 +814,11 @@ class _ProjectData {
   static bool _containsAny(String src, List<String> needles) =>
       needles.any(src.contains);
 
-  static String _firstString(Map<String, dynamic> m, List<String> keys,
-      {String fallback = '—'}) {
+  static String _firstString(
+    Map<String, dynamic> m,
+    List<String> keys, {
+    String fallback = '—',
+  }) {
     for (final k in keys) {
       final v = m[k];
       if (v is String && v.trim().isNotEmpty) return v.trim();
@@ -842,7 +862,10 @@ class _ChipTag extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-                color: color, fontSize: 11, fontWeight: FontWeight.w600),
+              color: color,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ],
       ),
@@ -869,10 +892,12 @@ class _InfoTile extends StatelessWidget {
         children: [
           Text(title, style: AppText.label),
           const SizedBox(height: 6),
-          ...rows.map((r) => Padding(
-                padding: const EdgeInsets.only(bottom: 2),
-                child: Text(r, style: AppText.bodySmall),
-              )),
+          ...rows.map(
+            (r) => Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: Text(r, style: AppText.bodySmall),
+            ),
+          ),
         ],
       ),
     );

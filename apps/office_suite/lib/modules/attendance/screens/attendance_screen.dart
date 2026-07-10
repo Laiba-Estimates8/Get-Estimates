@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:office_suite/core/debug/app_logger.dart';
+import 'package:office_suite/core/logging/office_suite_logger.dart';
 import 'package:office_suite/models/attendance_model.dart';
 import 'package:office_suite/services/attendance_service.dart';
 import 'package:office_suite/services/auth_service.dart';
@@ -9,7 +9,7 @@ import 'package:office_suite/theme/app_theme.dart';
 import 'package:office_suite/theme/breakpoints.dart';
 
 void _attendanceScreenLog(String message) {
-  AppLogger.attendance(message);
+  OfficeSuiteLogger.attendance(message);
 }
 
 class AttendanceScreen extends StatefulWidget {
@@ -27,8 +27,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   DateTime _viewMonth = DateTime.now();
 
   bool get _isFSE => isFseRoleKey(widget.role ?? '');
-  bool get _isSuperAdmin =>
-      hasFullOfficeSuiteAccess(widget.role ?? '');
+  bool get _isSuperAdmin => hasFullOfficeSuiteAccess(widget.role ?? '');
 
   @override
   void dispose() {
@@ -39,7 +38,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   @override
   Widget build(BuildContext context) {
     final uid = _auth.currentUser?.uid;
-    AppLogger.page(
+    OfficeSuiteLogger.page(
       'attendance_screen_build role=${widget.role} uid=$uid month=$_viewMonth',
     );
     if (uid == null) {
@@ -73,10 +72,18 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                 children: [
                   _MonthHeader(
                     month: _viewMonth,
-                    onPrev: () => setState(() => _viewMonth =
-                        DateTime(_viewMonth.year, _viewMonth.month - 1)),
-                    onNext: () => setState(() => _viewMonth =
-                        DateTime(_viewMonth.year, _viewMonth.month + 1)),
+                    onPrev: () => setState(
+                      () => _viewMonth = DateTime(
+                        _viewMonth.year,
+                        _viewMonth.month - 1,
+                      ),
+                    ),
+                    onNext: () => setState(
+                      () => _viewMonth = DateTime(
+                        _viewMonth.year,
+                        _viewMonth.month + 1,
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 10),
                   _MonthCalendar(
@@ -96,11 +103,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               if (stackVertical) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    calendar,
-                    const SizedBox(height: 12),
-                    summary,
-                  ],
+                  children: [calendar, const SizedBox(height: 12), summary],
                 );
               }
               return IntrinsicHeight(
@@ -134,8 +137,11 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 // ── Today card ────────────────────────────────────────────────────────────────
 
 class _TodayCard extends StatelessWidget {
-  const _TodayCard(
-      {required this.userId, required this.service, required this.isFSE});
+  const _TodayCard({
+    required this.userId,
+    required this.service,
+    required this.isFSE,
+  });
   final String userId;
   final AttendanceService service;
   final bool isFSE;
@@ -155,8 +161,9 @@ class _TodayCard extends StatelessWidget {
         }
 
         final display = snap.data;
-        final record =
-            display != null ? AttendanceModel.fromFirestore(display) : null;
+        final record = display != null
+            ? AttendanceModel.fromFirestore(display)
+            : null;
         _attendanceScreenLog(
           '_TodayCard uid=$userId hasDoc=${display != null} selected=${display?.id} '
           'recordStatus=${record?.status} checkIn=${record?.checkIn} checkOut=${record?.checkOut}',
@@ -190,11 +197,15 @@ class _TodayCard extends StatelessWidget {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Today',
-                          style: AppText.label.copyWith(color: Colors.white70)),
+                      Text(
+                        'Today',
+                        style: AppText.label.copyWith(color: Colors.white70),
+                      ),
                       const SizedBox(height: 2),
-                      Text(dateStr,
-                          style: AppText.h2.copyWith(color: Colors.white)),
+                      Text(
+                        dateStr,
+                        style: AppText.h2.copyWith(color: Colors.white),
+                      ),
                     ],
                   ),
                   const Spacer(),
@@ -235,14 +246,16 @@ class _TodayCard extends StatelessWidget {
                 if (record.hasLocation)
                   Row(
                     children: [
-                      const Icon(Icons.gps_fixed,
-                          size: 13, color: Colors.greenAccent),
+                      const Icon(
+                        Icons.gps_fixed,
+                        size: 13,
+                        color: Colors.greenAccent,
+                      ),
                       const SizedBox(width: 6),
                       Text(
                         'In: ${record.latitude!.toStringAsFixed(4)}, '
                         '${record.longitude!.toStringAsFixed(4)}',
-                        style:
-                            AppText.label.copyWith(color: Colors.white70),
+                        style: AppText.label.copyWith(color: Colors.white70),
                       ),
                     ],
                   ),
@@ -250,14 +263,16 @@ class _TodayCard extends StatelessWidget {
                   const SizedBox(height: 6),
                   Row(
                     children: [
-                      const Icon(Icons.gps_not_fixed,
-                          size: 13, color: Colors.greenAccent),
+                      const Icon(
+                        Icons.gps_not_fixed,
+                        size: 13,
+                        color: Colors.greenAccent,
+                      ),
                       const SizedBox(width: 6),
                       Text(
                         'Out: ${record.checkOutLatitude!.toStringAsFixed(4)}, '
                         '${record.checkOutLongitude!.toStringAsFixed(4)}',
-                        style:
-                            AppText.label.copyWith(color: Colors.white70),
+                        style: AppText.label.copyWith(color: Colors.white70),
                       ),
                     ],
                   ),
@@ -335,6 +350,19 @@ class _TodayActionsState extends State<_TodayActions> {
 
   Future<void> _checkIn() async {
     if (!_canCheckIn || _loadingCheckIn) return;
+    final traceId = OfficeSuiteLogger.ensureTraceId('attendance');
+    OfficeSuiteLogger.uiAction(
+      'attendance_check_in_tap',
+      feature: 'attendance',
+      route: '/attendance',
+      uid: widget.userId,
+      fields: <String, Object?>{
+        'recordId': widget.record?.id,
+        'canCheckIn': _canCheckIn,
+        'isFse': widget.isFSE,
+        'traceId': traceId,
+      },
+    );
     _attendanceScreenLog(
       '_TodayActions checkIn tap uid=${widget.userId} '
       'recordId=${widget.record?.id} canCheckIn=$_canCheckIn isFse=${widget.isFSE}',
@@ -342,9 +370,12 @@ class _TodayActionsState extends State<_TodayActions> {
     setState(() => _loadingCheckIn = true);
     try {
       if (widget.isFSE) {
-        await widget.service.autoCheckInFSE(widget.userId);
+        await widget.service.autoCheckInFSE(widget.userId, traceId: traceId);
       } else {
-        await widget.service.autoCheckIn(userId: widget.userId);
+        await widget.service.autoCheckIn(
+          userId: widget.userId,
+          traceId: traceId,
+        );
       }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -360,9 +391,9 @@ class _TodayActionsState extends State<_TodayActions> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Check-in failed: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Check-in failed: $e')));
     } finally {
       if (mounted) setState(() => _loadingCheckIn = false);
     }
@@ -370,6 +401,20 @@ class _TodayActionsState extends State<_TodayActions> {
 
   Future<void> _checkOut() async {
     if (!_canCheckOut || _loadingCheckOut) return;
+    final traceId = OfficeSuiteLogger.ensureTraceId('attendance');
+    OfficeSuiteLogger.uiAction(
+      'attendance_check_out_tap',
+      feature: 'attendance',
+      route: '/attendance',
+      uid: widget.userId,
+      fields: <String, Object?>{
+        'recordId': widget.record?.id,
+        'canCheckOut': _canCheckOut,
+        'shiftExpired': _shiftExpired,
+        'isFse': widget.isFSE,
+        'traceId': traceId,
+      },
+    );
     _attendanceScreenLog(
       '_TodayActions checkOut tap uid=${widget.userId} '
       'recordId=${widget.record?.id} canCheckOut=$_canCheckOut '
@@ -379,16 +424,20 @@ class _TodayActionsState extends State<_TodayActions> {
     try {
       final recordId = widget.record?.id;
       if (_shiftExpired) {
-        await widget.service.closeExpiredOpenShift(widget.userId);
+        await widget.service.closeExpiredOpenShift(
+          widget.userId,
+          traceId: traceId,
+        );
       } else if (widget.isFSE) {
         await widget.service.checkOutFSE(
           widget.userId,
           recordId: recordId,
+          traceId: traceId,
         );
       } else if (recordId != null && recordId.isNotEmpty) {
-        await widget.service.checkOut(recordId);
+        await widget.service.checkOut(recordId, traceId: traceId);
       } else {
-        await widget.service.checkOutToday(widget.userId);
+        await widget.service.checkOutToday(widget.userId, traceId: traceId);
       }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -401,14 +450,15 @@ class _TodayActionsState extends State<_TodayActions> {
           backgroundColor: AppColors.success,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10)),
+            borderRadius: BorderRadius.circular(10),
+          ),
         ),
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Check-out failed: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Check-out failed: $e')));
     } finally {
       if (mounted) setState(() => _loadingCheckOut = false);
     }
@@ -416,13 +466,28 @@ class _TodayActionsState extends State<_TodayActions> {
 
   Future<void> _takeLocation() async {
     if (!_canTakeLocation || _loadingLocation) return;
+    final traceId = OfficeSuiteLogger.ensureTraceId('attendance');
+    OfficeSuiteLogger.uiAction(
+      'attendance_capture_location_tap',
+      feature: 'attendance',
+      route: '/attendance',
+      uid: widget.userId,
+      fields: <String, Object?>{
+        'recordId': widget.record?.id,
+        'canTakeLocation': _canTakeLocation,
+        'traceId': traceId,
+      },
+    );
     _attendanceScreenLog(
       '_TodayActions takeLocation tap uid=${widget.userId} '
       'recordId=${widget.record?.id} canTakeLocation=$_canTakeLocation',
     );
     setState(() => _loadingLocation = true);
     try {
-      await widget.service.captureLocationForToday(widget.userId);
+      await widget.service.captureLocationForToday(
+        widget.userId,
+        traceId: traceId,
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -433,9 +498,9 @@ class _TodayActionsState extends State<_TodayActions> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Take location failed: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Take location failed: $e')));
     } finally {
       if (mounted) setState(() => _loadingLocation = false);
     }
@@ -495,9 +560,13 @@ class _TodayActionsState extends State<_TodayActions> {
           children: [
             Icon(Icons.check_circle_outline, color: Colors.white, size: 16),
             SizedBox(width: 8),
-            Text('Day Completed',
-                style: TextStyle(
-                    color: Colors.white, fontWeight: FontWeight.w600)),
+            Text(
+              'Day Completed',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ],
         ),
       );
@@ -547,9 +616,10 @@ class _WhiteButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(10),
           boxShadow: [
             BoxShadow(
-                color: Colors.black.withValues(alpha: 0.1),
-                blurRadius: 4,
-                offset: const Offset(0, 2))
+              color: Colors.black.withValues(alpha: 0.1),
+              blurRadius: 4,
+              offset: const Offset(0, 2),
+            ),
           ],
         ),
         child: Row(
@@ -557,16 +627,23 @@ class _WhiteButton extends StatelessWidget {
           children: [
             if (loading)
               const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(
-                      strokeWidth: 2, color: AppColors.primary))
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: AppColors.primary,
+                ),
+              )
             else
               Icon(icon, color: AppColors.primary, size: 16),
             const SizedBox(width: 8),
-            Text(label,
-                style: AppText.body.copyWith(
-                    color: AppColors.primary, fontWeight: FontWeight.w700)),
+            Text(
+              label,
+              style: AppText.body.copyWith(
+                color: AppColors.primary,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ],
         ),
       ),
@@ -577,8 +654,11 @@ class _WhiteButton extends StatelessWidget {
 // ── Monthly calendar ──────────────────────────────────────────────────────────
 
 class _MonthHeader extends StatelessWidget {
-  const _MonthHeader(
-      {required this.month, required this.onPrev, required this.onNext});
+  const _MonthHeader({
+    required this.month,
+    required this.onPrev,
+    required this.onNext,
+  });
   final DateTime month;
   final VoidCallback onPrev, onNext;
 
@@ -602,49 +682,44 @@ class _MonthHeader extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 560;
-        final title = Text('${_months[month.month - 1]} ${month.year}',
-            style: AppText.h2);
+        final title = Text(
+          '${_months[month.month - 1]} ${month.year}',
+          style: AppText.h2,
+        );
         final actions = Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             IconButton(
-                icon: const Icon(Icons.chevron_left),
-                onPressed: onPrev,
-                color: AppColors.textSecondary),
+              icon: const Icon(Icons.chevron_left),
+              onPressed: onPrev,
+              color: AppColors.textSecondary,
+            ),
             IconButton(
-                icon: const Icon(Icons.chevron_right),
-                onPressed: onNext,
-                color: AppColors.textSecondary),
+              icon: const Icon(Icons.chevron_right),
+              onPressed: onNext,
+              color: AppColors.textSecondary,
+            ),
           ],
         );
         if (compact) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              title,
-              const SizedBox(height: 6),
-              actions,
-            ],
+            children: [title, const SizedBox(height: 6), actions],
           );
         }
-        return Row(
-          children: [
-            title,
-            const Spacer(),
-            actions,
-          ],
-        );
+        return Row(children: [title, const Spacer(), actions]);
       },
     );
   }
 }
 
 class _MonthCalendar extends StatelessWidget {
-  const _MonthCalendar(
-      {required this.userId,
-      required this.month,
-      required this.service,
-      this.dense = false});
+  const _MonthCalendar({
+    required this.userId,
+    required this.month,
+    required this.service,
+    this.dense = false,
+  });
   final String userId;
   final DateTime month;
   final AttendanceService service;
@@ -660,8 +735,9 @@ class _MonthCalendar extends StatelessWidget {
             '_MonthCalendar stream error uid=$userId month=$month error=${snap.error}',
           );
         }
-        final records =
-            (snap.data ?? []).map(AttendanceModel.fromFirestore).toList();
+        final records = (snap.data ?? [])
+            .map(AttendanceModel.fromFirestore)
+            .toList();
 
         // Map day → status
         final byDay = <int, String>{};
@@ -670,8 +746,11 @@ class _MonthCalendar extends StatelessWidget {
         }
 
         final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
-        final firstWeekday =
-            DateTime(month.year, month.month, 1).weekday; // 1=Mon
+        final firstWeekday = DateTime(
+          month.year,
+          month.month,
+          1,
+        ).weekday; // 1=Mon
 
         return Card(
           child: Padding(
@@ -681,13 +760,18 @@ class _MonthCalendar extends StatelessWidget {
                 // Day-of-week headers
                 Row(
                   children: ['M', 'T', 'W', 'T', 'F', 'S', 'S']
-                      .map((d) => Expanded(
-                            child: Center(
-                              child: Text(d,
-                                  style: AppText.label
-                                      .copyWith(fontWeight: FontWeight.w700)),
+                      .map(
+                        (d) => Expanded(
+                          child: Center(
+                            child: Text(
+                              d,
+                              style: AppText.label.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
-                          ))
+                          ),
+                        ),
+                      )
                       .toList(),
                 ),
                 const SizedBox(height: 8),
@@ -708,11 +792,15 @@ class _MonthCalendar extends StatelessWidget {
                     }
                     final day = index - (firstWeekday - 1) + 1;
                     final status = byDay[day];
-                    final isToday = day == DateTime.now().day &&
+                    final isToday =
+                        day == DateTime.now().day &&
                         month.month == DateTime.now().month &&
                         month.year == DateTime.now().year;
-                    final isFuture = DateTime(month.year, month.month, day)
-                        .isAfter(DateTime.now());
+                    final isFuture = DateTime(
+                      month.year,
+                      month.month,
+                      day,
+                    ).isAfter(DateTime.now());
 
                     return _CalendarDay(
                       day: day,
@@ -755,11 +843,12 @@ class _MonthCalendar extends StatelessWidget {
 }
 
 class _CalendarDay extends StatelessWidget {
-  const _CalendarDay(
-      {required this.day,
-      required this.status,
-      required this.isToday,
-      required this.isFuture});
+  const _CalendarDay({
+    required this.day,
+    required this.status,
+    required this.isToday,
+    required this.isFuture,
+  });
   final int day;
   final String? status;
   final bool isToday, isFuture;
@@ -793,9 +882,10 @@ class _CalendarDay extends StatelessWidget {
             Text(
               '$day',
               style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: isToday ? FontWeight.w800 : FontWeight.w500,
-                  color: text),
+                fontSize: 12,
+                fontWeight: isToday ? FontWeight.w800 : FontWeight.w500,
+                color: text,
+              ),
             ),
             if (status != null && !isToday) ...[
               const SizedBox(height: 2),
@@ -818,13 +908,14 @@ class _CalendarDay extends StatelessWidget {
 // ── Monthly summary ───────────────────────────────────────────────────────────
 
 class _MonthlySummary extends StatelessWidget {
-  const _MonthlySummary(
-      {required this.userId,
-      required this.month,
-      required this.service,
-      this.dense = false,
-      this.verticalItems = false,
-      this.fillHeight = false});
+  const _MonthlySummary({
+    required this.userId,
+    required this.month,
+    required this.service,
+    this.dense = false,
+    this.verticalItems = false,
+    this.fillHeight = false,
+  });
   final String userId;
   final DateTime month;
   final AttendanceService service;
@@ -842,17 +933,22 @@ class _MonthlySummary extends StatelessWidget {
             '_MonthlySummary stream error uid=$userId month=$month error=${snap.error}',
           );
         }
-        final records =
-            (snap.data ?? []).map(AttendanceModel.fromFirestore).toList();
+        final records = (snap.data ?? [])
+            .map(AttendanceModel.fromFirestore)
+            .toList();
 
-        final onDuty =
-            records.where((r) => r.status == AttendanceStatus.onDuty).length;
-        final present =
-            records.where((r) => r.status == AttendanceStatus.present).length;
-        final absent =
-            records.where((r) => r.status == AttendanceStatus.absent).length;
-        final leave =
-            records.where((r) => r.status == AttendanceStatus.leave).length;
+        final onDuty = records
+            .where((r) => r.status == AttendanceStatus.onDuty)
+            .length;
+        final present = records
+            .where((r) => r.status == AttendanceStatus.present)
+            .length;
+        final absent = records
+            .where((r) => r.status == AttendanceStatus.absent)
+            .length;
+        final leave = records
+            .where((r) => r.status == AttendanceStatus.leave)
+            .length;
 
         return Card(
           child: Padding(
@@ -861,10 +957,12 @@ class _MonthlySummary extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: fillHeight ? MainAxisSize.max : MainAxisSize.min,
               children: [
-                Text('Monthly Summary',
-                    style: dense
-                        ? AppText.body.copyWith(fontWeight: FontWeight.w700)
-                        : AppText.h3),
+                Text(
+                  'Monthly Summary',
+                  style: dense
+                      ? AppText.body.copyWith(fontWeight: FontWeight.w700)
+                      : AppText.h3,
+                ),
                 SizedBox(height: dense ? 10 : 14),
                 if (verticalItems) ...[
                   Expanded(
@@ -907,11 +1005,13 @@ class _MonthlySummary extends StatelessWidget {
                       final columns = width < 360
                           ? 2
                           : width < 760
-                              ? 2
-                              : 4;
+                          ? 2
+                          : 4;
                       final tileWidth =
-                          ((width - ((columns - 1) * 8)) / columns)
-                              .clamp(110, 220);
+                          ((width - ((columns - 1) * 8)) / columns).clamp(
+                            110,
+                            220,
+                          );
                       final tiles = [
                         _SummaryTile(
                           label: 'On Duty',
@@ -942,8 +1042,12 @@ class _MonthlySummary extends StatelessWidget {
                         spacing: 8,
                         runSpacing: 8,
                         children: tiles
-                            .map((w) =>
-                                SizedBox(width: tileWidth.toDouble(), child: w))
+                            .map(
+                              (w) => SizedBox(
+                                width: tileWidth.toDouble(),
+                                child: w,
+                              ),
+                            )
                             .toList(),
                       );
                     },
@@ -1012,11 +1116,12 @@ class _SummaryLine extends StatelessWidget {
 }
 
 class _SummaryTile extends StatelessWidget {
-  const _SummaryTile(
-      {required this.label,
-      required this.count,
-      required this.color,
-      this.dense = false});
+  const _SummaryTile({
+    required this.label,
+    required this.count,
+    required this.color,
+    this.dense = false,
+  });
   final String label;
   final int count;
   final Color color;
@@ -1029,9 +1134,10 @@ class _SummaryTile extends StatelessWidget {
         Text(
           '$count',
           style: TextStyle(
-              fontSize: dense ? 20 : 24,
-              fontWeight: FontWeight.w800,
-              color: color),
+            fontSize: dense ? 20 : 24,
+            fontWeight: FontWeight.w800,
+            color: color,
+          ),
         ),
         Text(label, style: AppText.label, textAlign: TextAlign.center),
       ],
@@ -1042,8 +1148,11 @@ class _SummaryTile extends StatelessWidget {
 // ── Shared helpers ────────────────────────────────────────────────────────────
 
 class _TimeBlock extends StatelessWidget {
-  const _TimeBlock(
-      {required this.label, required this.time, required this.icon});
+  const _TimeBlock({
+    required this.label,
+    required this.time,
+    required this.icon,
+  });
   final String label, time;
   final IconData icon;
 
@@ -1060,11 +1169,14 @@ class _TimeBlock extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 4),
-        Text(time,
-            style: const TextStyle(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.w700)),
+        Text(
+          time,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
       ],
     );
   }
@@ -1093,11 +1205,14 @@ class _StatusPill extends StatelessWidget {
             decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
           const SizedBox(width: 6),
-          Text(status,
-              style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13)),
+          Text(
+            status,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w700,
+              fontSize: 13,
+            ),
+          ),
         ],
       ),
     );

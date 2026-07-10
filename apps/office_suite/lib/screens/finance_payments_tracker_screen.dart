@@ -38,9 +38,11 @@ class _FinancePaymentsTrackerScreenState
 
   bool _inDateRange(DateTime d) {
     final afterFrom = _fromDate == null || !d.isBefore(_fromDate!);
-    final beforeTo = _toDate == null ||
+    final beforeTo =
+        _toDate == null ||
         !d.isAfter(
-            DateTime(_toDate!.year, _toDate!.month, _toDate!.day, 23, 59, 59));
+          DateTime(_toDate!.year, _toDate!.month, _toDate!.day, 23, 59, 59),
+        );
     return afterFrom && beforeTo;
   }
 
@@ -105,9 +107,11 @@ class _FinancePaymentsTrackerScreenState
                   child: OutlinedButton.icon(
                     onPressed: _pickFrom,
                     icon: const Icon(Icons.calendar_month_outlined, size: 16),
-                    label: Text(_fromDate == null
-                        ? 'From Date'
-                        : _dFmt.format(_fromDate!)),
+                    label: Text(
+                      _fromDate == null
+                          ? 'From Date'
+                          : _dFmt.format(_fromDate!),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -116,7 +120,8 @@ class _FinancePaymentsTrackerScreenState
                     onPressed: _pickTo,
                     icon: const Icon(Icons.calendar_month_outlined, size: 16),
                     label: Text(
-                        _toDate == null ? 'To Date' : _dFmt.format(_toDate!)),
+                      _toDate == null ? 'To Date' : _dFmt.format(_toDate!),
+                    ),
                   ),
                 ),
                 IconButton(
@@ -137,11 +142,12 @@ class _FinancePaymentsTrackerScreenState
                 if (!snap.hasData) {
                   return const Center(child: CircularProgressIndicator());
                 }
-                final all = snap.data!.docs
-                    .map(FinanceTransactionModel.fromFirestore)
-                    .where((t) => _inDateRange(t.createdAt))
-                    .toList()
-                  ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+                final all =
+                    snap.data!.docs
+                        .map(FinanceTransactionModel.fromFirestore)
+                        .where((t) => _inDateRange(t.createdAt))
+                        .toList()
+                      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
                 final due = all
                     .where((t) => t.paymentStatus == FinancePaymentStatus.due)
@@ -203,11 +209,16 @@ class _PaymentList extends StatelessWidget {
               backgroundColor: due
                   ? AppColors.warning.withValues(alpha: 0.2)
                   : AppColors.success.withValues(alpha: 0.15),
-              child: Icon(due ? Icons.pending_actions : Icons.check_circle,
-                  color: due ? AppColors.warning : AppColors.success, size: 18),
+              child: Icon(
+                due ? Icons.pending_actions : Icons.check_circle,
+                color: due ? AppColors.warning : AppColors.success,
+                size: 18,
+              ),
             ),
-            title: Text(t.concernName,
-                style: AppText.body.copyWith(fontWeight: FontWeight.w700)),
+            title: Text(
+              t.concernName,
+              style: AppText.body.copyWith(fontWeight: FontWeight.w700),
+            ),
             subtitle: Text('${t.category} • ${_dFmt.format(t.createdAt)}'),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,

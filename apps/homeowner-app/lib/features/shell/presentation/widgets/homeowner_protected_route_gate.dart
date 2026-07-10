@@ -1,3 +1,4 @@
+import 'package:app/app/router/app_router.dart';
 import 'package:app/app/router/homeowner_shell_route_names.dart';
 import 'package:app/shared/models/homeowner_auth_access.dart';
 import 'package:app/features/auth/presentation/navigation/homeowner_auth_gate.dart';
@@ -53,7 +54,7 @@ class _HomeownerProtectedRouteGateState
           result == HomeownerAuthRequirementResult.launchedAuth) {
         return;
       }
-      Navigator.of(context).pushReplacementNamed(widget.fallbackRouteName);
+      AppRouter.go(context, widget.fallbackRouteName);
     });
   }
 

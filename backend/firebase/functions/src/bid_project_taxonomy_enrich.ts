@@ -11,8 +11,8 @@ function firestore() {
 }
 
 /**
- * After any homeowner marketplace post, persist fabricatorType on bid_projects
- * so fabricators only see listings for their trade (Iron & Steel, Aluminum & uPVC, Ceilings).
+ * After any homeowner marketplace post, backfill `workCategoryCode` when a
+ * legacy listing is missing the shared code field.
  */
 export const enrichBidProjectTaxonomyOnWrite = onDocumentWritten(
   "bid_projects/{projectId}",
@@ -34,8 +34,7 @@ export const enrichBidProjectTaxonomyOnWrite = onDocumentWritten(
 
     await after.ref.set(
       {
-        fabricatorType: taxonomy.fabricatorType,
-        fabricatorTypeLabel: taxonomy.fabricatorTypeLabel,
+        workCategoryCode: taxonomy.workCategoryCode,
         taxonomySource: "cloud_function",
         taxonomyUpdatedAt: admin.firestore.FieldValue.serverTimestamp(),
       },
@@ -44,7 +43,7 @@ export const enrichBidProjectTaxonomyOnWrite = onDocumentWritten(
 
     logger.info("enrichBidProjectTaxonomy: patched", {
       projectId: event.params.projectId,
-      fabricatorType: taxonomy.fabricatorType,
+      workCategoryCode: taxonomy.workCategoryCode,
     });
   },
 );
@@ -61,8 +60,7 @@ export async function patchBidProjectTaxonomyDoc(
   if (dryRun) return true;
   await ref.set(
     {
-      fabricatorType: taxonomy.fabricatorType,
-      fabricatorTypeLabel: taxonomy.fabricatorTypeLabel,
+      workCategoryCode: taxonomy.workCategoryCode,
       taxonomySource: "migration",
       taxonomyUpdatedAt: admin.firestore.FieldValue.serverTimestamp(),
     },

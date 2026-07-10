@@ -1,6 +1,7 @@
-// Global nav: [AppRouter.onGenerateRoute] uses zero-duration transitions so
-// [pushNamed] screens open on the first frame. [AppTheme] [PageTransitionsTheme]
-// applies if any route uses theme-driven transitions. See app_router.dart.
+// Global nav: homeowner routes run through [AppRouter] and GoRouter-backed
+// zero-duration page transitions so route changes paint on the first frame.
+// [AppTheme] [PageTransitionsTheme] still applies to any explicit route that
+// opts into theme-driven transitions. See app_router.dart.
 import 'package:app/app/app.dart';
 import 'package:app/features/checkout/data/stores/cart_store.dart';
 import 'package:app/features/checkout/data/stores/saved_payment_card_store.dart';
@@ -8,9 +9,9 @@ import 'package:app/features/checkout/data/stores/user_purchased_assets_store.da
 import 'package:app/shared/widgets/embedded_svg_warmup.dart';
 import 'package:app/features/auth/data/support/retired_quick_sign_in_cleanup.dart';
 import 'package:app/core/services/notification_service.dart';
+import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_theme_controller.dart';
-import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/core/services/firebase_initializer.dart';
 import 'package:app/features/inspiration_gallery/data/support/inspiration_gallery_image_warmup.dart';
 import 'package:app/features/inspiration_gallery/data/stores/design_wishlist_store.dart';
@@ -46,6 +47,12 @@ bool _errorMonitoringEnabled = false;
 Future<void> main() async {
   await runZonedGuarded(
     () async {
+      final startupTraceId = HomeownerLogger.ensureTraceId('startup');
+      HomeownerLogger.info('startup_main_begin', {
+        'feature': 'startup',
+        'route': 'main',
+        'traceId': startupTraceId,
+      });
       final widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
       // Keep white native splash visible until SplashPage removes it (typewriter).
       FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
@@ -82,6 +89,11 @@ Future<void> main() async {
       await FirebaseInitializer.initializeCore();
       await LocalStorageService.instance.ensureInitialized();
       await AppThemeController.instance.ensureInitialized();
+      HomeownerLogger.info('startup_core_ready', {
+        'feature': 'startup',
+        'route': 'main',
+        'traceId': startupTraceId,
+      });
       await _initializeErrorMonitoring(appName: 'GetEstimates-Homeowner');
       _configureErrorHandlers();
       NotificationService.instance.configureHomeownerHooks(
@@ -124,6 +136,17 @@ Future<void> main() async {
       });
     },
     (error, stackTrace) {
+      HomeownerLogger.error(
+        'startup_runzoned_guarded_error',
+        {
+          'feature': 'startup',
+          'route': 'main',
+          'traceId': HomeownerLogger.ensureTraceId('startup'),
+          'errorType': error.runtimeType.toString(),
+        },
+        error: error,
+        stackTrace: stackTrace,
+      );
       unawaited(
         _reportMonitoringError(
           'Uncaught zone error during app execution',
@@ -187,8 +210,17 @@ Future<void> _reportMonitoringError(
       customData: customData,
     );
   } catch (monitoringError, monitoringStackTrace) {
-    appDebugLog('[Monitoring] failed to report error: $monitoringError');
-    appDebugStack(stackTrace: monitoringStackTrace);
+    HomeownerLogger.error(
+      'startup_monitoring_report_failed',
+      {
+        'feature': 'startup',
+        'route': 'main',
+        'traceId': HomeownerLogger.ensureTraceId('startup'),
+        'errorType': monitoringError.runtimeType.toString(),
+      },
+      error: monitoringError,
+      stackTrace: monitoringStackTrace,
+    );
   }
 }
 
@@ -198,9 +230,15 @@ Future<void> _initializeErrorMonitoring({required String appName}) async {
   final hasPlaceholderKey = apiKey == _kMonitoringPlaceholderApiKey;
 
   if (apiUrl.isEmpty || apiKey.isEmpty || hasPlaceholderKey) {
-    appDebugLog(
-      '[Monitoring] disabled: missing secure MONITORING_API_URL/MONITORING_API_KEY dart-define values.',
-    );
+    HomeownerLogger.warning('startup_monitoring_disabled', {
+      'feature': 'startup',
+      'route': 'main',
+      'traceId': HomeownerLogger.ensureTraceId('startup'),
+      'hasApiUrl': apiUrl.isNotEmpty,
+      'hasApiKey': apiKey.isNotEmpty,
+      'hasPlaceholderKey': hasPlaceholderKey,
+      'debugMode': kDebugMode,
+    });
     _errorMonitoringEnabled = false;
     return;
   }
@@ -217,6 +255,12 @@ Future<void> _initializeErrorMonitoring({required String appName}) async {
     appVersion: version,
   );
   _errorMonitoringEnabled = true;
+  HomeownerLogger.info('startup_monitoring_initialized', {
+    'feature': 'startup',
+    'route': 'main',
+    'traceId': HomeownerLogger.ensureTraceId('startup'),
+    'appVersion': version,
+  });
 }
 
 String _resolvedMonitoringApiUrl() {
@@ -232,6 +276,7 @@ String _resolvedMonitoringApiUrl() {
 
 /// Performs longer-running startup work without blocking the UI first frame.
 Future<void> _startBackgroundInitialization() async {
+  final stopwatch = Stopwatch()..start();
   try {
     await CartStore.instance.ensureLoaded();
     try {
@@ -239,9 +284,25 @@ Future<void> _startBackgroundInitialization() async {
       DesignWishlist.instance.ensureFirebaseSyncStarted();
       PurchasedAssetsStore.instance.ensureFirebaseSyncStarted();
       SavedPaymentCardStore.instance.ensureFirebaseSyncStarted();
+      HomeownerLogger.info('startup_background_init_success', {
+        'feature': 'startup',
+        'route': 'main',
+        'traceId': HomeownerLogger.ensureTraceId('startup'),
+        'durationMs': stopwatch.elapsedMilliseconds,
+      });
     } catch (error, stackTrace) {
-      appDebugLog('Firebase initialization failed: $error');
-      appDebugStack(stackTrace: stackTrace);
+      HomeownerLogger.error(
+        'startup_background_firebase_init_failed',
+        {
+          'feature': 'startup',
+          'route': 'main',
+          'traceId': HomeownerLogger.ensureTraceId('startup'),
+          'durationMs': stopwatch.elapsedMilliseconds,
+          'errorType': error.runtimeType.toString(),
+        },
+        error: error,
+        stackTrace: stackTrace,
+      );
       await _reportMonitoringError(
         'Background Firebase initialization failed',
         error: error,
@@ -251,8 +312,18 @@ Future<void> _startBackgroundInitialization() async {
       );
     }
   } catch (e, st) {
-    appDebugLog('Background initialization failed: $e');
-    appDebugStack(stackTrace: st);
+    HomeownerLogger.error(
+      'startup_background_initialization_failed',
+      {
+        'feature': 'startup',
+        'route': 'main',
+        'traceId': HomeownerLogger.ensureTraceId('startup'),
+        'durationMs': stopwatch.elapsedMilliseconds,
+        'errorType': e.runtimeType.toString(),
+      },
+      error: e,
+      stackTrace: st,
+    );
     await _reportMonitoringError(
       'Background startup initialization failed',
       error: e,

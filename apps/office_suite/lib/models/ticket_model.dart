@@ -94,8 +94,11 @@ class TicketModel {
     if (normalizedRole.isNotEmpty) {
       return normalizedRole
           .split('_')
-          .map((part) =>
-              part.isEmpty ? part : '${part[0].toUpperCase()}${part.substring(1)}')
+          .map(
+            (part) => part.isEmpty
+                ? part
+                : '${part[0].toUpperCase()}${part.substring(1)}',
+          )
           .join(' ');
     }
     return 'Customer';
@@ -125,8 +128,7 @@ class TicketModel {
   }
 
   static String normalizeStatusKey(dynamic raw) {
-    var s =
-        raw == null ? 'open' : raw.toString().trim().toLowerCase();
+    var s = raw == null ? 'open' : raw.toString().trim().toLowerCase();
     if (s.isEmpty) return 'open';
     if (s == 'in progress') return 'pending';
     if (['open', 'pending', 'resolved', 'closed'].contains(s)) {
@@ -151,8 +153,9 @@ class TicketModel {
 
   factory TicketModel.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>? ?? {};
-    final last =
-        (data['lastMessage'] ?? data['preview'] ?? '').toString().trim();
+    final last = (data['lastMessage'] ?? data['preview'] ?? '')
+        .toString()
+        .trim();
     final rawSubject = data['subject'];
     final subjTrim = rawSubject?.toString().trim() ?? '';
     final threadType = data['threadType']?.toString();
@@ -160,19 +163,21 @@ class TicketModel {
       id: doc.id,
       homeownerId: data['homeownerId']?.toString(),
       fabricatorId: data['fabricatorId']?.toString(),
-      subject:
-          subjTrim.isNotEmpty ? subjTrim : _defaultSubject(threadType, doc.id),
+      subject: subjTrim.isNotEmpty
+          ? subjTrim
+          : _defaultSubject(threadType, doc.id),
       statusKey: normalizeStatusKey(data['status']),
       preview: last.isEmpty ? 'No messages yet' : last,
       threadType: threadType,
       requesterRole: data['requesterRole']?.toString(),
-      messages:
-          List<Map<String, dynamic>>.from(data['messages'] ?? const []),
+      messages: List<Map<String, dynamic>>.from(data['messages'] ?? const []),
       assignedTo: data['assignedTo']?.toString(),
       bidId: data['bidId']?.toString(),
-      createdAt: (data['createdAt'] as Timestamp?)?.toDate() ??
+      createdAt:
+          (data['createdAt'] as Timestamp?)?.toDate() ??
           DateTime.fromMillisecondsSinceEpoch(0),
-      updatedAt: (data['updatedAt'] as Timestamp?)?.toDate() ??
+      updatedAt:
+          (data['updatedAt'] as Timestamp?)?.toDate() ??
           DateTime.fromMillisecondsSinceEpoch(0),
     );
   }

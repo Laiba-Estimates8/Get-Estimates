@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:app/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 /// Centered success overlay: blurred dimmed backdrop, animated checkmark, message,
 /// then auto-dismiss. Prefer this over [SnackBar] for positive confirmations.
@@ -50,7 +51,9 @@ class _SuccessFeedbackDialogState extends State<_SuccessFeedbackDialog>
     _controller.forward();
     Future<void>.delayed(AppSuccessFeedback._autoDismiss, () {
       if (!mounted) return;
-      Navigator.of(context).maybePop();
+      if (context.canPop()) {
+        context.pop();
+      }
     });
   }
 
@@ -70,7 +73,11 @@ class _SuccessFeedbackDialogState extends State<_SuccessFeedbackDialog>
           Positioned.fill(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: () => Navigator.of(context).maybePop(),
+              onTap: () {
+                if (context.canPop()) {
+                  context.pop();
+                }
+              },
               child: ClipRect(
                 child: BackdropFilter(
                   filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),

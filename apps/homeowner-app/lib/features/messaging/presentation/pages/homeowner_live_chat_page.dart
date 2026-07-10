@@ -815,7 +815,8 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
               : '';
           return InkWell(
             onTap: () {
-              Navigator.of(context).pushNamed(
+              AppRouter.push(
+                context,
                 AppRouter.homeOwnerInspirationProductDetails,
                 arguments: {
                   'designId': item.designId,
