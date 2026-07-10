@@ -25,6 +25,10 @@ Future<void> mergeFabricatorUserDocAfterPhoneSignIn({
       .collection('fabricators_verification')
       .doc(user.uid)
       .get();
+  final fabricatorDocument = await FirebaseFirestore.instance
+      .collection('fabricators')
+      .doc(user.uid)
+      .get();
   FabricatorLogger.info(
     existing.exists ? 'firestore_query_success' : 'firestore_query_empty',
     {
@@ -59,10 +63,9 @@ Future<void> mergeFabricatorUserDocAfterPhoneSignIn({
     payload['city'] = city;
   }
 
-  const desiredAccountStatus = 'verification_required';
-  const desiredVerificationStatus = 'not_submitted';
-
   if (!existing.exists) {
+    const desiredAccountStatus = 'verification_required';
+    const desiredVerificationStatus = 'not_submitted';
     payload['createdAt'] = FieldValue.serverTimestamp();
     payload['role'] = 'fabricator';
     payload['roles'] = const <String>['fabricator'];
@@ -78,31 +81,13 @@ Future<void> mergeFabricatorUserDocAfterPhoneSignIn({
     if (prevRole == null || prevRole.isEmpty) {
       payload['role'] = 'fabricator';
     }
-    final prevAccountStatus = (prev['accountStatus'] as String?)
-        ?.trim()
-        .toLowerCase();
-    final prevVerificationStatus = (prev['verificationStatus'] as String?)
-        ?.trim()
-        .toLowerCase();
-    final isApproved =
-        prevAccountStatus == 'active' ||
-        prevAccountStatus == 'approved' ||
-        prevVerificationStatus == 'approved';
-    final verificationDocStatus =
-        (verificationDocument.data()?['status'] as String?)
-            ?.trim()
-            .toLowerCase() ??
-        '';
-    final hasPendingVerificationSubmission =
-        verificationDocument.exists &&
-        (verificationDocStatus == 'pending' ||
-            verificationDocStatus == 'submitted' ||
-            verificationDocStatus == 'under_review' ||
-            verificationDocStatus == 'awaiting_approval');
-    if (!isApproved && !hasPendingVerificationSubmission) {
-      payload['accountStatus'] = desiredAccountStatus;
-      payload['verificationStatus'] = desiredVerificationStatus;
-    }
+    final canonicalStatuses = buildFabricatorUserStatusFields(
+      userData: prev,
+      fabricatorData: fabricatorDocument.data(),
+      verificationData: verificationDocument.data(),
+    );
+    payload['accountStatus'] = canonicalStatuses['accountStatus'];
+    payload['verificationStatus'] = canonicalStatuses['verificationStatus'];
     if (prev['createdAt'] == null && prev['signupDate'] == null) {
       payload['createdAt'] = FieldValue.serverTimestamp();
     }
