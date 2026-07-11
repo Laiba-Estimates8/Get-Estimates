@@ -10,9 +10,14 @@ class HomeownerHiveStorage {
 
   final Box<dynamic> _bootstrapBox;
 
-  static Future<HomeownerHiveStorage> initialize() async {
+  static Future<HomeownerHiveStorage> initialize({
+    required List<int> encryptionKeyBytes,
+  }) async {
     await Hive.initFlutter();
-    final bootstrapBox = await Hive.openBox<dynamic>(HiveBoxNames.bootstrap);
+    final bootstrapBox = await Hive.openBox<dynamic>(
+      HiveBoxNames.bootstrap,
+      encryptionCipher: HiveAesCipher(encryptionKeyBytes),
+    );
     return HomeownerHiveStorage._(bootstrapBox);
   }
 

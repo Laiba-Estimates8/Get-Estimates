@@ -21,7 +21,8 @@ part 'app_database.g.dart';
   ],
 )
 class AppDatabase extends _$AppDatabase {
-  AppDatabase() : super(_openConnection());
+  AppDatabase({required String encryptionPassphrase})
+    : super(_openConnection(encryptionPassphrase));
 
   AppDatabase.forTesting(super.executor);
 
@@ -84,12 +85,28 @@ class AppDatabase extends _$AppDatabase {
   }
 }
 
-LazyDatabase _openConnection() {
+LazyDatabase _openConnection(String encryptionPassphrase) {
   return LazyDatabase(() async {
     final documentsDirectory = await getApplicationDocumentsDirectory();
     final databaseFile = File(
       path.join(documentsDirectory.path, 'homeowner_offline.sqlite'),
     );
-    return NativeDatabase.createInBackground(databaseFile);
+    return NativeDatabase.createInBackground(
+      databaseFile,
+      setup: (rawDb) {
+        assert(_debugCheckHasCipher(rawDb));
+        rawDb.execute(
+          "PRAGMA key = '${_escapeSqlString(encryptionPassphrase)}';",
+        );
+      },
+    );
   });
+}
+
+bool _debugCheckHasCipher(Database database) {
+  return database.select('PRAGMA cipher;').isNotEmpty;
+}
+
+String _escapeSqlString(String source) {
+  return source.replaceAll("'", "''");
 }
