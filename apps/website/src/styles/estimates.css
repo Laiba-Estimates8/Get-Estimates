@@ -6464,3 +6464,8 @@
   .blog-page__banner-inner {
     border-radius: 26px;
   }
+
+  .blog-page__banner-title {
+    font-size: clamp(2.2rem, 9vw, 3.6rem);
+  }
+}
