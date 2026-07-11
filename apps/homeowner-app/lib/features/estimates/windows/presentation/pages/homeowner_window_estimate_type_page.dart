@@ -1,5 +1,7 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/shared/widgets/embedded_svg_picture.dart';
+import 'package:app/features/estimates/shared/presentation/support/estimate_draft_support.dart';
+import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_feature_access.dart';
 import 'package:app/shared/widgets/estimate_folder_icons.dart';
 import 'package:app/shared/models/home_owner_category_map.dart';
 import 'package:app/features/estimates/windows/presentation/support/window_estimate_new_tab_seed.dart';
@@ -64,6 +66,7 @@ class _HomeOwnerWindowEstimateTypePageState
   List<Map<String, dynamic>> _windowEstimatesForFlow = const [];
   int _selectedWindowIndex = 0;
   final List<_WindowTypeDraft> _perWindowDrafts = [];
+  bool _isSavingRouteDraft = false;
 
   _WindowTypeDraft get _d {
     assert(
@@ -141,6 +144,7 @@ class _HomeOwnerWindowEstimateTypePageState
     if (selIdx != null && _windowNames.isNotEmpty) {
       _selectedWindowIndex = selIdx.clamp(0, _windowNames.length - 1);
     }
+    _saveFlowDraft();
   }
 
   bool get _canProceedToGallery {
@@ -302,7 +306,10 @@ class _HomeOwnerWindowEstimateTypePageState
     return SizedBox(
       width: data.sx(95.33).clamp(92.0, 102.0),
       child: InkWell(
-        onTap: () => _onWindowTabTap(index),
+        onTap: () {
+          _saveFlowDraft();
+          _onWindowTabTap(index);
+        },
         borderRadius: BorderRadius.circular(data.sr(14)),
         child: Container(
           decoration: BoxDecoration(
@@ -491,6 +498,7 @@ class _HomeOwnerWindowEstimateTypePageState
       _ensureDraftsLength();
       _hydrateTypeDraftsFromFlowEstimates();
     });
+    _saveFlowDraft();
   }
 
   /// Firestore / admin tags use `window_type:{id}` (see HomeownerCategoryModule).
@@ -520,6 +528,7 @@ class _HomeOwnerWindowEstimateTypePageState
       // New tab must complete Window style → Gallery → Summary again (no inherited type).
       _perWindowDrafts[_selectedWindowIndex] = _WindowTypeDraft.fresh();
     });
+    _saveFlowDraft();
     _openDetailsForWindow(_selectedWindowIndex);
   }
 
@@ -546,6 +555,29 @@ class _HomeOwnerWindowEstimateTypePageState
       list.add(m);
     }
     return list;
+  }
+
+  Future<void> _saveFlowDraft() async {
+    if (!_didInit || _isSavingRouteDraft) return;
+    _isSavingRouteDraft = true;
+    try {
+      await HomeownerEstimateFeatureAccess.saveDraft(
+        draftId: EstimateDraftFlowTypes.windows,
+        flowType: EstimateDraftFlowTypes.windows,
+        draftKey: EstimateDraftKeys.latest,
+        payload: <String, dynamic>{
+          'materialType': _materialType,
+          'windowCount': _windowNames.length,
+          'selectedWindowIndex': _selectedWindowIndex,
+          'windowEstimates': _windowEstimatesMergedWithTypeStep(),
+          if (_estimateNameFromFlow.isNotEmpty)
+            'estimateName': _estimateNameFromFlow,
+          'folderIconId': _folderIconFromFlowId,
+        },
+      );
+    } finally {
+      _isSavingRouteDraft = false;
+    }
   }
 
   Widget _buildWindowTypeCard(ResponsivePageData data) {
@@ -597,7 +629,10 @@ class _HomeOwnerWindowEstimateTypePageState
                 _YesNoToggle(
                   data: data,
                   value: _d.hasMesh,
-                  onChanged: (v) => setState(() => _d.hasMesh = v),
+                  onChanged: (v) => setState(() {
+                    _d.hasMesh = v;
+                    _saveFlowDraft();
+                  }),
                 ),
               ],
             ),
@@ -617,6 +652,7 @@ class _HomeOwnerWindowEstimateTypePageState
                 onTap: () => setState(() {
                   _d.panelCount = (_d.panelCount - 1).clamp(0, 99);
                   _applyMeshAutoWhenTwoPanels();
+                  _saveFlowDraft();
                 }),
               ),
               SizedBox(width: data.sx(16)),
@@ -642,6 +678,7 @@ class _HomeOwnerWindowEstimateTypePageState
                 onTap: () => setState(() {
                   _d.panelCount = (_d.panelCount + 1).clamp(0, 99);
                   _applyMeshAutoWhenTwoPanels();
+                  _saveFlowDraft();
                 }),
               ),
             ],
@@ -793,6 +830,7 @@ class _HomeOwnerWindowEstimateTypePageState
         } else {
           _d.hasMesh = null;
         }
+        _saveFlowDraft();
       }),
       borderRadius: BorderRadius.circular(data.sr(8)),
       child: Container(

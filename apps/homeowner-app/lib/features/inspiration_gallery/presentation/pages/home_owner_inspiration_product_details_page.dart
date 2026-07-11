@@ -10,6 +10,7 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/inspiration_gallery/data/stores/design_wishlist_store.dart';
 import 'package:app/features/inspiration_gallery/data/support/inspiration_gallery_presentation_support.dart';
 import 'package:app/features/inspiration_gallery/domain/support/inspiration_user_visible_tags.dart';
+import 'package:app/features/inspiration_gallery/presentation/support/homeowner_inspiration_feature_access.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/shared/widgets/summary/home_owner_full_screen_image_gallery.dart';
 import 'package:app/shared/widgets/summary/home_owner_summary_image_tile.dart';
@@ -1334,7 +1335,7 @@ class _HomeOwnerInspirationProductDetailsPageState
               InkWell(
                 onTap: () {
                   setState(() {
-                    DesignWishlist.instance.toggle(
+                    HomeownerInspirationFeatureAccess.toggleWishlist(
                       designId: w.designId,
                       title: w.title,
                       previewImageUrl: (w.previewImageUrl ?? '').trim(),

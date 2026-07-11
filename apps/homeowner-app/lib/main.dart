@@ -6,6 +6,7 @@ import 'package:app/app/app.dart';
 import 'package:app/features/checkout/data/stores/cart_store.dart';
 import 'package:app/features/checkout/data/stores/saved_payment_card_store.dart';
 import 'package:app/features/checkout/data/stores/user_purchased_assets_store.dart';
+import 'package:app/core/persistence/homeowner_offline_bootstrap.dart';
 import 'package:app/shared/widgets/embedded_svg_warmup.dart';
 import 'package:app/features/auth/data/support/retired_quick_sign_in_cleanup.dart';
 import 'package:app/core/services/notification_service.dart';
@@ -88,6 +89,7 @@ Future<void> main() async {
       // launch in a degraded mode if init permanently fails.
       await FirebaseInitializer.initializeCore();
       await LocalStorageService.instance.ensureInitialized();
+      await HomeownerOfflineBootstrap.instance.ensureInitialized();
       await AppThemeController.instance.ensureInitialized();
       HomeownerLogger.info('startup_core_ready', {
         'feature': 'startup',

@@ -2,8 +2,7 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/app/router/home_owner_saved_tab.dart';
 import 'package:app/shared/widgets/estimate_folder_icons.dart';
 import 'package:app/features/checkout/data/stores/user_purchased_assets_store.dart';
-import 'package:app/features/estimates/shared/data/services/saved_estimate_cloud_service.dart';
-import 'package:app/features/estimates/shared/data/stores/saved_estimates_store.dart';
+import 'package:app/features/estimates/shared/domain/entities/saved_estimate.dart';
 import 'package:app/features/estimates/shared/presentation/support/saved_estimate_navigation.dart';
 import 'package:app/features/inspiration_gallery/data/stores/design_wishlist_store.dart';
 import 'package:app/core/theme/app_colors.dart';
@@ -35,58 +34,8 @@ class HomeOwnerEstimatesPage extends StatefulWidget {
   State<HomeOwnerEstimatesPage> createState() => _HomeOwnerEstimatesPageState();
 }
 
-Map<String, dynamic> _savedEstimateEntryToDetailDoc(SavedEstimateEntry e) {
-  final id = e.designId.toLowerCase();
-  final flow = (e.flowLabel ?? '').toLowerCase();
-  if (id.contains('main-gate') ||
-      flow.contains('main gate') ||
-      flow.contains('main-gate')) {
-    return {
-      'title': e.title,
-      'type': e.flowLabel ?? 'Main Gate',
-      'lengthText': e.lengthText ?? '0',
-      'heightText': e.heightText ?? '0',
-      'pillarOption': e.pillarOption ?? 'Without MS Pillar',
-      'designId': e.designId,
-      'folderIconId': e.folderIconId ?? EstimateFolderIcons.defaultId,
-      if (e.previewImageAsset != null && e.previewImageAsset!.trim().isNotEmpty)
-        'previewImageAsset': e.previewImageAsset,
-      if (e.productId != null && e.productId!.trim().isNotEmpty)
-        'productId': e.productId,
-      if (e.materialPricePerSqft != null)
-        'materialPricePerSqft': e.materialPricePerSqft,
-    };
-  }
-  if (id.contains('ceilings-estimate') || flow.contains('ceiling')) {
-    return {
-      'title': e.title,
-      'type': e.flowLabel ?? 'Ceilings',
-      'lengthText': e.lengthText ?? '0',
-      'heightText': e.heightText ?? '0',
-      'designId': e.designId,
-      'folderIconId': e.folderIconId ?? EstimateFolderIcons.defaultId,
-      if (e.previewImageAsset != null && e.previewImageAsset!.trim().isNotEmpty)
-        'previewImageAsset': e.previewImageAsset,
-      if (e.productId != null && e.productId!.trim().isNotEmpty)
-        'productId': e.productId,
-      if (e.materialPricePerSqft != null)
-        'materialPricePerSqft': e.materialPricePerSqft,
-    };
-  }
-  return {
-    'title': e.title,
-    'type': e.flowLabel ?? 'Railings & Grills',
-    'lengthText': e.lengthText ?? '0',
-    'heightText': e.heightText ?? '0',
-    'designId': e.designId,
-    'folderIconId': e.folderIconId ?? EstimateFolderIcons.defaultId,
-    if (e.previewImageAsset != null && e.previewImageAsset!.trim().isNotEmpty)
-      'previewImageAsset': e.previewImageAsset,
-    if (e.productId != null && e.productId!.trim().isNotEmpty)
-      'productId': e.productId,
-    if (e.materialPricePerSqft != null)
-      'materialPricePerSqft': e.materialPricePerSqft,
-  };
+Map<String, dynamic> _savedEstimateToDetailDoc(SavedEstimate estimate) {
+  return Map<String, dynamic>.from(estimate.detailPayload);
 }
 
 class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
@@ -100,20 +49,6 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
 
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
-
-  /// Survives tab switches within the same app session (see [HomeOwnerMainShell]
-  /// [IndexedStack]) so the list does not flash a spinner while Firestore catches up.
-  static List<CloudSavedEstimate>? _sessionFirestoreCache;
-  static String? _sessionFirestoreCacheUid;
-
-  /// One-shot [.get] runs in parallel with [snapshots] so we do not sit forever on
-  /// a stalled listener (Android/FlutterFire edge cases).
-  String? _savedEstOneShotUid;
-  List<CloudSavedEstimate>? _savedEstOneShot;
-  Object? _savedEstOneShotError;
-  bool _savedEstOneShotComplete = false;
-  final SavedEstimateCloudService _cloudEstimates =
-      const SavedEstimateCloudService();
 
   void _onWishlistChanged() {
     if (mounted) setState(() {});
@@ -174,11 +109,6 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
         });
       }
     });
-  }
-
-  void _rememberFirestoreDocs(String uid, List<CloudSavedEstimate> docs) {
-    _sessionFirestoreCacheUid = uid;
-    _sessionFirestoreCache = List<CloudSavedEstimate>.from(docs);
   }
 
   @override
@@ -559,21 +489,12 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                   .authenticatedUser
                                   ?.uid;
                           if (uid == null) {
-                            if (_savedEstOneShotUid != null) {
-                              _savedEstOneShotUid = null;
-                              _savedEstOneShot = null;
-                              _savedEstOneShotError = null;
-                              _savedEstOneShotComplete = false;
-                            }
-                            _sessionFirestoreCache = null;
-                            _sessionFirestoreCacheUid = null;
-                            return ValueListenableBuilder<
-                              List<SavedEstimateEntry>
-                            >(
-                              valueListenable: SavedEstimatesStore
-                                  .instance
-                                  .estimatesListenable,
-                              builder: (context, entries, _) {
+                            return StreamBuilder<List<SavedEstimate>>(
+                              stream:
+                                  HomeownerEstimateFeatureAccess.watchCurrentScopeEstimates(),
+                              builder: (context, snap) {
+                                final entries =
+                                    snap.data ?? const <SavedEstimate>[];
                                 final filtered = entries
                                     .where(
                                       (e) => e.title.toLowerCase().contains(
@@ -625,9 +546,7 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                       SizedBox(height: data.sy(12)),
                                   itemBuilder: (context, index) {
                                     final e = filtered[index];
-                                    final doc = _savedEstimateEntryToDetailDoc(
-                                      e,
-                                    );
+                                    final doc = _savedEstimateToDetailDoc(e);
                                     return _EstimateCard(
                                       data: data,
                                       shouldPulseHighlight:
@@ -653,90 +572,33 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                               },
                             );
                           }
-                          if (_savedEstOneShotUid != uid) {
-                            _savedEstOneShotUid = uid;
-                            _savedEstOneShot = null;
-                            _savedEstOneShotError = null;
-                            _savedEstOneShotComplete = false;
-                            _cloudEstimates
-                                .fetchSavedEstimates(uid)
-                                .then((s) {
-                                  if (mounted && _savedEstOneShotUid == uid) {
-                                    setState(() {
-                                      _savedEstOneShot = s;
-                                      _savedEstOneShotComplete = true;
-                                      _savedEstOneShotError = null;
-                                    });
-                                  }
-                                })
-                                .catchError((e) {
-                                  if (mounted && _savedEstOneShotUid == uid) {
-                                    setState(() {
-                                      _savedEstOneShotError = e;
-                                      _savedEstOneShotComplete = true;
-                                    });
-                                  }
-                                });
-                          }
-                          return StreamBuilder<List<CloudSavedEstimate>>(
-                            stream: _cloudEstimates.watchSavedEstimates(uid),
+                          return StreamBuilder<List<SavedEstimate>>(
+                            stream:
+                                HomeownerEstimateFeatureAccess.watchSavedEstimatesForUser(
+                                  uid,
+                                ),
                             builder: (context, snap) {
-                              Widget buildErr(Object? err) {
-                                return Center(
-                                  child: Padding(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: data.sx(24),
-                                    ),
-                                    child: Text(
-                                      'Could not load saved estimates. '
-                                      'Check your connection and try again.',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        color: mutedText,
-                                        fontSize: data.sp(14).clamp(12.0, 14.0),
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
+                              if (snap.connectionState ==
+                                      ConnectionState.waiting &&
+                                  !snap.hasData) {
+                                HomeownerEstimateFeatureAccess.refreshSavedEstimatesForUser(
+                                  uid,
+                                );
+                                return const Center(
+                                  child: CircularProgressIndicator(
+                                    color: Color(0xFF4C8F70),
                                   ),
                                 );
                               }
-
-                              final oneShot = _savedEstOneShot;
-                              final List<CloudSavedEstimate> rawDocs;
-                              if (snap.hasData) {
-                                rawDocs = snap.data!;
-                                _rememberFirestoreDocs(uid, rawDocs);
-                              } else if (oneShot != null) {
-                                rawDocs = oneShot;
-                                _rememberFirestoreDocs(uid, rawDocs);
-                              } else if (_sessionFirestoreCacheUid == uid &&
-                                  _sessionFirestoreCache != null) {
-                                rawDocs = _sessionFirestoreCache!;
-                              } else {
-                                if (snap.hasError) {
-                                  return buildErr(snap.error);
-                                }
-                                if (snap.connectionState ==
-                                        ConnectionState.waiting &&
-                                    !_savedEstOneShotComplete) {
-                                  return const Center(
-                                    child: CircularProgressIndicator(
-                                      color: Color(0xFF4C8F70),
+                              final rawDocs =
+                                  snap.data ?? const <SavedEstimate>[];
+                              final filtered = rawDocs
+                                  .where(
+                                    (doc) => doc.title.toLowerCase().contains(
+                                      normalizedQuery,
                                     ),
-                                  );
-                                }
-                                if (_savedEstOneShotError != null) {
-                                  return buildErr(_savedEstOneShotError);
-                                }
-                                rawDocs = <CloudSavedEstimate>[];
-                              }
-                              final filtered = rawDocs.where((doc) {
-                                final d = doc.data;
-                                final t = (d['title'] ?? '')
-                                    .toString()
-                                    .toLowerCase();
-                                return t.contains(normalizedQuery);
-                              }).toList();
+                                  )
+                                  .toList();
 
                               if (filtered.isEmpty) {
                                 return _EmptyState(
@@ -755,7 +617,7 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                   return _rowMatchesHighlight(
                                     highlightRaw,
                                     doc.designId,
-                                    doc.id,
+                                    doc.remoteId,
                                     uid,
                                   );
                                 });
@@ -784,28 +646,25 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                     SizedBox(height: data.sy(12)),
                                 itemBuilder: (context, index) {
                                   final doc = filtered[index];
-                                  final d = doc.data;
+                                  final d = _savedEstimateToDetailDoc(doc);
                                   return _EstimateCard(
                                     data: data,
                                     shouldPulseHighlight:
                                         _pulseRowIndex == index,
                                     item: _EstimateData(
-                                      designId:
-                                          d['designId']?.toString() ?? doc.id,
-                                      title:
-                                          d['title']?.toString() ?? 'Estimate',
+                                      designId: doc.designId,
+                                      title: doc.title,
                                       dateText: doc.dateText,
                                       folderIconId:
-                                          EstimateFolderIcons.resolvedIdFromFirestoreMap(
-                                            d,
-                                          ),
+                                          doc.folderIconId ??
+                                          EstimateFolderIcons.defaultId,
                                     ),
                                     onView: () => AppRouter.push(
                                       context,
                                       savedEstimateDetailRoute(d),
                                       arguments: savedEstimateOpenArguments(
                                         d,
-                                        firestoreDocId: doc.id,
+                                        firestoreDocId: doc.remoteId,
                                       ),
                                     ),
                                   );

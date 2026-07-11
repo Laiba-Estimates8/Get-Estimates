@@ -6,6 +6,7 @@ import 'package:app/shared/widgets/embedded_svg_picture.dart';
 import 'package:app/shared/widgets/estimate_folder_icons.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/estimates/shared/data/services/saved_estimate_cloud_service.dart';
+import 'package:app/features/estimates/shared/presentation/support/estimate_draft_support.dart';
 import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_feature_access.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_bottom_nav.dart';
@@ -675,7 +676,7 @@ class _HomeOwnerCeilingsEstimatePageState
       }
     }
 
-    HomeownerEstimateFeatureAccess.deleteEstimate(_designId);
+    await HomeownerEstimateFeatureAccess.deleteEstimate(_designId);
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -787,27 +788,6 @@ class _HomeOwnerCeilingsEstimatePageState
         : widget.estimateName.trim();
 
     final preview = widget.previewImageAsset?.trim();
-    HomeownerEstimateFeatureAccess.saveEstimate(
-      designId: _designId,
-      title: title,
-      folderIconId: widget.folderIconId,
-      flowLabel: flowLabel,
-      lengthText: widget.lengthText,
-      heightText: widget.heightText,
-      previewImageAsset: (preview != null && preview.isNotEmpty)
-          ? preview
-          : null,
-      productId: widget.productId?.trim().isNotEmpty == true
-          ? widget.productId!.trim()
-          : null,
-      inspirationDesignId: widget.inspirationDesignId?.trim().isNotEmpty == true
-          ? widget.inspirationDesignId!.trim()
-          : null,
-      productDescription: widget.productDescription?.trim().isNotEmpty == true
-          ? widget.productDescription!.trim()
-          : null,
-      materialPricePerSqft: _ratePerSqft,
-    );
 
     final length = _parseDimension(widget.lengthText);
     final height = _parseDimension(widget.heightText);
@@ -845,12 +825,37 @@ class _HomeOwnerCeilingsEstimatePageState
     if (productDescription != null && productDescription.isNotEmpty) {
       payload['productDescription'] = productDescription;
     }
+    await HomeownerEstimateFeatureAccess.saveEstimate(
+      designId: _designId,
+      title: title,
+      folderIconId: widget.folderIconId,
+      flowLabel: flowLabel,
+      lengthText: widget.lengthText,
+      heightText: widget.heightText,
+      previewImageAsset: (preview != null && preview.isNotEmpty)
+          ? preview
+          : null,
+      productId: widget.productId?.trim().isNotEmpty == true
+          ? widget.productId!.trim()
+          : null,
+      inspirationDesignId: widget.inspirationDesignId?.trim().isNotEmpty == true
+          ? widget.inspirationDesignId!.trim()
+          : null,
+      productDescription: widget.productDescription?.trim().isNotEmpty == true
+          ? widget.productDescription!.trim()
+          : null,
+      materialPricePerSqft: _ratePerSqft,
+      detailPayload: payload,
+    );
     final result = await const SavedEstimateCloudService().saveEstimate(
       designId: _designId,
       title: title,
       payload: payload,
       folderIconId: widget.folderIconId,
       screenName: 'HomeOwnerCeilingsEstimatePage',
+    );
+    await HomeownerEstimateFeatureAccess.deleteDraft(
+      EstimateDraftFlowTypes.linear('ceilings'),
     );
     return result.status != SavedEstimateCloudStatus.failure;
   }

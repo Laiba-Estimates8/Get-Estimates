@@ -1,39 +1,52 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:app/core/logging/homeowner_logger.dart';
-import 'package:app/core/services/app_error_monitoring.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:app/core/persistence/database/app_database.dart';
+import 'package:app/core/persistence/homeowner_offline_bootstrap.dart';
+import 'package:app/core/sync/sync_scheduler.dart';
+import 'package:app/features/inspiration_gallery/data/datasources/saved_designs_local_datasource.dart';
+import 'package:app/features/inspiration_gallery/data/local_models/homeowner_saved_design_local_model.dart';
+import 'package:app/features/inspiration_gallery/data/services/design_wishlist_cloud_service.dart';
+import 'package:app/features/inspiration_gallery/data/sync/saved_design_sync_handler.dart';
+import 'package:app/shared/models/entity_sync_status.dart';
+import 'package:app/shared/models/homeowner_owner_scope.dart';
+import 'package:app/shared/models/sync_operation.dart';
+import 'package:app/shared/models/sync_task_status.dart';
+import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 
-/// Top-level (required for [compute]). Parses [savedDesignStrings] JSON only.
 List<Map<String, String?>> _parseSavedDesignRowsIsolate(List<String> strings) {
-  final r = <Map<String, String?>>[];
+  final rows = <Map<String, String?>>[];
   for (final item in strings) {
     final trimmed = item.trim();
-    if (trimmed.isEmpty) continue;
+    if (trimmed.isEmpty) {
+      continue;
+    }
     try {
       final decoded = jsonDecode(trimmed);
-      if (decoded is! Map) continue;
-      final m = Map<String, dynamic>.from(decoded);
-      final id = m['i']?.toString();
-      if (id == null || id.isEmpty) continue;
-      r.add({
+      if (decoded is! Map) {
+        continue;
+      }
+      final data = Map<String, dynamic>.from(decoded);
+      final id = data['i']?.toString();
+      if (id == null || id.isEmpty) {
+        continue;
+      }
+      rows.add({
         'id': id,
-        't': m['t']?.toString() ?? '',
-        'u': m['u']?.toString() ?? '',
-        'p': m['p']?.toString(),
+        't': data['t']?.toString() ?? '',
+        'u': data['u']?.toString() ?? '',
+        'p': data['p']?.toString(),
       });
     } catch (_) {
-      r.add({'id': trimmed, 't': 'Saved design', 'u': '', 'p': null});
+      rows.add({'id': trimmed, 't': 'Saved design', 'u': '', 'p': null});
     }
   }
-  return r;
+  return rows;
 }
 
-/// Metadata for one inspiration item saved from the gallery (My Designs).
 class SavedDesignMeta {
   const SavedDesignMeta({
     required this.title,
@@ -46,108 +59,91 @@ class SavedDesignMeta {
   final String? productId;
 }
 
-/// Persists "hearted" inspiration gallery items on `users/{uid}.savedDesignStrings`
-/// (array of JSON strings: id, title, preview URL, optional product id).
 class DesignWishlist {
   DesignWishlist._();
 
   static final DesignWishlist instance = DesignWishlist._();
 
   static const firestoreField = 'savedDesignStrings';
+  static const savedDesignEntityType = 'saved_design';
 
   final ValueNotifier<Map<String, SavedDesignMeta>> _savedDesigns =
       ValueNotifier<Map<String, SavedDesignMeta>>({});
 
-  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _userDocSub;
-  bool _firebaseBound = false;
-  bool _applyingRemote = false;
+  SavedDesignsLocalDatasource? _localDatasource;
+  DesignWishlistCloudService? _cloudService;
+  SyncScheduler? _syncScheduler;
+  AppDatabase? _database;
+  SavedDesignSyncHandler? _syncHandler;
+  StreamSubscription<List<HomeownerSavedDesignLocalModel>>? _localSubscription;
+  VoidCallback? _scopeListener;
+  bool _started = false;
+  bool _syncHandlerRegistered = false;
+  HomeownerOwnerScope? _activeScope;
 
   ValueListenable<Map<String, SavedDesignMeta>> get savedDesignsListenable =>
       _savedDesigns;
 
   bool isSaved(String designId) => _savedDesigns.value.containsKey(designId);
 
-  /// Call once after Firebase is initialized so wishlist loads and stays in sync per UID.
   void ensureFirebaseSyncStarted() {
-    if (_firebaseBound) return;
-    _firebaseBound = true;
-    FirebaseAuth.instance.authStateChanges().listen(_onAuthUser);
-    _onAuthUser(FirebaseAuth.instance.currentUser);
-  }
-
-  void _onAuthUser(User? user) {
-    _userDocSub?.cancel();
-    _userDocSub = null;
-    if (user == null) {
-      _savedDesigns.value = {};
+    if (_started) {
       return;
     }
-    final ref = FirebaseFirestore.instance.collection('users').doc(user.uid);
-    _userDocSub = ref.snapshots().listen(
-      (snap) {
-        unawaited(_applyFromFirestore(snap.data()?[firestoreField]));
-      },
-      onError: (Object e, StackTrace st) {
-        HomeownerLogger.error(
-          'firestore_stream_error',
-          <String, Object?>{
-            'feature': 'gallery',
-            'route': 'homeowner_inspiration_gallery',
-            'uid': user.uid,
-            'collection': 'users',
-            'documentPath': 'users/${user.uid}',
-            'operation': 'listenWishlistDocument',
-            'errorType': e.runtimeType.toString(),
-          },
-          error: e,
-          stackTrace: st,
-        );
-        unawaited(
-          reportAppError(
-            screenName: 'DesignWishlist',
-            operation: 'listenWishlistDocument',
-            errorCategory: 'WishlistFirestoreListenError',
-            message: 'Wishlist Firestore listener failed',
-            error: e,
-            stackTrace: st,
-            severity: ErrorSeverity.medium,
-          ),
-        );
-      },
-    );
-  }
-
-  Future<void> _applyFromFirestore(dynamic raw) async {
-    if (raw == null) {
-      _savedDesigns.value = {};
-      return;
-    }
-    if (raw is! List) return;
-    final strings = <String>[];
-    for (final item in raw) {
-      if (item is String) strings.add(item);
-    }
-    _applyingRemote = true;
-    try {
-      if (strings.isEmpty) {
-        _savedDesigns.value = {};
-        return;
+    _started = true;
+    _configureDependencies();
+    final resolver = HomeownerOfflineBootstrap.instance.ownerScopeResolver;
+    _scopeListener = () {
+      final scope = resolver.currentScopeNotifier.value;
+      if (scope != null) {
+        unawaited(_bindScope(scope));
       }
-      final rows = await compute(_parseSavedDesignRowsIsolate, strings);
+    };
+    resolver.currentScopeNotifier.addListener(_scopeListener!);
+    final currentScope = resolver.currentScopeNotifier.value;
+    if (currentScope != null) {
+      unawaited(_bindScope(currentScope));
+    }
+  }
+
+  void _configureDependencies() {
+    final bootstrap = HomeownerOfflineBootstrap.instance;
+    _localDatasource ??= SavedDesignsLocalDatasource(bootstrap.database);
+    _cloudService ??= const DesignWishlistCloudService();
+    _syncScheduler ??= bootstrap.syncScheduler;
+    _database ??= bootstrap.database;
+    _syncHandler ??= SavedDesignSyncHandler(
+      localDatasource: _localDatasource!,
+      ownerScopeResolver: bootstrap.ownerScopeResolver,
+      cloudService: _cloudService!,
+    );
+    if (!_syncHandlerRegistered) {
+      bootstrap.syncHandlerRegistry.register(_syncHandler!);
+      _syncHandlerRegistered = true;
+    }
+  }
+
+  Future<void> _bindScope(HomeownerOwnerScope scope) async {
+    if (_activeScope?.type == scope.type && _activeScope?.id == scope.id) {
+      return;
+    }
+    _activeScope = scope;
+    await _localSubscription?.cancel();
+    _localSubscription = _localDatasource!.watchSavedDesigns(scope).listen((
+      rows,
+    ) {
       final next = <String, SavedDesignMeta>{};
       for (final row in rows) {
-        final id = row['id'];
-        if (id == null || id.isEmpty) continue;
-        final p = row['p'];
-        next[id] = SavedDesignMeta(
-          title: row['t'] ?? '',
-          previewImageUrl: row['u'] ?? '',
-          productId: (p != null && p.isNotEmpty) ? p : null,
+        next[row.designId] = SavedDesignMeta(
+          title: row.title,
+          previewImageUrl: row.previewImageUrl,
+          productId: row.productId,
         );
       }
       _savedDesigns.value = next;
-    } finally {
-      _applyingRemote = false;
+    });
+    if (scope.isUser) {
+      unawaited(refreshSavedDesignsForUser(scope.id));
     }
   }
 
@@ -164,12 +160,18 @@ class DesignWishlist {
 
   static MapEntry<String, SavedDesignMeta>? decodeEntry(String raw) {
     final trimmed = raw.trim();
-    if (trimmed.isEmpty) return null;
+    if (trimmed.isEmpty) {
+      return null;
+    }
     try {
       final decoded = jsonDecode(trimmed);
-      if (decoded is! Map) return null;
+      if (decoded is! Map) {
+        return null;
+      }
       final id = decoded['i']?.toString();
-      if (id == null || id.isEmpty) return null;
+      if (id == null || id.isEmpty) {
+        return null;
+      }
       final title = decoded['t']?.toString() ?? '';
       final url = decoded['u']?.toString() ?? '';
       final pid = decoded['p']?.toString();
@@ -192,58 +194,213 @@ class DesignWishlist {
     String previewImageUrl = '',
     String? productId,
   }) {
-    final next = Map<String, SavedDesignMeta>.from(_savedDesigns.value);
-    if (next.containsKey(designId)) {
-      next.remove(designId);
-    } else {
-      final pid = productId?.trim();
-      next[designId] = SavedDesignMeta(
+    unawaited(
+      _toggleAsync(
+        designId: designId,
         title: title,
-        previewImageUrl: previewImageUrl.trim(),
-        productId: (pid == null || pid.isEmpty) ? null : pid,
-      );
+        previewImageUrl: previewImageUrl,
+        productId: productId,
+      ),
+    );
+  }
+
+  Future<void> _toggleAsync({
+    required String designId,
+    required String title,
+    required String previewImageUrl,
+    String? productId,
+  }) async {
+    _configureDependencies();
+    final scope = await HomeownerOfflineBootstrap.instance.ownerScopeResolver
+        .resolveCurrentScope();
+    final existing = await _localDatasource!.findSavedDesign(
+      scope: scope,
+      designId: designId,
+    );
+    final now = DateTime.now();
+    if (existing != null && !existing.isDeleted) {
+      if (scope.isGuest ||
+          existing.remoteId == null ||
+          existing.remoteId!.isEmpty ||
+          existing.syncStatus == EntitySyncStatus.pendingCreate) {
+        await _localDatasource!.deleteSavedDesign(scope: scope, designId: designId);
+      } else {
+        await _localDatasource!.upsertSavedDesign(
+          existing.copyWith(
+            syncStatus: EntitySyncStatus.pendingDelete,
+            updatedAt: now,
+            deletedAt: now,
+          ),
+        );
+        await _replaceSyncTasksForDesign(
+          ownerScope: scope,
+          designId: designId,
+          remoteId: existing.remoteId,
+          operation: SyncOperation.delete,
+        );
+      }
+      return;
     }
-    _savedDesigns.value = next;
-    if (!_applyingRemote) {
-      unawaited(_persistToFirestore());
+
+    final model = HomeownerSavedDesignLocalModel(
+      designId: designId,
+      ownerScope: scope,
+      remoteId: existing?.remoteId,
+      title: title.trim().isEmpty ? 'Saved design' : title.trim(),
+      previewImageUrl: previewImageUrl.trim(),
+      productId: productId?.trim().isEmpty ?? true ? null : productId?.trim(),
+      syncStatus: scope.isUser
+          ? (existing?.remoteId == null
+                ? EntitySyncStatus.pendingCreate
+                : EntitySyncStatus.pendingUpdate)
+          : EntitySyncStatus.synced,
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+      syncedAt: scope.isUser ? existing?.syncedAt : now,
+      deletedAt: null,
+    );
+    await _localDatasource!.upsertSavedDesign(model);
+    if (scope.isUser) {
+      await _replaceSyncTasksForDesign(
+        ownerScope: scope,
+        designId: designId,
+        remoteId: existing?.remoteId,
+        operation: existing?.remoteId == null
+            ? SyncOperation.create
+            : SyncOperation.update,
+      );
     }
   }
 
-  Future<void> _persistToFirestore() async {
-    final u = FirebaseAuth.instance.currentUser;
-    if (u == null) return;
-    final strings = _savedDesigns.value.entries
-        .map((e) => encodeEntry(e.key, e.value))
-        .toList();
+  Future<void> refreshCurrentScopeSavedDesigns() async {
+    _configureDependencies();
+    final scope = await HomeownerOfflineBootstrap.instance.ownerScopeResolver
+        .resolveCurrentScope();
+    if (!scope.isUser) {
+      return;
+    }
+    await refreshSavedDesignsForUser(scope.id);
+  }
+
+  Future<void> refreshSavedDesignsForUser(String userId) async {
+    _configureDependencies();
+    final scope = HomeownerOwnerScope(
+      type: HomeownerOwnerScopeType.user,
+      id: userId,
+    );
     try {
-      await FirebaseFirestore.instance.collection('users').doc(u.uid).set({
-        firestoreField: strings,
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-    } catch (e, stackTrace) {
-      HomeownerLogger.repositoryWriteError(
-        feature: 'gallery',
-        route: 'homeowner_inspiration_gallery',
-        operation: 'persistWishlistToFirestore',
-        uid: u.uid,
-        durationMs: 0,
-        error: e,
-        stackTrace: stackTrace,
-        fields: <String, Object?>{
-          'collection': 'users',
-          'documentPath': 'users/${u.uid}',
-          'wishlistCount': strings.length,
-        },
+      final strings = await _cloudService!.fetchSavedDesignStrings(userId);
+      final rows = await compute(_parseSavedDesignRowsIsolate, strings);
+      final existingRows = await _localDatasource!.listSavedDesigns(
+        scope,
+        includeDeleted: true,
       );
-      await reportAppError(
-        screenName: 'DesignWishlist',
-        operation: 'persistWishlistToFirestore',
-        errorCategory: 'WishlistFirestoreWriteError',
-        message: 'Wishlist Firestore write failed',
-        error: e,
+      final byDesignId = {for (final row in existingRows) row.designId: row};
+      final remoteIds = <String>{};
+      for (final row in rows) {
+        final designId = row['id'];
+        if (designId == null || designId.isEmpty) {
+          continue;
+        }
+        remoteIds.add(designId);
+        final existing = byDesignId[designId];
+        if (existing != null &&
+            (existing.syncStatus == EntitySyncStatus.pendingCreate ||
+                existing.syncStatus == EntitySyncStatus.pendingUpdate ||
+                existing.syncStatus == EntitySyncStatus.pendingDelete)) {
+          await _localDatasource!.upsertSavedDesign(
+            existing.copyWith(remoteId: designId, syncedAt: DateTime.now()),
+          );
+          continue;
+        }
+        final now = DateTime.now();
+        await _localDatasource!.upsertSavedDesign(
+          HomeownerSavedDesignLocalModel(
+            designId: designId,
+            ownerScope: scope,
+            remoteId: designId,
+            title: row['t']?.trim().isNotEmpty == true
+                ? row['t']!.trim()
+                : 'Saved design',
+            previewImageUrl: row['u']?.trim() ?? '',
+            productId: row['p']?.trim().isNotEmpty == true
+                ? row['p']!.trim()
+                : null,
+            syncStatus: EntitySyncStatus.synced,
+            createdAt: existing?.createdAt ?? now,
+            updatedAt: now,
+            syncedAt: now,
+          ),
+        );
+      }
+      await _localDatasource!.deleteSyncedRowsMissingFromRemote(
+        scope: scope,
+        remoteIds: remoteIds,
+      );
+    } catch (error, stackTrace) {
+      HomeownerLogger.warning(
+        'saved_design_refresh_failed',
+        <String, Object?>{
+          'feature': 'gallery',
+          'route': 'saved_design_wishlist',
+          'uid': userId,
+          'errorType': error.runtimeType.toString(),
+        },
+        error: error,
         stackTrace: stackTrace,
-        severity: ErrorSeverity.high,
       );
     }
+  }
+
+  Future<void> _replaceSyncTasksForDesign({
+    required HomeownerOwnerScope ownerScope,
+    required String designId,
+    required String? remoteId,
+    required SyncOperation operation,
+  }) async {
+    final now = DateTime.now();
+    await _database!.transaction(() async {
+      await (_database!.delete(_database!.syncTaskRecords)..where(
+            (row) =>
+                row.ownerScopeType.equals(ownerScope.scopeTypeValue) &
+                row.ownerScopeId.equals(ownerScope.id) &
+                row.entityType.equals(savedDesignEntityType) &
+                row.entityLocalId.equals(designId) &
+                row.status.isNotIn(<String>[
+                  SyncTaskStatus.completed.name,
+                  SyncTaskStatus.cancelled.name,
+                ]),
+          ))
+          .go();
+      await _database!.into(_database!.syncTaskRecords).insert(
+            SyncTaskRecordsCompanion.insert(
+              id: _generateTaskId(),
+              ownerScopeType: ownerScope.scopeTypeValue,
+              ownerScopeId: ownerScope.id,
+              entityType: savedDesignEntityType,
+              entityLocalId: designId,
+              operation: operation.name,
+              status: SyncTaskStatus.pending.name,
+              idempotencyKey: ownerScope.idempotencyKey(
+                entityType: savedDesignEntityType,
+                localId: designId,
+              ),
+              createdAt: now,
+              updatedAt: now,
+              remoteId: Value(remoteId),
+            ),
+          );
+    });
+    _syncScheduler?.triggerNow();
+  }
+
+  String _generateTaskId() {
+    const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    final random = Random.secure();
+    final buffer = StringBuffer('sync_');
+    for (var index = 0; index < 20; index++) {
+      buffer.write(alphabet[random.nextInt(alphabet.length)]);
+    }
+    return buffer.toString();
   }
 }

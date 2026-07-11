@@ -6,6 +6,7 @@ import 'package:app/shared/widgets/embedded_svg_picture.dart';
 import 'package:app/shared/widgets/estimate_folder_icons.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/estimates/shared/data/services/saved_estimate_cloud_service.dart';
+import 'package:app/features/estimates/shared/presentation/support/estimate_draft_support.dart';
 import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_feature_access.dart';
 import 'package:app/features/estimates/shared/data/services/material_pricing_service.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
@@ -832,7 +833,7 @@ class _HomeOwnerAluminumPanelsSummaryPageState
       }
     }
 
-    HomeownerEstimateFeatureAccess.deleteEstimate(widget.designId);
+    await HomeownerEstimateFeatureAccess.deleteEstimate(widget.designId);
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -941,13 +942,10 @@ class _HomeOwnerAluminumPanelsSummaryPageState
   }
 
   Future<void> _saveToFirebaseAndLocal({bool triggerGlow = true}) async {
-    HomeownerEstimateFeatureAccess.saveEstimate(
-      designId: widget.designId,
-      title: widget.title,
-      triggerGlow: triggerGlow,
-    );
     final estPayload = <String, dynamic>{
       'type': widget.flowLabel,
+      'title': widget.title,
+      'designId': widget.designId,
       'lengthText': _lengthText,
       'heightText': _heightText,
       'panelCount': _panelCount,
@@ -957,12 +955,25 @@ class _HomeOwnerAluminumPanelsSummaryPageState
       if ((widget.previewImageAsset ?? '').trim().isNotEmpty)
         'previewImageAsset': widget.previewImageAsset!.trim(),
     };
+    await HomeownerEstimateFeatureAccess.saveEstimate(
+      designId: widget.designId,
+      title: widget.title,
+      folderIconId: _folderIconId,
+      flowLabel: widget.flowLabel,
+      lengthText: _lengthText,
+      heightText: _heightText,
+      detailPayload: estPayload,
+      triggerGlow: triggerGlow,
+    );
     await const SavedEstimateCloudService().saveEstimate(
       designId: widget.designId,
       title: widget.title,
       payload: estPayload,
       folderIconId: _folderIconId,
       screenName: 'HomeOwnerAluminumPanelsSummaryPage',
+    );
+    await HomeownerEstimateFeatureAccess.deleteDraft(
+      EstimateDraftFlowTypes.aluminumPanels,
     );
   }
 

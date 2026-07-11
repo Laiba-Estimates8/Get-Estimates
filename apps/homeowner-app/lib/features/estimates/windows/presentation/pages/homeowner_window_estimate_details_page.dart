@@ -5,6 +5,8 @@ import 'package:app/shared/widgets/estimate_folder_icons.dart';
 import 'package:app/features/estimates/windows/presentation/support/window_estimate_new_tab_seed.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/features/estimates/shared/domain/support/aluminum_company_options.dart';
+import 'package:app/features/estimates/shared/presentation/support/estimate_draft_support.dart';
+import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_feature_access.dart';
 import 'package:app/features/estimates/shared/domain/support/upvc_material_origin_options.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
@@ -170,6 +172,7 @@ class _HomeOwnerWindowEstimateDetailsPageState
   String _selectedMaterial = 'UPVC';
   late List<_WindowEstimateDraft> _windowDrafts;
   Set<String> _highlightMissing = <String>{};
+  bool _isSavingRouteDraft = false;
 
   /// When opened from the type step for a secondary window, pop back with merged
   /// [windowEstimates] instead of pushing the type route again.
@@ -426,6 +429,7 @@ class _HomeOwnerWindowEstimateDetailsPageState
         .clamp(0, _windowDrafts.length - 1)
         .toInt();
     _loadDraftToInputs(_windowDrafts[_selectedWindowIndex]);
+    _saveFlowDraft();
   }
 
   void _mergeDraftJsonOntoEstimateRow(
@@ -513,6 +517,37 @@ class _HomeOwnerWindowEstimateDetailsPageState
       ..glassType = _selectedGlassType
       ..glassThickness = _selectedGlassThickness
       ..gauge = _selectedGauge;
+    _saveFlowDraft();
+  }
+
+  Future<void> _saveFlowDraft() async {
+    if (!_didInitializeFromArgs || _isSavingRouteDraft) return;
+    _isSavingRouteDraft = true;
+    final payload = <String, dynamic>{
+      'materialType': _selectedMaterial,
+      'windowCount': _windowDrafts.length,
+      'selectedWindowIndex': _selectedWindowIndex,
+      'windowEstimates': _windowDrafts.map((draft) => draft.toJson()).toList(),
+      if (_flowEstimateName.isNotEmpty) 'estimateName': _flowEstimateName,
+      'folderIconId': _flowFolderIconId,
+    };
+    if (_selectedMaterial == 'Aluminum' && _selectedCompany.trim().isNotEmpty) {
+      payload['company'] = _selectedCompany.trim();
+    }
+    if (_selectedMaterial == 'UPVC' &&
+        _selectedMaterialOrigin.trim().isNotEmpty) {
+      payload['materialOrigin'] = _selectedMaterialOrigin.trim();
+    }
+    try {
+      await HomeownerEstimateFeatureAccess.saveDraft(
+        draftId: EstimateDraftFlowTypes.windows,
+        flowType: EstimateDraftFlowTypes.windows,
+        draftKey: EstimateDraftKeys.latest,
+        payload: payload,
+      );
+    } finally {
+      _isSavingRouteDraft = false;
+    }
   }
 
   List<String> get _aluminumGaugeOptionsForSelectedGlaze {

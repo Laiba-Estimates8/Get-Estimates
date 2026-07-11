@@ -1,5 +1,7 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/features/estimates/shared/domain/support/aluminum_glass_color_options.dart';
+import 'package:app/features/estimates/shared/presentation/support/estimate_draft_support.dart';
+import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_feature_access.dart';
 import 'package:app/shared/widgets/estimate_folder_icons.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
@@ -31,6 +33,7 @@ class _HomeOwnerAluminumPanelsDetailsPageState
   String _routeHeight = '';
   String _estimateName = '';
   String _folderIconId = EstimateFolderIcons.defaultId;
+  bool _isSavingDraft = false;
 
   static const int _importedHandleIndex = 3;
 
@@ -149,6 +152,7 @@ class _HomeOwnerAluminumPanelsDetailsPageState
         }
       }
     });
+    _saveFlowDraft();
   }
 
   @override
@@ -186,6 +190,32 @@ class _HomeOwnerAluminumPanelsDetailsPageState
           !_draftIsEmpty(_panelDrafts[i - 1])) {
         _panelDrafts[i] = _copyDraftFrom(_panelDrafts[i - 1]);
       }
+    }
+    _saveFlowDraft();
+  }
+
+  Future<void> _saveFlowDraft() async {
+    if (!_didInitFromArgs || _isSavingDraft) return;
+    _isSavingDraft = true;
+    try {
+      await HomeownerEstimateFeatureAccess.saveDraft(
+        draftId: EstimateDraftFlowTypes.aluminumPanels,
+        flowType: EstimateDraftFlowTypes.aluminumPanels,
+        draftKey: EstimateDraftKeys.latest,
+        payload: <String, dynamic>{
+          'panelCount': _panelCount,
+          'selectedPanelIndex': _selectedPanelIndex,
+          'panelDrafts': [
+            for (final m in _panelDrafts) Map<String, dynamic>.from(m),
+          ],
+          'length': _routeLength,
+          'height': _routeHeight,
+          'estimateName': _estimateName,
+          'folderIconId': _folderIconId,
+        },
+      );
+    } finally {
+      _isSavingDraft = false;
     }
   }
 
@@ -299,7 +329,10 @@ class _HomeOwnerAluminumPanelsDetailsPageState
           data: data,
           label: 'Panel ${i + 1}',
           selected: _selectedPanelIndex == i,
-          onTap: () => setState(() => _selectedPanelIndex = i),
+          onTap: () => setState(() {
+            _selectedPanelIndex = i;
+            _saveFlowDraft();
+          }),
         ),
       ],
       SizedBox(width: data.sx(12)),
@@ -316,6 +349,7 @@ class _HomeOwnerAluminumPanelsDetailsPageState
             _panelDrafts.add(<String, dynamic>{});
           }
           _selectedPanelIndex = _panelCount - 1;
+          _saveFlowDraft();
         }),
       ),
     ];
@@ -476,7 +510,10 @@ class _HomeOwnerAluminumPanelsDetailsPageState
             data,
             _panelSwatchesForActiveDraft(),
             (_activeDraft()['panelColor'] ?? '').toString(),
-            (name) => setState(() => _activeDraft()['panelColor'] = name),
+            (name) => setState(() {
+              _activeDraft()['panelColor'] = name;
+              _saveFlowDraft();
+            }),
           ),
         ],
       ),
@@ -531,7 +568,10 @@ class _HomeOwnerAluminumPanelsDetailsPageState
           .toList(),
       onChanged: (v) {
         if (v == null) return;
-        setState(() => d['glassType'] = v);
+        setState(() {
+          d['glassType'] = v;
+          _saveFlowDraft();
+        });
       },
     );
   }
@@ -641,7 +681,10 @@ class _HomeOwnerAluminumPanelsDetailsPageState
         itemBuilder: (context, index) {
           final isSelected = selectedName == labels[index];
           return InkWell(
-            onTap: () => setState(() => d['glassColor'] = labels[index]),
+            onTap: () => setState(() {
+              d['glassColor'] = labels[index];
+              _saveFlowDraft();
+            }),
             borderRadius: BorderRadius.circular(data.sr(6)),
             child: SizedBox(
               width: data.sx(72).clamp(68.0, 78.0),
