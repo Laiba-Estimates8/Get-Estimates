@@ -1,6 +1,5 @@
-import 'dart:convert';
-
 import 'package:app/core/persistence/database/app_database.dart';
+import 'package:app/core/persistence/storage/firestore_safe_json_codec.dart';
 import 'package:app/shared/models/entity_sync_status.dart';
 import 'package:app/shared/models/homeowner_owner_scope.dart';
 
@@ -35,7 +34,7 @@ class HomeownerSavedEstimateLocalModel {
 
   bool get isDeleted => deletedAt != null;
 
-  String get detailPayloadJson => jsonEncode(detailPayload);
+  String get detailPayloadJson => encodeFirestoreSafeJson(detailPayload);
 
   factory HomeownerSavedEstimateLocalModel.fromRecord(
     HomeownerSavedEstimateRecord record,
@@ -90,13 +89,6 @@ class HomeownerSavedEstimateLocalModel {
   }
 
   static Map<String, dynamic> _decodeJsonMap(String raw) {
-    final decoded = jsonDecode(raw);
-    if (decoded is Map<String, dynamic>) {
-      return decoded;
-    }
-    if (decoded is Map) {
-      return decoded.map((key, value) => MapEntry(key.toString(), value));
-    }
-    return <String, dynamic>{};
+    return decodeFirestoreSafeJsonMap(raw);
   }
 }

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:app/core/persistence/database/app_database.dart';
+import 'package:app/core/persistence/storage/firestore_safe_json_codec.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_item.dart';
 
 class HomeownerInspirationGalleryLocalModel {
@@ -65,7 +66,7 @@ class HomeownerInspirationGalleryLocalModel {
   String get architectureLayoutLockedJson =>
       jsonEncode(architectureLayoutLocked);
 
-  String get sourcePayloadJson => jsonEncode(sourcePayload);
+  String get sourcePayloadJson => encodeFirestoreSafeJson(sourcePayload);
 
   InspirationGalleryItem toEntity() {
     return InspirationGalleryItem(
@@ -149,8 +150,6 @@ class HomeownerInspirationGalleryLocalModel {
   }
 
   static Map<String, dynamic> _decodeJsonMap(String jsonValue) {
-    final decoded = jsonDecode(jsonValue);
-    if (decoded is! Map) return const <String, dynamic>{};
-    return Map<String, dynamic>.from(decoded);
+    return decodeFirestoreSafeJsonMap(jsonValue);
   }
 }
