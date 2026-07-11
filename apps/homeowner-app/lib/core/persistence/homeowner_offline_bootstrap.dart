@@ -1,5 +1,6 @@
 import 'package:app/core/persistence/database/app_database.dart';
 import 'package:app/core/persistence/homeowner_owner_scope_resolver.dart';
+import 'package:app/core/persistence/security/homeowner_local_encryption_service.dart';
 import 'package:app/core/persistence/storage/homeowner_hive_storage.dart';
 import 'package:app/core/sync/sync_backoff_policy.dart';
 import 'package:app/core/sync/sync_handler_registry.dart';
@@ -16,6 +17,7 @@ class HomeownerOfflineBootstrap {
 
   Future<void>? _initializing;
 
+  late final HomeownerLocalEncryptionService encryptionService;
   late final HomeownerHiveStorage hiveStorage;
   late final HomeownerOwnerScopeResolver ownerScopeResolver;
   late final AppDatabase database;
@@ -30,13 +32,19 @@ class HomeownerOfflineBootstrap {
   }
 
   Future<void> _initialize() async {
-    hiveStorage = await HomeownerHiveStorage.initialize();
+    encryptionService = HomeownerLocalEncryptionService();
+    final encryptionKeys = await encryptionService.loadOrCreateKeys();
+    hiveStorage = await HomeownerHiveStorage.initialize(
+      encryptionKeyBytes: encryptionKeys.hiveAesKeyBytes,
+    );
     ownerScopeResolver = HomeownerOwnerScopeResolver(
       hiveStorage: hiveStorage,
     );
     await ownerScopeResolver.ensureInitialized();
 
-    database = AppDatabase();
+    database = AppDatabase(
+      encryptionPassphrase: encryptionKeys.databasePassphrase,
+    );
     await database.ensureReady();
 
     syncHandlerRegistry = SyncHandlerRegistry();
