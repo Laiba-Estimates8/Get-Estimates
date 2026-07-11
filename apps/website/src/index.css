@@ -523,7 +523,7 @@ h1, h2, h3, h4, h5, h6 {
   font-weight: 700;
   line-height: 1.1;
   margin: 0 0 var(--space-xl) 0;
-  letter-spacing: -0.02em;
+  letter-spacing: 0;
   color: #ffffff;
 }
 
@@ -695,7 +695,7 @@ h1, h2, h3, h4, h5, h6 {
   font-weight: 600;
   font-size: var(--font-size-xs);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0;
   margin-bottom: var(--space-xs);
 }
 
@@ -711,7 +711,7 @@ h1, h2, h3, h4, h5, h6 {
   color: rgba(255, 255, 255, 0.7);
   font-size: var(--font-size-xs);
   text-transform: uppercase;
-  letter-spacing: 0.1em;
+  letter-spacing: 0;
   animation: bounce 2s infinite;
 }
 
@@ -899,7 +899,7 @@ h1, h2, h3, h4, h5, h6 {
   font-weight: 600;
   color: var(--color-primary);
   text-transform: uppercase;
-  letter-spacing: 0.1em;
+  letter-spacing: 0;
   margin-bottom: 16px;
 }
 
@@ -2147,7 +2147,7 @@ h1, h2, h3, h4, h5, h6 {
   color: white;
   margin: 0 0 20px 0;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0;
   position: relative;
   padding-bottom: 12px;
 }
@@ -2336,7 +2336,7 @@ h1, h2, h3, h4, h5, h6 {
   font-weight: 600;
   color: var(--color-primary);
   text-transform: uppercase;
-  letter-spacing: 0.1em;
+  letter-spacing: 0;
   margin-bottom: 16px;
 }
 
@@ -2465,7 +2465,7 @@ h1, h2, h3, h4, h5, h6 {
   font-weight: 600;
   color: var(--color-primary);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0;
   margin-bottom: 12px;
 }
 
@@ -2563,7 +2563,7 @@ h1, h2, h3, h4, h5, h6 {
   font-weight: 600;
   color: var(--color-primary);
   text-transform: uppercase;
-  letter-spacing: 0.1em;
+  letter-spacing: 0;
   margin-bottom: 16px;
 }
 
@@ -2672,7 +2672,7 @@ h1, h2, h3, h4, h5, h6 {
   font-weight: 600;
   color: var(--color-text-light);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0;
   margin-bottom: 2px;
 }
 
@@ -2707,7 +2707,7 @@ h1, h2, h3, h4, h5, h6 {
   font-weight: 600;
   color: var(--color-primary);
   text-transform: uppercase;
-  letter-spacing: 0.1em;
+  letter-spacing: 0;
   margin-bottom: 16px;
 }
 
@@ -2769,7 +2769,7 @@ h1, h2, h3, h4, h5, h6 {
   font-size: 12px;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0;
 }
 
 .pricing-card__name {
@@ -2916,7 +2916,7 @@ h1, h2, h3, h4, h5, h6 {
   font-size: 12px;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0;
 }
 
 .final-cta-section__title {
@@ -3644,7 +3644,7 @@ h1, h2, h3, h4, h5, h6 {
   font-size: var(--font-size-xs);
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0;
 }
 
 .blog-card-content {
@@ -3741,7 +3741,7 @@ h1, h2, h3, h4, h5, h6 {
   font-size: var(--font-size-xs);
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0;
 }
 
 .post-date, .read-time {
@@ -3877,5 +3877,5 @@ h1, h2, h3, h4, h5, h6 {
   font-kerning: normal;
   font-variant-ligatures: normal;
   text-rendering: optimizeLegibility;
-  letter-spacing: -0.01em;
+  letter-spacing: 0;
 }

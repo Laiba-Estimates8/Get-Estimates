@@ -21,3 +21,6 @@ This folder tracks day-wise changes for `apps/website`.
 - Update this folder whenever website code, UX, or behavior changes.
 - Add new day files in `YYYY-MM-DD.md` format.
 - Keep entries end-user first and include verification status.
+# 2026-07-11
+
+- Improved the inspiration gallery layout so mixed image shapes render in a cleaner, more consistent grid.

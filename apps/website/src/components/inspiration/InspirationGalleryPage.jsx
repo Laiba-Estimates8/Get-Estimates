@@ -100,6 +100,10 @@ function buildFilterChips() {
   return ROOM_GALLERY_FILTERS;
 }
 
+function getGalleryCardShape(item) {
+  return item?.height === "tall" ? "tall" : "square";
+}
+
 function readGallerySearchQuery() {
   if (typeof window === "undefined") return "";
   return new URLSearchParams(window.location.search).get("q") ?? "";
@@ -126,7 +130,6 @@ function readGallerySubCategoryQuery(categoryId = "") {
 export function InspirationGalleryPage() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [imageAspectRatios, setImageAspectRatios] = useState({});
   const [activeFilter, setActiveFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState(() => readGallerySearchQuery());
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
@@ -291,29 +294,6 @@ export function InspirationGalleryPage() {
   }, [filterMenuOpen]);
 
   const filters = useMemo(() => buildFilterChips(), []);
-
-  const getFallbackAspectRatio = (item) => {
-    if (item.height === "tall") return "4 / 5";
-    if (item.height === "short") return "4 / 3";
-    return "1 / 1";
-  };
-
-  const getResolvedAspectRatio = (item) => imageAspectRatios[item.id] ?? getFallbackAspectRatio(item);
-
-  const rememberImageAspectRatio = (itemId, event) => {
-    const { naturalWidth, naturalHeight } = event.currentTarget;
-    if (!naturalWidth || !naturalHeight) return;
-
-    const normalizedWidth = Math.max(1, Math.round(naturalWidth));
-    const normalizedHeight = Math.max(1, Math.round(naturalHeight));
-    const nextRatio = `${normalizedWidth} / ${normalizedHeight}`;
-
-    setImageAspectRatios((current) => (
-      current[itemId] === nextRatio
-        ? current
-        : { ...current, [itemId]: nextRatio }
-    ));
-  };
   const advancedFilterCount =
     (filterCategoryId ? 1 : 0) +
     (filterSubCategoryId ? 1 : 0) +
@@ -655,8 +635,7 @@ export function InspirationGalleryPage() {
                     return (
                       <article
                         key={item.id}
-                        className="inspiration-page__card"
-                        style={{ "--inspiration-card-ratio": getResolvedAspectRatio(item) }}
+                        className={`inspiration-page__card inspiration-page__card--${getGalleryCardShape(item)}`}
                       >
                         <button
                           type="button"
@@ -674,7 +653,6 @@ export function InspirationGalleryPage() {
                             fetchPriority={index < 4 ? "high" : "auto"}
                             decoding="async"
                             draggable="false"
-                            onLoad={(event) => rememberImageAspectRatio(item.id, event)}
                             onError={(event) => {
                               if (item.fallbackImageUrl && event.currentTarget.src !== item.fallbackImageUrl) {
                                 event.currentTarget.src = item.fallbackImageUrl;

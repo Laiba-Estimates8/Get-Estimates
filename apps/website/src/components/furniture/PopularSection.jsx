@@ -12,7 +12,7 @@ const POPULAR_SUB_CATEGORIES = [
     image: "/subcategories/safety-grills.jpg",
   },
   {
-    name: "Kitchen Wardrobes",
+    name: "Kitchen Cabinets",
     categoryId: "wardrobe_panels",
     subCategoryId: "kitchen_wardrobes",
     image: "/subcategories/kitchen-wardrobes.jpg",
