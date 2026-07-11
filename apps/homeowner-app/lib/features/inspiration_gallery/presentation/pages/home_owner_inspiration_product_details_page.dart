@@ -62,6 +62,7 @@ class _InspirationProductDetailsViewModel {
     this.railingsGrillsLine,
     this.ceilingRoomId,
     this.hideActionButtons = false,
+    this.forceGalleryBackRoute = false,
 
     this.inspirationGalleryBackArguments = const <String, dynamic>{},
     this.homeownerEstimateName,
@@ -113,6 +114,7 @@ class _InspirationProductDetailsViewModel {
   /// e.g. `kitchen` from Ceilings hub.
   final String? ceilingRoomId;
   final bool hideActionButtons;
+  final bool forceGalleryBackRoute;
   final Map<String, dynamic> inspirationGalleryBackArguments;
   final String? homeownerEstimateName;
   final String folderIconId;
@@ -198,6 +200,8 @@ class _InspirationProductDetailsViewModel {
       ceilingRoomId: RouteArgs.string(args, 'ceilingRoomId'),
       hideActionButtons:
           RouteArgs.boolValue(args, 'hideProductActions') ?? false,
+      forceGalleryBackRoute:
+          RouteArgs.boolValue(args, 'forceGalleryBackRoute') ?? false,
       inspirationGalleryBackArguments: galleryBackArgs,
       homeownerEstimateName: RouteArgs.string(args, 'homeownerEstimateName'),
       folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(args),
@@ -525,6 +529,28 @@ class _HomeOwnerInspirationProductDetailsPageState
     _loadMaterialPriceFromProduct();
   }
 
+  void _goToInspirationGallery(BuildContext context) {
+    AppRouter.go(
+      context,
+      AppRouter.homeOwnerInspirationGallery,
+      arguments: w.inspirationGalleryBackArguments.isNotEmpty
+          ? w.inspirationGalleryBackArguments
+          : null,
+    );
+  }
+
+  void _handleBackNavigation(BuildContext context) {
+    if (w.forceGalleryBackRoute) {
+      _goToInspirationGallery(context);
+      return;
+    }
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+      return;
+    }
+    _goToInspirationGallery(context);
+  }
+
   Future<void> _loadMaterialPriceFromProduct() async {
     try {
       final pid = await _resolveLinkedProductId();
@@ -789,30 +815,39 @@ class _HomeOwnerInspirationProductDetailsPageState
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return ResponsivePage(
-      designWidth: _kInspProductDetailsDesignW,
-      designHeight: _kInspProductDetailsDesignH,
-      backgroundColor: isDark
-          ? AppColors.darkBackground
-          : const Color(0xFFF0F5F3),
-      statusBarForegroundColor: Colors.white,
-      builder: (context, data) {
-        if (_vm == null) {
-          return Scaffold(
-            backgroundColor: isDark
-                ? AppColors.darkBackground
-                : const Color(0xFFF0F5F3),
-            body: Center(
-              child: const CircularProgressIndicator(color: Color(0xFF4B8F6F)),
-            ),
-          );
-        }
-        final showPayRemainingActionSection =
-            w.hideActionButtons && _architectureTerm2RemainingLabel != null;
+    final allowNativePop = _vm == null || !w.forceGalleryBackRoute;
+    return PopScope(
+      canPop: allowNativePop,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop || _vm == null || !w.forceGalleryBackRoute) return;
+        _goToInspirationGallery(context);
+      },
+      child: ResponsivePage(
+        designWidth: _kInspProductDetailsDesignW,
+        designHeight: _kInspProductDetailsDesignH,
+        backgroundColor: isDark
+            ? AppColors.darkBackground
+            : const Color(0xFFF0F5F3),
+        statusBarForegroundColor: Colors.white,
+        builder: (context, data) {
+          if (_vm == null) {
+            return Scaffold(
+              backgroundColor: isDark
+                  ? AppColors.darkBackground
+                  : const Color(0xFFF0F5F3),
+              body: Center(
+                child: const CircularProgressIndicator(
+                  color: Color(0xFF4B8F6F),
+                ),
+              ),
+            );
+          }
+          final showPayRemainingActionSection =
+              w.hideActionButtons && _architectureTerm2RemainingLabel != null;
 
-        final showActionSection = !w.hideActionButtons;
-        final showStickyFloater =
-            showActionSection || showPayRemainingActionSection;
+          final showActionSection = !w.hideActionButtons;
+          final showStickyFloater =
+              showActionSection || showPayRemainingActionSection;
 
         /// Clearance stacked above system home indicator — always reserve even when the
         /// product action card is hidden, or the layout thinks the viewport is huge.
@@ -878,91 +913,92 @@ class _HomeOwnerInspirationProductDetailsPageState
                 maxWidth: 920,
               )
             : data.width - data.sx(16);
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            if (useTabletShowcaseLayout)
-              Padding(
-                padding: EdgeInsets.only(
-                  bottom:
-                      stackedBottomInset +
-                      stickyActionFloaterReserve +
-                      gapBetweenContainers +
-                      responsiveNavSpacer,
-                ),
-                child: _buildTabletShowcaseLayout(
-                  context,
-                  data,
-                  expandedDescriptionViewportHeight:
-                      expandedDescViewportHeight,
-                ),
-              )
-            else
-              Column(
-                children: [
-                  _buildHero(context, data),
-                  Expanded(
-                    child: Padding(
-                      padding: EdgeInsets.only(
-                        bottom: mobileFixedPanelBottomReserve,
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              if (useTabletShowcaseLayout)
+                Padding(
+                  padding: EdgeInsets.only(
+                    bottom:
+                        stackedBottomInset +
+                        stickyActionFloaterReserve +
+                        gapBetweenContainers +
+                        responsiveNavSpacer,
+                  ),
+                  child: _buildTabletShowcaseLayout(
+                    context,
+                    data,
+                    expandedDescriptionViewportHeight:
+                        expandedDescViewportHeight,
+                  ),
+                )
+              else
+                Column(
+                  children: [
+                    _buildHero(context, data),
+                    Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                          bottom: mobileFixedPanelBottomReserve,
+                        ),
+                        child: _buildDetailsCard(
+                          context,
+                          data,
+                          expandedDescriptionViewportHeight:
+                              expandedDescViewportHeight,
+                          fillAvailableHeight: true,
+                        ),
                       ),
-                      child: _buildDetailsCard(
+                    ),
+                  ],
+                ),
+              if (showStickyFloater)
+                Positioned(
+                  left: (data.width - stickyFloaterWidth) / 2,
+                  bottom: stackedBottomInset,
+                  child: Material(
+                    color: Colors.transparent,
+                    child: Container(
+                      width: stickyFloaterWidth,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: data.sx(12),
+                        vertical: data.sy(10),
+                      ),
+                      decoration: BoxDecoration(
+                        color: isDark ? AppColors.darkSurface : Colors.white,
+                        borderRadius: BorderRadius.circular(data.sr(16)),
+                        boxShadow: AppColors.summaryPrimaryCardShadow,
+                      ),
+                      child: _buildStickyActionStrip(
                         context,
                         data,
-                        expandedDescriptionViewportHeight:
-                            expandedDescViewportHeight,
-                        fillAvailableHeight: true,
+                        primaryCtaLabel: showPayRemainingActionSection
+                            ? 'Pay Remaining'
+                            : null,
+                        onPrimaryCta: showPayRemainingActionSection
+                            ? () => _handlePayRemaining(context)
+                            : null,
                       ),
                     ),
                   ),
-                ],
-              ),
-            if (showStickyFloater)
+                ),
               Positioned(
                 left: (data.width - stickyFloaterWidth) / 2,
-                bottom: stackedBottomInset,
-                child: Material(
-                  color: Colors.transparent,
-                  child: Container(
-                    width: stickyFloaterWidth,
-                    padding: EdgeInsets.symmetric(
-                      horizontal: data.sx(12),
-                      vertical: data.sy(10),
-                    ),
-                    decoration: BoxDecoration(
-                      color: isDark ? AppColors.darkSurface : Colors.white,
-                      borderRadius: BorderRadius.circular(data.sr(16)),
-                      boxShadow: AppColors.summaryPrimaryCardShadow,
-                    ),
-                    child: _buildStickyActionStrip(
-                      context,
-                      data,
-                      primaryCtaLabel: showPayRemainingActionSection
-                          ? 'Pay Remaining'
-                          : null,
-                      onPrimaryCta: showPayRemainingActionSection
-                          ? () => _handlePayRemaining(context)
-                          : null,
-                    ),
-                  ),
+                right: 0,
+                bottom: 0,
+                child: HomeOwnerBottomNav(
+                  data: data,
+                  activeTab: HomeOwnerNavTab.home,
+                  disableActiveState: true,
+                  useViewPaddingBottomInset: true,
+                  onTabSelected: (i) =>
+                      HomeOwnerBottomNav.navigateToDashboardTab(context, i),
                 ),
               ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: HomeOwnerBottomNav(
-                data: data,
-                activeTab: HomeOwnerNavTab.home,
-                disableActiveState: true,
-                useViewPaddingBottomInset: true,
-                onTabSelected: (i) =>
-                    HomeOwnerBottomNav.navigateToDashboardTab(context, i),
-              ),
-            ),
-          ],
-        );
-      },
+            ],
+          );
+        },
+      ),
     );
   }
 
@@ -993,19 +1029,7 @@ class _HomeOwnerInspirationProductDetailsPageState
                 data: data,
                 title: '',
                 foregroundColor: const Color(0xFF22141E),
-                onBack: () {
-                  if (Navigator.of(context).canPop()) {
-                    Navigator.of(context).pop();
-                    return;
-                  }
-                  AppRouter.go(
-                    context,
-                    AppRouter.homeOwnerInspirationGallery,
-                    arguments: w.inspirationGalleryBackArguments.isNotEmpty
-                        ? w.inspirationGalleryBackArguments
-                        : null,
-                  );
-                },
+                onBack: () => _handleBackNavigation(context),
               ),
               SizedBox(height: data.sy(18)),
               Row(
@@ -1192,19 +1216,7 @@ class _HomeOwnerInspirationProductDetailsPageState
               data: data,
               title: '',
               foregroundColor: Colors.white,
-              onBack: () {
-                if (Navigator.of(context).canPop()) {
-                  Navigator.of(context).pop();
-                  return;
-                }
-                AppRouter.go(
-                  context,
-                  AppRouter.homeOwnerInspirationGallery,
-                  arguments: w.inspirationGalleryBackArguments.isNotEmpty
-                      ? w.inspirationGalleryBackArguments
-                      : null,
-                );
-              },
+              onBack: () => _handleBackNavigation(context),
             ),
           ),
           if (_galleryImages.length > 1)
