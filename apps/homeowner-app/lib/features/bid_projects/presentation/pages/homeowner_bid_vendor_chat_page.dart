@@ -40,6 +40,7 @@ class _HomeOwnerBidVendorChatPageState
   final ScrollController _scroll = ScrollController();
 
   StreamSubscription<List<HomeownerBidChatMessage>>? _sub;
+  Stream<HomeownerBidChatContext?>? _chatContextStream;
   List<HomeownerBidChatMessage> _messages = [];
 
   bool _routeParsed = false;
@@ -63,6 +64,13 @@ class _HomeOwnerBidVendorChatPageState
     _vendorId = RouteArgs.string(a, 'vendorId') ?? '';
     _peerTitle = RouteArgs.string(a, 'peerTitle') ?? 'Chat';
     HomeownerMessagingCenter.instance.ensureStarted();
+    if (_bidProjectId.isNotEmpty && _vendorId.isNotEmpty) {
+      _chatContextStream = FirestoreHomeownerBidProjectsRepository.instance
+          .watchBidChatContext(
+            bidProjectId: _bidProjectId,
+            vendorId: _vendorId,
+          );
+    }
     _attachListener();
   }
 
@@ -454,11 +462,7 @@ class _HomeOwnerBidVendorChatPageState
             _buildHeader(context, data, _peerTitle),
             Expanded(
               child: StreamBuilder<HomeownerBidChatContext?>(
-                stream: FirestoreHomeownerBidProjectsRepository.instance
-                    .watchBidChatContext(
-                      bidProjectId: _bidProjectId,
-                      vendorId: _vendorId,
-                    ),
+                stream: _chatContextStream,
                 builder: (context, contextSnap) {
                   final chatContext = contextSnap.data;
                   final project = chatContext?.projectData;
