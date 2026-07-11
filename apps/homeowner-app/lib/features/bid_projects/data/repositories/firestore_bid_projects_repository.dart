@@ -136,17 +136,27 @@ class FirestoreHomeownerBidProjectsRepository
     required String lastMessageType,
     required String lastSenderId,
   }) async {
+    final activeUid =
+        HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid ?? '';
+    if (activeUid.isEmpty) {
+      throw StateError('Sign in to update vendor chat summary.');
+    }
     final projectSnap = await _firestore
         .collection('bid_projects')
         .doc(bidProjectId)
         .get();
     final project = projectSnap.data();
     if (project == null) return;
+    final homeownerId = (project['homeownerId'] ?? '').toString().trim();
+    if (homeownerId.isEmpty || homeownerId != activeUid) {
+      throw StateError(
+        'You can only update vendor chats for your own bid project.',
+      );
+    }
     final projectTitle =
         (project['projectTitle'] ?? project['scope'] ?? 'Project')
             .toString()
             .trim();
-    final homeownerId = (project['homeownerId'] ?? '').toString().trim();
     final homeownerName = (project['homeownerName'] ?? 'Customer')
         .toString()
         .trim();
