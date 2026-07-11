@@ -1120,6 +1120,15 @@ service cloud.firestore {
       allow get: if isSignedIn() &&
         canReadBidProjectDocument(projectId, resource.data);
       allow list: if isSignedIn() &&
+        resource.data.homeownerId is string &&
+        resource.data.homeownerId == request.auth.uid;
+      allow list: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeBidStaff() ||
+        isProjectAdminUid() ||
+        isEmailSuperAdmin()
+      );
+      allow list: if isSignedIn() &&
         canListBidProject(resource.data);
       allow create: if isSignedIn() &&
         isHomeownerAppUser() &&
