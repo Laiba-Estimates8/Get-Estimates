@@ -5,6 +5,7 @@ import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/firebase_options.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
@@ -145,6 +146,32 @@ class FirebaseInitializer {
     if (!_coreInitialized) return;
     if (_servicesInitialized) return;
     _servicesInitialized = true;
+
+    try {
+      await FirebaseAppCheck.instance.activate(
+        providerAndroid: kDebugMode
+            ? const AndroidDebugProvider()
+            : const AndroidPlayIntegrityProvider(),
+        providerApple: kDebugMode
+            ? const AppleDebugProvider()
+            : const AppleDeviceCheckProvider(),
+      );
+      appDebugLog(
+        '[FirebaseInitializer] FirebaseAppCheck activated: '
+        'androidProvider=${kDebugMode ? 'debug' : 'playIntegrity'} '
+        'appleProvider=${kDebugMode ? 'debug' : 'deviceCheck'}',
+      );
+    } catch (e, st) {
+      appDebugLog('[FirebaseInitializer] FirebaseAppCheck activation failed: $e');
+      appDebugStack(stackTrace: st);
+      await _reportMonitoringError(
+        'FirebaseAppCheck activation failed',
+        error: e,
+        stackTrace: st,
+        severity: ErrorSeverity.medium,
+        errorType: 'FirebaseAppCheckActivationError',
+      );
+    }
 
     // Android phone auth: never set [appVerificationDisabledForTesting] to true for real numbers.
     // That mode is for Firebase test phone numbers only.
