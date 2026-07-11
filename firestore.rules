@@ -1063,6 +1063,17 @@ service cloud.firestore {
         hasAnyRole(['mag', 'magmanager', 'social_reporter', 'socialreporter']);
     }
 
+    // Admin-only imported website blog drafts. These are draft source rows for
+    // the admin Blog Manager and are never public website content directly.
+    match /blogsdrafts/{draftId} {
+      allow read: if
+        isAdminOrSupport() ||
+        isEmailSuperAdmin() ||
+        isAdminPanelUserProfile() ||
+        hasAnyRole(['mag', 'magmanager', 'social_reporter', 'socialreporter']);
+      allow create, update, delete: if false;
+    }
+
     // Public website lead capture. Client apps may submit but cannot read back submissions.
     match /contact_submissions/{submissionId} {
       allow create: if true;

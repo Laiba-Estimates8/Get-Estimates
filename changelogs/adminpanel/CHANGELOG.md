@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/admin-panel`.
 
 ## Latest Entries
 
+- [2026-07-10](./2026-07-10.md) - Improved Blog Manager draft fetching from Firebase.
 - [2026-07-08](./2026-07-08.md) - Fixed homeowner category module loading and safer category list handling in the admin panel.
 - [2026-07-07](./2026-07-07.md) - Added bold section headings to admin product preview descriptions.
 - [2026-07-05](./2026-07-05.md) - Added website blog publishing and defaulted Architecture layout-plan uploads to locked for homeowner purchase gating.

@@ -71,6 +71,7 @@ These require admin, support, or office operational roles:
 
 - shared configuration
 - draft and publishing management for `blog_posts`
+- imported draft-source reads for `blogsdrafts`
 - social planner and reporting management
 - fabricator management
 - office operational collections

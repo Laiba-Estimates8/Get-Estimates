@@ -4,6 +4,9 @@ This folder tracks day-wise changes for `apps/website`.
 
 ## Latest Entries
 
+- [2026-07-10](./2026-07-10.md) - Fixed the live website blog feed query so published blog posts load from Firebase again.
+- [2026-07-09](./2026-07-09.md) - Updated category cards so their images show fully instead of cropping key edges.
+- [2026-07-08](./2026-07-08.md) - Cleaned up the inspiration gallery filter row spacing and chip alignment.
 - [2026-07-07](./2026-07-07.md) - Cleaned the hero App Store icon so the download badge no longer shows a white tile behind it.
 - [2026-07-06](./2026-07-06.md) - Fixed the blog page so a single published post still appears in the stories section.
 - [2026-07-05](./2026-07-05.md) - Added live Blog page posts from admin publishing, plus homepage hero and logo refinements.

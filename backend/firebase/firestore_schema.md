@@ -36,11 +36,15 @@ Important fields:
 
 | Path | Business Area | Apps | Status | Rule Ownership | Indexed | Identity / Ownership |
 | --- | --- | --- | --- | --- | --- | --- |
+| `blog_posts/{postId}` | Public website blog publishing | website, admin-panel | stable | direct | no | Blog slug/id; public read only when published, elevated draft/write access |
+| `blogsdrafts/{draftId}` | Imported website blog draft source | admin-panel | transitional | direct | no | Draft source id; elevated read-only access |
 | `contact_submissions/{submissionId}` | Public website/contact capture | website, admin-panel | stable | direct | no | Submission id |
 | `newsletter_subscribers/{subscriberId}` | Marketing subscriber capture | website, admin-panel | stable | direct | no | Subscriber id or email-derived id |
 
 Important fields:
 
+- `blog_posts`: title, slug, status, topic, excerpt, body, media, publish metadata
+- `blogsdrafts`: imported draft payloads normalized by the admin Blog Manager before publishing
 - `contact_submissions`: contact details, message body, acquisition source
 - `newsletter_subscribers`: subscription identity and timestamps
 

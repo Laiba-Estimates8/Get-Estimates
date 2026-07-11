@@ -1502,6 +1502,7 @@ export async function uploadGalleryImage(file, metadata = {}) {
 const INSPIRATION_GALLERY_COLLECTION = "inspiration_gallery";
 const PRODUCT_DRAFTS_COLLECTION = "product_drafts";
 const BLOG_POSTS_COLLECTION = "blog_posts";
+const BLOG_DRAFTS_COLLECTION = "blogsdrafts";
 
 function currentAdminActorMeta() {
   const user = auth.currentUser;
@@ -1561,18 +1562,264 @@ function normalizeBlogPostDoc(snapshot) {
     updatedAt: data.updatedAt ?? null,
     createdAt: data.createdAt ?? null,
     sortMs: readBlogPostDateMs(data.publishedAt) || readBlogPostDateMs(data.updatedAt) || readBlogPostDateMs(data.createdAt),
+    sourceCollection: BLOG_POSTS_COLLECTION,
+    sourceDocId: snapshot.id,
+    sourceDraftId: String(data.sourceDraftId ?? "").trim(),
+    sourceDraftCollection: String(data.sourceDraftCollection ?? "").trim(),
+    sourceCategory: String(data.sourceCategory ?? "").trim(),
+    sourceSubcategory: String(data.sourceSubcategory ?? "").trim(),
+    sourceKeywords: Array.isArray(data.sourceKeywords) ? data.sourceKeywords.map((item) => String(item ?? "").trim()).filter(Boolean) : [],
+  };
+}
+
+function titleFromBlogDraftId(value) {
+  return String(value ?? "")
+    .replace(/-\d{10,}$/, "")
+    .replace(/[-_]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
+function textFromHtml(value) {
+  return String(value ?? "")
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|div|h[1-6]|li)>/gi, "\n\n")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/â€”|â€“/g, "-")
+    .replace(/â€˜|â€™/g, "'")
+    .replace(/â€œ|â€\x9D/g, '"')
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+function excerptFromText(value, maxLength = 180) {
+  const clean = String(value ?? "").replace(/\s+/g, " ").trim();
+  if (clean.length <= maxLength) return clean;
+  return `${clean.slice(0, maxLength).trim()}...`;
+}
+
+function normalizeDraftFieldName(value) {
+  return String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function extractFirstImageSrcFromHtml(value) {
+  const match = String(value ?? "").match(/<img[^>]+src=["']([^"']+)["']/i);
+  return String(match?.[1] ?? "").trim();
+}
+
+function wordsPerMinuteReadMeta(value) {
+  const wordCount = String(value ?? "")
+    .split(/\s+/)
+    .map((item) => item.trim())
+    .filter(Boolean).length;
+  if (!wordCount) return "";
+  return `${Math.max(1, Math.ceil(wordCount / 180))} min read`;
+}
+
+function canonicalBlogJoinKey(row) {
+  const preferred = String(row?.slug ?? row?.sourceDraftId ?? row?.sourceDocId ?? row?.id ?? "").trim();
+  if (preferred) return slugifyBlogPostId(preferred);
+  return slugifyBlogPostId(row?.title ?? "");
+}
+
+function mergeBlogEntries(primary, draftSource) {
+  if (!primary) return draftSource;
+  if (!draftSource) return primary;
+  return {
+    ...primary,
+    title: draftSource.title || primary.title,
+    excerpt: draftSource.excerpt || primary.excerpt,
+    topic: draftSource.topic || primary.topic,
+    tag: draftSource.tag || primary.tag,
+    imageUrl: draftSource.imageUrl || primary.imageUrl,
+    meta: draftSource.meta || primary.meta,
+    body: Array.isArray(draftSource.body) && draftSource.body.length ? draftSource.body : primary.body,
+    bodyText: draftSource.bodyText || primary.bodyText,
+    featured: primary.featured || draftSource.featured,
+    sourceDraftId: draftSource.sourceDocId || primary.sourceDraftId || "",
+    sourceDraftCollection: draftSource.sourceCollection || primary.sourceDraftCollection || "",
+    sourceCategory: draftSource.sourceCategory || primary.sourceCategory || "",
+    sourceSubcategory: draftSource.sourceSubcategory || primary.sourceSubcategory || "",
+    sourceKeywords: Array.isArray(draftSource.sourceKeywords) && draftSource.sourceKeywords.length
+      ? draftSource.sourceKeywords
+      : primary.sourceKeywords,
+    sortMs: Math.max(Number(primary.sortMs || 0), Number(draftSource.sortMs || 0)),
+  };
+}
+
+function pickBlogDraftValue(data, keys) {
+  for (const key of keys) {
+    const direct = data?.[key];
+    if (direct !== undefined && direct !== null) return direct;
+  }
+  const wanted = new Set(keys.map(normalizeDraftFieldName));
+  const entry = Object.entries(data ?? {}).find(([key, value]) => value !== undefined && value !== null && wanted.has(normalizeDraftFieldName(key)));
+  return entry?.[1];
+}
+
+function stringifyBlogDraftValue(value) {
+  if (value === undefined || value === null) return "";
+  if (Array.isArray(value)) {
+    return value.map(stringifyBlogDraftValue).filter(Boolean).join("\n\n");
+  }
+  if (typeof value === "object") {
+    return Object.values(value).map(stringifyBlogDraftValue).filter(Boolean).join("\n\n");
+  }
+  return String(value).trim();
+}
+
+function blogDraftKeywords(data) {
+  const source = pickBlogDraftValue(data, [
+    "keywords",
+    "thirtyToFortyKeywords",
+    "primaryKeywords",
+    "secondaryKeywords",
+    "tags",
+  ]);
+  if (Array.isArray(source)) {
+    return source.map((item) => stringifyBlogDraftValue(item)).filter(Boolean);
+  }
+  if (source && typeof source === "object") {
+    return Object.values(source).flatMap((item) =>
+      Array.isArray(item)
+        ? item.map((row) => stringifyBlogDraftValue(row))
+        : [stringifyBlogDraftValue(item)],
+    ).filter(Boolean);
+  }
+  return stringifyBlogDraftValue(source)
+    .split(/[,|\n]+/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function normalizeBlogDraftDoc(snapshot) {
+  const data = snapshot.data() ?? {};
+  const stringValues = [...Object.values(data), ...Object.keys(data)]
+    .filter((value) => typeof value === "string")
+    .map((value) => value.trim())
+    .filter(Boolean);
+  const title =
+    stringifyBlogDraftValue(pickBlogDraftValue(data, ["title", "blogTitle", "heading", "headline", "name"])) ||
+    titleFromBlogDraftId(snapshot.id) ||
+    snapshot.id;
+  const htmlValue = stringifyBlogDraftValue(
+    pickBlogDraftValue(data, ["contentHtml", "htmlContent", "blogHtml", "articleHtml", "html"]),
+  );
+  const htmlText = textFromHtml(htmlValue);
+  const bodyText =
+    stringifyBlogDraftValue(
+      pickBlogDraftValue(data, ["bodyText", "body", "content", "article", "articleText", "blogContent", "descriptionHtml"]),
+    ) ||
+    htmlText;
+  const category = stringifyBlogDraftValue(pickBlogDraftValue(data, ["category", "categoryName", "mainCategory"]));
+  const subcategory = stringifyBlogDraftValue(
+    pickBlogDraftValue(data, ["subcategory", "subCategory", "subCategoryName", "subCategoryLabel"]),
+  );
+  const topic =
+    stringifyBlogDraftValue(pickBlogDraftValue(data, ["topic", "blogTopic"])) ||
+    subcategory ||
+    category ||
+    "Firestore draft";
+  const imageUrl =
+    stringifyBlogDraftValue(
+    pickBlogDraftValue(data, [
+      "imageUrl",
+      "featuredImage",
+      "featuredImageUrl",
+      "coverImage",
+      "coverImageUrl",
+      "heroImage",
+      "heroImageUrl",
+      "thumbnailUrl",
+      "image",
+    ]),
+    ) || extractFirstImageSrcFromHtml(htmlValue);
+  const excerpt =
+    stringifyBlogDraftValue(pickBlogDraftValue(data, ["excerpt", "summary", "metaDescription", "seoDescription"])) ||
+    excerptFromText(htmlText || bodyText || stringValues.find((value) => value.length > 80) || "");
+  const keywords = blogDraftKeywords(data);
+  return {
+    id: `blogsdrafts:${snapshot.id}`,
+    slug: slugifyBlogPostId(pickBlogDraftValue(data, ["slug", "seoSlug"]) || snapshot.id),
+    title,
+    excerpt,
+    topic,
+    tag:
+      stringifyBlogDraftValue(pickBlogDraftValue(data, ["tag", "topic", "subcategory", "subCategory"])) ||
+      subcategory ||
+      category ||
+      "Firestore draft",
+    imageUrl,
+    status: "draft",
+    featured: Boolean(pickBlogDraftValue(data, ["featured", "approved", "isFeatured"])),
+    meta:
+      stringifyBlogDraftValue(pickBlogDraftValue(data, ["meta", "readTime", "readingTime"])) ||
+      wordsPerMinuteReadMeta(bodyText || htmlText),
+    body: bodyText
+      .split(/\n{2,}/)
+      .map((p) => p.trim())
+      .filter(Boolean),
+    bodyText,
+    publishedAt: null,
+    updatedAt: data.updatedAt ?? null,
+    createdAt: data.createdAt ?? null,
+    sortMs:
+      readBlogPostDateMs(data.updatedAt) ||
+      readBlogPostDateMs(data.createdAt) ||
+      Number(String(snapshot.id).match(/(\d{10,})$/)?.[1] ?? 0),
+    sourceCollection: BLOG_DRAFTS_COLLECTION,
+    sourceDocId: snapshot.id,
+    sourceCategory: category,
+    sourceSubcategory: subcategory,
+    sourceKeywords: keywords,
   };
 }
 
 export async function listBlogPosts(maxItems = 200) {
   const cap = Math.max(1, Math.min(Number(maxItems) || 200, 500));
-  let snapshot;
+  const publishedByJoinKey = new Map();
+  const draftByJoinKey = new Map();
   try {
-    snapshot = await getDocs(query(collection(db, BLOG_POSTS_COLLECTION), orderBy("updatedAt", "desc"), limit(cap)));
+    const orderedSnapshot = await getDocs(
+      query(collection(db, BLOG_POSTS_COLLECTION), orderBy("updatedAt", "desc"), limit(cap)),
+    );
+    orderedSnapshot.docs.forEach((docSnapshot) => {
+      const normalized = normalizeBlogPostDoc(docSnapshot);
+      publishedByJoinKey.set(canonicalBlogJoinKey(normalized), normalized);
+    });
   } catch {
-    snapshot = await getDocs(query(collection(db, BLOG_POSTS_COLLECTION), limit(cap)));
+    // Older draft rows can miss updatedAt; the unordered read below still picks them up.
   }
-  return snapshot.docs.map(normalizeBlogPostDoc).sort((a, b) => b.sortMs - a.sortMs);
+  const allSnapshot = await getDocs(query(collection(db, BLOG_POSTS_COLLECTION), limit(cap)));
+  allSnapshot.docs.forEach((docSnapshot) => {
+    const normalized = normalizeBlogPostDoc(docSnapshot);
+    publishedByJoinKey.set(canonicalBlogJoinKey(normalized), normalized);
+  });
+  const draftsSnapshot = await getDocs(query(collection(db, BLOG_DRAFTS_COLLECTION), limit(cap)));
+  draftsSnapshot.docs.forEach((docSnapshot) => {
+    const normalized = normalizeBlogDraftDoc(docSnapshot);
+    draftByJoinKey.set(canonicalBlogJoinKey(normalized), normalized);
+  });
+  const merged = new Map();
+  publishedByJoinKey.forEach((post, key) => {
+    merged.set(post.id, mergeBlogEntries(post, draftByJoinKey.get(key)));
+  });
+  draftByJoinKey.forEach((draft, key) => {
+    if (!publishedByJoinKey.has(key)) {
+      merged.set(draft.id, draft);
+    }
+  });
+  return [...merged.values()].sort((a, b) => b.sortMs - a.sortMs || String(a.title).localeCompare(String(b.title)));
 }
 
 export async function saveBlogPost(input = {}, existingId = "") {
@@ -1617,6 +1864,11 @@ export async function saveBlogPost(input = {}, existingId = "") {
     updatedByUid: actorMeta.createdByUid,
     updatedByEmail: actorMeta.createdByEmail,
     updatedByName: actorMeta.createdByName,
+    sourceDraftId: String(input.sourceDraftId ?? (input.sourceCollection === BLOG_DRAFTS_COLLECTION ? input.sourceDocId : "") ?? "").trim(),
+    sourceDraftCollection: String(input.sourceDraftCollection ?? input.sourceCollection ?? "").trim(),
+    sourceCategory: String(input.sourceCategory ?? "").trim(),
+    sourceSubcategory: String(input.sourceSubcategory ?? "").trim(),
+    sourceKeywords: Array.isArray(input.sourceKeywords) ? input.sourceKeywords.map((item) => String(item ?? "").trim()).filter(Boolean) : [],
     ...(existing.exists() ? {} : { createdAt: now, ...actorMeta }),
     ...(status === "published" && !wasPublished ? { publishedAt: now } : {}),
   };
