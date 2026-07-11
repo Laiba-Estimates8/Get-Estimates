@@ -1,31 +1,43 @@
+import 'package:app/shared/models/entity_sync_status.dart';
+
 class SavedEstimate {
   const SavedEstimate({
     required this.designId,
     required this.title,
-    required this.dateText,
+    required this.detailPayload,
+    required this.syncStatus,
+    required this.createdAt,
+    required this.updatedAt,
+    this.remoteId,
     this.folderIconId,
     this.flowLabel,
-    this.lengthText,
-    this.heightText,
-    this.pillarOption,
-    this.previewImageAsset,
-    this.productId,
-    this.inspirationDesignId,
-    this.productDescription,
-    this.materialPricePerSqft,
   });
 
   final String designId;
+  final String? remoteId;
   final String title;
-  final String dateText;
   final String? folderIconId;
   final String? flowLabel;
-  final String? lengthText;
-  final String? heightText;
-  final String? pillarOption;
-  final String? previewImageAsset;
-  final String? productId;
-  final String? inspirationDesignId;
-  final String? productDescription;
-  final double? materialPricePerSqft;
+  final Map<String, dynamic> detailPayload;
+  final EntitySyncStatus syncStatus;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  String get dateText {
+    const months = <String>[
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    return '${months[updatedAt.month - 1]} ${updatedAt.day.toString().padLeft(2, '0')}, ${updatedAt.year}';
+  }
 }

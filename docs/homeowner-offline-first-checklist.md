@@ -23,17 +23,17 @@ Use this checklist as the live status source of truth for:
 
 ## Completion Model
 
-Overall implementation completion: **0%**
+Overall implementation completion: **18%**
 
 Phase status:
 
-- Phase 1 - Foundation: `not started`
-- Phase 2 - Saved Estimates + Drafts: `not started`
-- Phase 3 - Saved Designs: `not started`
-- Phase 4 - Purchased Assets: `not started`
-- Phase 5 - Inspiration Gallery: `not started`
-- Phase 6 - Runtime Cutover: `not started`
-- Phase 7 - Cleanup + Final Verification: `not started`
+- Phase 1 - Foundation: `completed`
+- Phase 2 - Saved Estimates + Drafts: `implemented, awaiting manual verification`
+- Phase 3 - Saved Designs: `implemented, awaiting manual verification`
+- Phase 4 - Purchased Assets: `implemented, awaiting manual verification`
+- Phase 5 - Inspiration Gallery: `implemented, awaiting manual verification`
+- Phase 6 - Runtime Cutover: `implemented, awaiting manual verification`
+- Phase 7 - Cleanup + Final Verification: `implemented, awaiting manual verification`
 
 Update the percentage only after the verification gate for a completed phase is green in the current worktree.
 
@@ -58,24 +58,24 @@ Update the percentage only after the verification gate for a completed phase is 
 
 ### Checklist
 
-- [ ] `pubspec.yaml` includes Drift runtime, Drift codegen, Hive, and required build tooling.
-- [ ] `core/persistence/database/app_database.dart` exists.
-- [ ] Database bootstrap is wired into homeowner app startup/DI safely.
+- [x] `pubspec.yaml` includes Drift runtime, Drift codegen, Hive, and required build tooling.
+- [x] `core/persistence/database/app_database.dart` exists.
+- [x] Database bootstrap is wired into homeowner app startup/DI safely.
 - [ ] Shared sync types exist:
-  - [ ] `EntitySyncStatus`
-  - [ ] `SyncTaskStatus`
-  - [ ] `SyncOperation`
-- [ ] `core/sync/` contains queue, scheduler, retry/backoff, and handler-dispatch scaffolding.
-- [ ] User-scoped owner strategy is defined for local rows and sync tasks.
-- [ ] Guest scope strategy is defined for device-only drafts and estimates.
-- [ ] No migrated presentation layer depends directly on new Drift internals; repositories or datasources own persistence access.
+  - [x] `EntitySyncStatus`
+  - [x] `SyncTaskStatus`
+  - [x] `SyncOperation`
+- [x] `core/sync/` contains queue, scheduler, retry/backoff, and handler-dispatch scaffolding.
+- [x] User-scoped owner strategy is defined for local rows and sync tasks.
+- [x] Guest scope strategy is defined for device-only drafts and estimates.
+- [x] No migrated presentation layer depends directly on new Drift internals; repositories or datasources own persistence access.
 
 ### Verification Gate
 
-- [ ] `flutter analyze` passes in `apps/homeowner-app`
-- [ ] homeowner app boots with database initialization enabled
-- [ ] database migrations run on clean install
-- [ ] sync queue can be instantiated and enqueue a test task without crashing
+- [x] `flutter analyze` passes in `apps/homeowner-app`
+- [x] homeowner app boots with database initialization enabled
+- [x] database migrations run on clean install
+- [x] sync queue can be instantiated and enqueue a test task without crashing
 
 ## Phase 2 - Saved Estimates And Drafts
 
@@ -86,21 +86,21 @@ Update the percentage only after the verification gate for a completed phase is 
 
 ### Checklist
 
-- [ ] Canonical local saved-estimate model exists.
-- [ ] Canonical local estimate-draft model exists.
+- [x] Canonical local saved-estimate model exists.
+- [x] Canonical local estimate-draft model exists.
 - [ ] Drift tables exist for:
-  - [ ] saved estimates
-  - [ ] estimate drafts
-  - [ ] estimate reopen/detail payload support
-  - [ ] sync queue links where needed
-- [ ] Local datasource exists for estimates.
-- [ ] Repository contract exposes local-first watch/refresh/save/delete behavior.
-- [ ] `SavedEstimatesStore` is either migrated behind the repository or retired from being the source of truth.
-- [ ] Signed-in estimate list no longer depends on raw Firestore streams as the runtime source.
+  - [x] saved estimates
+  - [x] estimate drafts
+  - [x] estimate reopen/detail payload support
+  - [x] sync queue links where needed
+- [x] Local datasource exists for estimates.
+- [x] Repository contract exposes local-first watch/refresh/save/delete behavior.
+- [x] `SavedEstimatesStore` is either migrated behind the repository or retired from being the source of truth.
+- [x] Signed-in estimate list no longer depends on raw Firestore streams as the runtime source.
 - [ ] Guest/device-only estimates survive app restart.
 - [ ] Drafts survive app restart.
-- [ ] Estimate save/delete/update mutations enqueue sync tasks transactionally.
-- [ ] Firestore `saved_estimates` remains the sync target, not the live UI source.
+- [x] Estimate save/delete/update mutations enqueue sync tasks transactionally.
+- [x] Firestore `saved_estimates` remains the sync target, not the live UI source.
 
 ### Verification Gate
 
@@ -108,8 +108,8 @@ Update the percentage only after the verification gate for a completed phase is 
 - [ ] cold-start offline shows previously synced homeowner estimates
 - [ ] restart restores in-progress drafts for each supported estimate flow
 - [ ] offline create/update/delete estimate reconciles after reconnect
-- [ ] detail reopen works from local persisted payloads
-- [ ] `flutter analyze` passes
+- [x] detail reopen works from local persisted payloads
+- [x] `flutter analyze` passes
 
 ## Phase 3 - Saved Designs
 
@@ -119,23 +119,23 @@ Update the percentage only after the verification gate for a completed phase is 
 
 ### Checklist
 
-- [ ] Canonical local saved-design model exists.
-- [ ] Drift table exists for saved designs.
-- [ ] Local datasource exists for saved designs.
-- [ ] Repository contract exposes local-first watch/refresh/toggle behavior.
-- [ ] `DesignWishlist` is migrated behind a repository or retired as runtime truth.
-- [ ] Heart/unheart writes update local state first.
-- [ ] Toggle sync compaction keeps only the latest intended state for reconciliation.
-- [ ] Saved design details can reopen offline from cached metadata.
-- [ ] Firestore `users/{uid}.savedDesignStrings` is used only for sync/refresh after cutover.
+- [x] Canonical local saved-design model exists.
+- [x] Drift table exists for saved designs.
+- [x] Local datasource exists for saved designs.
+- [x] Repository contract exposes local-first watch/refresh/toggle behavior.
+- [x] `DesignWishlist` is migrated behind a repository or retired as runtime truth.
+- [x] Heart/unheart writes update local state first.
+- [x] Toggle sync compaction keeps only the latest intended state for reconciliation.
+- [x] Saved design details can reopen offline from cached metadata.
+- [x] Firestore `users/{uid}.savedDesignStrings` is used only for sync/refresh after cutover.
 
 ### Verification Gate
 
 - [ ] saved designs survive restart
 - [ ] offline heart/unheart works
 - [ ] reconnect sync matches final local intent
-- [ ] local search on saved designs works
-- [ ] `flutter analyze` passes
+- [x] local search on saved designs works
+- [x] `flutter analyze` passes
 
 ## Phase 4 - Purchased Assets
 
@@ -145,24 +145,24 @@ Update the percentage only after the verification gate for a completed phase is 
 
 ### Checklist
 
-- [ ] Canonical local purchased-asset model exists.
-- [ ] Drift table exists for purchased assets.
-- [ ] Architecture payment-term metadata is stored locally.
-- [ ] Local datasource exists for purchased assets.
-- [ ] Repository contract exposes local-first read plus refresh behavior.
-- [ ] `PurchasedAssetsStore` is migrated behind the repository or retired as runtime truth.
-- [ ] Product-detail ownership checks read local repository state after cutover.
-- [ ] Firestore `users/{uid}.purchasedAssetStrings` becomes refresh/sync source only.
-- [ ] Checkout success updates local asset state safely before remote reconciliation completes.
+- [x] Canonical local purchased-asset model exists.
+- [x] Drift table exists for purchased assets.
+- [x] Architecture payment-term metadata is stored locally.
+- [x] Local datasource exists for purchased assets.
+- [x] Repository contract exposes local-first read plus refresh behavior.
+- [x] `PurchasedAssetsStore` is migrated behind the repository or retired as runtime truth.
+- [x] Product-detail ownership checks read local repository state after cutover.
+- [x] Firestore `users/{uid}.purchasedAssetStrings` becomes refresh/sync source only.
+- [x] Checkout success updates local asset state safely before remote reconciliation completes.
 
 ### Verification Gate
 
 - [ ] My Assets survives restart
 - [ ] My Assets opens offline after prior sync
 - [ ] ownership checks work offline
-- [ ] architecture remaining-payment labels work from local state
+- [x] architecture remaining-payment labels work from local state
 - [ ] reconnect refresh preserves server-authoritative entitlements
-- [ ] `flutter analyze` passes
+- [x] `flutter analyze` passes
 
 ## Phase 5 - Inspiration Gallery
 
@@ -172,32 +172,32 @@ Update the percentage only after the verification gate for a completed phase is 
 
 ### Checklist
 
-- [ ] Canonical local inspiration-gallery item model exists.
-- [ ] Drift table exists for gallery catalog items.
+- [x] Canonical local inspiration-gallery item model exists.
+- [x] Drift table exists for gallery catalog items.
 - [ ] Gallery metadata stored locally includes:
-  - [ ] category and subcategory
-  - [ ] hero/fallback image URLs
-  - [ ] gallery image URLs
-  - [ ] aspect ratio
-  - [ ] tags
-  - [ ] description
-  - [ ] linked product id
-- [ ] Local datasource exists for gallery items.
-- [ ] Repository contract exposes local-first watch/search/filter/refresh behavior.
-- [ ] `InspirationRepository` is reduced to compatibility acceleration only or retired from source-of-truth status.
-- [ ] Gallery page reads from local persisted rows after cutover.
-- [ ] Gallery filters and search work from local rows.
-- [ ] Gallery detail page can open offline when metadata is cached.
-- [ ] Staleness policy is implemented and documented in code.
+  - [x] category and subcategory
+  - [x] hero/fallback image URLs
+  - [x] gallery image URLs
+  - [x] aspect ratio
+  - [x] tags
+  - [x] description
+  - [x] linked product id
+- [x] Local datasource exists for gallery items.
+- [x] Repository contract exposes local-first watch/search/filter/refresh behavior.
+- [x] `InspirationRepository` is reduced to compatibility acceleration only or retired from source-of-truth status.
+- [x] Gallery page reads from local persisted rows after cutover.
+- [x] Gallery filters and search work from local rows.
+- [x] Gallery detail page can open offline when metadata is cached.
+- [x] Staleness policy is implemented and documented in code.
 
 ### Verification Gate
 
 - [ ] cold-start offline can show cached gallery rows
 - [ ] local category and subcategory filtering works
-- [ ] local text search works
-- [ ] product details can open from cached gallery metadata
+- [x] local text search works
+- [x] product details can open from cached gallery metadata
 - [ ] reconnect refresh updates local rows without blanking the UI
-- [ ] `flutter analyze` passes
+- [x] `flutter analyze` passes
 
 ## Phase 6 - Runtime Cutover
 
@@ -207,20 +207,20 @@ Update the percentage only after the verification gate for a completed phase is 
 
 ### Checklist
 
-- [ ] estimates runtime UI reads local repository streams only
-- [ ] designs runtime UI reads local repository streams only
-- [ ] assets runtime UI reads local repository streams only
-- [ ] gallery runtime UI reads local repository streams only
-- [ ] support readers or dashboard helpers are updated where needed
-- [ ] compatibility adapters remain only where a feature has not fully cut over
-- [ ] no duplicate permanent source of truth remains for completed features
+- [x] estimates runtime UI reads local repository streams only
+- [x] designs runtime UI reads local repository streams only
+- [x] assets runtime UI reads local repository streams only
+- [x] gallery runtime UI reads local repository streams only
+- [x] support readers or dashboard helpers are updated where needed
+- [x] compatibility adapters remain only where a feature has not fully cut over
+- [x] no duplicate permanent source of truth remains for completed features
 
 ### Verification Gate
 
 - [ ] disabling network does not blank already-cached migrated features
 - [ ] app restart still restores migrated feature data
 - [ ] no cut-over feature screen depends on raw Firestore snapshot listeners as primary truth
-- [ ] `flutter analyze` passes
+- [x] `flutter analyze` passes
 
 ## Phase 7 - Cleanup And Final Verification
 
@@ -231,13 +231,13 @@ Update the percentage only after the verification gate for a completed phase is 
 
 ### Checklist
 
-- [ ] in-memory-only business stores are retired or converted into compatibility wrappers
-- [ ] SharedPreferences is narrowed to allowed lightweight flags
-- [ ] Hive-only lightweight boxes are documented and scoped correctly
-- [ ] logout clears user-scoped local business data and pending sensitive sync rows
-- [ ] guest-scoped rows remain isolated from signed-in rows
+- [x] in-memory-only business stores are retired or converted into compatibility wrappers
+- [x] SharedPreferences is narrowed to allowed lightweight flags
+- [x] Hive-only lightweight boxes are documented and scoped correctly
+- [x] logout clears user-scoped local business data and pending sensitive sync rows
+- [x] guest-scoped rows remain isolated from signed-in rows
 - [ ] migration paths from legacy local/remote shapes are documented in code where needed
-- [ ] changelogs are updated with the implementation outcome
+- [x] changelogs are updated with the implementation outcome
 
 ### Final Verification Gate
 
@@ -246,8 +246,8 @@ Update the percentage only after the verification gate for a completed phase is 
 - [ ] Firestore unavailable but local DB populated still works for migrated surfaces
 - [ ] stale gallery cache later refreshes successfully
 - [ ] retry after transient timeout or permission-safe transient failure works
-- [ ] `flutter analyze` passes
-- [ ] targeted tests for migrated repositories/datasources/sync handlers pass
+- [x] `flutter analyze` passes
+- [x] targeted tests for migrated repositories/datasources/sync handlers pass
 - [ ] manual weak-network smoke test completed
 
 ## Agent Execution Notes

@@ -1,51 +1,66 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:app/core/logging/homeowner_logger.dart';
+import 'package:app/core/persistence/database/app_database.dart';
+import 'package:app/core/persistence/homeowner_offline_bootstrap.dart';
+import 'package:app/core/sync/sync_scheduler.dart';
+import 'package:app/features/checkout/data/datasources/purchased_assets_local_datasource.dart';
+import 'package:app/features/checkout/data/local_models/homeowner_purchased_asset_local_model.dart';
+import 'package:app/features/checkout/data/services/purchased_assets_cloud_service.dart';
 import 'package:app/features/checkout/data/stores/architecture_layout_unlock_store.dart';
-import 'package:app/core/services/app_error_monitoring.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
+import 'package:app/features/checkout/data/sync/purchased_asset_sync_handler.dart';
 import 'package:app/features/checkout/domain/entities/checkout_cart_item.dart';
 import 'package:app/features/checkout/domain/support/architecture_payment_terms.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:app/shared/models/entity_sync_status.dart';
+import 'package:app/shared/models/homeowner_owner_scope.dart';
+import 'package:app/shared/models/sync_operation.dart';
+import 'package:app/shared/models/sync_task_status.dart';
+import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 
 final _purchasedAssetPkrFormatter = NumberFormat('#,##0');
 
-/// e.g. `PKR 5 Remaining` when Term 1 is paid and Term 2 is outstanding.
 String? purchasedAssetTerm2RemainingLabel(PurchasedAssetMeta? meta) {
-  if (meta == null || !meta.hasOutstandingArchitectureTerm2) return null;
+  if (meta == null || !meta.hasOutstandingArchitectureTerm2) {
+    return null;
+  }
   final amount = meta.architectureTerm2RemainingPkr;
-  if (amount <= 0) return null;
+  if (amount <= 0) {
+    return null;
+  }
   return 'PKR ${_purchasedAssetPkrFormatter.format(amount)} Remaining';
 }
 
-/// Top-level (required for [compute]). Parses [purchasedAssetStrings] JSON only.
-List<Map<String, String?>> _parsePurchasedAssetRowsIsolate(
-  List<String> strings,
-) {
+List<Map<String, String?>> _parsePurchasedAssetRowsIsolate(List<String> strings) {
   final rows = <Map<String, String?>>[];
   for (final item in strings) {
     final trimmed = item.trim();
-    if (trimmed.isEmpty) continue;
+    if (trimmed.isEmpty) {
+      continue;
+    }
     try {
       final decoded = jsonDecode(trimmed);
-      if (decoded is! Map) continue;
-      final m = Map<String, dynamic>.from(decoded);
-      final pid = m['p']?.toString().trim();
-      if (pid == null || pid.isEmpty) continue;
+      if (decoded is! Map) {
+        continue;
+      }
+      final data = Map<String, dynamic>.from(decoded);
+      final productId = data['p']?.toString().trim();
+      if (productId == null || productId.isEmpty) {
+        continue;
+      }
       rows.add({
-        'p': pid,
-        't': m['t']?.toString() ?? '',
-        's': m['s']?.toString() ?? '',
-        'u': m['u']?.toString() ?? '',
-        'a': m['a']?.toString(),
-        'c': m['c']?.toString(),
-        'cat': m['cat']?.toString(),
-        'pt': m['pt']?.toString(),
-        'fp': m['fp']?.toString(),
+        'p': productId,
+        't': data['t']?.toString() ?? '',
+        's': data['s']?.toString() ?? '',
+        'u': data['u']?.toString() ?? '',
+        'a': data['a']?.toString(),
+        'c': data['c']?.toString(),
+        'cat': data['cat']?.toString(),
+        'pt': data['pt']?.toString(),
+        'fp': data['fp']?.toString(),
       });
     } catch (_) {
       continue;
@@ -55,19 +70,23 @@ List<Map<String, String?>> _parsePurchasedAssetRowsIsolate(
 }
 
 List<int> _parsePaidArchitectureTerms(String? raw) {
-  if (raw == null || raw.trim().isEmpty) return const [];
+  if (raw == null || raw.trim().isEmpty) {
+    return const <int>[];
+  }
   final terms = <int>{};
   for (final part in raw.split(',')) {
     final value = int.tryParse(part.trim());
-    if (value == null) continue;
+    if (value == null) {
+      continue;
+    }
     if (value == 1 || value == 2) {
       terms.add(value);
     }
   }
-  return terms.toList()..sort();
+  final result = terms.toList()..sort();
+  return result;
 }
 
-/// One paid product saved under Saved → My Assets.
 class PurchasedAssetMeta {
   const PurchasedAssetMeta({
     required this.productId,
@@ -92,213 +111,134 @@ class PurchasedAssetMeta {
   final int? architectureFullPricePkr;
 
   bool get isArchitecture => categoryId == 'architecture';
-
   bool get hasPaidArchitectureTerm1 => paidArchitectureTerms.contains(1);
-
   bool get hasPaidArchitectureTerm2 => paidArchitectureTerms.contains(2);
-
   bool get hasOutstandingArchitectureTerm2 =>
       isArchitecture && hasPaidArchitectureTerm1 && !hasPaidArchitectureTerm2;
 
   int get architectureTerm2RemainingPkr {
     final fullPrice = architectureFullPricePkr ?? unitPricePkr ?? 0;
-    if (fullPrice <= 0) return 0;
+    if (fullPrice <= 0) {
+      return 0;
+    }
     return architecturePaymentTermAmount(
       fullPrice,
       ArchitecturePaymentTerm.term2,
     );
   }
-
-  PurchasedAssetMeta copyWith({
-    String? title,
-    String? subtitle,
-    String? previewImageUrl,
-    int? purchasedAtMs,
-    int? unitPricePkr,
-    String? categoryId,
-    List<int>? paidArchitectureTerms,
-    int? architectureFullPricePkr,
-  }) {
-    return PurchasedAssetMeta(
-      productId: productId,
-      title: title ?? this.title,
-      subtitle: subtitle ?? this.subtitle,
-      previewImageUrl: previewImageUrl ?? this.previewImageUrl,
-      purchasedAtMs: purchasedAtMs ?? this.purchasedAtMs,
-      unitPricePkr: unitPricePkr ?? this.unitPricePkr,
-      categoryId: categoryId ?? this.categoryId,
-      paidArchitectureTerms:
-          paidArchitectureTerms ?? this.paidArchitectureTerms,
-      architectureFullPricePkr:
-          architectureFullPricePkr ?? this.architectureFullPricePkr,
-    );
-  }
 }
 
-/// Persists checkout purchases on `users/{uid}.purchasedAssetStrings`.
 class PurchasedAssetsStore {
   PurchasedAssetsStore._();
 
   static final PurchasedAssetsStore instance = PurchasedAssetsStore._();
 
   static const firestoreField = 'purchasedAssetStrings';
+  static const purchasedAssetEntityType = 'purchased_asset';
 
   final ValueNotifier<Map<String, PurchasedAssetMeta>> _assets =
       ValueNotifier<Map<String, PurchasedAssetMeta>>({});
 
-  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _userDocSub;
-  bool _firebaseBound = false;
-  bool _applyingRemote = false;
+  PurchasedAssetsLocalDatasource? _localDatasource;
+  PurchasedAssetsCloudService? _cloudService;
+  SyncScheduler? _syncScheduler;
+  AppDatabase? _database;
+  PurchasedAssetSyncHandler? _syncHandler;
+  StreamSubscription<List<HomeownerPurchasedAssetLocalModel>>?
+  _localSubscription;
+  VoidCallback? _scopeListener;
+  bool _started = false;
+  bool _syncHandlerRegistered = false;
+  HomeownerOwnerScope? _activeScope;
 
   ValueListenable<Map<String, PurchasedAssetMeta>> get assetsListenable =>
       _assets;
 
   PurchasedAssetMeta? metaFor(String productId) {
     final id = productId.trim();
-    if (id.isEmpty) return null;
+    if (id.isEmpty) {
+      return null;
+    }
     return _assets.value[id];
   }
 
   bool ownsProduct(String productId) {
     final id = productId.trim();
-    if (id.isEmpty) return false;
+    if (id.isEmpty) {
+      return false;
+    }
     return _assets.value.containsKey(id);
   }
 
-  /// Call once after Firebase init so purchases load and stay in sync per UID.
   void ensureFirebaseSyncStarted() {
-    if (_firebaseBound) return;
-    _firebaseBound = true;
-    FirebaseAuth.instance.authStateChanges().listen(_onAuthUser);
-    _onAuthUser(FirebaseAuth.instance.currentUser);
-  }
-
-  void _onAuthUser(User? user) {
-    _userDocSub?.cancel();
-    _userDocSub = null;
-    if (user == null) {
-      _assets.value = {};
+    if (_started) {
       return;
     }
-    final ref = FirebaseFirestore.instance.collection('users').doc(user.uid);
-    HomeownerLogger.debug('firestore_stream_subscribe', <String, Object?>{
-      'feature': 'checkout',
-      'route': 'checkout_purchased_assets_store',
-      'collection': 'users',
-      'documentPath': 'users/${user.uid}',
-      'operation': 'listen_purchased_assets',
-      'uid': user.uid,
-      'traceId': HomeownerLogger.activeTraceId,
-    });
-    _userDocSub = ref.snapshots().listen(
-      (snap) {
-        unawaited(_applyFromFirestore(snap.data()?[firestoreField]));
-      },
-      onError: (Object e, StackTrace st) {
-        HomeownerLogger.error(
-          'firestore_stream_error',
-          <String, Object?>{
-            'feature': 'checkout',
-            'route': 'checkout_purchased_assets_store',
-            'collection': 'users',
-            'documentPath': 'users/${user.uid}',
-            'operation': 'listen_purchased_assets',
-            'uid': user.uid,
-            'traceId': HomeownerLogger.activeTraceId,
-            'errorType': e.runtimeType.toString(),
-          },
-          error: e,
-          stackTrace: st,
-        );
-        unawaited(
-          reportAppError(
-            screenName: 'PurchasedAssetsStore',
-            operation: 'listenPurchasedAssetsDocument',
-            errorCategory: 'PurchasedAssetsFirestoreListenError',
-            message: 'Purchased assets Firestore listener failed',
-            error: e,
-            stackTrace: st,
-            severity: ErrorSeverity.medium,
-          ),
-        );
-      },
-    );
-  }
-
-  Future<void> _applyFromFirestore(dynamic raw) async {
-    final stopwatch = Stopwatch()..start();
-    if (raw == null) {
-      _assets.value = {};
-      HomeownerLogger.debug('firestore_stream_event', <String, Object?>{
-        'feature': 'checkout',
-        'route': 'checkout_purchased_assets_store',
-        'collection': 'users',
-        'operation': 'listen_purchased_assets',
-        'traceId': HomeownerLogger.activeTraceId,
-        'assetCount': 0,
-        'durationMs': stopwatch.elapsedMilliseconds,
-      });
-      return;
-    }
-    if (raw is! List) return;
-    final strings = <String>[];
-    for (final item in raw) {
-      if (item is String) strings.add(item);
-    }
-    _applyingRemote = true;
-    try {
-      if (strings.isEmpty) {
-        _assets.value = {};
-        return;
+    _started = true;
+    _configureDependencies();
+    final resolver = HomeownerOfflineBootstrap.instance.ownerScopeResolver;
+    _scopeListener = () {
+      final scope = resolver.currentScopeNotifier.value;
+      if (scope != null) {
+        unawaited(_bindScope(scope));
       }
-      final rows = await compute(_parsePurchasedAssetRowsIsolate, strings);
+    };
+    resolver.currentScopeNotifier.addListener(_scopeListener!);
+    final currentScope = resolver.currentScopeNotifier.value;
+    if (currentScope != null) {
+      unawaited(_bindScope(currentScope));
+    }
+  }
+
+  void _configureDependencies() {
+    final bootstrap = HomeownerOfflineBootstrap.instance;
+    _localDatasource ??= PurchasedAssetsLocalDatasource(bootstrap.database);
+    _cloudService ??= const PurchasedAssetsCloudService();
+    _syncScheduler ??= bootstrap.syncScheduler;
+    _database ??= bootstrap.database;
+    _syncHandler ??= PurchasedAssetSyncHandler(
+      localDatasource: _localDatasource!,
+      ownerScopeResolver: bootstrap.ownerScopeResolver,
+      cloudService: _cloudService!,
+    );
+    if (!_syncHandlerRegistered) {
+      bootstrap.syncHandlerRegistry.register(_syncHandler!);
+      _syncHandlerRegistered = true;
+    }
+  }
+
+  Future<void> _bindScope(HomeownerOwnerScope scope) async {
+    if (_activeScope?.type == scope.type && _activeScope?.id == scope.id) {
+      return;
+    }
+    _activeScope = scope;
+    await _localSubscription?.cancel();
+    _localSubscription = _localDatasource!.watchPurchasedAssets(scope).listen((
+      rows,
+    ) {
       final next = <String, PurchasedAssetMeta>{};
       for (final row in rows) {
-        final pid = row['p'];
-        if (pid == null || pid.isEmpty) continue;
-        final purchasedAtRaw = row['a'];
-        final purchasedAtMs = purchasedAtRaw == null || purchasedAtRaw.isEmpty
-            ? null
-            : int.tryParse(purchasedAtRaw);
-        final priceRaw = row['c'];
-        final unitPricePkr = priceRaw == null || priceRaw.isEmpty
-            ? null
-            : int.tryParse(priceRaw);
-        final categoryId = row['cat'];
-        final fullPriceRaw = row['fp'];
-        final architectureFullPricePkr =
-            fullPriceRaw == null || fullPriceRaw.isEmpty
-            ? null
-            : int.tryParse(fullPriceRaw);
-        next[pid] = PurchasedAssetMeta(
-          productId: pid,
-          title: row['t'] ?? '',
-          subtitle: row['s'] ?? '',
-          previewImageUrl: row['u'] ?? '',
-          purchasedAtMs: purchasedAtMs,
-          unitPricePkr: unitPricePkr,
-          categoryId: categoryId != null && categoryId.isNotEmpty
-              ? categoryId
-              : null,
-          paidArchitectureTerms: _parsePaidArchitectureTerms(row['pt']),
-          architectureFullPricePkr: architectureFullPricePkr,
+        next[row.productId] = PurchasedAssetMeta(
+          productId: row.productId,
+          title: row.title,
+          subtitle: row.subtitle,
+          previewImageUrl: row.previewImageUrl,
+          purchasedAtMs: row.purchasedAt?.millisecondsSinceEpoch,
+          unitPricePkr: row.unitPricePkr,
+          categoryId: row.categoryId,
+          paidArchitectureTerms: row.paidArchitectureTerms,
+          architectureFullPricePkr: row.architectureFullPricePkr,
         );
       }
       _assets.value = next;
-      await ArchitectureLayoutUnlockStore.instance.unlockAfterPaidCheckout(
-        next.keys,
+      unawaited(
+        ArchitectureLayoutUnlockStore.instance.unlockAfterPaidCheckout(
+          next.keys,
+        ),
       );
-      HomeownerLogger.debug('firestore_stream_event', <String, Object?>{
-        'feature': 'checkout',
-        'route': 'checkout_purchased_assets_store',
-        'collection': 'users',
-        'operation': 'listen_purchased_assets',
-        'traceId': HomeownerLogger.activeTraceId,
-        'assetCount': next.length,
-        'durationMs': stopwatch.elapsedMilliseconds,
-      });
-    } finally {
-      _applyingRemote = false;
+    });
+    if (scope.isUser) {
+      unawaited(refreshPurchasedAssetsForUser(scope.id));
     }
   }
 
@@ -321,33 +261,48 @@ class PurchasedAssetsStore {
     return jsonEncode(map);
   }
 
-  /// Saves cart lines to the signed-in user's profile after checkout payment.
+  static String encodeLocalModel(HomeownerPurchasedAssetLocalModel model) {
+    return encodeEntry(
+      PurchasedAssetMeta(
+        productId: model.productId,
+        title: model.title,
+        subtitle: model.subtitle,
+        previewImageUrl: model.previewImageUrl,
+        purchasedAtMs: model.purchasedAt?.millisecondsSinceEpoch,
+        unitPricePkr: model.unitPricePkr,
+        categoryId: model.categoryId,
+        paidArchitectureTerms: model.paidArchitectureTerms,
+        architectureFullPricePkr: model.architectureFullPricePkr,
+      ),
+    );
+  }
+
   Future<void> addFromCheckoutItems(
     Iterable<CartItem> items, {
     ArchitecturePaymentTerm? architectureTermPaid,
   }) async {
-    final u = FirebaseAuth.instance.currentUser;
-    if (u == null) return;
-
-    final now = DateTime.now().millisecondsSinceEpoch;
-    final next = Map<String, PurchasedAssetMeta>.from(_assets.value);
-    var changed = false;
+    _configureDependencies();
+    final scope = await HomeownerOfflineBootstrap.instance.ownerScopeResolver
+        .resolveCurrentScope();
+    final now = DateTime.now();
+    final changedProductIds = <String>[];
     for (final item in items) {
-      final pid = item.id.trim();
-      if (pid.isEmpty) continue;
-
-      final existing = next[pid];
+      final productId = item.id.trim();
+      if (productId.isEmpty) {
+        continue;
+      }
+      final existing = await _localDatasource!.findPurchasedAsset(
+        scope: scope,
+        productId: productId,
+      );
       final paidTerms = {...?existing?.paidArchitectureTerms};
       if (item.isArchitecture && architectureTermPaid != null) {
         paidTerms.add(architectureTermPaid.termIndex);
       }
-
-      final fullArchitecturePrice = item.isArchitecture
-          ? item.linePricePkr
-          : existing?.architectureFullPricePkr;
-
-      next[pid] = PurchasedAssetMeta(
-        productId: pid,
+      final model = HomeownerPurchasedAssetLocalModel(
+        productId: productId,
+        ownerScope: scope,
+        remoteId: existing?.remoteId,
         title: item.title.trim().isEmpty
             ? (existing?.title ?? 'Purchased design')
             : item.title.trim(),
@@ -357,77 +312,182 @@ class PurchasedAssetsStore {
         previewImageUrl: (item.previewImageUrl ?? '').trim().isNotEmpty
             ? item.previewImageUrl!.trim()
             : (existing?.previewImageUrl ?? ''),
-        purchasedAtMs: existing?.purchasedAtMs ?? now,
+        purchasedAt: existing?.purchasedAt ?? now,
         unitPricePkr: item.unitPricePkr > 0
             ? item.unitPricePkr
             : existing?.unitPricePkr,
         categoryId: item.categoryId ?? existing?.categoryId,
         paidArchitectureTerms: paidTerms.toList()..sort(),
-        architectureFullPricePkr: fullArchitecturePrice,
+        architectureFullPricePkr: item.isArchitecture
+            ? item.linePricePkr
+            : existing?.architectureFullPricePkr,
+        syncStatus: scope.isUser
+            ? (existing?.remoteId == null
+                  ? EntitySyncStatus.pendingCreate
+                  : EntitySyncStatus.pendingUpdate)
+            : EntitySyncStatus.synced,
+        createdAt: existing?.createdAt ?? now,
+        updatedAt: now,
+        syncedAt: scope.isUser ? existing?.syncedAt : now,
+        deletedAt: null,
       );
-      changed = true;
+      await _localDatasource!.upsertPurchasedAsset(model);
+      changedProductIds.add(productId);
+      if (scope.isUser) {
+        await _replaceSyncTasksForAsset(
+          ownerScope: scope,
+          productId: productId,
+          remoteId: existing?.remoteId,
+          operation: existing?.remoteId == null
+              ? SyncOperation.create
+              : SyncOperation.update,
+        );
+      }
     }
-    if (!changed) return;
-
-    _assets.value = next;
-    if (!_applyingRemote) {
-      await _persistToFirestore();
+    if (changedProductIds.isNotEmpty) {
+      await ArchitectureLayoutUnlockStore.instance.unlockAfterPaidCheckout(
+        changedProductIds,
+      );
     }
-    await ArchitectureLayoutUnlockStore.instance.unlockAfterPaidCheckout(
-      next.keys,
-    );
   }
 
-  Future<void> _persistToFirestore() async {
-    final u = FirebaseAuth.instance.currentUser;
-    if (u == null) return;
-    final stopwatch = Stopwatch()..start();
-    final strings = _assets.value.values
-        .map(encodeEntry)
-        .toList(growable: false);
-    HomeownerLogger.repositoryWriteStart(
-      feature: 'checkout',
-      route: 'checkout_purchased_assets_store',
-      operation: 'persist_purchased_assets',
-      uid: u.uid,
-      traceId: HomeownerLogger.activeTraceId,
-      fields: <String, Object?>{'assetCount': _assets.value.length},
+  Future<void> refreshCurrentScopePurchasedAssets() async {
+    _configureDependencies();
+    final scope = await HomeownerOfflineBootstrap.instance.ownerScopeResolver
+        .resolveCurrentScope();
+    if (!scope.isUser) {
+      return;
+    }
+    await refreshPurchasedAssetsForUser(scope.id);
+  }
+
+  Future<void> refreshPurchasedAssetsForUser(String userId) async {
+    _configureDependencies();
+    final scope = HomeownerOwnerScope(
+      type: HomeownerOwnerScopeType.user,
+      id: userId,
     );
     try {
-      await FirebaseFirestore.instance.collection('users').doc(u.uid).set({
-        firestoreField: strings,
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-      HomeownerLogger.repositoryWriteSuccess(
-        feature: 'checkout',
-        route: 'checkout_purchased_assets_store',
-        operation: 'persist_purchased_assets',
-        durationMs: stopwatch.elapsedMilliseconds,
-        uid: u.uid,
-        traceId: HomeownerLogger.activeTraceId,
-        fields: <String, Object?>{'assetCount': _assets.value.length},
+      final strings = await _cloudService!.fetchPurchasedAssetStrings(userId);
+      final rows = await compute(_parsePurchasedAssetRowsIsolate, strings);
+      final existingRows = await _localDatasource!.listPurchasedAssets(scope);
+      final byProductId = {for (final row in existingRows) row.productId: row};
+      final remoteIds = <String>{};
+      for (final row in rows) {
+        final productId = row['p'];
+        if (productId == null || productId.isEmpty) {
+          continue;
+        }
+        remoteIds.add(productId);
+        final existing = byProductId[productId];
+        if (existing != null &&
+            (existing.syncStatus == EntitySyncStatus.pendingCreate ||
+                existing.syncStatus == EntitySyncStatus.pendingUpdate)) {
+          await _localDatasource!.upsertPurchasedAsset(
+            existing.copyWith(remoteId: productId, syncedAt: DateTime.now()),
+          );
+          continue;
+        }
+        final purchasedAtMs = int.tryParse(row['a'] ?? '');
+        final unitPricePkr = int.tryParse(row['c'] ?? '');
+        final architectureFullPricePkr = int.tryParse(row['fp'] ?? '');
+        final now = DateTime.now();
+        await _localDatasource!.upsertPurchasedAsset(
+          HomeownerPurchasedAssetLocalModel(
+            productId: productId,
+            ownerScope: scope,
+            remoteId: productId,
+            title: row['t']?.trim().isNotEmpty == true
+                ? row['t']!.trim()
+                : 'Purchased design',
+            subtitle: row['s']?.trim() ?? '',
+            previewImageUrl: row['u']?.trim() ?? '',
+            purchasedAt: purchasedAtMs == null
+                ? existing?.purchasedAt ?? now
+                : DateTime.fromMillisecondsSinceEpoch(purchasedAtMs),
+            unitPricePkr: unitPricePkr ?? existing?.unitPricePkr,
+            categoryId: row['cat']?.trim().isNotEmpty == true
+                ? row['cat']!.trim()
+                : existing?.categoryId,
+            paidArchitectureTerms: _parsePaidArchitectureTerms(row['pt']),
+            architectureFullPricePkr:
+                architectureFullPricePkr ?? existing?.architectureFullPricePkr,
+            syncStatus: EntitySyncStatus.synced,
+            createdAt: existing?.createdAt ?? now,
+            updatedAt: now,
+            syncedAt: now,
+            deletedAt: null,
+          ),
+        );
+      }
+      await _localDatasource!.deleteSyncedRowsMissingFromRemote(
+        scope: scope,
+        remoteIds: remoteIds,
       );
-    } catch (e, stackTrace) {
-      await reportAppError(
-        screenName: 'PurchasedAssetsStore',
-        operation: 'persistPurchasedAssetsToFirestore',
-        errorCategory: 'PurchasedAssetsFirestoreWriteError',
-        message: 'Purchased assets Firestore write failed',
-        error: e,
-        stackTrace: stackTrace,
-        severity: ErrorSeverity.high,
-      );
-      HomeownerLogger.repositoryWriteError(
-        feature: 'checkout',
-        route: 'checkout_purchased_assets_store',
-        operation: 'persist_purchased_assets',
-        durationMs: stopwatch.elapsedMilliseconds,
-        error: e,
-        uid: u.uid,
-        traceId: HomeownerLogger.activeTraceId,
-        fields: <String, Object?>{'assetCount': _assets.value.length},
+    } catch (error, stackTrace) {
+      HomeownerLogger.warning(
+        'purchased_assets_refresh_failed',
+        <String, Object?>{
+          'feature': 'checkout',
+          'route': 'purchased_assets_store',
+          'uid': userId,
+          'errorType': error.runtimeType.toString(),
+        },
+        error: error,
         stackTrace: stackTrace,
       );
     }
+  }
+
+  Future<void> _replaceSyncTasksForAsset({
+    required HomeownerOwnerScope ownerScope,
+    required String productId,
+    required String? remoteId,
+    required SyncOperation operation,
+  }) async {
+    final now = DateTime.now();
+    await _database!.transaction(() async {
+      await (_database!.delete(_database!.syncTaskRecords)..where(
+            (row) =>
+                row.ownerScopeType.equals(ownerScope.scopeTypeValue) &
+                row.ownerScopeId.equals(ownerScope.id) &
+                row.entityType.equals(purchasedAssetEntityType) &
+                row.entityLocalId.equals(productId) &
+                row.status.isNotIn(<String>[
+                  SyncTaskStatus.completed.name,
+                  SyncTaskStatus.cancelled.name,
+                ]),
+          ))
+          .go();
+      await _database!.into(_database!.syncTaskRecords).insert(
+            SyncTaskRecordsCompanion.insert(
+              id: _generateTaskId(),
+              ownerScopeType: ownerScope.scopeTypeValue,
+              ownerScopeId: ownerScope.id,
+              entityType: purchasedAssetEntityType,
+              entityLocalId: productId,
+              operation: operation.name,
+              status: SyncTaskStatus.pending.name,
+              idempotencyKey: ownerScope.idempotencyKey(
+                entityType: purchasedAssetEntityType,
+                localId: productId,
+              ),
+              createdAt: now,
+              updatedAt: now,
+              remoteId: Value(remoteId),
+            ),
+          );
+    });
+    _syncScheduler?.triggerNow();
+  }
+
+  String _generateTaskId() {
+    const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    final random = Random.secure();
+    final buffer = StringBuffer('sync_');
+    for (var index = 0; index < 20; index++) {
+      buffer.write(alphabet[random.nextInt(alphabet.length)]);
+    }
+    return buffer.toString();
   }
 }

@@ -4,6 +4,8 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/shared/widgets/estimate_folder_icons.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/estimates/shared/presentation/support/estimate_draft_support.dart';
+import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_feature_access.dart';
 import 'package:app/features/estimates/shared/presentation/widgets/estimate_folder_icon_anchor_menu.dart';
 import 'package:app/shared/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/features/estimates/shared/presentation/widgets/home_owner_progress_chrome_footer.dart';
@@ -75,6 +77,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
   String? _selectedPillarOption;
   late final TapGestureRecognizer _reachTeamRecognizer;
   bool _routePrefillApplied = false;
+  bool _didRestoreDraft = false;
 
   String _lengthTextWithFtUnit(String raw) {
     final t = raw.trim();
@@ -135,9 +138,18 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_routePrefillApplied) return;
-    _routePrefillApplied = true;
     final args = RouteArgs.fromContext(context);
+    if (!_routePrefillApplied) {
+      _routePrefillApplied = true;
+      _applyRoutePrefill(args);
+    }
+    if (!_didRestoreDraft) {
+      _didRestoreDraft = true;
+      _restoreDraft(args);
+    }
+  }
+
+  void _applyRoutePrefill(Map<String, dynamic> args) {
     var didPrefill = false;
     final nameP = RouteArgs.string(args, 'prefillEstimateName');
     if (nameP != null && nameP.trim().isNotEmpty) {
@@ -182,6 +194,67 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
 
   void _onDimensionsFormChanged() {
     if (mounted) setState(() {});
+    _saveDraft();
+  }
+
+  String _draftFlowType(Map<String, dynamic> args) {
+    final flowKind = RouteArgs.string(args, 'flowKind') ?? 'safetyGrills';
+    return EstimateDraftFlowTypes.linear(flowKind);
+  }
+
+  Future<void> _restoreDraft(Map<String, dynamic> args) async {
+    final hasExplicitPrefill =
+        RouteArgs.string(args, 'prefillEstimateName')?.trim().isNotEmpty ==
+            true ||
+        RouteArgs.string(args, 'prefillLength')?.trim().isNotEmpty == true ||
+        RouteArgs.string(args, 'prefillHeight')?.trim().isNotEmpty == true ||
+        RouteArgs.string(args, 'prefillPillarOption')?.trim().isNotEmpty ==
+            true ||
+        RouteArgs.string(args, 'existingEstimateDesignId')?.trim().isNotEmpty ==
+            true;
+    if (hasExplicitPrefill) return;
+    final draft = await loadCurrentScopeEstimateDraft(
+      flowType: _draftFlowType(args),
+    );
+    if (!mounted || draft == null) return;
+    final payload = draft.payload;
+    setState(() {
+      _estimateNameController.text = (payload['estimateName'] ?? '').toString();
+      final length = (payload['length'] ?? '').toString().trim();
+      if (length.isNotEmpty) {
+        _lengthController.text = _lengthTextWithFtUnit(length);
+      }
+      final height = (payload['height'] ?? '').toString().trim();
+      if (height.isNotEmpty) {
+        _heightController.text = _lengthTextWithFtUnit(height);
+      }
+      final pillar = (payload['pillarOption'] ?? '').toString().trim();
+      if (_pillarOptions.contains(pillar)) {
+        _selectedPillarOption = pillar;
+      }
+      final folderIconId = (payload['folderIconId'] ?? '').toString().trim();
+      if (folderIconId.isNotEmpty) {
+        _selectedFolderIconId = folderIconId;
+      }
+    });
+  }
+
+  Future<void> _saveDraft() {
+    final args = RouteArgs.fromContext(context);
+    return HomeownerEstimateFeatureAccess.saveDraft(
+      draftId: _draftFlowType(args),
+      flowType: _draftFlowType(args),
+      draftKey: EstimateDraftKeys.latest,
+      payload: <String, dynamic>{
+        'estimateName': _estimateNameController.text.trim(),
+        'length': _lengthController.text.trim(),
+        'height': _heightController.text.trim(),
+        if (_selectedPillarOption != null)
+          'pillarOption': _selectedPillarOption,
+        'folderIconId': _selectedFolderIconId,
+      },
+      linkedEstimateLocalId: RouteArgs.string(args, 'existingEstimateDesignId'),
+    );
   }
 
   static double _parseFeetNumeric(String raw) {
@@ -508,6 +581,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                       .toList(),
                   onChanged: (value) {
                     setState(() => _selectedPillarOption = value);
+                    _saveDraft();
                   },
                 ),
               ),
@@ -589,6 +663,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
       selectedId: _selectedFolderIconId,
       onSelected: (id) => setState(() => _selectedFolderIconId = id),
     );
+    _saveDraft();
   }
 
   Widget _buildFolderIconPicker(ResponsivePageData data) {

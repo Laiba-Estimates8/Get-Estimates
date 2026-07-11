@@ -16,6 +16,8 @@ import 'package:app/features/auth/application/use_cases/homeowner_auth_session_u
 import 'package:app/features/inspiration_gallery/data/repositories/inspiration_gallery_session_repository.dart';
 import 'package:app/features/inspiration_gallery/data/support/inspiration_gallery_presentation_support.dart';
 import 'package:app/features/inspiration_gallery/data/stores/design_wishlist_store.dart';
+import 'package:app/features/inspiration_gallery/presentation/support/homeowner_inspiration_gallery_feature_access.dart';
+import 'package:app/features/inspiration_gallery/presentation/support/homeowner_inspiration_feature_access.dart';
 import 'package:app/features/estimates/shared/presentation/support/saved_estimate_navigation.dart';
 import 'package:app/features/shell/data/support/homeowner_dashboard_support.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_dashboard_shell_host.dart';
@@ -1000,7 +1002,7 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
   }
 
   void _toggleSavedDesign(HomeOwnerSavedDesignItem item) {
-    DesignWishlist.instance.toggle(
+    HomeownerInspirationFeatureAccess.toggleWishlist(
       designId: item.designId,
       title: item.title,
       previewImageUrl: item.previewImageUrl.trim(),
@@ -2082,7 +2084,8 @@ class _HeroHeaderSearchStripState extends State<_HeroHeaderSearchStrip> {
     super.initState();
     _controller.addListener(_onSearchTextChanged);
     _focusNode.addListener(_onFocusChanged);
-    unawaited(InspirationRepository.refreshFromFirestore());
+    unawaited(HomeownerInspirationGalleryFeatureAccess.getCachedGalleryItems());
+    unawaited(HomeownerInspirationGalleryFeatureAccess.refreshGalleryItems());
   }
 
   void _onFocusChanged() {

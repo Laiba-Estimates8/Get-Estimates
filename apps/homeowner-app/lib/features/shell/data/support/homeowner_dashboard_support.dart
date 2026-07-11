@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
+import 'package:app/features/estimates/shared/domain/entities/saved_estimate.dart';
+import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_feature_access.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class HomeownerSavedEstimateRecord {
@@ -47,46 +49,38 @@ class HomeownerDashboardSupport {
   Stream<List<HomeownerSavedEstimateRecord>> watchSavedEstimates(
     String userId,
   ) {
-    return _firestore
-        .collection('saved_estimates')
-        .where('userId', isEqualTo: userId)
-        .snapshots()
-        .map(_mapAndSortSavedEstimates);
+    return HomeownerEstimateFeatureAccess.watchSavedEstimatesForUser(
+      userId,
+    ).map(_mapLocalSavedEstimates);
   }
 
   Future<List<HomeownerSavedEstimateRecord>> fetchSavedEstimates(
     String userId,
   ) async {
-    final snap = await _firestore
-        .collection('saved_estimates')
-        .where('userId', isEqualTo: userId)
-        .get();
-    return _mapAndSortSavedEstimates(snap);
+    await HomeownerEstimateFeatureAccess.refreshSavedEstimatesForUser(userId);
+    final rows =
+        await HomeownerEstimateFeatureAccess.watchSavedEstimatesForUser(
+          userId,
+        ).first;
+    return _mapLocalSavedEstimates(rows);
   }
 
   String? get authenticatedUserId =>
       HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid;
 
-  List<HomeownerSavedEstimateRecord> _mapAndSortSavedEstimates(
-    QuerySnapshot<Map<String, dynamic>> snap,
+  List<HomeownerSavedEstimateRecord> _mapLocalSavedEstimates(
+    List<SavedEstimate> estimates,
   ) {
-    final records = [
-      for (final doc in snap.docs)
-        HomeownerSavedEstimateRecord(
-          firestoreDocId: doc.id,
-          data: Map<String, dynamic>.from(doc.data()),
-          updatedAtMillis:
-              (doc.data()['updatedAt'] as Timestamp?)?.millisecondsSinceEpoch,
-        ),
-    ];
-    records.sort((a, b) {
-      final at = a.updatedAtMillis;
-      final bt = b.updatedAtMillis;
-      if (at == null && bt == null) return 0;
-      if (at == null) return 1;
-      if (bt == null) return -1;
-      return bt.compareTo(at);
-    });
-    return records;
+    return estimates
+        .map(
+          (estimate) => HomeownerSavedEstimateRecord(
+            firestoreDocId:
+                estimate.remoteId ??
+                '${authenticatedUserId}_${estimate.designId}',
+            data: Map<String, dynamic>.from(estimate.detailPayload),
+            updatedAtMillis: estimate.updatedAt.millisecondsSinceEpoch,
+          ),
+        )
+        .toList(growable: false);
   }
 }
