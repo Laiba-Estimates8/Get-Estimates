@@ -5,6 +5,11 @@ export const HOME_FAQS = [
       "Get Estimates is a home construction app that gives instant cost estimates for windows, ceilings, gates, wardrobe panels, railings, and more - while connecting you with verified local vendors.",
   },
   {
+    question: "Why choose Get Estimates?",
+    answer:
+      "Choose Get Estimates because it brings design inspiration, quick estimate tools, and vendor access into one place. It helps homeowners compare options faster, understand likely project costs early, and move forward with more confidence.",
+  },
+  {
     question: "Is Get Estimates free for homeowners?",
     answer:
       "Yes, completely free. You can create estimates, explore designs, save projects, and receive vendor bids without any charges.",
@@ -17,7 +22,7 @@ export const HOME_FAQS = [
   {
     question: "Why do some categories not show estimates?",
     answer:
-      "Some sections are for inspiration only. You can explore and save designs, but estimates are not available for categories like kitchen wardrobes, furniture, and room designs.",
+      "Some sections are for inspiration only. You can explore and save designs, but estimates are not available for categories like kitchen cabinets, furniture, and room designs.",
   },
   {
     question: "Are app estimates final prices?",

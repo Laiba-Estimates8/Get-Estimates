@@ -172,7 +172,7 @@ export function InspirationProductDetailsPage() {
         <>
           <section className="inspiration-detail__main">
             <div className="inspiration-detail__main-inner">
-              <div className="inspiration-detail__gallery-column">
+              <div className="inspiration-detail__gallery-toolbar-row">
                 <div className="inspiration-detail__gallery-toolbar">
                   <button
                     type="button"
@@ -184,7 +184,9 @@ export function InspirationProductDetailsPage() {
                     Back to gallery
                   </button>
                 </div>
+              </div>
 
+              <div className="inspiration-detail__gallery-column">
                 <div className="inspiration-detail__hero-frame">
                   {images.length > 0 ? (
                     <>
@@ -294,9 +296,6 @@ export function InspirationProductDetailsPage() {
                     <div className="inspiration-detail__title-wrap">
                       <p className="inspiration-detail__eyebrow">Product details</p>
                       <h1 className="inspiration-detail__title">{displayItem.title}</h1>
-                      {source === "firebase" ? (
-                        <p className="inspiration-detail__meta">Live product details</p>
-                      ) : null}
                     </div>
                     <div className="inspiration-detail__price-wrap">
                       {(product?.price || product?.materialPricePerSqft) && (

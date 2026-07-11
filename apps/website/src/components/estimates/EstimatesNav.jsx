@@ -3,8 +3,8 @@ import { useEffect, useState } from "react";
 const GALLERY_SEARCH_EVENT = "get-estimates:gallery-search";
 const LINKS = [
   { href: "#hero",     label: "Home" },
+   { href: "/inspiration-gallery", label: "inspiration gallery", isRoute: true },
   { href: "#ways",     label: "About" },
-  { href: "/inspiration-gallery", label: "Inspiration Gallery", isRoute: true },
   { href: "/blog",     label: "Blog", isRoute: true },
   { href: "#faqs",     label: "FAQs" },
   { href: "#contact",  label: "Contact" },
@@ -131,7 +131,7 @@ export function EstimatesNav({ currentPath = "/" }) {
           aria-label="Get Estimates – Home"
           onClick={currentPath === "/" ? closeMobileMenu : undefined}
         >
-          <img src={logoSrc} alt="Get Estimates" width={210} height={40} />
+          <img src={logoSrc} alt="Get Estimates" width={280} height={54} />
         </a>
 
         {/* Desktop Centre links */}
@@ -169,8 +169,8 @@ export function EstimatesNav({ currentPath = "/" }) {
               className="est-nav__search-input"
               value={navSearchQuery}
               onChange={(event) => setNavSearchQuery(event.target.value)}
-              placeholder="Search furniture"
-              aria-label="Search furniture"
+              placeholder="Search main gate, room door, kitchen..."
+              aria-label="Search subcategories like main gate, room door, and kitchen"
             />
           </form>
           <a href={currentPath === "/" ? "#get-started" : "/#get-started"} className="est-nav__pill est-nav__pill--solid">

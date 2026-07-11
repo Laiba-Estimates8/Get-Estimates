@@ -39,7 +39,7 @@ function getSupportFallbackReply(message) {
 
   if (text.includes("category") || text.includes("categories") || text.includes("collection")) {
     return `${getQuestionLead(
-      "We can help with Main Gate, Room Door, Entrance Door, Railings, Safety Grills, Kitchen, Living Room, Bedroom, Home Office, Bathroom, Dining Room, Study Room, Restaurant, Gaming Room, Office, Attic, Toilet, Kitchen Wardrobes, Clothing Wardrobes, and Aluminium Panels. Which category would you like to explore first?",
+      "We can help with Main Gate, Room Door, Entrance Door, Railings, Safety Grills, Kitchen, Living Room, Bedroom, Home Office, Bathroom, Dining Room, Study Room, Restaurant, Gaming Room, Office, Attic, Toilet, Kitchen Cabinets, Clothing Wardrobes, and Aluminium Panels. Which category would you like to explore first?",
       ["Living Room", "Kitchen", "Bedroom", "Main Gate"],
     )} After that, I can ask about style, measurements, and budget.`;
   }
