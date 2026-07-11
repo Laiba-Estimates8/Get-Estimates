@@ -7,6 +7,7 @@ import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
+import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
 part 'app_database.g.dart';
 
@@ -91,19 +92,45 @@ LazyDatabase _openConnection(String encryptionPassphrase) {
     final databaseFile = File(
       path.join(documentsDirectory.path, 'homeowner_offline.sqlite'),
     );
+    await _prepareLegacyPlaintextDatabase(
+      databaseFile: databaseFile,
+      encryptionPassphrase: encryptionPassphrase,
+    );
     return NativeDatabase.createInBackground(
       databaseFile,
       setup: (rawDb) {
-        assert(_debugCheckHasCipher(rawDb));
         rawDb.execute(
           "PRAGMA key = '${_escapeSqlString(encryptionPassphrase)}';",
         );
+        assert(_debugCheckHasCipher(rawDb));
       },
     );
   });
 }
 
-bool _debugCheckHasCipher(Database database) {
+Future<void> _prepareLegacyPlaintextDatabase({
+  required File databaseFile,
+  required String encryptionPassphrase,
+}) async {
+  if (!await databaseFile.exists()) {
+    return;
+  }
+
+  sqlite3.Database? legacyDatabase;
+  try {
+    legacyDatabase = sqlite3.sqlite3.open(databaseFile.path);
+    legacyDatabase.select('SELECT count(*) FROM sqlite_master;');
+    legacyDatabase.execute(
+      "PRAGMA rekey = '${_escapeSqlString(encryptionPassphrase)}';",
+    );
+  } on Object {
+    // Already encrypted databases cannot be read without the key here.
+  } finally {
+    legacyDatabase?.close();
+  }
+}
+
+bool _debugCheckHasCipher(dynamic database) {
   return database.select('PRAGMA cipher;').isNotEmpty;
 }
 

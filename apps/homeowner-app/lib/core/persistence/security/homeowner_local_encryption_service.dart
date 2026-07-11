@@ -18,9 +18,7 @@ class HomeownerLocalEncryptionService {
     FlutterSecureStorage? secureStorage,
   }) : _secureStorage = secureStorage ?? _defaultSecureStorage;
 
-  static const _defaultSecureStorage = FlutterSecureStorage(
-    aOptions: AndroidOptions(encryptedSharedPreferences: true),
-  );
+  static const _defaultSecureStorage = FlutterSecureStorage();
   static const _databasePassphraseKey =
       'homeowner.offline.database_passphrase.v1';
   static const _hiveAesKeyKey = 'homeowner.offline.hive_aes_key.v1';
