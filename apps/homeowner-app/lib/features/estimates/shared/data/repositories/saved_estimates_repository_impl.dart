@@ -1,8 +1,8 @@
-import 'dart:convert';
 import 'dart:math';
 
 import 'package:app/core/persistence/database/app_database.dart';
 import 'package:app/core/persistence/homeowner_owner_scope_resolver.dart';
+import 'package:app/core/persistence/storage/firestore_safe_json_codec.dart';
 import 'package:app/core/sync/sync_scheduler.dart';
 import 'package:app/features/estimates/shared/data/datasources/saved_estimates_local_datasource.dart';
 import 'package:app/features/estimates/shared/data/local_models/homeowner_estimate_draft_local_model.dart';
@@ -276,7 +276,7 @@ class SavedEstimatesRepositoryImpl implements SavedEstimatesRepository {
         operation: existing == null || existing.remoteId == null
             ? SyncOperation.create
             : SyncOperation.update,
-        payloadJson: jsonEncode(payload),
+        payloadJson: encodeFirestoreSafeJson(payload),
       );
       _syncScheduler.triggerNow();
     }
