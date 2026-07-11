@@ -3460,6 +3460,7 @@ class _EstimatorCardState extends State<_EstimatorCard>
   Timer? _timer;
   int _currentIndex = 0;
   List<String> _slides = const [];
+  List<HomeownerInspirationCarouselItem> _carouselItems = const [];
   bool _loadedFromGallery = false;
   bool _galleryLoading = true;
 
@@ -3505,23 +3506,30 @@ class _EstimatorCardState extends State<_EstimatorCard>
 
   Future<void> _loadRandomGallerySlides() async {
     try {
-      final urls = await fetchHomeownerInspirationCarouselSlideUris();
+      final items = await fetchHomeownerInspirationCarouselItems();
+      final shuffledItems = items.toList(growable: true)..shuffle(_random);
+      final urls = shuffledItems
+          .map((item) => item.imageUrl)
+          .where((url) => url.isNotEmpty)
+          .toList(growable: false);
 
       if (!mounted) return;
       if (urls.isEmpty) {
         setState(() {
           _slides = _fallbackSlides;
+          _carouselItems = const [];
+          _loadedFromGallery = false;
           _galleryLoading = false;
         });
         return;
       }
 
-      urls.shuffle(_random);
       final midpoint = _virtualItemCount ~/ 2;
       final newInitial = midpoint - (midpoint % urls.length);
 
       setState(() {
         _slides = urls;
+        _carouselItems = shuffledItems;
         _loadedFromGallery = true;
         _currentIndex = newInitial;
         _galleryLoading = false;
@@ -3560,6 +3568,8 @@ class _EstimatorCardState extends State<_EstimatorCard>
       if (mounted) {
         setState(() {
           _slides = _fallbackSlides;
+          _carouselItems = const [];
+          _loadedFromGallery = false;
           _galleryLoading = false;
         });
       }
@@ -3666,10 +3676,15 @@ class _EstimatorCardState extends State<_EstimatorCard>
                               if (_slides.isEmpty) {
                                 return const SizedBox.shrink();
                               }
+                              final carouselItem =
+                                  _loadedFromGallery && _carouselItems.isNotEmpty
+                                  ? _carouselItems[index % _carouselItems.length]
+                                  : null;
                               return RepaintBoundary(
                                 child: _buildCarouselCard(
                                   data,
                                   _slides[index % _slides.length],
+                                  carouselItem: carouselItem,
                                   cardWidth: cardW,
                                   cardHeight: carouselH,
                                 ),
@@ -3697,6 +3712,7 @@ class _EstimatorCardState extends State<_EstimatorCard>
   Widget _buildCarouselCard(
     ResponsivePageData data,
     String imageAsset, {
+    HomeownerInspirationCarouselItem? carouselItem,
     required double cardWidth,
     required double cardHeight,
   }) {
@@ -3706,6 +3722,33 @@ class _EstimatorCardState extends State<_EstimatorCard>
       isNetwork: _loadedFromGallery,
       cardWidth: cardWidth,
       cardHeight: cardHeight,
+      onDoubleTap: carouselItem == null
+          ? null
+          : () => _openCarouselGalleryItem(context, carouselItem),
+    );
+  }
+
+  void _openCarouselGalleryItem(
+    BuildContext context,
+    HomeownerInspirationCarouselItem item,
+  ) {
+    AppRouter.push(
+      context,
+      AppRouter.homeOwnerInspirationProductDetails,
+      arguments: {
+        'designId': item.id,
+        'productId': item.productId,
+        'title': item.title,
+        'previewImageUrl': item.imageUrl,
+        'fallbackImageUrl': item.fallbackImageUrl,
+        'galleryImageUrls': item.galleryImageUrls,
+        'architectureImageKinds': item.architectureImageKinds,
+        'architectureLayoutLocked': item.architectureLayoutLocked,
+        'description': item.description,
+        'displayTags': item.displayTags,
+        'hideProductActions': true,
+        'forceGalleryBackRoute': true,
+      },
     );
   }
 
@@ -3765,6 +3808,7 @@ class _CarouselCardItem extends StatelessWidget {
     required this.isNetwork,
     required this.cardWidth,
     required this.cardHeight,
+    this.onDoubleTap,
   });
 
   final ResponsivePageData data;
@@ -3772,6 +3816,7 @@ class _CarouselCardItem extends StatelessWidget {
   final bool isNetwork;
   final double cardWidth;
   final double cardHeight;
+  final VoidCallback? onDoubleTap;
 
   static const _loadPlaceholder = ColoredBox(color: Color(0xFFF2F4F3));
 
@@ -3782,72 +3827,76 @@ class _CarouselCardItem extends StatelessWidget {
     final hPx = (cardHeight * dpr).round().clamp(300, 2048);
 
     // Hairline border (DPR-based) to avoid a harsh line when scrolling past the tiles.
-    return Container(
-      margin: EdgeInsets.zero,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(data.sr(20)),
-        border: Border.all(
-          color: const Color(0x1A0F172A),
-          width: (1.0 / dpr).clamp(0.5, 1.0),
-        ),
-        // Light shadow for depth; keep blur small for smoother scrolling.
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x12000000),
-            blurRadius: 5,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
+    return GestureDetector(
+      onDoubleTap: onDoubleTap,
+      behavior: HitTestBehavior.opaque,
       child: Container(
-        clipBehavior: Clip.hardEdge,
+        margin: EdgeInsets.zero,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(data.sr(20)),
-        ),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            if (isNetwork)
-              Positioned.fill(
-                child: FittedBox(
-                  fit: BoxFit.cover,
-                  alignment: Alignment.center,
-                  clipBehavior: Clip.hardEdge,
-                  child: SizedBox(
-                    width: cardWidth,
-                    height: cardHeight,
-                    child: FirestoreImage(
-                      uri: imageAsset,
-                      fit: BoxFit.cover,
-                      fadeInDuration: Duration.zero,
-                      progressPlaceholder: _loadPlaceholder,
-                      placeholder: _loadPlaceholder,
-                    ),
-                  ),
-                ),
-              )
-            else
-              Positioned.fill(
-                child: FittedBox(
-                  fit: BoxFit.cover,
-                  alignment: Alignment.center,
-                  clipBehavior: Clip.hardEdge,
-                  child: SizedBox(
-                    width: cardWidth,
-                    height: cardHeight,
-                    child: Image.asset(
-                      imageAsset,
-                      fit: BoxFit.cover,
-                      filterQuality: FilterQuality.low,
-                      isAntiAlias: false,
-                      cacheWidth: wPx,
-                      cacheHeight: hPx,
-                      gaplessPlayback: true,
-                    ),
-                  ),
-                ),
-              ),
+          border: Border.all(
+            color: const Color(0x1A0F172A),
+            width: (1.0 / dpr).clamp(0.5, 1.0),
+          ),
+          // Light shadow for depth; keep blur small for smoother scrolling.
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x12000000),
+              blurRadius: 5,
+              offset: Offset(0, 2),
+            ),
           ],
+        ),
+        child: Container(
+          clipBehavior: Clip.hardEdge,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(data.sr(20)),
+          ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (isNetwork)
+                Positioned.fill(
+                  child: FittedBox(
+                    fit: BoxFit.cover,
+                    alignment: Alignment.center,
+                    clipBehavior: Clip.hardEdge,
+                    child: SizedBox(
+                      width: cardWidth,
+                      height: cardHeight,
+                      child: FirestoreImage(
+                        uri: imageAsset,
+                        fit: BoxFit.cover,
+                        fadeInDuration: Duration.zero,
+                        progressPlaceholder: _loadPlaceholder,
+                        placeholder: _loadPlaceholder,
+                      ),
+                    ),
+                  ),
+                )
+              else
+                Positioned.fill(
+                  child: FittedBox(
+                    fit: BoxFit.cover,
+                    alignment: Alignment.center,
+                    clipBehavior: Clip.hardEdge,
+                    child: SizedBox(
+                      width: cardWidth,
+                      height: cardHeight,
+                      child: Image.asset(
+                        imageAsset,
+                        fit: BoxFit.cover,
+                        filterQuality: FilterQuality.low,
+                        isAntiAlias: false,
+                        cacheWidth: wPx,
+                        cacheHeight: hPx,
+                        gaplessPlayback: true,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
