@@ -487,6 +487,13 @@ class ProfileRemoteDataSource {
       verificationData?['fabricatedWorkCategoryLabel'],
       FabricatorCategoryMap.labelForWorkCategoryCode(workCategoryCode),
     );
+    final city = _firstNonEmpty(
+      userData?['city'],
+      fabricatorData?['city'],
+      verificationData?['city'],
+      fabricatorData?['businessLocation'],
+      verificationData?['businessLocation'],
+    );
 
     return FabricatorProfileRemoteModel(
       userId: userId,
@@ -496,6 +503,7 @@ class ProfileRemoteDataSource {
       about: about,
       workCategoryCode: workCategoryCode,
       workCategoryLabel: workCategoryLabel,
+      city: city,
       hasPasswordProvider: authUser == null
           ? false
           : _hasPasswordProvider(authUser),
