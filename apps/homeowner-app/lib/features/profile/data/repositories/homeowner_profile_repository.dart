@@ -262,8 +262,63 @@ class HomeownerProfileRepository implements HomeownerProfileRepositoryContract {
     required String fallbackName,
     required String fallbackCompany,
     required String fallbackAvatarUrl,
+    String fallbackBidProjectId = '',
   }) {
     if (vendorId.isEmpty) return Stream<FabricatorProfileData?>.value(null);
+    final traceId =
+        HomeownerLogger.activeTraceId ?? HomeownerLogger.traceId('fab-profile');
+    String avatarSource(Map<String, dynamic>? source) {
+      final map = source ?? const <String, dynamic>{};
+      if ((map['imageCode'] ?? '').toString().trim().isNotEmpty) {
+        return 'imageCode';
+      }
+      if ((map['imageUrl'] ?? '').toString().trim().isNotEmpty) {
+        return 'imageUrl';
+      }
+      if ((map['photoUrl'] ?? '').toString().trim().isNotEmpty) {
+        return 'photoUrl';
+      }
+      if ((map['photoURL'] ?? '').toString().trim().isNotEmpty) {
+        return 'photoURL';
+      }
+      if ((map['profileImageUrl'] ?? '').toString().trim().isNotEmpty) {
+        return 'profileImageUrl';
+      }
+      if ((map['profileImage'] ?? '').toString().trim().isNotEmpty) {
+        return 'profileImage';
+      }
+      if ((map['avatarUrl'] ?? '').toString().trim().isNotEmpty) {
+        return 'avatarUrl';
+      }
+      if (fallbackAvatarUrl.trim().isNotEmpty) {
+        return 'routeFallbackAvatar';
+      }
+      return 'none';
+    }
+
+    String roleSource(Map<String, dynamic>? source) {
+      final map = source ?? const <String, dynamic>{};
+      if ((map['profession'] ?? '').toString().trim().isNotEmpty) {
+        return 'profession';
+      }
+      if ((map['trade'] ?? '').toString().trim().isNotEmpty) {
+        return 'trade';
+      }
+      if ((map['roleLabel'] ?? '').toString().trim().isNotEmpty) {
+        return 'roleLabel';
+      }
+      if ((map['role'] ?? '').toString().trim().isNotEmpty) {
+        return 'role';
+      }
+      return 'default';
+    }
+
+    List<String> dataKeys(Map<String, dynamic>? source) {
+      if (source == null) return const <String>[];
+      final keys = source.keys.map((key) => key.toString()).toList()..sort();
+      return keys;
+    }
+
     FabricatorProfileData buildFallback([Map<String, dynamic>? source]) {
       final map = source ?? const <String, dynamic>{};
       return FabricatorProfileData(
@@ -319,32 +374,250 @@ class HomeownerProfileRepository implements HomeownerProfileRepositoryContract {
     }
 
     return Stream<FabricatorProfileData?>.multi((controller) {
+      HomeownerLogger.repositoryLoadStart(
+        feature: 'profile',
+        route: AppRouter.homeOwnerFabricatorProfile,
+        operation: 'watchFabricatorProfile',
+        uid: vendorId,
+        traceId: traceId,
+        fields: <String, Object?>{
+          'documentPath': 'fabricators/$vendorId',
+          'fallbackBidProjectId': fallbackBidProjectId.trim(),
+          'hasFallbackAvatar': fallbackAvatarUrl.trim().isNotEmpty,
+        },
+      );
       controller.add(buildFallback());
-      final subscription = _firestore
+      final trimmedBidProjectId = fallbackBidProjectId.trim();
+      HomeownerLogger.debug(
+        'profile_route_args',
+        <String, Object?>{
+          'feature': 'profile',
+          'route': AppRouter.homeOwnerFabricatorProfile,
+          'operation': 'watchFabricatorProfile.routeArgs',
+          'uid': vendorId,
+          'traceId': traceId,
+          'fallbackName': fallbackName,
+          'fallbackCompany': fallbackCompany,
+          'fallbackBidProjectId': trimmedBidProjectId,
+          'fallbackAvatarSource':
+              fallbackAvatarUrl.trim().isNotEmpty ? 'routeArg' : 'none',
+        },
+      );
+      unawaited(() async {
+        try {
+          final userDoc = await _firestore.collection('users').doc(vendorId).get();
+          final userData = userDoc.data();
+          HomeownerLogger.repositoryLoadSuccess(
+            feature: 'profile',
+            route: AppRouter.homeOwnerFabricatorProfile,
+            operation: 'watchFabricatorProfile.vendorUserDocDiagnostic',
+            uid: vendorId,
+            traceId: traceId,
+            durationMs: 0,
+            fields: <String, Object?>{
+              'documentPath': 'users/$vendorId',
+              'hasDocument': userDoc.exists,
+              'hasPhotoUrl':
+                  (userData?['photoUrl'] ?? '').toString().trim().isNotEmpty,
+              'hasProfileImageUrl': (userData?['profileImageUrl'] ?? '')
+                  .toString()
+                  .trim()
+                  .isNotEmpty,
+              'role': (userData?['role'] ?? '').toString().trim(),
+              'roles': _debugList(userData?['roles']),
+              'keys': dataKeys(userData),
+            },
+          );
+        } catch (error, stackTrace) {
+          HomeownerLogger.repositoryLoadError(
+            feature: 'profile',
+            route: AppRouter.homeOwnerFabricatorProfile,
+            operation: 'watchFabricatorProfile.vendorUserDocDiagnostic',
+            uid: vendorId,
+            traceId: traceId,
+            durationMs: 0,
+            error: error,
+            stackTrace: stackTrace,
+            fields: <String, Object?>{
+              'documentPath': 'users/$vendorId',
+            },
+          );
+        }
+      }());
+      HomeownerLogger.debug(
+        'firestore_stream_subscribe',
+        <String, Object?>{
+          'feature': 'profile',
+          'route': AppRouter.homeOwnerFabricatorProfile,
+          'operation': 'watchFabricatorProfile.fabricatorDoc',
+          'collection': 'fabricators',
+          'documentPath': 'fabricators/$vendorId',
+          'uid': vendorId,
+          'traceId': traceId,
+        },
+      );
+      final fabricatorSubscription = _firestore
           .collection('fabricators')
           .doc(vendorId)
           .snapshots()
           .listen(
-            (doc) => controller.add(buildFallback(doc.data())),
-            onError: (Object error, StackTrace stackTrace) {
-              HomeownerLogger.warning(
-                'firestore_stream_fallback',
-                <String, Object?>{
-                  'feature': 'profile',
-                  'route': AppRouter.homeOwnerFabricatorProfile,
-                  'operation': 'watchFabricatorProfile',
-                  'collection': 'fabricators',
+            (doc) {
+              final data = doc.data();
+              HomeownerLogger.repositoryLoadSuccess(
+                feature: 'profile',
+                route: AppRouter.homeOwnerFabricatorProfile,
+                operation: 'watchFabricatorProfile.fabricatorDoc',
+                uid: vendorId,
+                traceId: traceId,
+                durationMs: 0,
+                fields: <String, Object?>{
                   'documentPath': 'fabricators/$vendorId',
-                  'uid': vendorId,
-                  'errorType': error.runtimeType.toString(),
+                  'hasDocument': doc.exists,
+                  'hasPhotoUrl':
+                      (data?['photoUrl'] ?? '').toString().trim().isNotEmpty,
+                  'hasProfileImageUrl': (data?['profileImageUrl'] ?? '')
+                      .toString()
+                      .trim()
+                      .isNotEmpty,
+                  'hasAbout':
+                      (data?['about'] ?? '').toString().trim().isNotEmpty,
+                  'hasPhone':
+                      (data?['phone'] ?? data?['phoneNumber'] ?? '')
+                          .toString()
+                          .trim()
+                          .isNotEmpty,
+                  'avatarSource': avatarSource(data),
+                  'roleSource': roleSource(data),
+                  'role': (data?['role'] ?? '').toString().trim(),
+                  'roles': _debugList(data?['roles']),
+                  'accountStatus':
+                      (data?['accountStatus'] ?? '').toString().trim(),
+                  'verificationStatus':
+                      (data?['verificationStatus'] ?? '').toString().trim(),
+                  'photoStoragePathExists':
+                      (data?['photoStoragePath'] ?? '')
+                          .toString()
+                          .trim()
+                          .isNotEmpty,
+                  'keys': dataKeys(data),
                 },
+              );
+              if (!controller.isClosed) {
+                controller.add(buildFallback(data));
+              }
+            },
+            onError: (Object error, StackTrace stackTrace) {
+              HomeownerLogger.repositoryLoadError(
+                feature: 'profile',
+                route: AppRouter.homeOwnerFabricatorProfile,
+                operation: 'watchFabricatorProfile.fabricatorDoc',
+                uid: vendorId,
+                traceId: traceId,
+                durationMs: 0,
                 error: error,
                 stackTrace: stackTrace,
+                fields: <String, Object?>{
+                  'collection': 'fabricators',
+                  'documentPath': 'fabricators/$vendorId',
+                },
               );
-              controller.add(buildFallback());
+              if (!controller.isClosed) {
+                controller.add(buildFallback());
+              }
             },
           );
-      controller.onCancel = subscription.cancel;
+      if (trimmedBidProjectId.isEmpty) {
+        controller.onCancel = () async {
+          await fabricatorSubscription.cancel();
+        };
+        return;
+      }
+      // NOTE(homeowner-profile): bid responses remain the fallback/public-safe
+      // source for vendor fields when the latest profile snapshot is still not
+      // readable or when routed data arrives before the fabricator doc stream.
+      HomeownerLogger.debug(
+        'firestore_stream_subscribe',
+        <String, Object?>{
+          'feature': 'profile',
+          'route': AppRouter.homeOwnerFabricatorProfile,
+          'operation': 'watchFabricatorProfile.bidResponse',
+          'collection': 'bid_projects',
+          'documentPath': 'bid_projects/$trimmedBidProjectId/responses',
+          'uid': vendorId,
+          'traceId': traceId,
+        },
+      );
+      final bidResponseSubscription = _firestore
+          .collection('bid_projects')
+          .doc(trimmedBidProjectId)
+          .collection('responses')
+          .where('vendorId', isEqualTo: vendorId)
+          .limit(1)
+          .snapshots()
+          .listen(
+            (snapshot) {
+              if (snapshot.docs.isEmpty) {
+                HomeownerLogger.debug(
+                  'firestore_query_empty',
+                  <String, Object?>{
+                    'feature': 'profile',
+                    'route': AppRouter.homeOwnerFabricatorProfile,
+                    'operation': 'watchFabricatorProfile.bidResponse',
+                    'documentPath':
+                        'bid_projects/$trimmedBidProjectId/responses',
+                    'uid': vendorId,
+                    'traceId': traceId,
+                  },
+                );
+                return;
+              }
+              final data = snapshot.docs.first.data();
+              HomeownerLogger.repositoryLoadSuccess(
+                feature: 'profile',
+                route: AppRouter.homeOwnerFabricatorProfile,
+                operation: 'watchFabricatorProfile.bidResponse',
+                uid: vendorId,
+                traceId: traceId,
+                durationMs: 0,
+                fields: <String, Object?>{
+                  'documentPath':
+                      'bid_projects/$trimmedBidProjectId/responses/${snapshot.docs.first.id}',
+                  'hasPhotoUrl':
+                      (data['photoUrl'] ?? '').toString().trim().isNotEmpty,
+                  'hasProfileImageUrl': (data['profileImageUrl'] ?? '')
+                      .toString()
+                      .trim()
+                      .isNotEmpty,
+                  'avatarSource': avatarSource(data),
+                  'role': (data['role'] ?? '').toString().trim(),
+                  'roles': _debugList(data['roles']),
+                  'keys': dataKeys(data),
+                },
+              );
+              controller.add(buildFallback(data));
+            },
+            onError: (Object error, StackTrace stackTrace) {
+              HomeownerLogger.repositoryLoadError(
+                feature: 'profile',
+                route: AppRouter.homeOwnerFabricatorProfile,
+                operation: 'watchFabricatorProfile.bidResponse',
+                uid: vendorId,
+                traceId: traceId,
+                durationMs: 0,
+                error: error,
+                stackTrace: stackTrace,
+                fields: <String, Object?>{
+                  'collection': 'bid_projects',
+                  'documentPath':
+                      'bid_projects/$trimmedBidProjectId/responses',
+                },
+              );
+            },
+          );
+      controller.onCancel = () async {
+        await fabricatorSubscription.cancel();
+        await bidResponseSubscription.cancel();
+      };
     });
   }
 
@@ -374,6 +647,14 @@ class HomeownerProfileRepository implements HomeownerProfileRepositoryContract {
       if (text.isNotEmpty) return text;
     }
     return fallback;
+  }
+
+  static List<String> _debugList(dynamic value) {
+    if (value is! List) return const <String>[];
+    return value
+        .map((item) => item.toString().trim())
+        .where((item) => item.isNotEmpty)
+        .toList();
   }
 
   static double _numFromAny(dynamic value) {

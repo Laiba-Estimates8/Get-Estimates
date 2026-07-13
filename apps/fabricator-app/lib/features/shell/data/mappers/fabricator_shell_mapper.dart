@@ -10,6 +10,7 @@ extension FabricatorShellRemoteModelMapper on FabricatorShellRemoteModel {
       availability: FabricatorShellAvailability.available,
       currentUserId: currentUserId,
       displayName: displayName.trim().isEmpty ? 'User' : displayName.trim(),
+      profileImageUrl: profileImageUrl.trim(),
     );
   }
 }

@@ -107,7 +107,7 @@ class HomeOwnerMarketplaceEstimatePriceCard extends StatelessWidget {
           Row(
             children: [
               Text(
-                'Total',
+                'Budget',
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: data.sp(18).clamp(16.0, 18.0),

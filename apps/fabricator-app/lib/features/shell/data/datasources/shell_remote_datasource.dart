@@ -19,7 +19,11 @@ class ShellRemoteDataSource {
     void emitSignedOut() {
       if (!controller.isClosed) {
         controller.add(
-          const FabricatorShellRemoteModel(currentUserId: '', displayName: 'User'),
+          const FabricatorShellRemoteModel(
+            currentUserId: '',
+            displayName: 'User',
+            profileImageUrl: '',
+          ),
         );
       }
     }
@@ -32,6 +36,7 @@ class ShellRemoteDataSource {
           FabricatorShellRemoteModel(
             currentUserId: user.uid,
             displayName: authDisplayName.isEmpty ? 'User' : authDisplayName,
+            profileImageUrl: user.photoURL?.trim() ?? '',
           ),
         );
       }
@@ -39,42 +44,42 @@ class ShellRemoteDataSource {
           .collection('users')
           .doc(user.uid)
           .snapshots()
-          .listen(
-            (snapshot) {
-              final data = snapshot.data();
-              final displayName = _firstNonEmpty(
-                data?['fullName'],
-                data?['name'],
-                data?['firstName'],
-                authDisplayName,
+          .listen((snapshot) {
+            final data = snapshot.data();
+            final displayName = _firstNonEmpty(
+              data?['fullName'],
+              data?['name'],
+              data?['firstName'],
+              authDisplayName,
+            ).ifEmpty('User');
+            final profileImageUrl = _firstNonEmpty(
+              data?['photoUrl'],
+              data?['profileImageUrl'],
+              user.photoURL,
+            );
+            if (!controller.isClosed) {
+              controller.add(
+                FabricatorShellRemoteModel(
+                  currentUserId: user.uid,
+                  displayName: displayName,
+                  profileImageUrl: profileImageUrl,
+                ),
               );
-              if (!controller.isClosed) {
-                controller.add(
-                  FabricatorShellRemoteModel(
-                    currentUserId: user.uid,
-                    displayName: displayName,
-                  ),
-                );
-              }
-            },
-            onError: controller.addError,
-          );
+            }
+          }, onError: controller.addError);
     }
 
     controller = StreamController<FabricatorShellRemoteModel>.broadcast(
       onListen: () {
-        authSubscription = _auth.authStateChanges().listen(
-          (user) {
-            if (user == null) {
-              profileSubscription?.cancel();
-              profileSubscription = null;
-              emitSignedOut();
-              return;
-            }
-            listenToProfile(user);
-          },
-          onError: controller.addError,
-        );
+        authSubscription = _auth.authStateChanges().listen((user) {
+          if (user == null) {
+            profileSubscription?.cancel();
+            profileSubscription = null;
+            emitSignedOut();
+            return;
+          }
+          listenToProfile(user);
+        }, onError: controller.addError);
       },
       onCancel: () async {
         await authSubscription?.cancel();
@@ -97,6 +102,10 @@ class ShellRemoteDataSource {
         return value;
       }
     }
-    return 'User';
+    return '';
   }
+}
+
+extension _ShellStringFallback on String {
+  String ifEmpty(String fallback) => isEmpty ? fallback : this;
 }

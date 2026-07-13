@@ -97,7 +97,7 @@ export async function buildDesignEstimate(message) {
     product = null;
   }
 
-  const link = `/inspiration-gallery/details?id=${design.id}`;
+  const link = `/inspiration-gallery/details/?id=${design.id}`;
   const priceAnchor = formatPriceAnchor(product);
 
   const context = `The customer asked for a COST ESTIMATE of a home/room design. Base your answer on this real design from our Inspiration Gallery (do not invent a different one):

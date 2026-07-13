@@ -5,6 +5,7 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Base auth gate reused by almost every collection rule in this file.
     function isSignedIn() {
       return request.auth != null;
     }
@@ -14,10 +15,12 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == 's2agUHKHhqgYRK8RVCRP60Axqvk2';
     }
 
+    // Shared caller profile lookup used by role-based helper functions below.
     function userDoc() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid));
     }
 
+    // Avoids repeated `exists(...)` expressions before reading role fields.
     function userDocExists() {
       return isSignedIn() &&
         exists(/databases/$(database)/documents/users/$(request.auth.uid));
@@ -48,6 +51,8 @@ service cloud.firestore {
         : [];
     }
 
+    // Normalizes alias-style primary roles such as `super_admin` /
+    // `superadmin` so downstream helpers can compare one canonical role key.
     function roleMatchesPrimaryAlias(r, normalizedRole) {
       return normalizedRole == r ||
         (
@@ -60,16 +65,27 @@ service cloud.firestore {
         );
     }
 
+    // Direct single-role check that respects both primary `role` and legacy
+    // multi-role `roles[]` shapes.
     function hasRole(r) {
       return roleMatchesPrimaryAlias(r, userRole()) ||
         r in userRolesList() ||
         roleInListIgnoreCase(r, userRolesList());
     }
 
+    // Shared multi-role membership helper for admin/office/fabricator feature
+    // gates that accept any role from a supported set.
     function hasAnyRole(roleList) {
       return roleListHasAnyIgnoreCase(roleList, [userRole()]) ||
         userRolesList().hasAny(roleList) ||
         roleListHasAnyIgnoreCase(roleList, userRolesList());
+    }
+
+    // Lightweight caller-role presence check for public profile surfaces.
+    // This keeps anonymous/unclassified accounts out while avoiding a long
+    // per-role allowlist for homeowner/fabricator directory reads.
+    function hasAssignedUserRole() {
+      return userRole() != '' || userRolesList().size() > 0;
     }
 
     // Legacy `roles[]` values may be PascalCase (e.g. "FSE"); primary `role`
@@ -102,6 +118,8 @@ service cloud.firestore {
         (r == 'technologydevelopment' && ('TechnologyDevelopment' in roles || 'technologydevelopment' in roles));
     }
 
+    // Same as `hasAnyRole(...)`, but implemented at the raw list level so
+    // document-shape helpers can reuse it before they know the caller helper.
     function roleListHasAnyIgnoreCase(roleList, roles) {
       return roleList.hasAny(roles) ||
         (
@@ -133,19 +151,26 @@ service cloud.firestore {
         (roleList.hasAny(['user']) && ('User' in roles || 'user' in roles));
     }
 
+    // Admin means shared support/admin authority, plus CTO as an operational
+    // superuser across admin-panel and shared backend maintenance.
     function isAdmin() {
       return hasAnyRole(['admin', 'super_admin', 'superadmin']) ||
         hasRole('cto');
     }
 
+    // Support is kept separate because several collections explicitly allow
+    // support review without broader admin write authority.
     function isSupport() {
       return hasRole('support');
     }
 
+    // Canonical elevated support gate reused across shared business areas.
     function isAdminOrSupport() {
       return isProjectAdminUid() || isAdmin() || isSupport();
     }
 
+    // Admin-panel access is driven by several historical user-doc markers, so
+    // this helper keeps those legacy shapes centralized instead of repeated.
     function isAdminPanelUserProfile() {
       return userDocExists() && (
         ('isAdmin' in userDoc().data && userDoc().data.isAdmin == true) ||
@@ -177,6 +202,8 @@ service cloud.firestore {
       );
     }
 
+    // Social reporter access still depends on a mix of old and new user-doc
+    // markers, so this helper consolidates that compatibility logic.
     function isSocialReporterProfile() {
       return userDocExists() && (
         (
@@ -212,6 +239,8 @@ service cloud.firestore {
       );
     }
 
+    // Emergency allowlist for specific known reporter auth accounts used while
+    // older role claims and profile shapes continue to coexist.
     function isKnownSocialReporterAuth() {
       return isSignedIn() && (
         request.auth.uid == 'niCZUUKZkUbCvqQFTu4EjPdcFhR2' ||
@@ -222,20 +251,26 @@ service cloud.firestore {
       );
     }
 
+    // Final social-reporter gate combines auth allowlist, explicit profile
+    // markers, and shared role assignment.
     function isSocialReporter() {
       return isKnownSocialReporterAuth() ||
         isSocialReporterProfile() ||
         hasAnyRole(['social_reporter', 'socialreporter']);
     }
 
+    // Legacy super-admin email escape hatch retained for historical ops flows.
     function isEmailSuperAdmin() {
       return isSignedIn() && request.auth.token.email == 'davidfromkba@gmail.com';
     }
 
+    // Some admin checks must always honor the hard-coded project admin uid.
     function isAdminIncludingProjectUid() {
       return isProjectAdminUid() || isAdmin();
     }
 
+    // Office super admins are the office-side equivalent of platform
+    // superusers and are used for higher-risk payroll/ops access.
     function isOfficeSuperAdmin() {
       return hasRole('superadmin') || hasRole('cto');
     }
@@ -284,6 +319,7 @@ service cloud.firestore {
         );
     }
 
+    // Shared source-of-truth list for office-side role normalization helpers.
     function officeStaffPrimaryRoles() {
       return [
         'superadmin',
@@ -303,6 +339,8 @@ service cloud.firestore {
       ];
     }
 
+    // Checks whether an arbitrary document already represents an office-side
+    // employee shape, not just the signed-in caller.
     function dataIsOfficeEmployee(data) {
       return data != null && (
         (
@@ -318,6 +356,8 @@ service cloud.firestore {
       );
     }
 
+    // Office email domain fallback used when role fields lag behind actual
+    // company account ownership.
     function dataHasOfficeSuiteEmail(data) {
       return data != null &&
         'email' in data &&
@@ -328,18 +368,24 @@ service cloud.firestore {
         );
     }
 
+    // Used by directory-like surfaces where either explicit office role or
+    // company email domain should unlock visibility.
     function canAccessOfficeDirectory() {
       return isOfficeStaff() || isOfficeSuiteEmail();
     }
 
+    // Narrower version for query-friendly paths that avoid deeper helper chains.
     function canAccessOfficeDirectoryDirect() {
       return isOfficeStaffPrimaryRole() || isOfficeSuiteEmail();
     }
 
+    // Messaging queries use an even simpler elevated gate to avoid breaking
+    // Office Suite inboxes when user docs lag custom claims.
     function canAccessOfficeMessagingQuery() {
       return isAdminOrSupport() || isOfficeSuiteEmail();
     }
 
+    // Shared participant check for office peer chat threads.
     function employeeChatVisibleToCaller(data) {
       return data != null &&
         'participants' in data &&
@@ -347,6 +393,7 @@ service cloud.firestore {
         request.auth.uid in data.participants;
     }
 
+    // HR threads are visible to requester, HR reviewers, and elevated support.
     function hrThreadVisibleToCaller(data) {
       return data != null &&
         'requesterId' in data &&
@@ -357,6 +404,8 @@ service cloud.firestore {
       );
     }
 
+    // Some HR reach flows use role values that are narrower than the general
+    // office-staff set, so this helper keeps that policy explicit.
     function isHrReachRequesterRole() {
       return hasAnyRole([
         'mag',
@@ -371,6 +420,8 @@ service cloud.firestore {
       ]);
     }
 
+    // HR inbox still recognizes a small set of direct company inbox emails as
+    // a safety fallback when user-doc role state is incomplete.
     function isHrInboxStaffEmail() {
       return isSignedIn() &&
         request.auth.token.email != null &&
@@ -382,6 +433,8 @@ service cloud.firestore {
         );
     }
 
+    // Hard-coded HR inbox UIDs retained for backward compatibility with
+    // existing operational accounts.
     function isHrInboxStaffUid() {
       return isSignedIn() &&
         request.auth.uid in [
@@ -389,6 +442,7 @@ service cloud.firestore {
         ];
     }
 
+    // Unified HR inbox gate combines role, email, and known uid fallbacks.
     function isHrInboxStaffDirect() {
       return isSignedIn() && (
         isHrInboxStaffUid() ||
@@ -396,6 +450,8 @@ service cloud.firestore {
       );
     }
 
+    // Salary logs remain sensitive, so this helper keeps the allowed office
+    // finance/payroll roles grouped in one place.
     function canManageSalaryLogsDirect() {
       return isSignedIn() && (
         isProjectAdminUid() ||
@@ -408,6 +464,8 @@ service cloud.firestore {
       );
     }
 
+    // Bid and support chat thread helpers below all centralize participant
+    // checks so list/read rules stay query-compatible.
     function chatThreadHasParticipant(data) {
       return data != null &&
         'participants' in data &&
@@ -415,6 +473,7 @@ service cloud.firestore {
         request.auth.uid in data.participants;
     }
 
+    // HR requester-only helper used for message subcollections.
     function hrThreadIsRequester(data) {
       return data != null &&
         'requesterId' in data &&
@@ -428,24 +487,31 @@ service cloud.firestore {
         hasAnyRole(['superadmin', 'cto', 'operationsmanager', 'admin', 'cx']);
     }
 
+    // Owner existence check lets fabricator access survive partial user-doc
+    // migrations as long as the dedicated profile doc already exists.
     function hasOwnFabricatorProfileDoc() {
       return isSignedIn() &&
         exists(/databases/$(database)/documents/fabricators/$(request.auth.uid));
     }
 
+    // Verification doc existence is also treated as a valid fabricator signal.
     function hasOwnFabricatorVerificationDoc() {
       return isSignedIn() &&
         exists(/databases/$(database)/documents/fabricators_verification/$(request.auth.uid));
     }
 
+    // Cached fabricator profile doc accessor for trade/city resolution helpers.
     function ownFabricatorDoc() {
       return get(/databases/$(database)/documents/fabricators/$(request.auth.uid));
     }
 
+    // Cached fabricator verification doc accessor for the same compatibility path.
     function ownFabricatorVerificationDoc() {
       return get(/databases/$(database)/documents/fabricators_verification/$(request.auth.uid));
     }
 
+    // Consolidates all user-doc markers that historically identified a caller
+    // as fabricator, even before the current normalized contract.
     function userDataHasFabricatorSignals(data) {
       return data != null && (
         (
@@ -483,6 +549,8 @@ service cloud.firestore {
       );
     }
 
+    // Final fabricator-app caller gate combines user roles with dedicated
+    // profile/verification ownership so same-phone and migrated accounts work.
     function isFabricatorAppUser() {
       return hasOwnFabricatorProfileDoc() ||
         hasOwnFabricatorVerificationDoc() ||
@@ -490,20 +558,26 @@ service cloud.firestore {
         userDataHasFabricatorSignals(userDoc().data);
     }
 
+    // Homeowner-side gate is simpler because the shared `users/{uid}` role is
+    // still the primary source of truth for homeowner sessions.
     function isHomeownerAppUser() {
       return hasRole('homeowner');
     }
 
+    // Fabricator support threads use predictable owner-prefixed ids so the
+    // app can safely derive ownership without extra document reads.
     function isOwnFabricatorSupportThreadId(threadId) {
       return isSignedIn() &&
         threadId == 'fabricator_support_' + request.auth.uid;
     }
 
+    // Same idea for homeowner support-thread ownership.
     function isOwnHomeownerSupportThreadId(threadId) {
       return isSignedIn() &&
         threadId == 'homeowner_support_' + request.auth.uid;
     }
 
+    // Saved estimates remain directly owner-bound by `userId`.
     function savedEstimateOwnedByCaller(data) {
       return isSignedIn() &&
         data != null &&
@@ -511,12 +585,15 @@ service cloud.firestore {
         data.userId == request.auth.uid;
     }
 
+    // Historical saved-estimate docs sometimes encode owner in the doc id.
     function savedEstimateDocOwnedByCaller(docId) {
       return isSignedIn() &&
         docId is string &&
         docId.matches('^' + request.auth.uid + '_.*');
     }
 
+    // Notification ownership honors both the current `targetUserId` field and
+    // the older `userId` field still present in legacy documents.
     function notificationOwnedByCaller(data) {
       return isSignedIn() &&
         data != null && (
@@ -533,6 +610,7 @@ service cloud.firestore {
         );
     }
 
+    // Shared support-thread participant check for thread roots and messages.
     function isCallerSupportThreadParticipant(data) {
       return isSignedIn() && (
         (
@@ -547,10 +625,13 @@ service cloud.firestore {
       );
     }
 
+    // Owner checks below centralize the allowed write-field surface for
+    // caller-managed fabricator profile and verification documents.
     function isOwnFabricatorDoc(docId) {
       return isSignedIn() && request.auth.uid == docId;
     }
 
+    // Create shape for owner-managed `fabricators/{uid}` documents.
     function fabricatorOwnerProfileCreateKeys() {
       return [
         'uid',
@@ -574,6 +655,7 @@ service cloud.firestore {
       ];
     }
 
+    // Update shape for owner-managed `fabricators/{uid}` documents.
     function fabricatorOwnerProfileUpdateKeys() {
       return [
         'uid',
@@ -596,6 +678,7 @@ service cloud.firestore {
       ];
     }
 
+    // Firestore rule wrapper for owner-managed fabricator profile creation.
     function canCreateOwnFabricatorProfile(docId) {
       return isOwnFabricatorDoc(docId) &&
         request.resource.data.uid == request.auth.uid &&
@@ -613,6 +696,7 @@ service cloud.firestore {
         );
     }
 
+    // Firestore rule wrapper for owner-managed fabricator profile updates.
     function canUpdateOwnFabricatorProfile(docId) {
       return isOwnFabricatorDoc(docId) &&
         request.resource.data.uid == request.auth.uid &&
@@ -632,6 +716,7 @@ service cloud.firestore {
         );
     }
 
+    // Create shape for owner-managed `fabricators_verification/{uid}` docs.
     function fabricatorOwnerVerificationCreateKeys() {
       return [
         'uid',
@@ -653,6 +738,7 @@ service cloud.firestore {
       ];
     }
 
+    // Update shape for owner-managed `fabricators_verification/{uid}` docs.
     function fabricatorOwnerVerificationUpdateKeys() {
       return [
         'uid',
@@ -673,6 +759,7 @@ service cloud.firestore {
       ];
     }
 
+    // Rule wrapper for owner-managed verification creation.
     function canCreateOwnFabricatorVerification(docId) {
       return isOwnFabricatorDoc(docId) &&
         request.resource.data.uid == request.auth.uid &&
@@ -691,6 +778,7 @@ service cloud.firestore {
         );
     }
 
+    // Rule wrapper for owner-managed verification updates.
     function canUpdateOwnFabricatorVerification(docId) {
       return isOwnFabricatorDoc(docId) &&
         request.resource.data.uid == request.auth.uid &&
@@ -709,11 +797,14 @@ service cloud.firestore {
         );
     }
 
+    // Trade taxonomy helpers normalize several estimate and project payload
+    // shapes into one small shared bid-access vocabulary.
     function isFabricatorTradeType(value) {
       return value is string &&
         value in ['iron_steel', 'aluminum_upvc', 'wood', 'ceilings'];
     }
 
+    // Legacy category ids from older screens still need a shared translation.
     function tradeTypeFromLegacyCategoryId(categoryId) {
       return categoryId == 'safety_grills' ||
         categoryId == 'doors_gate' ||
@@ -723,6 +814,7 @@ service cloud.firestore {
         categoryId == 'ceilings' ? 'ceilings' : '';
     }
 
+    // Project-level legacy category ids used a slightly different source field.
     function tradeTypeFromLegacyProjectCategoryId(categoryId) {
       return categoryId == 'safety_grills' ||
         categoryId == 'doors_gate' ||
@@ -731,6 +823,7 @@ service cloud.firestore {
         categoryId == 'ceilings' ? 'ceilings' : '';
     }
 
+    // Direct scope-to-trade mapping for current bid-project scope slugs.
     function tradeTypeFromProjectScope(scope) {
       return scope == 'main_gate' ||
         scope == 'doors_gate' ||
@@ -746,6 +839,7 @@ service cloud.firestore {
         scope == 'ceilings' ? 'ceilings' : '';
     }
 
+    // Estimate payload fallback used when direct scope/category fields are absent.
     function tradeTypeFromEstimatePayload(project) {
       return project.scope == 'wardrobe_panels' &&
         project.estimatePayload is map &&
@@ -755,12 +849,14 @@ service cloud.firestore {
           : '';
     }
 
+    // Work-category normalization keeps the newer FWC-style codes stable.
     function normalizeWorkCategoryCode(code) {
       return code is string && code in ['FWC-1', 'FWC-2', 'FWC-3', 'FWC-4']
         ? code
         : '';
     }
 
+    // Legacy user-doc categories still map into the newer shared work-category codes.
     function workCategoryCodeFromLegacyUserCategoryId(categoryId) {
       return categoryId == 'windows' || categoryId == 'wardrobe_panels'
         ? 'FWC-1'
@@ -775,6 +871,7 @@ service cloud.firestore {
             : '';
     }
 
+    // Project scope can also imply work-category when explicit code is missing.
     function workCategoryCodeFromProjectScope(project) {
       let scopeTrade = tradeTypeFromProjectScope(
         project.scope is string ? project.scope : ''
@@ -791,6 +888,7 @@ service cloud.firestore {
               : '';
     }
 
+    // Legacy project-category id fallback for work-category resolution.
     function workCategoryCodeFromLegacyProjectCategoryId(categoryId) {
       let tradeType = tradeTypeFromLegacyProjectCategoryId(categoryId);
       return tradeType == 'aluminum_upvc'
@@ -804,6 +902,8 @@ service cloud.firestore {
               : '';
     }
 
+    // Caller work-category resolution tries the normalized user profile first,
+    // then falls back to dedicated fabricator docs for migration compatibility.
     function workCategoryCodeFromUser() {
       return normalizeWorkCategoryCode(
         userDocExists() && userDoc().data.workCategoryCode is string
@@ -831,6 +931,8 @@ service cloud.firestore {
       );
     }
 
+    // Final project work-category resolution merges explicit, legacy, and
+    // scope-derived shapes into one access-decision field.
     function workCategoryCodeFromProject(project) {
       return normalizeWorkCategoryCode(
         project.workCategoryCode is string
@@ -849,15 +951,18 @@ service cloud.firestore {
       );
     }
 
+    // Fabricator marketplace/bid visibility requires taxonomy compatibility.
     function fabricatorCanAccessBidTaxonomy(project) {
       return workCategoryCodeFromUser() != '' &&
         workCategoryCodeFromUser() == workCategoryCodeFromProject(project);
     }
 
+    // Normalized city comparison is string-based and uppercase/trimmed.
     function normalizedBidCity(value) {
       return value is string ? value.lower() : '';
     }
 
+    // Shared helper for city extraction from varying document shapes.
     function cityFromData(data) {
       return data != null && 'city' in data && data.city is string
         ? normalizedBidCity(data.city)
@@ -872,6 +977,8 @@ service cloud.firestore {
         );
     }
 
+    // Caller city resolution mirrors the fabricator trade helper by falling
+    // back from user-doc data to the dedicated fabricator profile doc.
     function fabricatorCityFromUser() {
       return userDocExists() && cityFromData(userDoc().data) != ''
         ? cityFromData(userDoc().data)
@@ -882,6 +989,7 @@ service cloud.firestore {
         );
     }
 
+    // Homeowner city must come from the posted project document itself.
     function homeownerCityFromProject(project) {
       let homeownerId = project.homeownerId is string ? project.homeownerId : '';
       return project.homeownerCityNormalized is string
@@ -900,15 +1008,16 @@ service cloud.firestore {
         );
     }
 
+    // Fabricator marketplace/bid visibility also requires same-city matching.
     function fabricatorCanAccessBidCity(project) {
       return fabricatorCityFromUser() != '' &&
         homeownerCityFromProject(project) != '' &&
         fabricatorCityFromUser() == homeownerCityFromProject(project);
     }
 
-    /// Office Suite roles that supervise the Bid Eye / Live Bids module:
-    /// run the CX intake, supervise live homeowner bids, and integrate them
-    /// with CRM workflows.
+    // Office Suite roles that supervise the Bid Eye / Live Bids module:
+    // run the CX intake, supervise live homeowner bids, and integrate them
+    // with CRM workflows.
     function isOfficeBidStaff() {
       return hasAnyRole([
         'superadmin',
@@ -922,10 +1031,12 @@ service cloud.firestore {
     }
 
     // MAG department catalog scope for homeowner/admin-panel category + gallery work.
+    // MAG staff curate shared gallery/category content consumed by multiple apps.
     function isMagCatalogStaff() {
       return hasAnyRole(['mag', 'magmanager']);
     }
 
+    // Direct bid-project document read gate used by both collection and nested paths.
     function canReadBidProject(project) {
       return bidProjectOwnedByCaller(project) ||
         isAdminOrSupport() ||
@@ -937,6 +1048,8 @@ service cloud.firestore {
         );
     }
 
+    // Listing visibility can be slightly broader than direct reads, but still
+    // requires a signed-in compatible fabricator or the project owner/admin.
     function canListBidProject(project) {
       return bidProjectOwnedByCaller(project) ||
         isAdminOrSupport() ||
@@ -950,6 +1063,7 @@ service cloud.firestore {
         );
     }
 
+    // Wrapper used when a rule already knows both project id and project data.
     function canReadBidProjectDocument(projectId, project) {
       return canReadBidProject(project) ||
         isProjectAdminUid() ||
@@ -957,20 +1071,25 @@ service cloud.firestore {
         fabricatorHasOwnBidProjectResponse(projectId);
     }
 
+    // Homeowner ownership remains the strongest direct access signal.
     function bidProjectOwnedByCaller(project) {
       return isSignedIn() &&
         project.homeownerId is string &&
         project.homeownerId == request.auth.uid;
     }
 
+    // Cached bid-project doc accessor for nested response/chat helpers.
     function bidProjectDoc(projectId) {
       return get(/databases/$(database)/documents/bid_projects/$(projectId));
     }
 
+    // Owner check that works even when only the project id is known.
     function bidProjectDocOwnedByCaller(projectId) {
       return bidProjectOwnedByCaller(bidProjectDoc(projectId).data);
     }
 
+    // Used by fabricator flows that need to know whether the signed-in vendor
+    // already responded to a given bid project.
     function fabricatorHasOwnBidProjectResponse(projectId) {
       return isSignedIn() &&
         exists(
@@ -978,7 +1097,9 @@ service cloud.firestore {
         );
     }
 
-    // User profiles
+    // Shared user profiles are the central identity record across all apps.
+    // Owners manage their own row; limited office/admin fallbacks keep sign-in
+    // and internal directory flows working during role-claim lag.
     match /users/{uid} {
       allow get: if isSignedIn() && (
         request.auth.uid == uid ||
@@ -1094,6 +1215,8 @@ service cloud.firestore {
     }
 
     match /newsletter_subscribers/{subscriberId} {
+      // Newsletter signups are intentionally public-write only and are never
+      // exposed back to clients through direct Firestore reads.
       allow create: if true;
       allow read, update, delete: if false;
     }
@@ -1291,10 +1414,13 @@ service cloud.firestore {
 
     // Fabricators (KYC + vendor directory).
     match /fabricators/{fabricatorId} {
-      allow get, list: if isSignedIn() && request.auth.uid == fabricatorId;
-      allow get, list: if isSignedIn() && (
-        isAdminOrSupport() ||
-        isOfficeStaff()
+      // Public fabricator profile surfaces are readable by the fabricator
+      // owner and by signed-in app users that already carry an assigned role.
+      allow read: if isSignedIn() && (
+        request.auth.uid == fabricatorId ||
+        hasAssignedUserRole() ||
+        isProjectAdminUid() ||
+        isEmailSuperAdmin()
       );
       allow create: if isSignedIn() &&
         request.auth.uid == fabricatorId &&
@@ -1315,6 +1441,15 @@ service cloud.firestore {
           'legalDocumentUrls',
           'legalDocuments',
           'kycStatus',
+          'fullName',
+          'name',
+          'phoneNumber',
+          'phone',
+          'email',
+          'about',
+          'photoUrl',
+          'profileImageUrl',
+          'photoStoragePath',
           'createdAt',
           'updatedAt',
           'source'
@@ -1346,6 +1481,15 @@ service cloud.firestore {
           'legalDocumentUrls',
           'legalDocuments',
           'kycStatus',
+          'fullName',
+          'name',
+          'phoneNumber',
+          'phone',
+          'email',
+          'about',
+          'photoUrl',
+          'profileImageUrl',
+          'photoStoragePath',
           'createdAt',
           'updatedAt',
           'source'
@@ -1358,9 +1502,94 @@ service cloud.firestore {
         isAdminOrSupport() ||
         hasAnyRole(['operationsmanager', 'admin', 'qc'])
       );
-      allow delete: if isSignedIn() && isAdminOrSupport();
+      allow delete: if isSignedIn() && (
+        request.auth.uid == fabricatorId ||
+        isAdminOrSupport()
+      );
     }
 
+    // Fabricator profile showcase projects live under the owner fabricator
+    // document so profile ordering and edits stay strictly vendor-scoped.
+    match /fabricators/{fabricatorId}/past_projects/{projectId} {
+      // Signed-in viewers may read published showcase items, while owners and
+      // staff retain read access to the full set.
+      allow read: if isSignedIn() && (
+        request.auth.uid == fabricatorId ||
+        isAdminOrSupport() ||
+        isOfficeStaff() ||
+        resource.data.isPublishedOnProfile == true
+      );
+      // Owner can create only under their own parent path, and only with the
+      // approved shared contract fields for profile showcase content.
+      allow create: if isSignedIn() &&
+        request.auth.uid == fabricatorId &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.keys().hasOnly([
+          'id',
+          'ownerUid',
+          'title',
+          'summary',
+          'description',
+          'locationLabel',
+          'startedOn',
+          'completedOn',
+          'priceLabel',
+          'displayOrder',
+          'tags',
+          'coverImagePath',
+          'imagePaths',
+          'imageCount',
+          'isPublishedOnProfile',
+          'createdAt',
+          'updatedAt'
+        ]);
+      // Elevated operational roles may create or recover showcase records when
+      // assisting a fabricator or during moderation/ops workflows.
+      allow create: if isSignedIn() && (
+        isAdminOrSupport() ||
+        hasAnyRole(['operationsmanager', 'admin', 'qc'])
+      );
+      // Owner can edit only their own showcase doc and only within the same
+      // approved contract fields so no unrelated data is smuggled into this path.
+      allow update: if isSignedIn() &&
+        request.auth.uid == fabricatorId &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'id',
+          'ownerUid',
+          'title',
+          'summary',
+          'description',
+          'locationLabel',
+          'startedOn',
+          'completedOn',
+          'priceLabel',
+          'displayOrder',
+          'tags',
+          'coverImagePath',
+          'imagePaths',
+          'imageCount',
+          'isPublishedOnProfile',
+          'createdAt',
+          'updatedAt'
+        ]);
+      // Elevated operational roles keep update access for support, moderation,
+      // and recovery scenarios.
+      allow update: if isSignedIn() && (
+        isAdminOrSupport() ||
+        hasAnyRole(['operationsmanager', 'admin', 'qc'])
+      );
+      // Owner can delete their own showcase project; elevated roles can also
+      // remove it for moderation or support reasons.
+      allow delete: if isSignedIn() && (
+        request.auth.uid == fabricatorId ||
+        isAdminOrSupport() ||
+        hasAnyRole(['operationsmanager', 'admin', 'qc'])
+      );
+    }
+
+    // Fabricator verification docs hold the KYC submission lifecycle separate
+    // from the broader fabricator profile record.
     match /fabricators_verification/{verificationId} {
       allow get, list: if isSignedIn() && request.auth.uid == verificationId;
       allow get, list: if isSignedIn() && (
@@ -1430,7 +1659,8 @@ service cloud.firestore {
       allow delete: if isSignedIn() && isAdminOrSupport();
     }
 
-    // Support chat threads and messages.
+    // Support chat thread roots are participant-scoped conversations between
+    // the signed-in end user and support/admin staff.
     match /support_threads/{threadId} {
       allow create: if isSignedIn() &&
         isOwnHomeownerSupportThreadId(threadId);

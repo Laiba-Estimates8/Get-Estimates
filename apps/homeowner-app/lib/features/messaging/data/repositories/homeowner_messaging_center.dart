@@ -46,6 +46,8 @@ class FabricatorThreadRow {
     required this.bidProjectId,
     required this.vendorId,
     required this.peerName,
+    required this.companyName,
+    required this.avatarUrl,
     required this.projectLabel,
     required this.preview,
     required this.lastAt,
@@ -56,6 +58,8 @@ class FabricatorThreadRow {
   final String bidProjectId;
   final String vendorId;
   final String peerName;
+  final String companyName;
+  final String avatarUrl;
   final String projectLabel;
   final String preview;
   final DateTime? lastAt;
@@ -73,6 +77,21 @@ String formatMessageThreadTime(DateTime? t) {
   if (diff.inHours < 24) return '${diff.inHours}h ago';
   if (diff.inDays < 7) return DateFormat.E().format(local);
   return DateFormat.MMMd().format(local);
+}
+
+String _normalizeHomeownerProjectTitle(String value) {
+  final cleaned = value
+      .trim()
+      .replaceAll(RegExp(r'[_-]+'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ');
+  if (cleaned.isEmpty) return 'Marketplace project';
+  return cleaned
+      .split(' ')
+      .map((word) {
+        if (word.isEmpty) return word;
+        return '${word[0].toUpperCase()}${word.substring(1).toLowerCase()}';
+      })
+      .join(' ');
 }
 
 /// Live fabricator bid chats + support preview; drives Messages list and
@@ -316,7 +335,7 @@ class HomeownerMessagingCenter extends ChangeNotifier {
       final title = (data['title'] ?? data['scope'] ?? 'Marketplace project')
           .toString()
           .trim();
-      _projectTitles[d.id] = title.isNotEmpty ? title : 'Marketplace project';
+      _projectTitles[d.id] = _normalizeHomeownerProjectTitle(title);
       _listenResponses(d.id);
     }
 
@@ -363,8 +382,24 @@ class HomeownerMessagingCenter extends ChangeNotifier {
       final vendorId = (m['vendorId'] ?? '').toString().trim();
       if (vendorId.isEmpty) continue;
       final vendorName = (m['vendorName'] ?? '').toString().trim();
+      final companyName =
+          (m['companyName'] ?? m['vendorCompany'] ?? '').toString().trim();
+      final avatarUrl =
+          (m['photoUrl'] ??
+                  m['photoURL'] ??
+                  m['profileImageUrl'] ??
+                  m['profileImage'] ??
+                  m['avatarUrl'] ??
+                  m['imageUrl'] ??
+                  '')
+              .toString()
+              .trim();
       final name = vendorName.isNotEmpty ? vendorName : 'Fabricator';
-      byVendor[vendorId] = _VendorBidInfo(peerName: name);
+      byVendor[vendorId] = _VendorBidInfo(
+        peerName: name,
+        companyName: companyName,
+        avatarUrl: avatarUrl,
+      );
     }
     _vendorsByProject[projectId] = byVendor;
 
@@ -560,6 +595,9 @@ class HomeownerMessagingCenter extends ChangeNotifier {
           bidProjectId: projectId,
           vendorId: vendorId,
           peerName: peerName,
+          companyName:
+              _vendorsByProject[projectId]?[vendorId]?.companyName ?? '',
+          avatarUrl: _vendorsByProject[projectId]?[vendorId]?.avatarUrl ?? '',
           projectLabel: label,
           preview: preview,
           lastAt: lastAt,
@@ -710,6 +748,12 @@ class HomeownerMessagingCenter extends ChangeNotifier {
 }
 
 class _VendorBidInfo {
-  _VendorBidInfo({required this.peerName});
+  _VendorBidInfo({
+    required this.peerName,
+    this.companyName = '',
+    this.avatarUrl = '',
+  });
   final String peerName;
+  final String companyName;
+  final String avatarUrl;
 }

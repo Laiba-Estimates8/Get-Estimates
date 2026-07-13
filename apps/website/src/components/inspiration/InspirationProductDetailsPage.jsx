@@ -34,7 +34,6 @@ export function InspirationProductDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [expanded, setExpanded] = useState(false);
-  const [source, setSource] = useState("fallback");
   const url = useMemo(() => new URL(window.location.href), []);
   const itemId = url.searchParams.get("id") ?? "";
 
@@ -51,7 +50,6 @@ export function InspirationProductDetailsPage() {
         if (cancelled) return;
         setItem(result.item);
         setProduct(result.product);
-        setSource(result.source);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -105,7 +103,7 @@ export function InspirationProductDetailsPage() {
       ? `${displayItem.title} | Inspiration Design | Get Estimates`
       : "Inspiration Design Details | Get Estimates";
     const description = detailDescription.slice(0, 155);
-    const path = `/inspiration-gallery/details${itemId ? `?id=${encodeURIComponent(itemId)}` : ""}`;
+    const path = `/inspiration-gallery/details/${itemId ? `?id=${encodeURIComponent(itemId)}` : ""}`;
     const image = images[0] || "/home-space-designer.jpg";
 
     setSeo({
@@ -119,7 +117,7 @@ export function InspirationProductDetailsPage() {
       structuredData: [
         getBreadcrumbStructuredData([
           { name: "Home", path: "/" },
-          { name: "Inspiration Gallery", path: "/inspiration-gallery" },
+          { name: "Inspiration Gallery", path: "/inspiration-gallery/" },
           { name: displayItem?.title || "Design Details", path },
         ]),
         ...(displayItem
@@ -145,7 +143,7 @@ export function InspirationProductDetailsPage() {
   }, [detailDescription, detailTags, displayItem, images, itemId]);
 
   const goBackToGallery = () => {
-    window.history.pushState({}, "", "/inspiration-gallery");
+    window.history.pushState({}, "", "/inspiration-gallery/");
     window.dispatchEvent(new PopStateEvent("popstate"));
     window.scrollTo(0, 0);
   };
@@ -172,7 +170,7 @@ export function InspirationProductDetailsPage() {
         <>
           <section className="inspiration-detail__main">
             <div className="inspiration-detail__main-inner">
-              <div className="inspiration-detail__gallery-column">
+              <div className="inspiration-detail__gallery-toolbar-row">
                 <div className="inspiration-detail__gallery-toolbar">
                   <button
                     type="button"
@@ -184,7 +182,9 @@ export function InspirationProductDetailsPage() {
                     Back to gallery
                   </button>
                 </div>
+              </div>
 
+              <div className="inspiration-detail__gallery-column">
                 <div className="inspiration-detail__hero-frame">
                   {images.length > 0 ? (
                     <>
@@ -294,9 +294,6 @@ export function InspirationProductDetailsPage() {
                     <div className="inspiration-detail__title-wrap">
                       <p className="inspiration-detail__eyebrow">Product details</p>
                       <h1 className="inspiration-detail__title">{displayItem.title}</h1>
-                      {source === "firebase" ? (
-                        <p className="inspiration-detail__meta">Live product details</p>
-                      ) : null}
                     </div>
                     <div className="inspiration-detail__price-wrap">
                       {(product?.price || product?.materialPricePerSqft) && (

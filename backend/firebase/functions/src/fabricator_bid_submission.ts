@@ -508,6 +508,10 @@ export const submitFabricatorBid = functions.https.onCall(
     const companyName = trimOrEmpty(fabricatorData.companyName) ||
       trimOrEmpty(fabricatorData.businessName) ||
       trimOrEmpty(fabricatorData.companyPersonName);
+    const photoUrl = trimOrEmpty(userData.photoUrl) ||
+      trimOrEmpty(userData.profileImageUrl) ||
+      trimOrEmpty(fabricatorData.photoUrl) ||
+      trimOrEmpty(fabricatorData.profileImageUrl);
     const differenceValue = quotationAmount - customerBudget;
     const differencePercent = customerBudget === 0 ?
       0 :
@@ -523,6 +527,7 @@ export const submitFabricatorBid = functions.https.onCall(
       vendorId: uid,
       vendorName,
       companyName,
+      photoUrl,
       quotationAmount,
       customerBudget,
       differenceValue,

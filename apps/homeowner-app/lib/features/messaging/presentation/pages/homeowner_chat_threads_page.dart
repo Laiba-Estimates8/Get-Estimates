@@ -5,6 +5,7 @@ import 'package:app/features/auth/application/use_cases/homeowner_auth_session_u
 import 'package:app/features/shell/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/shared/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
+import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:flutter/material.dart';
 
 /// Messages hub: support, fabricator quote chats, and project updates shortcut.
@@ -38,6 +39,20 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
     if (mounted) setState(() {});
   }
 
+  void _openFabricatorProfile(FabricatorThreadRow row) {
+    AppRouter.push(
+      context,
+      AppRouter.homeOwnerFabricatorProfile,
+      arguments: {
+        'vendorId': row.vendorId,
+        'vendorName': row.peerName,
+        'companyName': row.companyName,
+        'avatarUrl': row.avatarUrl,
+        'bidProjectId': row.bidProjectId,
+      },
+    );
+  }
+
   Widget _threadTile({
     required ResponsivePageData data,
     required IconData icon,
@@ -45,6 +60,8 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
     required String preview,
     required String timeLabel,
     required VoidCallback onTap,
+    String avatarUrl = '',
+    VoidCallback? onAvatarTap,
     bool titleBold = false,
     bool showUnreadDot = false,
   }) {
@@ -67,19 +84,36 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
           ),
           child: Row(
             children: [
-              Container(
-                width: data.sr(48).clamp(44.0, 52.0),
-                height: data.sr(48).clamp(44.0, 52.0),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? AppColors.darkSurfaceElevated
-                      : const Color(0xFFF0F5F3),
-                  borderRadius: BorderRadius.circular(data.sr(12)),
-                ),
-                child: Icon(
-                  icon,
-                  color: AppColors.primaryGrStart,
-                  size: data.sr(24),
+              InkWell(
+                onTap: onAvatarTap,
+                borderRadius: BorderRadius.circular(data.sr(12)),
+                child: Container(
+                  width: data.sr(48).clamp(44.0, 52.0),
+                  height: data.sr(48).clamp(44.0, 52.0),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? AppColors.darkSurfaceElevated
+                        : const Color(0xFFF0F5F3),
+                    borderRadius: BorderRadius.circular(data.sr(12)),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: avatarUrl.trim().isNotEmpty
+                      ? FirestoreImage(
+                          uri: avatarUrl.trim(),
+                          fit: BoxFit.cover,
+                          width: double.infinity,
+                          height: double.infinity,
+                          placeholder: Icon(
+                            icon,
+                            color: AppColors.primaryGrStart,
+                            size: data.sr(24),
+                          ),
+                        )
+                      : Icon(
+                          icon,
+                          color: AppColors.primaryGrStart,
+                          size: data.sr(24),
+                        ),
                 ),
               ),
               SizedBox(width: data.sx(12)),
@@ -228,11 +262,13 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
                 _threadTile(
                   data: data,
                   icon: Icons.handyman_outlined,
+                  avatarUrl: row.avatarUrl,
                   title: row.peerName,
                   preview: '${row.projectLabel} · ${row.preview}',
                   timeLabel: formatMessageThreadTime(row.lastAt),
                   titleBold: unread,
                   showUnreadDot: unread,
+                  onAvatarTap: () => _openFabricatorProfile(row),
                   onTap: () {
                     final lastId = row.lastMessageDocId;
                     if (lastId != null && lastId.isNotEmpty) {
@@ -249,6 +285,8 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
                         'bidProjectId': row.bidProjectId,
                         'vendorId': row.vendorId,
                         'peerTitle': row.peerName,
+                        'companyName': row.companyName,
+                        'avatarUrl': row.avatarUrl,
                       },
                     );
                   },
