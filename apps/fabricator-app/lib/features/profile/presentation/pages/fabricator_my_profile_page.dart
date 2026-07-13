@@ -2,6 +2,10 @@ import 'dart:math' as math;
 
 import 'package:app/core/di/injector.dart';
 import 'package:app/core/router/app_router.dart';
+import 'package:app/core/router/route_payloads.dart';
+import 'package:app/features/past_projects/domain/entities/fabricator_past_project.dart';
+import 'package:app/features/past_projects/presentation/cubit/fabricator_past_projects_cubit.dart';
+import 'package:app/features/past_projects/presentation/widgets/past_project_cover_image.dart';
 import 'package:app/features/profile/domain/entities/fabricator_profile.dart';
 import 'package:app/features/profile/presentation/cubit/profile_cubit.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_back_title_header_row.dart';
@@ -84,41 +88,6 @@ class _ProfilePageState extends State<ProfilePage> {
         'functionality.',
   );
 
-  // TODO(remote-profile-products): Replace this placeholder list once the app
-  // has a real recent-products source for the signed-in fabricator.
-  static const _fallbackProducts = <ProductItem>[
-    ProductItem(
-      id: '#007',
-      date: 'Jan 15, 2024',
-      description: '2 Windows - Double Glazed',
-      price: 'PKR 1250',
-    ),
-    ProductItem(
-      id: '#006',
-      date: 'Jan 12, 2024',
-      description: '1 Windows - Single Glazed',
-      price: 'PKR 850',
-    ),
-    ProductItem(
-      id: '#005',
-      date: 'Jan 10, 2024',
-      description: '1 Windows - Premium',
-      price: 'PKR 2100',
-    ),
-    ProductItem(
-      id: '#005',
-      date: 'Jan 10, 2024',
-      description: '1 Windows - Premium',
-      price: 'PKR 2100',
-    ),
-    ProductItem(
-      id: '#005',
-      date: 'Jan 10, 2024',
-      description: '1 Windows - Premium',
-      price: 'PKR 2100',
-    ),
-  ];
-
   void _showMessage(String message) {
     if (!mounted) return;
 
@@ -176,8 +145,13 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => getIt<ProfileCubit>()..initialize(),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(create: (_) => getIt<ProfileCubit>()..initialize()),
+        BlocProvider(
+          create: (_) => getIt<FabricatorPastProjectsCubit>()..initialize(),
+        ),
+      ],
       child: BlocListener<ProfileCubit, ProfileState>(
         listener: (context, state) {
           final error = state.error?.trim() ?? '';
@@ -188,6 +162,12 @@ class _ProfilePageState extends State<ProfilePage> {
         child: BlocBuilder<ProfileCubit, ProfileState>(
           builder: (context, state) {
             final profile = _profileDataFromRemote(state.profile);
+            final projectsState = context
+                .watch<FabricatorPastProjectsCubit>()
+                .state;
+            final projects = projectsState.projects
+                .take(3)
+                .toList(growable: false);
             return Scaffold(
               body: LayoutBuilder(
                 builder: (context, constraints) {
@@ -256,13 +236,25 @@ class _ProfilePageState extends State<ProfilePage> {
                                       profile.email,
                                     ),
                                   ),
-                                  RecentProductsPanel(
-                                    products: _fallbackProducts,
-                                    onViewAll: () => _showMessage(
-                                      'View all products tapped',
-                                    ),
-                                    onViewProduct: (product) =>
-                                        _showMessage('Opening ${product.id}'),
+                                  PastProjectsPanel(
+                                    projects: projects,
+                                    loading: projectsState.loading,
+                                    onViewAll: () {
+                                      context.pushNamed(
+                                        AppRouter.fabricatorPastProjects,
+                                      );
+                                    },
+                                    onViewProject: (project) {
+                                      context.pushNamed(
+                                        AppRouter.fabricatorPastProjectDetails,
+                                        extra:
+                                            FabricatorPastProjectRoutePayload(
+                                              projectId: project.id,
+                                              popRoute:
+                                                  AppRouter.fabricatorMyProfile,
+                                            ),
+                                      );
+                                    },
                                   ),
                                 ],
                               ),
@@ -864,17 +856,19 @@ class ContactRow extends StatelessWidget {
   }
 }
 
-class RecentProductsPanel extends StatelessWidget {
-  const RecentProductsPanel({
-    required this.products,
+class PastProjectsPanel extends StatelessWidget {
+  const PastProjectsPanel({
+    required this.projects,
+    required this.loading,
     required this.onViewAll,
-    required this.onViewProduct,
+    required this.onViewProject,
     super.key,
   });
 
-  final List<ProductItem> products;
+  final List<FabricatorPastProject> projects;
+  final bool loading;
   final VoidCallback onViewAll;
-  final ValueChanged<ProductItem> onViewProduct;
+  final ValueChanged<FabricatorPastProject> onViewProject;
 
   @override
   Widget build(BuildContext context) {
@@ -898,7 +892,7 @@ class RecentProductsPanel extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Recent Product',
+                  'Past Projects',
                   style: GoogleFonts.poppins(
                     color: AppPalette.strongText,
                     fontSize: 18,
@@ -934,97 +928,153 @@ class RecentProductsPanel extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 13),
-          for (var index = 0; index < products.length; index++) ...[
-            ProductCard(
-              product: products[index],
-              onView: () => onViewProduct(products[index]),
-            ),
-            if (index != products.length - 1) const SizedBox(height: 13),
-          ],
+          if (loading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 20),
+              child: Center(
+                child: CircularProgressIndicator(color: AppPalette.greenLeft),
+              ),
+            )
+          else if (projects.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 20),
+              child: Text(
+                'No past projects added yet.',
+                style: GoogleFonts.poppins(
+                  color: AppPalette.muted,
+                  fontSize: 13,
+                ),
+              ),
+            )
+          else
+            for (var index = 0; index < projects.length; index++) ...[
+              PastProjectCard(
+                project: projects[index],
+                onView: () => onViewProject(projects[index]),
+              ),
+              if (index != projects.length - 1) const SizedBox(height: 13),
+            ],
         ],
       ),
     );
   }
 }
 
-class ProductCard extends StatelessWidget {
-  const ProductCard({required this.product, required this.onView, super.key});
+class PastProjectCard extends StatelessWidget {
+  const PastProjectCard({
+    required this.project,
+    required this.onView,
+    super.key,
+  });
 
-  final ProductItem product;
+  final FabricatorPastProject project;
   final VoidCallback onView;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 88,
       padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
       decoration: BoxDecoration(
         color: AppPalette.white,
         borderRadius: BorderRadius.circular(13),
         border: Border.all(color: AppPalette.cardBorder, width: 1),
       ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Text(
-                product.id,
-                style: GoogleFonts.poppins(
-                  color: AppPalette.text,
-                  fontSize: 19,
-                  height: 1.1,
-                  letterSpacing: -0.45,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  product.date,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.poppins(
-                    color: AppPalette.muted,
-                    fontSize: 8.1,
-                    height: 1.2,
-                    fontWeight: FontWeight.w400,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                product.price,
-                style: GoogleFonts.poppins(
-                  color: AppPalette.text,
-                  fontSize: 17,
-                  height: 1.1,
-                  letterSpacing: -0.55,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
+          Container(
+            width: 84,
+            height: 84,
+            decoration: BoxDecoration(
+              color: AppPalette.softTile,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: PastProjectCoverImage(
+              uri: project.coverImageUri,
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  product.description,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.poppins(
-                    color: AppPalette.bodyText,
-                    fontSize: 12,
-                    height: 1.25,
-                    letterSpacing: -0.15,
-                    fontWeight: FontWeight.w400,
+          const SizedBox(width: 12),
+          Expanded(
+            child: SizedBox(
+              height: 124,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          project.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.poppins(
+                            color: AppPalette.text,
+                            fontSize: 13.6,
+                            height: 1.25,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        project.priceLabel,
+                        style: GoogleFonts.poppins(
+                          color: AppPalette.text,
+                          fontSize: 12.5,
+                          height: 1.2,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
+                  const SizedBox(height: 6),
+                  Text(
+                    project.completedOn,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.poppins(
+                      color: AppPalette.muted,
+                      fontSize: 10,
+                      height: 1.2,
+                      fontWeight: FontWeight.w400,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Expanded(
+                    child: Text(
+                      project.summary,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.poppins(
+                        color: AppPalette.bodyText,
+                        fontSize: 11.8,
+                        height: 1.3,
+                        letterSpacing: -0.12,
+                        fontWeight: FontWeight.w400,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${project.imageCount} images',
+                          style: GoogleFonts.poppins(
+                            color: AppPalette.muted,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                      ViewProductButton(onPressed: onView, label: 'View'),
+                    ],
+                  ),
+                ],
               ),
-              const SizedBox(width: 10),
-              ViewProductButton(onPressed: onView),
-            ],
+            ),
           ),
         ],
       ),
@@ -1033,15 +1083,20 @@ class ProductCard extends StatelessWidget {
 }
 
 class ViewProductButton extends StatelessWidget {
-  const ViewProductButton({required this.onPressed, super.key});
+  const ViewProductButton({
+    required this.onPressed,
+    this.label = 'View',
+    super.key,
+  });
 
   final VoidCallback onPressed;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'View product',
+      label: 'View past project',
       child: Material(
         color: Colors.transparent,
         child: Ink(
@@ -1064,7 +1119,7 @@ class ViewProductButton extends StatelessWidget {
                 ),
                 const SizedBox(width: 4),
                 Text(
-                  'View',
+                  label,
                   style: GoogleFonts.poppins(
                     color: Colors.white,
                     fontSize: 14,
