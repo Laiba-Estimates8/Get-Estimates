@@ -1361,6 +1361,69 @@ service cloud.firestore {
       allow delete: if isSignedIn() && isAdminOrSupport();
     }
 
+    match /fabricators/{fabricatorId}/past_projects/{projectId} {
+      allow get, list: if isSignedIn() && request.auth.uid == fabricatorId;
+      allow get, list: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeStaff()
+      );
+      allow create: if isSignedIn() &&
+        request.auth.uid == fabricatorId &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.keys().hasOnly([
+          'id',
+          'ownerUid',
+          'title',
+          'summary',
+          'description',
+          'locationLabel',
+          'completedOn',
+          'priceLabel',
+          'displayOrder',
+          'tags',
+          'coverImagePath',
+          'imagePaths',
+          'imageCount',
+          'isPublishedOnProfile',
+          'createdAt',
+          'updatedAt'
+        ]);
+      allow create: if isSignedIn() && (
+        isAdminOrSupport() ||
+        hasAnyRole(['operationsmanager', 'admin', 'qc'])
+      );
+      allow update: if isSignedIn() &&
+        request.auth.uid == fabricatorId &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'id',
+          'ownerUid',
+          'title',
+          'summary',
+          'description',
+          'locationLabel',
+          'completedOn',
+          'priceLabel',
+          'displayOrder',
+          'tags',
+          'coverImagePath',
+          'imagePaths',
+          'imageCount',
+          'isPublishedOnProfile',
+          'createdAt',
+          'updatedAt'
+        ]);
+      allow update: if isSignedIn() && (
+        isAdminOrSupport() ||
+        hasAnyRole(['operationsmanager', 'admin', 'qc'])
+      );
+      allow delete: if isSignedIn() && (
+        request.auth.uid == fabricatorId ||
+        isAdminOrSupport() ||
+        hasAnyRole(['operationsmanager', 'admin', 'qc'])
+      );
+    }
+
     match /fabricators_verification/{verificationId} {
       allow get, list: if isSignedIn() && request.auth.uid == verificationId;
       allow get, list: if isSignedIn() && (
