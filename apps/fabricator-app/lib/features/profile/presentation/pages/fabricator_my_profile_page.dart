@@ -153,6 +153,10 @@ class _ProfilePageState extends State<ProfilePage> {
     if (remoteProfile == null) {
       return _fallbackProfile;
     }
+    final rawEmail = remoteProfile.email.trim();
+    final rawAbout = remoteProfile.about.trim();
+    final rawLocation = remoteProfile.city.trim();
+    final rawPhone = remoteProfile.phoneNumber.trim();
     return ProfileData(
       name: remoteProfile.displayName,
       profession: remoteProfile.hasWorkCategory
@@ -162,10 +166,11 @@ class _ProfilePageState extends State<ProfilePage> {
       rating: _fallbackProfile.rating,
       totalSales: _fallbackProfile.totalSales,
       views: _fallbackProfile.views,
-      location: remoteProfile.displayCity,
-      phone: remoteProfile.displayPhoneNumber,
-      email: remoteProfile.displayEmail,
-      about: remoteProfile.displayAbout,
+      location: rawLocation,
+      phone: rawPhone,
+      email: rawEmail,
+      about: rawAbout,
+      completionPercentage: remoteProfile.profileCompletionPercentage,
     );
   }
 
@@ -316,6 +321,10 @@ class ProfileHeader extends StatelessWidget {
               letterSpacing: -0.45,
               fontWeight: FontWeight.w700,
             ),
+          ),
+          const SizedBox(height: 10),
+          ProfileCompletionCard(
+            completionPercentage: profile.completionPercentage,
           ),
           const SizedBox(height: 13),
           Row(
@@ -538,6 +547,12 @@ class ProfileDetailsPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hasLocation = profile.location.trim().isNotEmpty;
+    final hasPhone = profile.phone.trim().isNotEmpty;
+    final hasEmail = profile.email.trim().isNotEmpty;
+    final hasAbout = profile.about.trim().isNotEmpty;
+    final hasAnyContact = hasLocation || hasPhone || hasEmail;
+
     return Container(
       decoration: const BoxDecoration(
         color: AppPalette.white,
@@ -556,58 +571,65 @@ class ProfileDetailsPanel extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 23),
-          Padding(
-            padding: const EdgeInsets.only(left: 22, right: 12),
-            child: Column(
-              children: [
-                ContactRow(
-                  icon: Icons.location_on_outlined,
-                  text: profile.location,
-                  onTap: onLocationTap,
-                ),
-                const SizedBox(height: 5),
-                ContactRow(
-                  icon: Icons.phone_outlined,
-                  text: profile.phone,
-                  onTap: onPhoneTap,
-                ),
-                const SizedBox(height: 5),
-                ContactRow(
-                  icon: Icons.mail_outline_rounded,
-                  text: profile.email,
-                  onTap: onEmailTap,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 31),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Text(
-              'About',
-              style: GoogleFonts.poppins(
-                color: AppPalette.text,
-                fontSize: 16,
-                height: 1.5,
-                letterSpacing: -0.2,
-                fontWeight: FontWeight.w600,
+          if (hasAnyContact)
+            Padding(
+              padding: const EdgeInsets.only(left: 22, right: 12),
+              child: Column(
+                children: [
+                  if (hasLocation)
+                    ContactRow(
+                      icon: Icons.location_on_outlined,
+                      text: profile.location,
+                      onTap: onLocationTap,
+                    ),
+                  if (hasLocation && (hasPhone || hasEmail))
+                    const SizedBox(height: 5),
+                  if (hasPhone)
+                    ContactRow(
+                      icon: Icons.phone_outlined,
+                      text: profile.phone,
+                      onTap: onPhoneTap,
+                    ),
+                  if (hasPhone && hasEmail) const SizedBox(height: 5),
+                  if (hasEmail)
+                    ContactRow(
+                      icon: Icons.mail_outline_rounded,
+                      text: profile.email,
+                      onTap: onEmailTap,
+                    ),
+                ],
               ),
             ),
-          ),
-          const SizedBox(height: 13),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Text(
-              profile.about,
-              style: GoogleFonts.poppins(
-                color: AppPalette.bodyText,
-                fontSize: 14.5,
-                height: 1.52,
-                letterSpacing: -0.12,
-                fontWeight: FontWeight.w400,
+          if (hasAnyContact && hasAbout) const SizedBox(height: 31),
+          if (hasAbout)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Text(
+                'About',
+                style: GoogleFonts.poppins(
+                  color: AppPalette.text,
+                  fontSize: 16,
+                  height: 1.5,
+                  letterSpacing: -0.2,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
-          ),
+          if (hasAbout) const SizedBox(height: 13),
+          if (hasAbout)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Text(
+                profile.about,
+                style: GoogleFonts.poppins(
+                  color: AppPalette.bodyText,
+                  fontSize: 14.5,
+                  height: 1.52,
+                  letterSpacing: -0.12,
+                  fontWeight: FontWeight.w400,
+                ),
+              ),
+            ),
           const SizedBox(height: 32),
         ],
       ),
@@ -1071,6 +1093,7 @@ class ProfileData {
     required this.phone,
     required this.email,
     required this.about,
+    this.completionPercentage = 100,
   });
 
   final String name;
@@ -1083,6 +1106,81 @@ class ProfileData {
   final String phone;
   final String email;
   final String about;
+  final int completionPercentage;
+}
+
+class ProfileCompletionCard extends StatelessWidget {
+  const ProfileCompletionCard({required this.completionPercentage, super.key});
+
+  final int completionPercentage;
+
+  @override
+  Widget build(BuildContext context) {
+    final progress = (completionPercentage.clamp(0, 100)) / 100;
+    final helperText = completionPercentage >= 100
+        ? 'Your profile is complete.'
+        : 'Complete the missing details from Edit Profile.';
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(
+        color: AppPalette.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppPalette.cardBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                'Profile completion',
+                style: GoogleFonts.poppins(
+                  color: AppPalette.strongText,
+                  fontSize: 13,
+                  height: 1.2,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                '$completionPercentage%',
+                style: GoogleFonts.poppins(
+                  color: AppPalette.greenLeft,
+                  fontSize: 14,
+                  height: 1.2,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: 8,
+              backgroundColor: const Color(0xFFE3ECE7),
+              valueColor: const AlwaysStoppedAnimation<Color>(
+                AppPalette.greenLeft,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            helperText,
+            style: GoogleFonts.poppins(
+              color: AppPalette.text,
+              fontSize: 11.5,
+              height: 1.35,
+              fontWeight: FontWeight.w400,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class ProductItem {

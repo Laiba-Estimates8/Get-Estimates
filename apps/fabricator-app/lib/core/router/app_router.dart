@@ -39,7 +39,7 @@ import 'package:app/features/estimates/main_gate/presentation/pages/fabricator_m
 import 'package:app/features/messaging/presentation/pages/fabricator_messages_page.dart';
 import 'package:app/features/notifications/presentation/pages/fabricator_notification_page.dart';
 import 'package:app/features/profile/presentation/pages/fabricator_my_profile_page.dart';
-import 'package:app/features/profile/presentation/pages/fabricator_profile_page.dart';
+import 'package:app/features/profile/presentation/pages/fabricator_profile_settings_page.dart';
 import 'package:app/features/bid_projects/presentation/pages/fabricator_project_bids_page.dart';
 import 'package:app/features/shell/presentation/pages/fabricator_projects_page.dart';
 import 'package:app/features/estimates/safety_grills/presentation/pages/fabricator_safety_grills_dimensions_page.dart';
@@ -395,7 +395,7 @@ class AppRouter {
       ),
       _route(
         path: fabricatorProfile,
-        builder: (_) => const FabricatorProfilePage(),
+        builder: (_) => const FabricatorProfileSettingsPage(),
       ),
       _route(
         path: fabricatorMyProfile,

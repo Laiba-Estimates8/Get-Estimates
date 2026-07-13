@@ -15,7 +15,7 @@ import 'package:app/features/profile/domain/repositories/profile_repository.dart
 import 'package:app/features/profile/presentation/cubit/edit_profile_cubit.dart';
 import 'package:app/features/profile/presentation/cubit/profile_cubit.dart';
 import 'package:app/features/profile/presentation/pages/fabricator_edit_profile_page.dart';
-import 'package:app/features/profile/presentation/pages/fabricator_profile_page.dart';
+import 'package:app/features/profile/presentation/pages/fabricator_profile_settings_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -67,7 +67,7 @@ Widget _buildTestApp() {
       GoRoute(
         path: AppRouter.fabricatorProfile,
         name: AppRouter.fabricatorProfile,
-        builder: (context, state) => const FabricatorProfilePage(),
+        builder: (context, state) => const FabricatorProfileSettingsPage(),
       ),
       GoRoute(
         path: AppRouter.fabricatorEditProfile,

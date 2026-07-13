@@ -19,14 +19,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
-class FabricatorProfilePage extends StatefulWidget {
-  const FabricatorProfilePage({super.key});
+class FabricatorProfileSettingsPage extends StatefulWidget {
+  const FabricatorProfileSettingsPage({super.key});
 
   @override
-  State<FabricatorProfilePage> createState() => _FabricatorProfilePageState();
+  State<FabricatorProfileSettingsPage> createState() => _FabricatorProfileSettingsPageState();
 }
 
-class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
+class _FabricatorProfileSettingsPageState extends State<FabricatorProfileSettingsPage> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
   late final Future<FabricatorAuthAccessState> _accessStateFuture;
@@ -397,24 +397,32 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
         children: [
           Row(
             children: [
-              Container(
-                width: data.sr(58).clamp(52.0, 60.0),
-                height: data.sr(58).clamp(52.0, 60.0),
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                    colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
-                  ),
+              InkWell(
+                onTap: isGuestProfile || isReadOnlyProfile
+                    ? null
+                    : () => context.pushNamed(AppRouter.fabricatorMyProfile),
+                borderRadius: BorderRadius.circular(
+                  data.sr(58).clamp(52.0, 60.0) / 2,
                 ),
-                child: Center(
-                  child: Text(
-                    profile.initials,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: data.sp(20).clamp(16.0, 20.0),
-                      fontWeight: FontWeight.w400,
+                child: Container(
+                  width: data.sr(58).clamp(52.0, 60.0),
+                  height: data.sr(58).clamp(52.0, 60.0),
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
+                    ),
+                  ),
+                  child: Center(
+                    child: Text(
+                      profile.initials,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: data.sp(20).clamp(16.0, 20.0),
+                        fontWeight: FontWeight.w400,
+                      ),
                     ),
                   ),
                 ),
