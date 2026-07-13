@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchInspirationGallery } from "../../lib/inspirationGalleryApi";
 import {
+  canonicalPath,
   getBreadcrumbStructuredData,
   getGalleryCollectionStructuredData,
   getGalleryItemListStructuredData,
@@ -68,6 +69,20 @@ const CATEGORY_SUBCATEGORY_OPTIONS = {
     { id: "aluminium_panels", label: "Aluminium Panels" },
   ],
 };
+const CATEGORY_SLUGS = Object.fromEntries(
+  CATEGORY_OPTIONS.map((option) => [option.id, option.id.replace(/_/g, "-")]),
+);
+const CATEGORY_IDS_BY_SLUG = Object.fromEntries(
+  Object.entries(CATEGORY_SLUGS).map(([id, slug]) => [slug, id]),
+);
+const SUBCATEGORY_SLUGS = Object.fromEntries(
+  Object.values(CATEGORY_SUBCATEGORY_OPTIONS)
+    .flat()
+    .map((option) => [option.id, option.id.replace(/_/g, "-")]),
+);
+const SUBCATEGORY_IDS_BY_SLUG = Object.fromEntries(
+  Object.entries(SUBCATEGORY_SLUGS).map(([id, slug]) => [slug, id]),
+);
 const ROOM_GALLERY_FILTERS = [
   { id: "all", label: "All" },
   { id: "main_gate", label: "Main Gate" },
@@ -100,19 +115,101 @@ function buildFilterChips() {
   return ROOM_GALLERY_FILTERS;
 }
 
+function resolveGalleryFilterFromPhrase(phrase = "") {
+  const normalizedPhrase = normalizeFilterKey(phrase);
+  if (!normalizedPhrase) return null;
+
+  const quickFilter = ROOM_GALLERY_FILTERS.find((filter) => {
+    if (filter.id === "all") return false;
+    const normalizedLabel = normalizeFilterKey(filter.label);
+    return normalizedPhrase.includes(filter.id) || normalizedPhrase.includes(normalizedLabel);
+  });
+  if (quickFilter) {
+    return { type: "quick", id: quickFilter.id, label: quickFilter.label };
+  }
+
+  const subCategory = Object.entries(CATEGORY_SUBCATEGORY_OPTIONS)
+    .flatMap(([categoryId, options]) => options.map((option) => ({ ...option, categoryId })))
+    .find((option) => {
+      const normalizedLabel = normalizeFilterKey(option.label);
+      return normalizedPhrase.includes(option.id) || normalizedPhrase.includes(normalizedLabel);
+    });
+  if (subCategory) {
+    return {
+      type: "subcategory",
+      categoryId: subCategory.categoryId,
+      id: subCategory.id,
+      label: subCategory.label,
+    };
+  }
+
+  const category = CATEGORY_OPTIONS.find((option) => {
+    const normalizedLabel = normalizeFilterKey(option.label);
+    return normalizedPhrase.includes(option.id) || normalizedPhrase.includes(normalizedLabel);
+  });
+  if (category) {
+    return { type: "category", id: category.id, label: category.label };
+  }
+
+  return null;
+}
+
 function readGallerySearchQuery() {
   if (typeof window === "undefined") return "";
   return new URLSearchParams(window.location.search).get("q") ?? "";
 }
 
+function getCleanGalleryPath(categoryId = "", subCategoryId = "") {
+  const categorySlug = CATEGORY_SLUGS[categoryId];
+  const subCategorySlug = SUBCATEGORY_SLUGS[subCategoryId];
+
+  if (categorySlug && subCategorySlug) {
+    return `/inspiration-gallery/${categorySlug}/${subCategorySlug}/`;
+  }
+
+  if (categorySlug) {
+    return `/inspiration-gallery/${categorySlug}/`;
+  }
+
+  return "/inspiration-gallery/";
+}
+
+function readGalleryPathFilters() {
+  if (typeof window === "undefined") {
+    return { categoryId: "", subCategoryId: "" };
+  }
+
+  const segments = window.location.pathname
+    .replace(/\/+$/, "")
+    .split("/")
+    .filter(Boolean);
+  if (segments[0] !== "inspiration-gallery") {
+    return { categoryId: "", subCategoryId: "" };
+  }
+
+  const categoryId = CATEGORY_IDS_BY_SLUG[segments[1]] ?? "";
+  const subCategoryId = SUBCATEGORY_IDS_BY_SLUG[segments[2]] ?? "";
+  const subCategoryIsValid = (CATEGORY_SUBCATEGORY_OPTIONS[categoryId] ?? [])
+    .some((option) => option.id === subCategoryId);
+
+  return {
+    categoryId,
+    subCategoryId: subCategoryIsValid ? subCategoryId : "",
+  };
+}
+
 function readGalleryCategoryQuery() {
   if (typeof window === "undefined") return "";
+  const pathFilters = readGalleryPathFilters();
+  if (pathFilters.categoryId) return pathFilters.categoryId;
   const category = normalizeFilterKey(new URLSearchParams(window.location.search).get("category"));
   return CATEGORY_OPTIONS.some((option) => option.id === category) ? category : "";
 }
 
 function readGallerySubCategoryQuery(categoryId = "") {
   if (typeof window === "undefined") return "";
+  const pathFilters = readGalleryPathFilters();
+  if (pathFilters.subCategoryId) return pathFilters.subCategoryId;
   const subCategory = normalizeFilterKey(new URLSearchParams(window.location.search).get("subcategory"));
   if (!subCategory) return "";
 
@@ -126,7 +223,6 @@ function readGallerySubCategoryQuery(categoryId = "") {
 export function InspirationGalleryPage() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [imageAspectRatios, setImageAspectRatios] = useState({});
   const [activeFilter, setActiveFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState(() => readGallerySearchQuery());
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
@@ -138,21 +234,34 @@ export function InspirationGalleryPage() {
   const [draftCategoryId, setDraftCategoryId] = useState("");
   const [draftSubCategoryId, setDraftSubCategoryId] = useState("");
   const [draftSelectedTags, setDraftSelectedTags] = useState([]);
+  const [searchAssistMessage, setSearchAssistMessage] = useState("");
+  const [voiceListening, setVoiceListening] = useState(false);
+  const [loadedImageIds, setLoadedImageIds] = useState(() => new Set());
+  const [imageRatios, setImageRatios] = useState({});
+  const [locationSignature, setLocationSignature] = useState(() =>
+    typeof window === "undefined" ? "" : `${window.location.pathname}${window.location.search}`,
+  );
   const filterMenuRef = useRef(null);
+  const recognitionRef = useRef(null);
   useEffect(() => {
     window.scrollTo(0, 0);
+  }, []);
+
+  useEffect(() => () => {
+    recognitionRef.current?.abort?.();
   }, []);
 
   useEffect(() => {
     const selectedCategory = CATEGORY_OPTIONS.find((option) => option.id === filterCategoryId);
     const selectedSubCategory = (CATEGORY_SUBCATEGORY_OPTIONS[filterCategoryId] ?? [])
       .find((option) => option.id === filterSubCategoryId);
-    const categoryParams = new URLSearchParams();
-    if (selectedCategory) categoryParams.set("category", selectedCategory.id);
-    if (selectedSubCategory) categoryParams.set("subcategory", selectedSubCategory.id);
-    const categoryPath = categoryParams.toString()
-      ? `/inspiration-gallery?${categoryParams.toString()}`
-      : "/inspiration-gallery";
+    const categoryPath = getCleanGalleryPath(selectedCategory?.id, selectedSubCategory?.id);
+    const hasSearchQuery = searchQuery.trim().length > 0;
+    const hasLegacyFilterQuery =
+      new URLSearchParams(window.location.search).has("category") ||
+      new URLSearchParams(window.location.search).has("subcategory");
+    const isCleanLandingPath =
+      canonicalPath(window.location.pathname) === categoryPath && !hasSearchQuery && !hasLegacyFilterQuery;
     const categoryTitle = selectedSubCategory
       ? `${selectedSubCategory.label} Design Inspiration | Get Estimates`
       : selectedCategory
@@ -169,6 +278,7 @@ export function InspirationGalleryPage() {
       description: categoryDescription,
       path: categoryPath,
       image: "/home-space-designer.jpg",
+      robots: isCleanLandingPath ? "index,follow" : "noindex,follow",
       keywords: [
         "inspiration gallery",
         "home design ideas",
@@ -192,7 +302,7 @@ export function InspirationGalleryPage() {
         ...(items.length > 0 ? [getGalleryItemListStructuredData(items)] : []),
       ],
     });
-  }, [filterCategoryId, filterSubCategoryId, items]);
+  }, [filterCategoryId, filterSubCategoryId, items, locationSignature, searchQuery]);
 
   useEffect(() => {
     const syncFiltersFromLocation = () => {
@@ -201,6 +311,7 @@ export function InspirationGalleryPage() {
       setFilterCategoryId(nextCategory);
       setFilterSubCategoryId(readGallerySubCategoryQuery(nextCategory));
       setFilterSelectedTags([]);
+      setLocationSignature(`${window.location.pathname}${window.location.search}`);
     };
 
     window.addEventListener("popstate", syncFiltersFromLocation);
@@ -239,6 +350,7 @@ export function InspirationGalleryPage() {
 
     const url = new URL(window.location.href);
     const nextQuery = searchQuery.trim();
+    const nextPath = getCleanGalleryPath(filterCategoryId, filterSubCategoryId);
 
     if (nextQuery) {
       url.searchParams.set("q", nextQuery);
@@ -246,23 +358,16 @@ export function InspirationGalleryPage() {
       url.searchParams.delete("q");
     }
 
-    if (filterCategoryId) {
-      url.searchParams.set("category", filterCategoryId);
-    } else {
-      url.searchParams.delete("category");
-    }
-
-    if (filterSubCategoryId) {
-      url.searchParams.set("subcategory", filterSubCategoryId);
-    } else {
-      url.searchParams.delete("subcategory");
-    }
+    url.searchParams.delete("category");
+    url.searchParams.delete("subcategory");
+    url.pathname = nextPath;
 
     const nextUrl = `${url.pathname}${url.search}${url.hash}`;
     const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
 
     if (nextUrl !== currentUrl) {
       window.history.replaceState(window.history.state, "", nextUrl);
+      setLocationSignature(nextUrl);
       window.dispatchEvent(new CustomEvent(GALLERY_SEARCH_EVENT));
     }
   }, [filterCategoryId, filterSubCategoryId, searchQuery]);
@@ -291,29 +396,6 @@ export function InspirationGalleryPage() {
   }, [filterMenuOpen]);
 
   const filters = useMemo(() => buildFilterChips(), []);
-
-  const getFallbackAspectRatio = (item) => {
-    if (item.height === "tall") return "4 / 5";
-    if (item.height === "short") return "4 / 3";
-    return "1 / 1";
-  };
-
-  const getResolvedAspectRatio = (item) => imageAspectRatios[item.id] ?? getFallbackAspectRatio(item);
-
-  const rememberImageAspectRatio = (itemId, event) => {
-    const { naturalWidth, naturalHeight } = event.currentTarget;
-    if (!naturalWidth || !naturalHeight) return;
-
-    const normalizedWidth = Math.max(1, Math.round(naturalWidth));
-    const normalizedHeight = Math.max(1, Math.round(naturalHeight));
-    const nextRatio = `${normalizedWidth} / ${normalizedHeight}`;
-
-    setImageAspectRatios((current) => (
-      current[itemId] === nextRatio
-        ? current
-        : { ...current, [itemId]: nextRatio }
-    ));
-  };
   const advancedFilterCount =
     (filterCategoryId ? 1 : 0) +
     (filterSubCategoryId ? 1 : 0) +
@@ -397,6 +479,19 @@ export function InspirationGalleryPage() {
 
   const hasAppliedFilters =
     activeFilter !== "all" || Boolean(searchQuery.trim()) || advancedFilterCount > 0;
+  const selectedCategoryLabel = CATEGORY_OPTIONS.find((option) => option.id === filterCategoryId)?.label ?? "";
+  const selectedSubCategoryLabel = (CATEGORY_SUBCATEGORY_OPTIONS[filterCategoryId] ?? [])
+    .find((option) => option.id === filterSubCategoryId)?.label ?? "";
+  const galleryHeading = selectedSubCategoryLabel
+    ? `${selectedSubCategoryLabel} Design Inspiration`
+    : selectedCategoryLabel
+      ? `${selectedCategoryLabel} Design Inspiration`
+      : "Inspiration Gallery";
+  const galleryIntroText = selectedSubCategoryLabel
+    ? `Browse ${selectedSubCategoryLabel.toLowerCase()} ideas, compare real project looks, and open designs for estimate-ready details.`
+    : selectedCategoryLabel
+      ? `Browse ${selectedCategoryLabel.toLowerCase()} ideas, compare styles, and open designs for estimate-ready details.`
+      : "Browse by room type, search ideas faster, and save the designs you want to revisit.";
   const syncDraftFiltersFromApplied = () => {
     setDraftCategoryId(filterCategoryId);
     setDraftSubCategoryId(filterSubCategoryId);
@@ -427,6 +522,7 @@ export function InspirationGalleryPage() {
   const clearAllFilters = () => {
     setActiveFilter("all");
     setSearchQuery("");
+    setSearchAssistMessage("");
     setFilterCategoryId("");
     setFilterSubCategoryId("");
     setFilterSelectedTags([]);
@@ -443,10 +539,90 @@ export function InspirationGalleryPage() {
   };
 
   const openDetails = (itemId) => {
-    const nextHref = `/inspiration-gallery/details?id=${encodeURIComponent(itemId)}`;
+    const nextHref = `/inspiration-gallery/details/?id=${encodeURIComponent(itemId)}`;
     window.history.pushState({}, "", nextHref);
     window.dispatchEvent(new PopStateEvent("popstate"));
     window.scrollTo(0, 0);
+  };
+
+  const markGalleryImageLoaded = (itemId, event) => {
+    const { naturalWidth, naturalHeight } = event.currentTarget;
+    if (naturalWidth > 0 && naturalHeight > 0) {
+      setImageRatios((current) => ({
+        ...current,
+        [itemId]: `${naturalWidth} / ${naturalHeight}`,
+      }));
+    }
+
+    setLoadedImageIds((current) => {
+      if (current.has(itemId)) return current;
+      const next = new Set(current);
+      next.add(itemId);
+      return next;
+    });
+  };
+
+  const startVoiceSearch = () => {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      setSearchAssistMessage("Voice search is not supported in this browser.");
+      return;
+    }
+
+    recognitionRef.current?.abort?.();
+    const recognition = new SpeechRecognition();
+    recognitionRef.current = recognition;
+    recognition.lang = "en-US";
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    recognition.onstart = () => {
+      setVoiceListening(true);
+      setSearchAssistMessage("Listening for a design search...");
+    };
+    recognition.onresult = (event) => {
+      const transcript = event.results?.[0]?.[0]?.transcript?.trim() ?? "";
+      if (!transcript) return;
+      const matchedFilter = resolveGalleryFilterFromPhrase(transcript);
+      if (matchedFilter?.type === "quick") {
+        setActiveFilter(matchedFilter.id);
+        setSearchQuery("");
+        setFilterCategoryId("");
+        setFilterSubCategoryId("");
+        setSearchAssistMessage(`Voice filter applied: ${matchedFilter.label}`);
+        return;
+      }
+      if (matchedFilter?.type === "subcategory") {
+        setActiveFilter("all");
+        setSearchQuery("");
+        setFilterCategoryId(matchedFilter.categoryId);
+        setFilterSubCategoryId(matchedFilter.id);
+        setSearchAssistMessage(`Voice filter applied: ${matchedFilter.label}`);
+        return;
+      }
+      if (matchedFilter?.type === "category") {
+        setActiveFilter("all");
+        setSearchQuery("");
+        setFilterCategoryId(matchedFilter.id);
+        setFilterSubCategoryId("");
+        setSearchAssistMessage(`Voice filter applied: ${matchedFilter.label}`);
+        return;
+      }
+
+      setActiveFilter("all");
+      setFilterCategoryId("");
+      setFilterSubCategoryId("");
+      setSearchQuery(transcript);
+      setSearchAssistMessage(`Voice search applied: ${transcript}`);
+    };
+    recognition.onerror = () => {
+      setSearchAssistMessage("Voice search could not hear a clear phrase.");
+    };
+    recognition.onend = () => {
+      setVoiceListening(false);
+    };
+
+    recognition.start();
   };
 
   return (
@@ -458,9 +634,9 @@ export function InspirationGalleryPage() {
           <div className="inspiration-page__intro">
             <div className="inspiration-page__intro-copy">
               <p className="inspiration-page__intro-kicker">Curated inspiration</p>
-              <h1 className="inspiration-page__intro-title">Inspiration Gallery</h1>
+              <h1 className="inspiration-page__intro-title">{galleryHeading}</h1>
               <p className="inspiration-page__intro-text">
-                Browse by room type, search ideas faster, and save the designs you want to revisit.
+                {galleryIntroText}
               </p>
             </div>
             <a href="/" className="inspiration-page__back-home">
@@ -494,6 +670,17 @@ export function InspirationGalleryPage() {
               ) : null}
               <button
                 type="button"
+                className={`inspiration-page__search-action${voiceListening ? " inspiration-page__search-action--active" : ""}`}
+                onClick={startVoiceSearch}
+                aria-label="Search by voice"
+                title="Search by voice"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z" />
+                </svg>
+              </button>
+              <button
+                type="button"
                 className={`inspiration-page__search-filter${advancedFilterCount > 0 ? " inspiration-page__search-filter--active" : ""}`}
                 onClick={toggleFilterMenu}
                 aria-label="Open advanced filters"
@@ -509,6 +696,11 @@ export function InspirationGalleryPage() {
                 ) : null}
               </button>
             </label>
+            {searchAssistMessage ? (
+              <p className="inspiration-page__search-assist" aria-live="polite">
+                {searchAssistMessage}
+              </p>
+            ) : null}
 
             {filterMenuOpen ? (
               <div className="inspiration-page__filter-menu" role="dialog" aria-label="Advanced filters">
@@ -652,11 +844,13 @@ export function InspirationGalleryPage() {
               ) : (
                 <div className="inspiration-page__grid">
                   {filteredItems.map((item, index) => {
+                    const imageKey = item.documentId ?? item.id;
+                    const imageLoaded = loadedImageIds.has(imageKey);
                     return (
                       <article
                         key={item.id}
-                        className="inspiration-page__card"
-                        style={{ "--inspiration-card-ratio": getResolvedAspectRatio(item) }}
+                        className={`inspiration-page__card${imageLoaded ? " inspiration-page__card--loaded" : " inspiration-page__card--loading"}`}
+                        style={imageRatios[imageKey] ? { "--inspiration-card-ratio": imageRatios[imageKey] } : undefined}
                       >
                         <button
                           type="button"
@@ -674,10 +868,12 @@ export function InspirationGalleryPage() {
                             fetchPriority={index < 4 ? "high" : "auto"}
                             decoding="async"
                             draggable="false"
-                            onLoad={(event) => rememberImageAspectRatio(item.id, event)}
+                            onLoad={(event) => markGalleryImageLoaded(imageKey, event)}
                             onError={(event) => {
                               if (item.fallbackImageUrl && event.currentTarget.src !== item.fallbackImageUrl) {
                                 event.currentTarget.src = item.fallbackImageUrl;
+                              } else {
+                                markGalleryImageLoaded(imageKey, event);
                               }
                             }}
                             onContextMenu={(event) => event.preventDefault()}

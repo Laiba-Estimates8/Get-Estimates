@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/website`.
 
 ## Latest Entries
 
+- [2026-07-13](./2026-07-13.md) - Fixed the homepage startup crash in the four-step feature section.
 - [2026-07-10](./2026-07-10.md) - Fixed the live website blog feed query so published blog posts load from Firebase again.
 - [2026-07-09](./2026-07-09.md) - Updated category cards so their images show fully instead of cropping key edges.
 - [2026-07-08](./2026-07-08.md) - Cleaned up the inspiration gallery filter row spacing and chip alignment.
@@ -21,3 +22,6 @@ This folder tracks day-wise changes for `apps/website`.
 - Update this folder whenever website code, UX, or behavior changes.
 - Add new day files in `YYYY-MM-DD.md` format.
 - Keep entries end-user first and include verification status.
+# 2026-07-11
+
+- Improved the inspiration gallery layout so mixed image shapes render in a cleaner, more consistent grid.

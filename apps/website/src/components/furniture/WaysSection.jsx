@@ -1,59 +1,28 @@
 import { useScrollRevealProgress } from "../../hooks/useScrollRevealProgress";
 
-const WAYS_CARDS = [
+const ABOUT_CARDS = [
   {
-    key: "living",
-    variant: "work",
-    tag: "Living spaces",
-    eyebrow: "Room design",
-    title: "Plan a living room that feels finished",
-    desc: "Browse sofa layouts, coffee tables, lighting, storage, and soft furnishing ideas before requesting an estimate.",
-    link: "Explore living room ideas",
-    href: "/inspiration-gallery?category=space_designer&subcategory=living_room",
-    image: "/subcategories/living-room.jpg",
-    alt: "Modern living room design inspiration with sofa, coffee table, and warm natural light",
-    note: "Live inspiration",
-    stat: "Estimate-ready ideas",
-    metrics: ["Sofas", "Tables", "Lighting"],
+    key: "what-we-do",
+    eyebrow: "What we do",
+    title: "We make home project planning easier",
+    desc: "Get Estimates helps homeowners explore design ideas, compare project categories, and move from inspiration to a clearer estimate request without guessing where to start.",
+    points: ["Home improvement ideas", "Category-based browsing", "Estimate-ready planning"],
   },
   {
-    key: "bedroom",
-    variant: "rooms",
-    tag: "Bedroom refresh",
-    eyebrow: "Bedroom design",
-    title: "Shape a calmer bedroom with confidence",
-    desc: "Compare wardrobes, bed frames, bedside storage, wall finishes, and warm layered textures in one place.",
-    link: "Explore bedroom ideas",
-    href: "/inspiration-gallery?category=space_designer&subcategory=bedroom",
-    image: "/subcategories/bedroom.jpg",
-    alt: "Cozy bedroom design inspiration with upholstered bed, wardrobes, and warm lighting",
-    note: "Styled references",
-    stat: "Wardrobe-ready",
-    metrics: ["Beds", "Wardrobes", "Side tables"],
+    key: "how-we-help",
+    eyebrow: "How we help",
+    title: "We connect ideas with practical next steps",
+    desc: "From doors, gates, railings, ceilings, cabinets, rooms, and marble finishes, the website organizes inspiration so homeowners can shortlist what they like before asking for pricing.",
+    points: ["Shortlist favorite designs", "Compare materials and styles", "Prepare better project details"],
+  },
+  {
+    key: "why-it-matters",
+    eyebrow: "Why it matters",
+    title: "Clearer details create better estimates",
+    desc: "When project choices are easier to explain, homeowners and service teams can have a more focused conversation about scope, measurements, budget, and delivery expectations.",
+    points: ["Less confusion", "Better conversations", "More confident decisions"],
   },
 ];
-
-function WaysVisual({ card }) {
-  return (
-    <div className="est-ways-card__visual-inner">
-      <img
-        className="est-ways-card__image"
-        src={card.image}
-        alt={card.alt}
-        loading="lazy"
-        draggable="false"
-      />
-      <div className="est-ways-card__shade" aria-hidden="true" />
-      <div className="est-ways-card__badge est-ways-card__badge--top">{card.note}</div>
-      <div className="est-ways-card__badge est-ways-card__badge--bottom">{card.stat}</div>
-      <div className="est-ways-card__metrics" aria-label={`${card.title} focus areas`}>
-        {card.metrics.map((metric) => (
-          <span key={metric}>{metric}</span>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 export function WaysSection() {
   const [outerRef, progress, slideUnit] = useScrollRevealProgress({
@@ -70,33 +39,30 @@ export function WaysSection() {
     <section ref={outerRef} className="est-ways" id="ways" aria-labelledby="est-ways-title">
       <div className="est-ways__motion" style={motionStyle}>
         <div className="est-ways__head">
-          <p className="est-ways__kicker">Everything for your home</p>
+          <p className="est-ways__kicker">About Get Estimates</p>
           <h2 id="est-ways-title" className="est-ways__title">
-            Design ideas that move straight into estimates
+            We help homeowners turn ideas into clear project requests
           </h2>
           <p className="est-ways__sub">
-            Explore room-specific inspiration, compare materials and layouts, then open the matching gallery collection when you are ready to plan.
+            Get Estimates is built for people planning home upgrades. We bring design inspiration, category discovery, and estimate preparation into one simple experience so every project can start with better clarity.
           </p>
         </div>
 
-        <div className="est-ways__cards">
-          {WAYS_CARDS.map((card) => (
+        <div className="est-ways__cards est-ways__cards--about">
+          {ABOUT_CARDS.map((card) => (
             <article
               key={card.key}
-              className={`est-ways-card est-ways-card--${card.variant}`}
+              className="est-ways-card est-ways-card--about"
             >
-              <div className="est-ways-card__visual">
-                <WaysVisual card={card} />
-              </div>
-
               <div className="est-ways-card__body">
                 <span className="est-ways-card__eyebrow">{card.eyebrow}</span>
-                <p className="est-ways-card__tag">{card.tag}</p>
                 <h3 className="est-ways-card__title">{card.title}</h3>
                 <p className="est-ways-card__desc">{card.desc}</p>
-                <a href={card.href} className="est-ways-card__link">
-                  {card.link} <span aria-hidden="true">-&gt;</span>
-                </a>
+                <ul className="est-ways-card__list" aria-label={`${card.title} details`}>
+                  {card.points.map((point) => (
+                    <li key={point}>{point}</li>
+                  ))}
+                </ul>
               </div>
             </article>
           ))}
