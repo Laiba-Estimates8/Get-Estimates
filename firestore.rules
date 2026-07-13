@@ -1008,9 +1008,9 @@ service cloud.firestore {
         fabricatorCityFromUser() == homeownerCityFromProject(project);
     }
 
-    /// Office Suite roles that supervise the Bid Eye / Live Bids module:
-    /// run the CX intake, supervise live homeowner bids, and integrate them
-    /// with CRM workflows.
+    // Office Suite roles that supervise the Bid Eye / Live Bids module:
+    // run the CX intake, supervise live homeowner bids, and integrate them
+    // with CRM workflows.
     function isOfficeBidStaff() {
       return hasAnyRole([
         'superadmin',
@@ -1090,7 +1090,9 @@ service cloud.firestore {
         );
     }
 
-    // User profiles
+    // Shared user profiles are the central identity record across all apps.
+    // Owners manage their own row; limited office/admin fallbacks keep sign-in
+    // and internal directory flows working during role-claim lag.
     match /users/{uid} {
       allow get: if isSignedIn() && (
         request.auth.uid == uid ||
@@ -1206,6 +1208,8 @@ service cloud.firestore {
     }
 
     match /newsletter_subscribers/{subscriberId} {
+      // Newsletter signups are intentionally public-write only and are never
+      // exposed back to clients through direct Firestore reads.
       allow create: if true;
       allow read, update, delete: if false;
     }
@@ -1551,6 +1555,8 @@ service cloud.firestore {
       );
     }
 
+    // Fabricator verification docs hold the KYC submission lifecycle separate
+    // from the broader fabricator profile record.
     match /fabricators_verification/{verificationId} {
       allow get, list: if isSignedIn() && request.auth.uid == verificationId;
       allow get, list: if isSignedIn() && (
@@ -1620,7 +1626,8 @@ service cloud.firestore {
       allow delete: if isSignedIn() && isAdminOrSupport();
     }
 
-    // Support chat threads and messages.
+    // Support chat thread roots are participant-scoped conversations between
+    // the signed-in end user and support/admin staff.
     match /support_threads/{threadId} {
       allow create: if isSignedIn() &&
         isOwnHomeownerSupportThreadId(threadId);
