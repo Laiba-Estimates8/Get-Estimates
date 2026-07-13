@@ -33,10 +33,33 @@ class _FabricatorEditPastProjectPageState
   final _completedOnController = TextEditingController();
   final _priceController = TextEditingController();
   final _descriptionController = TextEditingController();
-  final _tagsController = TextEditingController();
+  final _tagSearchController = TextEditingController();
 
   List<String> _imageUris = <String>[];
+  List<String> _selectedTags = <String>[];
   FabricatorPastProject? _loadedProject;
+
+  static const List<_PastProjectTagOption> _tagOptions =
+      <_PastProjectTagOption>[
+        _PastProjectTagOption(slug: 'main_gate', label: 'Main Gate'),
+        _PastProjectTagOption(slug: 'steel', label: 'Steel'),
+        _PastProjectTagOption(slug: 'iron', label: 'Iron'),
+        _PastProjectTagOption(slug: 'aluminum', label: 'Aluminum'),
+        _PastProjectTagOption(slug: 'upvc', label: 'UPVC'),
+        _PastProjectTagOption(slug: 'windows', label: 'Windows'),
+        _PastProjectTagOption(slug: 'doors', label: 'Doors'),
+        _PastProjectTagOption(slug: 'railings', label: 'Railings'),
+        _PastProjectTagOption(slug: 'grills', label: 'Grills'),
+        _PastProjectTagOption(slug: 'balcony', label: 'Balcony'),
+        _PastProjectTagOption(slug: 'staircase', label: 'Staircase'),
+        _PastProjectTagOption(slug: 'safety_grills', label: 'Safety Grills'),
+        _PastProjectTagOption(slug: 'powder_coated', label: 'Powder Coated'),
+        _PastProjectTagOption(slug: 'laser_cut', label: 'Laser Cut'),
+        _PastProjectTagOption(slug: 'double_glazed', label: 'Double Glazed'),
+        _PastProjectTagOption(slug: 'residential', label: 'Residential'),
+        _PastProjectTagOption(slug: 'commercial', label: 'Commercial'),
+        _PastProjectTagOption(slug: 'renovation', label: 'Renovation'),
+      ];
 
   @override
   void dispose() {
@@ -47,7 +70,7 @@ class _FabricatorEditPastProjectPageState
     _completedOnController.dispose();
     _priceController.dispose();
     _descriptionController.dispose();
-    _tagsController.dispose();
+    _tagSearchController.dispose();
     super.dispose();
   }
 
@@ -63,7 +86,7 @@ class _FabricatorEditPastProjectPageState
     _completedOnController.text = project.completedOn;
     _priceController.text = project.priceLabel;
     _descriptionController.text = project.description;
-    _tagsController.text = project.tags.join(', ');
+    _selectedTags = _dedupeTags(project.tags);
     _imageUris = List<String>.from(project.imageUris);
   }
 
@@ -154,6 +177,56 @@ class _FabricatorEditPastProjectPageState
     );
   }
 
+  void _toggleTag(String tag) {
+    final normalized = _normalizeTagSlug(tag);
+    if (normalized.isEmpty) {
+      return;
+    }
+    setState(() {
+      if (_selectedTags.contains(normalized)) {
+        _selectedTags = _selectedTags
+            .where((item) => item != normalized)
+            .toList(growable: false);
+      } else {
+        _selectedTags = <String>[..._selectedTags, normalized];
+      }
+    });
+  }
+
+  void _addSearchedTag() {
+    final normalized = _normalizeTagSlug(_tagSearchController.text);
+    if (normalized.isEmpty || _selectedTags.contains(normalized)) {
+      return;
+    }
+    setState(() {
+      _selectedTags = <String>[..._selectedTags, normalized];
+      _tagSearchController.clear();
+    });
+  }
+
+  List<String> _dedupeTags(List<String> tags) {
+    final seen = <String>{};
+    final deduped = <String>[];
+    for (final tag in tags) {
+      final normalized = _normalizeTagSlug(tag);
+      if (normalized.isEmpty || seen.contains(normalized)) {
+        continue;
+      }
+      seen.add(normalized);
+      deduped.add(normalized);
+    }
+    return deduped;
+  }
+
+  String _normalizeTagSlug(String value) {
+    return value
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        .replaceAll(RegExp(r'_+'), '_')
+        .replaceAll(RegExp(r'^_|_$'), '');
+  }
+
   void _moveImage(int index, int offset) {
     final target = index + offset;
     if (target < 0 || target >= _imageUris.length) {
@@ -181,11 +254,7 @@ class _FabricatorEditPastProjectPageState
       completedOn: _completedOnController.text.trim(),
       priceLabel: _priceController.text.trim(),
       displayOrder: base?.displayOrder ?? cubit.state.projects.length,
-      tags: _tagsController.text
-          .split(',')
-          .map((tag) => tag.trim())
-          .where((tag) => tag.isNotEmpty)
-          .toList(growable: false),
+      tags: List<String>.from(_selectedTags),
       imageUris: List<String>.from(_imageUris),
       isPublishedOnProfile: true,
     );
@@ -471,27 +540,11 @@ class _FabricatorEditPastProjectPageState
                                   label: 'Estimated price',
                                   hintText: 'PKR 485,000',
                                 ),
-                                _field(
-                                  controller: _tagsController,
-                                  label: 'Tags',
-                                  hintText: 'main_gate, steel, powder_coated',
-                                ),
+                                _tagSelector(data),
                                 _field(
                                   controller: _descriptionController,
                                   label: 'Description',
                                   maxLines: 5,
-                                ),
-                                SizedBox(height: data.sy(16)),
-                                Text(
-                                  'TODO(remote-past-projects): Replace the seeded '
-                                  'session-backed repository with Firestore and '
-                                  'Storage writes that follow the proposed shared '
-                                  'contract in backend/firebase/migrations/2026-07-13-001-fabricator-profile-past-projects-flow.md.',
-                                  style: GoogleFonts.poppins(
-                                    color: const Color(0xFF7A8391),
-                                    fontSize: data.sp(11).clamp(10.0, 11.0),
-                                    height: 1.45,
-                                  ),
                                 ),
                                 SizedBox(height: data.sy(18)),
                                 SizedBox(
@@ -640,6 +693,181 @@ class _FabricatorEditPastProjectPageState
       ),
     );
   }
+
+  Widget _tagSelector(ResponsivePageData data) {
+    final query = _tagSearchController.text.trim().toLowerCase();
+    final filteredOptions = _tagOptions
+        .where((option) {
+          if (query.isEmpty) {
+            return true;
+          }
+          return option.label.toLowerCase().contains(query) ||
+              option.slug.toLowerCase().contains(query);
+        })
+        .toList(growable: false);
+    final normalizedQuery = _normalizeTagSlug(query);
+    final canAddSearch =
+        normalizedQuery.isNotEmpty && !_selectedTags.contains(normalizedQuery);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Tags',
+            style: GoogleFonts.poppins(
+              color: const Color(0xFF11151D),
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _tagSearchController,
+            onChanged: (_) => setState(() {}),
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _addSearchedTag(),
+            decoration: InputDecoration(
+              hintText: 'Search tags like gate, steel, grills',
+              filled: true,
+              fillColor: Colors.white,
+              prefixIcon: const Icon(
+                Icons.search_rounded,
+                color: Color(0xFF7A8391),
+              ),
+              suffixIcon: _tagSearchController.text.trim().isEmpty
+                  ? null
+                  : IconButton(
+                      onPressed: () {
+                        setState(() => _tagSearchController.clear());
+                      },
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(
+                  color: Color.fromRGBO(17, 21, 29, 0.08),
+                ),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(
+                  color: Color.fromRGBO(17, 21, 29, 0.08),
+                ),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: Color(0xFF4C8F70)),
+              ),
+            ),
+          ),
+          SizedBox(height: data.sy(10)),
+          if (_selectedTags.isEmpty)
+            Text(
+              'No tags selected yet.',
+              style: GoogleFonts.poppins(
+                color: const Color(0xFF7A8391),
+                fontSize: data.sp(11).clamp(10.0, 11.0),
+              ),
+            )
+          else
+            Wrap(
+              spacing: data.sx(8),
+              runSpacing: data.sy(8),
+              children: _selectedTags
+                  .map((tag) {
+                    return InputChip(
+                      label: Text(_tagLabel(tag)),
+                      selected: true,
+                      onDeleted: () => _toggleTag(tag),
+                      deleteIcon: const Icon(Icons.close_rounded, size: 16),
+                      selectedColor: const Color.fromRGBO(76, 143, 112, 0.16),
+                      checkmarkColor: const Color(0xFF4C8F70),
+                      labelStyle: GoogleFonts.poppins(
+                        color: const Color(0xFF264D3A),
+                        fontSize: data.sp(11.5).clamp(10.5, 12.0),
+                        fontWeight: FontWeight.w600,
+                      ),
+                      side: const BorderSide(
+                        color: Color.fromRGBO(76, 143, 112, 0.32),
+                      ),
+                    );
+                  })
+                  .toList(growable: false),
+            ),
+          SizedBox(height: data.sy(10)),
+          Wrap(
+            spacing: data.sx(8),
+            runSpacing: data.sy(8),
+            children: [
+              ...filteredOptions.map((option) {
+                final selected = _selectedTags.contains(option.slug);
+                return FilterChip(
+                  label: Text(option.label),
+                  selected: selected,
+                  onSelected: (_) => _toggleTag(option.slug),
+                  selectedColor: const Color(0xFF4C8F70),
+                  checkmarkColor: Colors.white,
+                  backgroundColor: Colors.white,
+                  labelStyle: GoogleFonts.poppins(
+                    color: selected ? Colors.white : const Color(0xFF364153),
+                    fontSize: data.sp(11.5).clamp(10.5, 12.0),
+                    fontWeight: FontWeight.w600,
+                  ),
+                  side: BorderSide(
+                    color: selected
+                        ? const Color(0xFF4C8F70)
+                        : const Color.fromRGBO(17, 21, 29, 0.12),
+                  ),
+                );
+              }),
+              if (canAddSearch)
+                ActionChip(
+                  avatar: const Icon(Icons.add_rounded, size: 16),
+                  label: Text('Add "${_tagLabel(normalizedQuery)}"'),
+                  onPressed: _addSearchedTag,
+                  backgroundColor: const Color.fromRGBO(76, 143, 112, 0.10),
+                  labelStyle: GoogleFonts.poppins(
+                    color: const Color(0xFF4C8F70),
+                    fontSize: data.sp(11.5).clamp(10.5, 12.0),
+                    fontWeight: FontWeight.w600,
+                  ),
+                  side: const BorderSide(
+                    color: Color.fromRGBO(76, 143, 112, 0.24),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _tagLabel(String slug) {
+    for (final option in _tagOptions) {
+      if (option.slug == slug) {
+        return option.label;
+      }
+    }
+    final words = slug
+        .replaceAll(RegExp(r'[_-]+'), ' ')
+        .split(RegExp(r'\s+'))
+        .where((word) => word.trim().isNotEmpty)
+        .map(
+          (word) =>
+              '${word[0].toUpperCase()}${word.substring(1).toLowerCase()}',
+        )
+        .toList(growable: false);
+    return words.join(' ');
+  }
+}
+
+class _PastProjectTagOption {
+  const _PastProjectTagOption({required this.slug, required this.label});
+
+  final String slug;
+  final String label;
 }
 
 class _PastProjectImagePreview extends StatefulWidget {
