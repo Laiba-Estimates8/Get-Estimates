@@ -208,9 +208,12 @@ class _DetailsBodyState extends State<_DetailsBody> {
                     spacing: widget.data.sx(8),
                     runSpacing: widget.data.sy(8),
                     children: [
-                      _InfoChip(text: project.completedOn),
+                      if (project.startedOn.trim().isNotEmpty)
+                        _InfoChip(text: 'Started ${project.startedOn}'),
+                      if (project.completedOn.trim().isNotEmpty)
+                        _InfoChip(text: 'Completed ${project.completedOn}'),
                       _InfoChip(text: project.locationLabel),
-                      _InfoChip(text: project.priceLabel),
+                      _InfoChip(text: 'Estimated ${project.priceLabel}'),
                       _InfoChip(text: '${project.imageCount} images'),
                     ],
                   ),

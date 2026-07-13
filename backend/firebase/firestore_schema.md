@@ -116,7 +116,7 @@ Important fields:
 
 - fabricator profile and directory fields
 - verification submission state and supporting metadata
-- `past_projects`: `ownerUid`, `title`, `summary`, `description`, `locationLabel`, `completedOn`, `priceLabel`, `displayOrder`, `tags`, `coverImagePath`, `imagePaths`, `imageCount`, `isPublishedOnProfile`
+- `past_projects`: `ownerUid`, `title`, `summary`, `description`, `locationLabel`, `startedOn`, `completedOn`, `priceLabel`, `displayOrder`, `tags`, `coverImagePath`, `imagePaths`, `imageCount`, `isPublishedOnProfile`
 - internal fabricator project/KYC artifacts
 
 Past-project access note:

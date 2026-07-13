@@ -12,6 +12,28 @@ Record a new entry whenever one or more of these change:
 - Storage policy
 - hosting-backed backend contract that changes app/backend behavior
 
+## 2026-07-13 - Fabricator Past Projects Start Date And Live Writes
+
+- `schema_version`: `2026.07.13.3`
+- `firestore_rules_version`: `2026.07.13.2`
+- `firestore_indexes_version`: `2026.07.08.1`
+- `storage_policy_version`: `2026.07.13.2`
+
+What changed:
+
+- added `startedOn` to the shared `fabricators/{fabricatorId}/past_projects/{projectId}` contract
+- root Firestore rules now allow owner-created and owner-updated past-project documents to include `startedOn`
+- the Fabricator app now writes past projects to the live shared Firestore/Storage paths instead of the seeded session-backed repository
+
+Why:
+
+- Fabricators need to show both project start and completion dates on profile showcase work
+- selected project images should upload before the project document is saved so profile project cards can reload across app sessions
+
+Related migration record:
+
+- [2026-07-13-004-fabricator-past-projects-start-date-live-writes.md](./migrations/2026-07-13-004-fabricator-past-projects-start-date-live-writes.md)
+
 ## 2026-07-13 - Fabricator Profile Photo Owner Storage Path
 
 - `schema_version`: `2026.07.13.2`

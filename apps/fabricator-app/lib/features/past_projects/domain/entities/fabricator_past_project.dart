@@ -5,6 +5,7 @@ class FabricatorPastProject {
     required this.summary,
     required this.description,
     required this.locationLabel,
+    required this.startedOn,
     required this.completedOn,
     required this.priceLabel,
     required this.displayOrder,
@@ -18,6 +19,7 @@ class FabricatorPastProject {
   final String summary;
   final String description;
   final String locationLabel;
+  final String startedOn;
   final String completedOn;
   final String priceLabel;
   final int displayOrder;
@@ -35,6 +37,7 @@ class FabricatorPastProject {
     String? summary,
     String? description,
     String? locationLabel,
+    String? startedOn,
     String? completedOn,
     String? priceLabel,
     int? displayOrder,
@@ -48,6 +51,7 @@ class FabricatorPastProject {
       summary: summary ?? this.summary,
       description: description ?? this.description,
       locationLabel: locationLabel ?? this.locationLabel,
+      startedOn: startedOn ?? this.startedOn,
       completedOn: completedOn ?? this.completedOn,
       priceLabel: priceLabel ?? this.priceLabel,
       displayOrder: displayOrder ?? this.displayOrder,

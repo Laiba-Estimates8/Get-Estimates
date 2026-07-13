@@ -35,6 +35,7 @@ Why this path:
   "summary": "Powder-coated steel gate with side pedestrian panel.",
   "description": "Installed a custom matte-black main gate for a double-story home with integrated pedestrian access and concealed hinges.",
   "locationLabel": "DHA Phase 6, Lahore",
+  "startedOn": "2026-06-05",
   "completedOn": "2026-06-21",
   "priceLabel": "PKR 485,000",
   "displayOrder": 0,
@@ -59,6 +60,7 @@ Why this path:
 - `summary`: one-line profile card summary
 - `description`: full detail-page narrative
 - `locationLabel`: human-readable city/area label for profile display only
+- `startedOn`: ISO date string for the project start date
 - `completedOn`: ISO date string for stable sorting and formatting
 - `priceLabel`: display-first price field because many jobs are negotiated or approximate
 - `displayOrder`: explicit profile ordering controlled by the fabricator
