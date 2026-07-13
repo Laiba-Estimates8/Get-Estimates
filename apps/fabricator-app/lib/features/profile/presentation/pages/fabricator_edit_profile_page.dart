@@ -101,11 +101,7 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
           _applyProfile(state.profile);
           final error = state.error;
           if (error != null && error.isNotEmpty) {
-            await AppMessagePopup.show(
-              context,
-              message: error,
-              isError: true,
-            );
+            await AppMessagePopup.show(context, message: error, isError: true);
           }
           if (state.saved && context.mounted) {
             context.read<EditProfileCubit>().clearSavedFlag();
@@ -191,13 +187,10 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
                               decoration: BoxDecoration(
                                 color: isDark
                                     ? AppColors.darkSurface
-                                    : const Color.fromRGBO(
-                                        255,
-                                        255,
-                                        255,
-                                        0.85,
-                                      ),
-                                borderRadius: BorderRadius.circular(data.sr(25)),
+                                    : const Color.fromRGBO(255, 255, 255, 0.85),
+                                borderRadius: BorderRadius.circular(
+                                  data.sr(25),
+                                ),
                               ),
                               child: state.loading
                                   ? Padding(
@@ -229,6 +222,26 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
                                           controller: _phoneController,
                                           readOnly: true,
                                         ),
+                                        SizedBox(height: data.sy(25)),
+                                        _infoField(
+                                          context: context,
+                                          data: data,
+                                          label: 'Fabricator category',
+                                          icon: Icons.category_outlined,
+                                          value:
+                                              profile?.displayWorkCategory ??
+                                              'Not selected',
+                                        ),
+                                        SizedBox(height: data.sy(25)),
+                                        _infoField(
+                                          context: context,
+                                          data: data,
+                                          label: 'City',
+                                          icon: Icons.location_city_outlined,
+                                          value:
+                                              profile?.displayCity ??
+                                              'Not added',
+                                        ),
                                         if (hasPasswordProvider) ...[
                                           SizedBox(height: data.sy(25)),
                                           _editableField(
@@ -252,7 +265,8 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
                                               icon: Icon(
                                                 _obscureCurrent
                                                     ? Icons.visibility_outlined
-                                                    : Icons.visibility_off_outlined,
+                                                    : Icons
+                                                          .visibility_off_outlined,
                                                 color: isDark
                                                     ? AppColors.darkMutedText
                                                     : const Color.fromRGBO(
@@ -268,71 +282,71 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
                                         ],
                                         // commented out for future use.
                                         // SizedBox(height: data.sy(25)),
-                                      //   _editableField(
-                                      //     context: context,
-                                      //     data: data,
-                                      //     label: 'New Password',
-                                      //     icon: Icons.vpn_key_outlined,
-                                      //     controller: _newPasswordController,
-                                      //     hintText: 'new password',
-                                      //     obscureText: _obscureNew,
-                                      //     suffix: IconButton(
-                                      //       onPressed: () {
-                                      //         setState(() {
-                                      //           _obscureNew = !_obscureNew;
-                                      //         });
-                                      //       },
-                                      //       padding: EdgeInsets.zero,
-                                      //       icon: Icon(
-                                      //         _obscureNew
-                                      //             ? Icons.visibility_outlined
-                                      //             : Icons.visibility_off_outlined,
-                                      //         color: isDark
-                                      //             ? AppColors.darkMutedText
-                                      //             : const Color.fromRGBO(
-                                      //                 0,
-                                      //                 0,
-                                      //                 0,
-                                      //                 0.65,
-                                      //               ),
-                                      //         size: data.sr(20),
-                                      //       ),
-                                      //     ),
-                                      //   ),
-                                      //   SizedBox(height: data.sy(25)),
-                                      //   _editableField(
-                                      //     context: context,
-                                      //     data: data,
-                                      //     label: 'Retype your new password',
-                                      //     icon: Icons.vpn_key_outlined,
-                                      //     controller: _retypePasswordController,
-                                      //     hintText: 'new password',
-                                      //     obscureText: _obscureRetype,
-                                      //     suffix: IconButton(
-                                      //       onPressed: () {
-                                      //         setState(() {
-                                      //           _obscureRetype =
-                                      //               !_obscureRetype;
-                                      //         });
-                                      //       },
-                                      //       padding: EdgeInsets.zero,
-                                      //       icon: Icon(
-                                      //         _obscureRetype
-                                      //             ? Icons.visibility_outlined
-                                      //             : Icons.visibility_off_outlined,
-                                      //         color: isDark
-                                      //             ? AppColors.darkMutedText
-                                      //             : const Color.fromRGBO(
-                                      //                 0,
-                                      //                 0,
-                                      //                 0,
-                                      //                 0.65,
-                                      //               ),
-                                      //         size: data.sr(20),
-                                      //       ),
-                                      //     ),
-                                      //   ),
-                                       ],
+                                        //   _editableField(
+                                        //     context: context,
+                                        //     data: data,
+                                        //     label: 'New Password',
+                                        //     icon: Icons.vpn_key_outlined,
+                                        //     controller: _newPasswordController,
+                                        //     hintText: 'new password',
+                                        //     obscureText: _obscureNew,
+                                        //     suffix: IconButton(
+                                        //       onPressed: () {
+                                        //         setState(() {
+                                        //           _obscureNew = !_obscureNew;
+                                        //         });
+                                        //       },
+                                        //       padding: EdgeInsets.zero,
+                                        //       icon: Icon(
+                                        //         _obscureNew
+                                        //             ? Icons.visibility_outlined
+                                        //             : Icons.visibility_off_outlined,
+                                        //         color: isDark
+                                        //             ? AppColors.darkMutedText
+                                        //             : const Color.fromRGBO(
+                                        //                 0,
+                                        //                 0,
+                                        //                 0,
+                                        //                 0.65,
+                                        //               ),
+                                        //         size: data.sr(20),
+                                        //       ),
+                                        //     ),
+                                        //   ),
+                                        //   SizedBox(height: data.sy(25)),
+                                        //   _editableField(
+                                        //     context: context,
+                                        //     data: data,
+                                        //     label: 'Retype your new password',
+                                        //     icon: Icons.vpn_key_outlined,
+                                        //     controller: _retypePasswordController,
+                                        //     hintText: 'new password',
+                                        //     obscureText: _obscureRetype,
+                                        //     suffix: IconButton(
+                                        //       onPressed: () {
+                                        //         setState(() {
+                                        //           _obscureRetype =
+                                        //               !_obscureRetype;
+                                        //         });
+                                        //       },
+                                        //       padding: EdgeInsets.zero,
+                                        //       icon: Icon(
+                                        //         _obscureRetype
+                                        //             ? Icons.visibility_outlined
+                                        //             : Icons.visibility_off_outlined,
+                                        //         color: isDark
+                                        //             ? AppColors.darkMutedText
+                                        //             : const Color.fromRGBO(
+                                        //                 0,
+                                        //                 0,
+                                        //                 0,
+                                        //                 0.65,
+                                        //               ),
+                                        //         size: data.sr(20),
+                                        //       ),
+                                        //     ),
+                                        //   ),
+                                      ],
                                     ),
                             ),
                             Positioned(
@@ -358,10 +372,11 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
                                         ? SizedBox(
                                             width: data.sr(32),
                                             height: data.sr(32),
-                                            child: const CircularProgressIndicator(
-                                              color: Color(0xFF4C8F70),
-                                              strokeWidth: 2.5,
-                                            ),
+                                            child:
+                                                const CircularProgressIndicator(
+                                                  color: Color(0xFF4C8F70),
+                                                  strokeWidth: 2.5,
+                                                ),
                                           )
                                         : Text(
                                             _initials,
@@ -369,10 +384,9 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
                                               color: isDark
                                                   ? AppColors.darkText
                                                   : const Color(0xFF7A8391),
-                                              fontSize: data.sp(48).clamp(
-                                                38.0,
-                                                48.0,
-                                              ),
+                                              fontSize: data
+                                                  .sp(48)
+                                                  .clamp(38.0, 48.0),
                                               fontWeight: FontWeight.w400,
                                             ),
                                           ),
@@ -395,11 +409,15 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
                                   ? AppColors.darkText
                                   : const Color(0xFF121212),
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(data.sr(12)),
+                                borderRadius: BorderRadius.circular(
+                                  data.sr(12),
+                                ),
                               ),
                               elevation: 0,
                               disabledBackgroundColor:
-                                  (isDark ? AppColors.darkSurface : Colors.white)
+                                  (isDark
+                                          ? AppColors.darkSurface
+                                          : Colors.white)
                                       .withValues(alpha: 0.65),
                             ),
                             onPressed: state.saving
@@ -543,6 +561,70 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
                     : const Color.fromRGBO(0, 0, 0, 0.45),
               ),
             ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _infoField({
+    required BuildContext context,
+    required ResponsivePageData data,
+    required String label,
+    required IconData icon,
+    required String value,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            color: isDark ? AppColors.darkText : Colors.black,
+            fontWeight: FontWeight.w600,
+            fontSize: data.sp(12).clamp(11.0, 12.0),
+          ),
+        ),
+        SizedBox(height: data.sy(8)),
+        Container(
+          width: double.infinity,
+          padding: EdgeInsets.symmetric(
+            horizontal: data.sx(12),
+            vertical: data.sy(14),
+          ),
+          decoration: BoxDecoration(
+            color: isDark
+                ? AppColors.darkSurfaceElevated
+                : const Color.fromRGBO(255, 255, 255, 0.9),
+            borderRadius: BorderRadius.circular(data.sr(14)),
+            border: Border.all(
+              color: isDark
+                  ? AppColors.darkBorder.withValues(alpha: 0.9)
+                  : const Color.fromRGBO(0, 0, 0, 0.08),
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                icon,
+                color: isDark
+                    ? AppColors.darkMutedText
+                    : const Color.fromRGBO(0, 0, 0, 0.75),
+                size: data.sr(16).clamp(14.0, 16.0),
+              ),
+              SizedBox(width: data.sx(12)),
+              Expanded(
+                child: Text(
+                  value,
+                  style: TextStyle(
+                    color: isDark ? AppColors.darkText : Colors.black,
+                    fontWeight: FontWeight.w400,
+                    fontSize: data.sp(14).clamp(12.0, 14.0),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ],
