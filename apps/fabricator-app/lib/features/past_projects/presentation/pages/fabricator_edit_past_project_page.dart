@@ -10,6 +10,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
 
 class FabricatorEditPastProjectPage extends StatefulWidget {
   const FabricatorEditPastProjectPage({super.key});
@@ -28,6 +29,7 @@ class _FabricatorEditPastProjectPageState
   final _titleController = TextEditingController();
   final _summaryController = TextEditingController();
   final _locationController = TextEditingController();
+  final _startedOnController = TextEditingController();
   final _completedOnController = TextEditingController();
   final _priceController = TextEditingController();
   final _descriptionController = TextEditingController();
@@ -41,6 +43,7 @@ class _FabricatorEditPastProjectPageState
     _titleController.dispose();
     _summaryController.dispose();
     _locationController.dispose();
+    _startedOnController.dispose();
     _completedOnController.dispose();
     _priceController.dispose();
     _descriptionController.dispose();
@@ -56,6 +59,7 @@ class _FabricatorEditPastProjectPageState
     _titleController.text = project.title;
     _summaryController.text = project.summary;
     _locationController.text = project.locationLabel;
+    _startedOnController.text = project.startedOn;
     _completedOnController.text = project.completedOn;
     _priceController.text = project.priceLabel;
     _descriptionController.text = project.description;
@@ -76,6 +80,78 @@ class _FabricatorEditPastProjectPageState
             .where((path) => path.trim().isNotEmpty),
       ];
     });
+  }
+
+  Future<void> _replaceImage(int index) async {
+    final picked = await _picker.pickImage(
+      imageQuality: 90,
+      source: ImageSource.gallery,
+    );
+    final path = picked?.path.trim() ?? '';
+    if (path.isEmpty) {
+      return;
+    }
+    setState(() {
+      final next = List<String>.from(_imageUris);
+      next[index] = path;
+      _imageUris = next;
+    });
+  }
+
+  Future<void> _selectDate(TextEditingController controller) async {
+    final now = DateTime.now();
+    final initialDate = _parseDate(controller.text) ?? now;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initialDate,
+      firstDate: DateTime(now.year - 20),
+      lastDate: DateTime(now.year + 5),
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: Theme.of(context).colorScheme.copyWith(
+              primary: const Color(0xFF4C8F70),
+              onPrimary: Colors.white,
+            ),
+          ),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
+    );
+    if (picked == null) {
+      return;
+    }
+    controller.text = DateFormat('yyyy-MM-dd').format(picked);
+  }
+
+  DateTime? _parseDate(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) {
+      return null;
+    }
+    try {
+      return DateFormat('yyyy-MM-dd').parseStrict(trimmed);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _openImagePreview(int initialIndex) {
+    if (_imageUris.isEmpty) {
+      return;
+    }
+    showDialog<void>(
+      context: context,
+      builder: (context) {
+        return Dialog.fullscreen(
+          backgroundColor: Colors.black,
+          child: _PastProjectImagePreview(
+            imageUris: _imageUris,
+            initialIndex: initialIndex,
+          ),
+        );
+      },
+    );
   }
 
   void _moveImage(int index, int offset) {
@@ -101,6 +177,7 @@ class _FabricatorEditPastProjectPageState
       summary: _summaryController.text.trim(),
       description: _descriptionController.text.trim(),
       locationLabel: _locationController.text.trim(),
+      startedOn: _startedOnController.text.trim(),
       completedOn: _completedOnController.text.trim(),
       priceLabel: _priceController.text.trim(),
       displayOrder: base?.displayOrder ?? cubit.state.projects.length,
@@ -235,32 +312,89 @@ class _FabricatorEditPastProjectPageState
                                         ),
                                         child: Row(
                                           children: [
-                                            SizedBox(
-                                              width: data.sx(76),
-                                              height: data.sy(76),
-                                              child: PastProjectCoverImage(
-                                                uri: uri,
-                                                borderRadius:
-                                                    BorderRadius.circular(
-                                                      data.sr(12),
-                                                    ),
+                                            InkWell(
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                    data.sr(12),
+                                                  ),
+                                              onTap: () =>
+                                                  _openImagePreview(index),
+                                              child: SizedBox(
+                                                width: data.sx(76),
+                                                height: data.sy(76),
+                                                child: PastProjectCoverImage(
+                                                  uri: uri,
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                        data.sr(12),
+                                                      ),
+                                                ),
                                               ),
                                             ),
                                             SizedBox(width: data.sx(10)),
                                             Expanded(
-                                              child: Text(
-                                                index == 0
-                                                    ? 'Cover image'
-                                                    : 'Gallery image ${index + 1}',
-                                                style: GoogleFonts.poppins(
-                                                  color: const Color(
-                                                    0xFF11151D,
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    index == 0
+                                                        ? 'Cover image'
+                                                        : 'Gallery image ${index + 1}',
+                                                    style: GoogleFonts.poppins(
+                                                      color: const Color(
+                                                        0xFF11151D,
+                                                      ),
+                                                      fontSize: data
+                                                          .sp(13)
+                                                          .clamp(12.0, 13.0),
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                    ),
                                                   ),
-                                                  fontSize: data
-                                                      .sp(13)
-                                                      .clamp(12.0, 13.0),
-                                                  fontWeight: FontWeight.w600,
-                                                ),
+                                                  SizedBox(height: data.sy(2)),
+                                                  Text(
+                                                    'Tap image to preview',
+                                                    style: GoogleFonts.poppins(
+                                                      color: const Color(
+                                                        0xFF7A8391,
+                                                      ),
+                                                      fontSize: data
+                                                          .sp(10.5)
+                                                          .clamp(10.0, 11.0),
+                                                    ),
+                                                  ),
+                                                  SizedBox(height: data.sy(6)),
+                                                  TextButton.icon(
+                                                    style: TextButton.styleFrom(
+                                                      padding: EdgeInsets.zero,
+                                                      minimumSize: Size.zero,
+                                                      tapTargetSize:
+                                                          MaterialTapTargetSize
+                                                              .shrinkWrap,
+                                                      foregroundColor:
+                                                          const Color(
+                                                            0xFF4C8F70,
+                                                          ),
+                                                    ),
+                                                    onPressed: () =>
+                                                        _replaceImage(index),
+                                                    icon: const Icon(
+                                                      Icons
+                                                          .swap_horizontal_circle_outlined,
+                                                      size: 16,
+                                                    ),
+                                                    label: Text(
+                                                      'Replace',
+                                                      style:
+                                                          GoogleFonts.poppins(
+                                                            fontSize: 11,
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                          ),
+                                                    ),
+                                                  ),
+                                                ],
                                               ),
                                             ),
                                             IconButton(
@@ -322,14 +456,19 @@ class _FabricatorEditPastProjectPageState
                                   controller: _locationController,
                                   label: 'Location',
                                 ),
-                                _field(
+                                _dateField(
+                                  controller: _startedOnController,
+                                  label: 'Starting date',
+                                  hintText: '2026-06-05',
+                                ),
+                                _dateField(
                                   controller: _completedOnController,
-                                  label: 'Completed On',
+                                  label: 'Project completion date',
                                   hintText: '2026-06-21',
                                 ),
                                 _field(
                                   controller: _priceController,
-                                  label: 'Price Label',
+                                  label: 'Estimated price',
                                   hintText: 'PKR 485,000',
                                 ),
                                 _field(
@@ -437,6 +576,157 @@ class _FabricatorEditPastProjectPageState
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
                 borderSide: const BorderSide(color: Color(0xFF4C8F70)),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _dateField({
+    required TextEditingController controller,
+    required String label,
+    String? hintText,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: GoogleFonts.poppins(
+              color: const Color(0xFF11151D),
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: controller,
+            readOnly: true,
+            onTap: () => _selectDate(controller),
+            decoration: InputDecoration(
+              hintText: hintText,
+              filled: true,
+              fillColor: Colors.white,
+              suffixIcon: IconButton(
+                onPressed: () => _selectDate(controller),
+                icon: const Icon(
+                  Icons.calendar_month_outlined,
+                  color: Color(0xFF4C8F70),
+                ),
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(
+                  color: Color.fromRGBO(17, 21, 29, 0.08),
+                ),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(
+                  color: Color.fromRGBO(17, 21, 29, 0.08),
+                ),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: Color(0xFF4C8F70)),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PastProjectImagePreview extends StatefulWidget {
+  const _PastProjectImagePreview({
+    required this.imageUris,
+    required this.initialIndex,
+  });
+
+  final List<String> imageUris;
+  final int initialIndex;
+
+  @override
+  State<_PastProjectImagePreview> createState() =>
+      _PastProjectImagePreviewState();
+}
+
+class _PastProjectImagePreviewState extends State<_PastProjectImagePreview> {
+  late final PageController _controller;
+  late int _currentIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentIndex = widget.initialIndex.clamp(0, widget.imageUris.length - 1);
+    _controller = PageController(initialPage: _currentIndex);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Stack(
+        children: [
+          PageView.builder(
+            controller: _controller,
+            itemCount: widget.imageUris.length,
+            onPageChanged: (index) {
+              setState(() => _currentIndex = index);
+            },
+            itemBuilder: (context, index) {
+              return InteractiveViewer(
+                minScale: 0.8,
+                maxScale: 4,
+                child: Center(
+                  child: PastProjectCoverImage(
+                    uri: widget.imageUris[index],
+                    fit: BoxFit.contain,
+                  ),
+                ),
+              );
+            },
+          ),
+          Positioned(
+            top: 12,
+            left: 12,
+            child: IconButton.filled(
+              style: IconButton.styleFrom(
+                backgroundColor: const Color.fromRGBO(255, 255, 255, 0.14),
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () => Navigator.of(context).pop(),
+              icon: const Icon(Icons.close_rounded),
+            ),
+          ),
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: 20,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: const Color.fromRGBO(0, 0, 0, 0.58),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                'Image ${_currentIndex + 1} of ${widget.imageUris.length}',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.poppins(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ),

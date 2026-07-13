@@ -256,8 +256,11 @@ class _PastProjectManageCard extends StatelessWidget {
                   spacing: data.sx(8),
                   runSpacing: data.sy(6),
                   children: [
-                    _pill(project.completedOn),
-                    _pill(project.priceLabel),
+                    if (project.startedOn.trim().isNotEmpty)
+                      _pill('Started ${project.startedOn}'),
+                    if (project.completedOn.trim().isNotEmpty)
+                      _pill('Completed ${project.completedOn}'),
+                    _pill('Estimated ${project.priceLabel}'),
                     _pill('${project.imageCount} images'),
                   ],
                 ),

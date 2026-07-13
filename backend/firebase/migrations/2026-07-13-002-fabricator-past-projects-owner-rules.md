@@ -27,6 +27,7 @@ Allowed document keys:
 - `summary`
 - `description`
 - `locationLabel`
+- `startedOn`
 - `completedOn`
 - `priceLabel`
 - `displayOrder`

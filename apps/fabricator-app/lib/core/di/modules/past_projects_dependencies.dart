@@ -2,7 +2,7 @@ import 'package:app/features/past_projects/application/usecases/load_fabricator_
 import 'package:app/features/past_projects/application/usecases/reorder_fabricator_past_projects_usecase.dart';
 import 'package:app/features/past_projects/application/usecases/save_fabricator_past_project_usecase.dart';
 import 'package:app/features/past_projects/application/usecases/watch_fabricator_past_projects_usecase.dart';
-import 'package:app/features/past_projects/data/repositories/seeded_fabricator_past_projects_repository.dart';
+import 'package:app/features/past_projects/data/repositories/firestore_fabricator_past_projects_repository.dart';
 import 'package:app/features/past_projects/domain/repositories/fabricator_past_projects_repository.dart';
 import 'package:app/features/past_projects/presentation/cubit/fabricator_past_projects_cubit.dart';
 import 'package:get_it/get_it.dart';
@@ -10,7 +10,7 @@ import 'package:get_it/get_it.dart';
 void registerPastProjectsDependencies(GetIt getIt) {
   if (!getIt.isRegistered<FabricatorPastProjectsRepository>()) {
     getIt.registerLazySingleton<FabricatorPastProjectsRepository>(
-      SeededFabricatorPastProjectsRepository.new,
+      FirestoreFabricatorPastProjectsRepository.new,
     );
   }
   if (!getIt.isRegistered<WatchFabricatorPastProjectsUseCase>()) {

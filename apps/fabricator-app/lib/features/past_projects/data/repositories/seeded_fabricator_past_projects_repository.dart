@@ -21,6 +21,7 @@ class SeededFabricatorPastProjectsRepository
       description:
           'A custom-fabricated main gate installed for a residential client with a concealed hinge setup, laser-cut detailing, and weather-safe powder coating.',
       locationLabel: 'DHA Phase 6, Lahore',
+      startedOn: '2026-06-05',
       completedOn: '2026-06-21',
       priceLabel: 'PKR 485,000',
       displayOrder: 0,
@@ -38,6 +39,7 @@ class SeededFabricatorPastProjectsRepository
       description:
           'Replaced older aluminum frames with energy-efficient UPVC windows across the front elevation and upper bedrooms.',
       locationLabel: 'Bahria Town, Lahore',
+      startedOn: '2026-05-02',
       completedOn: '2026-05-14',
       priceLabel: 'PKR 310,000',
       displayOrder: 1,
@@ -54,6 +56,7 @@ class SeededFabricatorPastProjectsRepository
       description:
           'Designed and installed custom balcony railings with matching window grills using a clean geometric pattern and weather-resistant coating.',
       locationLabel: 'Johar Town, Lahore',
+      startedOn: '2026-03-20',
       completedOn: '2026-04-02',
       priceLabel: 'PKR 265,000',
       displayOrder: 2,
