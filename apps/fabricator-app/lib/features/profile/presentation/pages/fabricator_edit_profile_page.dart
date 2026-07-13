@@ -6,6 +6,7 @@ import 'package:app/features/profile/presentation/cubit/edit_profile_cubit.dart'
 import 'package:app/features/profile/presentation/widgets/fabricator_profile_photo_widgets.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_back_title_header_row.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
+import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:app/shared/widgets/app_status_snackbar.dart';
 import 'package:flutter/material.dart';
@@ -36,8 +37,6 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
 
   bool _obscureCurrent = true;
   String? _loadedProfileId;
-  String? _pendingProfileImagePath;
-  bool _removeProfileImage = false;
 
   @override
   void initState() {
@@ -97,8 +96,6 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
         phoneNumber: _phoneController.text.trim(),
         email: _emailController.text.trim(),
         about: _aboutController.text.trim(),
-        profileImagePath: _pendingProfileImagePath,
-        removeProfileImage: _removeProfileImage,
         currentPassword: _currentPasswordController.text,
         newPassword: _newPasswordController.text.trim(),
         confirmPassword: _retypePasswordController.text.trim(),
@@ -107,24 +104,14 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
   }
 
   String _resolvedProfileImageUrl(FabricatorProfile? profile) {
-    if (_removeProfileImage ||
-        (_pendingProfileImagePath ?? '').trim().isNotEmpty) {
-      return '';
-    }
     return profile?.profileImageUrl ?? '';
   }
 
   bool _hasVisibleProfileImage(FabricatorProfile? profile) {
-    if ((_pendingProfileImagePath ?? '').trim().isNotEmpty) {
-      return true;
-    }
-    if (_removeProfileImage) {
-      return false;
-    }
     return (profile?.profileImageUrl ?? '').trim().isNotEmpty;
   }
 
-  Future<void> _pickProfilePhoto() async {
+  Future<void> _pickProfilePhoto(BuildContext actionContext) async {
     final picked = await _picker.pickImage(
       imageQuality: 90,
       maxWidth: 1800,
@@ -133,46 +120,48 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
     if (picked == null || picked.path.trim().isEmpty || !mounted) {
       return;
     }
-    setState(() {
-      _pendingProfileImagePath = picked.path.trim();
-      _removeProfileImage = false;
-    });
-    AppStatusSnackBar.show(
-      context,
-      message: 'Profile photo selected. Tap Save to update it.',
-      type: AppStatusSnackBarType.success,
+    if (!actionContext.mounted) {
+      return;
+    }
+    await actionContext.read<EditProfileCubit>().updatePhoto(
+      picked.path.trim(),
     );
   }
 
-  Future<void> _removeProfilePhoto() async {
+  Future<void> _removeProfilePhoto(BuildContext actionContext) async {
     if (!mounted) {
       return;
     }
-    setState(() {
-      _pendingProfileImagePath = null;
-      _removeProfileImage = true;
-    });
-    AppStatusSnackBar.show(
-      context,
-      message: 'Profile photo will be removed when you save.',
-      type: AppStatusSnackBarType.warning,
+    final confirmed = await AppMessagePopup.confirm(
+      actionContext,
+      title: 'Remove photo?',
+      message: 'Your profile photo will be removed immediately.',
+      confirmLabel: 'Remove',
+      cancelLabel: 'Cancel',
+      isDestructive: true,
     );
+    if (!confirmed || !mounted || !actionContext.mounted) {
+      return;
+    }
+    await actionContext.read<EditProfileCubit>().removePhoto();
   }
 
-  Future<void> _openPhotoPreview(FabricatorProfile? profile) {
+  Future<void> _openPhotoPreview(
+    BuildContext actionContext,
+    FabricatorProfile? profile,
+  ) {
     return showFabricatorProfilePhotoViewer(
-      context,
+      actionContext,
       title: 'Profile Photo',
       initials: _initials,
       imageUrl: _resolvedProfileImageUrl(profile),
-      localImagePath: _pendingProfileImagePath,
       primaryActionLabel: 'Update Photo',
-      onPrimaryAction: _pickProfilePhoto,
+      onPrimaryAction: () => _pickProfilePhoto(actionContext),
       secondaryActionLabel: _hasVisibleProfileImage(profile)
           ? 'Remove Photo'
           : null,
       onSecondaryAction: _hasVisibleProfileImage(profile)
-          ? _removeProfilePhoto
+          ? () => _removeProfilePhoto(actionContext)
           : null,
     );
   }
@@ -216,26 +205,27 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
               type: AppStatusSnackBarType.error,
             );
           }
-          if (state.saved && context.mounted) {
-            context.read<EditProfileCubit>().clearSavedFlag();
+          final successAction = state.successAction;
+          if (successAction != null && context.mounted) {
+            context.read<EditProfileCubit>().clearSuccessAction();
             _currentPasswordController.clear();
             _newPasswordController.clear();
             _retypePasswordController.clear();
-            final successMessage = _removeProfileImage
-                ? 'Profile photo removed successfully.'
-                : (_pendingProfileImagePath ?? '').trim().isNotEmpty
-                ? 'Profile photo updated successfully.'
-                : 'Saved successfully.';
-            setState(() {
-              _pendingProfileImagePath = null;
-              _removeProfileImage = false;
-            });
+            final successMessage = switch (successAction) {
+              EditProfileSuccessAction.updatePhoto =>
+                'Profile photo updated successfully.',
+              EditProfileSuccessAction.removePhoto =>
+                'Profile photo removed successfully.',
+              EditProfileSuccessAction.saveProfile => 'Saved successfully.',
+            };
             AppStatusSnackBar.show(
               context,
               message: successMessage,
               type: AppStatusSnackBarType.success,
             );
-            if (context.mounted && context.canPop()) {
+            if (successAction == EditProfileSuccessAction.saveProfile &&
+                context.mounted &&
+                context.canPop()) {
               context.pop();
             }
           }
@@ -519,7 +509,10 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
                                       child: InkWell(
                                         onTap: state.loading
                                             ? null
-                                            : () => _openPhotoPreview(profile),
+                                            : () => _openPhotoPreview(
+                                                context,
+                                                profile,
+                                              ),
                                         customBorder: const CircleBorder(),
                                         child: Container(
                                           width: data
@@ -557,8 +550,6 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
                                                         _resolvedProfileImageUrl(
                                                           profile,
                                                         ),
-                                                    localImagePath:
-                                                        _pendingProfileImagePath,
                                                     size: data
                                                         .sr(135)
                                                         .clamp(118.0, 135.0),
@@ -590,7 +581,8 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
                                         shape: const CircleBorder(),
                                         elevation: 3,
                                         child: InkWell(
-                                          onTap: _pickProfilePhoto,
+                                          onTap: () =>
+                                              _pickProfilePhoto(context),
                                           customBorder: const CircleBorder(),
                                           child: SizedBox(
                                             width: data.sr(36),
