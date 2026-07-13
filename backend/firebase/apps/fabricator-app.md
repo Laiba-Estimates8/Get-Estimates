@@ -36,6 +36,7 @@ Shared Firebase deployment authority is only:
 
 ## Main Shared Collections Write
 
+- `users`
 - `responses`
 - `vendor_chats/messages`
 - `support_threads/messages`
@@ -43,6 +44,12 @@ Shared Firebase deployment authority is only:
 - `fabricators`
 - `fabricators_verification`
 - `fabricators/{uid}/past_projects`
+
+## Main Shared Storage Write
+
+- `fabricators/licenses/{uid}/**`
+- `fabricators/profile_photos/{uid}/{fileName}`
+- `fabricators/past_projects/{uid}/{projectId}/**`
 
 ## Mirror Files
 

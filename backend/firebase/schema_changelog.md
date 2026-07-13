@@ -12,6 +12,27 @@ Record a new entry whenever one or more of these change:
 - Storage policy
 - hosting-backed backend contract that changes app/backend behavior
 
+## 2026-07-13 - Fabricator Profile Photo Owner Storage Path
+
+- `schema_version`: `2026.07.13.2`
+- `firestore_rules_version`: `2026.07.13.1`
+- `firestore_indexes_version`: `2026.07.08.1`
+- `storage_policy_version`: `2026.07.13.2`
+
+What changed:
+
+- root Storage rules now allow owner-managed Fabricator profile-photo uploads under `fabricators/profile_photos/{uid}/{fileName}`
+- the shared Storage schema now documents the new Fabricator profile-photo path with `image/*` content-type and `10 MB` size guards
+
+Why:
+
+- the Fabricator profile flow needed a real backend upload path for profile-photo preview and update behavior instead of relying on a bundled placeholder avatar
+- the broad manager-only `fabricators/**` fallback would have blocked a normal Fabricator from uploading their own profile image
+
+Related migration records:
+
+- [2026-07-13-003-fabricator-profile-photo-owner-path.md](./migrations/2026-07-13-003-fabricator-profile-photo-owner-path.md)
+
 ## 2026-07-13 - Fabricator Past Projects Owner Rules And Storage Path
 
 - `schema_version`: `2026.07.13.1`

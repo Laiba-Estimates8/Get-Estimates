@@ -16,6 +16,7 @@ This document describes the shared Storage contract exposed by the root [storage
 | `products/**` | Product media | homeowner, fabricator, admin-panel, website indirect | public | admin/support or MAG catalog staff | stable |
 | `support/{uid}/**` | Support attachments | homeowner, fabricator, website, admin-panel | owner or admin/support | owner only | stable |
 | `fabricators/licenses/{uid}/**` | Fabricator license and KYC uploads | fabricator, admin-panel, office_suite | owner or admin/support | owner with type/size guard or admin/support | stable |
+| `fabricators/profile_photos/{uid}/{fileName}` | Fabricator profile photos | fabricator, admin-panel, office_suite | owner or signed-in managers | owner image upload or signed-in managers | stable |
 | `fabricators/past_projects/{uid}/{projectId}/**` | Fabricator past-project profile images | fabricator, admin-panel, office_suite | owner or signed-in managers | owner image upload or signed-in managers | stable |
 | `fabricators/**` | Fabricator admin-managed storage | fabricator, admin-panel, office_suite | signed-in managers only | signed-in managers only | transitional |
 | `admin_social_calendar/{designId}/{fileName}` | Social calendar feasibility files | admin-panel | admin/support only | admin/support only | stable |
@@ -35,6 +36,9 @@ Explicit upload restrictions currently documented in rules:
 - `fabricators/licenses/{uid}/**`
   - content type is not restricted at the shared Storage rule layer for owner uploads on this path
   - max size: `5 MB`
+- `fabricators/profile_photos/{uid}/{fileName}`
+  - content type: `image/*`
+  - max size: `10 MB`
 - `chat_media/**`
   - max size: `10 MB`
 - `fabricators/past_projects/{uid}/{projectId}/**`
@@ -52,6 +56,7 @@ Explicit upload restrictions currently documented in rules:
 - public gallery and product assets are readable by everyone but writable only by elevated operational roles
 - support attachments are user-scoped
 - fabricator license/KYC assets are fabricator-scoped with elevated operational override
+- fabricator profile photos are owner-scoped profile assets with elevated operational override
 - fabricator past-project images are owner-scoped for profile showcase management with elevated operational override
 - office attachments are role-gated to Office Suite staff
 

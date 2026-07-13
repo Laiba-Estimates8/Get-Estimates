@@ -9,6 +9,7 @@ class FabricatorProfile {
     required this.workCategoryLabel,
     required this.hasPasswordProvider,
     this.city = '',
+    this.profileImageUrl = '',
   });
 
   final String userId;
@@ -20,6 +21,7 @@ class FabricatorProfile {
   final String workCategoryLabel;
   final bool hasPasswordProvider;
   final String city;
+  final String profileImageUrl;
 
   String get displayName => fullName.trim().isEmpty ? 'User' : fullName.trim();
 
@@ -57,6 +59,8 @@ class FabricatorProfile {
   bool get hasCity => city.trim().isNotEmpty;
 
   String get displayCity => city.trim().isEmpty ? 'Not added' : city.trim();
+
+  bool get hasProfileImage => profileImageUrl.trim().isNotEmpty;
 
   String get initials {
     final parts = displayName.split(RegExp(r'\s+'));

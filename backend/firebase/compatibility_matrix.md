@@ -4,10 +4,10 @@
 
 | Contract Area | Version | Notes |
 | --- | --- | --- |
-| `schema_version` | `2026.07.13.1` | Adds the shared Fabricator `past_projects` profile showcase contract and owner-managed image path |
+| `schema_version` | `2026.07.13.2` | Adds the shared Fabricator profile-photo storage contract alongside the existing `past_projects` profile showcase contract |
 | `firestore_rules_version` | `2026.07.13.1` | Allows signed-in fabricators to manage their own `fabricators/{uid}/past_projects/{projectId}` documents with elevated operational oversight retained |
 | `firestore_indexes_version` | `2026.07.08.1` | Matches the city-scoped `bid_projects(homeownerCityNormalized, createdAt desc)` marketplace query |
-| `storage_policy_version` | `2026.07.13.1` | Allows owner-managed past-project image uploads under `fabricators/past_projects/{uid}/{projectId}/**` with image and size guards |
+| `storage_policy_version` | `2026.07.13.2` | Allows owner-managed Fabricator profile-photo uploads under `fabricators/profile_photos/{uid}/{fileName}` in addition to the past-project image path |
 
 ## App Compatibility Guidance
 

@@ -3,6 +3,7 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/profile/domain/entities/fabricator_profile.dart';
 import 'package:app/features/profile/domain/entities/update_fabricator_profile_input.dart';
 import 'package:app/features/profile/presentation/cubit/edit_profile_cubit.dart';
+import 'package:app/features/profile/presentation/widgets/fabricator_profile_photo_widgets.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_back_title_header_row.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
@@ -11,6 +12,7 @@ import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
 class FabricatorEditProfilePage extends StatefulWidget {
   const FabricatorEditProfilePage({super.key});
@@ -23,6 +25,7 @@ class FabricatorEditProfilePage extends StatefulWidget {
 class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
+  final ImagePicker _picker = ImagePicker();
 
   late final TextEditingController _nameController;
   late final TextEditingController _phoneController;
@@ -34,6 +37,7 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
 
   bool _obscureCurrent = true;
   String? _loadedProfileId;
+  String? _pendingProfileImagePath;
 
   @override
   void initState() {
@@ -93,10 +97,44 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
         phoneNumber: _phoneController.text.trim(),
         email: _emailController.text.trim(),
         about: _aboutController.text.trim(),
+        profileImagePath: _pendingProfileImagePath,
         currentPassword: _currentPasswordController.text,
         newPassword: _newPasswordController.text.trim(),
         confirmPassword: _retypePasswordController.text.trim(),
       ),
+    );
+  }
+
+  String _resolvedProfileImageUrl(FabricatorProfile? profile) {
+    if ((_pendingProfileImagePath ?? '').trim().isNotEmpty) {
+      return '';
+    }
+    return profile?.profileImageUrl ?? '';
+  }
+
+  Future<void> _pickProfilePhoto() async {
+    final picked = await _picker.pickImage(
+      imageQuality: 90,
+      maxWidth: 1800,
+      source: ImageSource.gallery,
+    );
+    if (picked == null || picked.path.trim().isEmpty || !mounted) {
+      return;
+    }
+    setState(() {
+      _pendingProfileImagePath = picked.path.trim();
+    });
+  }
+
+  Future<void> _openPhotoPreview(FabricatorProfile? profile) {
+    return showFabricatorProfilePhotoViewer(
+      context,
+      title: 'Profile Photo',
+      initials: _initials,
+      imageUrl: _resolvedProfileImageUrl(profile),
+      localImagePath: _pendingProfileImagePath,
+      primaryActionLabel: 'Update Photo',
+      onPrimaryAction: _pickProfilePhoto,
     );
   }
 
@@ -140,6 +178,9 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
             _currentPasswordController.clear();
             _newPasswordController.clear();
             _retypePasswordController.clear();
+            setState(() {
+              _pendingProfileImagePath = null;
+            });
             await AppSuccessFeedback.show(context, 'Saved successfully.');
             if (context.mounted && context.canPop()) {
               context.pop();
@@ -415,43 +456,101 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
                               left: 0,
                               right: 0,
                               child: Center(
-                                child: Container(
-                                  width: data.sr(135).clamp(118.0, 135.0),
-                                  height: data.sr(135).clamp(118.0, 135.0),
-                                  decoration: BoxDecoration(
-                                    color: isDark
-                                        ? AppColors.darkSurfaceElevated
-                                        : Colors.white,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: const Color(0xFFF2F2F2),
-                                      width: data.sr(1.5),
-                                    ),
-                                  ),
-                                  child: Center(
-                                    child: state.loading
-                                        ? SizedBox(
-                                            width: data.sr(32),
-                                            height: data.sr(32),
-                                            child:
-                                                const CircularProgressIndicator(
-                                                  color: Color(0xFF4C8F70),
-                                                  strokeWidth: 2.5,
-                                                ),
-                                          )
-                                        : Text(
-                                            _initials,
-                                            style: TextStyle(
-                                              color: isDark
-                                                  ? AppColors.darkText
-                                                  : const Color(0xFF7A8391),
-                                              fontSize: data
-                                                  .sp(48)
-                                                  .clamp(38.0, 48.0),
-                                              fontWeight: FontWeight.w400,
+                                child: Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    Material(
+                                      color: Colors.transparent,
+                                      shape: const CircleBorder(),
+                                      child: InkWell(
+                                        onTap: state.loading
+                                            ? null
+                                            : () => _openPhotoPreview(profile),
+                                        customBorder: const CircleBorder(),
+                                        child: Container(
+                                          width: data
+                                              .sr(135)
+                                              .clamp(118.0, 135.0),
+                                          height: data
+                                              .sr(135)
+                                              .clamp(118.0, 135.0),
+                                          decoration: BoxDecoration(
+                                            color: isDark
+                                                ? AppColors.darkSurfaceElevated
+                                                : Colors.white,
+                                            shape: BoxShape.circle,
+                                            border: Border.all(
+                                              color: const Color(0xFFF2F2F2),
+                                              width: data.sr(1.5),
                                             ),
                                           ),
-                                  ),
+                                          child: Center(
+                                            child: state.loading
+                                                ? SizedBox(
+                                                    width: data.sr(32),
+                                                    height: data.sr(32),
+                                                    child:
+                                                        const CircularProgressIndicator(
+                                                          color: Color(
+                                                            0xFF4C8F70,
+                                                          ),
+                                                          strokeWidth: 2.5,
+                                                        ),
+                                                  )
+                                                : FabricatorProfileAvatarImage(
+                                                    initials: _initials,
+                                                    imageUrl:
+                                                        _resolvedProfileImageUrl(
+                                                          profile,
+                                                        ),
+                                                    localImagePath:
+                                                        _pendingProfileImagePath,
+                                                    size: data
+                                                        .sr(135)
+                                                        .clamp(118.0, 135.0),
+                                                    backgroundColor: isDark
+                                                        ? AppColors
+                                                              .darkSurfaceElevated
+                                                        : Colors.white,
+                                                    textColor: isDark
+                                                        ? AppColors.darkText
+                                                        : const Color(
+                                                            0xFF7A8391,
+                                                          ),
+                                                    placeholderIconColor: isDark
+                                                        ? AppColors
+                                                              .darkMutedText
+                                                        : const Color(
+                                                            0xFF7A8391,
+                                                          ),
+                                                  ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    Positioned(
+                                      right: data.sx(-2),
+                                      bottom: data.sy(-2),
+                                      child: Material(
+                                        color: Colors.white,
+                                        shape: const CircleBorder(),
+                                        elevation: 3,
+                                        child: InkWell(
+                                          onTap: _pickProfilePhoto,
+                                          customBorder: const CircleBorder(),
+                                          child: SizedBox(
+                                            width: data.sr(36),
+                                            height: data.sr(36),
+                                            child: const Icon(
+                                              Icons.camera_alt_outlined,
+                                              size: 18,
+                                              color: Color(0xFF121212),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),
