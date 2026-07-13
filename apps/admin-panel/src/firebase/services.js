@@ -2100,6 +2100,9 @@ function draftImageMainPriority(data, ref, url) {
     return 0;
   }
 
+  // Deprioritize single-letter "C" images so they sort to the end.
+  if (draftImageCDepriority(ref, url)) return 999;
+
   const roleParts = [];
   if (ref && typeof ref === "object") {
     for (const key of ["role", "type", "view", "slot", "name", "fileName", "filename", "originalName"]) {
@@ -2141,6 +2144,32 @@ function draftImageMainPriority(data, ref, url) {
   });
 
   return hasPlainMain ? 1 : 2;
+}
+
+// If an image filename or explicit role is just "C" (single-letter), deprioritize
+// it so it appears last in image lists. This covers filenames like "C.jpg",
+// storage paths that include "/C" as the final segment, or explicit role/name
+// metadata equal to "C". Returns a very large priority to push such images
+// after normal candidates.
+function draftImageCDepriority(ref, url) {
+  const checks = [];
+  if (ref && typeof ref === "object") {
+    for (const key of ["name", "fileName", "filename", "originalName", "storagePath"]) {
+      const v = String(ref[key] ?? "").trim();
+      if (v) checks.push(v);
+    }
+  }
+  if (url) checks.push(String(url ?? "").trim());
+
+  for (const raw of checks) {
+    if (!raw) continue;
+    const lower = raw.toLowerCase();
+    // Extract final path segment and strip extension
+    const last = lower.split(/[\\/]/).pop() || lower;
+    const base = last.replace(/\.[a-z0-9]+$/i, "");
+    if (base === "c") return true;
+  }
+  return false;
 }
 
 function orderedDraftImageUrlsFromDoc(data) {
