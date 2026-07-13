@@ -26,13 +26,13 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
 
   late final TextEditingController _nameController;
   late final TextEditingController _phoneController;
+  late final TextEditingController _emailController;
+  late final TextEditingController _aboutController;
   late final TextEditingController _currentPasswordController;
   late final TextEditingController _newPasswordController;
   late final TextEditingController _retypePasswordController;
 
   bool _obscureCurrent = true;
-  bool _obscureNew = true;
-  bool _obscureRetype = true;
   String? _loadedProfileId;
 
   @override
@@ -40,6 +40,8 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
     super.initState();
     _nameController = TextEditingController();
     _phoneController = TextEditingController();
+    _emailController = TextEditingController();
+    _aboutController = TextEditingController();
     _currentPasswordController = TextEditingController();
     _newPasswordController = TextEditingController();
     _retypePasswordController = TextEditingController();
@@ -49,6 +51,8 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
   void dispose() {
     _nameController.dispose();
     _phoneController.dispose();
+    _emailController.dispose();
+    _aboutController.dispose();
     _currentPasswordController.dispose();
     _newPasswordController.dispose();
     _retypePasswordController.dispose();
@@ -62,6 +66,8 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
     _loadedProfileId = profile.userId;
     _nameController.text = profile.fullName;
     _phoneController.text = profile.phoneNumber;
+    _emailController.text = profile.email;
+    _aboutController.text = profile.about;
   }
 
   String get _initials {
@@ -85,11 +91,37 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
       UpdateFabricatorProfileInput(
         fullName: _nameController.text.trim(),
         phoneNumber: _phoneController.text.trim(),
+        email: _emailController.text.trim(),
+        about: _aboutController.text.trim(),
         currentPassword: _currentPasswordController.text,
         newPassword: _newPasswordController.text.trim(),
         confirmPassword: _retypePasswordController.text.trim(),
       ),
     );
+  }
+
+  int _profileCompletionPercentage(FabricatorProfile? profile) {
+    final totalFields = profile?.profileCompletionTotalFields ?? 6;
+    var completed = 0;
+    if (_nameController.text.trim().isNotEmpty) {
+      completed += 1;
+    }
+    if (_phoneController.text.trim().isNotEmpty) {
+      completed += 1;
+    }
+    if (_emailController.text.trim().isNotEmpty) {
+      completed += 1;
+    }
+    if (_aboutController.text.trim().isNotEmpty) {
+      completed += 1;
+    }
+    if (profile?.hasWorkCategory ?? false) {
+      completed += 1;
+    }
+    if (profile?.hasCity ?? false) {
+      completed += 1;
+    }
+    return ((completed / totalFields) * 100).round();
   }
 
   @override
@@ -206,6 +238,12 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
                                     )
                                   : Column(
                                       children: [
+                                        _profileCompletionCard(
+                                          context: context,
+                                          data: data,
+                                          profile: profile,
+                                        ),
+                                        SizedBox(height: data.sy(25)),
                                         _editableField(
                                           context: context,
                                           data: data,
@@ -221,6 +259,29 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
                                           icon: Icons.phone_android_outlined,
                                           controller: _phoneController,
                                           readOnly: true,
+                                        ),
+                                        SizedBox(height: data.sy(25)),
+                                        _editableField(
+                                          context: context,
+                                          data: data,
+                                          label: 'Email',
+                                          icon: Icons.email_outlined,
+                                          controller: _emailController,
+                                          hintText: 'your@email.com',
+                                          keyboardType:
+                                              TextInputType.emailAddress,
+                                        ),
+                                        SizedBox(height: data.sy(25)),
+                                        _editableField(
+                                          context: context,
+                                          data: data,
+                                          label: 'About',
+                                          icon: Icons.notes_outlined,
+                                          controller: _aboutController,
+                                          hintText:
+                                              'Tell users a little about your work',
+                                          minLines: 3,
+                                          maxLines: 5,
                                         ),
                                         SizedBox(height: data.sy(25)),
                                         _infoField(
@@ -490,6 +551,9 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
     bool readOnly = false,
     String? hintText,
     Widget? suffix,
+    TextInputType? keyboardType,
+    int minLines = 1,
+    int maxLines = 1,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Column(
@@ -508,6 +572,10 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
           controller: controller,
           obscureText: obscureText,
           readOnly: readOnly,
+          keyboardType: keyboardType,
+          minLines: minLines,
+          maxLines: maxLines,
+          onChanged: (_) => setState(() {}),
           textAlignVertical: TextAlignVertical.center,
           style: TextStyle(
             color: isDark ? AppColors.darkText : Colors.black,
@@ -564,6 +632,88 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _profileCompletionCard({
+    required BuildContext context,
+    required ResponsivePageData data,
+    required FabricatorProfile? profile,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final completion = _profileCompletionPercentage(profile);
+    final progress = completion / 100;
+    final helperText = completion >= 100
+        ? 'Your profile looks complete.'
+        : 'Add your details so users can trust your profile faster.';
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(data.sx(14).clamp(12.0, 14.0)),
+      decoration: BoxDecoration(
+        color: isDark
+            ? AppColors.darkSurfaceElevated
+            : const Color.fromRGBO(76, 143, 112, 0.08),
+        borderRadius: BorderRadius.circular(data.sr(14)),
+        border: Border.all(
+          color: isDark
+              ? AppColors.darkBorder.withValues(alpha: 0.9)
+              : const Color.fromRGBO(76, 143, 112, 0.2),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Profile completion',
+                  style: TextStyle(
+                    color: isDark ? AppColors.darkText : Colors.black,
+                    fontWeight: FontWeight.w600,
+                    fontSize: data.sp(13).clamp(12.0, 13.0),
+                  ),
+                ),
+              ),
+              Text(
+                '$completion%',
+                style: TextStyle(
+                  color: const Color(0xFF4C8F70),
+                  fontWeight: FontWeight.w700,
+                  fontSize: data.sp(14).clamp(12.0, 14.0),
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: data.sy(10)),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(data.sr(999)),
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: data.sy(8).clamp(6.0, 8.0),
+              backgroundColor: isDark
+                  ? AppColors.darkBorder.withValues(alpha: 0.8)
+                  : const Color.fromRGBO(76, 143, 112, 0.12),
+              valueColor: const AlwaysStoppedAnimation<Color>(
+                Color(0xFF4C8F70),
+              ),
+            ),
+          ),
+          SizedBox(height: data.sy(8)),
+          Text(
+            helperText,
+            style: TextStyle(
+              color: isDark
+                  ? AppColors.darkMutedText
+                  : const Color.fromRGBO(0, 0, 0, 0.64),
+              fontWeight: FontWeight.w400,
+              fontSize: data.sp(12).clamp(11.0, 12.0),
+              height: 1.35,
+            ),
+          ),
+        ],
+      ),
     );
   }
 

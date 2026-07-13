@@ -2,6 +2,8 @@ class UpdateFabricatorProfileInput {
   const UpdateFabricatorProfileInput({
     required this.fullName,
     required this.phoneNumber,
+    required this.email,
+    required this.about,
     required this.currentPassword,
     required this.newPassword,
     required this.confirmPassword,
@@ -9,6 +11,8 @@ class UpdateFabricatorProfileInput {
 
   final String fullName;
   final String phoneNumber;
+  final String email;
+  final String about;
   final String currentPassword;
   final String newPassword;
   final String confirmPassword;

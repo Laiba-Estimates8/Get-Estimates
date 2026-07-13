@@ -304,6 +304,8 @@ class ProfileRemoteDataSource {
     }
 
     final fullName = input.fullName.trim();
+    final email = input.email.trim();
+    final about = input.about.trim();
     if (fullName.isNotEmpty) {
       try {
         await activeUser.updateDisplayName(fullName);
@@ -327,6 +329,8 @@ class ProfileRemoteDataSource {
       'name': fullName,
       'phoneNumber': phoneNumber,
       'phone': phoneNumber,
+      'email': email,
+      'about': about,
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
     FabricatorLogger.info('firestore_write_success', {
@@ -353,6 +357,8 @@ class ProfileRemoteDataSource {
       'name': fullName,
       'phoneNumber': phoneNumber,
       'phone': phoneNumber,
+      'email': email,
+      'about': about,
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
     FabricatorLogger.info('firestore_write_success', {
