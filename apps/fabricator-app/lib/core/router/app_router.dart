@@ -38,6 +38,7 @@ import 'package:app/features/messaging/presentation/pages/fabricator_live_chat_p
 import 'package:app/features/estimates/main_gate/presentation/pages/fabricator_main_gate_estimate_page.dart';
 import 'package:app/features/messaging/presentation/pages/fabricator_messages_page.dart';
 import 'package:app/features/notifications/presentation/pages/fabricator_notification_page.dart';
+import 'package:app/features/profile/presentation/pages/fabricator_my_profile_page.dart';
 import 'package:app/features/profile/presentation/pages/fabricator_profile_page.dart';
 import 'package:app/features/bid_projects/presentation/pages/fabricator_project_bids_page.dart';
 import 'package:app/features/shell/presentation/pages/fabricator_projects_page.dart';
@@ -115,6 +116,7 @@ class AppRouter {
   static const fabricatorEstimates = RouteNames.fabricatorEstimates;
   static const fabricatorProjects = RouteNames.fabricatorProjects;
   static const fabricatorProfile = RouteNames.fabricatorProfile;
+  static const fabricatorMyProfile = RouteNames.fabricatorMyProfile;
   static const String fabricatorProfilePopRouteKey = 'profilePopRoute';
   static const String fabricatorProfileUserIdKey = 'profileUserId';
   static const String fabricatorProfileReadOnlyKey = 'profileReadOnly';
@@ -394,6 +396,10 @@ class AppRouter {
       _route(
         path: fabricatorProfile,
         builder: (_) => const FabricatorProfilePage(),
+      ),
+      _route(
+        path: fabricatorMyProfile,
+        builder: (_) => const FabricatorMyProfilePage(),
       ),
       _route(
         path: fabricatorEditProfile,

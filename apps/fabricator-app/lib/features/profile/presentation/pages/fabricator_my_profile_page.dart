@@ -1,0 +1,1057 @@
+import 'dart:math' as math;
+
+import 'package:app/core/router/app_router.dart';
+import 'package:app/features/shell/presentation/widgets/fabricator_back_title_header_row.dart';
+import 'package:app/shared/widgets/responsive_page.dart';
+import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:go_router/go_router.dart';
+import 'package:flutter/material.dart';
+
+class FabricatorMyProfilePage extends StatelessWidget {
+  const FabricatorMyProfilePage({super.key});
+
+  static const _designWidth = 375.0;
+  static const _designHeight = 812.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final baseTheme = ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.light,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: AppPalette.greenLeft,
+        brightness: Brightness.light,
+        surface: AppPalette.white,
+      ),
+    );
+
+    return Theme(
+      data: baseTheme.copyWith(
+        scaffoldBackgroundColor: AppPalette.headerBackground,
+        textTheme: GoogleFonts.poppinsTextTheme(baseTheme.textTheme).apply(
+          bodyColor: AppPalette.text,
+          displayColor: AppPalette.strongText,
+        ),
+        splashColor: AppPalette.greenLeft.withValues(alpha: 0.10),
+        highlightColor: Colors.transparent,
+      ),
+      child: ResponsivePage(
+        designWidth: _designWidth,
+        designHeight: _designHeight,
+        backgroundColor: AppPalette.headerBackground,
+        statusBarForegroundColor: Colors.black,
+        builder: (context, data) {
+          return ProfilePage(data: data);
+        },
+      ),
+    );
+  }
+}
+
+class ProfilePage extends StatefulWidget {
+  const ProfilePage({required this.data, super.key});
+
+  final ResponsivePageData data;
+
+  @override
+  State<ProfilePage> createState() => _ProfilePageState();
+}
+
+class _ProfilePageState extends State<ProfilePage> {
+  static const ProfileData profile = ProfileData(
+    name: 'Arslan Naveed',
+    profession: 'Architect & Designer',
+    products: '240',
+    rating: '4.9',
+    totalSales: '988',
+    views: '3.5k',
+    location: 'Lahore, Pakistan',
+    phone: '+92 300 1234567',
+    email: 'arslan.naveed@example.com',
+    about:
+        'Professional architect and designer with over 10 years of experience '
+        'in residential and commercial projects. Specializing in modern window '
+        'designs, gates, and architectural metalwork. Committed to delivering '
+        'high-quality, innovative solutions that combine aesthetics with '
+        'functionality.',
+  );
+
+  static const products = <ProductItem>[
+    ProductItem(
+      id: '#007',
+      date: 'Jan 15, 2024',
+      description: '2 Windows - Double Glazed',
+      price: 'PKR 1250',
+    ),
+    ProductItem(
+      id: '#006',
+      date: 'Jan 12, 2024',
+      description: '1 Windows - Single Glazed',
+      price: 'PKR 850',
+    ),
+    ProductItem(
+      id: '#005',
+      date: 'Jan 10, 2024',
+      description: '1 Windows - Premium',
+      price: 'PKR 2100',
+    ),
+    ProductItem(
+      id: '#005',
+      date: 'Jan 10, 2024',
+      description: '1 Windows - Premium',
+      price: 'PKR 2100',
+    ),
+    ProductItem(
+      id: '#005',
+      date: 'Jan 10, 2024',
+      description: '1 Windows - Premium',
+      price: 'PKR 2100',
+    ),
+  ];
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            message,
+            style: GoogleFonts.poppins(
+              color: Colors.white,
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: AppPalette.greenRight,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+      );
+  }
+
+  Future<void> _copyToClipboard(String label, String value) async {
+    await Clipboard.setData(ClipboardData(text: value));
+    _showMessage('$label copied to clipboard');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          // The reference screen maps closely to a 375 logical-pixel design.
+          // A 430 px cap keeps the same mobile composition on tablets/web.
+          final pageWidth = math.min(constraints.maxWidth, 430.0);
+
+          return ColoredBox(
+            color: AppPalette.headerBackground,
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: SizedBox(
+                width: pageWidth,
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          widget.data.sx(16),
+                          widget.data.sy(59),
+                          widget.data.sx(16),
+                          widget.data.sy(20),
+                        ),
+                        child: FabricatorBackTitleHeaderRow(
+                          data: widget.data,
+                          title: 'My Profile',
+                          onBack: () {
+                            if (context.canPop()) {
+                              context.pop();
+                              return;
+                            }
+                            context.goNamed(AppRouter.fabricatorInterface);
+                          },
+                        ),
+                      ),
+                      ProfileHeader(
+                        profile: profile,
+                        onEdit: () => _showMessage('Edit profile tapped'),
+                      ),
+                      ProfileDetailsPanel(
+                        profile: profile,
+                        onShare: () => _copyToClipboard(
+                          'Profile link',
+                          'https://example.com/profile/arslan-naveed',
+                        ),
+                        onLocationTap: () =>
+                            _copyToClipboard('Location', profile.location),
+                        onPhoneTap: () =>
+                            _copyToClipboard('Phone number', profile.phone),
+                        onEmailTap: () =>
+                            _copyToClipboard('Email address', profile.email),
+                      ),
+                      RecentProductsPanel(
+                        products: products,
+                        onViewAll: () =>
+                            _showMessage('View all products tapped'),
+                        onViewProduct: (product) =>
+                            _showMessage('Opening ${product.id}'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class ProfileHeader extends StatelessWidget {
+  const ProfileHeader({required this.profile, required this.onEdit, super.key});
+
+  final ProfileData profile;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final safeTop = MediaQuery.paddingOf(context).top;
+    final topSpace = math.max(82.0, safeTop + 58.0);
+
+    return Container(
+      color: AppPalette.headerBackground,
+      padding: EdgeInsets.fromLTRB(15, topSpace, 15, 27),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ProfileAvatar(onEdit: onEdit),
+          const SizedBox(height: 12),
+          ProfessionChip(text: profile.profession),
+          const SizedBox(height: 17),
+          Text(
+            profile.name,
+            style: GoogleFonts.poppins(
+              color: AppPalette.strongText,
+              fontSize: 25,
+              height: 1.28,
+              letterSpacing: -0.45,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 13),
+          Row(
+            children: [
+              StatCard(
+                value: profile.products,
+                label: 'Products',
+                icon: Icons.view_in_ar_outlined,
+                iconColor: AppPalette.text,
+              ),
+              const SizedBox(width: 12),
+              StatCard(
+                value: profile.rating,
+                label: 'Ratings',
+                icon: Icons.star_rounded,
+                iconColor: AppPalette.star,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class ProfileAvatar extends StatelessWidget {
+  const ProfileAvatar({required this.onEdit, super.key});
+
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Profile photo. Double tap to edit.',
+      button: true,
+      child: SizedBox(
+        width: 132,
+        height: 132,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Color(0x28000000),
+                      blurRadius: 12,
+                      offset: Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: ClipOval(
+                  child: Image.asset(
+                    'assets/profile_avatar.png',
+                    fit: BoxFit.cover,
+                    filterQuality: FilterQuality.high,
+                    errorBuilder: (context, error, stackTrace) {
+                      return const ColoredBox(
+                        color: AppPalette.softTile,
+                        child: Center(
+                          child: Icon(
+                            Icons.person_rounded,
+                            size: 62,
+                            color: AppPalette.muted,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              right: 0,
+              bottom: 0,
+              child: Material(
+                color: AppPalette.white,
+                shape: const CircleBorder(),
+                elevation: 3,
+                shadowColor: const Color(0x33000000),
+                child: InkWell(
+                  onTap: onEdit,
+                  customBorder: const CircleBorder(),
+                  child: const SizedBox(
+                    width: 34,
+                    height: 34,
+                    child: Icon(
+                      Icons.edit_rounded,
+                      size: 18,
+                      color: AppPalette.strongText,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class ProfessionChip extends StatelessWidget {
+  const ProfessionChip({required this.text, super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 28,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: AppPalette.white,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.assignment_rounded,
+            size: 14,
+            color: AppPalette.greenLeft,
+          ),
+          const SizedBox(width: 6),
+          Text(
+            text,
+            style: GoogleFonts.poppins(
+              color: AppPalette.strongText,
+              fontSize: 12.5,
+              height: 1,
+              letterSpacing: -0.15,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class StatCard extends StatelessWidget {
+  const StatCard({
+    required this.value,
+    required this.label,
+    required this.icon,
+    required this.iconColor,
+    super.key,
+  });
+
+  final String value;
+  final String label;
+  final IconData icon;
+  final Color iconColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 114,
+      height: 64,
+      padding: const EdgeInsets.fromLTRB(13, 10, 12, 8),
+      decoration: BoxDecoration(
+        color: AppPalette.statCard,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Text(
+                  value,
+                  style: GoogleFonts.poppins(
+                    color: AppPalette.strongText,
+                    fontSize: 19,
+                    height: 1.1,
+                    letterSpacing: -0.35,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              Icon(icon, size: 20, color: iconColor),
+            ],
+          ),
+          const Spacer(),
+          Text(
+            label,
+            style: GoogleFonts.poppins(
+              color: AppPalette.muted,
+              fontSize: 10.5,
+              height: 1.1,
+              fontWeight: FontWeight.w400,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class ProfileDetailsPanel extends StatelessWidget {
+  const ProfileDetailsPanel({
+    required this.profile,
+    required this.onShare,
+    required this.onLocationTap,
+    required this.onPhoneTap,
+    required this.onEmailTap,
+    super.key,
+  });
+
+  final ProfileData profile;
+  final VoidCallback onShare;
+  final VoidCallback onLocationTap;
+  final VoidCallback onPhoneTap;
+  final VoidCallback onEmailTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppPalette.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 17),
+          Padding(
+            padding: const EdgeInsets.only(left: 20, right: 29),
+            child: _ProfileMetricsRow(
+              sales: profile.totalSales,
+              views: profile.views,
+              onShare: onShare,
+            ),
+          ),
+          const SizedBox(height: 23),
+          Padding(
+            padding: const EdgeInsets.only(left: 22, right: 12),
+            child: Column(
+              children: [
+                ContactRow(
+                  icon: Icons.location_on_outlined,
+                  text: profile.location,
+                  onTap: onLocationTap,
+                ),
+                const SizedBox(height: 5),
+                ContactRow(
+                  icon: Icons.phone_outlined,
+                  text: profile.phone,
+                  onTap: onPhoneTap,
+                ),
+                const SizedBox(height: 5),
+                ContactRow(
+                  icon: Icons.mail_outline_rounded,
+                  text: profile.email,
+                  onTap: onEmailTap,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 31),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text(
+              'About',
+              style: GoogleFonts.poppins(
+                color: AppPalette.text,
+                fontSize: 16,
+                height: 1.5,
+                letterSpacing: -0.2,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(height: 13),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text(
+              profile.about,
+              style: GoogleFonts.poppins(
+                color: AppPalette.bodyText,
+                fontSize: 14.5,
+                height: 1.52,
+                letterSpacing: -0.12,
+                fontWeight: FontWeight.w400,
+              ),
+            ),
+          ),
+          const SizedBox(height: 32),
+        ],
+      ),
+    );
+  }
+}
+
+class _ProfileMetricsRow extends StatelessWidget {
+  const _ProfileMetricsRow({
+    required this.sales,
+    required this.views,
+    required this.onShare,
+  });
+
+  final String sales;
+  final String views;
+  final VoidCallback onShare;
+
+  @override
+  Widget build(BuildContext context) {
+    const minimumRowWidth = 303.0;
+
+    Widget row() {
+      return Row(
+        children: [
+          CompactMetric(
+            icon: Icons.trending_up_rounded,
+            value: sales,
+            label: 'Total Sales',
+          ),
+          const SizedBox(width: 9),
+          CompactMetric(
+            icon: Icons.visibility_outlined,
+            value: views,
+            label: 'Views',
+          ),
+          const Spacer(),
+          ShareProfileButton(onPressed: onShare),
+        ],
+      );
+    }
+
+    return SizedBox(
+      height: 38,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth >= minimumRowWidth) {
+            return row();
+          }
+
+          return FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: SizedBox(width: minimumRowWidth, height: 38, child: row()),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class CompactMetric extends StatelessWidget {
+  const CompactMetric({
+    required this.icon,
+    required this.value,
+    required this.label,
+    super.key,
+  });
+
+  final IconData icon;
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 96,
+      height: 38,
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: AppPalette.softTile,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(icon, size: 20, color: AppPalette.text),
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  value,
+                  maxLines: 1,
+                  style: GoogleFonts.poppins(
+                    color: AppPalette.text,
+                    fontSize: 13,
+                    height: 1.15,
+                    letterSpacing: -0.2,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  label,
+                  maxLines: 1,
+                  style: GoogleFonts.poppins(
+                    color: AppPalette.muted,
+                    fontSize: 8.2,
+                    height: 1.15,
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class ShareProfileButton extends StatelessWidget {
+  const ShareProfileButton({required this.onPressed, super.key});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Share profile',
+      child: Material(
+        color: Colors.transparent,
+        child: Ink(
+          width: 102,
+          height: 28,
+          decoration: BoxDecoration(
+            color: AppPalette.shareMint,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: InkWell(
+            onTap: onPressed,
+            borderRadius: BorderRadius.circular(16),
+            child: Row(
+              children: [
+                Container(
+                  width: 28,
+                  height: 28,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: AppPalette.greenGradient,
+                  ),
+                  child: const Icon(
+                    Icons.open_in_new_rounded,
+                    size: 14,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(width: 7),
+                Text(
+                  'Share Profile',
+                  style: GoogleFonts.poppins(
+                    color: AppPalette.text,
+                    fontSize: 8.5,
+                    height: 1,
+                    letterSpacing: -0.1,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class ContactRow extends StatelessWidget {
+  const ContactRow({
+    required this.icon,
+    required this.text,
+    required this.onTap,
+    super.key,
+  });
+
+  final IconData icon;
+  final String text;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: SizedBox(
+          height: 28,
+          child: Row(
+            children: [
+              SizedBox(
+                width: 20,
+                child: Icon(icon, size: 20, color: AppPalette.contactIcon),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Text(
+                  text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.poppins(
+                    color: AppPalette.text,
+                    fontSize: 14.5,
+                    height: 1.25,
+                    letterSpacing: -0.15,
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class RecentProductsPanel extends StatelessWidget {
+  const RecentProductsPanel({
+    required this.products,
+    required this.onViewAll,
+    required this.onViewProduct,
+    super.key,
+  });
+
+  final List<ProductItem> products;
+  final VoidCallback onViewAll;
+  final ValueChanged<ProductItem> onViewProduct;
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppPalette.recentSection,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: EdgeInsets.fromLTRB(
+        12,
+        24,
+        12,
+        math.max(24.0, bottomInset + 14.0),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Recent Product',
+                  style: GoogleFonts.poppins(
+                    color: AppPalette.strongText,
+                    fontSize: 18,
+                    height: 1.4,
+                    letterSpacing: -0.35,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: onViewAll,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 1,
+                      vertical: 3,
+                    ),
+                    child: Text(
+                      'View All',
+                      style: GoogleFonts.poppins(
+                        color: AppPalette.muted,
+                        fontSize: 13.5,
+                        height: 1.3,
+                        letterSpacing: -0.2,
+                        fontWeight: FontWeight.w400,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 13),
+          for (var index = 0; index < products.length; index++) ...[
+            ProductCard(
+              product: products[index],
+              onView: () => onViewProduct(products[index]),
+            ),
+            if (index != products.length - 1) const SizedBox(height: 13),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class ProductCard extends StatelessWidget {
+  const ProductCard({required this.product, required this.onView, super.key});
+
+  final ProductItem product;
+  final VoidCallback onView;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 88,
+      padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
+      decoration: BoxDecoration(
+        color: AppPalette.white,
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: AppPalette.cardBorder, width: 1),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Text(
+                product.id,
+                style: GoogleFonts.poppins(
+                  color: AppPalette.text,
+                  fontSize: 19,
+                  height: 1.1,
+                  letterSpacing: -0.45,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  product.date,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.poppins(
+                    color: AppPalette.muted,
+                    fontSize: 8.1,
+                    height: 1.2,
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                product.price,
+                style: GoogleFonts.poppins(
+                  color: AppPalette.text,
+                  fontSize: 17,
+                  height: 1.1,
+                  letterSpacing: -0.55,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  product.description,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.poppins(
+                    color: AppPalette.bodyText,
+                    fontSize: 12,
+                    height: 1.25,
+                    letterSpacing: -0.15,
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              ViewProductButton(onPressed: onView),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class ViewProductButton extends StatelessWidget {
+  const ViewProductButton({required this.onPressed, super.key});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'View product',
+      child: Material(
+        color: Colors.transparent,
+        child: Ink(
+          width: 80,
+          height: 29,
+          decoration: BoxDecoration(
+            gradient: AppPalette.greenGradient,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: InkWell(
+            onTap: onPressed,
+            borderRadius: BorderRadius.circular(8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  Icons.visibility_outlined,
+                  size: 15,
+                  color: Colors.white,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  'View',
+                  style: GoogleFonts.poppins(
+                    color: Colors.white,
+                    fontSize: 14,
+                    height: 1,
+                    letterSpacing: -0.15,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class ProfileData {
+  const ProfileData({
+    required this.name,
+    required this.profession,
+    required this.products,
+    required this.rating,
+    required this.totalSales,
+    required this.views,
+    required this.location,
+    required this.phone,
+    required this.email,
+    required this.about,
+  });
+
+  final String name;
+  final String profession;
+  final String products;
+  final String rating;
+  final String totalSales;
+  final String views;
+  final String location;
+  final String phone;
+  final String email;
+  final String about;
+}
+
+class ProductItem {
+  const ProductItem({
+    required this.id,
+    required this.date,
+    required this.description,
+    required this.price,
+  });
+
+  final String id;
+  final String date;
+  final String description;
+  final String price;
+}
+
+class AppPalette {
+  const AppPalette._();
+
+  static const headerBackground = Color(0xFFECF3F8);
+  static const white = Color(0xFFFFFFFF);
+  static const statCard = Color(0xFFFBFDFE);
+  static const softTile = Color(0xFFF2F3F4);
+  static const shareMint = Color(0xFFDCFCE7);
+  static const recentSection = Color(0xFFF0F5F3);
+  static const cardBorder = Color(0xFFE5E7EB);
+
+  static const strongText = Color(0xFF11151D);
+  static const bodyText = Color(0xFF364153);
+  static const text = Color(0xFF4A5565);
+  static const muted = Color(0xFF7A8391);
+  static const contactIcon = Color(0xFF7E899A);
+
+  static const star = Color(0xFFF4BD01);
+  static const greenLeft = Color(0xFF4B8E6F);
+  static const greenRight = Color(0xFF3B7259);
+
+  static const greenGradient = LinearGradient(
+    begin: Alignment.centerLeft,
+    end: Alignment.centerRight,
+    colors: [greenLeft, greenRight],
+  );
+}
