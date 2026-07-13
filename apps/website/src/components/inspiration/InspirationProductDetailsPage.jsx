@@ -34,7 +34,6 @@ export function InspirationProductDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [expanded, setExpanded] = useState(false);
-  const [source, setSource] = useState("fallback");
   const url = useMemo(() => new URL(window.location.href), []);
   const itemId = url.searchParams.get("id") ?? "";
 
@@ -51,7 +50,6 @@ export function InspirationProductDetailsPage() {
         if (cancelled) return;
         setItem(result.item);
         setProduct(result.product);
-        setSource(result.source);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -105,7 +103,7 @@ export function InspirationProductDetailsPage() {
       ? `${displayItem.title} | Inspiration Design | Get Estimates`
       : "Inspiration Design Details | Get Estimates";
     const description = detailDescription.slice(0, 155);
-    const path = `/inspiration-gallery/details${itemId ? `?id=${encodeURIComponent(itemId)}` : ""}`;
+    const path = `/inspiration-gallery/details/${itemId ? `?id=${encodeURIComponent(itemId)}` : ""}`;
     const image = images[0] || "/home-space-designer.jpg";
 
     setSeo({
@@ -119,7 +117,7 @@ export function InspirationProductDetailsPage() {
       structuredData: [
         getBreadcrumbStructuredData([
           { name: "Home", path: "/" },
-          { name: "Inspiration Gallery", path: "/inspiration-gallery" },
+          { name: "Inspiration Gallery", path: "/inspiration-gallery/" },
           { name: displayItem?.title || "Design Details", path },
         ]),
         ...(displayItem
@@ -145,7 +143,7 @@ export function InspirationProductDetailsPage() {
   }, [detailDescription, detailTags, displayItem, images, itemId]);
 
   const goBackToGallery = () => {
-    window.history.pushState({}, "", "/inspiration-gallery");
+    window.history.pushState({}, "", "/inspiration-gallery/");
     window.dispatchEvent(new PopStateEvent("popstate"));
     window.scrollTo(0, 0);
   };

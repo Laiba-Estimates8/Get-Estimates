@@ -109,7 +109,7 @@ export function InspirationGallerySection() {
                   {item.description || "Explore this look in the live inspiration gallery."}
                 </p>
                 <a
-                  href={`/inspiration-gallery/details?id=${encodeURIComponent(item.documentId ?? item.id)}`}
+                  href={`/inspiration-gallery/details/?id=${encodeURIComponent(item.documentId ?? item.id)}`}
                   className="est-inspiration-card__link"
                 >
                   View details <span aria-hidden="true">-&gt;</span>
