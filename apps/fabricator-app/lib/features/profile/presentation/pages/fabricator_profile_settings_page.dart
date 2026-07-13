@@ -23,10 +23,12 @@ class FabricatorProfileSettingsPage extends StatefulWidget {
   const FabricatorProfileSettingsPage({super.key});
 
   @override
-  State<FabricatorProfileSettingsPage> createState() => _FabricatorProfileSettingsPageState();
+  State<FabricatorProfileSettingsPage> createState() =>
+      _FabricatorProfileSettingsPageState();
 }
 
-class _FabricatorProfileSettingsPageState extends State<FabricatorProfileSettingsPage> {
+class _FabricatorProfileSettingsPageState
+    extends State<FabricatorProfileSettingsPage> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
   late final Future<FabricatorAuthAccessState> _accessStateFuture;
@@ -636,70 +638,79 @@ class _FabricatorProfileSettingsPageState extends State<FabricatorProfileSetting
         ? 'Your profile is complete and ready for users.'
         : 'Complete the missing details from Edit Profile to strengthen trust.';
 
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(data.sx(14).clamp(12.0, 14.0)),
-      decoration: BoxDecoration(
-        color: isDark
-            ? AppColors.darkSurfaceElevated
-            : const Color.fromRGBO(76, 143, 112, 0.08),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => context.pushNamed(AppRouter.fabricatorEditProfile),
         borderRadius: BorderRadius.circular(data.sr(14)),
-        border: Border.all(
-          color: isDark
-              ? AppColors.darkBorder.withValues(alpha: 0.9)
-              : const Color.fromRGBO(76, 143, 112, 0.2),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+        child: Container(
+          width: double.infinity,
+          padding: EdgeInsets.all(data.sx(14).clamp(12.0, 14.0)),
+          decoration: BoxDecoration(
+            color: isDark
+                ? AppColors.darkSurfaceElevated
+                : const Color.fromRGBO(76, 143, 112, 0.08),
+            borderRadius: BorderRadius.circular(data.sr(14)),
+            border: Border.all(
+              color: isDark
+                  ? AppColors.darkBorder.withValues(alpha: 0.9)
+                  : const Color.fromRGBO(76, 143, 112, 0.2),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Text(
-                  'Profile completion',
-                  style: TextStyle(
-                    color: isDark ? AppColors.darkText : Colors.black,
-                    fontSize: data.sp(13).clamp(12.0, 13.0),
-                    fontWeight: FontWeight.w600,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Profile completion',
+                      style: TextStyle(
+                        color: isDark ? AppColors.darkText : Colors.black,
+                        fontSize: data.sp(13).clamp(12.0, 13.0),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '$completion%',
+                    style: TextStyle(
+                      color: const Color(0xFF4C8F70),
+                      fontSize: data.sp(14).clamp(12.0, 14.0),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+              SizedBox(height: data.sy(10)),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(data.sr(999)),
+                child: LinearProgressIndicator(
+                  value: profile.profileCompletionRatio,
+                  minHeight: data.sy(8).clamp(6.0, 8.0),
+                  backgroundColor: isDark
+                      ? AppColors.darkBorder.withValues(alpha: 0.8)
+                      : const Color.fromRGBO(76, 143, 112, 0.12),
+                  valueColor: const AlwaysStoppedAnimation<Color>(
+                    Color(0xFF4C8F70),
                   ),
                 ),
               ),
+              SizedBox(height: data.sy(8)),
               Text(
-                '$completion%',
+                helperText,
                 style: TextStyle(
-                  color: const Color(0xFF4C8F70),
-                  fontSize: data.sp(14).clamp(12.0, 14.0),
-                  fontWeight: FontWeight.w700,
+                  color: isDark
+                      ? AppColors.darkMutedText
+                      : const Color(0xFF6A7282),
+                  fontSize: data.sp(12).clamp(11.0, 12.0),
+                  fontWeight: FontWeight.w400,
+                  height: 1.35,
                 ),
               ),
             ],
           ),
-          SizedBox(height: data.sy(10)),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(data.sr(999)),
-            child: LinearProgressIndicator(
-              value: profile.profileCompletionRatio,
-              minHeight: data.sy(8).clamp(6.0, 8.0),
-              backgroundColor: isDark
-                  ? AppColors.darkBorder.withValues(alpha: 0.8)
-                  : const Color.fromRGBO(76, 143, 112, 0.12),
-              valueColor: const AlwaysStoppedAnimation<Color>(
-                Color(0xFF4C8F70),
-              ),
-            ),
-          ),
-          SizedBox(height: data.sy(8)),
-          Text(
-            helperText,
-            style: TextStyle(
-              color: isDark ? AppColors.darkMutedText : const Color(0xFF6A7282),
-              fontSize: data.sp(12).clamp(11.0, 12.0),
-              fontWeight: FontWeight.w400,
-              height: 1.35,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

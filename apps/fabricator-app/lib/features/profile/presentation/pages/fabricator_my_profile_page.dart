@@ -325,6 +325,7 @@ class ProfileHeader extends StatelessWidget {
           const SizedBox(height: 10),
           ProfileCompletionCard(
             completionPercentage: profile.completionPercentage,
+            onTap: onEdit,
           ),
           const SizedBox(height: 13),
           Row(
@@ -1110,9 +1111,14 @@ class ProfileData {
 }
 
 class ProfileCompletionCard extends StatelessWidget {
-  const ProfileCompletionCard({required this.completionPercentage, super.key});
+  const ProfileCompletionCard({
+    required this.completionPercentage,
+    required this.onTap,
+    super.key,
+  });
 
   final int completionPercentage;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -1121,63 +1127,70 @@ class ProfileCompletionCard extends StatelessWidget {
         ? 'Your profile is complete.'
         : 'Complete the missing details from Edit Profile.';
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      decoration: BoxDecoration(
-        color: AppPalette.white,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppPalette.cardBorder),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          decoration: BoxDecoration(
+            color: AppPalette.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppPalette.cardBorder),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Profile completion',
-                style: GoogleFonts.poppins(
-                  color: AppPalette.strongText,
-                  fontSize: 13,
-                  height: 1.2,
-                  fontWeight: FontWeight.w600,
+              Row(
+                children: [
+                  Text(
+                    'Profile completion',
+                    style: GoogleFonts.poppins(
+                      color: AppPalette.strongText,
+                      fontSize: 13,
+                      height: 1.2,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    '$completionPercentage%',
+                    style: GoogleFonts.poppins(
+                      color: AppPalette.greenLeft,
+                      fontSize: 14,
+                      height: 1.2,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(999),
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 8,
+                  backgroundColor: const Color(0xFFE3ECE7),
+                  valueColor: const AlwaysStoppedAnimation<Color>(
+                    AppPalette.greenLeft,
+                  ),
                 ),
               ),
-              const Spacer(),
+              const SizedBox(height: 8),
               Text(
-                '$completionPercentage%',
+                helperText,
                 style: GoogleFonts.poppins(
-                  color: AppPalette.greenLeft,
-                  fontSize: 14,
-                  height: 1.2,
-                  fontWeight: FontWeight.w700,
+                  color: AppPalette.text,
+                  fontSize: 11.5,
+                  height: 1.35,
+                  fontWeight: FontWeight.w400,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 8,
-              backgroundColor: const Color(0xFFE3ECE7),
-              valueColor: const AlwaysStoppedAnimation<Color>(
-                AppPalette.greenLeft,
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            helperText,
-            style: GoogleFonts.poppins(
-              color: AppPalette.text,
-              fontSize: 11.5,
-              height: 1.35,
-              fontWeight: FontWeight.w400,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
