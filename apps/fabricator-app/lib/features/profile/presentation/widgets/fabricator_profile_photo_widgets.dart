@@ -29,7 +29,7 @@ class FabricatorProfileAvatarImage extends StatelessWidget {
     final localPath = localImagePath?.trim() ?? '';
     final remoteUrl = imageUrl.trim();
     if (localPath.isNotEmpty) {
-      return ClipOval(
+      return _circleFrame(
         child: Image.file(
           File(localPath),
           width: size,
@@ -41,7 +41,7 @@ class FabricatorProfileAvatarImage extends StatelessWidget {
       );
     }
     if (remoteUrl.isNotEmpty) {
-      return ClipOval(
+      return _circleFrame(
         child: FirestoreImage(
           uri: remoteUrl,
           width: size,
@@ -51,7 +51,7 @@ class FabricatorProfileAvatarImage extends StatelessWidget {
         ),
       );
     }
-    return _placeholder(size: size);
+    return _circleFrame(child: _placeholder(size: size));
   }
 
   Widget _placeholder({required double size}) {
@@ -79,6 +79,14 @@ class FabricatorProfileAvatarImage extends StatelessWidget {
       ),
     );
   }
+
+  Widget _circleFrame({required Widget child}) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: ClipOval(child: child),
+    );
+  }
 }
 
 Future<void> showFabricatorProfilePhotoViewer(
@@ -89,6 +97,8 @@ Future<void> showFabricatorProfilePhotoViewer(
   String? localImagePath,
   String? primaryActionLabel,
   FutureOr<void> Function()? onPrimaryAction,
+  String? secondaryActionLabel,
+  FutureOr<void> Function()? onSecondaryAction,
 }) {
   return showGeneralDialog<void>(
     context: context,
@@ -104,6 +114,8 @@ Future<void> showFabricatorProfilePhotoViewer(
         localImagePath: localImagePath,
         primaryActionLabel: primaryActionLabel,
         onPrimaryAction: onPrimaryAction,
+        secondaryActionLabel: secondaryActionLabel,
+        onSecondaryAction: onSecondaryAction,
       );
     },
     transitionBuilder: (context, animation, secondaryAnimation, child) {
@@ -120,6 +132,8 @@ class _FabricatorProfilePhotoViewerDialog extends StatelessWidget {
     required this.localImagePath,
     required this.primaryActionLabel,
     required this.onPrimaryAction,
+    required this.secondaryActionLabel,
+    required this.onSecondaryAction,
   });
 
   final String title;
@@ -128,6 +142,8 @@ class _FabricatorProfilePhotoViewerDialog extends StatelessWidget {
   final String? localImagePath;
   final String? primaryActionLabel;
   final FutureOr<void> Function()? onPrimaryAction;
+  final String? secondaryActionLabel;
+  final FutureOr<void> Function()? onSecondaryAction;
 
   @override
   Widget build(BuildContext context) {
@@ -159,57 +175,92 @@ class _FabricatorProfilePhotoViewerDialog extends StatelessWidget {
                 ],
               ),
               const Spacer(),
-              AspectRatio(
-                aspectRatio: 1,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(28),
-                  child: ColoredBox(
-                    color: const Color(0xFF11151D),
-                    child: InteractiveViewer(
-                      minScale: 1,
-                      maxScale: 4,
-                      child: Center(
-                        child: FabricatorProfileAvatarImage(
-                          initials: initials,
-                          imageUrl: imageUrl,
-                          localImagePath: localImagePath,
-                          size: 320,
-                          backgroundColor: const Color(0xFF1D2430),
-                          textColor: Colors.white,
-                          placeholderIconColor: const Color(0xFFD0D7DE),
+              Center(
+                child: InteractiveViewer(
+                  minScale: 1,
+                  maxScale: 4,
+                  child: DecoratedBox(
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Color(0x33000000),
+                          blurRadius: 28,
+                          offset: Offset(0, 16),
                         ),
-                      ),
+                      ],
+                    ),
+                    child: FabricatorProfileAvatarImage(
+                      initials: initials,
+                      imageUrl: imageUrl,
+                      localImagePath: localImagePath,
+                      size: 320,
+                      backgroundColor: const Color(0xFF1D2430),
+                      textColor: Colors.white,
+                      placeholderIconColor: const Color(0xFFD0D7DE),
                     ),
                   ),
                 ),
               ),
               const Spacer(),
-              if (primaryActionLabel != null &&
-                  primaryActionLabel!.trim().isNotEmpty &&
-                  onPrimaryAction != null)
-                SizedBox(
-                  width: double.infinity,
-                  height: 50,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: const Color(0xFF121212),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
+              if (_hasAnyAction)
+                Row(
+                  children: [
+                    if (_hasSecondaryAction)
+                      Expanded(
+                        child: SizedBox(
+                          height: 50,
+                          child: OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: const Color(0xFFE35D5B),
+                              side: const BorderSide(color: Color(0x66FFFFFF)),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                            ),
+                            onPressed: () async {
+                              Navigator.of(context).pop();
+                              await onSecondaryAction!.call();
+                            },
+                            child: Text(
+                              secondaryActionLabel!,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 15,
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
-                    onPressed: () async {
-                      Navigator.of(context).pop();
-                      await onPrimaryAction!.call();
-                    },
-                    child: Text(
-                      primaryActionLabel!,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 15,
+                    if (_hasSecondaryAction && _hasPrimaryAction)
+                      const SizedBox(width: 12),
+                    if (_hasPrimaryAction)
+                      Expanded(
+                        child: SizedBox(
+                          height: 50,
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              foregroundColor: const Color(0xFF121212),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                            ),
+                            onPressed: () async {
+                              Navigator.of(context).pop();
+                              await onPrimaryAction!.call();
+                            },
+                            child: Text(
+                              primaryActionLabel!,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 15,
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
+                  ],
                 ),
             ],
           ),
@@ -217,4 +268,16 @@ class _FabricatorProfilePhotoViewerDialog extends StatelessWidget {
       ),
     );
   }
+
+  bool get _hasPrimaryAction =>
+      primaryActionLabel != null &&
+      primaryActionLabel!.trim().isNotEmpty &&
+      onPrimaryAction != null;
+
+  bool get _hasSecondaryAction =>
+      secondaryActionLabel != null &&
+      secondaryActionLabel!.trim().isNotEmpty &&
+      onSecondaryAction != null;
+
+  bool get _hasAnyAction => _hasPrimaryAction || _hasSecondaryAction;
 }

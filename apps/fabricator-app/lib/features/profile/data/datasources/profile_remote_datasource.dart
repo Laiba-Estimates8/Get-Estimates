@@ -315,6 +315,14 @@ class ProfileRemoteDataSource {
     final email = input.email.trim();
     final about = input.about.trim();
     final profileImagePath = input.profileImagePath?.trim() ?? '';
+    final shouldRemoveProfileImage = input.removeProfileImage;
+    final currentUserSnapshot = await _firestore
+        .collection('users')
+        .doc(activeUser.uid)
+        .get();
+    final currentUserData = currentUserSnapshot.data();
+    final existingProfileImageStoragePath =
+        currentUserData?['photoStoragePath']?.toString().trim() ?? '';
     String? profileImageUrl;
     String? profileImageStoragePath;
     if (fullName.isNotEmpty) {
@@ -322,13 +330,22 @@ class ProfileRemoteDataSource {
         await activeUser.updateDisplayName(fullName);
       } catch (_) {}
     }
-    if (profileImagePath.isNotEmpty) {
+    if (shouldRemoveProfileImage) {
+      await _deleteProfilePhotoIfPresent(existingProfileImageStoragePath);
+      try {
+        await activeUser.updatePhotoURL(null);
+      } catch (_) {}
+    } else if (profileImagePath.isNotEmpty) {
       final uploaded = await _uploadProfilePhoto(
         uid: activeUser.uid,
         localPath: profileImagePath,
       );
       profileImageUrl = uploaded['url'];
       profileImageStoragePath = uploaded['storagePath'];
+      if (existingProfileImageStoragePath.isNotEmpty &&
+          existingProfileImageStoragePath != profileImageStoragePath) {
+        await _deleteProfilePhotoIfPresent(existingProfileImageStoragePath);
+      }
       try {
         await activeUser.updatePhotoURL(profileImageUrl);
       } catch (_) {}
@@ -361,6 +378,11 @@ class ProfileRemoteDataSource {
     if (profileImageStoragePath != null) {
       usersPayload['photoStoragePath'] = profileImageStoragePath;
     }
+    if (shouldRemoveProfileImage) {
+      usersPayload['photoUrl'] = FieldValue.delete();
+      usersPayload['profileImageUrl'] = FieldValue.delete();
+      usersPayload['photoStoragePath'] = FieldValue.delete();
+    }
     await _firestore
         .collection('users')
         .doc(activeUser.uid)
@@ -384,7 +406,7 @@ class ProfileRemoteDataSource {
       'traceId': traceId,
       'phone': phoneNumber,
     });
-    await _firestore.collection('fabricators').doc(activeUser.uid).set({
+    final fabricatorsPayload = <String, Object?>{
       'fullName': fullName,
       'name': fullName,
       'phoneNumber': phoneNumber,
@@ -392,7 +414,22 @@ class ProfileRemoteDataSource {
       'email': email,
       'about': about,
       'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    };
+    if (profileImageUrl != null) {
+      fabricatorsPayload['photoUrl'] = profileImageUrl;
+    }
+    if (profileImageStoragePath != null) {
+      fabricatorsPayload['photoStoragePath'] = profileImageStoragePath;
+    }
+    if (shouldRemoveProfileImage) {
+      fabricatorsPayload['photoUrl'] = FieldValue.delete();
+      fabricatorsPayload['profileImageUrl'] = FieldValue.delete();
+      fabricatorsPayload['photoStoragePath'] = FieldValue.delete();
+    }
+    await _firestore
+        .collection('fabricators')
+        .doc(activeUser.uid)
+        .set(fabricatorsPayload, SetOptions(merge: true));
     FabricatorLogger.info('firestore_write_success', {
       'feature': 'profile',
       'route': 'edit_profile',
@@ -417,6 +454,20 @@ class ProfileRemoteDataSource {
     await ref.putFile(File(localPath), metadata);
     final url = await ref.getDownloadURL();
     return <String, String>{'url': url, 'storagePath': storagePath};
+  }
+
+  Future<void> _deleteProfilePhotoIfPresent(String storagePath) async {
+    final normalizedStoragePath = storagePath.trim();
+    if (normalizedStoragePath.isEmpty) {
+      return;
+    }
+    try {
+      await _storage.ref().child(normalizedStoragePath).delete();
+    } on FirebaseException catch (error) {
+      if (error.code != 'object-not-found') {
+        rethrow;
+      }
+    }
   }
 
   String _normalizedImageExtension(String path) {

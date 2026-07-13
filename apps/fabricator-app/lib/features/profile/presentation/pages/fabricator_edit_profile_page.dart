@@ -38,6 +38,7 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
   bool _obscureCurrent = true;
   String? _loadedProfileId;
   String? _pendingProfileImagePath;
+  bool _removeProfileImage = false;
 
   @override
   void initState() {
@@ -98,6 +99,7 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
         email: _emailController.text.trim(),
         about: _aboutController.text.trim(),
         profileImagePath: _pendingProfileImagePath,
+        removeProfileImage: _removeProfileImage,
         currentPassword: _currentPasswordController.text,
         newPassword: _newPasswordController.text.trim(),
         confirmPassword: _retypePasswordController.text.trim(),
@@ -106,10 +108,21 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
   }
 
   String _resolvedProfileImageUrl(FabricatorProfile? profile) {
-    if ((_pendingProfileImagePath ?? '').trim().isNotEmpty) {
+    if (_removeProfileImage ||
+        (_pendingProfileImagePath ?? '').trim().isNotEmpty) {
       return '';
     }
     return profile?.profileImageUrl ?? '';
+  }
+
+  bool _hasVisibleProfileImage(FabricatorProfile? profile) {
+    if ((_pendingProfileImagePath ?? '').trim().isNotEmpty) {
+      return true;
+    }
+    if (_removeProfileImage) {
+      return false;
+    }
+    return (profile?.profileImageUrl ?? '').trim().isNotEmpty;
   }
 
   Future<void> _pickProfilePhoto() async {
@@ -123,7 +136,22 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
     }
     setState(() {
       _pendingProfileImagePath = picked.path.trim();
+      _removeProfileImage = false;
     });
+  }
+
+  Future<void> _removeProfilePhoto() async {
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _pendingProfileImagePath = null;
+      _removeProfileImage = true;
+    });
+    await AppMessagePopup.show(
+      context,
+      message: 'Profile photo will be removed when you save.',
+    );
   }
 
   Future<void> _openPhotoPreview(FabricatorProfile? profile) {
@@ -135,6 +163,12 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
       localImagePath: _pendingProfileImagePath,
       primaryActionLabel: 'Update Photo',
       onPrimaryAction: _pickProfilePhoto,
+      secondaryActionLabel: _hasVisibleProfileImage(profile)
+          ? 'Remove Photo'
+          : null,
+      onSecondaryAction: _hasVisibleProfileImage(profile)
+          ? _removeProfilePhoto
+          : null,
     );
   }
 
@@ -180,6 +214,7 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
             _retypePasswordController.clear();
             setState(() {
               _pendingProfileImagePath = null;
+              _removeProfileImage = false;
             });
             await AppSuccessFeedback.show(context, 'Saved successfully.');
             if (context.mounted && context.canPop()) {
@@ -279,6 +314,7 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
                                     )
                                   : Column(
                                       children: [
+                                        SizedBox(height: data.sy(25)),
                                         _profileCompletionCard(
                                           context: context,
                                           data: data,
