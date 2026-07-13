@@ -8,6 +8,7 @@ import 'package:app/features/past_projects/presentation/cubit/fabricator_past_pr
 import 'package:app/features/past_projects/presentation/widgets/past_project_cover_image.dart';
 import 'package:app/features/profile/domain/entities/fabricator_profile.dart';
 import 'package:app/features/profile/presentation/cubit/profile_cubit.dart';
+import 'package:app/features/profile/presentation/widgets/fabricator_profile_photo_widgets.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_back_title_header_row.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/services.dart';
@@ -86,6 +87,7 @@ class _ProfilePageState extends State<ProfilePage> {
         'designs, gates, and architectural metalwork. Committed to delivering '
         'high-quality, innovative solutions that combine aesthetics with '
         'functionality.',
+    profileImageUrl: '',
   );
 
   void _showMessage(String message) {
@@ -139,6 +141,7 @@ class _ProfilePageState extends State<ProfilePage> {
       phone: rawPhone,
       email: rawEmail,
       about: rawAbout,
+      profileImageUrl: remoteProfile.profileImageUrl,
       completionPercentage: remoteProfile.profileCompletionPercentage,
     );
   }
@@ -211,6 +214,20 @@ class _ProfilePageState extends State<ProfilePage> {
                                   ),
                                   ProfileHeader(
                                     profile: profile,
+                                    onAvatarTap: () {
+                                      showFabricatorProfilePhotoViewer(
+                                        context,
+                                        title: 'Profile Photo',
+                                        initials: profile.initials,
+                                        imageUrl: profile.profileImageUrl,
+                                        primaryActionLabel: 'Edit Profile',
+                                        onPrimaryAction: () {
+                                          context.pushNamed(
+                                            AppRouter.fabricatorEditProfile,
+                                          );
+                                        },
+                                      );
+                                    },
                                     onEdit: () {
                                       context.pushNamed(
                                         AppRouter.fabricatorEditProfile,
@@ -285,9 +302,15 @@ class _ProfilePageState extends State<ProfilePage> {
 }
 
 class ProfileHeader extends StatelessWidget {
-  const ProfileHeader({required this.profile, required this.onEdit, super.key});
+  const ProfileHeader({
+    required this.profile,
+    required this.onAvatarTap,
+    required this.onEdit,
+    super.key,
+  });
 
   final ProfileData profile;
+  final VoidCallback onAvatarTap;
   final VoidCallback onEdit;
 
   @override
@@ -300,7 +323,12 @@ class ProfileHeader extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ProfileAvatar(onEdit: onEdit),
+          ProfileAvatar(
+            imageUrl: profile.profileImageUrl,
+            initials: profile.initials,
+            onTap: onAvatarTap,
+            onEdit: onEdit,
+          ),
           const SizedBox(height: 12),
           ProfessionChip(text: profile.profession),
           const SizedBox(height: 17),
@@ -344,14 +372,23 @@ class ProfileHeader extends StatelessWidget {
 }
 
 class ProfileAvatar extends StatelessWidget {
-  const ProfileAvatar({required this.onEdit, super.key});
+  const ProfileAvatar({
+    required this.imageUrl,
+    required this.initials,
+    required this.onTap,
+    required this.onEdit,
+    super.key,
+  });
 
+  final String imageUrl;
+  final String initials;
+  final VoidCallback onTap;
   final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'Profile photo. Double tap to edit.',
+      label: 'Profile photo. Double tap to preview.',
       button: true,
       child: SizedBox(
         width: 132,
@@ -371,23 +408,20 @@ class ProfileAvatar extends StatelessWidget {
                     ),
                   ],
                 ),
-                child: ClipOval(
-                  child: Image.asset(
-                    'assets/profile_avatar.png',
-                    fit: BoxFit.cover,
-                    filterQuality: FilterQuality.high,
-                    errorBuilder: (context, error, stackTrace) {
-                      return const ColoredBox(
-                        color: AppPalette.softTile,
-                        child: Center(
-                          child: Icon(
-                            Icons.person_rounded,
-                            size: 62,
-                            color: AppPalette.muted,
-                          ),
-                        ),
-                      );
-                    },
+                child: Material(
+                  color: Colors.transparent,
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    onTap: onTap,
+                    customBorder: const CircleBorder(),
+                    child: FabricatorProfileAvatarImage(
+                      initials: initials,
+                      imageUrl: imageUrl,
+                      size: 132,
+                      backgroundColor: AppPalette.softTile,
+                      textColor: AppPalette.muted,
+                      placeholderIconColor: AppPalette.muted,
+                    ),
                   ),
                 ),
               ),
@@ -1149,6 +1183,7 @@ class ProfileData {
     required this.phone,
     required this.email,
     required this.about,
+    required this.profileImageUrl,
     this.completionPercentage = 100,
   });
 
@@ -1162,7 +1197,24 @@ class ProfileData {
   final String phone;
   final String email;
   final String about;
+  final String profileImageUrl;
   final int completionPercentage;
+
+  String get initials {
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .toList(growable: false);
+    var value = '';
+    if (parts.isNotEmpty) {
+      value += parts.first[0].toUpperCase();
+    }
+    if (parts.length > 1) {
+      value += parts.last[0].toUpperCase();
+    }
+    return value.isEmpty ? 'U' : value;
+  }
 }
 
 class ProfileCompletionCard extends StatelessWidget {

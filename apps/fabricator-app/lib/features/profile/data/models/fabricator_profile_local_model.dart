@@ -11,6 +11,7 @@ class FabricatorProfileLocalModel {
     required this.workCategoryLabel,
     required this.hasPasswordProvider,
     required this.city,
+    required this.profileImageUrl,
   });
 
   final String userId;
@@ -22,6 +23,7 @@ class FabricatorProfileLocalModel {
   final String workCategoryLabel;
   final bool hasPasswordProvider;
   final String city;
+  final String profileImageUrl;
 
   Map<String, dynamic> toJson() {
     return <String, dynamic>{
@@ -34,6 +36,7 @@ class FabricatorProfileLocalModel {
       'workCategoryLabel': workCategoryLabel,
       'hasPasswordProvider': hasPasswordProvider,
       'city': city,
+      'profileImageUrl': profileImageUrl,
     };
   }
 
@@ -57,6 +60,7 @@ class FabricatorProfileLocalModel {
       workCategoryLabel: decoded['workCategoryLabel']?.toString() ?? '',
       hasPasswordProvider: decoded['hasPasswordProvider'] == true,
       city: decoded['city']?.toString() ?? '',
+      profileImageUrl: decoded['profileImageUrl']?.toString() ?? '',
     );
   }
 }

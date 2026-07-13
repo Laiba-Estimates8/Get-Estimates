@@ -310,6 +310,28 @@ service firebase.storage {
       );
     }
 
+    // Fabricator profile-photo uploads are owner-managed profile assets with
+    // the same elevated manager override used for other vendor media.
+    match /fabricators/profile_photos/{uid}/{fileName} {
+      allow read: if isSignedIn() && (
+        request.auth.uid == uid ||
+        canManageFabricatorStorage()
+      );
+      allow create, update: if isSignedIn() && (
+        (
+          request.auth.uid == uid &&
+          request.resource != null &&
+          request.resource.size <= 10 * 1024 * 1024 &&
+          request.resource.contentType.matches('image/.*')
+        ) ||
+        canManageFabricatorStorage()
+      );
+      allow delete: if isSignedIn() && (
+        request.auth.uid == uid ||
+        canManageFabricatorStorage()
+      );
+    }
+
     match /fabricators/{allPaths=**} {
       allow read: if isSignedIn() && canManageFabricatorStorage();
       allow write: if isSignedIn() && canManageFabricatorStorage();

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:app/core/logging/fabricator_logger.dart';
 import 'package:app/features/auth/data/mappers/synthetic_auth_email.dart';
 import 'package:app/features/profile/data/models/fabricator_profile_remote_model.dart';
@@ -5,12 +7,18 @@ import 'package:app/features/profile/domain/entities/update_fabricator_profile_i
 import 'package:app/shared/config/fabricator_category_map.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 
 class ProfileRemoteDataSource {
-  ProfileRemoteDataSource(this._auth, this._firestore);
+  ProfileRemoteDataSource(
+    this._auth,
+    this._firestore, [
+    FirebaseStorage? storage,
+  ]) : _storage = storage ?? FirebaseStorage.instance;
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
+  final FirebaseStorage _storage;
 
   Future<String> resolveCurrentUserId() async {
     final user = _auth.currentUser;
@@ -306,9 +314,23 @@ class ProfileRemoteDataSource {
     final fullName = input.fullName.trim();
     final email = input.email.trim();
     final about = input.about.trim();
+    final profileImagePath = input.profileImagePath?.trim() ?? '';
+    String? profileImageUrl;
+    String? profileImageStoragePath;
     if (fullName.isNotEmpty) {
       try {
         await activeUser.updateDisplayName(fullName);
+      } catch (_) {}
+    }
+    if (profileImagePath.isNotEmpty) {
+      final uploaded = await _uploadProfilePhoto(
+        uid: activeUser.uid,
+        localPath: profileImagePath,
+      );
+      profileImageUrl = uploaded['url'];
+      profileImageStoragePath = uploaded['storagePath'];
+      try {
+        await activeUser.updatePhotoURL(profileImageUrl);
       } catch (_) {}
     }
 
@@ -324,7 +346,7 @@ class ProfileRemoteDataSource {
       'traceId': traceId,
       'phone': phoneNumber,
     });
-    await _firestore.collection('users').doc(activeUser.uid).set({
+    final usersPayload = <String, Object?>{
       'fullName': fullName,
       'name': fullName,
       'phoneNumber': phoneNumber,
@@ -332,7 +354,17 @@ class ProfileRemoteDataSource {
       'email': email,
       'about': about,
       'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    };
+    if (profileImageUrl != null) {
+      usersPayload['photoUrl'] = profileImageUrl;
+    }
+    if (profileImageStoragePath != null) {
+      usersPayload['photoStoragePath'] = profileImageStoragePath;
+    }
+    await _firestore
+        .collection('users')
+        .doc(activeUser.uid)
+        .set(usersPayload, SetOptions(merge: true));
     FabricatorLogger.info('firestore_write_success', {
       'feature': 'profile',
       'route': 'edit_profile',
@@ -370,6 +402,57 @@ class ProfileRemoteDataSource {
       'durationMs': fabricatorStopwatch.elapsedMilliseconds,
       'traceId': traceId,
     });
+  }
+
+  Future<Map<String, String>> _uploadProfilePhoto({
+    required String uid,
+    required String localPath,
+  }) async {
+    final extension = _normalizedImageExtension(localPath);
+    final storagePath = 'fabricators/profile_photos/$uid/avatar$extension';
+    final ref = _storage.ref().child(storagePath);
+    final metadata = SettableMetadata(
+      contentType: _profilePhotoContentTypeForExtension(extension),
+    );
+    await ref.putFile(File(localPath), metadata);
+    final url = await ref.getDownloadURL();
+    return <String, String>{'url': url, 'storagePath': storagePath};
+  }
+
+  String _normalizedImageExtension(String path) {
+    final dotIndex = path.lastIndexOf('.');
+    if (dotIndex < 0 || dotIndex == path.length - 1) {
+      return '.jpg';
+    }
+    final extension = path.substring(dotIndex).toLowerCase();
+    switch (extension) {
+      case '.png':
+      case '.jpg':
+      case '.jpeg':
+      case '.webp':
+      case '.heic':
+      case '.heif':
+        return extension;
+      default:
+        return '.jpg';
+    }
+  }
+
+  String _profilePhotoContentTypeForExtension(String extension) {
+    switch (extension) {
+      case '.png':
+        return 'image/png';
+      case '.webp':
+        return 'image/webp';
+      case '.heic':
+        return 'image/heic';
+      case '.heif':
+        return 'image/heif';
+      case '.jpeg':
+      case '.jpg':
+      default:
+        return 'image/jpeg';
+    }
   }
 
   Future<void> signOut() async {
@@ -500,6 +583,13 @@ class ProfileRemoteDataSource {
       fabricatorData?['businessLocation'],
       verificationData?['businessLocation'],
     );
+    final profileImageUrl = _firstNonEmpty(
+      userData?['photoUrl'],
+      userData?['profileImageUrl'],
+      fabricatorData?['photoUrl'],
+      fabricatorData?['profileImageUrl'],
+      authUser?.photoURL,
+    );
 
     return FabricatorProfileRemoteModel(
       userId: userId,
@@ -510,6 +600,7 @@ class ProfileRemoteDataSource {
       workCategoryCode: workCategoryCode,
       workCategoryLabel: workCategoryLabel,
       city: city,
+      profileImageUrl: profileImageUrl,
       hasPasswordProvider: authUser == null
           ? false
           : _hasPasswordProvider(authUser),

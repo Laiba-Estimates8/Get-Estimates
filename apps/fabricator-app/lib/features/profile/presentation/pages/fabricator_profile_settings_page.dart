@@ -11,6 +11,7 @@ import 'package:app/features/auth/domain/entities/fabricator_auth_intent.dart';
 import 'package:app/features/auth/presentation/widgets/fabricator_auth_gate.dart';
 import 'package:app/features/profile/domain/entities/fabricator_profile.dart';
 import 'package:app/features/profile/presentation/cubit/profile_cubit.dart';
+import 'package:app/features/profile/presentation/widgets/fabricator_profile_photo_widgets.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_back_title_header_row.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
@@ -417,15 +418,13 @@ class _FabricatorProfileSettingsPageState
                       colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
                     ),
                   ),
-                  child: Center(
-                    child: Text(
-                      profile.initials,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: data.sp(20).clamp(16.0, 20.0),
-                        fontWeight: FontWeight.w400,
-                      ),
-                    ),
+                  child: FabricatorProfileAvatarImage(
+                    initials: profile.initials,
+                    imageUrl: profile.profileImageUrl,
+                    size: data.sr(58).clamp(52.0, 60.0),
+                    backgroundColor: Colors.transparent,
+                    textColor: Colors.white,
+                    placeholderIconColor: Colors.white,
                   ),
                 ),
               ),
