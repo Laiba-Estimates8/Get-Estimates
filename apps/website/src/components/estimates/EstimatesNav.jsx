@@ -12,7 +12,7 @@ const SEARCH_HINTS = [
 ];
 const LINKS = [
   { href: "#hero",     label: "Home" },
-   { href: "/inspiration-gallery/", label: "inspiration gallery", isRoute: true },
+  { href: "/inspiration-gallery/", label: "Inspiration Gallery", isRoute: true },
   { href: "#ways",     label: "About" },
   { href: "/blog",     label: "Blog", isRoute: true },
   { href: "#faqs",     label: "FAQs" },

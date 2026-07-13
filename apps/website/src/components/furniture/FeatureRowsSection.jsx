@@ -1,6 +1,5 @@
 import { useScrollRevealProgress } from "../../hooks/useScrollRevealProgress";
 
-
 const FEATURE_ROWS = [
   {
     id: "browse",
@@ -8,7 +7,7 @@ const FEATURE_ROWS = [
     title: "Choose the design direction before work begins",
     body: "Start with the inspiration gallery, compare rooms and product styles, then select the look, finish, and category that best fits the project.",
     image: "browse",
-    imageSrc: "public\feature-steps\step 01.png",
+    imageSrc: "/feature-steps/step 01.png",
     imageAlt: "Luxury design boards and multiple premium room concepts shown for design selection",
     accent: "#2d6a4f",
     accentLight: "rgba(45,106,79,0.10)",
@@ -19,7 +18,7 @@ const FEATURE_ROWS = [
     title: "Collect accurate measurements from the user",
     body: "After the design is selected, collect room size, opening dimensions, wall lengths, placement notes, and site photos so the estimate starts from real project details.",
     image: "estimate",
-    imageSrc: "public\feature-steps\step 02.png",
+    imageSrc: "/feature-steps/Step 02.png",
     imageAlt: "Luxury kitchen consultation scene showing accurate measurement collection on site",
     accent: "#1a5c7a",
     accentLight: "rgba(26,92,122,0.10)",
@@ -30,7 +29,7 @@ const FEATURE_ROWS = [
     title: "Build a complete estimate from the selected design",
     body: "Use the chosen design and measurements to calculate materials, fabrication, installation, delivery, and finishing details before the project is approved.",
     image: "design",
-    imageSrc: "public\feature-steps\step 03.png",
+    imageSrc: "/feature-steps/Step 03.png",
     imageAlt: "Luxury bedroom planning scene with samples and drawings used for complete project estimation",
     accent: "#7a4a1a",
     accentLight: "rgba(122,74,26,0.10)",
@@ -41,7 +40,7 @@ const FEATURE_ROWS = [
     title: "Deliver the full project with installation in mind",
     body: "Move from approved estimate to fabrication, delivery, installation, and final finishing so the selected design becomes a completed project.",
     image: "delivery",
-    imageSrc: "public\feature-steps\step 04.png",
+    imageSrc: "/feature-steps/Step 04.png",
     imageAlt: "Completed luxury villa entrance and custom gate representing full project delivery",
     accent: "#4a2d6a",
     accentLight: "rgba(74,45,106,0.10)",
@@ -84,10 +83,6 @@ function FeatureCard({ feature, index }) {
       style={{ ...cardStyle, "--accent": feature.accent, "--accent-light": feature.accentLight }}
       aria-label={`Step ${feature.step}: ${feature.title}`}
     >
-      <div className="sf-card__icon" aria-hidden="true">
-        <WhatsAppIcon />
-      </div>
-
       <div
         className={`sf-card__media sf-card__media--${feature.image}`}
         style={imageStyle}
