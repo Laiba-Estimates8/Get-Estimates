@@ -172,13 +172,21 @@ class ProfileRemoteDataSource {
       });
       verificationData = null;
     }
-    return _composeProfile(
+    final profile = _composeProfile(
       userId: targetUserId,
       authUser: authUser,
       userData: userSnapshot.data(),
       fabricatorData: fabricatorData,
       verificationData: verificationData,
     );
+    if (currentUser != null && currentUser.uid == targetUserId) {
+      await _syncPublicProfileFromCurrentState(
+        uid: targetUserId,
+        profile: profile,
+        userData: userSnapshot.data(),
+      );
+    }
+    return profile;
   }
 
   Stream<FabricatorProfileRemoteModel> watchProfile({String? userId}) async* {
@@ -227,13 +235,20 @@ class ProfileRemoteDataSource {
         verificationData = null;
       }
 
-      yield _composeProfile(
+      final profile = _composeProfile(
         userId: currentUserId,
         authUser: authUser,
         userData: snapshot.data(),
         fabricatorData: fabricatorData,
         verificationData: verificationData,
       );
+      await _syncPublicProfileFromCurrentState(
+        uid: currentUserId,
+        profile: profile,
+        userData: snapshot.data(),
+      );
+
+      yield profile;
     }
   }
 
@@ -345,6 +360,17 @@ class ProfileRemoteDataSource {
         .collection('users')
         .doc(activeUser.uid)
         .set(usersPayload, SetOptions(merge: true));
+    await _upsertPublicFabricatorProfile(
+      uid: activeUser.uid,
+      fields: <String, Object?>{
+        'fullName': fullName,
+        'name': fullName,
+        'phoneNumber': phoneNumber,
+        'phone': phoneNumber,
+        'email': email,
+        'about': about,
+      },
+    );
     FabricatorLogger.info('firestore_write_success', {
       'feature': 'profile',
       'route': 'edit_profile',
@@ -391,11 +417,20 @@ class ProfileRemoteDataSource {
     try {
       await user.updatePhotoURL(profileImageUrl);
     } catch (_) {}
-    await _firestore.collection('users').doc(user.uid).set({
+    final profilePhotoPayload = <String, Object?>{
       'photoUrl': profileImageUrl,
+      'profileImageUrl': profileImageUrl,
       'photoStoragePath': profileImageStoragePath,
       'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    };
+    await _firestore
+        .collection('users')
+        .doc(user.uid)
+        .set(profilePhotoPayload, SetOptions(merge: true));
+    await _upsertPublicFabricatorProfile(
+      uid: user.uid,
+      fields: profilePhotoPayload,
+    );
   }
 
   Future<void> removeCurrentProfilePhoto() async {
@@ -417,12 +452,109 @@ class ProfileRemoteDataSource {
     try {
       await user.updatePhotoURL(null);
     } catch (_) {}
-    await _firestore.collection('users').doc(user.uid).set({
+    final removeProfilePhotoPayload = <String, Object?>{
       'photoUrl': FieldValue.delete(),
       'profileImageUrl': FieldValue.delete(),
       'photoStoragePath': FieldValue.delete(),
       'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    };
+    await _firestore
+        .collection('users')
+        .doc(user.uid)
+        .set(removeProfilePhotoPayload, SetOptions(merge: true));
+    await _upsertPublicFabricatorProfile(
+      uid: user.uid,
+      fields: removeProfilePhotoPayload,
+    );
+  }
+
+  Future<void> _upsertPublicFabricatorProfile({
+    required String uid,
+    required Map<String, Object?> fields,
+  }) async {
+    final traceId = FabricatorLogger.traceId('public-profile-mirror');
+    final stopwatch = Stopwatch()..start();
+    FabricatorLogger.info('firestore_write_start', {
+      'feature': 'profile',
+      'route': 'edit_profile',
+      'collection': 'fabricators',
+      'documentPath': 'fabricators/{uid}',
+      'uid': uid,
+      'traceId': traceId,
+      'mirroredKeys': fields.keys.toList(),
+    });
+    try {
+      await _firestore.collection('fabricators').doc(uid).set(
+        <String, Object?>{
+          'uid': uid,
+          'source': 'fabricator_app',
+          ...fields,
+        },
+        SetOptions(merge: true),
+      );
+      FabricatorLogger.info('firestore_write_success', {
+        'feature': 'profile',
+        'route': 'edit_profile',
+        'collection': 'fabricators',
+        'documentPath': 'fabricators/{uid}',
+        'uid': uid,
+        'traceId': traceId,
+        'durationMs': stopwatch.elapsedMilliseconds,
+        'mirroredKeys': fields.keys.toList(),
+      });
+    } on FirebaseException catch (error) {
+      FabricatorLogger.error('firestore_write_error', {
+        'feature': 'profile',
+        'route': 'edit_profile',
+        'collection': 'fabricators',
+        'documentPath': 'fabricators/{uid}',
+        'uid': uid,
+        'traceId': traceId,
+        'durationMs': stopwatch.elapsedMilliseconds,
+        'errorCode': error.code,
+        'mirroredKeys': fields.keys.toList(),
+      });
+      rethrow;
+    }
+  }
+
+  Future<void> _syncPublicProfileFromCurrentState({
+    required String uid,
+    required FabricatorProfileRemoteModel profile,
+    required Map<String, dynamic>? userData,
+  }) async {
+    final publicFields = <String, Object?>{
+      'fullName': profile.fullName,
+      'name': profile.fullName,
+      'phoneNumber': profile.phoneNumber,
+      'phone': profile.phoneNumber,
+      'email': profile.email,
+      'about': profile.about,
+      'photoUrl': profile.profileImageUrl,
+      'profileImageUrl': profile.profileImageUrl,
+      if ((userData?['photoStoragePath'] ?? '').toString().trim().isNotEmpty)
+        'photoStoragePath': userData!['photoStoragePath'],
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+
+    final sanitized = <String, Object?>{};
+    for (final entry in publicFields.entries) {
+      final value = entry.value;
+      if (value is String) {
+        final trimmed = value.trim();
+        if (trimmed.isNotEmpty) {
+          sanitized[entry.key] = trimmed;
+        }
+      } else if (value != null) {
+        sanitized[entry.key] = value;
+      }
+    }
+
+    if (sanitized.isEmpty) {
+      return;
+    }
+
+    await _upsertPublicFabricatorProfile(uid: uid, fields: sanitized);
   }
 
   Future<Map<String, String>> _uploadProfilePhoto({

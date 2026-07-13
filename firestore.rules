@@ -81,6 +81,13 @@ service cloud.firestore {
         roleListHasAnyIgnoreCase(roleList, userRolesList());
     }
 
+    // Lightweight caller-role presence check for public profile surfaces.
+    // This keeps anonymous/unclassified accounts out while avoiding a long
+    // per-role allowlist for homeowner/fabricator directory reads.
+    function hasAssignedUserRole() {
+      return userRole() != '' || userRolesList().size() > 0;
+    }
+
     // Legacy `roles[]` values may be PascalCase (e.g. "FSE"); primary `role`
     // is always normalized to lowercase on the client.
     function roleInListIgnoreCase(r, roles) {
@@ -1407,10 +1414,13 @@ service cloud.firestore {
 
     // Fabricators (KYC + vendor directory).
     match /fabricators/{fabricatorId} {
-      allow get, list: if isSignedIn() && request.auth.uid == fabricatorId;
-      allow get, list: if isSignedIn() && (
-        isAdminOrSupport() ||
-        isOfficeStaff()
+      // Public fabricator profile surfaces are readable by the fabricator
+      // owner and by signed-in app users that already carry an assigned role.
+      allow read: if isSignedIn() && (
+        request.auth.uid == fabricatorId ||
+        hasAssignedUserRole() ||
+        isProjectAdminUid() ||
+        isEmailSuperAdmin()
       );
       allow create: if isSignedIn() &&
         request.auth.uid == fabricatorId &&
@@ -1431,6 +1441,15 @@ service cloud.firestore {
           'legalDocumentUrls',
           'legalDocuments',
           'kycStatus',
+          'fullName',
+          'name',
+          'phoneNumber',
+          'phone',
+          'email',
+          'about',
+          'photoUrl',
+          'profileImageUrl',
+          'photoStoragePath',
           'createdAt',
           'updatedAt',
           'source'
@@ -1462,6 +1481,15 @@ service cloud.firestore {
           'legalDocumentUrls',
           'legalDocuments',
           'kycStatus',
+          'fullName',
+          'name',
+          'phoneNumber',
+          'phone',
+          'email',
+          'about',
+          'photoUrl',
+          'profileImageUrl',
+          'photoStoragePath',
           'createdAt',
           'updatedAt',
           'source'
@@ -1474,19 +1502,22 @@ service cloud.firestore {
         isAdminOrSupport() ||
         hasAnyRole(['operationsmanager', 'admin', 'qc'])
       );
-      allow delete: if isSignedIn() && isAdminOrSupport();
+      allow delete: if isSignedIn() && (
+        request.auth.uid == fabricatorId ||
+        isAdminOrSupport()
+      );
     }
 
     // Fabricator profile showcase projects live under the owner fabricator
     // document so profile ordering and edits stay strictly vendor-scoped.
     match /fabricators/{fabricatorId}/past_projects/{projectId} {
-      // Owner can read only their own showcase projects.
-      allow get, list: if isSignedIn() && request.auth.uid == fabricatorId;
-      // Admin/support and office oversight roles can review or assist with
-      // showcase projects without needing owner credentials.
-      allow get, list: if isSignedIn() && (
+      // Signed-in viewers may read published showcase items, while owners and
+      // staff retain read access to the full set.
+      allow read: if isSignedIn() && (
+        request.auth.uid == fabricatorId ||
         isAdminOrSupport() ||
-        isOfficeStaff()
+        isOfficeStaff() ||
+        resource.data.isPublishedOnProfile == true
       );
       // Owner can create only under their own parent path, and only with the
       // approved shared contract fields for profile showcase content.
