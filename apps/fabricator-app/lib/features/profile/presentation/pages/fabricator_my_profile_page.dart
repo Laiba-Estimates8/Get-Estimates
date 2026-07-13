@@ -68,26 +68,21 @@ class ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<ProfilePage> {
-  // TODO(remote-profile-metrics): Replace these placeholder metric values once
-  // products, ratings, sales, and views are exposed by a real Fabricator
-  // profile/dashboard source.
-  static const ProfileData _fallbackProfile = ProfileData(
-    name: 'Arslan Naveed',
-    profession: 'Architect & Designer',
-    products: '240',
-    rating: '4.9',
-    totalSales: '988',
-    views: '3.5k',
-    location: 'Lahore, Pakistan',
-    phone: '+92 300 1234567',
-    email: 'arslan.naveed@example.com',
-    about:
-        'Professional architect and designer with over 10 years of experience '
-        'in residential and commercial projects. Specializing in modern window '
-        'designs, gates, and architectural metalwork. Committed to delivering '
-        'high-quality, innovative solutions that combine aesthetics with '
-        'functionality.',
+  static const String _emptyValue = '-----';
+
+  static const ProfileData _emptyProfile = ProfileData(
+    name: _emptyValue,
+    profession: _emptyValue,
+    products: _emptyValue,
+    rating: _emptyValue,
+    totalSales: _emptyValue,
+    views: _emptyValue,
+    location: _emptyValue,
+    phone: _emptyValue,
+    email: _emptyValue,
+    about: _emptyValue,
     profileImageUrl: '',
+    completionPercentage: 0,
   );
 
   void _showMessage(String message) {
@@ -122,28 +117,33 @@ class _ProfilePageState extends State<ProfilePage> {
 
   ProfileData _profileDataFromRemote(FabricatorProfile? remoteProfile) {
     if (remoteProfile == null) {
-      return _fallbackProfile;
+      return _emptyProfile;
     }
     final rawEmail = remoteProfile.email.trim();
     final rawAbout = remoteProfile.about.trim();
     final rawLocation = remoteProfile.city.trim();
     final rawPhone = remoteProfile.phoneNumber.trim();
     return ProfileData(
-      name: remoteProfile.displayName,
+      name: _displayValue(remoteProfile.displayName),
       profession: remoteProfile.hasWorkCategory
           ? remoteProfile.displayWorkCategory
-          : _fallbackProfile.profession,
-      products: _fallbackProfile.products,
-      rating: _fallbackProfile.rating,
-      totalSales: _fallbackProfile.totalSales,
-      views: _fallbackProfile.views,
-      location: rawLocation,
-      phone: rawPhone,
-      email: rawEmail,
-      about: rawAbout,
+          : _emptyValue,
+      products: _emptyValue,
+      rating: _emptyValue,
+      totalSales: _emptyValue,
+      views: _emptyValue,
+      location: _displayValue(rawLocation),
+      phone: _displayValue(rawPhone),
+      email: _displayValue(rawEmail),
+      about: _displayValue(rawAbout),
       profileImageUrl: remoteProfile.profileImageUrl,
       completionPercentage: remoteProfile.profileCompletionPercentage,
     );
+  }
+
+  String _displayValue(String value) {
+    final trimmed = value.trim();
+    return trimmed.isEmpty ? _emptyValue : trimmed;
   }
 
   @override
@@ -238,7 +238,7 @@ class _ProfilePageState extends State<ProfilePage> {
                                     profile: profile,
                                     onShare: () => _copyToClipboard(
                                       'Profile link',
-                                      'https://example.com/profile/arslan-naveed',
+                                      _emptyValue,
                                     ),
                                     onLocationTap: () => _copyToClipboard(
                                       'Location',
@@ -352,7 +352,7 @@ class ProfileHeader extends StatelessWidget {
             children: [
               StatCard(
                 value: profile.products,
-                label: 'Products',
+                label: 'Projects',
                 icon: Icons.view_in_ar_outlined,
                 iconColor: AppPalette.text,
               ),
@@ -574,12 +574,6 @@ class ProfileDetailsPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasLocation = profile.location.trim().isNotEmpty;
-    final hasPhone = profile.phone.trim().isNotEmpty;
-    final hasEmail = profile.email.trim().isNotEmpty;
-    final hasAbout = profile.about.trim().isNotEmpty;
-    final hasAnyContact = hasLocation || hasPhone || hasEmail;
-
     return Container(
       decoration: const BoxDecoration(
         color: AppPalette.white,
@@ -598,65 +592,58 @@ class ProfileDetailsPanel extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 23),
-          if (hasAnyContact)
-            Padding(
-              padding: const EdgeInsets.only(left: 22, right: 12),
-              child: Column(
-                children: [
-                  if (hasLocation)
-                    ContactRow(
-                      icon: Icons.location_on_outlined,
-                      text: profile.location,
-                      onTap: onLocationTap,
-                    ),
-                  if (hasLocation && (hasPhone || hasEmail))
-                    const SizedBox(height: 5),
-                  if (hasPhone)
-                    ContactRow(
-                      icon: Icons.phone_outlined,
-                      text: profile.phone,
-                      onTap: onPhoneTap,
-                    ),
-                  if (hasPhone && hasEmail) const SizedBox(height: 5),
-                  if (hasEmail)
-                    ContactRow(
-                      icon: Icons.mail_outline_rounded,
-                      text: profile.email,
-                      onTap: onEmailTap,
-                    ),
-                ],
-              ),
-            ),
-          if (hasAnyContact && hasAbout) const SizedBox(height: 31),
-          if (hasAbout)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Text(
-                'About',
-                style: GoogleFonts.poppins(
-                  color: AppPalette.text,
-                  fontSize: 16,
-                  height: 1.5,
-                  letterSpacing: -0.2,
-                  fontWeight: FontWeight.w600,
+          Padding(
+            padding: const EdgeInsets.only(left: 22, right: 12),
+            child: Column(
+              children: [
+                ContactRow(
+                  icon: Icons.location_on_outlined,
+                  text: profile.location,
+                  onTap: onLocationTap,
                 ),
-              ),
-            ),
-          if (hasAbout) const SizedBox(height: 13),
-          if (hasAbout)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Text(
-                profile.about,
-                style: GoogleFonts.poppins(
-                  color: AppPalette.bodyText,
-                  fontSize: 14.5,
-                  height: 1.52,
-                  letterSpacing: -0.12,
-                  fontWeight: FontWeight.w400,
+                const SizedBox(height: 5),
+                ContactRow(
+                  icon: Icons.phone_outlined,
+                  text: profile.phone,
+                  onTap: onPhoneTap,
                 ),
+                const SizedBox(height: 5),
+                ContactRow(
+                  icon: Icons.mail_outline_rounded,
+                  text: profile.email,
+                  onTap: onEmailTap,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 31),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text(
+              'About',
+              style: GoogleFonts.poppins(
+                color: AppPalette.text,
+                fontSize: 16,
+                height: 1.5,
+                letterSpacing: -0.2,
+                fontWeight: FontWeight.w600,
               ),
             ),
+          ),
+          const SizedBox(height: 13),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text(
+              profile.about,
+              style: GoogleFonts.poppins(
+                color: AppPalette.bodyText,
+                fontSize: 14.5,
+                height: 1.52,
+                letterSpacing: -0.12,
+                fontWeight: FontWeight.w400,
+              ),
+            ),
+          ),
           const SizedBox(height: 32),
         ],
       ),
@@ -1006,6 +993,11 @@ class PastProjectCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final title = _displayProjectValue(project.title);
+    final price = _displayProjectValue(project.priceLabel);
+    final completedOn = _displayProjectValue(project.completedOn);
+    final summary = _displayProjectValue(project.summary);
+
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
       decoration: BoxDecoration(
@@ -1040,7 +1032,7 @@ class PastProjectCard extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          project.title,
+                          title,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.poppins(
@@ -1053,7 +1045,7 @@ class PastProjectCard extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        project.priceLabel,
+                        price,
                         style: GoogleFonts.poppins(
                           color: AppPalette.text,
                           fontSize: 12.5,
@@ -1065,7 +1057,7 @@ class PastProjectCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    project.completedOn,
+                    completedOn,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.poppins(
@@ -1078,7 +1070,7 @@ class PastProjectCard extends StatelessWidget {
                   const SizedBox(height: 6),
                   Expanded(
                     child: Text(
-                      project.summary,
+                      summary,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.poppins(
@@ -1113,6 +1105,11 @@ class PastProjectCard extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  String _displayProjectValue(String value) {
+    final trimmed = value.trim();
+    return trimmed.isEmpty ? '-----' : trimmed;
   }
 }
 

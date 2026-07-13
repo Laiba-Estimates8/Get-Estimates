@@ -238,7 +238,7 @@ class HomeOwnerFabricatorProfilePage extends StatelessWidget {
                   context,
                   data,
                   value: productsText,
-                  label: 'Products',
+                  label: 'Projects',
                   trailing: Icons.widgets_outlined,
                 ),
               ),
