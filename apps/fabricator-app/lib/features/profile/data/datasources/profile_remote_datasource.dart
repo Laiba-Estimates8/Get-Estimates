@@ -430,7 +430,9 @@ class ProfileRemoteDataSource {
     required String localPath,
   }) async {
     final extension = _normalizedImageExtension(localPath);
-    final storagePath = 'fabricators/profile_photos/$uid/avatar$extension';
+    final fileName =
+        'avatar_${DateTime.now().millisecondsSinceEpoch}$extension';
+    final storagePath = 'fabricators/profile_photos/$uid/$fileName';
     final ref = _storage.ref().child(storagePath);
     final metadata = SettableMetadata(
       contentType: _profilePhotoContentTypeForExtension(extension),
