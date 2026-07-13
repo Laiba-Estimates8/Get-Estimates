@@ -32,6 +32,21 @@ bool bidProjectHasAcceptedBid(Map<String, dynamic> d) {
   return id.isNotEmpty;
 }
 
+String _normalizeBidProjectSummaryLabel(String value) {
+  final cleaned = value
+      .trim()
+      .replaceAll(RegExp(r'[_-]+'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ');
+  if (cleaned.isEmpty) return value.trim();
+  return cleaned
+      .split(' ')
+      .map((word) {
+        if (word.isEmpty) return word;
+        return '${word[0].toUpperCase()}${word.substring(1).toLowerCase()}';
+      })
+      .join(' ');
+}
+
 /// Listing window ended without the homeowner accepting a fabricator bid.
 bool bidProjectExpiredWithoutAcceptance(Map<String, dynamic> d) {
   if (bidProjectHasAcceptedBid(d)) return false;
@@ -79,7 +94,7 @@ String _detailLineFromBidProject(Map<String, dynamic> d) {
     case 'safety_grills':
       return 'Railings & Grills';
     default:
-      final s = scope.replaceAll('_', ' ').trim();
+      final s = _normalizeBidProjectSummaryLabel(scope);
       return s.isEmpty ? 'Project' : s;
   }
 }

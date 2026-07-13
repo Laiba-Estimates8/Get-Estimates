@@ -75,6 +75,21 @@ String formatMessageThreadTime(DateTime? t) {
   return DateFormat.MMMd().format(local);
 }
 
+String _normalizeHomeownerProjectTitle(String value) {
+  final cleaned = value
+      .trim()
+      .replaceAll(RegExp(r'[_-]+'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ');
+  if (cleaned.isEmpty) return 'Marketplace project';
+  return cleaned
+      .split(' ')
+      .map((word) {
+        if (word.isEmpty) return word;
+        return '${word[0].toUpperCase()}${word.substring(1).toLowerCase()}';
+      })
+      .join(' ');
+}
+
 /// Live fabricator bid chats + support preview; drives Messages list and
 /// foreground local notifications for inbound texts.
 class HomeownerMessagingCenter extends ChangeNotifier {
@@ -316,7 +331,7 @@ class HomeownerMessagingCenter extends ChangeNotifier {
       final title = (data['title'] ?? data['scope'] ?? 'Marketplace project')
           .toString()
           .trim();
-      _projectTitles[d.id] = title.isNotEmpty ? title : 'Marketplace project';
+      _projectTitles[d.id] = _normalizeHomeownerProjectTitle(title);
       _listenResponses(d.id);
     }
 
