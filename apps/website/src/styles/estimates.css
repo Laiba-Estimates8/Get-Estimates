@@ -1419,35 +1419,13 @@
   border-color: rgba(20,30,25,.14);
 }
 
-/* ---------- whatsapp icon ---------- */
-.sf-card__icon {
-  position: absolute;
-  top: 24px;
-  right: 24px;
-  z-index: 5;
-  display: grid;
-  place-items: center;
-  width: 58px;
-  height: 58px;
-  border-radius: 999px;
-  color: #ffffff;
-  background: linear-gradient(135deg, #21c063 0%, #179b53 100%);
-  box-shadow:
-    0 16px 34px rgba(23,155,83,.28),
-    0 0 0 8px rgba(255,255,255,.82);
-}
-.sf-card__icon svg {
-  width: 28px;
-  height: 28px;
-}
-
 /* ---------- image / video panel ---------- */
 .sf-card__media {
   position: relative;
   width: 100%;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 1 / 1;
   overflow: hidden;
-  background: #1a1f1c;
+  background: #f6f4ef;
   will-change: transform, opacity, filter;
   flex-shrink: 0;
 }
@@ -1464,9 +1442,8 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   object-position: center;
-  transform: scale(1.04);
   transition:
     transform 1.2s cubic-bezier(.16,.86,.2,1),
     filter .9s ease;
@@ -1475,8 +1452,11 @@
 /* 6 stacked layers, each showing one cropped cell of the 3x2 grid.
    Each slide fades in, holds, fades out — full cycle 18s. */
 .sf-card:hover .sf-card__img {
-  transform: scale(1.1) translate3d(.5%, -.5%, 0);
   filter: saturate(1.1) brightness(1.04);
+}
+
+.sf-card__media--browse .sf-card__img {
+  transform: rotate(-90deg);
 }
 
 /* Shimmer sweep on reveal */
@@ -1616,8 +1596,8 @@
     min-height: 380px;
   }
   .sf-card__media {
-    aspect-ratio: auto;
-    height: 100%;
+    aspect-ratio: 1 / 1;
+    height: auto;
   }
   /* Even-index cards: text left, image right */
   .sf-card:nth-child(even) {
@@ -1625,10 +1605,6 @@
   }
   .sf-card:nth-child(even) .sf-card__media { order: 2; }
   .sf-card:nth-child(even) .sf-card__copy  { order: 1; }
-  .sf-card:nth-child(even) .sf-card__icon {
-    right: auto;
-    left: 24px;
-  }
   .sf-card__copy {
     padding: clamp(40px, 5vw, 60px) clamp(36px, 4.5vw, 56px);
   }
@@ -1660,16 +1636,6 @@
 @media (max-width: 520px) {
   .sf-section {
     padding: 56px 16px 72px;
-  }
-  .sf-card__icon {
-    top: 16px;
-    right: 16px;
-    width: 50px;
-    height: 50px;
-  }
-  .sf-card__icon svg {
-    width: 24px;
-    height: 24px;
   }
   .sf-card__copy {
     padding: 22px 20px 28px;
@@ -3080,11 +3046,11 @@
 }
 
 .est-hero__btn-icon--app-store-image {
-  width: 34px;
-  height: 34px;
-  flex-basis: 34px;
+  width: 42px;
+  height: 42px;
+  flex-basis: 42px;
   object-fit: contain;
-  clip-path: none;
+  clip-path: inset(1px round 9px);
   transform: none;
 }
 
@@ -3341,6 +3307,12 @@
     flex-basis: 30px;
   }
 
+  .est-hero__btn-icon--app-store-image {
+    width: 36px;
+    height: 36px;
+    flex-basis: 36px;
+  }
+
   .est-hero__btn-copy small {
     font-size: 9px;
   }
@@ -3424,6 +3396,12 @@
     width: 28px;
     height: 28px;
     flex-basis: 28px;
+  }
+
+  .est-hero__btn-icon--app-store-image {
+    width: 34px;
+    height: 34px;
+    flex-basis: 34px;
   }
 
   .est-hero__btn-copy {
