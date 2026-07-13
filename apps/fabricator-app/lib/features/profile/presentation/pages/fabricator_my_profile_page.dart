@@ -1,9 +1,13 @@
 import 'dart:math' as math;
 
+import 'package:app/core/di/injector.dart';
 import 'package:app/core/router/app_router.dart';
+import 'package:app/features/profile/domain/entities/fabricator_profile.dart';
+import 'package:app/features/profile/presentation/cubit/profile_cubit.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_back_title_header_row.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
@@ -59,7 +63,10 @@ class ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<ProfilePage> {
-  static const ProfileData profile = ProfileData(
+  // TODO(remote-profile-metrics): Replace these placeholder metric values once
+  // products, ratings, sales, and views are exposed by a real Fabricator
+  // profile/dashboard source.
+  static const ProfileData _fallbackProfile = ProfileData(
     name: 'Arslan Naveed',
     profession: 'Architect & Designer',
     products: '240',
@@ -77,7 +84,9 @@ class _ProfilePageState extends State<ProfilePage> {
         'functionality.',
   );
 
-  static const products = <ProductItem>[
+  // TODO(remote-profile-products): Replace this placeholder list once the app
+  // has a real recent-products source for the signed-in fabricator.
+  static const _fallbackProducts = <ProductItem>[
     ProductItem(
       id: '#007',
       date: 'Jan 15, 2024',
@@ -140,78 +149,139 @@ class _ProfilePageState extends State<ProfilePage> {
     _showMessage('$label copied to clipboard');
   }
 
+  ProfileData _profileDataFromRemote(FabricatorProfile? remoteProfile) {
+    if (remoteProfile == null) {
+      return _fallbackProfile;
+    }
+    return ProfileData(
+      name: remoteProfile.displayName,
+      profession: remoteProfile.hasWorkCategory
+          ? remoteProfile.displayWorkCategory
+          : _fallbackProfile.profession,
+      products: _fallbackProfile.products,
+      rating: _fallbackProfile.rating,
+      totalSales: _fallbackProfile.totalSales,
+      views: _fallbackProfile.views,
+      location: remoteProfile.displayCity,
+      phone: remoteProfile.displayPhoneNumber,
+      email: remoteProfile.displayEmail,
+      about: remoteProfile.displayAbout,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          // The reference screen maps closely to a 375 logical-pixel design.
-          // A 430 px cap keeps the same mobile composition on tablets/web.
-          final pageWidth = math.min(constraints.maxWidth, 430.0);
-
-          return ColoredBox(
-            color: AppPalette.headerBackground,
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: SizedBox(
-                width: pageWidth,
-                child: SingleChildScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          widget.data.sx(16),
-                          widget.data.sy(59),
-                          widget.data.sx(16),
-                          widget.data.sy(20),
-                        ),
-                        child: FabricatorBackTitleHeaderRow(
-                          data: widget.data,
-                          title: 'My Profile',
-                          onBack: () {
-                            if (context.canPop()) {
-                              context.pop();
-                              return;
-                            }
-                            context.goNamed(AppRouter.fabricatorInterface);
-                          },
-                        ),
-                      ),
-                      ProfileHeader(
-                        profile: profile,
-                        onEdit: () {
-                          context.pushNamed(AppRouter.fabricatorEditProfile);
-                        },
-                      ),
-                      ProfileDetailsPanel(
-                        profile: profile,
-                        onShare: () => _copyToClipboard(
-                          'Profile link',
-                          'https://example.com/profile/arslan-naveed',
-                        ),
-                        onLocationTap: () =>
-                            _copyToClipboard('Location', profile.location),
-                        onPhoneTap: () =>
-                            _copyToClipboard('Phone number', profile.phone),
-                        onEmailTap: () =>
-                            _copyToClipboard('Email address', profile.email),
-                      ),
-                      RecentProductsPanel(
-                        products: products,
-                        onViewAll: () =>
-                            _showMessage('View all products tapped'),
-                        onViewProduct: (product) =>
-                            _showMessage('Opening ${product.id}'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          );
+    return BlocProvider(
+      create: (_) => getIt<ProfileCubit>()..initialize(),
+      child: BlocListener<ProfileCubit, ProfileState>(
+        listener: (context, state) {
+          final error = state.error?.trim() ?? '';
+          if (error.isNotEmpty) {
+            _showMessage(error);
+          }
         },
+        child: BlocBuilder<ProfileCubit, ProfileState>(
+          builder: (context, state) {
+            final profile = _profileDataFromRemote(state.profile);
+            return Scaffold(
+              body: LayoutBuilder(
+                builder: (context, constraints) {
+                  // The reference screen maps closely to a 375 logical-pixel design.
+                  // A 430 px cap keeps the same mobile composition on tablets/web.
+                  final pageWidth = math.min(constraints.maxWidth, 430.0);
+
+                  return ColoredBox(
+                    color: AppPalette.headerBackground,
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: SizedBox(
+                        width: pageWidth,
+                        child: Stack(
+                          children: [
+                            SingleChildScrollView(
+                              physics: const BouncingScrollPhysics(),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Padding(
+                                    padding: EdgeInsets.fromLTRB(
+                                      widget.data.sx(16),
+                                      widget.data.sy(59),
+                                      widget.data.sx(16),
+                                      widget.data.sy(20),
+                                    ),
+                                    child: FabricatorBackTitleHeaderRow(
+                                      data: widget.data,
+                                      title: 'My Profile',
+                                      onBack: () {
+                                        if (context.canPop()) {
+                                          context.pop();
+                                          return;
+                                        }
+                                        context.goNamed(
+                                          AppRouter.fabricatorInterface,
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                  ProfileHeader(
+                                    profile: profile,
+                                    onEdit: () {
+                                      context.pushNamed(
+                                        AppRouter.fabricatorEditProfile,
+                                      );
+                                    },
+                                  ),
+                                  ProfileDetailsPanel(
+                                    profile: profile,
+                                    onShare: () => _copyToClipboard(
+                                      'Profile link',
+                                      'https://example.com/profile/arslan-naveed',
+                                    ),
+                                    onLocationTap: () => _copyToClipboard(
+                                      'Location',
+                                      profile.location,
+                                    ),
+                                    onPhoneTap: () => _copyToClipboard(
+                                      'Phone number',
+                                      profile.phone,
+                                    ),
+                                    onEmailTap: () => _copyToClipboard(
+                                      'Email address',
+                                      profile.email,
+                                    ),
+                                  ),
+                                  RecentProductsPanel(
+                                    products: _fallbackProducts,
+                                    onViewAll: () => _showMessage(
+                                      'View all products tapped',
+                                    ),
+                                    onViewProduct: (product) =>
+                                        _showMessage('Opening ${product.id}'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (state.loading && state.profile == null)
+                              const Positioned.fill(
+                                child: IgnorePointer(
+                                  child: Center(
+                                    child: CircularProgressIndicator(
+                                      color: AppPalette.greenLeft,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            );
+          },
+        ),
       ),
     );
   }
