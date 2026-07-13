@@ -233,7 +233,7 @@
 .gechat__design-cat {
   font-size: 11px;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0;
   color: var(--gechat-primary-light);
   font-weight: 600;
 }

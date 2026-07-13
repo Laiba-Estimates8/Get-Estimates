@@ -1,4 +1,4 @@
-const SITE_URL = "https://get-estimates-website.web.app";
+const SITE_URL = "https://getestimates.pk";
 const DEFAULT_IMAGE = "/home-furnishing.jpg";
 const BRAND_NAME = "Get Estimates";
 const BRAND_ALTERNATE_NAME = "Murad Furnihome";
@@ -14,6 +14,16 @@ const SOCIAL_PROFILES = [
 function absoluteUrl(path = "/") {
   if (/^https?:\/\//i.test(path)) return path;
   return `${SITE_URL}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
+export function canonicalPath(path = "/") {
+  const [pathnameWithQuery = "/", hash = ""] = path.split("#");
+  const [pathname = "/", query = ""] = pathnameWithQuery.split("?");
+  const normalizedPathname =
+    pathname === "/" ? "/" : `${pathname.replace(/\/+$/, "")}/`;
+  const normalizedQuery = query ? `?${query}` : "";
+  const normalizedHash = hash ? `#${hash}` : "";
+  return `${normalizedPathname}${normalizedQuery}${normalizedHash}`;
 }
 
 function upsertMeta(selector, attributes) {
@@ -52,7 +62,7 @@ export function setSeo({
 }) {
   if (typeof document === "undefined") return;
 
-  const canonicalUrl = absoluteUrl(path);
+  const canonicalUrl = absoluteUrl(canonicalPath(path));
   const imageUrl = absoluteUrl(image);
   document.title = title;
 
@@ -119,7 +129,7 @@ export function getWebsiteStructuredData() {
     },
     potentialAction: {
       "@type": "SearchAction",
-      target: `${SITE_URL}/inspiration-gallery?q={search_term_string}`,
+      target: `${SITE_URL}/inspiration-gallery/?q={search_term_string}`,
       "query-input": "required name=search_term_string",
     },
   };
@@ -295,7 +305,7 @@ export function getGalleryItemListStructuredData(items) {
     itemListElement: items.map((item, index) => ({
       "@type": "ListItem",
       position: index + 1,
-      url: absoluteUrl(`/inspiration-gallery/details?id=${encodeURIComponent(item.documentId ?? item.id)}`),
+      url: absoluteUrl(`/inspiration-gallery/details/?id=${encodeURIComponent(item.documentId ?? item.id)}`),
       name: item.title,
       image: absoluteUrl(item.imageUrl),
     })),

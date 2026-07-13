@@ -1,15 +1,37 @@
+import { useEffect, useRef } from "react";
+
 const HERO_VIDEO = "/hero-video.mp4";
 const HERO_POSTER = "/home-space-designer.jpg";
+const HERO_VIDEO_PLAYBACK_RATE = 0.65;
 const APP_STORE_URL = "https://apps.apple.com/";
 const GOOGLE_PLAY_URL = "https://play.google.com/store/apps";
 const APP_STORE_ICON = "/app-store-transparent.png";
 const GOOGLE_PLAY_ICON = "/playstore.png";
 
 export function EstimatesHero() {
+  const videoRef = useRef(null);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return undefined;
+
+    const slowVideo = () => {
+      video.playbackRate = HERO_VIDEO_PLAYBACK_RATE;
+    };
+
+    slowVideo();
+    video.addEventListener("loadedmetadata", slowVideo);
+
+    return () => {
+      video.removeEventListener("loadedmetadata", slowVideo);
+    };
+  }, []);
+
   return (
     <section className="est-hero" id="hero" aria-label="Hero">
       <div className="est-hero__media" aria-hidden="true">
         <video
+          ref={videoRef}
           className="est-hero__video"
           src={HERO_VIDEO}
           autoPlay
