@@ -770,15 +770,9 @@ class _HeroTopIconsWithScrollState extends State<_HeroTopIconsWithScroll> {
                   onOpenProfile: () {
                     final traceId = _logDashboardAction(
                       'shell_home_profile_tap',
-                      routeName: AppRouter.fabricatorProfile,
+                      routeName: AppRouter.fabricatorMyProfile,
                     );
-                    context.pushNamed(
-                      AppRouter.fabricatorProfile,
-                      extra: ProfileRoutePayload(
-                        popRoute: AppRouter.fabricatorInterface,
-                        traceId: traceId,
-                      ),
-                    );
+                    context.pushNamed(AppRouter.fabricatorMyProfile);
                   },
                 ),
                 SizedBox(width: gap),
@@ -2296,8 +2290,7 @@ void showVettingPopup(BuildContext context, ResponsivePageData data) {
                                         borderRadius: BorderRadius.circular(
                                           data.sr(12),
                                         ),
-                                        onTap: () =>
-                                            context.pop(),
+                                        onTap: () => context.pop(),
                                         child: Center(
                                           child: Text(
                                             'Submit',
