@@ -3751,6 +3751,7 @@ class _EstimatorCardState extends State<_EstimatorCard>
         'displayTags': item.displayTags,
         'hideProductActions': true,
         'forceGalleryBackRoute': true,
+        'galleryExitRoute': AppRouter.homeOwnerInterface,
       },
     );
   }
