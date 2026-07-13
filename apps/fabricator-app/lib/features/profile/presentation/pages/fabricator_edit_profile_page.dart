@@ -37,6 +37,9 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
 
   bool _obscureCurrent = true;
   String? _loadedProfileId;
+  String? _pendingProfileImagePath;
+  bool _pendingPhotoRemoval = false;
+  bool _photoActionInFlight = false;
 
   @override
   void initState() {
@@ -104,10 +107,19 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
   }
 
   String _resolvedProfileImageUrl(FabricatorProfile? profile) {
+    if (_pendingPhotoRemoval || (_pendingProfileImagePath ?? '').isNotEmpty) {
+      return '';
+    }
     return profile?.profileImageUrl ?? '';
   }
 
   bool _hasVisibleProfileImage(FabricatorProfile? profile) {
+    if ((_pendingProfileImagePath ?? '').isNotEmpty) {
+      return true;
+    }
+    if (_pendingPhotoRemoval) {
+      return false;
+    }
     return (profile?.profileImageUrl ?? '').trim().isNotEmpty;
   }
 
@@ -123,6 +135,15 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
     if (!actionContext.mounted) {
       return;
     }
+    setState(() {
+      _pendingProfileImagePath = picked.path.trim();
+      _pendingPhotoRemoval = false;
+      _photoActionInFlight = true;
+    });
+    AppStatusSnackBar.showLoading(
+      actionContext,
+      message: 'Uploading profile photo...',
+    );
     await actionContext.read<EditProfileCubit>().updatePhoto(
       picked.path.trim(),
     );
@@ -143,6 +164,15 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
     if (!confirmed || !mounted || !actionContext.mounted) {
       return;
     }
+    setState(() {
+      _pendingProfileImagePath = null;
+      _pendingPhotoRemoval = true;
+      _photoActionInFlight = true;
+    });
+    AppStatusSnackBar.showLoading(
+      actionContext,
+      message: 'Removing profile photo...',
+    );
     await actionContext.read<EditProfileCubit>().removePhoto();
   }
 
@@ -199,6 +229,13 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
           _applyProfile(state.profile);
           final error = state.error;
           if (error != null && error.isNotEmpty) {
+            if (_photoActionInFlight && mounted) {
+              setState(() {
+                _pendingProfileImagePath = null;
+                _pendingPhotoRemoval = false;
+                _photoActionInFlight = false;
+              });
+            }
             AppStatusSnackBar.show(
               context,
               message: error,
@@ -211,6 +248,13 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
             _currentPasswordController.clear();
             _newPasswordController.clear();
             _retypePasswordController.clear();
+            if (mounted) {
+              setState(() {
+                _pendingProfileImagePath = null;
+                _pendingPhotoRemoval = false;
+                _photoActionInFlight = false;
+              });
+            }
             final successMessage = switch (successAction) {
               EditProfileSuccessAction.updatePhoto =>
                 'Profile photo updated successfully.',
@@ -254,417 +298,433 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
             builder: (context, data) {
               final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
               final isKeyboardOpen = keyboardInset > 0;
-              return Stack(
-                children: [
-                  Positioned(
-                    top: data.sy(-8),
-                    left: 0,
-                    child: Container(
-                      width: data.width,
-                      height: data.sy(445),
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          stops: [0.1105, 1],
-                          colors: [
-                            Color.fromRGBO(0, 0, 0, 0.5),
-                            Color.fromRGBO(0, 0, 0, 0),
-                          ],
+              return Scaffold(
+                backgroundColor: Colors.transparent,
+                body: Stack(
+                  children: [
+                    Positioned(
+                      top: data.sy(-8),
+                      left: 0,
+                      child: Container(
+                        width: data.width,
+                        height: data.sy(445),
+                        decoration: const BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            stops: [0.1105, 1],
+                            colors: [
+                              Color.fromRGBO(0, 0, 0, 0.5),
+                              Color.fromRGBO(0, 0, 0, 0),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  SingleChildScrollView(
-                    padding: EdgeInsets.fromLTRB(
-                      data.sx(16),
-                      data.sy(59),
-                      data.sx(16),
-                      isKeyboardOpen
-                          ? keyboardInset + data.sy(24)
-                          : data.fabricatorBottomNavOuterHeight + data.sy(88),
-                    ),
-                    child: Column(
-                      children: [
-                        _buildTopBar(context, data),
-                        SizedBox(height: data.sy(34)),
-                        Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            Container(
-                              width: double.infinity,
-                              margin: EdgeInsets.only(top: data.sy(66)),
-                              padding: EdgeInsets.fromLTRB(
-                                data.sx(22),
-                                data.sy(66),
-                                data.sx(22),
-                                data.sy(36),
-                              ),
-                              decoration: BoxDecoration(
-                                color: isDark
-                                    ? AppColors.darkSurface
-                                    : const Color.fromRGBO(255, 255, 255, 0.85),
-                                borderRadius: BorderRadius.circular(
-                                  data.sr(25),
+                    SingleChildScrollView(
+                      padding: EdgeInsets.fromLTRB(
+                        data.sx(16),
+                        data.sy(59),
+                        data.sx(16),
+                        isKeyboardOpen
+                            ? keyboardInset + data.sy(24)
+                            : data.fabricatorBottomNavOuterHeight + data.sy(88),
+                      ),
+                      child: Column(
+                        children: [
+                          _buildTopBar(context, data),
+                          SizedBox(height: data.sy(34)),
+                          Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Container(
+                                width: double.infinity,
+                                margin: EdgeInsets.only(top: data.sy(66)),
+                                padding: EdgeInsets.fromLTRB(
+                                  data.sx(22),
+                                  data.sy(66),
+                                  data.sx(22),
+                                  data.sy(36),
                                 ),
-                              ),
-                              child: state.loading
-                                  ? Padding(
-                                      padding: EdgeInsets.symmetric(
-                                        vertical: data.sy(48),
-                                      ),
-                                      child: const Center(
-                                        child: CircularProgressIndicator(
-                                          color: Color(0xFF4C8F70),
-                                          strokeWidth: 2.5,
+                                decoration: BoxDecoration(
+                                  color: isDark
+                                      ? AppColors.darkSurface
+                                      : const Color.fromRGBO(
+                                          255,
+                                          255,
+                                          255,
+                                          0.85,
                                         ),
-                                      ),
-                                    )
-                                  : Column(
-                                      children: [
-                                        SizedBox(height: data.sy(25)),
-                                        _profileCompletionCard(
-                                          context: context,
-                                          data: data,
-                                          profile: profile,
+                                  borderRadius: BorderRadius.circular(
+                                    data.sr(25),
+                                  ),
+                                ),
+                                child: state.loading
+                                    ? Padding(
+                                        padding: EdgeInsets.symmetric(
+                                          vertical: data.sy(48),
                                         ),
-                                        SizedBox(height: data.sy(25)),
-                                        _editableField(
-                                          context: context,
-                                          data: data,
-                                          label: 'Your name',
-                                          icon: Icons.person_outline,
-                                          controller: _nameController,
+                                        child: const Center(
+                                          child: CircularProgressIndicator(
+                                            color: Color(0xFF4C8F70),
+                                            strokeWidth: 2.5,
+                                          ),
                                         ),
-                                        SizedBox(height: data.sy(25)),
-                                        _editableField(
-                                          context: context,
-                                          data: data,
-                                          label: 'Phone number',
-                                          icon: Icons.phone_android_outlined,
-                                          controller: _phoneController,
-                                          readOnly: true,
-                                        ),
-                                        SizedBox(height: data.sy(25)),
-                                        _editableField(
-                                          context: context,
-                                          data: data,
-                                          label: 'Email',
-                                          icon: Icons.email_outlined,
-                                          controller: _emailController,
-                                          hintText: 'your@email.com',
-                                          keyboardType:
-                                              TextInputType.emailAddress,
-                                        ),
-                                        SizedBox(height: data.sy(25)),
-                                        _editableField(
-                                          context: context,
-                                          data: data,
-                                          label: 'About',
-                                          icon: Icons.notes_outlined,
-                                          controller: _aboutController,
-                                          hintText:
-                                              'Tell users a little about your work',
-                                          minLines: 3,
-                                          maxLines: 5,
-                                        ),
-                                        SizedBox(height: data.sy(25)),
-                                        _infoField(
-                                          context: context,
-                                          data: data,
-                                          label: 'Fabricator category',
-                                          icon: Icons.category_outlined,
-                                          value:
-                                              profile?.displayWorkCategory ??
-                                              'Not selected',
-                                        ),
-                                        SizedBox(height: data.sy(25)),
-                                        _infoField(
-                                          context: context,
-                                          data: data,
-                                          label: 'City',
-                                          icon: Icons.location_city_outlined,
-                                          value:
-                                              profile?.displayCity ??
-                                              'Not added',
-                                        ),
-                                        if (hasPasswordProvider) ...[
+                                      )
+                                    : Column(
+                                        children: [
+                                          SizedBox(height: data.sy(25)),
+                                          _profileCompletionCard(
+                                            context: context,
+                                            data: data,
+                                            profile: profile,
+                                          ),
                                           SizedBox(height: data.sy(25)),
                                           _editableField(
                                             context: context,
                                             data: data,
-                                            label: 'Current password',
-                                            icon: Icons.vpn_key_outlined,
-                                            controller:
-                                                _currentPasswordController,
+                                            label: 'Your name',
+                                            icon: Icons.person_outline,
+                                            controller: _nameController,
+                                          ),
+                                          SizedBox(height: data.sy(25)),
+                                          _editableField(
+                                            context: context,
+                                            data: data,
+                                            label: 'Phone number',
+                                            icon: Icons.phone_android_outlined,
+                                            controller: _phoneController,
+                                            readOnly: true,
+                                          ),
+                                          SizedBox(height: data.sy(25)),
+                                          _editableField(
+                                            context: context,
+                                            data: data,
+                                            label: 'Email',
+                                            icon: Icons.email_outlined,
+                                            controller: _emailController,
+                                            hintText: 'your@email.com',
+                                            keyboardType:
+                                                TextInputType.emailAddress,
+                                          ),
+                                          SizedBox(height: data.sy(25)),
+                                          _editableField(
+                                            context: context,
+                                            data: data,
+                                            label: 'About',
+                                            icon: Icons.notes_outlined,
+                                            controller: _aboutController,
                                             hintText:
-                                                'Your current password here',
-                                            obscureText: _obscureCurrent,
-                                            suffix: IconButton(
-                                              onPressed: () {
-                                                setState(() {
-                                                  _obscureCurrent =
-                                                      !_obscureCurrent;
-                                                });
-                                              },
-                                              padding: EdgeInsets.zero,
-                                              icon: Icon(
-                                                _obscureCurrent
-                                                    ? Icons.visibility_outlined
-                                                    : Icons
-                                                          .visibility_off_outlined,
-                                                color: isDark
-                                                    ? AppColors.darkMutedText
-                                                    : const Color.fromRGBO(
-                                                        0,
-                                                        0,
-                                                        0,
-                                                        0.65,
-                                                      ),
-                                                size: data.sr(20),
+                                                'Tell users a little about your work',
+                                            minLines: 3,
+                                            maxLines: 5,
+                                          ),
+                                          SizedBox(height: data.sy(25)),
+                                          _infoField(
+                                            context: context,
+                                            data: data,
+                                            label: 'Fabricator category',
+                                            icon: Icons.category_outlined,
+                                            value:
+                                                profile?.displayWorkCategory ??
+                                                'Not selected',
+                                          ),
+                                          SizedBox(height: data.sy(25)),
+                                          _infoField(
+                                            context: context,
+                                            data: data,
+                                            label: 'City',
+                                            icon: Icons.location_city_outlined,
+                                            value:
+                                                profile?.displayCity ??
+                                                'Not added',
+                                          ),
+                                          if (hasPasswordProvider) ...[
+                                            SizedBox(height: data.sy(25)),
+                                            _editableField(
+                                              context: context,
+                                              data: data,
+                                              label: 'Current password',
+                                              icon: Icons.vpn_key_outlined,
+                                              controller:
+                                                  _currentPasswordController,
+                                              hintText:
+                                                  'Your current password here',
+                                              obscureText: _obscureCurrent,
+                                              suffix: IconButton(
+                                                onPressed: () {
+                                                  setState(() {
+                                                    _obscureCurrent =
+                                                        !_obscureCurrent;
+                                                  });
+                                                },
+                                                padding: EdgeInsets.zero,
+                                                icon: Icon(
+                                                  _obscureCurrent
+                                                      ? Icons
+                                                            .visibility_outlined
+                                                      : Icons
+                                                            .visibility_off_outlined,
+                                                  color: isDark
+                                                      ? AppColors.darkMutedText
+                                                      : const Color.fromRGBO(
+                                                          0,
+                                                          0,
+                                                          0,
+                                                          0.65,
+                                                        ),
+                                                  size: data.sr(20),
+                                                ),
                                               ),
                                             ),
-                                          ),
+                                          ],
+                                          // commented out for future use.
+                                          // SizedBox(height: data.sy(25)),
+                                          //   _editableField(
+                                          //     context: context,
+                                          //     data: data,
+                                          //     label: 'New Password',
+                                          //     icon: Icons.vpn_key_outlined,
+                                          //     controller: _newPasswordController,
+                                          //     hintText: 'new password',
+                                          //     obscureText: _obscureNew,
+                                          //     suffix: IconButton(
+                                          //       onPressed: () {
+                                          //         setState(() {
+                                          //           _obscureNew = !_obscureNew;
+                                          //         });
+                                          //       },
+                                          //       padding: EdgeInsets.zero,
+                                          //       icon: Icon(
+                                          //         _obscureNew
+                                          //             ? Icons.visibility_outlined
+                                          //             : Icons.visibility_off_outlined,
+                                          //         color: isDark
+                                          //             ? AppColors.darkMutedText
+                                          //             : const Color.fromRGBO(
+                                          //                 0,
+                                          //                 0,
+                                          //                 0,
+                                          //                 0.65,
+                                          //               ),
+                                          //         size: data.sr(20),
+                                          //       ),
+                                          //     ),
+                                          //   ),
+                                          //   SizedBox(height: data.sy(25)),
+                                          //   _editableField(
+                                          //     context: context,
+                                          //     data: data,
+                                          //     label: 'Retype your new password',
+                                          //     icon: Icons.vpn_key_outlined,
+                                          //     controller: _retypePasswordController,
+                                          //     hintText: 'new password',
+                                          //     obscureText: _obscureRetype,
+                                          //     suffix: IconButton(
+                                          //       onPressed: () {
+                                          //         setState(() {
+                                          //           _obscureRetype =
+                                          //               !_obscureRetype;
+                                          //         });
+                                          //       },
+                                          //       padding: EdgeInsets.zero,
+                                          //       icon: Icon(
+                                          //         _obscureRetype
+                                          //             ? Icons.visibility_outlined
+                                          //             : Icons.visibility_off_outlined,
+                                          //         color: isDark
+                                          //             ? AppColors.darkMutedText
+                                          //             : const Color.fromRGBO(
+                                          //                 0,
+                                          //                 0,
+                                          //                 0,
+                                          //                 0.65,
+                                          //               ),
+                                          //         size: data.sr(20),
+                                          //       ),
+                                          //     ),
+                                          //   ),
                                         ],
-                                        // commented out for future use.
-                                        // SizedBox(height: data.sy(25)),
-                                        //   _editableField(
-                                        //     context: context,
-                                        //     data: data,
-                                        //     label: 'New Password',
-                                        //     icon: Icons.vpn_key_outlined,
-                                        //     controller: _newPasswordController,
-                                        //     hintText: 'new password',
-                                        //     obscureText: _obscureNew,
-                                        //     suffix: IconButton(
-                                        //       onPressed: () {
-                                        //         setState(() {
-                                        //           _obscureNew = !_obscureNew;
-                                        //         });
-                                        //       },
-                                        //       padding: EdgeInsets.zero,
-                                        //       icon: Icon(
-                                        //         _obscureNew
-                                        //             ? Icons.visibility_outlined
-                                        //             : Icons.visibility_off_outlined,
-                                        //         color: isDark
-                                        //             ? AppColors.darkMutedText
-                                        //             : const Color.fromRGBO(
-                                        //                 0,
-                                        //                 0,
-                                        //                 0,
-                                        //                 0.65,
-                                        //               ),
-                                        //         size: data.sr(20),
-                                        //       ),
-                                        //     ),
-                                        //   ),
-                                        //   SizedBox(height: data.sy(25)),
-                                        //   _editableField(
-                                        //     context: context,
-                                        //     data: data,
-                                        //     label: 'Retype your new password',
-                                        //     icon: Icons.vpn_key_outlined,
-                                        //     controller: _retypePasswordController,
-                                        //     hintText: 'new password',
-                                        //     obscureText: _obscureRetype,
-                                        //     suffix: IconButton(
-                                        //       onPressed: () {
-                                        //         setState(() {
-                                        //           _obscureRetype =
-                                        //               !_obscureRetype;
-                                        //         });
-                                        //       },
-                                        //       padding: EdgeInsets.zero,
-                                        //       icon: Icon(
-                                        //         _obscureRetype
-                                        //             ? Icons.visibility_outlined
-                                        //             : Icons.visibility_off_outlined,
-                                        //         color: isDark
-                                        //             ? AppColors.darkMutedText
-                                        //             : const Color.fromRGBO(
-                                        //                 0,
-                                        //                 0,
-                                        //                 0,
-                                        //                 0.65,
-                                        //               ),
-                                        //         size: data.sr(20),
-                                        //       ),
-                                        //     ),
-                                        //   ),
-                                      ],
-                                    ),
-                            ),
-                            Positioned(
-                              top: 0,
-                              left: 0,
-                              right: 0,
-                              child: Center(
-                                child: Stack(
-                                  clipBehavior: Clip.none,
-                                  children: [
-                                    Material(
-                                      color: Colors.transparent,
-                                      shape: const CircleBorder(),
-                                      child: InkWell(
-                                        onTap: state.loading
-                                            ? null
-                                            : () => _openPhotoPreview(
-                                                context,
-                                                profile,
-                                              ),
-                                        customBorder: const CircleBorder(),
-                                        child: Container(
-                                          width: data
-                                              .sr(135)
-                                              .clamp(118.0, 135.0),
-                                          height: data
-                                              .sr(135)
-                                              .clamp(118.0, 135.0),
-                                          decoration: BoxDecoration(
-                                            color: isDark
-                                                ? AppColors.darkSurfaceElevated
-                                                : Colors.white,
-                                            shape: BoxShape.circle,
-                                            border: Border.all(
-                                              color: const Color(0xFFF2F2F2),
-                                              width: data.sr(1.5),
-                                            ),
-                                          ),
-                                          child: Center(
-                                            child: state.loading
-                                                ? SizedBox(
-                                                    width: data.sr(32),
-                                                    height: data.sr(32),
-                                                    child:
-                                                        const CircularProgressIndicator(
-                                                          color: Color(
-                                                            0xFF4C8F70,
-                                                          ),
-                                                          strokeWidth: 2.5,
-                                                        ),
-                                                  )
-                                                : FabricatorProfileAvatarImage(
-                                                    initials: _initials,
-                                                    imageUrl:
-                                                        _resolvedProfileImageUrl(
-                                                          profile,
-                                                        ),
-                                                    size: data
-                                                        .sr(135)
-                                                        .clamp(118.0, 135.0),
-                                                    backgroundColor: isDark
-                                                        ? AppColors
-                                                              .darkSurfaceElevated
-                                                        : Colors.white,
-                                                    textColor: isDark
-                                                        ? AppColors.darkText
-                                                        : const Color(
-                                                            0xFF7A8391,
-                                                          ),
-                                                    placeholderIconColor: isDark
-                                                        ? AppColors
-                                                              .darkMutedText
-                                                        : const Color(
-                                                            0xFF7A8391,
-                                                          ),
-                                                  ),
-                                          ),
-                                        ),
                                       ),
-                                    ),
-                                    Positioned(
-                                      right: data.sx(-2),
-                                      bottom: data.sy(-2),
-                                      child: Material(
-                                        color: Colors.white,
+                              ),
+                              Positioned(
+                                top: 0,
+                                left: 0,
+                                right: 0,
+                                child: Center(
+                                  child: Stack(
+                                    clipBehavior: Clip.none,
+                                    children: [
+                                      Material(
+                                        color: Colors.transparent,
                                         shape: const CircleBorder(),
-                                        elevation: 3,
                                         child: InkWell(
-                                          onTap: () =>
-                                              _pickProfilePhoto(context),
+                                          onTap: state.loading
+                                              ? null
+                                              : () => _openPhotoPreview(
+                                                  context,
+                                                  profile,
+                                                ),
                                           customBorder: const CircleBorder(),
-                                          child: SizedBox(
-                                            width: data.sr(36),
-                                            height: data.sr(36),
-                                            child: const Icon(
-                                              Icons.camera_alt_outlined,
-                                              size: 18,
-                                              color: Color(0xFF121212),
+                                          child: Container(
+                                            width: data
+                                                .sr(135)
+                                                .clamp(118.0, 135.0),
+                                            height: data
+                                                .sr(135)
+                                                .clamp(118.0, 135.0),
+                                            decoration: BoxDecoration(
+                                              color: isDark
+                                                  ? AppColors
+                                                        .darkSurfaceElevated
+                                                  : Colors.white,
+                                              shape: BoxShape.circle,
+                                              border: Border.all(
+                                                color: const Color(0xFFF2F2F2),
+                                                width: data.sr(1.5),
+                                              ),
+                                            ),
+                                            child: Center(
+                                              child: state.loading
+                                                  ? SizedBox(
+                                                      width: data.sr(32),
+                                                      height: data.sr(32),
+                                                      child:
+                                                          const CircularProgressIndicator(
+                                                            color: Color(
+                                                              0xFF4C8F70,
+                                                            ),
+                                                            strokeWidth: 2.5,
+                                                          ),
+                                                    )
+                                                  : FabricatorProfileAvatarImage(
+                                                      initials: _initials,
+                                                      imageUrl:
+                                                          _resolvedProfileImageUrl(
+                                                            profile,
+                                                          ),
+                                                      localImagePath:
+                                                          _pendingProfileImagePath,
+                                                      size: data
+                                                          .sr(135)
+                                                          .clamp(118.0, 135.0),
+                                                      backgroundColor: isDark
+                                                          ? AppColors
+                                                                .darkSurfaceElevated
+                                                          : Colors.white,
+                                                      textColor: isDark
+                                                          ? AppColors.darkText
+                                                          : const Color(
+                                                              0xFF7A8391,
+                                                            ),
+                                                      placeholderIconColor:
+                                                          isDark
+                                                          ? AppColors
+                                                                .darkMutedText
+                                                          : const Color(
+                                                              0xFF7A8391,
+                                                            ),
+                                                    ),
                                             ),
                                           ),
                                         ),
                                       ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        SizedBox(height: data.sy(30)),
-                        SizedBox(
-                          width: double.infinity,
-                          height: data.sy(46).clamp(44.0, 48.0),
-                          child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: isDark
-                                  ? AppColors.darkSurface
-                                  : Colors.white,
-                              foregroundColor: isDark
-                                  ? AppColors.darkText
-                                  : const Color(0xFF121212),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(
-                                  data.sr(12),
-                                ),
-                              ),
-                              elevation: 0,
-                              disabledBackgroundColor:
-                                  (isDark
-                                          ? AppColors.darkSurface
-                                          : Colors.white)
-                                      .withValues(alpha: 0.65),
-                            ),
-                            onPressed: state.saving
-                                ? null
-                                : () => _handleSave(context),
-                            child: state.saving
-                                ? SizedBox(
-                                    width: data.sr(22),
-                                    height: data.sr(22),
-                                    child: const CircularProgressIndicator(
-                                      strokeWidth: 2.2,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : Text(
-                                    'Save',
-                                    style: TextStyle(
-                                      color: isDark
-                                          ? AppColors.darkText
-                                          : const Color(0xFF121212),
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: data.sp(14).clamp(13.0, 14.0),
-                                    ),
+                                      Positioned(
+                                        right: data.sx(-2),
+                                        bottom: data.sy(-2),
+                                        child: Material(
+                                          color: Colors.white,
+                                          shape: const CircleBorder(),
+                                          elevation: 3,
+                                          child: InkWell(
+                                            onTap: state.saving
+                                                ? null
+                                                : () => _pickProfilePhoto(
+                                                    context,
+                                                  ),
+                                            customBorder: const CircleBorder(),
+                                            child: SizedBox(
+                                              width: data.sr(36),
+                                              height: data.sr(36),
+                                              child: const Icon(
+                                                Icons.camera_alt_outlined,
+                                                size: 18,
+                                                color: Color(0xFF121212),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (!isKeyboardOpen)
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      child: FabricatorBottomNav(
-                        data: data,
-                        activeTab: FabricatorNavTab.profile,
-                        useViewPaddingBottomInset: true,
+                          SizedBox(height: data.sy(30)),
+                          SizedBox(
+                            width: double.infinity,
+                            height: data.sy(46).clamp(44.0, 48.0),
+                            child: ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: isDark
+                                    ? AppColors.darkSurface
+                                    : Colors.white,
+                                foregroundColor: isDark
+                                    ? AppColors.darkText
+                                    : const Color(0xFF121212),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(
+                                    data.sr(12),
+                                  ),
+                                ),
+                                elevation: 0,
+                                disabledBackgroundColor:
+                                    (isDark
+                                            ? AppColors.darkSurface
+                                            : Colors.white)
+                                        .withValues(alpha: 0.65),
+                              ),
+                              onPressed: state.saving
+                                  ? null
+                                  : () => _handleSave(context),
+                              child: state.saving
+                                  ? SizedBox(
+                                      width: data.sr(22),
+                                      height: data.sr(22),
+                                      child: const CircularProgressIndicator(
+                                        strokeWidth: 2.2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : Text(
+                                      'Save',
+                                      style: TextStyle(
+                                        color: isDark
+                                            ? AppColors.darkText
+                                            : const Color(0xFF121212),
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: data.sp(14).clamp(13.0, 14.0),
+                                      ),
+                                    ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                ],
+                    if (!isKeyboardOpen)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: FabricatorBottomNav(
+                          data: data,
+                          activeTab: FabricatorNavTab.profile,
+                          useViewPaddingBottomInset: true,
+                        ),
+                      ),
+                  ],
+                ),
               );
             },
           );
