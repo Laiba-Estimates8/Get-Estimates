@@ -6,9 +6,8 @@ import 'package:app/features/profile/presentation/cubit/edit_profile_cubit.dart'
 import 'package:app/features/profile/presentation/widgets/fabricator_profile_photo_widgets.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_back_title_header_row.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
-import 'package:app/shared/widgets/app_message_popup.dart';
-import 'package:app/shared/widgets/app_success_feedback.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
+import 'package:app/shared/widgets/app_status_snackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -138,6 +137,11 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
       _pendingProfileImagePath = picked.path.trim();
       _removeProfileImage = false;
     });
+    AppStatusSnackBar.show(
+      context,
+      message: 'Profile photo selected. Tap Save to update it.',
+      type: AppStatusSnackBarType.success,
+    );
   }
 
   Future<void> _removeProfilePhoto() async {
@@ -148,9 +152,10 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
       _pendingProfileImagePath = null;
       _removeProfileImage = true;
     });
-    await AppMessagePopup.show(
+    AppStatusSnackBar.show(
       context,
       message: 'Profile photo will be removed when you save.',
+      type: AppStatusSnackBarType.warning,
     );
   }
 
@@ -205,18 +210,31 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
           _applyProfile(state.profile);
           final error = state.error;
           if (error != null && error.isNotEmpty) {
-            await AppMessagePopup.show(context, message: error, isError: true);
+            AppStatusSnackBar.show(
+              context,
+              message: error,
+              type: AppStatusSnackBarType.error,
+            );
           }
           if (state.saved && context.mounted) {
             context.read<EditProfileCubit>().clearSavedFlag();
             _currentPasswordController.clear();
             _newPasswordController.clear();
             _retypePasswordController.clear();
+            final successMessage = _removeProfileImage
+                ? 'Profile photo removed successfully.'
+                : (_pendingProfileImagePath ?? '').trim().isNotEmpty
+                ? 'Profile photo updated successfully.'
+                : 'Saved successfully.';
             setState(() {
               _pendingProfileImagePath = null;
               _removeProfileImage = false;
             });
-            await AppSuccessFeedback.show(context, 'Saved successfully.');
+            AppStatusSnackBar.show(
+              context,
+              message: successMessage,
+              type: AppStatusSnackBarType.success,
+            );
             if (context.mounted && context.canPop()) {
               context.pop();
             }
