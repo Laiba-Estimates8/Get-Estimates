@@ -69,4 +69,42 @@ class FabricatorProfile {
     }
     return value.isEmpty ? 'U' : value;
   }
+
+  bool get hasFullName => fullName.trim().isNotEmpty;
+
+  bool get hasPhoneNumber => phoneNumber.trim().isNotEmpty;
+
+  bool get hasEmail => email.trim().isNotEmpty;
+
+  bool get hasAbout => about.trim().isNotEmpty;
+
+  int get profileCompletionTotalFields => 6;
+
+  int get profileCompletionCompletedFields {
+    var completed = 0;
+    if (hasFullName) {
+      completed += 1;
+    }
+    if (hasPhoneNumber) {
+      completed += 1;
+    }
+    if (hasEmail) {
+      completed += 1;
+    }
+    if (hasAbout) {
+      completed += 1;
+    }
+    if (hasWorkCategory) {
+      completed += 1;
+    }
+    if (hasCity) {
+      completed += 1;
+    }
+    return completed;
+  }
+
+  double get profileCompletionRatio =>
+      profileCompletionCompletedFields / profileCompletionTotalFields;
+
+  int get profileCompletionPercentage => (profileCompletionRatio * 100).round();
 }
