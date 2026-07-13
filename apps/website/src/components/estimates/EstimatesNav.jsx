@@ -1,9 +1,18 @@
 import { useEffect, useState } from "react";
 
 const GALLERY_SEARCH_EVENT = "get-estimates:gallery-search";
+const SEARCH_HINTS = [
+  "Main Gate",
+  "Room Door",
+  "kitchen",
+  "Bedroom",
+  "Living Room",
+  "Entrance Door",
+  "safety grills",
+];
 const LINKS = [
   { href: "#hero",     label: "Home" },
-   { href: "/inspiration-gallery", label: "inspiration gallery", isRoute: true },
+   { href: "/inspiration-gallery/", label: "inspiration gallery", isRoute: true },
   { href: "#ways",     label: "About" },
   { href: "/blog",     label: "Blog", isRoute: true },
   { href: "#faqs",     label: "FAQs" },
@@ -26,7 +35,7 @@ function isLinkActive(link, currentPath) {
   }
 
   if (currentPath === "/inspiration-gallery" || currentPath === "/inspiration-gallery/details") {
-    return link.href === "/inspiration-gallery";
+    return link.href === "/inspiration-gallery/";
   }
 
   if (link.isRoute) {
@@ -42,6 +51,7 @@ export function EstimatesNav({ currentPath = "/" }) {
   const [scrolled, setScrolled] = useState(isInnerPage);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [navSearchQuery, setNavSearchQuery] = useState(() => readGallerySearchQuery());
+  const [searchHintIndex, setSearchHintIndex] = useState(0);
   const logoSrc = !scrolled && !isInnerPage
     ? "/estimates-logo-white-text-transparent.png?v=1"
     : "/Asset 1.png?v=2";
@@ -66,6 +76,16 @@ export function EstimatesNav({ currentPath = "/" }) {
       window.removeEventListener(GALLERY_SEARCH_EVENT, syncSearch);
     };
   }, []);
+
+  useEffect(() => {
+    if (navSearchQuery.trim()) return undefined;
+
+    const timer = window.setInterval(() => {
+      setSearchHintIndex((current) => (current + 1) % SEARCH_HINTS.length);
+    }, 1800);
+
+    return () => window.clearInterval(timer);
+  }, [navSearchQuery]);
 
   const toggleMobileMenu = () => {
     setMobileMenuOpen(!mobileMenuOpen);
@@ -104,8 +124,8 @@ export function EstimatesNav({ currentPath = "/" }) {
 
     const trimmedQuery = navSearchQuery.trim();
     const targetUrl = trimmedQuery
-      ? `/inspiration-gallery?q=${encodeURIComponent(trimmedQuery)}`
-      : "/inspiration-gallery";
+      ? `/inspiration-gallery/?q=${encodeURIComponent(trimmedQuery)}`
+      : "/inspiration-gallery/";
 
     window.history.pushState({}, "", targetUrl);
 
@@ -169,9 +189,14 @@ export function EstimatesNav({ currentPath = "/" }) {
               className="est-nav__search-input"
               value={navSearchQuery}
               onChange={(event) => setNavSearchQuery(event.target.value)}
-              placeholder="Search main gate, room door, kitchen..."
+              placeholder=""
               aria-label="Search subcategories like main gate, room door, and kitchen"
             />
+            {!navSearchQuery ? (
+              <span className="est-nav__search-placeholder" aria-hidden="true">
+                {SEARCH_HINTS[searchHintIndex]}
+              </span>
+            ) : null}
           </form>
           <a href={currentPath === "/" ? "#get-started" : "/#get-started"} className="est-nav__pill est-nav__pill--solid">
             Get started

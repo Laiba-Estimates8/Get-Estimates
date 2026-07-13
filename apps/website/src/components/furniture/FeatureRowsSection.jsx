@@ -1,156 +1,150 @@
 import { useScrollRevealProgress } from "../../hooks/useScrollRevealProgress";
 
+
 const FEATURE_ROWS = [
   {
     id: "browse",
-    flip: false,
-    tag: "Step 01 - Design selection",
+    step: "01",
     title: "Choose the design direction before work begins",
     body: "Start with the inspiration gallery, compare rooms and product styles, then select the look, finish, and category that best fits the project.",
-    link: "Select a design",
-    href: "/inspiration-gallery",
     image: "browse",
-    imageSrc: "/feature-steps/design-selection-luxury.png",
+    imageSrc: "public\feature-steps\step 01.png",
     imageAlt: "Luxury design boards and multiple premium room concepts shown for design selection",
-    chips: [
-      { pos: "tl", icon: "01", label: "Select", value: "Design + finish" },
-      { pos: "br", icon: "+", label: "Shortlist", value: "Save clear ideas" },
-    ],
+    accent: "#2d6a4f",
+    accentLight: "rgba(45,106,79,0.10)",
   },
   {
     id: "estimate",
-    flip: true,
-    tag: "Step 02 - Measurements",
+    step: "02",
     title: "Collect accurate measurements from the user",
     body: "After the design is selected, collect room size, opening dimensions, wall lengths, placement notes, and site photos so the estimate starts from real project details.",
-    link: "Prepare measurements",
-    href: "/inspiration-gallery?category=space_designer&subcategory=kitchen",
     image: "estimate",
-    imageSrc: "/feature-steps/measurements-luxury.png",
+    imageSrc: "public\feature-steps\step 02.png",
     imageAlt: "Luxury kitchen consultation scene showing accurate measurement collection on site",
-    chips: [
-      { pos: "tl", icon: "02", label: "Measure", value: "Sizes + photos" },
-      { pos: "br", icon: "OK", label: "Confirm", value: "Site requirements" },
-    ],
+    accent: "#1a5c7a",
+    accentLight: "rgba(26,92,122,0.10)",
   },
   {
     id: "design",
-    flip: false,
-    tag: "Step 03 - Complete estimation",
+    step: "03",
     title: "Build a complete estimate from the selected design",
     body: "Use the chosen design and measurements to calculate materials, fabrication, installation, delivery, and finishing details before the project is approved.",
-    link: "Review estimate details",
-    href: "/inspiration-gallery?category=space_designer&subcategory=bedroom",
     image: "design",
-    imageSrc: "/feature-steps/complete-estimate-luxury.png",
+    imageSrc: "public\feature-steps\step 03.png",
     imageAlt: "Luxury bedroom planning scene with samples and drawings used for complete project estimation",
-    chips: [
-      { pos: "tl", icon: "03", label: "Estimate", value: "Material + labor" },
-      { pos: "br", icon: "$", label: "Budget", value: "Clear project cost" },
-    ],
+    accent: "#7a4a1a",
+    accentLight: "rgba(122,74,26,0.10)",
   },
   {
     id: "delivery",
-    flip: true,
-    tag: "Step 04 - Complete project",
+    step: "04",
     title: "Deliver the full project with installation in mind",
     body: "Move from approved estimate to fabrication, delivery, installation, and final finishing so the selected design becomes a completed project.",
-    link: "Plan project delivery",
-    href: "/inspiration-gallery?category=doors_gate&subcategory=main_gate",
     image: "delivery",
-    imageSrc: "/feature-steps/project-delivery-luxury.png",
+    imageSrc: "public\feature-steps\step 04.png",
     imageAlt: "Completed luxury villa entrance and custom gate representing full project delivery",
-    chips: [
-      { pos: "tl", icon: "04", label: "Deliver", value: "Fabricate + install" },
-      { pos: "br", icon: "#", label: "Finish", value: "Complete handover" },
-    ],
+    accent: "#4a2d6a",
+    accentLight: "rgba(74,45,106,0.10)",
   },
 ];
 
-function FeatureRow({ feature, index }) {
-  const [rowRef, progress] = useScrollRevealProgress({
-    endLineRatio: 0.62,
-    easing: 0.16,
+function FeatureCard({ feature, index }) {
+  const [cardRef, progress] = useScrollRevealProgress({
+    endLineRatio: 0.55,
+    easing: 0.12,
   });
-  const direction = feature.flip ? -1 : 1;
-  const isVisible = progress > 0.14;
-  const settle = 1 - progress;
 
-  const rowStyle = {
-    opacity: 0.46 + progress * 0.54,
-    transform: `translate3d(0, ${settle * 54}px, 0) scale(${0.968 + progress * 0.032})`,
-    filter: `blur(${settle * 1.5}px)`,
+  const isVisible = progress > 0.1;
+  const settle = 1 - progress;
+  const dir = index % 2 === 0 ? 1 : -1;
+
+  const cardStyle = {
+    opacity: Math.min(1, 0.3 + progress * 0.7),
+    transform: `translateY(${settle * 60}px) scale(${0.96 + progress * 0.04})`,
+    filter: `blur(${settle * 2}px)`,
+  };
+
+  const imageStyle = {
+    opacity: Math.min(1, 0.2 + progress * 0.8),
+    transform: `translateX(${dir * -1 * settle * 48}px) scale(${0.92 + progress * 0.08})`,
+    filter: `blur(${settle * 1.2}px) saturate(${0.7 + progress * 0.3})`,
   };
 
   const copyStyle = {
-    opacity: 0.28 + progress * 0.72,
-    transform: `translate3d(${direction * settle * 32}px, ${settle * 20}px, 0)`,
-    filter: `blur(${settle * 1.1}px)`,
-  };
-
-  const visualStyle = {
-    opacity: 0.4 + progress * 0.6,
-    transform: `translate3d(${direction * -1 * settle * 44}px, ${settle * 10}px, 0) scale(${0.95 + progress * 0.05}) rotateX(${settle * 4}deg) rotateY(${direction * settle * 7}deg)`,
-    filter: `blur(${settle * 0.8}px) saturate(${0.88 + progress * 0.12})`,
+    opacity: Math.min(1, 0.15 + progress * 0.85),
+    transform: `translateX(${dir * settle * 36}px) translateY(${settle * 14}px)`,
+    filter: `blur(${settle * 0.8}px)`,
   };
 
   return (
     <article
-      ref={rowRef}
-      data-reveal-row={index}
-      className={`est-feat${feature.flip ? " est-feat--flip" : ""}${isVisible ? " is-visible" : ""}`}
-      style={rowStyle}
+      ref={cardRef}
+      data-step={feature.step}
+      className={`sf-card${isVisible ? " sf-card--visible" : ""}`}
+      style={{ ...cardStyle, "--accent": feature.accent, "--accent-light": feature.accentLight }}
+      aria-label={`Step ${feature.step}: ${feature.title}`}
     >
-      <div className="est-feat__copy" style={copyStyle}>
-        <p className="est-feat__tag">{feature.tag}</p>
-        <h3 id={index === 0 ? "est-feats-title" : undefined} className="est-feat__title">
-          {feature.title}
-        </h3>
-        <p className="est-feat__body">{feature.body}</p>
-        <a href={feature.href} className="est-feat__link">
-          {feature.link} <span aria-hidden="true">-&gt;</span>
-        </a>
+      <div className="sf-card__icon" aria-hidden="true">
+        <WhatsAppIcon />
       </div>
 
-      <div className={`est-feat__visual est-feat__visual--${feature.image}`} style={visualStyle}>
+      <div
+        className={`sf-card__media sf-card__media--${feature.image}`}
+        style={imageStyle}
+      >
         <img
-          className="est-feat__image"
+          className="sf-card__img"
           src={feature.imageSrc}
           alt={feature.imageAlt}
           loading="lazy"
           draggable="false"
         />
-        <div className="est-feat__media" aria-hidden="true" />
-        {feature.chips.map((chip, chipIndex) => {
-          const chipSettle = Math.max(0, settle - chipIndex * 0.08);
-          const chipDirection = chip.pos === "tl" ? -1 : 1;
-          return (
-            <div
-              key={`${feature.id}-${chip.pos}`}
-              className={`est-feat__chip est-feat__chip--${chip.pos}`}
-              style={{
-                opacity: Math.min(1, 0.2 + progress * 1.15),
-                transform: `translate3d(${chipDirection * chipSettle * 20}px, ${chipSettle * 18}px, 0) scale(${0.9 + progress * 0.1})`,
-              }}
-            >
-              <div className="est-feat__chip-icon">{chip.icon}</div>
-              <div className="est-feat__chip-info">
-                <span className="est-feat__chip-label">{chip.label}</span>
-                <span>{chip.value}</span>
-              </div>
-            </div>
-          );
-        })}
+        <div className="sf-card__shimmer" aria-hidden="true" />
+        <div className="sf-card__watermark" aria-hidden="true">{feature.step}</div>
       </div>
+
+      <div className="sf-card__copy" style={copyStyle}>
+        <h3
+          id={index === 0 ? "est-feats-title" : undefined}
+          className="sf-card__title"
+        >
+          {feature.title}
+        </h3>
+        <p className="sf-card__body">{feature.body}</p>
+
+        <div className="sf-card__progress" aria-hidden="true">
+          <div
+            className="sf-card__progress-fill"
+            style={{ transform: `scaleX(${Math.max(0.06, progress)})` }}
+          />
+        </div>
+      </div>
+
+      <div className="sf-card__glow sf-card__glow--a" aria-hidden="true" />
+      <div className="sf-card__glow sf-card__glow--b" aria-hidden="true" />
     </article>
   );
 }
 
 export function FeatureRowsSection() {
   return (
-    <section className="est-feats est-feats--rows" id="features" aria-labelledby="est-feats-title">
-      <div className="est-feats__inner">
-        {FEATURE_ROWS.map((feature, index) => <FeatureRow key={feature.id} feature={feature} index={index} />)}
+    <section
+      className="sf-section"
+      id="features"
+      aria-labelledby="est-feats-title"
+    >
+      <header className="sf-section__header">
+        <p className="sf-section__eyebrow">How it works</p>
+        <h2 className="sf-section__heading">Four steps to a complete project</h2>
+        <p className="sf-section__sub">
+          From inspiration to installation - every step is tracked, measured, and priced.
+        </p>
+      </header>
+
+      <div className="sf-cards">
+        {FEATURE_ROWS.map((feature, index) => (
+          <FeatureCard key={feature.id} feature={feature} index={index} />
+        ))}
       </div>
     </section>
   );

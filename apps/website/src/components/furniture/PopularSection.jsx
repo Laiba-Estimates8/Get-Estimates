@@ -36,11 +36,7 @@ const POPULAR_SUB_CATEGORIES = [
 ];
 
 function subCategoryHref(item) {
-  const params = new URLSearchParams({
-    category: item.categoryId,
-    subcategory: item.subCategoryId,
-  });
-  return `/inspiration-gallery?${params.toString()}`;
+  return `/inspiration-gallery/${item.categoryId.replace(/_/g, "-")}/${item.subCategoryId.replace(/_/g, "-")}/`;
 }
 
 /** Slide in from the left viewport edge (use vw so offset is not limited by element width). */
@@ -68,7 +64,7 @@ export function PopularSection() {
               </h2>
             </div>
             <a
-              href="/inspiration-gallery"
+              href="/inspiration-gallery/"
               className="est-cats__all"
             >
               View all collections <span aria-hidden="true">→</span>

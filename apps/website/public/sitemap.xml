@@ -4,140 +4,206 @@
   xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"
 >
   <url>
-    <loc>https://get-estimates-website.web.app/</loc>
-    <lastmod>2026-07-01</lastmod>
+    <loc>https://getestimates.pk/</loc>
+    <lastmod>2026-07-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
     <image:image>
-      <image:loc>https://get-estimates-website.web.app/home-furnishing.jpg</image:loc>
+      <image:loc>https://getestimates.pk/home-furnishing.jpg</image:loc>
       <image:title>Get Estimates furniture and interior design inspiration</image:title>
     </image:image>
   </url>
   <url>
-    <loc>https://get-estimates-website.web.app/inspiration-gallery</loc>
-    <lastmod>2026-07-01</lastmod>
+    <loc>https://getestimates.pk/inspiration-gallery/</loc>
+    <lastmod>2026-07-13</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <image:image>
-      <image:loc>https://get-estimates-website.web.app/home-space-designer.jpg</image:loc>
+      <image:loc>https://getestimates.pk/home-space-designer.jpg</image:loc>
       <image:title>Live home design inspiration gallery</image:title>
     </image:image>
   </url>
   <url>
-    <loc>https://get-estimates-website.web.app/inspiration-gallery?category=doors_gate</loc>
-    <lastmod>2026-07-01</lastmod>
+    <loc>https://getestimates.pk/inspiration-gallery/doors-gate/</loc>
+    <lastmod>2026-07-13</lastmod>
     <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
+    <priority>0.75</priority>
     <image:image>
-      <image:loc>https://get-estimates-website.web.app/home-doors-gate.jpg</image:loc>
+      <image:loc>https://getestimates.pk/home-doors-gate.jpg</image:loc>
       <image:title>Doors and gates inspiration</image:title>
     </image:image>
   </url>
   <url>
-    <loc>https://get-estimates-website.web.app/inspiration-gallery?category=windows</loc>
-    <lastmod>2026-07-01</lastmod>
+    <loc>https://getestimates.pk/inspiration-gallery/doors-gate/main-gate/</loc>
+    <lastmod>2026-07-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/doors-gate/room-door/</loc>
+    <lastmod>2026-07-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/doors-gate/entrance-door/</loc>
+    <lastmod>2026-07-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/windows/</loc>
+    <lastmod>2026-07-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.75</priority>
     <image:image>
-      <image:loc>https://get-estimates-website.web.app/home-windows.jpg</image:loc>
+      <image:loc>https://getestimates.pk/home-windows.jpg</image:loc>
       <image:title>Windows inspiration</image:title>
     </image:image>
   </url>
   <url>
-    <loc>https://get-estimates-website.web.app/inspiration-gallery?category=railings_and_grills</loc>
-    <lastmod>2026-07-01</lastmod>
+    <loc>https://getestimates.pk/inspiration-gallery/railings-and-grills/</loc>
+    <lastmod>2026-07-13</lastmod>
     <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
+    <priority>0.75</priority>
     <image:image>
-      <image:loc>https://get-estimates-website.web.app/home-railings-grills.jpg</image:loc>
+      <image:loc>https://getestimates.pk/home-railings-grills.jpg</image:loc>
       <image:title>Railings and grills inspiration</image:title>
     </image:image>
   </url>
   <url>
-    <loc>https://get-estimates-website.web.app/inspiration-gallery?category=wardrobe_panels</loc>
-    <lastmod>2026-07-01</lastmod>
+    <loc>https://getestimates.pk/inspiration-gallery/railings-and-grills/railings/</loc>
+    <lastmod>2026-07-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/railings-and-grills/safety-grills/</loc>
+    <lastmod>2026-07-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/wardrobe-panels/</loc>
+    <lastmod>2026-07-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.75</priority>
     <image:image>
-      <image:loc>https://get-estimates-website.web.app/home-wardrobe-panels.jpg</image:loc>
+      <image:loc>https://getestimates.pk/home-wardrobe-panels.jpg</image:loc>
       <image:title>Wardrobes and panels inspiration</image:title>
     </image:image>
   </url>
   <url>
-    <loc>https://get-estimates-website.web.app/inspiration-gallery?category=space_designer</loc>
-    <lastmod>2026-07-01</lastmod>
+    <loc>https://getestimates.pk/inspiration-gallery/wardrobe-panels/kitchen-wardrobes/</loc>
+    <lastmod>2026-07-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/wardrobe-panels/clothing-wardrobes/</loc>
+    <lastmod>2026-07-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/wardrobe-panels/aluminium-panels/</loc>
+    <lastmod>2026-07-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/space-designer/</loc>
+    <lastmod>2026-07-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.75</priority>
     <image:image>
-      <image:loc>https://get-estimates-website.web.app/home-space-designer.jpg</image:loc>
+      <image:loc>https://getestimates.pk/home-space-designer.jpg</image:loc>
       <image:title>Room and space designer inspiration</image:title>
     </image:image>
   </url>
   <url>
-    <loc>https://get-estimates-website.web.app/inspiration-gallery?category=ceilings</loc>
-    <lastmod>2026-07-01</lastmod>
+    <loc>https://getestimates.pk/inspiration-gallery/space-designer/kitchen/</loc>
+    <lastmod>2026-07-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/space-designer/living-room/</loc>
+    <lastmod>2026-07-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/space-designer/bedroom/</loc>
+    <lastmod>2026-07-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/ceilings/</loc>
+    <lastmod>2026-07-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.75</priority>
     <image:image>
-      <image:loc>https://get-estimates-website.web.app/home-ceilings.jpg</image:loc>
+      <image:loc>https://getestimates.pk/home-ceilings.jpg</image:loc>
       <image:title>Ceiling design inspiration</image:title>
     </image:image>
   </url>
   <url>
-    <loc>https://get-estimates-website.web.app/inspiration-gallery?category=architecture</loc>
-    <lastmod>2026-07-01</lastmod>
+    <loc>https://getestimates.pk/inspiration-gallery/architecture/</loc>
+    <lastmod>2026-07-13</lastmod>
     <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
+    <priority>0.75</priority>
     <image:image>
-      <image:loc>https://get-estimates-website.web.app/home-architecture.jpg</image:loc>
+      <image:loc>https://getestimates.pk/home-architecture.jpg</image:loc>
       <image:title>Architecture inspiration</image:title>
     </image:image>
   </url>
   <url>
-    <loc>https://get-estimates-website.web.app/inspiration-gallery?category=furnishing</loc>
-    <lastmod>2026-07-01</lastmod>
+    <loc>https://getestimates.pk/inspiration-gallery/furnishing/</loc>
+    <lastmod>2026-07-13</lastmod>
     <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
+    <priority>0.75</priority>
     <image:image>
-      <image:loc>https://get-estimates-website.web.app/home-furnishing.jpg</image:loc>
+      <image:loc>https://getestimates.pk/home-furnishing.jpg</image:loc>
       <image:title>Furnishing inspiration</image:title>
     </image:image>
   </url>
   <url>
-    <loc>https://get-estimates-website.web.app/inspiration-gallery?category=marble_tiles</loc>
-    <lastmod>2026-07-01</lastmod>
+    <loc>https://getestimates.pk/inspiration-gallery/marble-tiles/</loc>
+    <lastmod>2026-07-13</lastmod>
     <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
+    <priority>0.75</priority>
     <image:image>
-      <image:loc>https://get-estimates-website.web.app/home-marble-tiles.jpg</image:loc>
+      <image:loc>https://getestimates.pk/home-marble-tiles.jpg</image:loc>
       <image:title>Marble and tiles inspiration</image:title>
     </image:image>
   </url>
   <url>
-    <loc>https://get-estimates-website.web.app/blog</loc>
-    <lastmod>2026-07-01</lastmod>
+    <loc>https://getestimates.pk/blog/</loc>
+    <lastmod>2026-07-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
     <image:image>
-      <image:loc>https://get-estimates-website.web.app/home-furnishing.jpg</image:loc>
+      <image:loc>https://getestimates.pk/home-furnishing.jpg</image:loc>
       <image:title>Interior design blog and furniture styling tips</image:title>
     </image:image>
   </url>
   <url>
-    <loc>https://get-estimates-website.web.app/faqs</loc>
-    <lastmod>2026-07-01</lastmod>
+    <loc>https://getestimates.pk/faqs/</loc>
+    <lastmod>2026-07-13</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://get-estimates-website.web.app/privacy-policy</loc>
-    <lastmod>2026-07-01</lastmod>
+    <loc>https://getestimates.pk/privacy-policy/</loc>
+    <lastmod>2026-07-13</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
-    <loc>https://get-estimates-website.web.app/terms-conditions</loc>
-    <lastmod>2026-07-01</lastmod>
+    <loc>https://getestimates.pk/terms-conditions/</loc>
+    <lastmod>2026-07-13</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>

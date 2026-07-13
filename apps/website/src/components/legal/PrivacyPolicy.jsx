@@ -27,7 +27,7 @@ export function PrivacyPolicy() {
             <ul className="legal-list">
               <li>Name and contact information (email, phone number, address)</li>
               <li>Project details and design preferences</li>
-              <li>Budget and timeline information</li>
+              <li>Project message details you choose to share</li>
               <li>Communication preferences</li>
               <li>Payment information (processed securely through third-party providers)</li>
             </ul>
@@ -159,7 +159,7 @@ export function PrivacyPolicy() {
               <p><strong>Get Estimates</strong></p>
               <p>Email: <a href="mailto:privacy@getestimates.com">privacy@getestimates.com</a></p>
               <p>Phone: <a href="tel:+15551234567">+1 (555) 123-4567</a></p>
-              <p>Address: 123 Design Avenue, New York, NY 10001</p>
+              <p>Address: Johar Town L 124</p>
             </div>
           </section>
         </div>

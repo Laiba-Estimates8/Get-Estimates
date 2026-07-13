@@ -31,38 +31,13 @@ const CONTACT_METHODS = [
     id: "visit",
     icon: "📍",
     title: "Visit showroom", 
-    value: "123 Design Ave, NYC",
+    value: "Johar Town L 124",
     description: "By appointment only",
     action: "#location"
   }
 ];
 
-const PROJECT_TYPE_LABELS = {
-  "living-room": "Living Room",
-  bedroom: "Bedroom",
-  "dining-room": "Dining Room",
-  office: "Home Office",
-  "full-home": "Full Home Design",
-  consultation: "Design Consultation",
-};
-
-const BUDGET_LABELS = {
-  "under-5k": "Under PKR 500,000",
-  "5k-15k": "PKR 500,000 - PKR 1,500,000",
-  "15k-30k": "PKR 1,500,000 - PKR 3,000,000",
-  "30k-50k": "PKR 3,000,000 - PKR 5,000,000",
-  "50k-plus": "PKR 5,000,000+",
-};
-
-const TIMELINE_LABELS = {
-  asap: "ASAP",
-  "1-month": "Within 1 month",
-  "3-months": "Within 3 months",
-  "6-months": "Within 6 months",
-  flexible: "Flexible",
-};
-
-async function sendContactEmail({ contactEmail, formData, projectTypeLabel, budgetLabel, timelineLabel }) {
+async function sendContactEmail({ contactEmail, formData }) {
   const response = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(contactEmail)}`, {
     method: "POST",
     headers: {
@@ -76,9 +51,7 @@ async function sendContactEmail({ contactEmail, formData, projectTypeLabel, budg
       fullName: formData.name,
       email: formData.email,
       phone: formData.phone || "Not provided",
-      projectType: projectTypeLabel,
-      budgetRange: budgetLabel,
-      timeline: timelineLabel,
+      whatsapp: formData.whatsapp || "Not provided",
       message: formData.message || "No additional details provided.",
     }),
   });
@@ -101,9 +74,7 @@ export function ContactSection() {
     name: "",
     email: "",
     phone: "",
-    projectType: "",
-    budget: "",
-    timeline: "",
+    whatsapp: "",
     message: ""
   });
 
@@ -124,26 +95,14 @@ export function ContactSection() {
     setIsSubmitting(true);
     setSubmitMessage({ type: "", text: "" });
 
-    const projectTypeLabel = PROJECT_TYPE_LABELS[formData.projectType] || "Not selected";
-    const budgetLabel = BUDGET_LABELS[formData.budget] || "Not selected";
-    const timelineLabel = TIMELINE_LABELS[formData.timeline] || "Not selected";
-
     try {
       await sendContactEmail({
         contactEmail,
         formData,
-        projectTypeLabel,
-        budgetLabel,
-        timelineLabel,
       });
 
       try {
-        await submitContactLead({
-          ...formData,
-          projectTypeLabel,
-          budgetLabel,
-          timelineLabel,
-        });
+        await submitContactLead(formData);
       } catch {
         // Keep email delivery as the primary success path.
       }
@@ -152,9 +111,7 @@ export function ContactSection() {
         name: "",
         email: "",
         phone: "",
-        projectType: "",
-        budget: "",
-        timeline: "",
+        whatsapp: "",
         message: "",
       });
       setHasAgreed(false);
@@ -304,69 +261,20 @@ export function ContactSection() {
                   />
                 </div>
 
-                {/* Project Type */}
+                {/* WhatsApp */}
                 <div className="form-field">
-                  <label className="form-field__label" htmlFor="projectType">
-                    Project type *
+                  <label className="form-field__label" htmlFor="whatsapp">
+                    WhatsApp number
                   </label>
-                  <select
-                    id="projectType"
-                    name="projectType"
-                    value={formData.projectType}
+                  <input
+                    type="tel"
+                    id="whatsapp"
+                    name="whatsapp"
+                    value={formData.whatsapp}
                     onChange={handleInputChange}
-                    className="form-field__select"
-                    required
-                  >
-                    <option value="">Select project type</option>
-                    <option value="living-room">Living Room</option>
-                    <option value="bedroom">Bedroom</option>
-                    <option value="dining-room">Dining Room</option>
-                    <option value="office">Home Office</option>
-                    <option value="full-home">Full Home Design</option>
-                    <option value="consultation">Design Consultation</option>
-                  </select>
-                </div>
-
-                {/* Budget */}
-                <div className="form-field">
-                  <label className="form-field__label" htmlFor="budget">
-                    Budget range
-                  </label>
-                  <select
-                    id="budget"
-                    name="budget"
-                    value={formData.budget}
-                    onChange={handleInputChange}
-                    className="form-field__select"
-                  >
-                    <option value="">Select budget</option>
-                    <option value="under-5k">Under PKR 500,000</option>
-                    <option value="5k-15k">PKR 500,000 - PKR 1,500,000</option>
-                    <option value="15k-30k">PKR 1,500,000 - PKR 3,000,000</option>
-                    <option value="30k-50k">PKR 3,000,000 - PKR 5,000,000</option>
-                    <option value="50k-plus">PKR 5,000,000+</option>
-                  </select>
-                </div>
-
-                {/* Timeline */}
-                <div className="form-field">
-                  <label className="form-field__label" htmlFor="timeline">
-                    Timeline
-                  </label>
-                  <select
-                    id="timeline"
-                    name="timeline"
-                    value={formData.timeline}
-                    onChange={handleInputChange}
-                    className="form-field__select"
-                  >
-                    <option value="">Select timeline</option>
-                    <option value="asap">ASAP</option>
-                    <option value="1-month">Within 1 month</option>
-                    <option value="3-months">Within 3 months</option>
-                    <option value="6-months">Within 6 months</option>
-                    <option value="flexible">Flexible</option>
-                  </select>
+                    className="form-field__input"
+                    placeholder="+92 300 1234567"
+                  />
                 </div>
 
                 {/* Message */}
