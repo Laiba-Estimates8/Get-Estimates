@@ -201,6 +201,76 @@ class ProfileRepositoryImpl implements ProfileRepository {
   }
 
   @override
+  Future<Result<void>> updateCurrentProfilePhoto(String localPath) async {
+    final traceId = FabricatorLogger.traceId('profile-repo');
+    final stopwatch = Stopwatch()..start();
+    FabricatorLogger.repositoryWriteStart(
+      feature: 'profile',
+      route: 'edit_profile',
+      operation: 'updateCurrentProfilePhoto',
+      traceId: traceId,
+    );
+    try {
+      await _remoteDataSource.updateCurrentProfilePhoto(localPath);
+      final refreshed = await _remoteDataSource.loadProfile();
+      await _localDataSource.saveCurrentProfile(refreshed.toLocalModel());
+      FabricatorLogger.repositoryWriteSuccess(
+        feature: 'profile',
+        route: 'edit_profile',
+        operation: 'updateCurrentProfilePhoto',
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: traceId,
+      );
+      return const Success<void>(null);
+    } catch (error) {
+      FabricatorLogger.repositoryWriteError(
+        feature: 'profile',
+        route: 'edit_profile',
+        operation: 'updateCurrentProfilePhoto',
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: traceId,
+        error: error,
+      );
+      return ResultFailure(_mapFailure(error));
+    }
+  }
+
+  @override
+  Future<Result<void>> removeCurrentProfilePhoto() async {
+    final traceId = FabricatorLogger.traceId('profile-repo');
+    final stopwatch = Stopwatch()..start();
+    FabricatorLogger.repositoryWriteStart(
+      feature: 'profile',
+      route: 'edit_profile',
+      operation: 'removeCurrentProfilePhoto',
+      traceId: traceId,
+    );
+    try {
+      await _remoteDataSource.removeCurrentProfilePhoto();
+      final refreshed = await _remoteDataSource.loadProfile();
+      await _localDataSource.saveCurrentProfile(refreshed.toLocalModel());
+      FabricatorLogger.repositoryWriteSuccess(
+        feature: 'profile',
+        route: 'edit_profile',
+        operation: 'removeCurrentProfilePhoto',
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: traceId,
+      );
+      return const Success<void>(null);
+    } catch (error) {
+      FabricatorLogger.repositoryWriteError(
+        feature: 'profile',
+        route: 'edit_profile',
+        operation: 'removeCurrentProfilePhoto',
+        durationMs: stopwatch.elapsedMilliseconds,
+        traceId: traceId,
+        error: error,
+      );
+      return ResultFailure(_mapFailure(error));
+    }
+  }
+
+  @override
   Future<Result<void>> signOut() async {
     final traceId = FabricatorLogger.traceId('profile-repo');
     final stopwatch = Stopwatch()..start();

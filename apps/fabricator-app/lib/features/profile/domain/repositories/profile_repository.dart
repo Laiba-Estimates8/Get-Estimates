@@ -9,6 +9,10 @@ abstract class ProfileRepository {
 
   Future<Result<void>> updateCurrentProfile(UpdateFabricatorProfileInput input);
 
+  Future<Result<void>> updateCurrentProfilePhoto(String localPath);
+
+  Future<Result<void>> removeCurrentProfilePhoto();
+
   Future<Result<void>> signOut();
 
   Future<Result<void>> requestCurrentAccountDeletion();

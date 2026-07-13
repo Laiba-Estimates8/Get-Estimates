@@ -1,11 +1,15 @@
 import 'dart:async';
 
 import 'package:app/features/profile/application/usecases/load_profile_usecase.dart';
+import 'package:app/features/profile/application/usecases/remove_profile_photo_usecase.dart';
 import 'package:app/features/profile/application/usecases/update_profile_usecase.dart';
+import 'package:app/features/profile/application/usecases/update_profile_photo_usecase.dart';
 import 'package:app/features/profile/domain/entities/fabricator_profile.dart';
 import 'package:app/features/profile/domain/entities/update_fabricator_profile_input.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
+enum EditProfileSuccessAction { saveProfile, updatePhoto, removePhoto }
 
 @immutable
 class EditProfileState {
@@ -13,7 +17,7 @@ class EditProfileState {
     required this.loading,
     required this.saving,
     required this.profile,
-    required this.saved,
+    required this.successAction,
     this.error,
   });
 
@@ -21,42 +25,53 @@ class EditProfileState {
     : loading = true,
       saving = false,
       profile = null,
-      saved = false,
+      successAction = null,
       error = null;
 
   final bool loading;
   final bool saving;
   final FabricatorProfile? profile;
-  final bool saved;
+  final EditProfileSuccessAction? successAction;
   final String? error;
 
   EditProfileState copyWith({
     bool? loading,
     bool? saving,
     FabricatorProfile? profile,
-    bool? saved,
+    EditProfileSuccessAction? successAction,
     String? error,
     bool clearError = false,
+    bool clearSuccessAction = false,
   }) {
     return EditProfileState(
       loading: loading ?? this.loading,
       saving: saving ?? this.saving,
       profile: profile ?? this.profile,
-      saved: saved ?? this.saved,
+      successAction: clearSuccessAction
+          ? null
+          : successAction ?? this.successAction,
       error: clearError ? null : error ?? this.error,
     );
   }
 }
 
 class EditProfileCubit extends Cubit<EditProfileState> {
-  EditProfileCubit(this._loadProfile, this._updateProfile)
-    : super(const EditProfileState.initial());
+  EditProfileCubit(
+    this._loadProfile,
+    this._updateProfile,
+    this._updateProfilePhoto,
+    this._removeProfilePhoto,
+  ) : super(const EditProfileState.initial());
 
   final LoadProfileUseCase _loadProfile;
   final UpdateProfileUseCase _updateProfile;
+  final UpdateProfilePhotoUseCase _updateProfilePhoto;
+  final RemoveProfilePhotoUseCase _removeProfilePhoto;
 
   Future<void> initialize() async {
-    emit(state.copyWith(loading: true, saved: false, clearError: true));
+    emit(
+      state.copyWith(loading: true, clearError: true, clearSuccessAction: true),
+    );
     final result = await _loadProfile();
     result.when(
       success: (profile) {
@@ -64,8 +79,8 @@ class EditProfileCubit extends Cubit<EditProfileState> {
           state.copyWith(
             loading: false,
             profile: profile,
-            saved: false,
             clearError: true,
+            clearSuccessAction: true,
           ),
         );
       },
@@ -76,31 +91,14 @@ class EditProfileCubit extends Cubit<EditProfileState> {
   }
 
   Future<void> save(UpdateFabricatorProfileInput input) async {
-    emit(state.copyWith(saving: true, saved: false, clearError: true));
+    emit(
+      state.copyWith(saving: true, clearError: true, clearSuccessAction: true),
+    );
     final result = await _updateProfile(input);
     result.when(
       success: (_) async {
-        final refreshed = await _loadProfile();
-        refreshed.when(
-          success: (profile) {
-            emit(
-              state.copyWith(
-                saving: false,
-                profile: profile,
-                saved: true,
-                clearError: true,
-              ),
-            );
-          },
-          failure: (failure) {
-            emit(
-              state.copyWith(
-                saving: false,
-                saved: true,
-                error: failure.message,
-              ),
-            );
-          },
+        await _refreshAfterSuccessfulAction(
+          EditProfileSuccessAction.saveProfile,
         );
       },
       failure: (failure) {
@@ -109,10 +107,71 @@ class EditProfileCubit extends Cubit<EditProfileState> {
     );
   }
 
-  void clearSavedFlag() {
-    if (!state.saved) {
+  Future<void> updatePhoto(String localPath) async {
+    emit(
+      state.copyWith(saving: true, clearError: true, clearSuccessAction: true),
+    );
+    final result = await _updateProfilePhoto(localPath);
+    result.when(
+      success: (_) async {
+        await _refreshAfterSuccessfulAction(
+          EditProfileSuccessAction.updatePhoto,
+        );
+      },
+      failure: (failure) {
+        emit(state.copyWith(saving: false, error: failure.message));
+      },
+    );
+  }
+
+  Future<void> removePhoto() async {
+    emit(
+      state.copyWith(saving: true, clearError: true, clearSuccessAction: true),
+    );
+    final result = await _removeProfilePhoto();
+    result.when(
+      success: (_) async {
+        await _refreshAfterSuccessfulAction(
+          EditProfileSuccessAction.removePhoto,
+        );
+      },
+      failure: (failure) {
+        emit(state.copyWith(saving: false, error: failure.message));
+      },
+    );
+  }
+
+  Future<void> _refreshAfterSuccessfulAction(
+    EditProfileSuccessAction action,
+  ) async {
+    final refreshed = await _loadProfile();
+    refreshed.when(
+      success: (profile) {
+        emit(
+          state.copyWith(
+            saving: false,
+            profile: profile,
+            successAction: action,
+            clearError: true,
+          ),
+        );
+      },
+      failure: (failure) {
+        emit(
+          state.copyWith(
+            saving: false,
+            successAction: action,
+            error: failure.message,
+          ),
+        );
+      },
+    );
+  }
+
+  void clearSuccessAction() {
+    if (state.successAction == null) {
       return;
     }
-    emit(state.copyWith(saved: false, clearError: true));
+    emit(state.copyWith(clearSuccessAction: true, clearError: true));
   }
 }

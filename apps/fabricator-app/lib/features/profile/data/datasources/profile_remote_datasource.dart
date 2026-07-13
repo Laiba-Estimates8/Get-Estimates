@@ -314,40 +314,9 @@ class ProfileRemoteDataSource {
     final fullName = input.fullName.trim();
     final email = input.email.trim();
     final about = input.about.trim();
-    final profileImagePath = input.profileImagePath?.trim() ?? '';
-    final shouldRemoveProfileImage = input.removeProfileImage;
-    final currentUserSnapshot = await _firestore
-        .collection('users')
-        .doc(activeUser.uid)
-        .get();
-    final currentUserData = currentUserSnapshot.data();
-    final existingProfileImageStoragePath =
-        currentUserData?['photoStoragePath']?.toString().trim() ?? '';
-    String? profileImageUrl;
-    String? profileImageStoragePath;
     if (fullName.isNotEmpty) {
       try {
         await activeUser.updateDisplayName(fullName);
-      } catch (_) {}
-    }
-    if (shouldRemoveProfileImage) {
-      await _deleteProfilePhotoIfPresent(existingProfileImageStoragePath);
-      try {
-        await activeUser.updatePhotoURL(null);
-      } catch (_) {}
-    } else if (profileImagePath.isNotEmpty) {
-      final uploaded = await _uploadProfilePhoto(
-        uid: activeUser.uid,
-        localPath: profileImagePath,
-      );
-      profileImageUrl = uploaded['url'];
-      profileImageStoragePath = uploaded['storagePath'];
-      if (existingProfileImageStoragePath.isNotEmpty &&
-          existingProfileImageStoragePath != profileImageStoragePath) {
-        await _deleteProfilePhotoIfPresent(existingProfileImageStoragePath);
-      }
-      try {
-        await activeUser.updatePhotoURL(profileImageUrl);
       } catch (_) {}
     }
 
@@ -372,17 +341,6 @@ class ProfileRemoteDataSource {
       'about': about,
       'updatedAt': FieldValue.serverTimestamp(),
     };
-    if (profileImageUrl != null) {
-      usersPayload['photoUrl'] = profileImageUrl;
-    }
-    if (profileImageStoragePath != null) {
-      usersPayload['photoStoragePath'] = profileImageStoragePath;
-    }
-    if (shouldRemoveProfileImage) {
-      usersPayload['photoUrl'] = FieldValue.delete();
-      usersPayload['profileImageUrl'] = FieldValue.delete();
-      usersPayload['photoStoragePath'] = FieldValue.delete();
-    }
     await _firestore
         .collection('users')
         .doc(activeUser.uid)
@@ -396,49 +354,75 @@ class ProfileRemoteDataSource {
       'durationMs': usersStopwatch.elapsedMilliseconds,
       'traceId': traceId,
     });
-    final fabricatorStopwatch = Stopwatch()..start();
-    FabricatorLogger.info('firestore_write_start', {
-      'feature': 'profile',
-      'route': 'edit_profile',
-      'collection': 'fabricators',
-      'documentPath': 'fabricators/{uid}',
-      'uid': activeUser.uid,
-      'traceId': traceId,
-      'phone': phoneNumber,
-    });
-    final fabricatorsPayload = <String, Object?>{
-      'fullName': fullName,
-      'name': fullName,
-      'phoneNumber': phoneNumber,
-      'phone': phoneNumber,
-      'email': email,
-      'about': about,
+  }
+
+  Future<void> updateCurrentProfilePhoto(String localPath) async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw FirebaseAuthException(
+        code: 'user-not-found',
+        message: 'Sign in again to save changes.',
+      );
+    }
+    final normalizedLocalPath = localPath.trim();
+    if (normalizedLocalPath.isEmpty) {
+      throw FirebaseException(
+        plugin: 'firebase_storage',
+        message: 'Choose a profile photo first.',
+      );
+    }
+    final currentUserSnapshot = await _firestore
+        .collection('users')
+        .doc(user.uid)
+        .get();
+    final currentUserData = currentUserSnapshot.data();
+    final existingProfileImageStoragePath =
+        currentUserData?['photoStoragePath']?.toString().trim() ?? '';
+    final uploaded = await _uploadProfilePhoto(
+      uid: user.uid,
+      localPath: normalizedLocalPath,
+    );
+    final profileImageUrl = uploaded['url'] ?? '';
+    final profileImageStoragePath = uploaded['storagePath'] ?? '';
+    if (existingProfileImageStoragePath.isNotEmpty &&
+        existingProfileImageStoragePath != profileImageStoragePath) {
+      await _deleteProfilePhotoIfPresent(existingProfileImageStoragePath);
+    }
+    try {
+      await user.updatePhotoURL(profileImageUrl);
+    } catch (_) {}
+    await _firestore.collection('users').doc(user.uid).set({
+      'photoUrl': profileImageUrl,
+      'photoStoragePath': profileImageStoragePath,
       'updatedAt': FieldValue.serverTimestamp(),
-    };
-    if (profileImageUrl != null) {
-      fabricatorsPayload['photoUrl'] = profileImageUrl;
+    }, SetOptions(merge: true));
+  }
+
+  Future<void> removeCurrentProfilePhoto() async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw FirebaseAuthException(
+        code: 'user-not-found',
+        message: 'Sign in again to save changes.',
+      );
     }
-    if (profileImageStoragePath != null) {
-      fabricatorsPayload['photoStoragePath'] = profileImageStoragePath;
-    }
-    if (shouldRemoveProfileImage) {
-      fabricatorsPayload['photoUrl'] = FieldValue.delete();
-      fabricatorsPayload['profileImageUrl'] = FieldValue.delete();
-      fabricatorsPayload['photoStoragePath'] = FieldValue.delete();
-    }
-    await _firestore
-        .collection('fabricators')
-        .doc(activeUser.uid)
-        .set(fabricatorsPayload, SetOptions(merge: true));
-    FabricatorLogger.info('firestore_write_success', {
-      'feature': 'profile',
-      'route': 'edit_profile',
-      'collection': 'fabricators',
-      'documentPath': 'fabricators/{uid}',
-      'uid': activeUser.uid,
-      'durationMs': fabricatorStopwatch.elapsedMilliseconds,
-      'traceId': traceId,
-    });
+    final currentUserSnapshot = await _firestore
+        .collection('users')
+        .doc(user.uid)
+        .get();
+    final currentUserData = currentUserSnapshot.data();
+    final existingProfileImageStoragePath =
+        currentUserData?['photoStoragePath']?.toString().trim() ?? '';
+    await _deleteProfilePhotoIfPresent(existingProfileImageStoragePath);
+    try {
+      await user.updatePhotoURL(null);
+    } catch (_) {}
+    await _firestore.collection('users').doc(user.uid).set({
+      'photoUrl': FieldValue.delete(),
+      'profileImageUrl': FieldValue.delete(),
+      'photoStoragePath': FieldValue.delete(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
   }
 
   Future<Map<String, String>> _uploadProfilePhoto({
@@ -587,31 +571,31 @@ class ProfileRemoteDataSource {
     required Map<String, dynamic>? verificationData,
   }) {
     final fullName = _firstNonEmpty(
-      fabricatorData?['fullName'],
-      fabricatorData?['name'],
       userData?['fullName'],
       userData?['name'],
+      fabricatorData?['fullName'],
+      fabricatorData?['name'],
       authUser?.displayName,
     );
     final phoneNumber = _firstNonEmpty(
-      fabricatorData?['phoneNumber'],
-      fabricatorData?['phone'],
       userData?['phoneNumber'],
       userData?['phone'],
+      fabricatorData?['phoneNumber'],
+      fabricatorData?['phone'],
       authUser?.phoneNumber,
     );
     final email = _firstNonEmpty(
-      fabricatorData?['email'],
-      fabricatorData?['contactEmail'],
       userData?['email'],
       userData?['contactEmail'],
+      fabricatorData?['email'],
+      fabricatorData?['contactEmail'],
       authUser?.email,
     );
     final about = _firstNonEmpty(
+      userData?['about'],
       fabricatorData?['about'],
       fabricatorData?['bio'],
       fabricatorData?['description'],
-      userData?['about'],
     );
     final workCategoryCode = _firstNonEmpty(
       fabricatorData?['workCategoryCode'],
