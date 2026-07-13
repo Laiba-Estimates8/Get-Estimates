@@ -859,6 +859,7 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
         'vendorName': bid.bidderName,
         'companyName': bid.companyName,
         'avatarUrl': bid.avatarUrl,
+        'bidProjectId': RouteArgs.string(RouteArgs.fromContext(context), 'bidProjectId'),
       },
     );
   }
