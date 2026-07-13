@@ -181,7 +181,9 @@ class _ProfilePageState extends State<ProfilePage> {
                       ),
                       ProfileHeader(
                         profile: profile,
-                        onEdit: () => _showMessage('Edit profile tapped'),
+                        onEdit: () {
+                          context.pushNamed(AppRouter.fabricatorEditProfile);
+                        },
                       ),
                       ProfileDetailsPanel(
                         profile: profile,
@@ -223,8 +225,7 @@ class ProfileHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final safeTop = MediaQuery.paddingOf(context).top;
-    final topSpace = math.max(82.0, safeTop + 58.0);
+    const topSpace = 12.0;
 
     return Container(
       color: AppPalette.headerBackground,
