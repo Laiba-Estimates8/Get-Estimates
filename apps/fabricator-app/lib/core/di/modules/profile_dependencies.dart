@@ -1,8 +1,10 @@
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/features/profile/application/usecases/load_profile_usecase.dart';
+import 'package:app/features/profile/application/usecases/remove_profile_photo_usecase.dart';
 import 'package:app/features/profile/application/usecases/request_account_deletion_usecase.dart';
 import 'package:app/features/profile/application/usecases/sign_out_usecase.dart';
 import 'package:app/features/profile/application/usecases/update_profile_usecase.dart';
+import 'package:app/features/profile/application/usecases/update_profile_photo_usecase.dart';
 import 'package:app/features/profile/application/usecases/watch_profile_usecase.dart';
 import 'package:app/features/profile/data/datasources/profile_local_datasource.dart';
 import 'package:app/features/profile/data/datasources/profile_remote_datasource.dart';
@@ -52,6 +54,16 @@ void registerProfileDependencies(GetIt getIt) {
       () => UpdateProfileUseCase(getIt<ProfileRepository>()),
     );
   }
+  if (!getIt.isRegistered<UpdateProfilePhotoUseCase>()) {
+    getIt.registerLazySingleton<UpdateProfilePhotoUseCase>(
+      () => UpdateProfilePhotoUseCase(getIt<ProfileRepository>()),
+    );
+  }
+  if (!getIt.isRegistered<RemoveProfilePhotoUseCase>()) {
+    getIt.registerLazySingleton<RemoveProfilePhotoUseCase>(
+      () => RemoveProfilePhotoUseCase(getIt<ProfileRepository>()),
+    );
+  }
   if (!getIt.isRegistered<SignOutUseCase>()) {
     getIt.registerLazySingleton<SignOutUseCase>(
       () => SignOutUseCase(getIt<ProfileRepository>()),
@@ -76,6 +88,8 @@ void registerProfileDependencies(GetIt getIt) {
       () => EditProfileCubit(
         getIt<LoadProfileUseCase>(),
         getIt<UpdateProfileUseCase>(),
+        getIt<UpdateProfilePhotoUseCase>(),
+        getIt<RemoveProfilePhotoUseCase>(),
       ),
     );
   }

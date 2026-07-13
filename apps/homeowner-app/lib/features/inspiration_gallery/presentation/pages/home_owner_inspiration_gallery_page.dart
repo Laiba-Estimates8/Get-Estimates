@@ -83,6 +83,7 @@ class _HomeOwnerInspirationGalleryPageState
   String _routeWindowMaterialType = '';
   int _routeWindowPanelCount = 0;
   bool _routeWindowEstimatesPresent = false;
+  String _routeExitRouteName = '';
   bool _routeArgsRead = false;
   InspirationProduct? _pendingRouteInspirationProduct;
   String? _pendingHomeSearchCategoryId;
@@ -131,6 +132,7 @@ class _HomeOwnerInspirationGalleryPageState
     _routeWindowPanelCount = RouteArgs.intValue(args, 'windowPanelCount') ?? 0;
     final we = args['windowEstimates'];
     _routeWindowEstimatesPresent = we is List && we.isNotEmpty;
+    _routeExitRouteName = RouteArgs.string(args, 'galleryExitRoute') ?? '';
     _initPresetFiltersFromRoute();
     _ensureGallerySubscription();
     _loadGalleryItems();
@@ -2042,10 +2044,14 @@ class _HomeOwnerInspirationGalleryPageState
           return;
         }
         final target =
-            _routeFlowKind == 'exteriorPlot' ||
-                _routeFlowKind == 'exteriorPlotAll'
+            _routeExitRouteName.isNotEmpty
+            ? _routeExitRouteName
+            : _routeFlowKind == 'exteriorPlot' ||
+                  _routeFlowKind == 'exteriorPlotAll'
             ? AppRouter.homeOwnerExteriorPlotSizes
-            : AppRouter.homeOwnerSpaceDesigner;
+            : _routeFlowKind == 'spaceDesigner'
+            ? AppRouter.homeOwnerSpaceDesigner
+            : AppRouter.homeOwnerInterface;
         AppRouter.go(context, target);
       },
     );

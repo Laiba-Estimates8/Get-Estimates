@@ -219,7 +219,7 @@ export function TermsConditions() {
               <p><strong>Get Estimates</strong></p>
               <p>Email: <a href="mailto:legal@getestimates.com">legal@getestimates.com</a></p>
               <p>Phone: <a href="tel:+15551234567">+1 (555) 123-4567</a></p>
-              <p>Address: 123 Design Avenue, New York, NY 10001</p>
+              <p>Address: Johar Town L 124</p>
             </div>
           </section>
         </div>

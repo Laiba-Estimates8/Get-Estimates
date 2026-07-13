@@ -1,14 +1,57 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-const SITE_URL = "https://get-estimates-website.web.app";
+const SITE_URL = "https://getestimates.pk";
 const DIST_DIR = path.resolve("dist");
 const BASE_HTML_PATH = path.join(DIST_DIR, "index.html");
 const DEFAULT_IMAGE = "/home-furnishing.jpg";
+const galleryRoutes = [
+  ["Doors & Gates", "/inspiration-gallery/doors-gate/", "/home-doors-gate.jpg"],
+  ["Main Gate", "/inspiration-gallery/doors-gate/main-gate/", "/subcategories/main-gate.jpg"],
+  ["Room Door", "/inspiration-gallery/doors-gate/room-door/", "/subcategories/room-door.jpg"],
+  ["Entrance Door", "/inspiration-gallery/doors-gate/entrance-door/", "/subcategories/entrance-door.jpg"],
+  ["Windows", "/inspiration-gallery/windows/", "/home-windows.jpg"],
+  ["Railings & Grills", "/inspiration-gallery/railings-and-grills/", "/home-railings-grills.jpg"],
+  ["Railings", "/inspiration-gallery/railings-and-grills/railings/", "/subcategories/railings.jpg"],
+  ["Safety Grills", "/inspiration-gallery/railings-and-grills/safety-grills/", "/subcategories/safety-grills.jpg"],
+  ["Wardrobes & Panels", "/inspiration-gallery/wardrobe-panels/", "/home-wardrobe-panels.jpg"],
+  ["Kitchen Wardrobes", "/inspiration-gallery/wardrobe-panels/kitchen-wardrobes/", "/subcategories/kitchen-wardrobes.jpg"],
+  ["Clothing Wardrobes", "/inspiration-gallery/wardrobe-panels/clothing-wardrobes/", "/subcategories/clothing-wardrobes.jpg"],
+  ["Aluminium Panels", "/inspiration-gallery/wardrobe-panels/aluminium-panels/", "/subcategories/aluminium-panels.jpg"],
+  ["Space Designer", "/inspiration-gallery/space-designer/", "/home-space-designer.jpg"],
+  ["Kitchen", "/inspiration-gallery/space-designer/kitchen/", "/subcategories/kitchen.jpg"],
+  ["Living Room", "/inspiration-gallery/space-designer/living-room/", "/subcategories/living-room.jpg"],
+  ["Bedroom", "/inspiration-gallery/space-designer/bedroom/", "/subcategories/bedroom.jpg"],
+  ["Ceilings", "/inspiration-gallery/ceilings/", "/home-ceilings.jpg"],
+  ["Architecture", "/inspiration-gallery/architecture/", "/home-architecture.jpg"],
+  ["Furnishing", "/inspiration-gallery/furnishing/", "/home-furnishing.jpg"],
+  ["Marble & Tiles", "/inspiration-gallery/marble-tiles/", "/home-marble-tiles.jpg"],
+].map(([label, routePath, image]) => ({
+  path: routePath,
+  title: `${label} Design Inspiration & Estimates | Get Estimates`,
+  description: `Explore ${label.toLowerCase()} design inspiration, compare real project ideas, and request a clear estimate from Get Estimates.`,
+  image,
+  type: "website",
+  keywords: `${label.toLowerCase()} inspiration, ${label.toLowerCase()} design, home project estimates, Get Estimates`,
+  structuredData: [
+    webPageSchema({
+      type: "CollectionPage",
+      path: routePath,
+      title: `${label} Design Inspiration & Estimates | Get Estimates`,
+      description: `Explore ${label.toLowerCase()} design inspiration, compare real project ideas, and request a clear estimate from Get Estimates.`,
+      image,
+    }),
+    breadcrumbSchema([
+      ["Home", "/"],
+      ["Inspiration Gallery", "/inspiration-gallery/"],
+      [label, routePath],
+    ]),
+  ],
+}));
 
 const routes = [
   {
-    path: "/blog",
+    path: "/blog/",
     title: "Interior Design Blog | Furniture Styling Tips | Get Estimates",
     description:
       "Read practical furniture styling tips, room design ideas, lighting rules, storage advice, and home inspiration from Get Estimates.",
@@ -32,7 +75,7 @@ const routes = [
     ],
   },
   {
-    path: "/inspiration-gallery",
+    path: "/inspiration-gallery/",
     title: "Inspiration Gallery | Live Home Design Ideas | Get Estimates",
     description:
       "Browse live home design inspiration for doors, windows, railings, wardrobes, ceilings, room design, furnishing, and marble or tile projects.",
@@ -43,7 +86,7 @@ const routes = [
     structuredData: [
       webPageSchema({
         type: "CollectionPage",
-        path: "/inspiration-gallery",
+        path: "/inspiration-gallery/",
         title: "Inspiration Gallery | Live Home Design Ideas | Get Estimates",
         description:
           "Browse live home design inspiration for doors, windows, railings, wardrobes, ceilings, room design, furnishing, and marble or tile projects.",
@@ -51,12 +94,12 @@ const routes = [
       }),
       breadcrumbSchema([
         ["Home", "/"],
-        ["Inspiration Gallery", "/inspiration-gallery"],
+        ["Inspiration Gallery", "/inspiration-gallery/"],
       ]),
     ],
   },
   {
-    path: "/faqs",
+    path: "/faqs/",
     title: "FAQs | Home Estimates, Delivery & Design Help | Get Estimates",
     description:
       "Find answers about estimates, furniture categories, live inspiration gallery, delivery, installation, and support.",
@@ -79,7 +122,7 @@ const routes = [
     ],
   },
   {
-    path: "/privacy-policy",
+    path: "/privacy-policy/",
     title: "Privacy Policy | Get Estimates",
     description:
       "Learn how Get Estimates collects, uses, protects, and manages information submitted through the website.",
@@ -101,7 +144,7 @@ const routes = [
     ],
   },
   {
-    path: "/terms-conditions",
+    path: "/terms-conditions/",
     title: "Terms and Conditions | Get Estimates",
     description:
       "Review the terms for using Get Estimates, requesting estimates, browsing inspiration, and contacting support.",
@@ -122,6 +165,7 @@ const routes = [
       ]),
     ],
   },
+  ...galleryRoutes,
 ];
 
 function absoluteUrl(value = "/") {
@@ -185,8 +229,8 @@ function buildSnapshotHtml(baseHtml, route) {
   let html = baseHtml;
 
   html = html.replace(/<title>[\s\S]*?<\/title>/, `<title>${escapedTitle}</title>`);
-  html = replaceTag(html, /<meta name="description" content="[^"]*" \/>/, `<meta name="description" content="${escapedDescription}" />`);
-  html = replaceTag(html, /<meta name="keywords" content="[^"]*" \/>/, `<meta name="keywords" content="${escapedKeywords}" />`);
+  html = replaceTag(html, /<meta\s+name="description"\s+content="[^"]*"\s*\/>/, `<meta name="description" content="${escapedDescription}" />`);
+  html = replaceTag(html, /<meta\s+name="keywords"\s+content="[^"]*"\s*\/>/, `<meta name="keywords" content="${escapedKeywords}" />`);
   html = replaceTag(html, /<link rel="canonical" href="[^"]*" \/>/, `<link rel="canonical" href="${canonical}" />`);
   html = replaceTag(
     html,
@@ -201,7 +245,7 @@ function buildSnapshotHtml(baseHtml, route) {
   html = replaceTag(html, /<meta property="og:title" content="[^"]*" \/>/, `<meta property="og:title" content="${escapedTitle}" />`);
   html = replaceTag(
     html,
-    /<meta property="og:description" content="[^"]*" \/>/,
+    /<meta\s+property="og:description"\s+content="[^"]*"\s*\/>/,
     `<meta property="og:description" content="${escapedDescription}" />`,
   );
   html = replaceTag(html, /<meta property="og:type" content="[^"]*" \/>/, `<meta property="og:type" content="${route.type || "website"}" />`);
@@ -211,7 +255,7 @@ function buildSnapshotHtml(baseHtml, route) {
   html = replaceTag(html, /<meta name="twitter:title" content="[^"]*" \/>/, `<meta name="twitter:title" content="${escapedTitle}" />`);
   html = replaceTag(
     html,
-    /<meta name="twitter:description" content="[^"]*" \/>/,
+    /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/>/,
     `<meta name="twitter:description" content="${escapedDescription}" />`,
   );
   html = replaceTag(html, /<meta name="twitter:image" content="[^"]*" \/>/, `<meta name="twitter:image" content="${image}" />`);

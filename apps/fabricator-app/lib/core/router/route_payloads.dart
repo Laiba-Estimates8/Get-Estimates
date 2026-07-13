@@ -76,6 +76,29 @@ class FabricatorOriginRoutePayload implements RoutePayload {
   }
 }
 
+class FabricatorPastProjectRoutePayload implements RoutePayload {
+  const FabricatorPastProjectRoutePayload({this.projectId = '', this.popRoute});
+
+  final String projectId;
+  final String? popRoute;
+
+  @override
+  Map<String, dynamic> toArgumentsMap() {
+    return <String, dynamic>{
+      'projectId': projectId,
+      if (popRoute != null) 'popRoute': popRoute,
+    };
+  }
+
+  static FabricatorPastProjectRoutePayload fromObject(Object? extra) {
+    final args = RoutePayloadArgs.fromExtra(extra);
+    return FabricatorPastProjectRoutePayload(
+      projectId: RouteArgs.string(args, 'projectId') ?? '',
+      popRoute: RouteArgs.string(args, 'popRoute'),
+    );
+  }
+}
+
 class BidChatRoutePayload implements RoutePayload {
   const BidChatRoutePayload({
     required this.bidProjectId,

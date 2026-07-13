@@ -28,6 +28,18 @@ const KNOWN_ROUTES = new Set([
   "/qr-portal",
 ]);
 
+function normalizeRoutePath(path = "/") {
+  return path === "/" ? "/" : path.replace(/\/+$/, "");
+}
+
+function isKnownAppRoute(path = "/") {
+  const normalizedPath = normalizeRoutePath(path);
+  return (
+    KNOWN_ROUTES.has(normalizedPath) ||
+    normalizedPath.startsWith("/inspiration-gallery/")
+  );
+}
+
 function PageLoader() {
   return (
     <div className="estimates-page route-loader" aria-live="polite" aria-busy="true">
@@ -40,14 +52,14 @@ function PageLoader() {
 }
 
 export function AppRouter() {
-  const [currentPath, setCurrentPath] = useState(window.location.pathname);
+  const [currentPath, setCurrentPath] = useState(normalizeRoutePath(window.location.pathname));
   const [isPageLoading, setIsPageLoading] = useState(false);
-  const isKnownRoute = KNOWN_ROUTES.has(currentPath);
+  const isKnownRoute = isKnownAppRoute(currentPath);
 
   useEffect(() => {
     const handlePopState = () => {
       setIsPageLoading(true);
-      setCurrentPath(window.location.pathname);
+      setCurrentPath(normalizeRoutePath(window.location.pathname));
       window.setTimeout(() => setIsPageLoading(false), 120);
     };
 
@@ -143,7 +155,7 @@ export function AppRouter() {
   const navigate = (path) => {
     setIsPageLoading(true);
     window.history.pushState({}, "", path);
-    setCurrentPath(window.location.pathname);
+    setCurrentPath(normalizeRoutePath(window.location.pathname));
 
     const hash = path.includes("#") ? path.split("#")[1] : "";
     if (hash) {
@@ -279,7 +291,9 @@ export function AppRouter() {
       return <QrPortalPage />;
     
     default:
-      return isKnownRoute
+      return currentPath.startsWith("/inspiration-gallery/")
+        ? <InspirationGalleryPage />
+        : isKnownRoute
         ? <EstimatesLandingChrome />
         : <EstimatesLandingChrome />;
     }

@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/homeowner-app`.
 
 ## Latest Entries
 
+- [2026-07-13](./2026-07-13.md) - Normalized fallback marketplace scope labels across homeowner bid chat, project summary, and messaging surfaces.
 - [2026-07-11](./2026-07-11.md) - Added a full homeowner offline-first master plan covering estimates, drafts, designs, assets, and the inspiration gallery.
 - [2026-07-10](./2026-07-10.md) - Changed homeowner marketplace bid posts to store only one shared `FWC-*` routing code for fabricator matching.
 - [2026-07-09](./2026-07-09.md) - Changed the homeowner product-details hero carousel to fit images by height instead of cropping with cover.

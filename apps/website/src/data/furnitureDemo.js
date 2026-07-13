@@ -301,21 +301,21 @@ export const INSPIRATION_GALLERY = [
 export const TESTIMONIALS = [
   {
     quote:
-      "“I am not reviewing only the customer support but the overall theme, design & functions. I chose customer support because everything was super professional, responded & helped me with a couple of things extremely fast. Would recommend them from the bottom of my heart!”",
-    name: "Jane Cooper",
-    role: "Happy customer",
+      "We shortlisted gate designs here, understood the finish we wanted, and then discussed pricing with much more confidence. It saved us a lot of confusion before starting work on our home.",
+    name: "Ahmed Raza",
+    role: "Homeowner, Lahore",
   },
   {
     quote:
-      "“You have lots of templates to choose, and also customization of header, footer and popup! I have an issue during my personalization, and the author of the template helped me quickly and so well. If I have to do a woocommerce website again, I'll buy a new license. Super recommended!!”",
-    name: "thecreativesocietyie",
-    role: "Happy customer",
+      "The inspiration gallery made it easy for our family to compare kitchen and wardrobe ideas in one place. We agreed on a direction quickly and moved ahead without wasting time.",
+    name: "Fatima Khalid",
+    role: "Homeowner, Islamabad",
   },
   {
     quote:
-      "“The design of this theme is awesome! I had a couple of questions about configuring the settings and the team came in and helped resolve my issue, which is always nice when the developers care to help the customers. I definitely recommend this theme and team!”",
-    name: "Leslie Alexander",
-    role: "Happy customer",
+      "What I liked most was that the designs did not feel random. We could explore real styles, understand what suited our rooms, and feel prepared before speaking to a fabricator.",
+    name: "Usman Siddiqui",
+    role: "Homeowner, Karachi",
   },
 ];
 
@@ -336,9 +336,10 @@ export const BLOG_POSTS = [
 ];
 
 export const FOOTER = {
-  collections: "Modern Farmhouse Mid-century modern Rustic Traditional California Casual Coastal",
-  topSelling: "Living Room Dining Room Bedroom Kids Furniture Home Decor",
-  quickLinks: "Home About Us Shop Blog Contact",
-  support: "Help Center Terms of Services FAQs Refund Policy",
+  collections: "Main Gates Room Doors Entrance Doors Railings Safety Grills Kitchen Cabinets Ceilings",
+  topSelling: "Living Room Bedroom Bathroom Home Office Dining Room Study Room Windows Marble Finishes",
+  quickLinks: "Home About Inspiration Gallery Blog FAQs Contact",
+  support: "Help Center Estimate Support Vendor Guidance Privacy Policy Terms and Conditions",
   copyright: "Copyright, Get Estimates 2026.",
 };
+

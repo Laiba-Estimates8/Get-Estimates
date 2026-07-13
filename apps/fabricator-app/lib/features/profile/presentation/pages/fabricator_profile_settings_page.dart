@@ -11,6 +11,7 @@ import 'package:app/features/auth/domain/entities/fabricator_auth_intent.dart';
 import 'package:app/features/auth/presentation/widgets/fabricator_auth_gate.dart';
 import 'package:app/features/profile/domain/entities/fabricator_profile.dart';
 import 'package:app/features/profile/presentation/cubit/profile_cubit.dart';
+import 'package:app/features/profile/presentation/widgets/fabricator_profile_photo_widgets.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_back_title_header_row.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
@@ -19,14 +20,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
-class FabricatorProfilePage extends StatefulWidget {
-  const FabricatorProfilePage({super.key});
+class FabricatorProfileSettingsPage extends StatefulWidget {
+  const FabricatorProfileSettingsPage({super.key});
 
   @override
-  State<FabricatorProfilePage> createState() => _FabricatorProfilePageState();
+  State<FabricatorProfileSettingsPage> createState() =>
+      _FabricatorProfileSettingsPageState();
 }
 
-class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
+class _FabricatorProfileSettingsPageState
+    extends State<FabricatorProfileSettingsPage> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
   late final Future<FabricatorAuthAccessState> _accessStateFuture;
@@ -397,25 +400,31 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
         children: [
           Row(
             children: [
-              Container(
-                width: data.sr(58).clamp(52.0, 60.0),
-                height: data.sr(58).clamp(52.0, 60.0),
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                    colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
-                  ),
+              InkWell(
+                onTap: isGuestProfile || isReadOnlyProfile
+                    ? null
+                    : () => context.pushNamed(AppRouter.fabricatorMyProfile),
+                borderRadius: BorderRadius.circular(
+                  data.sr(58).clamp(52.0, 60.0) / 2,
                 ),
-                child: Center(
-                  child: Text(
-                    profile.initials,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: data.sp(20).clamp(16.0, 20.0),
-                      fontWeight: FontWeight.w400,
+                child: Container(
+                  width: data.sr(58).clamp(52.0, 60.0),
+                  height: data.sr(58).clamp(52.0, 60.0),
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
                     ),
+                  ),
+                  child: FabricatorProfileAvatarImage(
+                    initials: profile.initials,
+                    imageUrl: profile.profileImageUrl,
+                    size: data.sr(58).clamp(52.0, 60.0),
+                    backgroundColor: Colors.transparent,
+                    textColor: Colors.white,
+                    placeholderIconColor: Colors.white,
                   ),
                 ),
               ),
@@ -475,6 +484,10 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
             ],
           ),
           SizedBox(height: data.sy(16)),
+          if (!isGuestProfile && !isReadOnlyProfile) ...[
+            _buildProfileCompletionCard(context, data, profile),
+            SizedBox(height: data.sy(16)),
+          ],
           Row(
             children: [
               Icon(Icons.phone_outlined, color: textColor, size: data.sr(16)),
@@ -609,6 +622,94 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
             },
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildProfileCompletionCard(
+    BuildContext context,
+    ResponsivePageData data,
+    FabricatorProfile profile,
+  ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final completion = profile.profileCompletionPercentage;
+    final helperText = completion >= 100
+        ? 'Your profile is complete and ready for users.'
+        : 'Complete the missing details from Edit Profile to strengthen trust.';
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => context.pushNamed(AppRouter.fabricatorEditProfile),
+        borderRadius: BorderRadius.circular(data.sr(14)),
+        child: Container(
+          width: double.infinity,
+          padding: EdgeInsets.all(data.sx(14).clamp(12.0, 14.0)),
+          decoration: BoxDecoration(
+            color: isDark
+                ? AppColors.darkSurfaceElevated
+                : const Color.fromRGBO(76, 143, 112, 0.08),
+            borderRadius: BorderRadius.circular(data.sr(14)),
+            border: Border.all(
+              color: isDark
+                  ? AppColors.darkBorder.withValues(alpha: 0.9)
+                  : const Color.fromRGBO(76, 143, 112, 0.2),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Profile completion',
+                      style: TextStyle(
+                        color: isDark ? AppColors.darkText : Colors.black,
+                        fontSize: data.sp(13).clamp(12.0, 13.0),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '$completion%',
+                    style: TextStyle(
+                      color: const Color(0xFF4C8F70),
+                      fontSize: data.sp(14).clamp(12.0, 14.0),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+              SizedBox(height: data.sy(10)),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(data.sr(999)),
+                child: LinearProgressIndicator(
+                  value: profile.profileCompletionRatio,
+                  minHeight: data.sy(8).clamp(6.0, 8.0),
+                  backgroundColor: isDark
+                      ? AppColors.darkBorder.withValues(alpha: 0.8)
+                      : const Color.fromRGBO(76, 143, 112, 0.12),
+                  valueColor: const AlwaysStoppedAnimation<Color>(
+                    Color(0xFF4C8F70),
+                  ),
+                ),
+              ),
+              SizedBox(height: data.sy(8)),
+              Text(
+                helperText,
+                style: TextStyle(
+                  color: isDark
+                      ? AppColors.darkMutedText
+                      : const Color(0xFF6A7282),
+                  fontSize: data.sp(12).clamp(11.0, 12.0),
+                  fontWeight: FontWeight.w400,
+                  height: 1.35,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

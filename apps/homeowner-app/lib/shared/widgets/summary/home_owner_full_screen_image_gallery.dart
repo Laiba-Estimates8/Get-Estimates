@@ -277,9 +277,11 @@ class _FullScreenZoomImageSlide extends StatefulWidget {
 
 class _FullScreenZoomImageSlideState extends State<_FullScreenZoomImageSlide> {
   static const _zoomedScaleThreshold = 1.02;
+  static const _doubleTapZoomScale = 3.0;
 
   final TransformationController _transformController =
       TransformationController();
+  TapDownDetails? _doubleTapDetails;
 
   @override
   void initState() {
@@ -337,24 +339,65 @@ class _FullScreenZoomImageSlideState extends State<_FullScreenZoomImageSlide> {
     Widget viewerChild = Stack(
       fit: StackFit.expand,
       children: [
-        InteractiveViewer(
-          transformationController: _transformController,
-          minScale: 1,
-          maxScale: 5,
-          panEnabled: true,
-          scaleEnabled: true,
-          clipBehavior: Clip.none,
-          child: SizedBox.expand(
-            child: HomeOwnerSummaryImageTile(
-              uri: widget.uri,
-              fit: BoxFit.contain,
-              fallbackAsset: widget.fallbackAsset,
-              showNetworkProgress: true,
-              progressPlaceholder: _fullScreenImageLoadingPlaceholder(),
-              memCacheWidth: 1440,
-              memCacheHeight: 1440,
-            ),
-          ),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            void handleDoubleTap() {
+              final currentScale =
+                  _transformController.value.getMaxScaleOnAxis();
+              if (currentScale > _zoomedScaleThreshold) {
+                _resetZoom(notifyParent: true);
+                return;
+              }
+
+              final tapPosition =
+                  _doubleTapDetails?.localPosition ??
+                  Offset(
+                    constraints.maxWidth / 2,
+                    constraints.maxHeight / 2,
+                  );
+              final translateX =
+                  constraints.maxWidth / 2 -
+                  (tapPosition.dx * _doubleTapZoomScale);
+              final translateY =
+                  constraints.maxHeight / 2 -
+                  (tapPosition.dy * _doubleTapZoomScale);
+
+              final zoomedMatrix = Matrix4.identity()
+                ..setEntry(0, 0, _doubleTapZoomScale)
+                ..setEntry(1, 1, _doubleTapZoomScale)
+                ..setEntry(0, 3, translateX)
+                ..setEntry(1, 3, translateY);
+
+              _transformController.value = zoomedMatrix;
+            }
+
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onDoubleTapDown: (details) {
+                _doubleTapDetails = details;
+              },
+              onDoubleTap: handleDoubleTap,
+              child: InteractiveViewer(
+                transformationController: _transformController,
+                minScale: 1,
+                maxScale: 5,
+                panEnabled: true,
+                scaleEnabled: true,
+                clipBehavior: Clip.none,
+                child: SizedBox.expand(
+                  child: HomeOwnerSummaryImageTile(
+                    uri: widget.uri,
+                    fit: BoxFit.contain,
+                    fallbackAsset: widget.fallbackAsset,
+                    showNetworkProgress: true,
+                    progressPlaceholder: _fullScreenImageLoadingPlaceholder(),
+                    memCacheWidth: 1440,
+                    memCacheHeight: 1440,
+                  ),
+                ),
+              ),
+            );
+          },
         ),
         Positioned(
           top: 0,

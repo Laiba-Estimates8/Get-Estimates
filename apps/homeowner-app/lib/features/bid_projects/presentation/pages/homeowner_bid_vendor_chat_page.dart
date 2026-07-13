@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:app/app/router/app_router.dart';
 import 'package:app/features/messaging/data/support/bid_chat_image_encode.dart';
 import 'package:app/features/messaging/data/support/bid_chat_incoming_feedback.dart';
 import 'package:app/features/messaging/data/repositories/homeowner_messaging_center.dart';
@@ -12,11 +13,27 @@ import 'package:app/features/bid_projects/data/repositories/firestore_bid_projec
 import 'package:app/features/bid_projects/domain/entities/bid_project_models.dart';
 import 'package:app/features/bid_projects/presentation/widgets/home_owner_marketplace_estimate_price_card.dart'
     show bidProjectEstimatedAmountPkr;
+import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+
+String _normalizeBidProjectLabel(String value) {
+  final cleaned = value
+      .trim()
+      .replaceAll(RegExp(r'[_-]+'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ');
+  if (cleaned.isEmpty) return value.trim();
+  return cleaned
+      .split(' ')
+      .map((word) {
+        if (word.isEmpty) return word;
+        return '${word[0].toUpperCase()}${word.substring(1).toLowerCase()}';
+      })
+      .join(' ');
+}
 
 class HomeOwnerBidVendorChatPage extends StatefulWidget {
   const HomeOwnerBidVendorChatPage({super.key});
@@ -53,6 +70,8 @@ class _HomeOwnerBidVendorChatPageState
   bool _proposalCardCollapsed = false;
 
   bool _busyImage = false;
+  String _companyName = '';
+  String _avatarUrl = '';
 
   @override
   void didChangeDependencies() {
@@ -63,6 +82,8 @@ class _HomeOwnerBidVendorChatPageState
     _bidProjectId = RouteArgs.string(a, 'bidProjectId') ?? '';
     _vendorId = RouteArgs.string(a, 'vendorId') ?? '';
     _peerTitle = RouteArgs.string(a, 'peerTitle') ?? 'Chat';
+    _companyName = RouteArgs.string(a, 'companyName') ?? '';
+    _avatarUrl = RouteArgs.string(a, 'avatarUrl') ?? '';
     HomeownerMessagingCenter.instance.ensureStarted();
     if (_bidProjectId.isNotEmpty && _vendorId.isNotEmpty) {
       _chatContextStream = FirestoreHomeownerBidProjectsRepository.instance
@@ -216,11 +237,51 @@ class _HomeOwnerBidVendorChatPageState
 
   String _formatPkr(int v) => 'PKR ${_pkrFmt.format(v)}';
 
+  String _resolveAvatarUrl(Map<String, dynamic>? response) {
+    final map = response ?? const <String, dynamic>{};
+    final direct =
+        (map['photoUrl'] ??
+                map['photoURL'] ??
+                map['profileImageUrl'] ??
+                map['profileImage'] ??
+                map['avatarUrl'] ??
+                map['imageUrl'] ??
+                '')
+            .toString()
+            .trim();
+    if (direct.isNotEmpty) return direct;
+    return _avatarUrl.trim();
+  }
+
+  String _resolveCompanyName(Map<String, dynamic>? response) {
+    final map = response ?? const <String, dynamic>{};
+    final direct =
+        (map['companyName'] ?? map['vendorCompany'] ?? '').toString().trim();
+    if (direct.isNotEmpty) return direct;
+    return _companyName.trim();
+  }
+
+  void _openFabricatorProfile({Map<String, dynamic>? response}) {
+    AppRouter.push(
+      context,
+      AppRouter.homeOwnerFabricatorProfile,
+      arguments: {
+        'vendorId': _vendorId,
+        'vendorName': _peerTitle,
+        'companyName': _resolveCompanyName(response),
+        'avatarUrl': _resolveAvatarUrl(response),
+        'bidProjectId': _bidProjectId,
+      },
+    );
+  }
+
   String _projectTitleLine(Map<String, dynamic> project) {
     var t = (project['projectTitle'] ?? '').toString().trim();
     if (t.isEmpty) {
       final scope = (project['scope'] ?? '').toString().trim();
-      t = scope.isNotEmpty ? scope : 'Marketplace project';
+      t = scope.isNotEmpty
+          ? _normalizeBidProjectLabel(scope)
+          : 'Marketplace project';
     }
     return t;
   }
@@ -231,7 +292,9 @@ class _HomeOwnerBidVendorChatPageState
       (project['estimatePayload'] as Map?)?.cast<String, dynamic>() ?? const {},
     );
     final parts = <String>[];
-    if (scope.isNotEmpty && scope != 'windows') parts.add(scope);
+    if (scope.isNotEmpty && scope != 'windows') {
+      parts.add(_normalizeBidProjectLabel(scope));
+    }
     if (scope == 'windows') {
       final n = payload['panelCount'] ?? payload['windowCount'];
       if (n is num) parts.add('${n.round()} windows');
@@ -242,7 +305,9 @@ class _HomeOwnerBidVendorChatPageState
     final mat = (payload['material'] ?? payload['materialLabel'])
         ?.toString()
         .trim();
-    if (mat != null && mat.isNotEmpty) parts.add(mat);
+    if (mat != null && mat.isNotEmpty) {
+      parts.add(_normalizeBidProjectLabel(mat));
+    }
     return parts.join(' · ');
   }
 
@@ -437,7 +502,7 @@ class _HomeOwnerBidVendorChatPageState
         if (_bidProjectId.isEmpty || _vendorId.isEmpty) {
           return Column(
             children: [
-              _buildHeader(context, data, 'Chat'),
+              _buildHeader(context, data, 'Chat', avatarUrl: _avatarUrl),
               Expanded(
                 child: Center(
                   child: Padding(
@@ -459,7 +524,6 @@ class _HomeOwnerBidVendorChatPageState
 
         return Column(
           children: [
-            _buildHeader(context, data, _peerTitle),
             Expanded(
               child: StreamBuilder<HomeownerBidChatContext?>(
                 stream: _chatContextStream,
@@ -471,6 +535,14 @@ class _HomeOwnerBidVendorChatPageState
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      _buildHeader(
+                        context,
+                        data,
+                        _peerTitle,
+                        avatarUrl: _resolveAvatarUrl(response),
+                        onAvatarTap: () =>
+                            _openFabricatorProfile(response: response),
+                      ),
                       if (project != null &&
                           response != null &&
                           !_proposalCardCollapsed)
@@ -592,6 +664,13 @@ class _HomeOwnerBidVendorChatPageState
                                             showAvatar: true,
                                             showName: showName,
                                             time: _timeLabel(message.createdAt),
+                                            avatarUrl: _resolveAvatarUrl(
+                                              response,
+                                            ),
+                                            onAvatarTap: () =>
+                                                _openFabricatorProfile(
+                                                  response: response,
+                                                ),
                                           ),
                                   );
                                 },
@@ -612,7 +691,10 @@ class _HomeOwnerBidVendorChatPageState
   Widget _buildHeader(
     BuildContext context,
     ResponsivePageData data,
-    String title,
+    String title, {
+    String avatarUrl = '',
+    VoidCallback? onAvatarTap,
+  }
   ) {
     return Container(
       width: double.infinity,
@@ -652,21 +734,38 @@ class _HomeOwnerBidVendorChatPageState
             ),
           ),
           SizedBox(width: data.sx(12)),
-          Container(
-            width: data.sr(44),
-            height: data.sr(44),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? AppColors.darkBorder
-                    : const Color(0xFF4A5565),
+          InkWell(
+            onTap: onAvatarTap,
+            borderRadius: BorderRadius.circular(data.sr(22)),
+            child: Container(
+              width: data.sr(44),
+              height: data.sr(44),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? AppColors.darkBorder
+                      : const Color(0xFF4A5565),
+                ),
               ),
-            ),
-            child: Icon(
-              Icons.handyman_outlined,
-              color: AppColors.primaryGrStart,
-              size: data.sr(24),
+              clipBehavior: Clip.antiAlias,
+              child: avatarUrl.trim().isNotEmpty
+                  ? FirestoreImage(
+                      uri: avatarUrl.trim(),
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                      height: double.infinity,
+                      placeholder: Icon(
+                        Icons.handyman_outlined,
+                        color: AppColors.primaryGrStart,
+                        size: data.sr(24),
+                      ),
+                    )
+                  : Icon(
+                      Icons.handyman_outlined,
+                      color: AppColors.primaryGrStart,
+                      size: data.sr(24),
+                    ),
             ),
           ),
           SizedBox(width: data.sx(12)),
@@ -696,23 +795,42 @@ class _HomeOwnerBidVendorChatPageState
     required bool showAvatar,
     required bool showName,
     required String time,
+    String avatarUrl = '',
+    VoidCallback? onAvatarTap,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (showAvatar)
-          Container(
-            width: data.sr(40),
-            height: data.sr(40),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: AppColors.primaryGrStart),
-            ),
-            child: Icon(
-              Icons.handyman_outlined,
-              size: data.sr(22),
-              color: AppColors.primaryGrStart,
+          InkWell(
+            onTap: onAvatarTap,
+            borderRadius: BorderRadius.circular(data.sr(20)),
+            child: Container(
+              width: data.sr(40),
+              height: data.sr(40),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: AppColors.primaryGrStart),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: avatarUrl.trim().isNotEmpty
+                  ? FirestoreImage(
+                      uri: avatarUrl.trim(),
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                      height: double.infinity,
+                      placeholder: Icon(
+                        Icons.handyman_outlined,
+                        size: data.sr(22),
+                        color: AppColors.primaryGrStart,
+                      ),
+                    )
+                  : Icon(
+                      Icons.handyman_outlined,
+                      size: data.sr(22),
+                      color: AppColors.primaryGrStart,
+                    ),
             ),
           ),
         if (showAvatar) SizedBox(width: data.sx(10)),

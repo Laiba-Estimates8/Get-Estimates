@@ -15,7 +15,7 @@ export function FinalCtaSection() {
 
         <div className="est-final__cta-row">
           <a href="#popular" className="est-final__btn est-final__btn--solid">
-            Browse Furniture
+            Browse Designs
           </a>
           <a href="#contact" className="est-final__btn est-final__btn--ghost">
             Schedule Consultation

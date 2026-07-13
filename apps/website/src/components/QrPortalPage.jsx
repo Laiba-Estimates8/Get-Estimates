@@ -14,7 +14,7 @@ const portalCards = [
     description:
       "Open the GetEstimates login journey instantly on mobile. Scan this QR to continue with your authenticated access flow.",
     qrSrc: LOGIN_QR_SRC,
-    link: "https://get-estimates-website.web.app/login",
+    link: "https://getestimates.pk/login",
   },
   {
     key: "signup",
@@ -23,7 +23,7 @@ const portalCards = [
     description:
       "New users can jump straight into account creation. Scan this QR to start the signup flow from any device.",
     qrSrc: SIGNUP_QR_SRC,
-    link: "https://get-estimates-website.web.app/signup",
+    link: "https://getestimates.pk/signup",
   },
 ];
 

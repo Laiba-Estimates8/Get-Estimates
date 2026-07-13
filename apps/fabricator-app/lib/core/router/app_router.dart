@@ -38,7 +38,11 @@ import 'package:app/features/messaging/presentation/pages/fabricator_live_chat_p
 import 'package:app/features/estimates/main_gate/presentation/pages/fabricator_main_gate_estimate_page.dart';
 import 'package:app/features/messaging/presentation/pages/fabricator_messages_page.dart';
 import 'package:app/features/notifications/presentation/pages/fabricator_notification_page.dart';
-import 'package:app/features/profile/presentation/pages/fabricator_profile_page.dart';
+import 'package:app/features/past_projects/presentation/pages/fabricator_edit_past_project_page.dart';
+import 'package:app/features/past_projects/presentation/pages/fabricator_past_project_details_page.dart';
+import 'package:app/features/past_projects/presentation/pages/fabricator_past_projects_page.dart';
+import 'package:app/features/profile/presentation/pages/fabricator_my_profile_page.dart';
+import 'package:app/features/profile/presentation/pages/fabricator_profile_settings_page.dart';
 import 'package:app/features/bid_projects/presentation/pages/fabricator_project_bids_page.dart';
 import 'package:app/features/shell/presentation/pages/fabricator_projects_page.dart';
 import 'package:app/features/estimates/safety_grills/presentation/pages/fabricator_safety_grills_dimensions_page.dart';
@@ -115,11 +119,16 @@ class AppRouter {
   static const fabricatorEstimates = RouteNames.fabricatorEstimates;
   static const fabricatorProjects = RouteNames.fabricatorProjects;
   static const fabricatorProfile = RouteNames.fabricatorProfile;
+  static const fabricatorMyProfile = RouteNames.fabricatorMyProfile;
   static const String fabricatorProfilePopRouteKey = 'profilePopRoute';
   static const String fabricatorProfileUserIdKey = 'profileUserId';
   static const String fabricatorProfileReadOnlyKey = 'profileReadOnly';
   static const String fabricatorPopRouteKey = 'fabricatorPopRoute';
   static const fabricatorEditProfile = RouteNames.fabricatorEditProfile;
+  static const fabricatorPastProjects = RouteNames.fabricatorPastProjects;
+  static const fabricatorPastProjectDetails =
+      RouteNames.fabricatorPastProjectDetails;
+  static const fabricatorEditPastProject = RouteNames.fabricatorEditPastProject;
   static const fabricatorHelp = RouteNames.fabricatorHelp;
   static const fabricatorLiveChat = RouteNames.fabricatorLiveChat;
   static const fabricatorBidChat = RouteNames.fabricatorBidChat;
@@ -393,7 +402,11 @@ class AppRouter {
       ),
       _route(
         path: fabricatorProfile,
-        builder: (_) => const FabricatorProfilePage(),
+        builder: (_) => const FabricatorProfileSettingsPage(),
+      ),
+      _route(
+        path: fabricatorMyProfile,
+        builder: (_) => const FabricatorMyProfilePage(),
       ),
       _route(
         path: fabricatorEditProfile,
@@ -401,6 +414,30 @@ class AppRouter {
           routeName: fabricatorEditProfile,
           routeArguments: _args(state),
           child: const FabricatorEditProfilePage(),
+        ),
+      ),
+      _route(
+        path: fabricatorPastProjects,
+        builder: (state) => FabricatorProtectedRouteGate(
+          routeName: fabricatorPastProjects,
+          routeArguments: _args(state),
+          child: const FabricatorPastProjectsPage(),
+        ),
+      ),
+      _route(
+        path: fabricatorPastProjectDetails,
+        builder: (state) => FabricatorProtectedRouteGate(
+          routeName: fabricatorPastProjectDetails,
+          routeArguments: _args(state),
+          child: const FabricatorPastProjectDetailsPage(),
+        ),
+      ),
+      _route(
+        path: fabricatorEditPastProject,
+        builder: (state) => FabricatorProtectedRouteGate(
+          routeName: fabricatorEditPastProject,
+          routeArguments: _args(state),
+          child: const FabricatorEditPastProjectPage(),
         ),
       ),
       _route(path: fabricatorHelp, builder: (_) => const FabricatorHelpPage()),
