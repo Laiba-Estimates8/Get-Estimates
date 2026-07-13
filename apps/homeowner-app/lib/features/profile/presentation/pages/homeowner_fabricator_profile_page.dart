@@ -88,9 +88,11 @@ class HomeOwnerFabricatorProfilePage extends StatelessWidget {
                   ),
                   builder: (context, snap) {
                     final profile = snap.data;
-                    final name = _firstNonEmpty(
-                      [profile?.name, fallbackName, 'Fabricator'],
-                    );
+                    final name = _firstNonEmpty([
+                      profile?.name,
+                      fallbackName,
+                      'Fabricator',
+                    ]);
                     final company = _firstNonEmpty([
                       profile?.company,
                       fallbackCompany,
