@@ -9,6 +9,7 @@ import 'package:app/features/estimates/shared/presentation/support/homeowner_est
 import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/estimates/shared/data/services/saved_estimate_cloud_service.dart';
+import 'package:app/features/estimates/shared/presentation/support/estimate_draft_support.dart';
 import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_feature_access.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_bottom_nav.dart';
@@ -1417,10 +1418,18 @@ class _HomeOwnerWindowEstimateSummaryPageState
   }
 
   Future<void> _saveToFirebaseAndLocal({bool triggerGlow = true}) async {
-    HomeownerEstimateFeatureAccess.saveEstimate(
+    final payload = <String, dynamic>{
+      'type': 'Windows',
+      'title': widget.title,
+      'designId': widget.designId,
+      'materialType': widget.materialType,
+      'windowEstimates': _windowEstimatesData,
+    };
+    await HomeownerEstimateFeatureAccess.saveEstimate(
       designId: widget.designId,
       title: widget.title,
       folderIconId: widget.folderIconId,
+      detailPayload: payload,
       triggerGlow: triggerGlow,
     );
     await const SavedEstimateCloudService().saveEstimate(
@@ -1432,11 +1441,10 @@ class _HomeOwnerWindowEstimateSummaryPageState
         'windowCount': _windowNames.length,
         'materialType': widget.materialType,
       },
-      payload: {
-        'type': 'Windows',
-        'materialType': widget.materialType,
-        'windowEstimates': _windowEstimatesData,
-      },
+      payload: payload,
+    );
+    await HomeownerEstimateFeatureAccess.deleteDraft(
+      EstimateDraftFlowTypes.windows,
     );
   }
 
@@ -1716,12 +1724,12 @@ class _HomeOwnerWindowEstimateSummaryPageState
       }
     }
 
-    HomeownerEstimateFeatureAccess.deleteEstimate(widget.designId);
+    await HomeownerEstimateFeatureAccess.deleteEstimate(widget.designId);
     if (mounted) Navigator.of(context).pop();
   }
 
   Future<void> _deleteEstimate() async {
-    final deleted = HomeownerEstimateFeatureAccess.deleteEstimate(
+    final deleted = await HomeownerEstimateFeatureAccess.deleteEstimate(
       widget.designId,
     );
     if (!mounted) return;

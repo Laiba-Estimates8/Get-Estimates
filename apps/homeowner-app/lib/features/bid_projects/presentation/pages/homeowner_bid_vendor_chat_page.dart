@@ -18,6 +18,21 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
+String _normalizeBidProjectLabel(String value) {
+  final cleaned = value
+      .trim()
+      .replaceAll(RegExp(r'[_-]+'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ');
+  if (cleaned.isEmpty) return value.trim();
+  return cleaned
+      .split(' ')
+      .map((word) {
+        if (word.isEmpty) return word;
+        return '${word[0].toUpperCase()}${word.substring(1).toLowerCase()}';
+      })
+      .join(' ');
+}
+
 class HomeOwnerBidVendorChatPage extends StatefulWidget {
   const HomeOwnerBidVendorChatPage({super.key});
 
@@ -40,6 +55,7 @@ class _HomeOwnerBidVendorChatPageState
   final ScrollController _scroll = ScrollController();
 
   StreamSubscription<List<HomeownerBidChatMessage>>? _sub;
+  Stream<HomeownerBidChatContext?>? _chatContextStream;
   List<HomeownerBidChatMessage> _messages = [];
 
   bool _routeParsed = false;
@@ -63,6 +79,13 @@ class _HomeOwnerBidVendorChatPageState
     _vendorId = RouteArgs.string(a, 'vendorId') ?? '';
     _peerTitle = RouteArgs.string(a, 'peerTitle') ?? 'Chat';
     HomeownerMessagingCenter.instance.ensureStarted();
+    if (_bidProjectId.isNotEmpty && _vendorId.isNotEmpty) {
+      _chatContextStream = FirestoreHomeownerBidProjectsRepository.instance
+          .watchBidChatContext(
+            bidProjectId: _bidProjectId,
+            vendorId: _vendorId,
+          );
+    }
     _attachListener();
   }
 
@@ -212,7 +235,9 @@ class _HomeOwnerBidVendorChatPageState
     var t = (project['projectTitle'] ?? '').toString().trim();
     if (t.isEmpty) {
       final scope = (project['scope'] ?? '').toString().trim();
-      t = scope.isNotEmpty ? scope : 'Marketplace project';
+      t = scope.isNotEmpty
+          ? _normalizeBidProjectLabel(scope)
+          : 'Marketplace project';
     }
     return t;
   }
@@ -223,7 +248,9 @@ class _HomeOwnerBidVendorChatPageState
       (project['estimatePayload'] as Map?)?.cast<String, dynamic>() ?? const {},
     );
     final parts = <String>[];
-    if (scope.isNotEmpty && scope != 'windows') parts.add(scope);
+    if (scope.isNotEmpty && scope != 'windows') {
+      parts.add(_normalizeBidProjectLabel(scope));
+    }
     if (scope == 'windows') {
       final n = payload['panelCount'] ?? payload['windowCount'];
       if (n is num) parts.add('${n.round()} windows');
@@ -234,7 +261,9 @@ class _HomeOwnerBidVendorChatPageState
     final mat = (payload['material'] ?? payload['materialLabel'])
         ?.toString()
         .trim();
-    if (mat != null && mat.isNotEmpty) parts.add(mat);
+    if (mat != null && mat.isNotEmpty) {
+      parts.add(_normalizeBidProjectLabel(mat));
+    }
     return parts.join(' · ');
   }
 
@@ -454,11 +483,7 @@ class _HomeOwnerBidVendorChatPageState
             _buildHeader(context, data, _peerTitle),
             Expanded(
               child: StreamBuilder<HomeownerBidChatContext?>(
-                stream: FirestoreHomeownerBidProjectsRepository.instance
-                    .watchBidChatContext(
-                      bidProjectId: _bidProjectId,
-                      vendorId: _vendorId,
-                    ),
+                stream: _chatContextStream,
                 builder: (context, contextSnap) {
                   final chatContext = contextSnap.data;
                   final project = chatContext?.projectData;

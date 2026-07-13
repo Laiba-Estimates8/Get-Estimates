@@ -12,6 +12,50 @@ Record a new entry whenever one or more of these change:
 - Storage policy
 - hosting-backed backend contract that changes app/backend behavior
 
+## 2026-07-13 - Fabricator Profile Photo Owner Storage Path
+
+- `schema_version`: `2026.07.13.2`
+- `firestore_rules_version`: `2026.07.13.1`
+- `firestore_indexes_version`: `2026.07.08.1`
+- `storage_policy_version`: `2026.07.13.2`
+
+What changed:
+
+- root Storage rules now allow owner-managed Fabricator profile-photo uploads under `fabricators/profile_photos/{uid}/{fileName}`
+- the shared Storage schema now documents the new Fabricator profile-photo path with `image/*` content-type and `10 MB` size guards
+
+Why:
+
+- the Fabricator profile flow needed a real backend upload path for profile-photo preview and update behavior instead of relying on a bundled placeholder avatar
+- the broad manager-only `fabricators/**` fallback would have blocked a normal Fabricator from uploading their own profile image
+
+Related migration records:
+
+- [2026-07-13-003-fabricator-profile-photo-owner-path.md](./migrations/2026-07-13-003-fabricator-profile-photo-owner-path.md)
+
+## 2026-07-13 - Fabricator Past Projects Owner Rules And Storage Path
+
+- `schema_version`: `2026.07.13.1`
+- `firestore_rules_version`: `2026.07.13.1`
+- `firestore_indexes_version`: `2026.07.08.1`
+- `storage_policy_version`: `2026.07.13.1`
+
+What changed:
+
+- root Firestore rules now recognize `fabricators/{fabricatorId}/past_projects/{projectId}` as a shared fabricator-owned profile showcase subcollection
+- signed-in fabricators can now read, create, update, reorder, and delete only their own past-project documents under their own fabricator path
+- root Storage rules now allow owner-managed image uploads under `fabricators/past_projects/{uid}/{projectId}/**` with an `image/*` content-type requirement and a `10 MB` size limit
+
+Why:
+
+- the new Fabricator profile `Past Projects` flow needs a real shared backend contract for owner-managed showcase content instead of staying permanently on seeded local data
+- the previous shared Storage policy only exposed a broad manager-only `fabricators/**` path, which would have blocked a normal fabricator from uploading and managing profile project images
+
+Related migration records:
+
+- [2026-07-13-001-fabricator-profile-past-projects-flow.md](./migrations/2026-07-13-001-fabricator-profile-past-projects-flow.md)
+- [2026-07-13-002-fabricator-past-projects-owner-rules.md](./migrations/2026-07-13-002-fabricator-past-projects-owner-rules.md)
+
 ## 2026-07-08 - Bid Project City Scoping For Fabricator Marketplace Access
 
 - `schema_version`: `2026.07.08.1`

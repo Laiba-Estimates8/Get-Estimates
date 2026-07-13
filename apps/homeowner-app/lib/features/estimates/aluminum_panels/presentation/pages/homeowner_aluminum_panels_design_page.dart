@@ -1,4 +1,6 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/features/estimates/shared/presentation/support/estimate_draft_support.dart';
+import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_feature_access.dart';
 import 'package:app/shared/widgets/estimate_folder_icons.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
@@ -69,6 +71,7 @@ class _HomeOwnerAluminumPanelsDesignPageState
             if (e is Map) Map<String, dynamic>.from(e),
         ];
       }
+      _saveFlowDraft();
     }
     if (_didPrecacheGallery) return;
     _didPrecacheGallery = true;
@@ -245,6 +248,7 @@ class _HomeOwnerAluminumPanelsDesignPageState
   }
 
   void _openInspirationGallery() {
+    _saveFlowDraft();
     AppRouter.push(
       context,
       AppRouter.homeOwnerInspirationGallery,
@@ -261,6 +265,25 @@ class _HomeOwnerAluminumPanelsDesignPageState
         'length': _lengthText,
         'height': _heightText,
         if (_estimateName.isNotEmpty) 'estimateName': _estimateName,
+        'folderIconId': _folderIconId,
+      },
+    );
+  }
+
+  Future<void> _saveFlowDraft() {
+    return HomeownerEstimateFeatureAccess.saveDraft(
+      draftId: EstimateDraftFlowTypes.aluminumPanels,
+      flowType: EstimateDraftFlowTypes.aluminumPanels,
+      draftKey: EstimateDraftKeys.latest,
+      payload: <String, dynamic>{
+        'panelCount': _panelCount,
+        'selectedPanelIndex': _selectedPanelIndex,
+        'panelDrafts': [
+          for (final m in _panelDrafts) Map<String, dynamic>.from(m),
+        ],
+        'length': _lengthText,
+        'height': _heightText,
+        'estimateName': _estimateName,
         'folderIconId': _folderIconId,
       },
     );

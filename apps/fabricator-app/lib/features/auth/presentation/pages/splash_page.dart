@@ -20,7 +20,7 @@ class _SplashPageState extends State<SplashPage>
     with SingleTickerProviderStateMixin {
   static const _seg0 = 'bid';
   static const _seg1 = ' to ';
-  static const _seg2 = 'estimates';
+  static const _seg2 = 'projects';
   static const _totalChars = 3 + 4 + 9;
   static const _textPhaseDuration = Duration(milliseconds: 1600);
   static const _typingFraction = 1000.0 / 1600.0;

@@ -5,5 +5,6 @@ class DeleteSavedEstimateUseCase {
 
   final SavedEstimatesRepository _repository;
 
-  bool call(String designId) => _repository.deleteEstimateByDesignId(designId);
+  Future<bool> call(String designId) =>
+      _repository.deleteEstimateByDesignId(designId);
 }

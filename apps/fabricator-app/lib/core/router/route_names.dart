@@ -59,7 +59,14 @@ class RouteNames {
   static const fabricatorEstimates = '/role/fabricator/estimates';
   static const fabricatorProjects = '/role/fabricator/projects';
   static const fabricatorProfile = '/role/fabricator/profile';
+  static const fabricatorMyProfile = '/role/fabricator/my-profile';
   static const fabricatorEditProfile = '/role/fabricator/profile/edit';
+  static const fabricatorPastProjects =
+      '/role/fabricator/profile/past-projects';
+  static const fabricatorPastProjectDetails =
+      '/role/fabricator/profile/past-projects/details';
+  static const fabricatorEditPastProject =
+      '/role/fabricator/profile/past-projects/edit';
   static const fabricatorHelp = '/role/fabricator/help';
   static const fabricatorLiveChat = '/role/fabricator/help/live-chat';
   static const fabricatorBidChat = '/role/fabricator/projects/bids/chat';

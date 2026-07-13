@@ -27,6 +27,21 @@ void _openSubmitBidFromListing(
   );
 }
 
+String _normalizeListingLabel(String value) {
+  final cleaned = value
+      .trim()
+      .replaceAll(RegExp(r'[_-]+'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ');
+  if (cleaned.isEmpty) return value.trim();
+  return cleaned
+      .split(' ')
+      .map((word) {
+        if (word.isEmpty) return word;
+        return '${word[0].toUpperCase()}${word.substring(1).toLowerCase()}';
+      })
+      .join(' ');
+}
+
 class FabricatorProjectBidsPage extends StatelessWidget {
   const FabricatorProjectBidsPage({super.key});
 
@@ -353,7 +368,7 @@ class _BiddableEstimateCard extends StatelessWidget {
                     SizedBox(width: data.sx(8)),
                     Flexible(
                       child: Text(
-                        listing.windowsText,
+                        _normalizeListingLabel(listing.windowsText),
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: bodyText,
@@ -550,7 +565,7 @@ class _TagChip extends StatelessWidget {
       ),
       child: Center(
         child: Text(
-          text,
+          _normalizeListingLabel(text),
           style: TextStyle(
             color: Colors.white,
             fontSize: data.sp(12).clamp(11.0, 12.0),

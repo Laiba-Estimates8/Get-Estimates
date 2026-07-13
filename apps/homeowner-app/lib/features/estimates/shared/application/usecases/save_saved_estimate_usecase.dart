@@ -5,7 +5,7 @@ class SaveSavedEstimateUseCase {
 
   final SavedEstimatesRepository _repository;
 
-  void call({
+  Future<void> call({
     required String designId,
     required String title,
     String? folderIconId,
@@ -18,9 +18,10 @@ class SaveSavedEstimateUseCase {
     String? inspirationDesignId,
     String? productDescription,
     double? materialPricePerSqft,
+    Map<String, dynamic>? detailPayload,
     bool triggerGlow = true,
   }) {
-    _repository.saveEstimate(
+    return _repository.saveEstimate(
       designId: designId,
       title: title,
       folderIconId: folderIconId,
@@ -33,6 +34,7 @@ class SaveSavedEstimateUseCase {
       inspirationDesignId: inspirationDesignId,
       productDescription: productDescription,
       materialPricePerSqft: materialPricePerSqft,
+      detailPayload: detailPayload,
       triggerGlow: triggerGlow,
     );
   }

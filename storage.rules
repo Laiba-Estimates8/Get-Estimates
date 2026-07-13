@@ -4,26 +4,32 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
+    // Base auth gate reused across all shared Storage prefixes.
     function isSignedIn() {
       return request.auth != null;
     }
 
+    // Hard-coded project admin uid retained as an operational superuser.
     function isProjectAdminUid() {
       return isSignedIn() && request.auth.uid == 's2agUHKHhqgYRK8RVCRP60Axqvk2';
     }
 
+    // Shared user-doc lookup path for role-based storage access helpers.
     function userDocPath() {
       return /databases/(default)/documents/users/$(request.auth.uid);
     }
 
+    // Reads the signed-in caller's shared user profile once per rule evaluation.
     function userDoc() {
       return firestore.get(userDocPath());
     }
 
+    // Lets downstream helpers test role fields safely.
     function userExists() {
       return isSignedIn() && firestore.exists(userDocPath());
     }
 
+    // Canonical lowercased primary role from the shared user doc.
     function userRole() {
       return userExists() &&
              'role' in userDoc().data &&
@@ -32,6 +38,8 @@ service firebase.storage {
         : '';
     }
 
+    // Multi-role array from the shared user doc, used for office/admin/fabricator
+    // storage permissions where one employee can hold several roles.
     function userRolesList() {
       return userExists() &&
              'roles' in userDoc().data &&
@@ -40,6 +48,7 @@ service firebase.storage {
         : [];
     }
 
+    // Normalizes primary-role aliases like `super_admin` / `superadmin`.
     function roleMatchesPrimaryAlias(r, normalizedRole) {
       return normalizedRole == r ||
         (
@@ -52,6 +61,7 @@ service firebase.storage {
         );
     }
 
+    // Legacy-case tolerant role comparison against `roles[]`.
     function roleInListIgnoreCase(r, roles) {
       return (
           r in ['superadmin', 'super_admin'] &&
@@ -80,6 +90,7 @@ service firebase.storage {
         (r == 'technologydevelopment' && ('TechnologyDevelopment' in roles || 'technologydevelopment' in roles));
     }
 
+    // Shared raw-list helper used before higher-level role helpers kick in.
     function roleListHasAnyIgnoreCase(roleList, roles) {
       return roleList.hasAny(roles) ||
         (
@@ -111,26 +122,32 @@ service firebase.storage {
         (roleList.hasAny(['user']) && ('User' in roles || 'user' in roles));
     }
 
+    // Direct single-role membership helper for storage paths.
     function hasRole(r) {
       return roleMatchesPrimaryAlias(r, userRole()) ||
         r in userRolesList() ||
         roleInListIgnoreCase(r, userRolesList());
     }
 
+    // Multi-role membership helper for storage paths that accept several roles.
     function hasAnyRole(roleList) {
       return roleListHasAnyIgnoreCase(roleList, [userRole()]) ||
         userRolesList().hasAny(roleList) ||
         roleListHasAnyIgnoreCase(roleList, userRolesList());
     }
 
+    // Historical admin flag still appears in some user docs and remains part of
+    // the storage-side elevated access decision.
     function isAdminFlag() {
       return userExists() && userDoc().data.isAdmin == true;
     }
 
+    // Office storage superusers mirror the Firestore office super-admin behavior.
     function isOfficeSuperAdminStorage() {
       return hasAnyRole(['superadmin', 'super_admin', 'cto']);
     }
 
+    // Canonical elevated storage gate shared by support, admin, and office superusers.
     function isAdminOrSupport() {
       return isProjectAdminUid() ||
         isAdminFlag() ||
@@ -138,6 +155,8 @@ service firebase.storage {
         isOfficeSuperAdminStorage();
     }
 
+    // Social reporter storage access still supports older profile markers while
+    // the social tracking module transitions fully to normalized roles.
     function isSocialReporterStorage() {
       return userExists() && (
         (
@@ -173,6 +192,7 @@ service firebase.storage {
       );
     }
 
+    // Emergency allowlist for known reporter auth identities.
     function isKnownSocialReporterAuth() {
       return isSignedIn() && (
         request.auth.uid == 'niCZUUKZkUbCvqQFTu4EjPdcFhR2' ||
@@ -204,11 +224,14 @@ service firebase.storage {
       ]);
     }
 
+    // Fabricator storage manager override used for verification and curated
+    // vendor-facing assets that regular callers should not browse globally.
     function canManageFabricatorStorage() {
       return isAdminOrSupport() ||
         hasAnyRole(['operationsmanager', 'admin', 'qc']);
     }
 
+    // Daily task attachments are owner-accessible with super-admin fallback.
     function canAccessDailyTaskStorage(uid) {
       return isSignedIn() && (
         request.auth.uid == uid ||
@@ -217,11 +240,13 @@ service firebase.storage {
       );
     }
 
+    // Shared upload size guard for fabricator KYC/license files.
     function isAllowedFabricatorLicenseSize() {
       return request.resource != null &&
         request.resource.size <= 5 * 1024 * 1024;
     }
 
+    // Owner-only license upload helper reused by the dedicated KYC path.
     function canWriteOwnFabricatorLicense(uid) {
       return isSignedIn() &&
         request.auth.uid == uid;
@@ -259,6 +284,54 @@ service firebase.storage {
       );
     }
 
+    // Fabricator past-project media is owner-managed, unlike the broader
+    // manager-only `fabricators/**` fallback below.
+    match /fabricators/past_projects/{uid}/{projectId}/{allPaths=**} {
+      // Owner can read their own showcase images; managers keep oversight read.
+      allow read: if isSignedIn() && (
+        request.auth.uid == uid ||
+        canManageFabricatorStorage()
+      );
+      // Owner uploads must stay on their own path, be image files, and respect
+      // the shared 10 MB cap; managers can still intervene operationally.
+      allow create, update: if isSignedIn() && (
+        (
+          request.auth.uid == uid &&
+          request.resource != null &&
+          request.resource.size <= 10 * 1024 * 1024 &&
+          request.resource.contentType.matches('image/.*')
+        ) ||
+        canManageFabricatorStorage()
+      );
+      // Owner can remove their own showcase media; managers retain cleanup access.
+      allow delete: if isSignedIn() && (
+        request.auth.uid == uid ||
+        canManageFabricatorStorage()
+      );
+    }
+
+    // Fabricator profile-photo uploads are owner-managed profile assets with
+    // the same elevated manager override used for other vendor media.
+    match /fabricators/profile_photos/{uid}/{fileName} {
+      allow read: if isSignedIn() && (
+        request.auth.uid == uid ||
+        canManageFabricatorStorage()
+      );
+      allow create, update: if isSignedIn() && (
+        (
+          request.auth.uid == uid &&
+          request.resource != null &&
+          request.resource.size <= 10 * 1024 * 1024 &&
+          request.resource.contentType.matches('image/.*')
+        ) ||
+        canManageFabricatorStorage()
+      );
+      allow delete: if isSignedIn() && (
+        request.auth.uid == uid ||
+        canManageFabricatorStorage()
+      );
+    }
+
     match /fabricators/{allPaths=**} {
       allow read: if isSignedIn() && canManageFabricatorStorage();
       allow write: if isSignedIn() && canManageFabricatorStorage();
@@ -269,6 +342,8 @@ service firebase.storage {
       allow read, write, delete: if isSignedIn() && isAdminOrSupport();
     }
 
+    // Planner media stays intentionally open for create/update because the
+    // reporter workflow cannot rely on perfectly synchronized custom claims.
     match /social_content_planner/{allPaths=**} {
       // Keep planner mood board uploads independent from custom role claim lag.
       allow read, create, update: if true;
@@ -306,6 +381,8 @@ service firebase.storage {
         request.resource.size < 10 * 1024 * 1024;
     }
 
+    // Daily task attachments are employee-owned files rather than general
+    // office assets, so owner access is explicit in this narrower path.
     match /daily_tasks/{uid}/{allPaths=**} {
       allow read: if canAccessDailyTaskStorage(uid);
       allow write: if isSignedIn() &&

@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show StreamSubscription, unawaited;
 
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/logging/homeowner_logger.dart';
@@ -9,7 +9,10 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/inspiration_gallery/data/repositories/inspiration_gallery_session_repository.dart';
 import 'package:app/features/inspiration_gallery/data/support/inspiration_gallery_presentation_support.dart';
 import 'package:app/features/inspiration_gallery/data/stores/design_wishlist_store.dart';
+import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_item.dart';
 import 'package:app/features/inspiration_gallery/domain/support/inspiration_user_visible_tags.dart';
+import 'package:app/features/inspiration_gallery/presentation/support/homeowner_inspiration_gallery_feature_access.dart';
+import 'package:app/features/inspiration_gallery/presentation/support/homeowner_inspiration_feature_access.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/shared/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
@@ -65,6 +68,8 @@ class _HomeOwnerInspirationGalleryPageState
   List<String> _filters = const ['All'];
   List<_GalleryItemData> _items = const [];
   Stopwatch? _galleryLoadStopwatch;
+  StreamSubscription<List<InspirationGalleryItem>>? _gallerySubscription;
+  bool _hasAppliedPendingFromStream = false;
   String _routeFlowKind = '';
   String _routeFlowLabel = '';
   String _routeSpaceRoomId = '';
@@ -78,6 +83,7 @@ class _HomeOwnerInspirationGalleryPageState
   String _routeWindowMaterialType = '';
   int _routeWindowPanelCount = 0;
   bool _routeWindowEstimatesPresent = false;
+  String _routeExitRouteName = '';
   bool _routeArgsRead = false;
   InspirationProduct? _pendingRouteInspirationProduct;
   String? _pendingHomeSearchCategoryId;
@@ -126,8 +132,26 @@ class _HomeOwnerInspirationGalleryPageState
     _routeWindowPanelCount = RouteArgs.intValue(args, 'windowPanelCount') ?? 0;
     final we = args['windowEstimates'];
     _routeWindowEstimatesPresent = we is List && we.isNotEmpty;
+    _routeExitRouteName = RouteArgs.string(args, 'galleryExitRoute') ?? '';
     _initPresetFiltersFromRoute();
+    _ensureGallerySubscription();
     _loadGalleryItems();
+  }
+
+  void _ensureGallerySubscription() {
+    if (_gallerySubscription != null) {
+      return;
+    }
+    _gallerySubscription = HomeownerInspirationGalleryFeatureAccess
+        .watchGalleryItems()
+        .listen((items) {
+          final mapped = _galleryItemsFromEntities(items);
+          _applyLoadedItems(
+            mapped,
+            applyPending: !_hasAppliedPendingFromStream,
+          );
+          _hasAppliedPendingFromStream = true;
+        });
   }
 
   /// Seeds filter chips immediately from route arguments so the user sees
@@ -175,199 +199,6 @@ class _HomeOwnerInspirationGalleryPageState
       }
       if (_routeFlowLabel.isNotEmpty) _filterSelectedTags.add(_routeFlowLabel);
     }
-  }
-
-  List<String> _readStringList(dynamic value) {
-    if (value is! List) {
-      return const <String>[];
-    }
-    return value
-        .map((item) => item.toString().trim())
-        .where((item) => item.isNotEmpty)
-        .toList();
-  }
-
-  List<bool> _readBoolList(dynamic value) {
-    if (value is! List) {
-      return const <bool>[];
-    }
-    return value
-        .map(
-          (item) => item == true || item == 1 || item == 'true' || item == '1',
-        )
-        .toList();
-  }
-
-  List<String> _collectAllTags(Map<String, dynamic> data) {
-    final fromList = _readStringList(data['tags']);
-    final singleTag = (data['tag'] ?? '').toString().trim();
-    final category = (data['category'] ?? '').toString().trim();
-    final sub = (data['subCategory'] ?? '').toString().trim();
-    final merged = <String>{
-      ...fromList,
-      if (singleTag.isNotEmpty) singleTag,
-      if (category.isNotEmpty) category,
-      if (sub.isNotEmpty) sub,
-    };
-    final catId = _normalizeCategoryId(data);
-    final subId = _normalizeSubCategoryId(data, catId);
-    final materialId = (data['materialId'] ?? '').toString().trim();
-    if (materialId.isNotEmpty) {
-      merged.add(materialId);
-    }
-    final subLower = subId.toLowerCase();
-    final isKnownWindowSub = _kWindowGallerySubCategoryIds.contains(subLower);
-    final isWindowsCat =
-        catId.toLowerCase() == 'windows' ||
-        catId.toLowerCase() == 'window' ||
-        category.toLowerCase() == 'windows' ||
-        category.toLowerCase() == 'window' ||
-        isKnownWindowSub;
-    if (isWindowsCat && subId.isNotEmpty) {
-      merged.add('window_type:$subId');
-    }
-    if (catId == 'wardrobe_panels' && subId.isNotEmpty) {
-      merged.add('wardrobe_subcat:$subId');
-    }
-    if (catId == 'ceilings' && subId.isNotEmpty) {
-      merged.add('ceiling_room:$subId');
-    }
-    if (catId == 'space_designer' && subId.isNotEmpty) {
-      merged.add('space_room:$subId');
-    }
-    return merged.toList();
-  }
-
-  String _slugifyFirestoreValue(String raw) {
-    return raw
-        .trim()
-        .toLowerCase()
-        .replaceAll('&', 'and')
-        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
-        .replaceAll(RegExp(r'_+'), '_')
-        .replaceAll(RegExp(r'^_|_$'), '');
-  }
-
-  String _normalizeCategoryId(Map<String, dynamic> data) {
-    final rawId = (data['categoryId'] ?? '').toString().trim();
-    final rawCategory = (data['category'] ?? '').toString().trim();
-    final id = _slugifyFirestoreValue(rawId);
-    final category = _slugifyFirestoreValue(rawCategory);
-
-    if (HomeOwnerCategoryMap.isRailingsGrillsHubCategoryId(id) ||
-        HomeOwnerCategoryMap.isRailingsGrillsHubCategoryId(category) ||
-        category == 'railings_and_grills') {
-      return HomeOwnerCategoryMap.railingsGrillsHubCategoryId;
-    }
-    if (id == 'wardrobe_and_panels' || category == 'wardrobe_and_panels') {
-      return 'wardrobe_panels';
-    }
-    if (id == 'doors_and_gate' || category == 'doors_and_gate') {
-      return 'doors_gate';
-    }
-    if (id == 'window') return 'windows';
-    if (category == 'window') return 'windows';
-    if (id.isNotEmpty) return id;
-    return category;
-  }
-
-  String _normalizeSubCategoryId(Map<String, dynamic> data, String categoryId) {
-    final rawId = (data['subCategoryId'] ?? '').toString().trim();
-    final rawSubCategory = (data['subCategory'] ?? '').toString().trim();
-    final id = _slugifyFirestoreValue(rawId);
-    final subCategory = _slugifyFirestoreValue(rawSubCategory);
-
-    String normalizeDoorWindowWardrobe(String value) {
-      switch (value) {
-        case 'main_gate':
-        case 'entrance_door':
-        case 'room_door':
-        case 'sliding_window':
-        case 'open_hinged_window':
-        case 'fixed_window':
-        case 'kitchen_wardrobe':
-        case 'clothing_wardrobe':
-        case 'aluminum_panel':
-        case 'railings':
-        case 'safety_grills':
-          return value;
-      }
-      return value;
-    }
-
-    if (categoryId == 'ceilings' || categoryId == 'space_designer') {
-      final room = id.isNotEmpty ? id : subCategory;
-      for (final option in _kRoomGallerySubCategoryOptions) {
-        if (room == option.id || room == _slugifyFirestoreValue(option.label)) {
-          return option.id;
-        }
-      }
-      return room;
-    }
-
-    final value = id.isNotEmpty ? id : subCategory;
-    return normalizeDoorWindowWardrobe(value);
-  }
-
-  String _extractPrimaryTag(Map<String, dynamic> data, List<String> allTags) {
-    for (final t in allTags) {
-      if (isInspirationUserVisibleTag(t)) return t;
-    }
-    final visible = inspirationUserVisibleTags(_readStringList(data['tags']));
-    if (visible.isNotEmpty) return visible.first;
-    final subCategory = (data['subCategory'] ?? '').toString().trim();
-    if (subCategory.isNotEmpty) return subCategory;
-    final category = (data['category'] ?? '').toString().trim();
-    if (category.isNotEmpty) return category;
-    return 'General';
-  }
-
-  double _initialAspectRatioFromData(Map<String, dynamic> data) {
-    double? readRatio(dynamic value) {
-      if (value is num && value > 0) return value.toDouble();
-      if (value is String) {
-        final parsed = double.tryParse(value.trim());
-        if (parsed != null && parsed > 0) return parsed;
-      }
-      return null;
-    }
-
-    double? readDimension(dynamic value) {
-      if (value is num && value > 0) return value.toDouble();
-      if (value is String) {
-        final parsed = double.tryParse(value.trim());
-        if (parsed != null && parsed > 0) return parsed;
-      }
-      return null;
-    }
-
-    final explicitRatio =
-        readRatio(data['aspectRatio']) ??
-        readRatio(data['previewAspectRatio']) ??
-        readRatio(data['imageAspectRatio']);
-    if (explicitRatio != null) {
-      return explicitRatio.clamp(
-        inspirationPortraitPreviewAspectRatio,
-        inspirationSquarePreviewAspectRatio,
-      );
-    }
-
-    final width =
-        readDimension(data['previewWidth']) ??
-        readDimension(data['imageWidth']) ??
-        readDimension(data['width']);
-    final height =
-        readDimension(data['previewHeight']) ??
-        readDimension(data['imageHeight']) ??
-        readDimension(data['height']);
-    if (width != null && height != null && height > 0) {
-      return (width / height).clamp(
-        inspirationPortraitPreviewAspectRatio,
-        inspirationSquarePreviewAspectRatio,
-      );
-    }
-
-    return inspirationPortraitPreviewAspectRatio;
   }
 
   bool _matchesCeilingSelection(
@@ -858,142 +689,32 @@ class _HomeOwnerInspirationGalleryPageState
 
   // ── Gallery loading ──────────────────────────────────────────────────────────
 
-  /// FIX 5: rehydrate gallery tiles from [InspirationRepository] without a Firestore round-trip.
-  List<_GalleryItemData> _galleryItemsFromRepository() {
-    return InspirationRepository.all
+  List<_GalleryItemData> _galleryItemsFromEntities(
+    List<InspirationGalleryItem> items,
+  ) {
+    return items
         .map(
-          (p) => _GalleryItemData(
-            id: p.id,
-            title: p.title,
-            tag: p.tag,
-            allTags: p.allTags,
-            displayTags: p.displayTags,
-            description: p.description,
-            imageUrl: p.imageUrl,
-            fallbackImageUrl: p.fallbackImageUrl,
-            galleryImageUrls: p.galleryImageUrls,
-            category: p.category,
-            categoryId: p.categoryId,
-            subCategory: p.subcategory,
-            subCategoryId: p.subCategoryId,
-            productId: p.productId,
+          (item) => _GalleryItemData(
+            id: item.localId,
+            title: item.title,
+            tag: item.tag,
+            allTags: item.allTags,
+            displayTags: item.displayTags,
+            description: item.description,
+            imageUrl: item.heroImageUrl,
+            fallbackImageUrl: item.fallbackImageUrl,
+            galleryImageUrls: item.galleryImageUrls,
+            architectureImageKinds: item.architectureImageKinds,
+            architectureLayoutLocked: item.architectureLayoutLocked,
+            category: item.category,
+            categoryId: item.categoryId,
+            subCategory: item.subCategory,
+            subCategoryId: item.subCategoryId,
+            productId: item.productId ?? '',
+            initialAspectRatio: item.aspectRatio,
           ),
         )
-        .toList();
-  }
-
-  /// Parses raw Firestore gallery docs into [_GalleryItemData] (hero tile only; no product batch).
-  List<_GalleryItemData> _buildRawGalleryItems(
-    List<InspirationDocumentRecord> docs,
-  ) {
-    return docs
-        .map((doc) {
-          final data = doc.data;
-          final targetApps = _readStringList(data['targetApps']);
-          final visibleToHomeowner =
-              targetApps.isEmpty || targetApps.contains('homeowner');
-          if (!visibleToHomeowner) return null;
-
-          final title = (data['title'] ?? '').toString().trim();
-          final galleryImageUrls = collectInspirationGalleryImageUris(data);
-          // FIX 1/6: hero tile uses small thumbnail; full-size URL is retained as a
-          // 404-fallback for [FirestoreImage] in case the resize extension hasn't
-          // finished writing the thumbnail yet.
-          final hero = InspirationRepository.heroAndFallbackForGalleryTile(
-            data,
-            galleryImageUrls,
-          );
-          final imageUrl = hero.displayUri;
-          final fallbackImageUrl = hero.fallbackUri;
-          // Skip docs with no resolvable image — prevents permanent grey tiles
-          if (imageUrl.isEmpty) return null;
-          final allTags = _collectAllTags(data);
-          final rawTags = _readStringList(data['tags']);
-          final categoryId = _normalizeCategoryId(data);
-          final subCategoryId = _normalizeSubCategoryId(data, categoryId);
-          return _GalleryItemData(
-            id: doc.id,
-            title: title.isEmpty ? 'Design ${doc.id.substring(0, 6)}' : title,
-            tag: _extractPrimaryTag(data, allTags),
-            allTags: allTags,
-            displayTags: inspirationUserVisibleTags(rawTags),
-            description: (data['description'] ?? '').toString().trim(),
-            imageUrl: imageUrl,
-            fallbackImageUrl: fallbackImageUrl,
-            galleryImageUrls: galleryImageUrls,
-            architectureImageKinds: _readStringList(
-              data['architectureImageKinds'],
-            ),
-            architectureLayoutLocked: _readBoolList(
-              data['architectureLayoutLocked'],
-            ),
-            category: (data['category'] ?? '').toString().trim(),
-            categoryId: categoryId,
-            subCategory: (data['subCategory'] ?? '').toString().trim(),
-            subCategoryId: subCategoryId,
-            productId: (data['productId'] ?? '').toString().trim(),
-            initialAspectRatio: _initialAspectRatioFromData(data),
-          );
-        })
-        .whereType<_GalleryItemData>()
-        .toList();
-  }
-
-  List<_GalleryItemData> _buildProductGalleryItems(
-    List<InspirationDocumentRecord> docs,
-  ) {
-    return docs
-        .map((doc) {
-          final data = doc.data;
-          final targetApps = _readStringList(data['targetApps']);
-          final visibleToHomeowner =
-              targetApps.isEmpty || targetApps.contains('homeowner');
-          if (!visibleToHomeowner) return null;
-
-          final title = (data['title'] ?? data['name'] ?? '').toString().trim();
-          final galleryImageUrls = collectInspirationGalleryImageUris(data);
-          final hero = InspirationRepository.heroAndFallbackForGalleryTile(
-            data,
-            galleryImageUrls,
-          );
-          final imageUrl = hero.displayUri;
-          if (imageUrl.isEmpty) return null;
-          final allTags = _collectAllTags(data);
-          final categoryId = _normalizeCategoryId(data);
-          final subCategoryId = _normalizeSubCategoryId(data, categoryId);
-          if (inspirationRowIsArchitectureCategory(
-            categoryId: categoryId,
-            allTags: allTags,
-          )) {
-            return null;
-          }
-          final rawTags = _readStringList(data['tags']);
-          return _GalleryItemData(
-            id: 'product:${doc.id}',
-            title: title.isEmpty ? 'Product ${doc.id.substring(0, 6)}' : title,
-            tag: _extractPrimaryTag(data, allTags),
-            allTags: allTags,
-            displayTags: inspirationUserVisibleTags(rawTags),
-            description: (data['description'] ?? '').toString().trim(),
-            imageUrl: imageUrl,
-            fallbackImageUrl: hero.fallbackUri,
-            galleryImageUrls: galleryImageUrls,
-            architectureImageKinds: _readStringList(
-              data['architectureImageKinds'],
-            ),
-            architectureLayoutLocked: _readBoolList(
-              data['architectureLayoutLocked'],
-            ),
-            category: (data['category'] ?? '').toString().trim(),
-            categoryId: categoryId,
-            subCategory: (data['subCategory'] ?? '').toString().trim(),
-            subCategoryId: subCategoryId,
-            productId: doc.id,
-            initialAspectRatio: _initialAspectRatioFromData(data),
-          );
-        })
-        .whereType<_GalleryItemData>()
-        .toList();
+        .toList(growable: false);
   }
 
   /// Applies [mapped] items to display state and updates filters/tags.
@@ -1307,8 +1028,9 @@ class _HomeOwnerInspirationGalleryPageState
   }
 
   Future<void> _loadGalleryItems({bool forceRefresh = false}) async {
-    // FIX 5: skip refetch when this route already populated _items this session.
-    if (!forceRefresh && _items.isNotEmpty) return;
+    if (!forceRefresh && _items.isNotEmpty) {
+      return;
+    }
 
     final sw = Stopwatch()..start();
     _galleryLoadStopwatch = sw;
@@ -1323,31 +1045,6 @@ class _HomeOwnerInspirationGalleryPageState
       },
     );
 
-    // FIX 5: reuse in-memory repository cache within 10-minute TTL.
-    if (!forceRefresh &&
-        !_isArchitectureGalleryRoute &&
-        InspirationRepository.hasFreshSessionCache) {
-      final cached = interleaveInspirationCategoryItems(
-        _galleryItemsFromRepository(),
-        (item) =>
-            item.categoryId.trim().isNotEmpty ? item.categoryId : item.category,
-      );
-      HomeownerLogger.repositoryLoadSuccess(
-        feature: _feature,
-        route: _route,
-        operation: 'loadGalleryItems',
-        traceId: HomeownerLogger.ensureTraceId('gallery'),
-        durationMs: sw.elapsedMilliseconds,
-        fields: <String, Object?>{
-          'source': 'session_cache',
-          'itemCount': cached.length,
-          'forceRefresh': forceRefresh,
-        },
-      );
-      _applyLoadedItems(cached, applyPending: true);
-      return;
-    }
-
     try {
       if (mounted) {
         setState(() {
@@ -1359,12 +1056,25 @@ class _HomeOwnerInspirationGalleryPageState
           }
         });
       }
-
-      final sources = await fetchActiveInspirationDocumentSet(
-        forceRefresh: forceRefresh,
-      );
-      final galleryDocs = sources.galleryDocs;
-      final productDocs = sources.productDocs;
+      final shouldRefresh =
+          forceRefresh ||
+          _items.isEmpty ||
+          await HomeownerInspirationGalleryFeatureAccess.isCacheStale();
+      if (shouldRefresh) {
+        await HomeownerInspirationGalleryFeatureAccess.refreshGalleryItems(
+          forceRefresh: forceRefresh,
+        );
+      } else if (_items.isEmpty) {
+        final cached = await HomeownerInspirationGalleryFeatureAccess
+            .getCachedGalleryItems();
+        if (cached.isNotEmpty) {
+          _applyLoadedItems(
+            _galleryItemsFromEntities(cached),
+            applyPending: !_hasAppliedPendingFromStream,
+          );
+          _hasAppliedPendingFromStream = true;
+        }
+      }
       HomeownerLogger.repositoryLoadSuccess(
         feature: _feature,
         route: _route,
@@ -1372,29 +1082,11 @@ class _HomeOwnerInspirationGalleryPageState
         traceId: HomeownerLogger.ensureTraceId('gallery'),
         durationMs: sw.elapsedMilliseconds,
         fields: <String, Object?>{
-          'source': 'firestore',
-          'galleryDocCount': galleryDocs.length,
-          'productDocCount': productDocs.length,
+          'source': shouldRefresh ? 'local_refresh' : 'local_cache',
+          'itemCount': _items.length,
           'forceRefresh': forceRefresh,
         },
       );
-      final galleryMapped = _buildRawGalleryItems(galleryDocs);
-      final productMapped = _buildProductGalleryItems(productDocs);
-      final seenProductIds = galleryMapped
-          .map((e) => e.productId.trim())
-          .where((e) => e.isNotEmpty)
-          .toSet();
-      final rawMapped = interleaveInspirationCategoryItems(
-        <_GalleryItemData>[
-          ...galleryMapped,
-          ...productMapped.where((e) => !seenProductIds.contains(e.productId)),
-        ],
-        (item) =>
-            item.categoryId.trim().isNotEmpty ? item.categoryId : item.category,
-      );
-
-      // FIX 1: show gallery with hero images only (no products whereIn batch).
-      _applyLoadedItems(rawMapped, applyPending: true);
     } catch (e, st) {
       HomeownerLogger.repositoryLoadError(
         feature: _feature,
@@ -1418,7 +1110,9 @@ class _HomeOwnerInspirationGalleryPageState
       setState(() {
         _loading = false;
         _refreshing = false;
-        if (isInspirationGalleryFailedPrecondition(e)) {
+        if (_items.isNotEmpty) {
+          _error = '';
+        } else if (isInspirationGalleryFailedPrecondition(e)) {
           _error =
               'Search index is still building. Try again in a few minutes, or ask your admin to deploy Firestore indexes.';
         } else if (isInspirationGalleryAccessDenied(e)) {
@@ -1434,6 +1128,7 @@ class _HomeOwnerInspirationGalleryPageState
 
   @override
   void dispose() {
+    _gallerySubscription?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -1796,7 +1491,7 @@ class _HomeOwnerInspirationGalleryPageState
 
   void _onToggleLike(_GalleryItemData item) {
     setState(() {
-      DesignWishlist.instance.toggle(
+      HomeownerInspirationFeatureAccess.toggleWishlist(
         designId: item.id,
         title: item.title,
         previewImageUrl: (item.imageUrl ?? '').trim(),
@@ -2349,10 +2044,14 @@ class _HomeOwnerInspirationGalleryPageState
           return;
         }
         final target =
-            _routeFlowKind == 'exteriorPlot' ||
-                _routeFlowKind == 'exteriorPlotAll'
+            _routeExitRouteName.isNotEmpty
+            ? _routeExitRouteName
+            : _routeFlowKind == 'exteriorPlot' ||
+                  _routeFlowKind == 'exteriorPlotAll'
             ? AppRouter.homeOwnerExteriorPlotSizes
-            : AppRouter.homeOwnerSpaceDesigner;
+            : _routeFlowKind == 'spaceDesigner'
+            ? AppRouter.homeOwnerSpaceDesigner
+            : AppRouter.homeOwnerInterface;
         AppRouter.go(context, target);
       },
     );
@@ -2491,8 +2190,6 @@ class _GalleryCard extends StatelessWidget {
         : (item.fallbackImageUrl ?? '').trim().isNotEmpty
         ? item.fallbackImageUrl
         : item.imageUrl;
-    final fallbackUri = (item.fallbackImageUrl ?? '').trim();
-
     final ratio = item.initialAspectRatio.clamp(
       inspirationPortraitPreviewAspectRatio,
       inspirationSquarePreviewAspectRatio,

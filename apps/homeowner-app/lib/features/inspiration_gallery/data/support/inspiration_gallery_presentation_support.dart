@@ -6,6 +6,7 @@ import 'package:app/core/images/firestore_preview_aspect_ratio.dart';
 import 'package:app/core/services/app_error_monitoring.dart';
 import 'package:app/features/inspiration_gallery/data/datasources/inspiration_gallery_remote_data_source.dart';
 import 'package:app/features/inspiration_gallery/data/repositories/inspiration_gallery_session_repository.dart';
+import 'package:app/features/inspiration_gallery/presentation/support/homeowner_inspiration_gallery_feature_access.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
 import 'package:flutter/material.dart';
@@ -25,6 +26,32 @@ typedef ActiveInspirationDocumentSet = ({
 const double inspirationPortraitPreviewAspectRatio =
     kPortraitPreviewAspectRatio;
 const double inspirationSquarePreviewAspectRatio = kSquarePreviewAspectRatio;
+
+class HomeownerInspirationCarouselItem {
+  const HomeownerInspirationCarouselItem({
+    required this.id,
+    required this.title,
+    required this.imageUrl,
+    this.fallbackImageUrl = '',
+    this.galleryImageUrls = const <String>[],
+    this.architectureImageKinds = const <String>[],
+    this.architectureLayoutLocked = const <bool>[],
+    this.displayTags = const <String>[],
+    this.description = '',
+    this.productId = '',
+  });
+
+  final String id;
+  final String title;
+  final String imageUrl;
+  final String fallbackImageUrl;
+  final List<String> galleryImageUrls;
+  final List<String> architectureImageKinds;
+  final List<bool> architectureLayoutLocked;
+  final List<String> displayTags;
+  final String description;
+  final String productId;
+}
 
 Future<ActiveInspirationDocumentSet> fetchActiveInspirationDocumentSet({
   bool forceRefresh = false,
@@ -47,6 +74,13 @@ Future<ActiveInspirationDocumentSet> fetchActiveInspirationDocumentSet({
 Future<Map<String, dynamic>?> fetchInspirationGalleryDocumentData(
   String designId,
 ) async {
+  final cached =
+      await HomeownerInspirationGalleryFeatureAccess.findCachedSourcePayloadByDesignId(
+        designId,
+      );
+  if (cached != null) {
+    return cached;
+  }
   final snap = await FirebaseFirestore.instance
       .collection('inspiration_gallery')
       .doc(designId)
@@ -57,6 +91,13 @@ Future<Map<String, dynamic>?> fetchInspirationGalleryDocumentData(
 Future<Map<String, dynamic>?> fetchInspirationProductDocumentData(
   String productId,
 ) async {
+  final cached =
+      await HomeownerInspirationGalleryFeatureAccess.findCachedSourcePayloadByProductId(
+        productId,
+      );
+  if (cached != null) {
+    return cached;
+  }
   final snap = await FirebaseFirestore.instance
       .collection('products')
       .doc(productId)
@@ -163,46 +204,39 @@ Future<String?> resolveInspirationLinkedProductId({
 }
 
 Future<List<String>> fetchHomeownerInspirationCarouselSlideUris() async {
-  final sources = await fetchActiveInspirationDocumentSet();
-  final docs = [...sources.galleryDocs, ...sources.productDocs];
-  final urls = docs
-      .where((doc) {
-        final data = doc.data;
-        final targetApps = data['targetApps'];
-        if (targetApps is! List) return true;
-        final normalized = targetApps
-            .map((e) => e.toString().trim().toLowerCase())
-            .where((e) => e.isNotEmpty)
-            .toSet();
-        if (normalized.isNotEmpty && !normalized.contains('homeowner')) {
-          return false;
-        }
-        final categoryId = (data['categoryId'] ?? '').toString().trim();
-        final tags = data['tags'] is List
-            ? (data['tags'] as List)
-                  .map((e) => e.toString().trim())
-                  .where((e) => e.isNotEmpty)
-                  .toList()
-            : <String>[];
-        return !inspirationRowIsArchitectureCategory(
-          categoryId: categoryId,
-          allTags: tags,
-        );
-      })
-      .map((doc) {
-        final galleryUris = collectInspirationGalleryImageUris(doc.data);
-        final hero = InspirationRepository.heroAndFallbackForGalleryTile(
-          doc.data,
-          galleryUris,
-        );
-        final fullSizeUri = hero.fallbackUri.trim();
-        return fullSizeUri.isNotEmpty ? fullSizeUri : hero.displayUri.trim();
-      })
+  final items = await fetchHomeownerInspirationCarouselItems();
+  return items
+      .map((item) => item.imageUrl)
       .where((url) => url.isNotEmpty)
-      .toSet()
       .toList(growable: false);
+}
 
-  return urls;
+Future<List<HomeownerInspirationCarouselItem>>
+fetchHomeownerInspirationCarouselItems() async {
+  var items = await HomeownerInspirationGalleryFeatureAccess.getCachedGalleryItems();
+  if (items.isEmpty) {
+    await HomeownerInspirationGalleryFeatureAccess.refreshGalleryItems();
+    items = await HomeownerInspirationGalleryFeatureAccess.getCachedGalleryItems();
+  }
+
+  return items
+      .where((item) => !item.isArchitecture)
+      .map(
+        (item) => HomeownerInspirationCarouselItem(
+          id: item.localId,
+          title: item.title,
+          imageUrl: (item.fallbackImageUrl ?? item.heroImageUrl ?? '').trim(),
+          fallbackImageUrl: (item.fallbackImageUrl ?? '').trim(),
+          galleryImageUrls: item.galleryImageUrls,
+          architectureImageKinds: item.architectureImageKinds,
+          architectureLayoutLocked: item.architectureLayoutLocked,
+          displayTags: item.displayTags,
+          description: item.description,
+          productId: (item.productId ?? '').trim(),
+        ),
+      )
+      .where((item) => item.imageUrl.isNotEmpty)
+      .toList(growable: false);
 }
 
 void warmHomeownerInspirationRepositoryImages() {
