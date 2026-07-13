@@ -4,6 +4,7 @@ import 'package:app/features/past_projects/domain/entities/fabricator_past_proje
 import 'package:app/features/past_projects/presentation/cubit/fabricator_past_projects_cubit.dart';
 import 'package:app/features/past_projects/presentation/widgets/past_project_cover_image.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_back_title_header_row.dart';
+import 'package:app/shared/widgets/app_status_snackbar.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -38,6 +39,7 @@ class _FabricatorEditPastProjectPageState
   List<String> _imageUris = <String>[];
   List<String> _selectedTags = <String>[];
   FabricatorPastProject? _loadedProject;
+  bool _saveInFlight = false;
 
   static const List<_PastProjectTagOption> _tagOptions =
       <_PastProjectTagOption>[
@@ -241,6 +243,9 @@ class _FabricatorEditPastProjectPageState
   }
 
   Future<void> _saveProject(BuildContext context) async {
+    if (_saveInFlight) {
+      return;
+    }
     final cubit = context.read<FabricatorPastProjectsCubit>();
     final router = GoRouter.of(context);
     final base = _loadedProject;
@@ -258,8 +263,31 @@ class _FabricatorEditPastProjectPageState
       imageUris: List<String>.from(_imageUris),
       isPublishedOnProfile: true,
     );
-    await cubit.saveProject(project);
-    if (!mounted) {
+    setState(() => _saveInFlight = true);
+    AppStatusSnackBar.showLoading(
+      context,
+      message: 'Saving past project and uploading images...',
+    );
+    final saved = await cubit.saveProject(project);
+    if (!mounted || !context.mounted) {
+      return;
+    }
+    setState(() => _saveInFlight = false);
+    if (!saved) {
+      AppStatusSnackBar.show(
+        context,
+        message: cubit.state.error ?? 'Failed to save past project.',
+        type: AppStatusSnackBarType.error,
+      );
+      return;
+    }
+    AppStatusSnackBar.show(
+      context,
+      message: 'Past project saved successfully.',
+      type: AppStatusSnackBarType.success,
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 650));
+    if (!mounted || !context.mounted) {
       return;
     }
     if (router.canPop()) {
@@ -562,13 +590,27 @@ class _FabricatorEditPastProjectPageState
                                         ),
                                       ),
                                     ),
-                                    onPressed: () => _saveProject(context),
-                                    child: Text(
-                                      'Save Past Project',
-                                      style: GoogleFonts.poppins(
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
+                                    onPressed: _saveInFlight
+                                        ? null
+                                        : () => _saveProject(context),
+                                    child: _saveInFlight
+                                        ? const SizedBox(
+                                            width: 20,
+                                            height: 20,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2.2,
+                                              valueColor:
+                                                  AlwaysStoppedAnimation<Color>(
+                                                    Colors.white,
+                                                  ),
+                                            ),
+                                          )
+                                        : Text(
+                                            'Save Past Project',
+                                            style: GoogleFonts.poppins(
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
                                   ),
                                 ),
                               ],
