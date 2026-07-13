@@ -1455,10 +1455,6 @@
   filter: saturate(1.1) brightness(1.04);
 }
 
-.sf-card__media--browse .sf-card__img {
-  transform: rotate(-90deg);
-}
-
 /* Shimmer sweep on reveal */
 .sf-card__shimmer {
   position: absolute;
