@@ -16,6 +16,7 @@ This document describes the shared Storage contract exposed by the root [storage
 | `products/**` | Product media | homeowner, fabricator, admin-panel, website indirect | public | admin/support or MAG catalog staff | stable |
 | `support/{uid}/**` | Support attachments | homeowner, fabricator, website, admin-panel | owner or admin/support | owner only | stable |
 | `fabricators/licenses/{uid}/**` | Fabricator license and KYC uploads | fabricator, admin-panel, office_suite | owner or admin/support | owner with type/size guard or admin/support | stable |
+| `fabricators/past_projects/{uid}/{projectId}/**` | Fabricator past-project profile images | fabricator, admin-panel, office_suite | owner or signed-in managers | owner image upload or signed-in managers | stable |
 | `fabricators/**` | Fabricator admin-managed storage | fabricator, admin-panel, office_suite | signed-in managers only | signed-in managers only | transitional |
 | `admin_social_calendar/{designId}/{fileName}` | Social calendar feasibility files | admin-panel | admin/support only | admin/support only | stable |
 | `social_content_planner/**` | Social planner images/assets | admin-panel | public read/create/update; reporter/admin delete | public read/create/update; reporter/admin delete | stable |
@@ -36,6 +37,9 @@ Explicit upload restrictions currently documented in rules:
   - max size: `5 MB`
 - `chat_media/**`
   - max size: `10 MB`
+- `fabricators/past_projects/{uid}/{projectId}/**`
+  - content type: `image/*`
+  - max size: `10 MB`
 - `tasks/{taskId}/**`
   - max size: `25 MB`
 - `profile_photos/{fileName}`
@@ -48,6 +52,7 @@ Explicit upload restrictions currently documented in rules:
 - public gallery and product assets are readable by everyone but writable only by elevated operational roles
 - support attachments are user-scoped
 - fabricator license/KYC assets are fabricator-scoped with elevated operational override
+- fabricator past-project images are owner-scoped for profile showcase management with elevated operational override
 - office attachments are role-gated to Office Suite staff
 
 ## Default Deny

@@ -109,13 +109,20 @@ Marketplace listing note:
 | `vetting_requests/{requestId}` | Vetting intake | office_suite, admin-panel, fabricator | transitional | direct | no | Created by requester uid or elevated staff |
 | `fabricators/{fabricatorId}` | Fabricator account profile | fabricator, admin-panel, office_suite, homeowner indirect reads | stable | direct | no | Fabricator uid or canonical account id |
 | `fabricators_verification/{verificationId}` | Fabricator verification/KYC | fabricator, admin-panel, office_suite | stable | direct | no | Verification doc keyed to fabricator identity |
+| `fabricators/{fabricatorId}/past_projects/{projectId}` | Fabricator profile showcase past projects | fabricator, admin-panel, office_suite | stable | nested | no initial composite index required | Fabricator-owned profile project id under the parent fabricator uid |
 | `fabricators/{fabricatorId}/projects/{projectId}` | Fabricator internal project records | fabricator, admin-panel, office_suite | transitional | direct | no | Fabricator-scoped project id |
 
 Important fields:
 
 - fabricator profile and directory fields
 - verification submission state and supporting metadata
+- `past_projects`: `ownerUid`, `title`, `summary`, `description`, `locationLabel`, `completedOn`, `priceLabel`, `displayOrder`, `tags`, `coverImagePath`, `imagePaths`, `imageCount`, `isPublishedOnProfile`
 - internal fabricator project/KYC artifacts
+
+Past-project access note:
+
+- signed-in fabricators can read, create, update, reorder, and delete only their own `past_projects` documents under their own `fabricators/{uid}` path
+- admin/support and designated office oversight roles retain elevated visibility and management access for support or moderation use
 
 ## Support, Messaging, And Notifications
 

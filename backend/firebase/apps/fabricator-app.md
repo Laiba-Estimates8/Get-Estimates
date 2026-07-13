@@ -32,6 +32,7 @@ Shared Firebase deployment authority is only:
 - `notifications`
 - `fabricators`
 - `fabricators_verification`
+- `fabricators/{uid}/past_projects`
 
 ## Main Shared Collections Write
 
@@ -41,6 +42,7 @@ Shared Firebase deployment authority is only:
 - `saved_estimates`
 - `fabricators`
 - `fabricators_verification`
+- `fabricators/{uid}/past_projects`
 
 ## Mirror Files
 
