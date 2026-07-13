@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/logging/homeowner_logger.dart';
+import 'package:app/core/persistence/homeowner_offline_bootstrap.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/images/firestore_image_uris.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
@@ -186,6 +187,9 @@ class HomeownerProfileRepository implements HomeownerProfileRepositoryContract {
     );
     try {
       await _authenticationRepository.signOut();
+      if (user?.uid case final uid?) {
+        await HomeownerOfflineBootstrap.instance.clearUserScopedData(uid);
+      }
       await LocalStorageService.instance.setIsLoggedIn(false);
       HomeownerLogger.repositoryWriteSuccess(
         feature: 'profile',

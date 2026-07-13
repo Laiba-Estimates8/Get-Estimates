@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/fabricator-app`.
 
 ## Latest Entries
 
+- [2026-07-13](./2026-07-13.md) - Moved the Fabricator edit-profile save action to the end of the form and added category and city details inside the edit screen.
 - [2026-07-10](./2026-07-10.md) - Simplified the shared fabricator work-category contract so verification now stores only one authoritative `FWC-*` code.
 - [2026-07-09](./2026-07-09.md) - Fixed fabricator logout guest routing, finished the remaining Fabricator go_router cleanup, changed support entry points to open a real messages inbox first, made Fabricator bid-chat threads load from real vendor message activity, aligned the Fabricator inbox and support chat UI with the Homeowner messaging style, and reordered the Fabricator profile page to match the Homeowner settings flow.
 - [2026-07-08](./2026-07-08.md) - Added app-local OTP launch profiles for fabricator emulator, real-device, test-number, and real-number runs.

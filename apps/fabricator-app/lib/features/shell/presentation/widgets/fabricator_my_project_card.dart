@@ -8,6 +8,21 @@ import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+String _normalizeProjectLabel(String value) {
+  final cleaned = value
+      .trim()
+      .replaceAll(RegExp(r'[_-]+'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ');
+  if (cleaned.isEmpty) return value.trim();
+  return cleaned
+      .split(' ')
+      .map((word) {
+        if (word.isEmpty) return word;
+        return '${word[0].toUpperCase()}${word.substring(1).toLowerCase()}';
+      })
+      .join(' ');
+}
+
 /// My Projects list card — layout aligned with internal Figma (node 127-6777) /
 /// Bid-on-Estimates card: title, customer, status pill, specs, tags, budget
 /// footer, optional chat (Active only).
@@ -138,7 +153,7 @@ class FabricatorMyProjectCard extends StatelessWidget {
                     SizedBox(width: data.sx(8)),
                     Flexible(
                       child: Text(
-                        item.windowsText,
+                        _normalizeProjectLabel(item.windowsText),
                         style: TextStyle(
                           color: bodyText,
                           fontSize: data.sp(14).clamp(12.0, 14.0),
@@ -411,7 +426,7 @@ class _FabricatorProjectTagChip extends StatelessWidget {
       ),
       child: Center(
         child: Text(
-          text,
+          _normalizeProjectLabel(text),
           style: TextStyle(
             color: Colors.white,
             fontSize: data.sp(12).clamp(11.0, 12.0),

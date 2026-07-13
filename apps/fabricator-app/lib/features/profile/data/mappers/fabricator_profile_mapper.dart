@@ -13,6 +13,8 @@ extension FabricatorProfileRemoteModelMapper on FabricatorProfileRemoteModel {
       workCategoryCode: workCategoryCode,
       workCategoryLabel: workCategoryLabel,
       hasPasswordProvider: hasPasswordProvider,
+      city: city,
+      profileImageUrl: profileImageUrl,
     );
   }
 
@@ -26,6 +28,8 @@ extension FabricatorProfileRemoteModelMapper on FabricatorProfileRemoteModel {
       workCategoryCode: workCategoryCode,
       workCategoryLabel: workCategoryLabel,
       hasPasswordProvider: hasPasswordProvider,
+      city: city,
+      profileImageUrl: profileImageUrl,
     );
   }
 }
@@ -41,6 +45,8 @@ extension FabricatorProfileLocalModelMapper on FabricatorProfileLocalModel {
       workCategoryCode: workCategoryCode,
       workCategoryLabel: workCategoryLabel,
       hasPasswordProvider: hasPasswordProvider,
+      city: city,
+      profileImageUrl: profileImageUrl,
     );
   }
 }

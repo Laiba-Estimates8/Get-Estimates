@@ -564,7 +564,7 @@ class _HomeOwnerEstimatePreviewPageState
   }
 
   Future<void> _onDeleteEstimate() async {
-    final deleted = HomeownerEstimateFeatureAccess.deleteEstimate(
+    final deleted = await HomeownerEstimateFeatureAccess.deleteEstimate(
       widget.designId,
     );
     if (!mounted) return;

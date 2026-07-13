@@ -8,6 +8,8 @@ class FabricatorProfileRemoteModel {
     required this.workCategoryCode,
     required this.workCategoryLabel,
     required this.hasPasswordProvider,
+    required this.city,
+    required this.profileImageUrl,
   });
 
   final String userId;
@@ -18,4 +20,6 @@ class FabricatorProfileRemoteModel {
   final String workCategoryCode;
   final String workCategoryLabel;
   final bool hasPasswordProvider;
+  final String city;
+  final String profileImageUrl;
 }

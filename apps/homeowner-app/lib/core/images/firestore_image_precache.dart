@@ -1,7 +1,6 @@
 import 'package:app/core/images/firestore_data_uri_bytes_cache.dart';
 import 'package:app/core/images/firestore_image_uri_resolver.dart';
 import 'package:app/core/images/firestore_image_uris.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 
@@ -85,8 +84,10 @@ class FirestoreImagePrecache {
     );
   }
 
-  /// Populates [CachedNetworkImage] / [DefaultCacheManager] without a [BuildContext].
-  /// When [context] is set, also decodes into Flutter [ImageCache] via [precacheImage].
+  /// Populates the disk cache for network images without forcing an immediate
+  /// Flutter decode. Some remote gallery files are malformed or partially
+  /// uploaded, and eager decode can throw `Invalid image data` into the image
+  /// resource service even though the UI already has its own fallback widget.
   static Future<void> _warmNetworkDiskCache(
     Iterable<String> urls, {
     required int limit,
@@ -104,18 +105,7 @@ class FirestoreImagePrecache {
       futures.add(
         cache
             .downloadFile(u)
-            .then((_) {
-              if (context != null && context.mounted) {
-                precacheImage(
-                  CachedNetworkImageProvider(
-                    u,
-                    maxWidth: decodeSide,
-                    maxHeight: decodeSide,
-                  ),
-                  context,
-                ).catchError((_) {});
-              }
-            })
+            .then((_) {})
             .catchError((_) {}),
       );
     }

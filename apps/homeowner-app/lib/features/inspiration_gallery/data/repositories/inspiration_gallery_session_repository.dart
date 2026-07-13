@@ -84,7 +84,7 @@ class InspirationRepository {
     _lastLoadedAt = DateTime.now();
   }
 
-  static List<String> _readStringList(dynamic value) {
+  static List<String> readStringList(dynamic value) {
     if (value is! List) {
       return const <String>[];
     }
@@ -92,6 +92,17 @@ class InspirationRepository {
         .map((item) => item.toString().trim())
         .where((item) => item.isNotEmpty)
         .toList();
+  }
+
+  static List<bool> readBoolList(dynamic value) {
+    if (value is! List) {
+      return const <bool>[];
+    }
+    return value
+        .map(
+          (item) => item == true || item == 1 || item == 'true' || item == '1',
+        )
+        .toList(growable: false);
   }
 
   /// FIX 6 groundwork: prefer [thumbnailUrl] for grid/network when admin sets it.
@@ -119,8 +130,8 @@ class InspirationRepository {
     return (displayUri: fullSize, fallbackUri: '');
   }
 
-  static List<String> _mergeTagsForSearch(Map<String, dynamic> data) {
-    final fromList = _readStringList(data['tags']);
+  static List<String> mergeTagsForSearch(Map<String, dynamic> data) {
+    final fromList = readStringList(data['tags']);
     final singleTag = (data['tag'] ?? '').toString().trim();
     final category = (data['category'] ?? '').toString().trim();
     final sub = (data['subCategory'] ?? '').toString().trim();
@@ -132,7 +143,7 @@ class InspirationRepository {
     }.toList();
   }
 
-  static String _slugifyFirestoreValue(String raw) {
+  static String slugifyFirestoreValue(String raw) {
     return raw
         .trim()
         .toLowerCase()
@@ -142,11 +153,11 @@ class InspirationRepository {
         .replaceAll(RegExp(r'^_|_$'), '');
   }
 
-  static String _normalizeCategoryId(Map<String, dynamic> data) {
+  static String normalizeCategoryId(Map<String, dynamic> data) {
     final rawId = (data['categoryId'] ?? '').toString().trim();
     final rawCategory = (data['category'] ?? '').toString().trim();
-    final id = _slugifyFirestoreValue(rawId);
-    final category = _slugifyFirestoreValue(rawCategory);
+    final id = slugifyFirestoreValue(rawId);
+    final category = slugifyFirestoreValue(rawCategory);
 
     if (HomeOwnerCategoryMap.isRailingsGrillsHubCategoryId(id) ||
         HomeOwnerCategoryMap.isRailingsGrillsHubCategoryId(category) ||
@@ -165,14 +176,14 @@ class InspirationRepository {
     return category;
   }
 
-  static String _normalizeSubCategoryId(
+  static String normalizeSubCategoryId(
     Map<String, dynamic> data,
     String categoryId,
   ) {
     final rawId = (data['subCategoryId'] ?? '').toString().trim();
     final rawSubCategory = (data['subCategory'] ?? '').toString().trim();
-    final id = _slugifyFirestoreValue(rawId);
-    final subCategory = _slugifyFirestoreValue(rawSubCategory);
+    final id = slugifyFirestoreValue(rawId);
+    final subCategory = slugifyFirestoreValue(rawSubCategory);
 
     if (categoryId == 'ceilings' || categoryId == 'space_designer') {
       const roomMap = {
@@ -226,7 +237,7 @@ class InspirationRepository {
   }) sync* {
     for (final doc in docs) {
       final data = doc.data();
-      final targetApps = _readStringList(data['targetApps']);
+      final targetApps = readStringList(data['targetApps']);
       final visibleToHomeowner =
           targetApps.isEmpty || targetApps.contains('homeowner');
       if (!visibleToHomeowner) continue;
@@ -239,10 +250,10 @@ class InspirationRepository {
 
       final category = (data['category'] ?? '').toString().trim();
       final subCategory = (data['subCategory'] ?? '').toString().trim();
-      final categoryId = _normalizeCategoryId(data);
-      final subCategoryId = _normalizeSubCategoryId(data, categoryId);
-      final allTags = _mergeTagsForSearch(data);
-      final rawTags = _readStringList(data['tags']);
+      final categoryId = normalizeCategoryId(data);
+      final subCategoryId = normalizeSubCategoryId(data, categoryId);
+      final allTags = mergeTagsForSearch(data);
+      final rawTags = readStringList(data['tags']);
       if (skipArchitectureRows &&
           inspirationRowIsArchitectureCategory(
             categoryId: categoryId,

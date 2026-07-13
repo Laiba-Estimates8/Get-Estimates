@@ -1,5 +1,6 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/features/estimates/shared/domain/support/aluminum_company_options.dart';
+import 'package:app/features/estimates/shared/presentation/support/estimate_draft_support.dart';
 import 'package:app/shared/widgets/estimate_folder_icons.dart';
 import 'package:app/features/estimates/shared/domain/support/upvc_material_origin_options.dart';
 import 'package:app/core/theme/app_colors.dart';
@@ -42,6 +43,8 @@ class _HomeOwnerWindowEstimatePageState
   final GlobalKey _folderIconButtonKey = GlobalKey();
   final TextEditingController _estimateNameController = TextEditingController();
   bool _didPrecacheImages = false;
+  bool _didRestoreDraft = false;
+  List<Map<String, dynamic>> _restoredWindowEstimates = const [];
 
   @override
   void initState() {
@@ -66,6 +69,10 @@ class _HomeOwnerWindowEstimatePageState
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (!_didRestoreDraft) {
+      _didRestoreDraft = true;
+      _restoreDraft();
+    }
     if (_didPrecacheImages) return;
     _didPrecacheImages = true;
     // Preload local image assets used in this screen.
@@ -81,6 +88,50 @@ class _HomeOwnerWindowEstimatePageState
     _estimateNameController.removeListener(_onFormChanged);
     _estimateNameController.dispose();
     super.dispose();
+  }
+
+  Future<void> _restoreDraft() async {
+    final draft = await loadCurrentScopeEstimateDraft(
+      flowType: EstimateDraftFlowTypes.windows,
+    );
+    if (!mounted || draft == null) return;
+    final payload = draft.payload;
+    final restoredRows = <Map<String, dynamic>>[];
+    final rawRows = payload['windowEstimates'];
+    if (rawRows is List) {
+      for (final row in rawRows) {
+        if (row is Map) {
+          restoredRows.add(Map<String, dynamic>.from(row));
+        }
+      }
+    }
+    setState(() {
+      final material = (payload['materialType'] ?? '').toString().trim();
+      if (material == 'Aluminum' || material == 'UPVC') {
+        _selectedMaterial = material;
+      }
+      final windowCount = int.tryParse('${payload['windowCount'] ?? ''}');
+      if (windowCount != null && windowCount > 0) {
+        _windowCount = windowCount;
+      }
+      final estimateName = (payload['estimateName'] ?? '').toString().trim();
+      if (estimateName.isNotEmpty) {
+        _estimateNameController.text = estimateName;
+      }
+      final folderIconId = (payload['folderIconId'] ?? '').toString().trim();
+      if (folderIconId.isNotEmpty) {
+        _selectedFolderIconId = folderIconId;
+      }
+      final company = (payload['company'] ?? '').toString().trim();
+      if (company.isNotEmpty) {
+        _selectedCompany = company;
+      }
+      final origin = (payload['materialOrigin'] ?? '').toString().trim();
+      if (origin.isNotEmpty) {
+        _selectedOrigin = normalizeUpvcMaterialOrigin(origin);
+      }
+      _restoredWindowEstimates = restoredRows;
+    });
   }
 
   bool _canProceedToDetails() {
@@ -533,6 +584,8 @@ class _HomeOwnerWindowEstimatePageState
                 arguments: {
                   'windowCount': _windowCount,
                   'materialType': mat,
+                  if (_restoredWindowEstimates.isNotEmpty)
+                    'windowEstimates': _restoredWindowEstimates,
                   if (mat == 'Aluminum') 'company': _selectedCompany!,
                   if (mat == 'UPVC') 'materialOrigin': _selectedOrigin!,
                   'estimateName': _estimateNameController.text.trim(),

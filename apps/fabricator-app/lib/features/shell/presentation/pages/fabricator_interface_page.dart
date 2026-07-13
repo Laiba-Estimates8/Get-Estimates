@@ -18,6 +18,7 @@ import 'package:app/features/auth/presentation/widgets/fabricator_approval_rejec
 import 'package:app/features/auth/presentation/widgets/fabricator_verification_required_sheet.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/load_inspiration_preview_slides_usecase.dart';
 import 'package:app/features/notifications/presentation/cubit/notifications_cubit.dart';
+import 'package:app/features/profile/presentation/widgets/fabricator_profile_photo_widgets.dart';
 import 'package:app/features/shell/presentation/cubit/fabricator_projects_cubit.dart';
 import 'package:app/features/shell/presentation/cubit/fabricator_shell_cubit.dart';
 import 'package:app/features/shell/presentation/navigation/fabricator_shell_project_navigation.dart';
@@ -139,6 +140,7 @@ class _FabricatorInterfacePageState extends State<FabricatorInterfacePage> {
                 expandedHeight: expandedHeight,
                 collapsedHeight: collapsedHeight,
                 profileDisplayName: shellState.snapshot.displayName,
+                profileImageUrl: shellState.snapshot.profileImageUrl,
                 hasUnreadNotifications: notificationsState.snapshot.hasUnread,
               ),
               Positioned(
@@ -197,6 +199,7 @@ class _FabricatorDashboardScroll extends StatefulWidget {
     required this.expandedHeight,
     required this.collapsedHeight,
     required this.profileDisplayName,
+    required this.profileImageUrl,
     required this.hasUnreadNotifications,
   });
 
@@ -206,6 +209,7 @@ class _FabricatorDashboardScroll extends StatefulWidget {
   final double expandedHeight;
   final double collapsedHeight;
   final String profileDisplayName;
+  final String profileImageUrl;
   final bool hasUnreadNotifications;
 
   @override
@@ -340,6 +344,7 @@ class _FabricatorDashboardScrollState extends State<_FabricatorDashboardScroll>
             radius: trayBottomRadius,
             data: data,
             profileDisplayName: widget.profileDisplayName,
+            profileImageUrl: widget.profileImageUrl,
             hasUnreadNotifications: widget.hasUnreadNotifications,
           ),
         ),
@@ -466,6 +471,7 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
     required this.radius,
     required this.data,
     required this.profileDisplayName,
+    required this.profileImageUrl,
     required this.hasUnreadNotifications,
   });
 
@@ -474,6 +480,7 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
   final double radius;
   final ResponsivePageData data;
   final String profileDisplayName;
+  final String profileImageUrl;
   final bool hasUnreadNotifications;
 
   @override
@@ -492,6 +499,7 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
         data.topOffset != oldDelegate.data.topOffset ||
         data.bottomOffset != oldDelegate.data.bottomOffset ||
         profileDisplayName != oldDelegate.profileDisplayName ||
+        profileImageUrl != oldDelegate.profileImageUrl ||
         hasUnreadNotifications != oldDelegate.hasUnreadNotifications;
   }
 
@@ -533,6 +541,7 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
                         data: data,
                         topInset: topInset,
                         profileDisplayName: profileDisplayName,
+                        profileImageUrl: profileImageUrl,
                         hasUnreadNotifications: hasUnreadNotifications,
                       ),
                       _HeroWelcomeWithScroll(
@@ -716,12 +725,14 @@ class _HeroTopIconsWithScroll extends StatefulWidget {
     required this.data,
     required this.topInset,
     required this.profileDisplayName,
+    required this.profileImageUrl,
     required this.hasUnreadNotifications,
   });
 
   final ResponsivePageData data;
   final double topInset;
   final String profileDisplayName;
+  final String profileImageUrl;
   final bool hasUnreadNotifications;
 
   @override
@@ -766,19 +777,14 @@ class _HeroTopIconsWithScrollState extends State<_HeroTopIconsWithScroll> {
                 _ProfileInitialChip(
                   data: data,
                   displayName: widget.profileDisplayName,
+                  profileImageUrl: widget.profileImageUrl,
                   alpha: 1.0,
                   onOpenProfile: () {
-                    final traceId = _logDashboardAction(
+                    _logDashboardAction(
                       'shell_home_profile_tap',
-                      routeName: AppRouter.fabricatorProfile,
+                      routeName: AppRouter.fabricatorMyProfile,
                     );
-                    context.pushNamed(
-                      AppRouter.fabricatorProfile,
-                      extra: ProfileRoutePayload(
-                        popRoute: AppRouter.fabricatorInterface,
-                        traceId: traceId,
-                      ),
-                    );
+                    context.pushNamed(AppRouter.fabricatorMyProfile);
                   },
                 ),
                 SizedBox(width: gap),
@@ -1000,12 +1006,14 @@ class _ProfileInitialChip extends StatelessWidget {
   const _ProfileInitialChip({
     required this.data,
     required this.displayName,
+    required this.profileImageUrl,
     required this.onOpenProfile,
     required this.alpha,
   });
 
   final ResponsivePageData data;
   final String displayName;
+  final String profileImageUrl;
   final VoidCallback onOpenProfile;
   final double alpha;
 
@@ -1014,6 +1022,7 @@ class _ProfileInitialChip extends StatelessWidget {
     final chipColor = _applyScrollAlpha(AppColors.primaryGrStart, alpha);
     final textColor = _applyScrollAlpha(Colors.white, alpha);
     final chipSide = data.sr(40).clamp(36.0, 44.0);
+    final initials = _initialsForProfileName(displayName);
     return RepaintBoundary(
       child: InkWell(
         borderRadius: BorderRadius.circular(chipSide / 2),
@@ -1023,13 +1032,14 @@ class _ProfileInitialChip extends StatelessWidget {
           height: chipSide,
           alignment: Alignment.center,
           decoration: BoxDecoration(color: chipColor, shape: BoxShape.circle),
-          child: Text(
-            _initialsForProfileName(displayName),
-            style: TextStyle(
-              color: textColor,
-              fontWeight: FontWeight.w700,
-              fontSize: data.sp(12).clamp(11.0, 13.0),
-            ),
+          clipBehavior: Clip.antiAlias,
+          child: FabricatorProfileAvatarImage(
+            initials: initials,
+            imageUrl: profileImageUrl,
+            size: chipSide,
+            backgroundColor: chipColor,
+            textColor: textColor,
+            placeholderIconColor: textColor,
           ),
         ),
       ),
@@ -2296,8 +2306,7 @@ void showVettingPopup(BuildContext context, ResponsivePageData data) {
                                         borderRadius: BorderRadius.circular(
                                           data.sr(12),
                                         ),
-                                        onTap: () =>
-                                            context.pop(),
+                                        onTap: () => context.pop(),
                                         child: Center(
                                           child: Text(
                                             'Submit',

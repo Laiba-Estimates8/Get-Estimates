@@ -1,4 +1,7 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/navigation/route_args.dart';
+import 'package:app/features/estimates/shared/presentation/support/estimate_draft_support.dart';
+import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_feature_access.dart';
 import 'package:app/shared/widgets/estimate_folder_icons.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/estimates/shared/presentation/widgets/estimate_folder_icon_anchor_menu.dart';
@@ -34,11 +37,14 @@ class _HomeOwnerAluminumPanelsPageState
   int _panelCount = 1;
   String _selectedFolderIconId = EstimateFolderIcons.defaultId;
   final GlobalKey _folderIconButtonKey = GlobalKey();
+  bool _didRestoreDraft = false;
+  List<Map<String, dynamic>> _restoredPanelDrafts = const [];
 
   void _increasePanelCount() {
     setState(() {
       _panelCount += 1;
     });
+    _saveDraft();
   }
 
   void _decreasePanelCount() {
@@ -46,10 +52,12 @@ class _HomeOwnerAluminumPanelsPageState
     setState(() {
       _panelCount -= 1;
     });
+    _saveDraft();
   }
 
   void _onDimensionOrNameChanged() {
     if (mounted) setState(() {});
+    _saveDraft();
   }
 
   /// True when the text parses to a strictly positive length in feet (e.g. `6ft`, `3.5ft`).
@@ -109,6 +117,14 @@ class _HomeOwnerAluminumPanelsPageState
     _lengthFocusNode.dispose();
     _heightFocusNode.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_didRestoreDraft) return;
+    _didRestoreDraft = true;
+    _restoreDraft();
   }
 
   @override
@@ -546,6 +562,8 @@ class _HomeOwnerAluminumPanelsPageState
               arguments: <String, dynamic>{
                 'panelCount': _panelCount,
                 'selectedPanelIndex': 0,
+                if (_restoredPanelDrafts.isNotEmpty)
+                  'panelDrafts': _restoredPanelDrafts,
                 'length': _lengthController.text.trim(),
                 'height': _heightController.text.trim(),
                 'estimateName': _estimateNameController.text.trim(),
@@ -555,6 +573,59 @@ class _HomeOwnerAluminumPanelsPageState
           ),
         ],
       ),
+    );
+  }
+
+  Future<void> _restoreDraft() async {
+    final args = RouteArgs.fromContext(context);
+    if (RouteArgs.string(args, 'existingEstimateDesignId')?.trim().isNotEmpty ==
+        true) {
+      return;
+    }
+    final draft = await loadCurrentScopeEstimateDraft(
+      flowType: EstimateDraftFlowTypes.aluminumPanels,
+    );
+    if (!mounted || draft == null) return;
+    final payload = draft.payload;
+    final restoredDrafts = <Map<String, dynamic>>[];
+    final rawDrafts = payload['panelDrafts'];
+    if (rawDrafts is List) {
+      for (final row in rawDrafts) {
+        if (row is Map) {
+          restoredDrafts.add(Map<String, dynamic>.from(row));
+        }
+      }
+    }
+    setState(() {
+      final panelCount = int.tryParse('${payload['panelCount'] ?? ''}');
+      if (panelCount != null && panelCount > 0) {
+        _panelCount = panelCount;
+      }
+      _lengthController.text = (payload['length'] ?? '').toString();
+      _heightController.text = (payload['height'] ?? '').toString();
+      _estimateNameController.text = (payload['estimateName'] ?? '').toString();
+      final folderIconId = (payload['folderIconId'] ?? '').toString().trim();
+      if (folderIconId.isNotEmpty) {
+        _selectedFolderIconId = folderIconId;
+      }
+      _restoredPanelDrafts = restoredDrafts;
+    });
+  }
+
+  Future<void> _saveDraft() {
+    return HomeownerEstimateFeatureAccess.saveDraft(
+      draftId: EstimateDraftFlowTypes.aluminumPanels,
+      flowType: EstimateDraftFlowTypes.aluminumPanels,
+      draftKey: EstimateDraftKeys.latest,
+      payload: <String, dynamic>{
+        'panelCount': _panelCount,
+        'length': _lengthController.text.trim(),
+        'height': _heightController.text.trim(),
+        'estimateName': _estimateNameController.text.trim(),
+        'folderIconId': _selectedFolderIconId,
+        if (_restoredPanelDrafts.isNotEmpty)
+          'panelDrafts': _restoredPanelDrafts,
+      },
     );
   }
 }

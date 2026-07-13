@@ -9,6 +9,21 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:intl/intl.dart';
 
+String _normalizeBidProjectTitleFallback(String value) {
+  final cleaned = value
+      .trim()
+      .replaceAll(RegExp(r'[_-]+'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ');
+  if (cleaned.isEmpty) return value.trim();
+  return cleaned
+      .split(' ')
+      .map((word) {
+        if (word.isEmpty) return word;
+        return '${word[0].toUpperCase()}${word.substring(1).toLowerCase()}';
+      })
+      .join(' ');
+}
+
 class FirestoreHomeownerBidProjectsRepository
     implements HomeownerBidProjectsRepositoryContract {
   FirestoreHomeownerBidProjectsRepository({
@@ -136,17 +151,27 @@ class FirestoreHomeownerBidProjectsRepository
     required String lastMessageType,
     required String lastSenderId,
   }) async {
+    final activeUid =
+        HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid ?? '';
+    if (activeUid.isEmpty) {
+      throw StateError('Sign in to update vendor chat summary.');
+    }
     final projectSnap = await _firestore
         .collection('bid_projects')
         .doc(bidProjectId)
         .get();
     final project = projectSnap.data();
     if (project == null) return;
+    final homeownerId = (project['homeownerId'] ?? '').toString().trim();
+    if (homeownerId.isEmpty || homeownerId != activeUid) {
+      throw StateError(
+        'You can only update vendor chats for your own bid project.',
+      );
+    }
     final projectTitle =
         (project['projectTitle'] ?? project['scope'] ?? 'Project')
             .toString()
             .trim();
-    final homeownerId = (project['homeownerId'] ?? '').toString().trim();
     final homeownerName = (project['homeownerName'] ?? 'Customer')
         .toString()
         .trim();
@@ -160,7 +185,9 @@ class FirestoreHomeownerBidProjectsRepository
           'homeownerId': homeownerId,
           'homeownerName': homeownerName,
           'vendorId': vendorId,
-          'projectTitle': projectTitle.isEmpty ? 'Project' : projectTitle,
+          'projectTitle': projectTitle.isEmpty
+              ? 'Project'
+              : _normalizeBidProjectTitleFallback(projectTitle),
           'lastMessage': lastMessage,
           'lastMessageType': lastMessageType,
           'lastMessageAt': FieldValue.serverTimestamp(),
@@ -396,48 +423,48 @@ class FirestoreHomeownerBidProjectsRepository
     );
     try {
       await _firestore.runTransaction((transaction) async {
-      final projectRef = _firestore
-          .collection('bid_projects')
-          .doc(bidProjectId);
-      final responseRef = projectRef
-          .collection('responses')
-          .doc(response.responseDocId);
-      final projectSnap = await transaction.get(projectRef);
-      final responseSnap = await transaction.get(responseRef);
-      if (!projectSnap.exists || !responseSnap.exists) {
-        throw StateError('Project or response not found.');
-      }
-      final projectData = projectSnap.data() ?? const <String, dynamic>{};
-      final acceptedResponseId = (projectData['acceptedResponseId'] ?? '')
-          .toString()
-          .trim();
-      final status = (projectData['status'] ?? 'Live')
-          .toString()
-          .trim()
-          .toLowerCase();
-      if (status == 'closed' || status == 'cancelled') {
-        throw StateError('This project is already closed.');
-      }
-      if (acceptedResponseId.isNotEmpty) {
-        throw StateError('A bid was already accepted for this project.');
-      }
-      transaction.update(projectRef, {
-        'status': 'Closed',
-        'acceptedResponseId': response.responseDocId,
-        'acceptedAt': FieldValue.serverTimestamp(),
-        'acceptedVendorId': response.vendorId,
-        'acceptedVendorName': response.bidderName,
-        'acceptedCompanyName': response.companyName,
-        'acceptedQuotationAmount': response.quotationAmount,
-        'acceptedProposalText': response.proposal,
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
-      transaction.set(responseRef, {
-        'status': 'Accepted',
-        'homeownerDecision': 'accepted',
-        'homeownerDecisionAt': FieldValue.serverTimestamp(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+        final projectRef = _firestore
+            .collection('bid_projects')
+            .doc(bidProjectId);
+        final responseRef = projectRef
+            .collection('responses')
+            .doc(response.responseDocId);
+        final projectSnap = await transaction.get(projectRef);
+        final responseSnap = await transaction.get(responseRef);
+        if (!projectSnap.exists || !responseSnap.exists) {
+          throw StateError('Project or response not found.');
+        }
+        final projectData = projectSnap.data() ?? const <String, dynamic>{};
+        final acceptedResponseId = (projectData['acceptedResponseId'] ?? '')
+            .toString()
+            .trim();
+        final status = (projectData['status'] ?? 'Live')
+            .toString()
+            .trim()
+            .toLowerCase();
+        if (status == 'closed' || status == 'cancelled') {
+          throw StateError('This project is already closed.');
+        }
+        if (acceptedResponseId.isNotEmpty) {
+          throw StateError('A bid was already accepted for this project.');
+        }
+        transaction.update(projectRef, {
+          'status': 'Closed',
+          'acceptedResponseId': response.responseDocId,
+          'acceptedAt': FieldValue.serverTimestamp(),
+          'acceptedVendorId': response.vendorId,
+          'acceptedVendorName': response.bidderName,
+          'acceptedCompanyName': response.companyName,
+          'acceptedQuotationAmount': response.quotationAmount,
+          'acceptedProposalText': response.proposal,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+        transaction.set(responseRef, {
+          'status': 'Accepted',
+          'homeownerDecision': 'accepted',
+          'homeownerDecisionAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
       });
       HomeownerLogger.repositoryWriteSuccess(
         feature: 'bid_projects',
@@ -509,37 +536,37 @@ class FirestoreHomeownerBidProjectsRepository
     );
     try {
       await _firestore.runTransaction((transaction) async {
-      final projectRef = _firestore
-          .collection('bid_projects')
-          .doc(bidProjectId);
-      final responseRef = projectRef
-          .collection('responses')
-          .doc(response.responseDocId);
-      final projectSnap = await transaction.get(projectRef);
-      final responseSnap = await transaction.get(responseRef);
-      if (!projectSnap.exists || !responseSnap.exists) {
-        throw StateError('Project or response not found.');
-      }
-      final projectData = projectSnap.data() ?? const <String, dynamic>{};
-      final acceptedResponseId = (projectData['acceptedResponseId'] ?? '')
-          .toString()
-          .trim();
-      final status = (projectData['status'] ?? 'Live')
-          .toString()
-          .trim()
-          .toLowerCase();
-      if (acceptedResponseId.isNotEmpty ||
-          status == 'closed' ||
-          status == 'cancelled') {
-        throw StateError('This project is already closed.');
-      }
-      transaction.set(responseRef, {
-        'status': 'Rejected',
-        'homeownerDecision': 'rejected',
-        'homeownerDecisionAt': FieldValue.serverTimestamp(),
-        'homeownerDecisionVendorId': response.vendorId,
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+        final projectRef = _firestore
+            .collection('bid_projects')
+            .doc(bidProjectId);
+        final responseRef = projectRef
+            .collection('responses')
+            .doc(response.responseDocId);
+        final projectSnap = await transaction.get(projectRef);
+        final responseSnap = await transaction.get(responseRef);
+        if (!projectSnap.exists || !responseSnap.exists) {
+          throw StateError('Project or response not found.');
+        }
+        final projectData = projectSnap.data() ?? const <String, dynamic>{};
+        final acceptedResponseId = (projectData['acceptedResponseId'] ?? '')
+            .toString()
+            .trim();
+        final status = (projectData['status'] ?? 'Live')
+            .toString()
+            .trim()
+            .toLowerCase();
+        if (acceptedResponseId.isNotEmpty ||
+            status == 'closed' ||
+            status == 'cancelled') {
+          throw StateError('This project is already closed.');
+        }
+        transaction.set(responseRef, {
+          'status': 'Rejected',
+          'homeownerDecision': 'rejected',
+          'homeownerDecisionAt': FieldValue.serverTimestamp(),
+          'homeownerDecisionVendorId': response.vendorId,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
       });
       HomeownerLogger.repositoryWriteSuccess(
         feature: 'bid_projects',
