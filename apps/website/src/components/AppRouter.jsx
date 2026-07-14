@@ -9,6 +9,7 @@ import { TermsConditions } from "./legal/TermsConditions";
 import { QrPortalPage } from "./QrPortalPage";
 import { ChatWidget } from "./chat/ChatWidget";
 import { HOME_FAQS } from "../data/homeFaqs";
+import { getStaticPageSeo } from "../data/seoMetadata";
 import {
   getBreadcrumbStructuredData,
   getFaqStructuredData,
@@ -74,61 +75,38 @@ export function AppRouter() {
   useEffect(() => {
     const seoByPath = {
       "/privacy-policy": {
-        title: "Privacy Policy | Get Estimates",
-        description: "Learn how Get Estimates collects, uses, protects, and manages information submitted through the website.",
-        keywords: ["Get Estimates privacy policy", "website privacy", "home estimate data privacy"],
+        ...getStaticPageSeo("/privacy-policy"),
         structuredData: [
           getBreadcrumbStructuredData([
             { name: "Home", path: "/" },
             { name: "Privacy Policy", path: "/privacy-policy" },
           ]),
           getWebPageStructuredData({
-            title: "Privacy Policy | Get Estimates",
-            description:
-              "Learn how Get Estimates collects, uses, protects, and manages information submitted through the website.",
-            path: "/privacy-policy",
-            image: "/home-furnishing.jpg",
+            ...getStaticPageSeo("/privacy-policy"),
           }),
         ],
       },
       "/terms-conditions": {
-        title: "Terms and Conditions | Get Estimates",
-        description: "Review the terms for using Get Estimates, requesting estimates, browsing inspiration, and contacting support.",
-        keywords: ["Get Estimates terms", "home estimate website terms", "furniture estimate terms"],
+        ...getStaticPageSeo("/terms-conditions"),
         structuredData: [
           getBreadcrumbStructuredData([
             { name: "Home", path: "/" },
             { name: "Terms and Conditions", path: "/terms-conditions" },
           ]),
           getWebPageStructuredData({
-            title: "Terms and Conditions | Get Estimates",
-            description:
-              "Review the terms for using Get Estimates, requesting estimates, browsing inspiration, and contacting support.",
-            path: "/terms-conditions",
-            image: "/home-furnishing.jpg",
+            ...getStaticPageSeo("/terms-conditions"),
           }),
         ],
       },
       "/faqs": {
-        title: "FAQs | Home Estimates, Delivery & Design Help | Get Estimates",
-        description: "Find answers about estimates, furniture categories, live inspiration gallery, delivery, installation, and support.",
-        keywords: [
-          "Get Estimates FAQs",
-          "home estimate questions",
-          "furniture delivery help",
-          "design support FAQs",
-        ],
+        ...getStaticPageSeo("/faqs"),
         structuredData: [
           getBreadcrumbStructuredData([
             { name: "Home", path: "/" },
             { name: "FAQs", path: "/faqs" },
           ]),
           getWebPageStructuredData({
-            title: "FAQs | Home Estimates, Delivery & Design Help | Get Estimates",
-            description:
-              "Find answers about estimates, furniture categories, live inspiration gallery, delivery, installation, and support.",
-            path: "/faqs",
-            image: "/home-furnishing.jpg",
+            ...getStaticPageSeo("/faqs"),
             type: "FAQPage",
           }),
           getFaqStructuredData(HOME_FAQS),
@@ -146,7 +124,6 @@ export function AppRouter() {
       setSeo({
         ...seo,
         path: currentPath,
-        image: "/home-furnishing.jpg",
       });
     }
   }, [currentPath]);

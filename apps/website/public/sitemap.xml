@@ -5,206 +5,472 @@
 >
   <url>
     <loc>https://getestimates.pk/</loc>
-    <lastmod>2026-07-13</lastmod>
+    <lastmod>2026-07-14</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
     <image:image>
-      <image:loc>https://getestimates.pk/home-furnishing.jpg</image:loc>
-      <image:title>Get Estimates furniture and interior design inspiration</image:title>
-    </image:image>
-  </url>
-  <url>
-    <loc>https://getestimates.pk/inspiration-gallery/</loc>
-    <lastmod>2026-07-13</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.9</priority>
-    <image:image>
       <image:loc>https://getestimates.pk/home-space-designer.jpg</image:loc>
-      <image:title>Live home design inspiration gallery</image:title>
-    </image:image>
-  </url>
-  <url>
-    <loc>https://getestimates.pk/inspiration-gallery/doors-gate/</loc>
-    <lastmod>2026-07-13</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.75</priority>
-    <image:image>
-      <image:loc>https://getestimates.pk/home-doors-gate.jpg</image:loc>
-      <image:title>Doors and gates inspiration</image:title>
-    </image:image>
-  </url>
-  <url>
-    <loc>https://getestimates.pk/inspiration-gallery/doors-gate/main-gate/</loc>
-    <lastmod>2026-07-13</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://getestimates.pk/inspiration-gallery/doors-gate/room-door/</loc>
-    <lastmod>2026-07-13</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://getestimates.pk/inspiration-gallery/doors-gate/entrance-door/</loc>
-    <lastmod>2026-07-13</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://getestimates.pk/inspiration-gallery/windows/</loc>
-    <lastmod>2026-07-13</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.75</priority>
-    <image:image>
-      <image:loc>https://getestimates.pk/home-windows.jpg</image:loc>
-      <image:title>Windows inspiration</image:title>
-    </image:image>
-  </url>
-  <url>
-    <loc>https://getestimates.pk/inspiration-gallery/railings-and-grills/</loc>
-    <lastmod>2026-07-13</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.75</priority>
-    <image:image>
-      <image:loc>https://getestimates.pk/home-railings-grills.jpg</image:loc>
-      <image:title>Railings and grills inspiration</image:title>
-    </image:image>
-  </url>
-  <url>
-    <loc>https://getestimates.pk/inspiration-gallery/railings-and-grills/railings/</loc>
-    <lastmod>2026-07-13</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://getestimates.pk/inspiration-gallery/railings-and-grills/safety-grills/</loc>
-    <lastmod>2026-07-13</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://getestimates.pk/inspiration-gallery/wardrobe-panels/</loc>
-    <lastmod>2026-07-13</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.75</priority>
-    <image:image>
-      <image:loc>https://getestimates.pk/home-wardrobe-panels.jpg</image:loc>
-      <image:title>Wardrobes and panels inspiration</image:title>
-    </image:image>
-  </url>
-  <url>
-    <loc>https://getestimates.pk/inspiration-gallery/wardrobe-panels/kitchen-wardrobes/</loc>
-    <lastmod>2026-07-13</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://getestimates.pk/inspiration-gallery/wardrobe-panels/clothing-wardrobes/</loc>
-    <lastmod>2026-07-13</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://getestimates.pk/inspiration-gallery/wardrobe-panels/aluminium-panels/</loc>
-    <lastmod>2026-07-13</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://getestimates.pk/inspiration-gallery/space-designer/</loc>
-    <lastmod>2026-07-13</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.75</priority>
-    <image:image>
-      <image:loc>https://getestimates.pk/home-space-designer.jpg</image:loc>
-      <image:title>Room and space designer inspiration</image:title>
-    </image:image>
-  </url>
-  <url>
-    <loc>https://getestimates.pk/inspiration-gallery/space-designer/kitchen/</loc>
-    <lastmod>2026-07-13</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://getestimates.pk/inspiration-gallery/space-designer/living-room/</loc>
-    <lastmod>2026-07-13</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://getestimates.pk/inspiration-gallery/space-designer/bedroom/</loc>
-    <lastmod>2026-07-13</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://getestimates.pk/inspiration-gallery/ceilings/</loc>
-    <lastmod>2026-07-13</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.75</priority>
-    <image:image>
-      <image:loc>https://getestimates.pk/home-ceilings.jpg</image:loc>
-      <image:title>Ceiling design inspiration</image:title>
-    </image:image>
-  </url>
-  <url>
-    <loc>https://getestimates.pk/inspiration-gallery/architecture/</loc>
-    <lastmod>2026-07-13</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.75</priority>
-    <image:image>
-      <image:loc>https://getestimates.pk/home-architecture.jpg</image:loc>
-      <image:title>Architecture inspiration</image:title>
-    </image:image>
-  </url>
-  <url>
-    <loc>https://getestimates.pk/inspiration-gallery/furnishing/</loc>
-    <lastmod>2026-07-13</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.75</priority>
-    <image:image>
-      <image:loc>https://getestimates.pk/home-furnishing.jpg</image:loc>
-      <image:title>Furnishing inspiration</image:title>
-    </image:image>
-  </url>
-  <url>
-    <loc>https://getestimates.pk/inspiration-gallery/marble-tiles/</loc>
-    <lastmod>2026-07-13</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.75</priority>
-    <image:image>
-      <image:loc>https://getestimates.pk/home-marble-tiles.jpg</image:loc>
-      <image:title>Marble and tiles inspiration</image:title>
+      <image:title>Home Project Cost Estimates Pakistan</image:title>
     </image:image>
   </url>
   <url>
     <loc>https://getestimates.pk/blog/</loc>
-    <lastmod>2026-07-13</lastmod>
+    <lastmod>2026-07-14</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
     <image:image>
       <image:loc>https://getestimates.pk/home-furnishing.jpg</image:loc>
-      <image:title>Interior design blog and furniture styling tips</image:title>
+      <image:title>Home Improvement Cost &amp; Design Guides</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/home-space-designer.jpg</image:loc>
+      <image:title>Home Design Inspiration &amp; Estimates</image:title>
     </image:image>
   </url>
   <url>
     <loc>https://getestimates.pk/faqs/</loc>
-    <lastmod>2026-07-13</lastmod>
+    <lastmod>2026-07-14</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/home-space-designer.jpg</image:loc>
+      <image:title>Home Project Estimate FAQs</image:title>
+    </image:image>
   </url>
   <url>
     <loc>https://getestimates.pk/privacy-policy/</loc>
-    <lastmod>2026-07-13</lastmod>
+    <lastmod>2026-07-14</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/home-space-designer.jpg</image:loc>
+      <image:title>Privacy Policy</image:title>
+    </image:image>
   </url>
   <url>
     <loc>https://getestimates.pk/terms-conditions/</loc>
-    <lastmod>2026-07-13</lastmod>
+    <lastmod>2026-07-14</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/home-space-designer.jpg</image:loc>
+      <image:title>Terms and Conditions</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/doors-gate/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.75</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/home-doors-gate.jpg</image:loc>
+      <image:title>Gate &amp; Door Designs and Price Estimates</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/doors-gate/main-gate/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/subcategories/main-gate.jpg</image:loc>
+      <image:title>Main Gate Designs &amp; Cost Estimates Pakistan</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/doors-gate/room-door/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/subcategories/room-door.jpg</image:loc>
+      <image:title>Room Door Designs &amp; Cost Estimates Pakistan</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/doors-gate/entrance-door/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/subcategories/entrance-door.jpg</image:loc>
+      <image:title>Entrance Door Designs &amp; Cost Estimates Pakistan</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/windows/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.75</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/home-windows.jpg</image:loc>
+      <image:title>Window Designs &amp; Cost Estimates Pakistan</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/railings-and-grills/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.75</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/home-railings-grills.jpg</image:loc>
+      <image:title>Railing &amp; Safety Grill Estimates Pakistan</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/railings-and-grills/railings/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/subcategories/railings.jpg</image:loc>
+      <image:title>Railings Designs &amp; Cost Estimates Pakistan</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/railings-and-grills/safety-grills/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/subcategories/safety-grills.jpg</image:loc>
+      <image:title>Safety Grills Designs &amp; Cost Estimates Pakistan</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/wardrobe-panels/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.75</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/home-wardrobe-panels.jpg</image:loc>
+      <image:title>Wardrobe &amp; Panel Cost Estimates Pakistan</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/wardrobe-panels/kitchen-wardrobes/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/subcategories/kitchen-wardrobes.jpg</image:loc>
+      <image:title>Kitchen Wardrobes Cost Estimates Pakistan</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/wardrobe-panels/clothing-wardrobes/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/subcategories/clothing-wardrobes.jpg</image:loc>
+      <image:title>Clothing Wardrobes Cost Estimates Pakistan</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/wardrobe-panels/aluminium-panels/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/subcategories/aluminium-panels.jpg</image:loc>
+      <image:title>Aluminium Panels Cost Estimates Pakistan</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/space-designer/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.75</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/home-space-designer.jpg</image:loc>
+      <image:title>Room Design Ideas &amp; Project Estimates</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/space-designer/kitchen/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/subcategories/kitchen.jpg</image:loc>
+      <image:title>Kitchen Designs &amp; Cost Estimates Pakistan</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/space-designer/living-room/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/subcategories/living-room.jpg</image:loc>
+      <image:title>Living Room Designs &amp; Cost Estimates Pakistan</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/space-designer/bedroom/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/subcategories/bedroom.jpg</image:loc>
+      <image:title>Bedroom Designs &amp; Cost Estimates Pakistan</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/space-designer/home-office/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/home-space-designer.jpg</image:loc>
+      <image:title>Home Office Designs &amp; Cost Estimates Pakistan</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/space-designer/bathroom/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/subcategories/bathroom.jpg</image:loc>
+      <image:title>Bathroom Designs &amp; Cost Estimates Pakistan</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/space-designer/dining-room/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/home-space-designer.jpg</image:loc>
+      <image:title>Dining Room Designs &amp; Cost Estimates Pakistan</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/space-designer/study-room/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/home-space-designer.jpg</image:loc>
+      <image:title>Study Room Designs &amp; Cost Estimates Pakistan</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/space-designer/restaurant/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/home-space-designer.jpg</image:loc>
+      <image:title>Restaurant Designs &amp; Cost Estimates Pakistan</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/space-designer/gaming-room/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/home-space-designer.jpg</image:loc>
+      <image:title>Gaming Room Designs &amp; Cost Estimates Pakistan</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/space-designer/office/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/home-space-designer.jpg</image:loc>
+      <image:title>Office Designs &amp; Cost Estimates Pakistan</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/space-designer/attic/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/home-space-designer.jpg</image:loc>
+      <image:title>Attic Designs &amp; Cost Estimates Pakistan</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/space-designer/toilet/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/home-space-designer.jpg</image:loc>
+      <image:title>Toilet Designs &amp; Cost Estimates Pakistan</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/ceilings/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.75</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/home-ceilings.jpg</image:loc>
+      <image:title>Ceiling Designs &amp; Cost Estimates Pakistan</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/ceilings/kitchen/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/subcategories/kitchen.jpg</image:loc>
+      <image:title>Kitchen Ceiling Designs &amp; Cost Estimates</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/ceilings/living-room/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/subcategories/living-room.jpg</image:loc>
+      <image:title>Living Room Ceiling Designs &amp; Cost Estimates</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/ceilings/bedroom/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/subcategories/bedroom.jpg</image:loc>
+      <image:title>Bedroom Ceiling Designs &amp; Cost Estimates</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/ceilings/home-office/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/home-ceilings.jpg</image:loc>
+      <image:title>Home Office Ceiling Designs &amp; Cost Estimates</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/ceilings/bathroom/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/subcategories/bathroom.jpg</image:loc>
+      <image:title>Bathroom Ceiling Designs &amp; Cost Estimates</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/ceilings/dining-room/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/home-ceilings.jpg</image:loc>
+      <image:title>Dining Room Ceiling Designs &amp; Cost Estimates</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/ceilings/study-room/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/home-ceilings.jpg</image:loc>
+      <image:title>Study Room Ceiling Designs &amp; Cost Estimates</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/ceilings/restaurant/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/home-ceilings.jpg</image:loc>
+      <image:title>Restaurant Ceiling Designs &amp; Cost Estimates</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/ceilings/gaming-room/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/home-ceilings.jpg</image:loc>
+      <image:title>Gaming Room Ceiling Designs &amp; Cost Estimates</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/ceilings/office/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/home-ceilings.jpg</image:loc>
+      <image:title>Office Ceiling Designs &amp; Cost Estimates</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/ceilings/attic/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/home-ceilings.jpg</image:loc>
+      <image:title>Attic Ceiling Designs &amp; Cost Estimates</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/ceilings/toilet/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/home-ceilings.jpg</image:loc>
+      <image:title>Toilet Ceiling Designs &amp; Cost Estimates</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/architecture/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.75</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/home-architecture.jpg</image:loc>
+      <image:title>House Elevation &amp; Layout Plans Pakistan</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/furnishing/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.75</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/home-furnishing.jpg</image:loc>
+      <image:title>Home Furnishing Ideas &amp; Cost Estimates</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://getestimates.pk/inspiration-gallery/marble-tiles/</loc>
+    <lastmod>2026-07-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.75</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/home-marble-tiles.jpg</image:loc>
+      <image:title>Marble &amp; Tile Designs and Cost Estimates</image:title>
+    </image:image>
   </url>
 </urlset>

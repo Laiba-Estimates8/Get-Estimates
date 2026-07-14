@@ -1,16 +1,14 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { submitContactLead } from "../../lib/leadFormsApi";
 import { trackMetaEvent } from "../../lib/metaTracking";
 
+const FABRICATOR_APPOINTMENT_EVENT = "get-estimates:fabricator-appointment";
+const FABRICATOR_APPOINTMENT_MESSAGE =
+  "Hi, I am a fabricator and would like to get onboarded with Get Estimates+. Please share the available appointment timings.";
+const VISIT_OFFICE_MESSAGE =
+  "I would like to visit your office. Please share the available appointment timings.";
+
 const CONTACT_METHODS = [
-  {
-    id: "phone",
-    icon: "📞",
-    title: "Call us",
-    value: "+1 (555) 123-4567",
-    description: "Mon-Fri from 8am to 5pm",
-    action: "tel:+15551234567"
-  },
   {
     id: "email", 
     icon: "✉️",
@@ -70,6 +68,7 @@ async function sendContactEmail({ contactEmail, formData }) {
 
 export function ContactSection() {
   const contactEmail = "hello@getestimates.pk";
+  const messageFieldRef = useRef(null);
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -81,6 +80,32 @@ export function ContactSection() {
   const [hasAgreed, setHasAgreed] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitMessage, setSubmitMessage] = useState({ type: "", text: "" });
+
+  const prefillMessageField = useCallback((message) => {
+    setFormData(prev => ({
+      ...prev,
+      message,
+    }));
+    window.requestAnimationFrame(() => {
+      messageFieldRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      messageFieldRef.current?.focus();
+    });
+  }, []);
+
+  useEffect(() => {
+    const handleFabricatorAppointment = () => {
+      trackMetaEvent("Contact", {
+        contact_method: "schedule_appointment",
+        contact_label: "Schedule appointment",
+      });
+      prefillMessageField(FABRICATOR_APPOINTMENT_MESSAGE);
+    };
+
+    window.addEventListener(FABRICATOR_APPOINTMENT_EVENT, handleFabricatorAppointment);
+    return () => {
+      window.removeEventListener(FABRICATOR_APPOINTMENT_EVENT, handleFabricatorAppointment);
+    };
+  }, [prefillMessageField]);
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -132,6 +157,14 @@ export function ContactSection() {
     }
   };
 
+  const handleVisitOfficeClick = () => {
+    trackMetaEvent("Contact", {
+      contact_method: "visit",
+      contact_label: "Visit office",
+    });
+    prefillMessageField(VISIT_OFFICE_MESSAGE);
+  };
+
   return (
     <section className="contact-section" id="contact">
       <div className="contact-section__container">
@@ -139,11 +172,11 @@ export function ContactSection() {
         <div className="contact-section__header">
           <span className="contact-section__kicker">Get in touch</span>
           <h2 className="contact-section__title">
-            Ready to transform your space?
+            Ready to plan your home project?
           </h2>
           <p className="contact-section__subtitle">
-            Let's discuss your project and create something beautiful together. 
-            Our design experts are here to help bring your vision to life.
+            Share your project category, measurements, preferred design, and location.
+            We will help you prepare the next step toward a clearer estimate.
           </p>
         </div>
 
@@ -165,6 +198,12 @@ export function ContactSection() {
                       });
                       event.preventDefault();
                       window.dispatchEvent(new Event("gechat:open"));
+                      return;
+                    }
+
+                    if (method.id === "visit") {
+                      event.preventDefault();
+                      handleVisitOfficeClick();
                       return;
                     }
 
@@ -285,6 +324,7 @@ export function ContactSection() {
                   <textarea
                     id="message"
                     name="message"
+                    ref={messageFieldRef}
                     value={formData.message}
                     onChange={handleInputChange}
                     className="form-field__textarea"
