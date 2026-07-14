@@ -60,19 +60,16 @@ function FeatureCard({ feature, index }) {
   const cardStyle = {
     opacity: Math.min(1, 0.3 + progress * 0.7),
     transform: `translateY(${settle * 60}px) scale(${0.96 + progress * 0.04})`,
-    filter: `blur(${settle * 2}px)`,
   };
 
   const imageStyle = {
     opacity: Math.min(1, 0.2 + progress * 0.8),
     transform: `translateX(${dir * -1 * settle * 48}px) scale(${0.92 + progress * 0.08})`,
-    filter: `blur(${settle * 1.2}px) saturate(${0.7 + progress * 0.3})`,
   };
 
   const copyStyle = {
     opacity: Math.min(1, 0.15 + progress * 0.85),
     transform: `translateX(${dir * settle * 36}px) translateY(${settle * 14}px)`,
-    filter: `blur(${settle * 0.8}px)`,
   };
 
   return (

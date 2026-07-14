@@ -46,14 +46,14 @@ export function EstimatesHero() {
 
       <div className="est-hero__container">
         <div className="est-hero__content">
-          <h1 className="est-hero__title" data-text="Luxury home ideas, priced clearly">
-            Luxury home ideas, priced clearly
+          <h1 className="est-hero__title" data-text="Home project estimates, made clear">
+            Home project estimates, made clear
           </h1>
 
           <p className="est-hero__sub">
-            Discover refined doors, wardrobes, railings, rooms, ceilings, and marble
-            finishes. Build a beautiful shortlist, compare the right details, and move
-            from inspiration to a clear estimate with confidence.
+            Explore gates, doors, kitchens, ceilings, marble, and layout ideas. Share
+            project details, compare options, and connect with fabricators so your home
+            work starts with a clear estimate instead of guesswork.
           </p>
         </div>
 
@@ -72,7 +72,7 @@ export function EstimatesHero() {
               aria-hidden="true"
             />
             <span className="est-hero__btn-copy">
-              <small>Get it on</small>
+              <small>Available on</small>
               <strong>App Store</strong>
             </span>
           </a>
@@ -90,7 +90,7 @@ export function EstimatesHero() {
               aria-hidden="true"
             />
             <span className="est-hero__btn-copy">
-              <small>Download on</small>
+              <small>Available on</small>
               <strong>Google Play</strong>
             </span>
           </a>

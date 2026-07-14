@@ -24,14 +24,14 @@ const CONTACT_METHODS = [
     icon: "💬", 
     title: "Live chat",
     value: "Start conversation",
-    description: "Available 9am-6pm EST",
+    description: "Available 9am to 6pm",
     action: "#chat"
   },
   {
     id: "visit",
     icon: "📍",
-    title: "Visit showroom", 
-    value: "Johar Town L 124",
+    title: "Visit office",
+    value: "124, Block L, Johar Town, Lahore",
     description: "By appointment only",
     action: "#location"
   }
@@ -257,7 +257,7 @@ export function ContactSection() {
                     value={formData.phone}
                     onChange={handleInputChange}
                     className="form-field__input"
-                    placeholder="(555) 123-4567"
+                    placeholder="+92 300 1234567"
                   />
                 </div>
 
