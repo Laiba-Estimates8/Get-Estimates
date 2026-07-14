@@ -286,7 +286,7 @@ export function BlogPage() {
                 type="search"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="Search blog text and cost estimation"
+                placeholder="Search blogs"
               />
             </label>
           </div>
