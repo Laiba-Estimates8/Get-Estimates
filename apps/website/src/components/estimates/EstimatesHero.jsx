@@ -38,7 +38,7 @@ export function EstimatesHero() {
           muted
           loop
           playsInline
-          preload="auto"
+          preload="metadata"
           poster={HERO_POSTER}
         />
         <div className="est-hero__overlay" />
@@ -46,14 +46,14 @@ export function EstimatesHero() {
 
       <div className="est-hero__container">
         <div className="est-hero__content">
-          <h1 className="est-hero__title" data-text="Home project estimates, made clear">
-            Home project estimates, made clear
+          <h1 className="est-hero__title" data-text="Home project estimates in Pakistan, made clear">
+            Home project estimates in Pakistan, made clear
           </h1>
 
           <p className="est-hero__sub">
             Explore gates, doors, kitchens, ceilings, marble, and layout ideas. Share
-            project details, compare options, and connect with fabricators so your home
-            work starts with a clear estimate instead of guesswork.
+            project details, compare options, and connect with local fabricators so your
+            home improvement work starts with a clear preliminary estimate instead of guesswork.
           </p>
         </div>
 

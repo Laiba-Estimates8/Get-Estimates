@@ -36,7 +36,22 @@ export function FeaturedSection() {
             </button>
           </div>
           <div className="est-furn-featured__stage">
-            <div className="est-furn-featured__photo" aria-hidden />
+            <div className="est-furn-featured__photo" role="img" aria-label="Front elevation examples">
+              {(FEATURED.images ?? [FEATURED.image]).map((image, index) => (
+                <img
+                  key={image}
+                  className="est-furn-featured__slide"
+                  src={image}
+                  alt={`${FEATURED.title} example ${index + 1}`}
+                  width="1254"
+                  height="1254"
+                  loading={index === 0 ? "eager" : "lazy"}
+                  fetchPriority={index === 0 ? "high" : "auto"}
+                  decoding="async"
+                  style={{ "--featured-slide-index": index }}
+                />
+              ))}
+            </div>
           </div>
         </div>
       </section>

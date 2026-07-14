@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchInspirationGallery } from "../../lib/inspirationGalleryApi";
+import { getGalleryRouteSeo } from "../../data/seoMetadata";
 import {
   canonicalPath,
   getBreadcrumbStructuredData,
@@ -262,30 +263,16 @@ export function InspirationGalleryPage() {
       new URLSearchParams(window.location.search).has("subcategory");
     const isCleanLandingPath =
       canonicalPath(window.location.pathname) === categoryPath && !hasSearchQuery && !hasLegacyFilterQuery;
-    const categoryTitle = selectedSubCategory
-      ? `${selectedSubCategory.label} Design Inspiration | Get Estimates`
-      : selectedCategory
-        ? `${selectedCategory.label} Design Inspiration | Get Estimates`
-        : "Inspiration Gallery | Live Home Design Ideas | Get Estimates";
-    const categoryDescription = selectedSubCategory
-      ? `Browse ${selectedSubCategory.label.toLowerCase()} inspiration, real project images, and estimate-ready design references from Get Estimates.`
-      : selectedCategory
-        ? `Browse ${selectedCategory.label.toLowerCase()} inspiration, project ideas, real images, and estimate-ready design references from Get Estimates.`
-        : "Browse live home design inspiration for doors, windows, railings, wardrobes, ceilings, room design, furnishing, and marble or tile projects.";
+    const categorySeo = getGalleryRouteSeo(filterCategoryId, filterSubCategoryId);
+    const categoryTitle = categorySeo.title;
+    const categoryDescription = categorySeo.description;
 
     setSeo({
       title: categoryTitle,
       description: categoryDescription,
       path: categoryPath,
-      image: "/home-space-designer.jpg",
+      image: categorySeo.image,
       robots: isCleanLandingPath ? "index,follow" : "noindex,follow",
-      keywords: [
-        "inspiration gallery",
-        "home design ideas",
-        "furniture inspiration",
-        "project estimate ideas",
-        ...(selectedCategory ? [selectedCategory.label.toLowerCase()] : CATEGORY_OPTIONS.map((option) => option.label.toLowerCase())),
-      ],
       structuredData: [
         getBreadcrumbStructuredData([
           { name: "Home", path: "/" },
@@ -483,10 +470,10 @@ export function InspirationGalleryPage() {
   const selectedSubCategoryLabel = (CATEGORY_SUBCATEGORY_OPTIONS[filterCategoryId] ?? [])
     .find((option) => option.id === filterSubCategoryId)?.label ?? "";
   const galleryHeading = selectedSubCategoryLabel
-    ? `${selectedSubCategoryLabel} Design Inspiration`
+    ? `${selectedSubCategoryLabel} Designs & Project Estimates`
     : selectedCategoryLabel
-      ? `${selectedCategoryLabel} Design Inspiration`
-      : "Inspiration Gallery";
+      ? `${selectedCategoryLabel} Designs & Project Estimates`
+      : "Home Design Inspiration & Project Estimates";
   const galleryIntroText = selectedSubCategoryLabel
     ? `Browse ${selectedSubCategoryLabel.toLowerCase()} ideas, compare real project looks, and open designs for estimate-ready details.`
     : selectedCategoryLabel

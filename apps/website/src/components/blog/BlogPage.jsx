@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { FOOTER } from "../../data/furnitureDemo";
+import { getStaticPageSeo } from "../../data/seoMetadata";
 import {
   getBlogStructuredData,
   getBreadcrumbStructuredData,
@@ -142,32 +143,16 @@ export function BlogPage() {
   }, [remotePosts]);
 
   useEffect(() => {
+    const blogSeo = getStaticPageSeo("/blog");
     setSeo({
-      title: "Interior Design Blog | Furniture Styling Tips | Get Estimates",
-      description:
-        "Read practical furniture styling tips, room design ideas, lighting rules, storage advice, and home inspiration from Get Estimates.",
-      path: "/blog",
-      image: "/home-furnishing.jpg",
-      type: "blog",
-      keywords: [
-        "interior design blog",
-        "furniture styling tips",
-        "home inspiration",
-        "living room ideas",
-        "bedroom design",
-        "home office design",
-      ],
+      ...blogSeo,
       structuredData: [
         getBreadcrumbStructuredData([
           { name: "Home", path: "/" },
           { name: "Blog", path: "/blog" },
         ]),
         getWebPageStructuredData({
-          title: "Interior Design Blog | Furniture Styling Tips | Get Estimates",
-          description:
-            "Read practical furniture styling tips, room design ideas, lighting rules, storage advice, and home inspiration from Get Estimates.",
-          path: "/blog",
-          image: "/home-furnishing.jpg",
+          ...blogSeo,
           type: "Blog",
         }),
         getBlogStructuredData({ posts: allStories }),

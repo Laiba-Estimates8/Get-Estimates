@@ -1,7 +1,7 @@
 {
   "name": "Get Estimates",
   "short_name": "Get Estimates",
-  "description": "Browse furniture, interior design inspiration, and estimate-ready home project ideas.",
+  "description": "Plan home projects in Pakistan with preliminary cost estimates, design inspiration, and fabricator bids.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
