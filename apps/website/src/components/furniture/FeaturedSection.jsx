@@ -11,7 +11,6 @@ export function FeaturedSection() {
   const motionStyle = {
     transform: `translateX(${tx}vw) translateY(${(1 - progress) * 10}px) scale(${0.968 + progress * 0.032}) rotate(${(1 - progress) * 0.42}deg)`,
     opacity: 0.4 + progress * 0.6,
-    filter: `blur(${(1 - progress) * 2.4}px)`,
   };
 
   return (

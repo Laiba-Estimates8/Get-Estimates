@@ -380,7 +380,7 @@ export function BlogPage() {
                 <img src="/estimates-logo-white-text-transparent.png?v=1" alt="Get Estimates" className="est-furn-footer__logo-img" />
               </div>
               <p className="est-furn-footer__tagline">
-                Elegant furniture, clear estimates, and white-glove delivery for rooms that feel thoughtfully finished.
+                {FOOTER.tagline}
               </p>
               <div className="est-furn-footer__social">
                 <a

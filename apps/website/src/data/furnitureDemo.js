@@ -3,13 +3,13 @@
 export const PRODUCT_TABS = ["New arrival", "Special Price", "Best Sellers", "Trend"];
 
 export const FEATURED = {
-  kicker: "Featured today",
-  title: "Living Room Furniture",
+  kicker: "Exclusively Featured",
+  title: "Front Elevation & House Layout Plans",
   body:
-    "Your living room is the centerpiece of your home—a space where you relax, entertain, and make lasting memories. At Murad Store, we understand the importance of combining comfort with style to create a living area that reflects your personality and meets your needs.",
-  cta: "Shop now",
-  image: "/subcategories/living-room.jpg",
-  tooltip: { name: "Monaco 3-Seater Sofa", price: "$495.99" },
+    "Plan your home with a clear exterior direction and practical room flow before construction begins. GetEstimates helps you shape front elevation concepts, space planning, and layout details that fit your plot, lifestyle, and budget.",
+  cta: "Get estimate",
+  image: "/services/ultra-modern-straight-elevation.jpg",
+  tooltip: { name: "Architecture Planning", price: "Custom estimate" },
 };
 
 export const POPULAR_CATEGORIES = [
@@ -135,9 +135,9 @@ export const BATHROOM = [
 ];
 
 export const STAFF_PICK = [
-  { title: "Doors & Gate", image: "/home-doors-gate.jpg" },
-  { title: "Furnishing", image: "/home-furnishing.jpg" },
-  { title: "Marble & Tiles", image: "/home-marble-tiles.jpg" },
+  { title: "Main Gate", image: "/subcategories/main-gate.jpg" },
+  { title: "Kitchen", image: "/subcategories/kitchen.jpg" },
+  { title: "Bathroom", image: "/subcategories/bathroom.jpg" },
 ];
 
 export const INSPIRATION_FILTERS = [
@@ -336,10 +336,11 @@ export const BLOG_POSTS = [
 ];
 
 export const FOOTER = {
+  tagline:
+    "Get Estimates helps homeowners explore designs, compare options, and connect with fabricators for clearer project pricing.",
   collections: "Main Gates Room Doors Entrance Doors Railings Safety Grills Kitchen Cabinets Ceilings",
   topSelling: "Living Room Bedroom Bathroom Home Office Dining Room Study Room Windows Marble Finishes",
   quickLinks: "Home About Inspiration Gallery Blog FAQs Contact",
   support: "Help Center Estimate Support Vendor Guidance Privacy Policy Terms and Conditions",
   copyright: "Copyright, Get Estimates 2026.",
 };
-

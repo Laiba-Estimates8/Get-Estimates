@@ -56,7 +56,6 @@ export function BlogSection() {
   const motionStyle = {
     transform: `translateX(${tx}${slideUnit}) translateY(${(1 - progress) * 12}px) scale(${0.96 + progress * 0.04}) rotate(${(1 - progress) * 0.45}deg)`,
     opacity: 0.34 + progress * 0.66,
-    filter: `blur(${(1 - progress) * 3.5}px)`,
   };
 
   return (

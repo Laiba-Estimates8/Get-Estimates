@@ -374,13 +374,15 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .est-nav__mobile-btn--solid {
-  background: var(--color-primary);
-  color: white;
-  border: 1px solid var(--color-primary);
+  background: linear-gradient(135deg, #2f7a57 0%, #4ea77a 100%);
+  color: #ffffff;
+  border: 1px solid rgba(124, 213, 167, 0.42);
+  box-shadow: 0 16px 36px rgba(33, 96, 67, 0.28);
 }
 
 .est-nav__mobile-btn--solid:hover {
-  background: var(--color-primary-light);
+  background: linear-gradient(135deg, #2f7a57 0%, #4ea77a 100%);
+  color: #ffffff;
 }
 
 .est-nav__pill {
@@ -3261,13 +3263,15 @@ h1, h2, h3, h4, h5, h6 {
   }
   
   .est-nav__mobile-btn--solid {
-    background: var(--color-primary);
-    color: white;
-    border: 1px solid var(--color-primary);
+    background: linear-gradient(135deg, #2f7a57 0%, #4ea77a 100%);
+    color: #ffffff;
+    border: 1px solid rgba(124, 213, 167, 0.42);
+    box-shadow: 0 16px 36px rgba(33, 96, 67, 0.28);
   }
   
   .est-nav__mobile-btn--solid:hover {
-    background: var(--color-primary-light);
+    background: linear-gradient(135deg, #2f7a57 0%, #4ea77a 100%);
+    color: #ffffff;
   }
 
 }
