@@ -74,6 +74,7 @@ class RouteNames {
       '/role/fabricator/profile/past-projects/edit';
   static const fabricatorHelp = '/role/fabricator/help';
   static const fabricatorLiveChat = '/role/fabricator/help/live-chat';
+  static const fabricatorPublicLeadChat = '/role/fabricator/messages/public';
   static const fabricatorBidChat = '/role/fabricator/projects/bids/chat';
   static const fabricatorProjectBids = '/role/fabricator/projects/bids';
   static const fabricatorSubmitBid = '/role/fabricator/projects/bids/submit';

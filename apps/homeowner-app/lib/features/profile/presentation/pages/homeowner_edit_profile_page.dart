@@ -1,14 +1,19 @@
+import 'dart:io';
+
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/profile/data/repositories/homeowner_profile_repository.dart';
+import 'package:app/features/profile/domain/entities/homeowner_profile_data.dart';
 import 'package:app/features/profile/presentation/cubit/homeowner_edit_profile_cubit.dart';
+import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/shared/widgets/app_success_feedback.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:image_picker/image_picker.dart';
 
 class HomeownerEditProfilePage extends StatelessWidget {
   const HomeownerEditProfilePage({super.key, this.repository});
@@ -37,15 +42,68 @@ class _HomeownerEditProfileView extends StatefulWidget {
 class _HomeownerEditProfileViewState extends State<_HomeownerEditProfileView> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
+  final ImagePicker _picker = ImagePicker();
 
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _phoneController = TextEditingController();
+  final TextEditingController _cityController = TextEditingController();
+  String? _loadedProfileSignature;
+  String? _pendingProfileImagePath;
 
   @override
   void dispose() {
     _nameController.dispose();
     _phoneController.dispose();
+    _cityController.dispose();
     super.dispose();
+  }
+
+  void _seedProfile(HomeownerProfileData? profile) {
+    if (profile == null) {
+      return;
+    }
+    final signature =
+        '${profile.name}|${profile.phoneNumber}|${profile.city}|${profile.photoUrl}';
+    if (_loadedProfileSignature == signature) {
+      return;
+    }
+    _loadedProfileSignature = signature;
+    _nameController.text = profile.name;
+    _phoneController.text = profile.phoneNumber;
+    _cityController.text = profile.city;
+  }
+
+  String get _initials {
+    final name = _nameController.text.trim();
+    if (name.isEmpty) {
+      return 'U';
+    }
+    final parts = name
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .toList(growable: false);
+    if (parts.isEmpty) {
+      return 'U';
+    }
+    final first = parts.first.substring(0, 1).toUpperCase();
+    if (parts.length == 1) {
+      return first;
+    }
+    return '$first${parts.last.substring(0, 1).toUpperCase()}';
+  }
+
+  Future<void> _pickProfilePhoto() async {
+    final picked = await _picker.pickImage(
+      imageQuality: 90,
+      maxWidth: 1800,
+      source: ImageSource.gallery,
+    );
+    if (!mounted || picked == null || picked.path.trim().isEmpty) {
+      return;
+    }
+    setState(() {
+      _pendingProfileImagePath = picked.path.trim();
+    });
   }
 
   @override
@@ -53,10 +111,7 @@ class _HomeownerEditProfileViewState extends State<_HomeownerEditProfileView> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return BlocListener<HomeownerEditProfileCubit, HomeownerEditProfileState>(
       listener: (context, state) async {
-        if (state.profile != null && _nameController.text.isEmpty) {
-          _nameController.text = state.profile!.name;
-          _phoneController.text = state.profile!.phoneNumber;
-        }
+        _seedProfile(state.profile);
         if (state.error != null && state.error!.isNotEmpty) {
           if (!mounted) return;
           await AppMessagePopup.show(
@@ -67,6 +122,9 @@ class _HomeownerEditProfileViewState extends State<_HomeownerEditProfileView> {
         }
         if (state.saved) {
           if (!mounted) return;
+          setState(() {
+            _pendingProfileImagePath = null;
+          });
           // ignore: use_build_context_synchronously
           AppSuccessFeedback.show(context, 'Saved successfully.');
           // ignore: use_build_context_synchronously
@@ -107,10 +165,7 @@ class _HomeownerEditProfileViewState extends State<_HomeownerEditProfileView> {
             HomeownerEditProfileState
           >(
             builder: (context, state) {
-              if (state.profile != null && _nameController.text.isEmpty) {
-                _nameController.text = state.profile!.name;
-                _phoneController.text = state.profile!.phoneNumber;
-              }
+              _seedProfile(state.profile);
               return SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(
                   horizontalInset,
@@ -161,6 +216,77 @@ class _HomeownerEditProfileViewState extends State<_HomeownerEditProfileView> {
                           : Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
+                                Center(
+                                  child: Stack(
+                                    clipBehavior: Clip.none,
+                                    children: [
+                                      Material(
+                                        color: Colors.transparent,
+                                        shape: const CircleBorder(),
+                                        child: InkWell(
+                                          onTap: state.saving
+                                              ? null
+                                              : _pickProfilePhoto,
+                                          customBorder: const CircleBorder(),
+                                          child: Container(
+                                            width: data
+                                                .sr(116)
+                                                .clamp(104.0, 120.0),
+                                            height: data
+                                                .sr(116)
+                                                .clamp(104.0, 120.0),
+                                            decoration: BoxDecoration(
+                                              color: isDark
+                                                  ? AppColors
+                                                        .darkSurfaceElevated
+                                                  : const Color(0xFFF7FAF8),
+                                              shape: BoxShape.circle,
+                                              border: Border.all(
+                                                color: isDark
+                                                    ? AppColors.darkBorder
+                                                    : const Color(0xFFE0E5E2),
+                                              ),
+                                            ),
+                                            clipBehavior: Clip.antiAlias,
+                                            child: _ProfileAvatarPreview(
+                                              initials: _initials,
+                                              photoUrl:
+                                                  state.profile?.photoUrl ?? '',
+                                              localImagePath:
+                                                  _pendingProfileImagePath,
+                                              isDark: isDark,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      Positioned(
+                                        right: 4,
+                                        bottom: 2,
+                                        child: Material(
+                                          color: Colors.white,
+                                          shape: const CircleBorder(),
+                                          elevation: 2,
+                                          child: InkWell(
+                                            onTap: state.saving
+                                                ? null
+                                                : _pickProfilePhoto,
+                                            customBorder: const CircleBorder(),
+                                            child: SizedBox(
+                                              width: data.sr(34),
+                                              height: data.sr(34),
+                                              child: const Icon(
+                                                Icons.camera_alt_outlined,
+                                                size: 18,
+                                                color: Color(0xFF121212),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                SizedBox(height: data.sy(18)),
                                 Text(
                                   'Profile details',
                                   style: TextStyle(
@@ -188,6 +314,7 @@ class _HomeownerEditProfileViewState extends State<_HomeownerEditProfileView> {
                                   label: 'Full name',
                                   controller: _nameController,
                                   enabled: true,
+                                  icon: Icons.person_outline,
                                 ),
                                 SizedBox(height: data.sy(22)),
                                 _ProfileField(
@@ -195,6 +322,16 @@ class _HomeownerEditProfileViewState extends State<_HomeownerEditProfileView> {
                                   label: 'Phone number',
                                   controller: _phoneController,
                                   enabled: false,
+                                  icon: Icons.phone_outlined,
+                                ),
+                                SizedBox(height: data.sy(22)),
+                                _ProfileField(
+                                  data: data,
+                                  label: 'City',
+                                  controller: _cityController,
+                                  enabled: true,
+                                  icon: Icons.location_city_outlined,
+                                  hintText: 'Enter your city',
                                 ),
                                 SizedBox(height: data.sy(28)),
                                 SizedBox(
@@ -235,7 +372,12 @@ class _HomeownerEditProfileViewState extends State<_HomeownerEditProfileView> {
                                                     .read<
                                                       HomeownerEditProfileCubit
                                                     >()
-                                                    .save(_nameController.text);
+                                                    .save(
+                                                      _nameController.text,
+                                                      _cityController.text,
+                                                      pendingProfileImagePath:
+                                                          _pendingProfileImagePath,
+                                                    );
                                               },
                                         child: Center(
                                           child: state.saving
@@ -283,12 +425,16 @@ class _ProfileField extends StatelessWidget {
     required this.label,
     required this.controller,
     required this.enabled,
+    required this.icon,
+    this.hintText,
   });
 
   final ResponsivePageData data;
   final String label;
   final TextEditingController controller;
   final bool enabled;
+  final IconData icon;
+  final String? hintText;
 
   @override
   Widget build(BuildContext context) {
@@ -310,6 +456,7 @@ class _ProfileField extends StatelessWidget {
           enabled: enabled,
           decoration: InputDecoration(
             filled: true,
+            hintText: hintText,
             fillColor: enabled
                 ? (isDark
                       ? Colors.white.withValues(alpha: 0.03)
@@ -323,9 +470,68 @@ class _ProfileField extends StatelessWidget {
                 color: isDark ? AppColors.darkBorder : const Color(0xFFE0E5E2),
               ),
             ),
+            prefixIcon: Icon(
+              icon,
+              size: data.sr(18),
+              color: isDark ? AppColors.darkMutedText : const Color(0xFF647067),
+            ),
           ),
         ),
       ],
+    );
+  }
+}
+
+class _ProfileAvatarPreview extends StatelessWidget {
+  const _ProfileAvatarPreview({
+    required this.initials,
+    required this.photoUrl,
+    required this.localImagePath,
+    required this.isDark,
+  });
+
+  final String initials;
+  final String photoUrl;
+  final String? localImagePath;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final localPath = localImagePath?.trim() ?? '';
+    if (localPath.isNotEmpty) {
+      return Image.file(File(localPath), fit: BoxFit.cover);
+    }
+    if (photoUrl.trim().isNotEmpty) {
+      return FirestoreImage(
+        uri: photoUrl,
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: double.infinity,
+        placeholder: _initialsFallback(),
+      );
+    }
+    return _initialsFallback();
+  }
+
+  Widget _initialsFallback() {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
+        ),
+      ),
+      child: Center(
+        child: Text(
+          initials,
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w700,
+            fontSize: 28,
+          ),
+        ),
+      ),
     );
   }
 }

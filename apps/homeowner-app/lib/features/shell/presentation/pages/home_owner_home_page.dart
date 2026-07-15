@@ -26,13 +26,12 @@ import 'package:app/shared/widgets/home_owner_saved_preview_grid.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
-import 'package:get_estimates_stories/get_estimates_stories.dart';
-
 import 'package:flutter/foundation.dart'
     show ValueListenable, defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart'
     show RenderRepaintBoundary, ScrollCacheExtent;
+import 'package:get_estimates_stories/get_estimates_stories.dart';
 
 /// When `false`, the hero promo pill + badge ([_HeroNavSizedBox]) are not built.
 const bool _kShowHeroPromoBanner = false;
@@ -260,15 +259,17 @@ class _HomeOwnerDashboardScroll extends StatefulWidget {
 
 class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
     with SingleTickerProviderStateMixin {
+  late final StoriesRepository _storiesRepository;
   final HomeownerDashboardSupport _dashboardSupport =
       HomeownerDashboardSupport();
-  final StoriesRepository _storiesRepository = FirebaseStoriesRepository();
+  // final StoriesRepository _storiesRepository = FirebaseStoriesRepository();
   StreamSubscription<Object?>? _authSub;
   StreamSubscription<List<HomeownerSavedEstimateRecord>>? _estimatesSub;
-  StreamSubscription<String?>? _userProfileSub;
+  StreamSubscription<HomeownerDashboardHeaderProfile?>? _userProfileSub;
   StreamSubscription<bool>? _notifSub;
   String? _uid;
   String? _userDocDisplayName;
+  String? _userDocPhotoUrl;
   bool _notifHasUnread = false;
   List<HomeownerSavedEstimateRecord> _sortedEstimates = [];
   bool _estimatesWaiting = false;
@@ -297,6 +298,7 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
   @override
   void initState() {
     super.initState();
+    _storiesRepository = FirebaseStoriesRepository();
     _mainScrollController = ScrollController();
     _homeListIsScrolling = ValueNotifier<bool>(false);
     _mainScrollController.addListener(_tryAttachScrollBusyListener);
@@ -409,6 +411,7 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
     setState(() {
       _uid = nextUid;
       _userDocDisplayName = null;
+      _userDocPhotoUrl = null;
       _notifHasUnread = false;
       if (nextUid == null) {
         _sessionSavedEstimatesCache = null;
@@ -429,15 +432,21 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
     if (nextUid == null) return;
 
     _userProfileSub = _dashboardSupport
-        .watchUserDisplayName(nextUid)
+        .watchUserHeaderProfile(nextUid)
         .listen(
-          (displayName) {
+          (headerProfile) {
             if (!mounted) return;
-            setState(() => _userDocDisplayName = displayName);
+            setState(() {
+              _userDocDisplayName = headerProfile?.displayName;
+              _userDocPhotoUrl = headerProfile?.photoUrl;
+            });
           },
           onError: (Object e) {
             if (mounted) {
-              setState(() => _userDocDisplayName = null);
+              setState(() {
+                _userDocDisplayName = null;
+                _userDocPhotoUrl = null;
+              });
             }
             HomeownerLogger.error(
               'shell_home_header_profile_error',
@@ -445,7 +454,7 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
                 'feature': 'shell',
                 'route': AppRouter.homeOwnerInterface,
                 'traceId': HomeownerLogger.activeTraceId,
-                'operation': 'watchUserDisplayName',
+                'operation': 'watchUserHeaderProfile',
                 'errorType': e.runtimeType.toString(),
               },
               error: e,
@@ -583,6 +592,16 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
     return 'User';
   }
 
+  String _resolvedHeaderProfilePhotoUrl() {
+    final fromDoc = _userDocPhotoUrl?.trim() ?? '';
+    if (fromDoc.isNotEmpty) {
+      return fromDoc;
+    }
+    return HomeownerAuthSessionUseCase.instance.authenticatedUser?.photoURL
+            ?.trim() ??
+        '';
+  }
+
   @override
   Widget build(BuildContext context) {
     final data = widget.data;
@@ -612,6 +631,7 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
             radius: data.sr(24),
             data: data,
             profileDisplayName: _resolvedHeaderProfileName(),
+            profilePhotoUrl: _resolvedHeaderProfilePhotoUrl(),
             hasUnreadNotifications: _notifHasUnread,
           ),
         ),
@@ -639,10 +659,17 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      InstagramStoriesStrip(
+                        repository: _storiesRepository,
+                        ownerType: StoryOwnerType.homeowner,
+                        // displayName: _resolvedHeaderProfileName(),
+                        // avatarUrl: _resolvedHeaderProfilePhotoUrl(),
+                        // brandColor: AppColors.primaryGrStart,
+                      ),
                       Padding(
                         padding: EdgeInsets.fromLTRB(
                           data.sx(10).clamp(8.0, 14.0),
-                          data.sy(22).clamp(16.0, 30.0),
+                          data.sy(8).clamp(6.0, 12.0),
                           data.sx(10).clamp(8.0, 14.0),
                           0,
                         ),
@@ -1597,6 +1624,7 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
     required this.radius,
     required this.data,
     required this.profileDisplayName,
+    required this.profilePhotoUrl,
     required this.hasUnreadNotifications,
   });
 
@@ -1607,6 +1635,7 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
 
   /// Resolved display name (Firestore + auth fallback) — from parent, not a stream.
   final String profileDisplayName;
+  final String profilePhotoUrl;
   final bool hasUnreadNotifications;
 
   @override
@@ -1625,6 +1654,7 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
         data.topOffset != oldDelegate.data.topOffset ||
         data.bottomOffset != oldDelegate.data.bottomOffset ||
         profileDisplayName != oldDelegate.profileDisplayName ||
+        profilePhotoUrl != oldDelegate.profilePhotoUrl ||
         hasUnreadNotifications != oldDelegate.hasUnreadNotifications;
   }
 
@@ -1667,6 +1697,7 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
                         topInset: topInset,
                         shrinkOffset: shrinkOffset,
                         profileDisplayName: profileDisplayName,
+                        profilePhotoUrl: profilePhotoUrl,
                         hasUnreadNotifications: hasUnreadNotifications,
                       ),
                       _HeroWelcomeWithScroll(
@@ -1863,6 +1894,7 @@ class _HeroTopIconsWithScroll extends StatefulWidget {
     required this.topInset,
     required this.shrinkOffset,
     required this.profileDisplayName,
+    required this.profilePhotoUrl,
     required this.hasUnreadNotifications,
   });
 
@@ -1870,6 +1902,7 @@ class _HeroTopIconsWithScroll extends StatefulWidget {
   final double topInset;
   final double shrinkOffset;
   final String profileDisplayName;
+  final String profilePhotoUrl;
   final bool hasUnreadNotifications;
 
   @override
@@ -1887,6 +1920,7 @@ class _HeroTopIconsWithScrollState extends State<_HeroTopIconsWithScroll> {
     final data = widget.data;
     final topInset = widget.topInset;
     final profileDisplayName = widget.profileDisplayName;
+    final profilePhotoUrl = widget.profilePhotoUrl;
     final hasUnreadNotifications = widget.hasUnreadNotifications;
 
     final isIOS = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
@@ -1923,14 +1957,10 @@ class _HeroTopIconsWithScrollState extends State<_HeroTopIconsWithScroll> {
                 _ProfileInitialChip(
                   data: data,
                   displayName: profileDisplayName,
+                  photoUrl: profilePhotoUrl,
                   alpha: alpha,
                   onOpenProfile: () {
-                    final shell = tryReadHomeOwnerDashboardShellHost(context);
-                    if (shell != null) {
-                      shell.selectHomeOwnerMainTab(3);
-                    } else {
-                      AppRouter.push(context, AppRouter.homeOwnerProfile);
-                    }
+                    AppRouter.push(context, AppRouter.homeOwnerMyProfile);
                   },
                 ),
                 SizedBox(width: gap),
@@ -2554,12 +2584,14 @@ class _ProfileInitialChip extends StatelessWidget {
   const _ProfileInitialChip({
     required this.data,
     required this.displayName,
+    required this.photoUrl,
     required this.onOpenProfile,
     required this.alpha,
   });
 
   final ResponsivePageData data;
   final String displayName;
+  final String photoUrl;
   final VoidCallback onOpenProfile;
   final double alpha;
 
@@ -2576,15 +2608,31 @@ class _ProfileInitialChip extends StatelessWidget {
           width: chipSide,
           height: chipSide,
           alignment: Alignment.center,
+          clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(color: chipColor, shape: BoxShape.circle),
-          child: Text(
-            _initialsForProfileName(displayName),
-            style: TextStyle(
-              color: textColor,
-              fontWeight: FontWeight.w700,
-              fontSize: data.sp(12).clamp(11.0, 13.0),
-            ),
-          ),
+          child: photoUrl.trim().isNotEmpty
+              ? FirestoreImage(
+                  uri: photoUrl,
+                  fit: BoxFit.cover,
+                  width: double.infinity,
+                  height: double.infinity,
+                  placeholder: _initialsChild(textColor),
+                )
+              : _initialsChild(textColor),
+        ),
+      ),
+    );
+  }
+
+  Widget _initialsChild(Color textColor) {
+    return Center(
+      child: Text(
+        _initialsForProfileName(displayName),
+        style: TextStyle(
+          color: textColor,
+          fontWeight: FontWeight.w700,
+          fontSize: data.sp(12).clamp(11.0, 13.0),
+          shadows: const [Shadow(color: Colors.black26, blurRadius: 6)],
         ),
       ),
     );
@@ -3694,8 +3742,10 @@ class _EstimatorCardState extends State<_EstimatorCard>
                                 return const SizedBox.shrink();
                               }
                               final carouselItem =
-                                  _loadedFromGallery && _carouselItems.isNotEmpty
-                                  ? _carouselItems[index % _carouselItems.length]
+                                  _loadedFromGallery &&
+                                      _carouselItems.isNotEmpty
+                                  ? _carouselItems[index %
+                                        _carouselItems.length]
                                   : null;
                               return RepaintBoundary(
                                 child: _buildCarouselCard(

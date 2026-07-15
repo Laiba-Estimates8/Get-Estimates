@@ -227,6 +227,26 @@ Required indexes:
 - `attendance(userId, checkIn)`
 - `salary_logs(month, userId)`
 
+## Fabricator Subscription And Public Lead Messaging
+
+| Path | Business Area | Apps | Status | Rule Ownership | Indexed | Identity / Ownership |
+| --- | --- | --- | --- | --- | --- | --- |
+| `fabricator_subscriptions/{fabricatorId}` | Fabricator subscription authority | fabricator, office_suite | stable | direct | no | Fabricator uid |
+| `fabricator_subscriptions/{fabricatorId}/events/{eventId}` | Subscription audit trail | office_suite, fabricator | stable | nested | no | Fabricator-scoped event id |
+| `fabricator_subscription_payment_requests/{requestId}` | Manual payment proof queue | fabricator, office_suite | stable | direct | no | Deterministic request id |
+| `fabricator_public_threads/{threadId}` | Homeowner to fabricator public lead chat root | homeowner, fabricator | stable | direct | no | Deterministic homeowner-fabricator thread id |
+| `fabricator_public_threads/{threadId}/messages/{messageId}` | Public lead chat messages | homeowner, fabricator | stable | nested | no | Thread-scoped message id |
+| `app_config/subscription_catalog` | Shared subscription plans, yearly discounts, and feature metadata | fabricator, homeowner, office_suite | stable | direct | no | Singleton config doc |
+| `app_config/fabricator_subscription_payment_config` | Shared manual payment destination details | fabricator, office_suite | stable | direct | no | Singleton config doc |
+
+Contract notes:
+
+- `fabricator_subscriptions/{fabricatorId}` is the private authority for trial, paid period, grace, cancellation, and revocation state
+- `app_config/subscription_catalog` now supports both monthly and yearly Fabricator plans, with Office Suite-managed yearly discount percentages and derived yearly pricing
+- mirrored public-safe entitlement fields are projected into `fabricators/{uid}` and summarized into `users/{uid}` by shared backend functions
+- homeowners do not read raw private subscription records directly
+- `fabricator_public_threads` allows homeowner first-message creation while fabricator reply remains rule-gated by private entitlement state
+
 ## Deny-By-Default Rule
 
 Any Firestore path not matched by an explicit rule is denied by:

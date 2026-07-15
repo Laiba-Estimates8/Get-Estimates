@@ -1165,10 +1165,20 @@ service cloud.firestore {
     // App configuration documents (category map, etc).
     match /app_config/{docId} {
       allow read: if true;
-      allow create: if docId == 'home_owner_categories' &&
-        !exists(/databases/$(database)/documents/app_config/$(docId));
+      allow create: if
+        (
+          docId == 'home_owner_categories' &&
+          !exists(/databases/$(database)/documents/app_config/$(docId))
+        ) ||
+        (
+          docId in ['subscription_catalog', 'fabricator_subscription_payment_config'] &&
+          isSignedIn() &&
+          (isAdminOrSupport() || hasRole('cto') || hasRole('superadmin'))
+        );
       allow update, delete: if
         isAdminOrSupport() ||
+        hasRole('cto') ||
+        hasRole('superadmin') ||
         (docId == 'home_owner_categories' && isMagCatalogStaff());
     }
 
@@ -1680,20 +1690,68 @@ service cloud.firestore {
       );
     }
 
-    match /fabricator_subscriptions/{subscriptionId} {
-      allow get, list: if isSignedIn() && (
-        request.auth.uid == subscriptionId ||
-        isAdminOrSupport() ||
-        isOfficeStaff()
+    function fabricatorSubscriptionDoc(fabricatorId) {
+      return get(/databases/$(database)/documents/fabricator_subscriptions/$(fabricatorId));
+    }
+
+    function fabricatorSubscriptionExists(fabricatorId) {
+      return exists(/databases/$(database)/documents/fabricator_subscriptions/$(fabricatorId));
+    }
+
+    function fabricatorReplyEntitled(fabricatorId) {
+      return fabricatorSubscriptionExists(fabricatorId) && (
+        (
+          fabricatorSubscriptionDoc(fabricatorId).data.status == 'trialing' &&
+          fabricatorSubscriptionDoc(fabricatorId).data.trialEndsAt is timestamp &&
+          fabricatorSubscriptionDoc(fabricatorId).data.trialEndsAt > request.time
+        ) ||
+        (
+          fabricatorSubscriptionDoc(fabricatorId).data.status in ['active', 'canceled'] &&
+          fabricatorSubscriptionDoc(fabricatorId).data.currentPeriodEndAt is timestamp &&
+          fabricatorSubscriptionDoc(fabricatorId).data.currentPeriodEndAt > request.time
+        ) ||
+        (
+          fabricatorSubscriptionDoc(fabricatorId).data.status == 'grace_period' &&
+          fabricatorSubscriptionDoc(fabricatorId).data.graceEndsAt is timestamp &&
+          fabricatorSubscriptionDoc(fabricatorId).data.graceEndsAt > request.time
+        )
       );
-      allow create, update: if isSignedIn() && (
-        request.auth.uid == subscriptionId ||
+    }
+
+    match /fabricator_subscriptions/{fabricatorId} {
+      allow get: if isSignedIn() && (
+        request.auth.uid == fabricatorId ||
         isAdminOrSupport() ||
-        isOfficeStaff()
+        hasAnyRole(['superadmin', 'cto'])
+      );
+      allow list: if isSignedIn() && (
+        isAdminOrSupport() ||
+        hasAnyRole(['superadmin', 'cto'])
+      );
+      allow create: if isSignedIn() && (
+        (
+          request.auth.uid == fabricatorId &&
+          request.resource.data.ownerUid == request.auth.uid
+        ) ||
+        isAdminOrSupport() ||
+        hasAnyRole(['superadmin', 'cto'])
+      );
+      allow update: if isSignedIn() && (
+        (
+          request.auth.uid == fabricatorId &&
+          request.resource.data.ownerUid == request.auth.uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'cancelAtPeriodEnd',
+            'cancelRequestedAt',
+            'updatedAt'
+          ])
+        ) ||
+        isAdminOrSupport() ||
+        hasAnyRole(['superadmin', 'cto'])
       );
       allow delete: if isSignedIn() && (
         isAdminOrSupport() ||
-        isOfficeStaff()
+        hasAnyRole(['superadmin', 'cto'])
       );
     }
 
@@ -1704,7 +1762,7 @@ service cloud.firestore {
           resource.data.ownerUid == request.auth.uid
         ) ||
         isAdminOrSupport() ||
-        isOfficeStaff()
+        hasAnyRole(['superadmin', 'cto'])
       );
       allow create: if isSignedIn() &&
         request.resource.data.ownerUid is string &&
@@ -1714,15 +1772,81 @@ service cloud.firestore {
       allow update: if isSignedIn() && (
         (
           resource.data.ownerUid is string &&
-          resource.data.ownerUid == request.auth.uid
+          resource.data.ownerUid == request.auth.uid &&
+          request.resource.data.ownerUid == request.auth.uid &&
+          request.resource.data.fabricatorId == request.auth.uid
         ) ||
         isAdminOrSupport() ||
-        isOfficeStaff()
+        hasAnyRole(['superadmin', 'cto'])
       );
       allow delete: if isSignedIn() && (
         isAdminOrSupport() ||
+        hasAnyRole(['superadmin', 'cto'])
+      );
+    }
+
+    match /fabricator_public_threads/{threadId} {
+      allow get: if isSignedIn() && (
+        request.auth.uid == resource.data.homeownerId ||
+        request.auth.uid == resource.data.fabricatorId ||
+        isAdminOrSupport() ||
         isOfficeStaff()
       );
+      allow list: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeStaff() ||
+        resource.data.homeownerId == request.auth.uid ||
+        resource.data.fabricatorId == request.auth.uid
+      );
+      allow create: if isSignedIn() &&
+        request.resource.data.homeownerId == request.auth.uid &&
+        request.resource.data.fabricatorId is string &&
+        request.resource.data.fabricatorId != '' &&
+        request.resource.data.participants is list &&
+        request.resource.data.participants.hasAll([
+          request.resource.data.homeownerId,
+          request.resource.data.fabricatorId
+        ]);
+      allow update: if isSignedIn() && (
+        request.auth.uid == resource.data.homeownerId ||
+        (
+          request.auth.uid == resource.data.fabricatorId &&
+          fabricatorReplyEntitled(resource.data.fabricatorId)
+        ) ||
+        isAdminOrSupport() ||
+        hasAnyRole(['superadmin', 'cto'])
+      );
+      allow delete: if isSignedIn() && (
+        isAdminOrSupport() ||
+        hasAnyRole(['superadmin', 'cto'])
+      );
+
+      match /messages/{messageId} {
+        allow get, list: if isSignedIn() && (
+          request.auth.uid == get(/databases/$(database)/documents/fabricator_public_threads/$(threadId)).data.homeownerId ||
+          request.auth.uid == get(/databases/$(database)/documents/fabricator_public_threads/$(threadId)).data.fabricatorId ||
+          isAdminOrSupport() ||
+          isOfficeStaff()
+        );
+        allow create: if isSignedIn() &&
+          request.resource.data.senderId == request.auth.uid &&
+          request.resource.data.threadId == threadId &&
+          (
+            request.auth.uid == get(/databases/$(database)/documents/fabricator_public_threads/$(threadId)).data.homeownerId ||
+            (
+              request.auth.uid == get(/databases/$(database)/documents/fabricator_public_threads/$(threadId)).data.fabricatorId &&
+              fabricatorReplyEntitled(
+                get(/databases/$(database)/documents/fabricator_public_threads/$(threadId)).data.fabricatorId
+              )
+            ) ||
+            isAdminOrSupport() ||
+            hasAnyRole(['superadmin', 'cto'])
+          );
+        allow update, delete: if isSignedIn() && (
+          isAdminOrSupport() ||
+          hasAnyRole(['superadmin', 'cto'])
+        );
+      }
     }
 
     // Fabricator verification docs hold the KYC submission lifecycle separate

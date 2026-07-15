@@ -26,6 +26,67 @@ class MessagingRemoteDataSource {
         .map((snapshot) => snapshot.data());
   }
 
+  Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
+  watchPublicLeadThreads(String uid) {
+    return _firestore
+        .collection('fabricator_public_threads')
+        .where('fabricatorId', isEqualTo: uid)
+        .snapshots()
+        .map((snapshot) => snapshot.docs);
+  }
+
+  Stream<DocumentSnapshot<Map<String, dynamic>>> watchPublicLeadThread(
+    String threadId,
+  ) {
+    return _firestore
+        .collection('fabricator_public_threads')
+        .doc(threadId)
+        .snapshots();
+  }
+
+  Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
+  watchPublicLeadMessages(String threadId) {
+    return _firestore
+        .collection('fabricator_public_threads')
+        .doc(threadId)
+        .collection('messages')
+        .orderBy('createdAt')
+        .snapshots()
+        .map((snapshot) => snapshot.docs);
+  }
+
+  Future<void> sendPublicLeadMessage({
+    required String threadId,
+    required String uid,
+    required String text,
+  }) async {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) {
+      return;
+    }
+    final threadRef = _firestore
+        .collection('fabricator_public_threads')
+        .doc(threadId);
+    final messageRef = threadRef.collection('messages').doc();
+    final batch = _firestore.batch();
+    batch.set(messageRef, <String, Object?>{
+      'threadId': threadId,
+      'senderId': uid,
+      'senderRole': 'fabricator',
+      'text': trimmed,
+      'messageType': 'text',
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    batch.set(threadRef, <String, Object?>{
+      'lastMessage': trimmed,
+      'lastMessageSenderId': uid,
+      'lastMessageSenderRole': 'fabricator',
+      'lastMessageAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+    await batch.commit();
+  }
+
   Stream<SupportThreadRemoteModel> watchSupportThreadSummary(String uid) {
     return _pollSupportThreadState<SupportThreadRemoteModel>(
       uid,

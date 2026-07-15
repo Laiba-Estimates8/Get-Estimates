@@ -28,6 +28,12 @@ import {
   getFabricatorSupportThread,
   sendFabricatorSupportMessage,
 } from "./fabricator_support";
+import {
+  backfillFabricatorSubscriptionRecords,
+  ensureFabricatorSubscriptionRecord,
+  syncFabricatorSubscriptionSeedFromUser,
+  syncFabricatorSubscriptionPublicMirror,
+} from "./fabricator_subscription";
 import {resolveOtpAuthResult} from "./otp_auth";
 import {onThumbnailCreated} from "./thumbnail_url_stamp";
 import {requestHybridOtp, verifyHybridOtp} from "./whatsapp_otp";
@@ -40,7 +46,9 @@ import {
 
 export {
   enrichBidProjectTaxonomyOnWrite,
+  backfillFabricatorSubscriptionRecords,
   ensureFabricatorSupportThread,
+  ensureFabricatorSubscriptionRecord,
   getFabricatorBidChatMessages,
   getFabricatorBidProjectContext,
   getHomeownerBidChatMessages,
@@ -57,6 +65,8 @@ export {
   sendFabricatorSupportMessage,
   submitFabricatorBid,
   submitFabricatorPublicReview,
+  syncFabricatorSubscriptionPublicMirror,
+  syncFabricatorSubscriptionSeedFromUser,
   verifyHybridOtp,
   cleanupDeletedStoryMedia,
   cleanupExpiredStories,

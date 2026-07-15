@@ -62,6 +62,7 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
     required VoidCallback onTap,
     String avatarUrl = '',
     VoidCallback? onAvatarTap,
+    VoidCallback? onTitleTap,
     bool titleBold = false,
     bool showUnreadDot = false,
   }) {
@@ -86,7 +87,7 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
             children: [
               InkWell(
                 onTap: onAvatarTap,
-                borderRadius: BorderRadius.circular(data.sr(12)),
+                borderRadius: BorderRadius.circular(data.sr(999)),
                 child: Container(
                   width: data.sr(48).clamp(44.0, 52.0),
                   height: data.sr(48).clamp(44.0, 52.0),
@@ -94,7 +95,7 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
                     color: isDark
                         ? AppColors.darkSurfaceElevated
                         : const Color(0xFFF0F5F3),
-                    borderRadius: BorderRadius.circular(data.sr(12)),
+                    shape: BoxShape.circle,
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: avatarUrl.trim().isNotEmpty
@@ -125,18 +126,22 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
-                          child: Text(
-                            title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontWeight: titleBold
-                                  ? FontWeight.w700
-                                  : FontWeight.w600,
-                              fontSize: data.sp(14).clamp(13.0, 14.0),
-                              color: isDark
-                                  ? AppColors.darkText
-                                  : const Color(0xFF1F2937),
+                          child: InkWell(
+                            onTap: onTitleTap,
+                            borderRadius: BorderRadius.circular(data.sr(6)),
+                            child: Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontWeight: titleBold
+                                    ? FontWeight.w700
+                                    : FontWeight.w600,
+                                fontSize: data.sp(14).clamp(13.0, 14.0),
+                                color: isDark
+                                    ? AppColors.darkText
+                                    : const Color(0xFF1F2937),
+                              ),
                             ),
                           ),
                         ),
@@ -269,6 +274,7 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
                   titleBold: unread,
                   showUnreadDot: unread,
                   onAvatarTap: () => _openFabricatorProfile(row),
+                  onTitleTap: () => _openFabricatorProfile(row),
                   onTap: () {
                     final lastId = row.lastMessageDocId;
                     if (lastId != null && lastId.isNotEmpty) {

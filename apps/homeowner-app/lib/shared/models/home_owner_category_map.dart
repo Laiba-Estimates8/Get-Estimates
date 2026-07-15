@@ -103,7 +103,7 @@ class HomeOwnerCategoryMap {
   static const architectureMain = HomeOwnerCategoryItem(
     id: 'architecture',
     label: 'Architecture',
-    svgAsset: architecturePlotIconSvg,
+    // svgAsset: architecturePlotIconSvg,
     pngAsset: 'assets/icons_260715/architecture.png',
     preserveSvgColors: false,
   );

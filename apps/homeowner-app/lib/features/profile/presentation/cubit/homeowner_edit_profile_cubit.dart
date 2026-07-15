@@ -96,7 +96,11 @@ class HomeownerEditProfileCubit extends Cubit<HomeownerEditProfileState> {
     }
   }
 
-  Future<void> save(String name) async {
+  Future<void> save(
+    String name,
+    String city, {
+    String? pendingProfileImagePath,
+  }) async {
     if (name.trim().isEmpty) {
       HomeownerLogger.warning(
         'profile_edit_validation_failed',
@@ -119,7 +123,11 @@ class HomeownerEditProfileCubit extends Cubit<HomeownerEditProfileState> {
     });
     emit(state.copyWith(saving: true, clearError: true, saved: false));
     try {
-      await _repository.updateProfileName(name.trim());
+      await _repository.updateProfile(
+        name: name.trim(),
+        city: city.trim(),
+        newProfileImageLocalPath: pendingProfileImagePath,
+      );
       HomeownerLogger.info('profile_edit_save_success', <String, Object?>{
         'owner': runtimeType.toString(),
         'feature': 'profile',

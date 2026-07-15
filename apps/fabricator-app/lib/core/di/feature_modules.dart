@@ -8,12 +8,14 @@ import 'package:app/core/di/modules/notification_dependencies.dart';
 import 'package:app/core/di/modules/past_projects_dependencies.dart';
 import 'package:app/core/di/modules/profile_dependencies.dart';
 import 'package:app/core/di/modules/shell_dependencies.dart';
+import 'package:app/core/di/modules/story_dependencies.dart';
 import 'package:app/core/di/modules/subscription_dependencies.dart';
 import 'package:get_it/get_it.dart';
 
 void registerFeatureModules(GetIt getIt) {
   registerAuthDependencies(getIt);
   registerShellDependencies(getIt);
+  registerStoryDependencies(getIt);
   registerProfileDependencies(getIt);
   registerNotificationDependencies(getIt);
   registerPastProjectsDependencies(getIt);

@@ -37,6 +37,7 @@ import 'package:app/features/shell/presentation/pages/fabricator_lets_calculate_
 import 'package:app/features/messaging/presentation/pages/fabricator_live_chat_page.dart';
 import 'package:app/features/estimates/main_gate/presentation/pages/fabricator_main_gate_estimate_page.dart';
 import 'package:app/features/messaging/presentation/pages/fabricator_messages_page.dart';
+import 'package:app/features/messaging/presentation/pages/fabricator_public_lead_chat_page.dart';
 import 'package:app/features/notifications/presentation/pages/fabricator_notification_page.dart';
 import 'package:app/features/past_projects/presentation/pages/fabricator_edit_past_project_page.dart';
 import 'package:app/features/past_projects/presentation/pages/fabricator_past_project_details_page.dart';
@@ -139,6 +140,7 @@ class AppRouter {
   static const fabricatorEditPastProject = RouteNames.fabricatorEditPastProject;
   static const fabricatorHelp = RouteNames.fabricatorHelp;
   static const fabricatorLiveChat = RouteNames.fabricatorLiveChat;
+  static const fabricatorPublicLeadChat = RouteNames.fabricatorPublicLeadChat;
   static const fabricatorBidChat = RouteNames.fabricatorBidChat;
   static const fabricatorProjectBids = RouteNames.fabricatorProjectBids;
   static const fabricatorSubmitBid = RouteNames.fabricatorSubmitBid;
@@ -480,6 +482,14 @@ class AppRouter {
           allowApprovalPending: true,
           allowApprovalRejected: true,
           child: const FabricatorLiveChatPage(),
+        ),
+      ),
+      _route(
+        path: fabricatorPublicLeadChat,
+        builder: (state) => FabricatorProtectedRouteGate(
+          routeName: fabricatorPublicLeadChat,
+          routeArguments: _args(state),
+          child: const FabricatorPublicLeadChatPage(),
         ),
       ),
       _route(

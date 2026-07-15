@@ -6,7 +6,7 @@ import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
 import 'package:app/features/estimates/saved_estimates/presentation/pages/homeowner_estimates_page.dart';
 import 'package:app/features/projects/data/stores/saved_projects_store.dart';
 import 'package:app/features/projects/presentation/pages/homeowner_projects_page.dart';
-import 'package:app/features/profile/presentation/pages/homeowner_profile_page.dart';
+import 'package:app/features/profile/presentation/pages/homeowner_profile_settings_page.dart';
 import 'package:app/features/shell/presentation/navigation/home_owner_nav_tab.dart';
 import 'package:app/app/router/home_owner_saved_tab.dart';
 import 'package:app/features/shell/presentation/navigation/home_tab_reselect_scroll.dart';

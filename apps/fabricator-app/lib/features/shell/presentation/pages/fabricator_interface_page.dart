@@ -220,7 +220,6 @@ class _FabricatorDashboardScroll extends StatefulWidget {
 
 class _FabricatorDashboardScrollState extends State<_FabricatorDashboardScroll>
     with SingleTickerProviderStateMixin {
-  final StoriesRepository _storiesRepository = FirebaseStoriesRepository();
   bool _heavyBodyMounted = false;
   Animation<double>? _entryRouteAnimation;
   AnimationStatusListener? _entryRouteStatusListener;
@@ -372,10 +371,14 @@ class _FabricatorDashboardScrollState extends State<_FabricatorDashboardScroll>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      InstagramStoriesStrip(
+                        repository: getIt<StoriesRepository>(),
+                        ownerType: StoryOwnerType.fabricator,
+                      ),
                       Padding(
                         padding: EdgeInsets.fromLTRB(
                           data.sx(10).clamp(8.0, 14.0),
-                          data.sy(22).clamp(16.0, 30.0),
+                          data.sy(8).clamp(6.0, 12.0),
                           data.sx(10).clamp(8.0, 14.0),
                           0,
                         ),
@@ -405,18 +408,6 @@ class _FabricatorDashboardScrollState extends State<_FabricatorDashboardScroll>
                               );
                             },
                           ),
-                        ),
-                      ),
-                      Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          hPad,
-                          data.sy(18),
-                          hPad,
-                          0,
-                        ),
-                        child: InstagramStoriesStrip(
-                          repository: _storiesRepository,
-                          ownerType: StoryOwnerType.fabricator,
                         ),
                       ),
                       Padding(

@@ -14,6 +14,8 @@ class MessageInboxThreadLocalModel {
     required this.unreadCount,
     this.bidProjectId,
     this.peerTitle,
+    this.publicThreadId,
+    this.replyEnabled,
   });
 
   final String threadId;
@@ -26,6 +28,8 @@ class MessageInboxThreadLocalModel {
   final int unreadCount;
   final String? bidProjectId;
   final String? peerTitle;
+  final String? publicThreadId;
+  final bool? replyEnabled;
 
   Map<String, dynamic> toJson() {
     return <String, dynamic>{
@@ -39,6 +43,8 @@ class MessageInboxThreadLocalModel {
       'unreadCount': unreadCount,
       'bidProjectId': bidProjectId,
       'peerTitle': peerTitle,
+      'publicThreadId': publicThreadId,
+      'replyEnabled': replyEnabled,
     };
   }
 
@@ -72,6 +78,10 @@ class MessageInboxThreadLocalModel {
                 : int.tryParse('${item['unreadCount']}') ?? 0,
             bidProjectId: item['bidProjectId']?.toString(),
             peerTitle: item['peerTitle']?.toString(),
+            publicThreadId: item['publicThreadId']?.toString(),
+            replyEnabled: item['replyEnabled'] == null
+                ? null
+                : item['replyEnabled'] == true,
           ),
         )
         .toList(growable: false);
@@ -80,7 +90,11 @@ class MessageInboxThreadLocalModel {
   MessageInboxThread toEntity() {
     return MessageInboxThread(
       threadId: threadId,
-      type: type == 'bid' ? MessagingThreadType.bid : MessagingThreadType.support,
+      type: type == 'bid'
+          ? MessagingThreadType.bid
+          : type == 'publicLead'
+          ? MessagingThreadType.publicLead
+          : MessagingThreadType.support,
       title: title,
       sender: sender,
       preview: preview,
@@ -91,13 +105,19 @@ class MessageInboxThreadLocalModel {
       unreadCount: unreadCount,
       bidProjectId: bidProjectId,
       peerTitle: peerTitle,
+      publicThreadId: publicThreadId,
+      replyEnabled: replyEnabled,
     );
   }
 
   static MessageInboxThreadLocalModel fromEntity(MessageInboxThread entity) {
     return MessageInboxThreadLocalModel(
       threadId: entity.threadId,
-      type: entity.type == MessagingThreadType.bid ? 'bid' : 'support',
+      type: entity.type == MessagingThreadType.bid
+          ? 'bid'
+          : entity.type == MessagingThreadType.publicLead
+          ? 'publicLead'
+          : 'support',
       title: entity.title,
       sender: entity.sender,
       preview: entity.preview,
@@ -106,6 +126,8 @@ class MessageInboxThreadLocalModel {
       unreadCount: entity.unreadCount,
       bidProjectId: entity.bidProjectId,
       peerTitle: entity.peerTitle,
+      publicThreadId: entity.publicThreadId,
+      replyEnabled: entity.replyEnabled,
     );
   }
 }
