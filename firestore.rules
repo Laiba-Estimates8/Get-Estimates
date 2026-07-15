@@ -1452,11 +1452,16 @@ service cloud.firestore {
           'photoStoragePath',
           'slug',
           'shareUrl',
+          'publicProfileEnabled',
           'publicReviewsEnabled',
           'publicReviewsDailyCap',
           'publicReviewsDailyReceived',
+          'publicReviewsDailyReceivedDate',
           'publicReviewStats',
           'homeownerReviewStats',
+          'accountDeletionRequestedAt',
+          'accountDeletionScheduledFor',
+          'accountStatus',
           'createdAt',
           'updatedAt',
           'source'
@@ -1499,11 +1504,16 @@ service cloud.firestore {
           'photoStoragePath',
           'slug',
           'shareUrl',
+          'publicProfileEnabled',
           'publicReviewsEnabled',
           'publicReviewsDailyCap',
           'publicReviewsDailyReceived',
+          'publicReviewsDailyReceivedDate',
           'publicReviewStats',
           'homeownerReviewStats',
+          'accountDeletionRequestedAt',
+          'accountDeletionScheduledFor',
+          'accountStatus',
           'createdAt',
           'updatedAt',
           'source'
@@ -1599,6 +1609,115 @@ service cloud.firestore {
         request.auth.uid == fabricatorId ||
         isAdminOrSupport() ||
         hasAnyRole(['operationsmanager', 'admin', 'qc'])
+      );
+    }
+
+    match /fabricator_public_reviews/{reviewId} {
+      allow get, list: if resource.data.status == 'published' || (
+        isSignedIn() && (
+          isAdminOrSupport() ||
+          isOfficeStaff() ||
+          (
+            resource.data.fabricatorId is string &&
+            resource.data.fabricatorId == request.auth.uid
+          )
+        )
+      );
+      allow create: if
+        request.resource.data.fabricatorId is string &&
+        request.resource.data.fabricatorId != '' &&
+        request.resource.data.fabricatorSlug is string &&
+        request.resource.data.fabricatorSlug != '' &&
+        request.resource.data.displayName is string &&
+        request.resource.data.displayName != '' &&
+        request.resource.data.reviewText is string &&
+        request.resource.data.reviewText != '' &&
+        request.resource.data.rating is number &&
+        request.resource.data.rating >= 1 &&
+        request.resource.data.rating <= 5 &&
+        request.resource.data.status == 'published' &&
+        request.resource.data.source in [
+          'public_profile_page',
+          'website_public_profile'
+        ];
+      allow update, delete: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeStaff()
+      );
+    }
+
+    match /fabricator_homeowner_reviews/{reviewId} {
+      allow get, list: if resource.data.status == 'published' || (
+        isSignedIn() && (
+          isAdminOrSupport() ||
+          isOfficeStaff() ||
+          (
+            resource.data.fabricatorId is string &&
+            resource.data.fabricatorId == request.auth.uid
+          ) ||
+          (
+            resource.data.homeownerId is string &&
+            resource.data.homeownerId == request.auth.uid
+          )
+        )
+      );
+      allow create: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeStaff() ||
+        (
+          isHomeownerAppUser() &&
+          request.resource.data.homeownerId is string &&
+          request.resource.data.homeownerId == request.auth.uid
+        )
+      );
+      allow update, delete: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeStaff()
+      );
+    }
+
+    match /fabricator_subscriptions/{subscriptionId} {
+      allow get, list: if isSignedIn() && (
+        request.auth.uid == subscriptionId ||
+        isAdminOrSupport() ||
+        isOfficeStaff()
+      );
+      allow create, update: if isSignedIn() && (
+        request.auth.uid == subscriptionId ||
+        isAdminOrSupport() ||
+        isOfficeStaff()
+      );
+      allow delete: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeStaff()
+      );
+    }
+
+    match /fabricator_subscription_payment_requests/{requestId} {
+      allow get, list: if isSignedIn() && (
+        (
+          resource.data.ownerUid is string &&
+          resource.data.ownerUid == request.auth.uid
+        ) ||
+        isAdminOrSupport() ||
+        isOfficeStaff()
+      );
+      allow create: if isSignedIn() &&
+        request.resource.data.ownerUid is string &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.fabricatorId is string &&
+        request.resource.data.fabricatorId == request.auth.uid;
+      allow update: if isSignedIn() && (
+        (
+          resource.data.ownerUid is string &&
+          resource.data.ownerUid == request.auth.uid
+        ) ||
+        isAdminOrSupport() ||
+        isOfficeStaff()
+      );
+      allow delete: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeStaff()
       );
     }
 

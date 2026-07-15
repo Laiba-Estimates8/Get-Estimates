@@ -111,18 +111,37 @@ Marketplace listing note:
 | `fabricators_verification/{verificationId}` | Fabricator verification/KYC | fabricator, admin-panel, office_suite | stable | direct | no | Verification doc keyed to fabricator identity |
 | `fabricators/{fabricatorId}/past_projects/{projectId}` | Fabricator profile showcase past projects | fabricator, admin-panel, office_suite | stable | nested | no initial composite index required | Fabricator-owned profile project id under the parent fabricator uid |
 | `fabricators/{fabricatorId}/projects/{projectId}` | Fabricator internal project records | fabricator, admin-panel, office_suite | transitional | direct | no | Fabricator-scoped project id |
+| `fabricator_public_reviews/{reviewId}` | Public profile reviews | website, homeowner, fabricator, office_suite moderation | transitional | direct | yes | Review id; published entries are publicly readable |
+| `fabricator_homeowner_reviews/{reviewId}` | Verified homeowner project reviews | homeowner, fabricator, website, office_suite moderation | transitional | direct | yes | Review id linked to `homeownerId` and `fabricatorId` |
+| `fabricator_subscriptions/{subscriptionId}` | Fabricator subscription state | fabricator, office_suite, admin-panel | stable | direct | no | Subscription doc keyed to fabricator uid |
+| `fabricator_subscription_payment_requests/{requestId}` | Manual payment proof requests | fabricator, office_suite, admin-panel | stable | direct | yes | Request id scoped to `ownerUid` and `fabricatorId` |
 
 Important fields:
 
 - fabricator profile and directory fields
 - verification submission state and supporting metadata
 - `past_projects`: `ownerUid`, `title`, `summary`, `description`, `locationLabel`, `startedOn`, `completedOn`, `priceLabel`, `displayOrder`, `tags`, `coverImagePath`, `imagePaths`, `imageCount`, `isPublishedOnProfile`
+- `fabricator_public_reviews`: `fabricatorId`, `fabricatorSlug`, `displayName`, `reviewText`, `rating`, `city`, `status`, `source`, `submittedAt`
+- `fabricator_homeowner_reviews`: homeowner reviewer identity, project title, verified rating fields, `status`, `submittedAt`
+- `fabricator_subscriptions`: plan state, entitlement flags, trial and billing dates, cancel-at-period-end markers
+- `fabricator_subscription_payment_requests`: `ownerUid`, `fabricatorId`, plan metadata, payment-proof asset paths and review status fields
 - internal fabricator project/KYC artifacts
 
 Past-project access note:
 
 - signed-in fabricators can read, create, update, reorder, and delete only their own `past_projects` documents under their own `fabricators/{uid}` path
 - admin/support and designated office oversight roles retain elevated visibility and management access for support or moderation use
+
+Public review note:
+
+- `fabricator_public_reviews` is publicly readable only for `published` entries
+- temporary public intake writes can originate from website or app review forms, while moderation remains elevated
+- `fabricator_homeowner_reviews` also become publicly readable only after publication so verified project feedback can render separately on profile pages
+
+Subscription note:
+
+- `fabricator_subscriptions/{uid}` is owner-readable and owner-updatable for self-service subscription controls
+- `fabricator_subscription_payment_requests` is owner-scoped for reads and writes, with office/admin review access
 
 ## Support, Messaging, And Notifications
 
