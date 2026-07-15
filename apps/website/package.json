@@ -5,8 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node scripts/generate-seo-snapshots.mjs",
+    "prebuild": "node scripts/generate-seo-files.mjs",
+    "build": "vite build && node scripts/generate-seo-snapshots.mjs && node scripts/audit-seo.mjs",
     "lint": "eslint .",
+    "seo:audit": "node scripts/audit-seo.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

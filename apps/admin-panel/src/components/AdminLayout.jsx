@@ -461,6 +461,7 @@ function AdminLayout({ user, userProfile }) {
         "/homeowner/architecture",
         "/inspiration-gallery",
         "/drafts",
+        "/blog-posts",
       ];
       filtered = filtered.filter((item) => magAllowedRoutes.includes(item.to));
     }

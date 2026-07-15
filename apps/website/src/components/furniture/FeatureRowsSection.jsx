@@ -7,7 +7,7 @@ const FEATURE_ROWS = [
     title: "Choose the design direction before work begins",
     body: "Start with the inspiration gallery, compare rooms and product styles, then select the look, finish, and category that best fits the project.",
     image: "browse",
-    imageSrc: "/feature-steps/step 01.png",
+    imageSrc: "/feature-steps/step 01.jpg",
     imageAlt: "Luxury design boards and multiple premium room concepts shown for design selection",
     accent: "#2d6a4f",
     accentLight: "rgba(45,106,79,0.10)",
@@ -18,7 +18,7 @@ const FEATURE_ROWS = [
     title: "Collect accurate measurements from the user",
     body: "After the design is selected, collect room size, opening dimensions, wall lengths, placement notes, and site photos so the estimate starts from real project details.",
     image: "estimate",
-    imageSrc: "/feature-steps/Step 02.png",
+    imageSrc: "/feature-steps/Step 02.jpg",
     imageAlt: "Luxury kitchen consultation scene showing accurate measurement collection on site",
     accent: "#1a5c7a",
     accentLight: "rgba(26,92,122,0.10)",
@@ -29,7 +29,7 @@ const FEATURE_ROWS = [
     title: "Build a complete estimate from the selected design",
     body: "Use the chosen design and measurements to calculate materials, fabrication, installation, delivery, and finishing details before the project is approved.",
     image: "design",
-    imageSrc: "/feature-steps/Step 03.png",
+    imageSrc: "/feature-steps/Step 03.jpg",
     imageAlt: "Luxury bedroom planning scene with samples and drawings used for complete project estimation",
     accent: "#7a4a1a",
     accentLight: "rgba(122,74,26,0.10)",
@@ -40,7 +40,7 @@ const FEATURE_ROWS = [
     title: "Deliver the full project with installation in mind",
     body: "Move from approved estimate to fabrication, delivery, installation, and final finishing so the selected design becomes a completed project.",
     image: "delivery",
-    imageSrc: "/feature-steps/Step 04.png",
+    imageSrc: "/feature-steps/Step 04.jpg",
     imageAlt: "Completed luxury villa entrance and custom gate representing full project delivery",
     accent: "#4a2d6a",
     accentLight: "rgba(74,45,106,0.10)",
@@ -60,19 +60,16 @@ function FeatureCard({ feature, index }) {
   const cardStyle = {
     opacity: Math.min(1, 0.3 + progress * 0.7),
     transform: `translateY(${settle * 60}px) scale(${0.96 + progress * 0.04})`,
-    filter: `blur(${settle * 2}px)`,
   };
 
   const imageStyle = {
     opacity: Math.min(1, 0.2 + progress * 0.8),
     transform: `translateX(${dir * -1 * settle * 48}px) scale(${0.92 + progress * 0.08})`,
-    filter: `blur(${settle * 1.2}px) saturate(${0.7 + progress * 0.3})`,
   };
 
   const copyStyle = {
     opacity: Math.min(1, 0.15 + progress * 0.85),
     transform: `translateX(${dir * settle * 36}px) translateY(${settle * 14}px)`,
-    filter: `blur(${settle * 0.8}px)`,
   };
 
   return (

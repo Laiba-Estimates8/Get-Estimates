@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { FOOTER } from "../../data/furnitureDemo";
+import { getStaticPageSeo } from "../../data/seoMetadata";
 import {
   getBlogStructuredData,
   getBreadcrumbStructuredData,
@@ -128,9 +129,7 @@ export function BlogPage() {
   const { hasRemotePosts, featuredStory, stories, allStories } = useMemo(() => {
     const hasPosts = remotePosts.length > 0;
     const featured = (hasPosts && (remotePosts.find((post) => post.featured) || remotePosts[0])) || FEATURED_STORY;
-    const list = hasPosts
-      ? (remotePosts.length === 1 ? remotePosts : remotePosts.filter((post) => post.id !== featured.id))
-      : STORIES;
+    const list = hasPosts ? remotePosts : STORIES;
     return {
       hasRemotePosts: hasPosts,
       featuredStory: featured,
@@ -142,32 +141,16 @@ export function BlogPage() {
   }, [remotePosts]);
 
   useEffect(() => {
+    const blogSeo = getStaticPageSeo("/blog");
     setSeo({
-      title: "Interior Design Blog | Furniture Styling Tips | Get Estimates",
-      description:
-        "Read practical furniture styling tips, room design ideas, lighting rules, storage advice, and home inspiration from Get Estimates.",
-      path: "/blog",
-      image: "/home-furnishing.jpg",
-      type: "blog",
-      keywords: [
-        "interior design blog",
-        "furniture styling tips",
-        "home inspiration",
-        "living room ideas",
-        "bedroom design",
-        "home office design",
-      ],
+      ...blogSeo,
       structuredData: [
         getBreadcrumbStructuredData([
           { name: "Home", path: "/" },
           { name: "Blog", path: "/blog" },
         ]),
         getWebPageStructuredData({
-          title: "Interior Design Blog | Furniture Styling Tips | Get Estimates",
-          description:
-            "Read practical furniture styling tips, room design ideas, lighting rules, storage advice, and home inspiration from Get Estimates.",
-          path: "/blog",
-          image: "/home-furnishing.jpg",
+          ...blogSeo,
           type: "Blog",
         }),
         getBlogStructuredData({ posts: allStories }),
@@ -286,7 +269,7 @@ export function BlogPage() {
                 type="search"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="Search blog text and cost estimation"
+                placeholder="Search blogs"
               />
             </label>
           </div>
@@ -380,7 +363,7 @@ export function BlogPage() {
                 <img src="/estimates-logo-white-text-transparent.png?v=1" alt="Get Estimates" className="est-furn-footer__logo-img" />
               </div>
               <p className="est-furn-footer__tagline">
-                Elegant furniture, clear estimates, and white-glove delivery for rooms that feel thoughtfully finished.
+                {FOOTER.tagline}
               </p>
               <div className="est-furn-footer__social">
                 <a

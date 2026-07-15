@@ -1,4 +1,5 @@
 import 'dart:async' show StreamSubscription, unawaited;
+import 'dart:convert' show HtmlEscape;
 
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/logging/homeowner_logger.dart';
@@ -20,6 +21,20 @@ import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
+
+String _descriptionHtmlFallback(String html, String text) {
+  final sourceHtml = html.trim();
+  if (sourceHtml.isNotEmpty) return sourceHtml;
+  final sourceText = text.trim();
+  if (sourceText.isEmpty) return '';
+  const escaper = HtmlEscape();
+  return sourceText
+      .split(RegExp(r'\n{2,}'))
+      .map((part) => part.trim())
+      .where((part) => part.isNotEmpty)
+      .map((part) => '<p>${escaper.convert(part).replaceAll('\n', '<br>')}</p>')
+      .join();
+}
 
 class HomeOwnerInspirationGalleryPage extends StatefulWidget {
   const HomeOwnerInspirationGalleryPage({super.key});
@@ -142,9 +157,10 @@ class _HomeOwnerInspirationGalleryPageState
     if (_gallerySubscription != null) {
       return;
     }
-    _gallerySubscription = HomeownerInspirationGalleryFeatureAccess
-        .watchGalleryItems()
-        .listen((items) {
+    _gallerySubscription =
+        HomeownerInspirationGalleryFeatureAccess.watchGalleryItems().listen((
+          items,
+        ) {
           final mapped = _galleryItemsFromEntities(items);
           _applyLoadedItems(
             mapped,
@@ -701,6 +717,10 @@ class _HomeOwnerInspirationGalleryPageState
             allTags: item.allTags,
             displayTags: item.displayTags,
             description: item.description,
+            descriptionHtml: _descriptionHtmlFallback(
+              (item.sourcePayload['descriptionHtml'] ?? '').toString(),
+              item.description,
+            ),
             imageUrl: item.heroImageUrl,
             fallbackImageUrl: item.fallbackImageUrl,
             galleryImageUrls: item.galleryImageUrls,
@@ -1065,8 +1085,8 @@ class _HomeOwnerInspirationGalleryPageState
           forceRefresh: forceRefresh,
         );
       } else if (_items.isEmpty) {
-        final cached = await HomeownerInspirationGalleryFeatureAccess
-            .getCachedGalleryItems();
+        final cached =
+            await HomeownerInspirationGalleryFeatureAccess.getCachedGalleryItems();
         if (cached.isNotEmpty) {
           _applyLoadedItems(
             _galleryItemsFromEntities(cached),
@@ -1454,6 +1474,7 @@ class _HomeOwnerInspirationGalleryPageState
         'architectureImageKinds': item.architectureImageKinds,
         'architectureLayoutLocked': item.architectureLayoutLocked,
         'description': item.description,
+        'descriptionHtml': item.descriptionHtml,
         'displayTags': item.displayTags,
         'windowEstimates': windowEstimates,
         'materialType': materialType,
@@ -1880,10 +1901,9 @@ class _HomeOwnerInspirationGalleryPageState
                             ? RefreshIndicator(
                                 onRefresh: _refreshGalleryItems,
                                 child: ListView(
-                                  physics:
-                                      const AlwaysScrollableScrollPhysics(
-                                        parent: ClampingScrollPhysics(),
-                                      ),
+                                  physics: const AlwaysScrollableScrollPhysics(
+                                    parent: ClampingScrollPhysics(),
+                                  ),
                                   padding: scrollNavPad.add(
                                     EdgeInsets.symmetric(
                                       horizontal: data.sx(24),
@@ -1902,9 +1922,7 @@ class _HomeOwnerInspirationGalleryPageState
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
                                         fontWeight: FontWeight.w600,
-                                        fontSize: data
-                                            .sp(16)
-                                            .clamp(14.0, 16.0),
+                                        fontSize: data.sp(16).clamp(14.0, 16.0),
                                         color: const Color(0xFF6B7280),
                                       ),
                                     ),
@@ -1913,9 +1931,7 @@ class _HomeOwnerInspirationGalleryPageState
                                       'Images matching your selection will\nappear here once uploaded.',
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
-                                        fontSize: data
-                                            .sp(13)
-                                            .clamp(11.0, 13.0),
+                                        fontSize: data.sp(13).clamp(11.0, 13.0),
                                         color: const Color(0xFF9CA3AF),
                                         height: 1.5,
                                       ),
@@ -1971,7 +1987,8 @@ class _HomeOwnerInspirationGalleryPageState
                                             tileWidth: tileWidth,
                                             isLiked: DesignWishlist.instance
                                                 .isSaved(item.id),
-                                            onTap: () => _onTapGalleryItem(item),
+                                            onTap: () =>
+                                                _onTapGalleryItem(item),
                                             onToggleLike: () =>
                                                 _onToggleLike(item),
                                           ),
@@ -2043,8 +2060,7 @@ class _HomeOwnerInspirationGalleryPageState
           Navigator.of(context).pop();
           return;
         }
-        final target =
-            _routeExitRouteName.isNotEmpty
+        final target = _routeExitRouteName.isNotEmpty
             ? _routeExitRouteName
             : _routeFlowKind == 'exteriorPlot' ||
                   _routeFlowKind == 'exteriorPlotAll'
@@ -2280,6 +2296,7 @@ class _GalleryItemData {
     required this.allTags,
     required this.displayTags,
     required this.description,
+    this.descriptionHtml = '',
     required this.category,
     required this.categoryId,
     required this.subCategory,
@@ -2299,6 +2316,7 @@ class _GalleryItemData {
   final List<String> allTags;
   final List<String> displayTags;
   final String description;
+  final String descriptionHtml;
   final String? imageUrl;
 
   /// Full-size URL to retry with when [imageUrl] is a thumbnail that 404s.

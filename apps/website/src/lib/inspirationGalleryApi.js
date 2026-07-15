@@ -35,6 +35,8 @@ const GALLERY_FIELD_MASKS = [
   "title",
   "name",
   "description",
+  "descriptionText",
+  "descriptionHtml",
   "tags",
   "tag",
   "categoryId",
@@ -106,6 +108,33 @@ function normalizeGsUrl(value) {
 
 function firstNonEmpty(values) {
   return values.find((value) => typeof value === "string" && value.trim())?.trim() ?? "";
+}
+
+function escapeDescriptionHtml(text) {
+  return String(text ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function plainTextToDescriptionHtml(text) {
+  const value = String(text ?? "").trim();
+  if (!value) return "";
+  return value
+    .split(/\n{2,}/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => `<p>${escapeDescriptionHtml(part).replace(/\n/g, "<br>")}</p>`)
+    .join("");
+}
+
+function normalizeDescriptionHtml(html, text) {
+  return firstNonEmpty([
+    html?.toString().trim(),
+    plainTextToDescriptionHtml(text),
+  ]);
 }
 
 function normalizeTags(rawTags) {
@@ -481,10 +510,13 @@ function interleaveByCategory(items, categoryKey) {
 }
 
 function mapFallbackItem(item) {
+  const descriptionText = item.description ?? "";
   return {
     id: item.id,
     title: item.title,
-    description: item.description,
+    description: descriptionText,
+    descriptionText,
+    descriptionHtml: normalizeDescriptionHtml("", descriptionText),
     imageUrl: item.image,
     fallbackImageUrl: "",
     galleryImageUrls: [item.image],
@@ -550,12 +582,15 @@ function mapFirestoreDocument(doc, index) {
     category,
     subCategory,
   ].filter(Boolean))];
+  const descriptionText = firstNonEmpty([fields.descriptionText?.toString().trim(), fields.description?.toString().trim()]);
 
   return {
     id: doc.name?.split("/").pop() ?? `gallery-${index}`,
     documentId: doc.name?.split("/").pop() ?? `gallery-${index}`,
     title: firstNonEmpty([fields.title?.toString().trim(), `Design ${index + 1}`]),
-    description: fields.description?.toString().trim() ?? "",
+    description: descriptionText,
+    descriptionText,
+    descriptionHtml: normalizeDescriptionHtml(fields.descriptionHtml, descriptionText),
     status: (fields.status ?? "").toString().trim(),
     imageUrl: hero.displayUri,
     fallbackImageUrl: hero.fallbackUri,
@@ -607,11 +642,14 @@ function mapProductGalleryDocument(doc, index) {
     category,
     subCategory,
   ].filter(Boolean))];
+  const descriptionText = firstNonEmpty([fields.descriptionText?.toString().trim(), fields.description?.toString().trim()]);
 
   return {
     id: `product-${productId}`,
     title: firstNonEmpty([fields.title?.toString().trim(), fields.name?.toString().trim(), `Product ${index + 1}`]),
-    description: fields.description?.toString().trim() ?? "",
+    description: descriptionText,
+    descriptionText,
+    descriptionHtml: normalizeDescriptionHtml(fields.descriptionHtml, descriptionText),
     status: (fields.status ?? "").toString().trim(),
     imageUrl: galleryImageUrls[0],
     fallbackImageUrl: "",
@@ -645,6 +683,7 @@ function mapProductDocument(doc, fallbackId = "") {
   );
 
   const imageUrls = collectImageUris(fields);
+  const descriptionText = firstNonEmpty([fields.descriptionText?.toString().trim(), fields.description?.toString().trim()]);
 
   return {
     id: fallbackId || doc.name?.split("/").pop() || "",
@@ -652,7 +691,9 @@ function mapProductDocument(doc, fallbackId = "") {
     price: typeof fields.price === "number" ? fields.price : null,
     materialPricePerSqft:
       typeof fields.materialPricePerSqft === "number" ? fields.materialPricePerSqft : null,
-    description: fields.description?.toString().trim() ?? "",
+    description: descriptionText,
+    descriptionText,
+    descriptionHtml: normalizeDescriptionHtml(fields.descriptionHtml, descriptionText),
     tags: normalizeTags(fields.tags),
     imageUrls,
     markupImageUrlsByImage: collectMarkupUris(fields, imageUrls),

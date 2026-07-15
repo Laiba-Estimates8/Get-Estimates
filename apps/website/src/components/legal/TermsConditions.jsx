@@ -217,9 +217,9 @@ export function TermsConditions() {
             </p>
             <div className="legal-contact">
               <p><strong>Get Estimates</strong></p>
-              <p>Email: <a href="mailto:legal@getestimates.com">legal@getestimates.com</a></p>
-              <p>Phone: <a href="tel:+15551234567">+1 (555) 123-4567</a></p>
-              <p>Address: Johar Town L 124</p>
+              <p>Email: <a href="mailto:hello@getestimates.pk">hello@getestimates.pk</a></p>
+              <p>Office: 124, Block L, Johar Town, Lahore, Pakistan</p>
+              <p>Address: 124, Block L, Johar Town, Lahore</p>
             </div>
           </section>
         </div>

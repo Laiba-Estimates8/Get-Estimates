@@ -10,9 +10,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 class InspirationGalleryCatalogRepositoryImpl
     implements InspirationGalleryCatalogRepository {
-  InspirationGalleryCatalogRepositoryImpl({
-    required this._localDatasource,
-  });
+  InspirationGalleryCatalogRepositoryImpl({required this._localDatasource});
 
   static const Duration cacheStaleAfter = Duration(hours: 6);
 
@@ -51,7 +49,9 @@ class InspirationGalleryCatalogRepositoryImpl
 
   @override
   Future<void> refreshGalleryItems({bool forceRefresh = false}) async {
-    final sources = await fetchActiveInspirationSources(forceRefresh: forceRefresh);
+    final sources = await fetchActiveInspirationSources(
+      forceRefresh: forceRefresh,
+    );
     final cachedAt = DateTime.now();
     final models = <HomeownerInspirationGalleryLocalModel>[
       ...sources.galleryDocs.map(
@@ -60,7 +60,8 @@ class InspirationGalleryCatalogRepositoryImpl
           sourceCollection: 'inspiration_gallery',
           localId: doc.id,
           fallbackLabel: 'Design',
-          productIdFromDoc: (data) => (data['productId'] ?? '').toString().trim(),
+          productIdFromDoc: (data) =>
+              (data['productId'] ?? '').toString().trim(),
           cachedAt: cachedAt,
         ),
       ),
@@ -127,7 +128,9 @@ class InspirationGalleryCatalogRepositoryImpl
   List<InspirationGalleryItem> _buildBrowseItems(
     List<InspirationGalleryItem> sourceRows,
   ) {
-    final galleryItems = sourceRows.where((item) => item.isGallerySource).toList();
+    final galleryItems = sourceRows
+        .where((item) => item.isGallerySource)
+        .toList();
     final seenProductIds = galleryItems
         .map((item) => item.productId?.trim() ?? '')
         .where((id) => id.isNotEmpty)
@@ -137,11 +140,9 @@ class InspirationGalleryCatalogRepositoryImpl
         .where((item) => !seenProductIds.contains(item.productId?.trim() ?? ''))
         .toList();
     return interleaveInspirationCategoryItems(
-      <InspirationGalleryItem>[
-        ...galleryItems,
-        ...productItems,
-      ],
-      (item) => item.categoryId.trim().isNotEmpty ? item.categoryId : item.category,
+      <InspirationGalleryItem>[...galleryItems, ...productItems],
+      (item) =>
+          item.categoryId.trim().isNotEmpty ? item.categoryId : item.category,
     );
   }
 
@@ -180,12 +181,16 @@ class InspirationGalleryCatalogRepositoryImpl
       tag: _extractPrimaryTag(data, allTags),
       allTags: allTags,
       displayTags: inspirationUserVisibleTags(rawTags),
-      description: (data['description'] ?? '').toString().trim(),
+      description: (data['descriptionText'] ?? data['description'] ?? '')
+          .toString()
+          .trim(),
       category: category,
       categoryId: categoryId,
       subCategory: subCategory,
       subCategoryId: subCategoryId,
-      heroImageUrl: hero.displayUri.trim().isEmpty ? null : hero.displayUri.trim(),
+      heroImageUrl: hero.displayUri.trim().isEmpty
+          ? null
+          : hero.displayUri.trim(),
       fallbackImageUrl: hero.fallbackUri.trim().isEmpty
           ? null
           : hero.fallbackUri.trim(),

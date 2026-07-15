@@ -1,6 +1,6 @@
 User-agent: *
 Allow: /
-Disallow: /qr-portal
+Disallow: /qr-portal/
 Disallow: /api/
 
 Sitemap: https://getestimates.pk/sitemap.xml

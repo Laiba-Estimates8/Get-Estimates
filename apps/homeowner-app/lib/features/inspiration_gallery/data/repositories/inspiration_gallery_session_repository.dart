@@ -277,7 +277,9 @@ class InspirationRepository {
             ? rawTags.first
             : (data['tag'] ?? '').toString().trim(),
         displayTags: rawTags,
-        description: (data['description'] ?? '').toString().trim(),
+        description: (data['descriptionText'] ?? data['description'] ?? '')
+            .toString()
+            .trim(),
         galleryImageUrls: galleryUris,
         productId: buildProductId(data, doc.id),
         fallbackImageUrl: hero.fallbackUri,

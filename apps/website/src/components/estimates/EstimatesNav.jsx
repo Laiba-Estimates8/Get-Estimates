@@ -4,11 +4,11 @@ const GALLERY_SEARCH_EVENT = "get-estimates:gallery-search";
 const SEARCH_HINTS = [
   "Main Gate",
   "Room Door",
-  "kitchen",
+  "Kitchen",
   "Bedroom",
   "Living Room",
   "Entrance Door",
-  "safety grills",
+  "Safety Grills",
 ];
 const LINKS = [
   { href: "#hero",     label: "Home" },
@@ -57,7 +57,10 @@ export function EstimatesNav({ currentPath = "/" }) {
     : "/Asset 1.png?v=2";
 
   useEffect(() => {
-    const fn = () => setScrolled(isInnerPage || window.scrollY > 120);
+    const fn = () => {
+      const nextScrolled = isInnerPage || window.scrollY > 120;
+      setScrolled((current) => (current === nextScrolled ? current : nextScrolled));
+    };
     fn();
     window.addEventListener("scroll", fn, { passive: true });
     return () => window.removeEventListener("scroll", fn);
@@ -199,7 +202,7 @@ export function EstimatesNav({ currentPath = "/" }) {
             ) : null}
           </form>
           <a href={currentPath === "/" ? "#get-started" : "/#get-started"} className="est-nav__pill est-nav__pill--solid">
-            Get started
+            Fabricator?
           </a>
         </div>
 
@@ -235,7 +238,7 @@ export function EstimatesNav({ currentPath = "/" }) {
               className="est-nav__mobile-btn est-nav__mobile-btn--solid"
               onClick={closeMobileMenu}
             >
-              Get started
+              Fabricator?
             </a>
           </div>
         </div>

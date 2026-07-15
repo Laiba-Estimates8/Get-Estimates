@@ -32,7 +32,6 @@ export function WaysSection() {
   const motionStyle = {
     transform: `translateX(${(1 - progress) * 28}${slideUnit}) translateY(${(1 - progress) * 4}px) scale(${0.988 + progress * 0.012})`,
     opacity: 0.72 + progress * 0.28,
-    filter: `blur(${(1 - progress) * 1.2}px)`,
   };
 
   return (
