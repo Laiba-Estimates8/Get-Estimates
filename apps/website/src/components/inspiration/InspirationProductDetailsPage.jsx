@@ -28,6 +28,59 @@ function isLockedFloorPlanImage(imageUrl = "") {
   ].some((token) => value.includes(token));
 }
 
+const DESCRIPTION_SECTION_RULES = [
+  { title: "Material", pattern: /\bmaterials?\b/i },
+  { title: "Specification", pattern: /\bspecifications?\b|\bgauge\b|\bsections?\b/i },
+  { title: "Features", pattern: /\bfeatures?\b/i },
+  { title: "Finish", pattern: /\bfinish(?:es)?\b|\bpaint\b|\bpolish\b|\blaminate\b|\bpowder coating\b|\btexture\b/i },
+  { title: "Usage", pattern: /\buseful\b|\bsuitable\b|\bcustomers?\b|\bpractical product option\b/i },
+  { title: "Recommendation", pattern: /\brecommend(?:ed|ation|ations)?\b/i },
+];
+
+function splitDescriptionSentences(text) {
+  return text
+    .split(/(?<=[.!?])\s+/)
+    .map((sentence) => sentence.trim())
+    .filter(Boolean);
+}
+
+function getDescriptionSectionTitle(sentence, index) {
+  if (index === 0) return "Description";
+  return DESCRIPTION_SECTION_RULES.find((rule) => rule.pattern.test(sentence))?.title || "Description";
+}
+
+function buildDescriptionSections(text) {
+  const sentences = splitDescriptionSentences(text);
+  if (!sentences.length) return [];
+
+  return sentences.reduce((sections, sentence, index) => {
+    const title = getDescriptionSectionTitle(sentence, index);
+    const existing = sections.find((section) => section.title === title);
+    if (existing) {
+      existing.body = `${existing.body} ${sentence}`;
+      return sections;
+    }
+    sections.push({ title, body: sentence });
+    return sections;
+  }, []);
+}
+
+function FormattedDescription({ text }) {
+  const sections = buildDescriptionSections(text);
+  if (!sections.length) return null;
+
+  return (
+    <div className="inspiration-detail__description">
+      {sections.map((section, index) => (
+        <section key={`${section.title}-${index}`} className="inspiration-detail__description-section">
+          <h2 className="inspiration-detail__description-heading">{section.title}</h2>
+          <p>{section.body}</p>
+        </section>
+      ))}
+    </div>
+  );
+}
+
 export function InspirationProductDetailsPage() {
   const [item, setItem] = useState(null);
   const [product, setProduct] = useState(null);
@@ -317,7 +370,7 @@ export function InspirationProductDetailsPage() {
                     ))}
                   </div>
 
-                  <p className="inspiration-detail__description">{shownDescription}</p>
+                  <FormattedDescription text={shownDescription} />
                   {shouldCollapse ? (
                     <button
                       type="button"

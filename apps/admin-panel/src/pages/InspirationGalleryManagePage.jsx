@@ -16,7 +16,7 @@ import {
   syncProductsToGallery,
   updateInspirationGalleryItem,
 } from "../firebase/services";
-import { toFriendlyError } from "../utils/format";
+import { formatDate, toFriendlyError } from "../utils/format";
 
 function parseTagsInput(value) {
   return String(value ?? "")
@@ -1718,6 +1718,9 @@ function InspirationGalleryManagePage() {
                 </p>
                 <p className="muted text-[11px] m-0">
                   Approved by: <span className="text-[var(--admin-text)]">{row.approvedByEmail || row.approvedByName || row.approvedBy || row.createdByEmail || row.createdBy || "—"}</span>
+                </p>
+                <p className="muted text-[11px] m-0">
+                  Approved on: <span className="text-[var(--admin-text)]">{row.approvedAtMs ? formatDate(row.approvedAtMs) : "—"}</span>
                 </p>
                 <p className="muted text-[11px] m-0 font-mono">
                   SKU: <span className="text-[var(--admin-text)]">{row.sku || "—"}</span>

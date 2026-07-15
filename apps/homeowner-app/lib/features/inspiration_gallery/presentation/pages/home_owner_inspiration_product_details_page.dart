@@ -35,6 +35,83 @@ const Duration _kFirestoreProductFetchTimeout = Duration(seconds: 30);
 /// Warm every slide URI (product galleries are typically under 20 images).
 const int _kPrecacheAllSlidesLimit = 999;
 
+const List<_DescriptionSectionRule> _kDescriptionSectionRules = [
+  _DescriptionSectionRule('Material', r'\bmaterials?\b'),
+  _DescriptionSectionRule(
+    'Specification',
+    r'\bspecifications?\b|\bgauge\b|\bsections?\b',
+  ),
+  _DescriptionSectionRule('Features', r'\bfeatures?\b'),
+  _DescriptionSectionRule(
+    'Finish',
+    r'\bfinish(?:es)?\b|\bpaint\b|\bpolish\b|\blaminate\b|\bpowder coating\b|\btexture\b',
+  ),
+  _DescriptionSectionRule(
+    'Usage',
+    r'\buseful\b|\bsuitable\b|\bcustomers?\b|\bpractical product option\b',
+  ),
+  _DescriptionSectionRule(
+    'Recommendation',
+    r'\brecommend(?:ed|ation|ations)?\b',
+  ),
+];
+
+class _DescriptionSectionRule {
+  const _DescriptionSectionRule(this.title, this.pattern);
+
+  final String title;
+  final String pattern;
+
+  bool matches(String value) {
+    return RegExp(pattern, caseSensitive: false).hasMatch(value);
+  }
+}
+
+class _DescriptionSection {
+  const _DescriptionSection({required this.title, required this.body});
+
+  final String title;
+  final String body;
+}
+
+List<String> _splitDescriptionSentences(String text) {
+  return RegExp(r'[^.!?]+[.!?]*')
+      .allMatches(text)
+      .map((match) => match.group(0)?.trim() ?? '')
+      .where((sentence) => sentence.isNotEmpty)
+      .toList(growable: false);
+}
+
+String _descriptionSectionTitle(String sentence, int index) {
+  if (index == 0) return 'Description';
+  for (final rule in _kDescriptionSectionRules) {
+    if (rule.matches(sentence)) return rule.title;
+  }
+  return 'Description';
+}
+
+List<_DescriptionSection> _buildDescriptionSections(String text) {
+  final sentences = _splitDescriptionSentences(text);
+  final sections = <_DescriptionSection>[];
+  for (var index = 0; index < sentences.length; index += 1) {
+    final sentence = sentences[index];
+    final title = _descriptionSectionTitle(sentence, index);
+    final existingIndex = sections.indexWhere(
+      (section) => section.title == title,
+    );
+    if (existingIndex >= 0) {
+      final existing = sections[existingIndex];
+      sections[existingIndex] = _DescriptionSection(
+        title: existing.title,
+        body: '${existing.body} $sentence',
+      );
+    } else {
+      sections.add(_DescriptionSection(title: title, body: sentence));
+    }
+  }
+  return sections;
+}
+
 /// Route arguments, parsed from [Map] in a [Future.microtask] (not in [AppRouter]).
 @immutable
 class _InspirationProductDetailsViewModel {
@@ -850,70 +927,70 @@ class _HomeOwnerInspirationProductDetailsPageState
           final showStickyFloater =
               showActionSection || showPayRemainingActionSection;
 
-        /// Clearance stacked above system home indicator — always reserve even when the
-        /// product action card is hidden, or the layout thinks the viewport is huge.
-        final stackedBottomInset =
-            data.homeOwnerShellNavOverlayHeight(context) + data.sy(8);
+          /// Clearance stacked above system home indicator — always reserve even when the
+          /// product action card is hidden, or the layout thinks the viewport is huge.
+          final stackedBottomInset =
+              data.homeOwnerShellNavOverlayHeight(context) + data.sy(8);
 
-        final stickyActionFloaterReserve = showStickyFloater
-            ? data.sy(92).clamp(76.0, 108.0)
-            : 0.0;
+          final stickyActionFloaterReserve = showStickyFloater
+              ? data.sy(92).clamp(76.0, 108.0)
+              : 0.0;
 
-        final gapBetweenContainers = data.sy(24);
+          final gapBetweenContainers = data.sy(24);
 
-        /// When expanded, omit the tall placeholder spacer under the card so the
-        /// description fills toward the overlays instead of hollow gray space.
-        final responsiveNavSpacer = _isReadMoreExpanded
-            ? data.sy(8)
-            : data.height * 0.2;
-        final heroHeightForLayout = _heroCarouselLogicalHeight(data);
-        final useTabletShowcaseLayout =
-            data.width >= 900 && data.width > (data.height * 1.05);
-        final mobileFixedPanelBottomReserve =
-            stackedBottomInset + stickyActionFloaterReserve + data.sy(8);
-        final viewportBottomFence =
-            (useTabletShowcaseLayout
-                ? stackedBottomInset +
-                    stickyActionFloaterReserve +
-                    gapBetweenContainers
-                : mobileFixedPanelBottomReserve) +
-            (_isReadMoreExpanded ? data.sy(4) : 0.0);
-        final chromeAboveDesc = _chromeAboveDescription(
-          data,
-          showTagsBeforeDescription: _visibleDisplayTags.isNotEmpty,
-          showArchitecturePrice: _isArchitecturePlotInspirationFlow,
-        );
-        final chromeBelowDesc =
-            data.sy(4) +
-            data.sy(22) +
-            data.sy(16); // gap, read-more line, card bottom inset
-        final descViewportTopOffset =
-            heroHeightForLayout + data.sy(16) + chromeAboveDesc;
+          /// When expanded, omit the tall placeholder spacer under the card so the
+          /// description fills toward the overlays instead of hollow gray space.
+          final responsiveNavSpacer = _isReadMoreExpanded
+              ? data.sy(8)
+              : data.height * 0.2;
+          final heroHeightForLayout = _heroCarouselLogicalHeight(data);
+          final useTabletShowcaseLayout =
+              data.width >= 900 && data.width > (data.height * 1.05);
+          final mobileFixedPanelBottomReserve =
+              stackedBottomInset + stickyActionFloaterReserve + data.sy(8);
+          final viewportBottomFence =
+              (useTabletShowcaseLayout
+                  ? stackedBottomInset +
+                        stickyActionFloaterReserve +
+                        gapBetweenContainers
+                  : mobileFixedPanelBottomReserve) +
+              (_isReadMoreExpanded ? data.sy(4) : 0.0);
+          final chromeAboveDesc = _chromeAboveDescription(
+            data,
+            showTagsBeforeDescription: _visibleDisplayTags.isNotEmpty,
+            showArchitecturePrice: _isArchitecturePlotInspirationFlow,
+          );
+          final chromeBelowDesc =
+              data.sy(4) +
+              data.sy(22) +
+              data.sy(16); // gap, read-more line, card bottom inset
+          final descViewportTopOffset =
+              heroHeightForLayout + data.sy(16) + chromeAboveDesc;
 
-        /// Raw slack under tags before read-more footer inside the white card.
-        final rawExpandedDescViewport =
-            data.height -
-            descViewportTopOffset -
-            viewportBottomFence -
-            chromeBelowDesc;
+          /// Raw slack under tags before read-more footer inside the white card.
+          final rawExpandedDescViewport =
+              data.height -
+              descViewportTopOffset -
+              viewportBottomFence -
+              chromeBelowDesc;
 
-        /// Clamp by layout and by a design cap so prose scrolls inside a compact box,
-        /// not "open" into a near full-screen slab that looks like the card inflated.
-        const expandedDescHardCapDp = 200.0;
-        final expandedHardCapPx = data
-            .sy(expandedDescHardCapDp)
-            .clamp(136.0, 248.0);
-        final expandedDescViewportHeight = math.min(
-          math.max(120.0, rawExpandedDescViewport),
-          expandedHardCapPx,
-        );
-        final stickyFloaterWidth = useTabletShowcaseLayout
-            ? homeOwnerConstrainedContentWidth(
-                data,
-                tabletWidthFactor: 0.82,
-                maxWidth: 920,
-              )
-            : data.width - data.sx(16);
+          /// Clamp by layout and by a design cap so prose scrolls inside a compact box,
+          /// not "open" into a near full-screen slab that looks like the card inflated.
+          const expandedDescHardCapDp = 200.0;
+          final expandedHardCapPx = data
+              .sy(expandedDescHardCapDp)
+              .clamp(136.0, 248.0);
+          final expandedDescViewportHeight = math.min(
+            math.max(120.0, rawExpandedDescViewport),
+            expandedHardCapPx,
+          );
+          final stickyFloaterWidth = useTabletShowcaseLayout
+              ? homeOwnerConstrainedContentWidth(
+                  data,
+                  tabletWidthFactor: 0.82,
+                  maxWidth: 920,
+                )
+              : data.width - data.sx(16);
           return Stack(
             fit: StackFit.expand,
             children: [
@@ -1287,6 +1364,7 @@ class _HomeOwnerInspirationProductDetailsPageState
       height: 1.4,
       fontWeight: FontWeight.w500,
     );
+    final descriptionText = hasDesc ? desc : 'No details';
 
     final card = Container(
       width: double.infinity,
@@ -1385,9 +1463,8 @@ class _HomeOwnerInspirationProductDetailsPageState
             _buildArchitecturePriceRow(data),
           SizedBox(height: data.sy(12)),
           if (!_isReadMoreExpanded)
-            Text(
-              hasDesc ? desc : 'No details',
-              style: textStyle,
+            RichText(
+              text: _buildDescriptionTextSpan(descriptionText, textStyle),
               maxLines: 4,
               overflow: TextOverflow.ellipsis,
             )
@@ -1397,9 +1474,8 @@ class _HomeOwnerInspirationProductDetailsPageState
                 behavior: const _HiddenScrollbarScrollBehavior(),
                 child: SingleChildScrollView(
                   physics: const BouncingScrollPhysics(),
-                  child: Text(
-                    hasDesc ? desc : 'No details',
-                    style: textStyle,
+                  child: RichText(
+                    text: _buildDescriptionTextSpan(descriptionText, textStyle),
                   ),
                 ),
               ),
@@ -1412,9 +1488,8 @@ class _HomeOwnerInspirationProductDetailsPageState
                 behavior: const _HiddenScrollbarScrollBehavior(),
                 child: SingleChildScrollView(
                   physics: const BouncingScrollPhysics(),
-                  child: Text(
-                    hasDesc ? desc : 'No details',
-                    style: textStyle,
+                  child: RichText(
+                    text: _buildDescriptionTextSpan(descriptionText, textStyle),
                   ),
                 ),
               ),
@@ -1446,6 +1521,32 @@ class _HomeOwnerInspirationProductDetailsPageState
       return card;
     }
     return SizedBox.expand(child: card);
+  }
+
+  TextSpan _buildDescriptionTextSpan(String text, TextStyle textStyle) {
+    final sections = _buildDescriptionSections(text);
+    if (sections.isEmpty) {
+      return TextSpan(text: text, style: textStyle);
+    }
+
+    final headingStyle = textStyle.copyWith(
+      color: Theme.of(context).brightness == Brightness.dark
+          ? AppColors.darkText
+          : const Color(0xFF22141E),
+      fontWeight: FontWeight.w800,
+    );
+    final children = <TextSpan>[];
+    for (var index = 0; index < sections.length; index += 1) {
+      final section = sections[index];
+      if (index > 0) {
+        children.add(TextSpan(text: '\n\n', style: textStyle));
+      }
+      children
+        ..add(TextSpan(text: section.title, style: headingStyle))
+        ..add(TextSpan(text: '\n', style: textStyle))
+        ..add(TextSpan(text: section.body, style: textStyle));
+    }
+    return TextSpan(style: textStyle, children: children);
   }
 
   Widget _buildTabletGalleryPanel(
