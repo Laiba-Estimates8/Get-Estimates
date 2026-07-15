@@ -128,9 +128,7 @@ export function BlogPage() {
   const { hasRemotePosts, featuredStory, stories, allStories } = useMemo(() => {
     const hasPosts = remotePosts.length > 0;
     const featured = (hasPosts && (remotePosts.find((post) => post.featured) || remotePosts[0])) || FEATURED_STORY;
-    const list = hasPosts
-      ? (remotePosts.length === 1 ? remotePosts : remotePosts.filter((post) => post.id !== featured.id))
-      : STORIES;
+    const list = hasPosts ? remotePosts : STORIES;
     return {
       hasRemotePosts: hasPosts,
       featuredStory: featured,

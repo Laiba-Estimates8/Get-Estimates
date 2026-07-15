@@ -5925,6 +5925,22 @@
   font-size: 15px;
   line-height: 1.8;
 }
+.inspiration-detail__description-section {
+  margin: 0 0 14px;
+}
+.inspiration-detail__description-section:last-child {
+  margin-bottom: 0;
+}
+.inspiration-detail__description-heading {
+  margin: 0 0 4px;
+  color: #202823;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+.inspiration-detail__description-section p {
+  margin: 0;
+}
 .inspiration-detail__readmore {
   margin-top: 10px;
   color: #495a53;

@@ -2314,6 +2314,7 @@ export async function listProductDrafts(maxItems = 500) {
       approvedByUid: String(data.approvedByUid ?? "").trim(),
       approvedByEmail: String(data.approvedByEmail ?? "").trim().toLowerCase(),
       approvedByName: String(data.approvedByName ?? "").trim(),
+      approvedAtMs: typeof data.approvedAt?.toMillis === "function" ? data.approvedAt.toMillis() : 0,
       sku: String(data.sku ?? "").trim(),
       updatedAtMs,
     };
@@ -2371,6 +2372,7 @@ export async function listInspirationGalleryItems(maxItems = 500, options = {}) 
       approvedByUid: String(data.approvedByUid ?? "").trim(),
       approvedByEmail: String(data.approvedByEmail ?? "").trim().toLowerCase(),
       approvedByName: String(data.approvedByName ?? "").trim(),
+      approvedAtMs: typeof data.approvedAt?.toMillis === "function" ? data.approvedAt.toMillis() : 0,
       sku: String(data.sku ?? "").trim(),
       updatedAtMs,
     };
