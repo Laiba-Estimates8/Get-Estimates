@@ -6065,6 +6065,30 @@
 .inspiration-detail__description-section p {
   margin: 0;
 }
+.inspiration-detail__description--html h1,
+.inspiration-detail__description--html h2,
+.inspiration-detail__description--html h3,
+.inspiration-detail__description--html h4,
+.inspiration-detail__description--html h5,
+.inspiration-detail__description--html h6 {
+  margin: 0 0 4px;
+  color: #202823;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+.inspiration-detail__description--html p,
+.inspiration-detail__description--html ul,
+.inspiration-detail__description--html ol {
+  margin: 0 0 14px;
+}
+.inspiration-detail__description--html :last-child {
+  margin-bottom: 0;
+}
+.inspiration-detail__description--html ul,
+.inspiration-detail__description--html ol {
+  padding-left: 20px;
+}
 .inspiration-detail__readmore {
   margin-top: 10px;
   color: #495a53;
