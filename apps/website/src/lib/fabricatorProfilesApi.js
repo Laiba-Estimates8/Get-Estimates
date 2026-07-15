@@ -71,10 +71,22 @@ function averageFor(items) {
   return items.reduce((total, item) => total + (Number(item.rating) || 0), 0) / items.length;
 }
 
-async function runStructuredQuery(from, where, orderBy = [], limit = 10) {
+async function runStructuredQuery(
+  from,
+  where,
+  orderBy = [],
+  limit = 10,
+  parentPath = "",
+) {
   const { projectId, apiKey } = getFirebaseConfig();
+  const encodedParentPath = parentPath
+    ? `/${parentPath
+        .split("/")
+        .map((part) => encodeURIComponent(part))
+        .join("/")}`
+    : "";
   const response = await fetch(
-    `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents:runQuery?key=${apiKey}`,
+    `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents${encodedParentPath}:runQuery?key=${apiKey}`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -100,25 +112,6 @@ async function runStructuredQuery(from, where, orderBy = [], limit = 10) {
     .map(documentToJs);
 }
 
-async function listSubcollection(parentPath, collectionId, pageSize = 6) {
-  const { projectId, apiKey } = getFirebaseConfig();
-  const encodedPath = parentPath
-    .split("/")
-    .map((part) => encodeURIComponent(part))
-    .join("/");
-  const response = await fetch(
-    `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${encodedPath}/${collectionId}?pageSize=${pageSize}&key=${apiKey}`,
-  );
-
-  if (!response.ok) {
-    if (response.status === 404) return [];
-    throw new Error(`Firestore subcollection fetch failed with ${response.status}`);
-  }
-
-  const payload = await response.json();
-  return (payload.documents ?? []).map(documentToJs);
-}
-
 export async function loadFabricatorPublicProfile(slug) {
   const normalizedSlug = slug?.toString().trim().toLowerCase();
   if (!normalizedSlug) {
@@ -128,10 +121,24 @@ export async function loadFabricatorPublicProfile(slug) {
   const profileDocs = await runStructuredQuery(
     [{ collectionId: "fabricators" }],
     {
-      fieldFilter: {
-        field: { fieldPath: "slug" },
-        op: "EQUAL",
-        value: { stringValue: normalizedSlug },
+      compositeFilter: {
+        op: "AND",
+        filters: [
+          {
+            fieldFilter: {
+              field: { fieldPath: "slug" },
+              op: "EQUAL",
+              value: { stringValue: normalizedSlug },
+            },
+          },
+          {
+            fieldFilter: {
+              field: { fieldPath: "publicProfileEnabled" },
+              op: "EQUAL",
+              value: { booleanValue: true },
+            },
+          },
+        ],
       },
     },
     [],
@@ -196,7 +203,19 @@ export async function loadFabricatorPublicProfile(slug) {
       [{ field: { fieldPath: "submittedAt" }, direction: "DESCENDING" }],
       8,
     ),
-    listSubcollection(`fabricators/${profile.id}`, "past_projects", 6),
+    runStructuredQuery(
+      [{ collectionId: "past_projects" }],
+      {
+        fieldFilter: {
+          field: { fieldPath: "isPublishedOnProfile" },
+          op: "EQUAL",
+          value: { booleanValue: true },
+        },
+      },
+      [],
+      6,
+      `fabricators/${profile.id}`,
+    ),
   ]);
 
   const publicReviews = publicReviewsRaw.map((row) => mapReviewRow(row, "public"));
@@ -237,6 +256,7 @@ export async function loadFabricatorPublicProfile(slug) {
     },
     pastProjects: pastProjectsRaw
       .filter((item) => item.isPublishedOnProfile !== false)
+      .sort((left, right) => (Number(left.displayOrder) || 0) - (Number(right.displayOrder) || 0))
       .map((item) => ({
         id: item.id,
         title: item.title?.toString().trim() || "Untitled project",

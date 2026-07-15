@@ -107,9 +107,9 @@ Marketplace listing note:
 | Path | Business Area | Apps | Status | Rule Ownership | Indexed | Identity / Ownership |
 | --- | --- | --- | --- | --- | --- | --- |
 | `vetting_requests/{requestId}` | Vetting intake | office_suite, admin-panel, fabricator | transitional | direct | no | Created by requester uid or elevated staff |
-| `fabricators/{fabricatorId}` | Fabricator account profile | fabricator, admin-panel, office_suite, homeowner indirect reads | stable | direct | no | Fabricator uid or canonical account id |
+| `fabricators/{fabricatorId}` | Fabricator account profile | fabricator, admin-panel, office_suite, homeowner indirect reads, website public profile | stable | direct | no | Fabricator uid or canonical account id; anonymous website reads only when `publicProfileEnabled == true` |
 | `fabricators_verification/{verificationId}` | Fabricator verification/KYC | fabricator, admin-panel, office_suite | stable | direct | no | Verification doc keyed to fabricator identity |
-| `fabricators/{fabricatorId}/past_projects/{projectId}` | Fabricator profile showcase past projects | fabricator, admin-panel, office_suite | stable | nested | no initial composite index required | Fabricator-owned profile project id under the parent fabricator uid |
+| `fabricators/{fabricatorId}/past_projects/{projectId}` | Fabricator profile showcase past projects | fabricator, admin-panel, office_suite, website public profile | stable | nested | no initial composite index required | Fabricator-owned profile project id under the parent fabricator uid; anonymous website reads only when `isPublishedOnProfile == true` |
 | `fabricators/{fabricatorId}/projects/{projectId}` | Fabricator internal project records | fabricator, admin-panel, office_suite | transitional | direct | no | Fabricator-scoped project id |
 | `fabricator_public_reviews/{reviewId}` | Public profile reviews | website, homeowner, fabricator, office_suite moderation | transitional | direct | yes | Review id; published entries are publicly readable |
 | `fabricator_homeowner_reviews/{reviewId}` | Verified homeowner project reviews | homeowner, fabricator, website, office_suite moderation | transitional | direct | yes | Review id linked to `homeownerId` and `fabricatorId` |
@@ -119,6 +119,7 @@ Marketplace listing note:
 Important fields:
 
 - fabricator profile and directory fields
+- public website profile fields: `slug`, `shareUrl`, `publicProfileEnabled`, review settings, and aggregate review stats
 - verification submission state and supporting metadata
 - `past_projects`: `ownerUid`, `title`, `summary`, `description`, `locationLabel`, `startedOn`, `completedOn`, `priceLabel`, `displayOrder`, `tags`, `coverImagePath`, `imagePaths`, `imageCount`, `isPublishedOnProfile`
 - `fabricator_public_reviews`: `fabricatorId`, `fabricatorSlug`, `displayName`, `reviewText`, `rating`, `city`, `status`, `source`, `submittedAt`
@@ -131,6 +132,7 @@ Past-project access note:
 
 - signed-in fabricators can read, create, update, reorder, and delete only their own `past_projects` documents under their own `fabricators/{uid}` path
 - admin/support and designated office oversight roles retain elevated visibility and management access for support or moderation use
+- anonymous website visitors can only read profile showcase projects that are explicitly published with `isPublishedOnProfile == true`
 
 Public review note:
 

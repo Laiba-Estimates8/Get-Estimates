@@ -21,23 +21,26 @@ class _FabricatorInterfacePageState extends State<FabricatorInterfacePage> {
   static final _items = <_FabricatorCategoryItem>[
     _FabricatorCategoryItem(
       label: HomeOwnerCategoryMap.mainGate.label,
-      svgAsset: HomeOwnerCategoryMap.mainGate.svgAsset!,
+      svgAsset: HomeOwnerCategoryMap.mainGate.svgAsset,
       pngAsset: HomeOwnerCategoryMap.mainGate.pngAsset,
       routeName: AppRouter.fabricatorMainGate,
     ),
     _FabricatorCategoryItem(
       label: 'Windows Estimate',
-      svgAsset: HomeOwnerCategoryMap.windowsMain.svgAsset!,
+      svgAsset: HomeOwnerCategoryMap.windowsMain.svgAsset,
+      pngAsset: HomeOwnerCategoryMap.windowsMain.pngAsset,
       routeName: AppRouter.fabricatorWindowsEstimate,
     ),
     _FabricatorCategoryItem(
       label: HomeOwnerCategoryMap.railingsGrillsMain.label,
-      svgAsset: HomeOwnerCategoryMap.railingsGrillsMain.svgAsset!,
+      svgAsset: HomeOwnerCategoryMap.railingsGrillsMain.svgAsset,
+      pngAsset: HomeOwnerCategoryMap.railingsGrillsMain.pngAsset,
       routeName: AppRouter.fabricatorSafetyGrills,
     ),
     _FabricatorCategoryItem(
       label: 'Wardrobe Panels',
-      svgAsset: HomeOwnerCategoryMap.wardrobePanelsMain.svgAsset!,
+      svgAsset: HomeOwnerCategoryMap.wardrobePanelsMain.svgAsset,
+      pngAsset: HomeOwnerCategoryMap.wardrobePanelsMain.pngAsset,
       routeName: AppRouter.fabricatorWardrobePanels,
     ),
   ];
@@ -120,7 +123,12 @@ class _FabricatorCategoryCard extends StatelessWidget {
     final iconPx = (iconSide * MediaQuery.devicePixelRatioOf(context))
         .round()
         .clamp(64, 768);
-    final tintedPngAsset = _bucketATintedPngAsset(item.svgAsset);
+    final svgAsset = item.svgAsset?.trim() ?? '';
+    final explicitPngAsset = item.pngAsset?.trim() ?? '';
+    final tintedPngAsset = svgAsset.isNotEmpty
+        ? _bucketATintedPngAsset(svgAsset)
+        : null;
+    final preferredPngAsset = tintedPngAsset ?? explicitPngAsset;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(data.sr(8)),
@@ -143,9 +151,9 @@ class _FabricatorCategoryCard extends StatelessWidget {
                   child: SizedBox(
                     width: iconSide,
                     height: iconSide,
-                    child: tintedPngAsset != null
+                    child: preferredPngAsset.isNotEmpty
                         ? Image.asset(
-                            tintedPngAsset,
+                            preferredPngAsset,
                             fit: BoxFit.contain,
                             filterQuality: FilterQuality.low,
                             cacheWidth: iconPx,
@@ -153,8 +161,17 @@ class _FabricatorCategoryCard extends StatelessWidget {
                             color: null,
                             colorBlendMode: null,
                             errorBuilder: (context, error, stackTrace) {
+                              if (svgAsset.isEmpty) {
+                                return Icon(
+                                  Icons.category_outlined,
+                                  color: selected
+                                      ? Colors.white
+                                      : const Color(0xFF161A1D),
+                                  size: iconSide,
+                                );
+                              }
                               return EmbeddedSvgPicture.asset(
-                                item.svgAsset,
+                                svgAsset,
                                 fit: BoxFit.contain,
                                 colorFilter: ColorFilter.mode(
                                   selected
@@ -165,14 +182,24 @@ class _FabricatorCategoryCard extends StatelessWidget {
                               );
                             },
                           )
-                        : EmbeddedSvgPicture.asset(
-                            item.svgAsset,
-                            fit: BoxFit.contain,
-                            colorFilter: ColorFilter.mode(
-                              selected ? Colors.white : const Color(0xFF161A1D),
-                              BlendMode.srcIn,
-                            ),
-                          ),
+                        : (svgAsset.isNotEmpty
+                              ? EmbeddedSvgPicture.asset(
+                                  svgAsset,
+                                  fit: BoxFit.contain,
+                                  colorFilter: ColorFilter.mode(
+                                    selected
+                                        ? Colors.white
+                                        : const Color(0xFF161A1D),
+                                    BlendMode.srcIn,
+                                  ),
+                                )
+                              : Icon(
+                                  Icons.category_outlined,
+                                  color: selected
+                                      ? Colors.white
+                                      : const Color(0xFF161A1D),
+                                  size: iconSide,
+                                )),
                   ),
                 ),
               ),
@@ -197,13 +224,13 @@ class _FabricatorCategoryCard extends StatelessWidget {
 class _FabricatorCategoryItem {
   const _FabricatorCategoryItem({
     required this.label,
-    required this.svgAsset,
+    this.svgAsset,
     required this.routeName,
     this.pngAsset,
   });
 
   final String label;
-  final String svgAsset;
+  final String? svgAsset;
   final String routeName;
   final String? pngAsset;
 }
