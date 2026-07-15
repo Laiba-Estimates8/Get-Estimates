@@ -1,12 +1,15 @@
 import 'dart:math' as math;
 
 import 'package:app/core/di/injector.dart';
+import 'package:app/core/result/result.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/router/route_payloads.dart';
 import 'package:app/features/past_projects/domain/entities/fabricator_past_project.dart';
 import 'package:app/features/past_projects/presentation/cubit/fabricator_past_projects_cubit.dart';
 import 'package:app/features/past_projects/presentation/widgets/past_project_cover_image.dart';
+import 'package:app/features/profile/application/usecases/watch_fabricator_review_bundle_usecase.dart';
 import 'package:app/features/profile/domain/entities/fabricator_profile.dart';
+import 'package:app/features/profile/domain/entities/fabricator_review_models.dart';
 import 'package:app/features/profile/presentation/cubit/profile_cubit.dart';
 import 'package:app/features/profile/presentation/widgets/fabricator_profile_photo_widgets.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_back_title_header_row.dart';
@@ -115,7 +118,10 @@ class _ProfilePageState extends State<ProfilePage> {
     _showMessage('$label copied to clipboard');
   }
 
-  ProfileData _profileDataFromRemote(FabricatorProfile? remoteProfile) {
+  ProfileData _profileDataFromRemote(
+    FabricatorProfile? remoteProfile, {
+    int? pastProjectsCount,
+  }) {
     if (remoteProfile == null) {
       return _emptyProfile;
     }
@@ -128,8 +134,12 @@ class _ProfilePageState extends State<ProfilePage> {
       profession: remoteProfile.hasWorkCategory
           ? remoteProfile.displayWorkCategory
           : _emptyValue,
-      products: _emptyValue,
-      rating: _emptyValue,
+      products: pastProjectsCount == null
+          ? _emptyValue
+          : pastProjectsCount.toString(),
+      rating: remoteProfile.primaryRatingCount > 0
+          ? remoteProfile.primaryRatingAverage.toStringAsFixed(1)
+          : _emptyValue,
       totalSales: _emptyValue,
       views: _emptyValue,
       location: _displayValue(rawLocation),
@@ -164,10 +174,15 @@ class _ProfilePageState extends State<ProfilePage> {
         },
         child: BlocBuilder<ProfileCubit, ProfileState>(
           builder: (context, state) {
-            final profile = _profileDataFromRemote(state.profile);
             final projectsState = context
                 .watch<FabricatorPastProjectsCubit>()
                 .state;
+            final profile = _profileDataFromRemote(
+              state.profile,
+              pastProjectsCount: projectsState.loading
+                  ? null
+                  : projectsState.projects.length,
+            );
             final projects = projectsState.projects
                 .take(3)
                 .toList(growable: false);
@@ -238,7 +253,8 @@ class _ProfilePageState extends State<ProfilePage> {
                                     profile: profile,
                                     onShare: () => _copyToClipboard(
                                       'Profile link',
-                                      _emptyValue,
+                                      state.profile?.resolvedPublicShareUrl ??
+                                          'https://getestimates.pk/profile/fabricator/${state.profile?.resolvedPublicProfileSlug ?? ''}',
                                     ),
                                     onLocationTap: () => _copyToClipboard(
                                       'Location',
@@ -253,6 +269,19 @@ class _ProfilePageState extends State<ProfilePage> {
                                       profile.email,
                                     ),
                                   ),
+                                  if (state.profile != null)
+                                    ProfileReviewPanels(
+                                      profile: state.profile!,
+                                      onCopyShareLink: () => _copyToClipboard(
+                                        'Profile link',
+                                        state.profile!.resolvedPublicShareUrl,
+                                      ),
+                                      onPreviewPublicProfile: () {
+                                        context.push(
+                                          '/public/fabricator/${state.profile!.resolvedPublicProfileSlug}',
+                                        );
+                                      },
+                                    ),
                                   PastProjectsPanel(
                                     projects: projects,
                                     loading: projectsState.loading,
@@ -645,6 +674,205 @@ class ProfileDetailsPanel extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 32),
+        ],
+      ),
+    );
+  }
+}
+
+class ProfileReviewPanels extends StatelessWidget {
+  const ProfileReviewPanels({
+    required this.profile,
+    required this.onCopyShareLink,
+    required this.onPreviewPublicProfile,
+    super.key,
+  });
+
+  final FabricatorProfile profile;
+  final VoidCallback onCopyShareLink;
+  final VoidCallback onPreviewPublicProfile;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: AppPalette.white,
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+      child: StreamBuilder<Result<FabricatorReviewBundle>>(
+        stream: getIt<WatchFabricatorReviewBundleUseCase>()(
+          fabricatorId: profile.userId,
+        ),
+        builder: (context, snapshot) {
+          final bundle = snapshot.data?.when(
+            success: (value) => value,
+            failure: (_) => null,
+          );
+          final homeownerStats = bundle?.homeownerStats ??
+              FabricatorReviewStats(
+                averageRating: profile.homeownerReviewAverageRating,
+                reviewCount: profile.homeownerReviewCount,
+              );
+          final publicStats = bundle?.publicStats ??
+              FabricatorReviewStats(
+                averageRating: profile.publicReviewAverageRating,
+                reviewCount: profile.publicReviewCount,
+              );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _ReviewPreviewCard(
+                title: 'Homeowner Reviews',
+                subtitle: 'Verified reviews from real homeowner projects.',
+                stats: homeownerStats,
+                reviews:
+                    bundle?.homeownerReviews ?? const <FabricatorReviewItem>[],
+                accentColor: AppPalette.greenLeft,
+              ),
+              const SizedBox(height: 12),
+              _ReviewPreviewCard(
+                title: 'Public Reviews',
+                subtitle:
+                    'Open public feedback shown separately from homeowner reviews.',
+                stats: publicStats,
+                reviews: bundle?.publicReviews ?? const <FabricatorReviewItem>[],
+                accentColor: const Color(0xFF0F766E),
+                footer: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      bundle?.publicReviewAvailabilityMessage ??
+                          (profile.publicReviewsEnabled
+                              ? 'Public reviews are enabled for this profile.'
+                              : 'Public reviews are currently disabled for this profile.'),
+                      style: GoogleFonts.poppins(
+                        color: AppPalette.muted,
+                        fontSize: 11.5,
+                        height: 1.35,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: onCopyShareLink,
+                            child: const Text('Copy Share Link'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: FilledButton(
+                            onPressed: onPreviewPublicProfile,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppPalette.greenLeft,
+                            ),
+                            child: const Text('Preview Page'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _ReviewPreviewCard extends StatelessWidget {
+  const _ReviewPreviewCard({
+    required this.title,
+    required this.subtitle,
+    required this.stats,
+    required this.reviews,
+    required this.accentColor,
+    this.footer,
+  });
+
+  final String title;
+  final String subtitle;
+  final FabricatorReviewStats stats;
+  final List<FabricatorReviewItem> reviews;
+  final Color accentColor;
+  final Widget? footer;
+
+  @override
+  Widget build(BuildContext context) {
+    final previewItems = reviews.take(2).toList(growable: false);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFB),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppPalette.cardBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: GoogleFonts.poppins(
+              color: AppPalette.strongText,
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            subtitle,
+            style: GoogleFonts.poppins(
+              color: AppPalette.muted,
+              fontSize: 12,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            '${stats.averageLabel} · ${stats.countLabel}',
+            style: GoogleFonts.poppins(
+              color: accentColor,
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (previewItems.isEmpty)
+            Text(
+              'No reviews published yet.',
+              style: GoogleFonts.poppins(
+                color: AppPalette.muted,
+                fontSize: 12,
+              ),
+            )
+          else
+            for (final review in previewItems) ...[
+              Text(
+                review.displayReviewerName,
+                style: GoogleFonts.poppins(
+                  color: AppPalette.strongText,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                review.displayReviewText,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.poppins(
+                  color: AppPalette.text,
+                  fontSize: 12.5,
+                  height: 1.4,
+                ),
+              ),
+              if (review != previewItems.last) const SizedBox(height: 10),
+            ],
+          if (footer != null) ...[
+            const SizedBox(height: 14),
+            footer!,
+          ],
         ],
       ),
     );

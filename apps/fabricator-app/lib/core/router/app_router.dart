@@ -42,6 +42,7 @@ import 'package:app/features/past_projects/presentation/pages/fabricator_edit_pa
 import 'package:app/features/past_projects/presentation/pages/fabricator_past_project_details_page.dart';
 import 'package:app/features/past_projects/presentation/pages/fabricator_past_projects_page.dart';
 import 'package:app/features/profile/presentation/pages/fabricator_my_profile_page.dart';
+import 'package:app/features/profile/presentation/pages/fabricator_public_profile_page.dart';
 import 'package:app/features/profile/presentation/pages/fabricator_profile_settings_page.dart';
 import 'package:app/features/bid_projects/presentation/pages/fabricator_project_bids_page.dart';
 import 'package:app/features/shell/presentation/pages/fabricator_projects_page.dart';
@@ -120,6 +121,7 @@ class AppRouter {
   static const fabricatorProjects = RouteNames.fabricatorProjects;
   static const fabricatorProfile = RouteNames.fabricatorProfile;
   static const fabricatorMyProfile = RouteNames.fabricatorMyProfile;
+  static const fabricatorPublicProfile = RouteNames.fabricatorPublicProfile;
   static const String fabricatorProfilePopRouteKey = 'profilePopRoute';
   static const String fabricatorProfileUserIdKey = 'profileUserId';
   static const String fabricatorProfileReadOnlyKey = 'profileReadOnly';
@@ -407,6 +409,12 @@ class AppRouter {
       _route(
         path: fabricatorMyProfile,
         builder: (_) => const FabricatorMyProfilePage(),
+      ),
+      _route(
+        path: fabricatorPublicProfile,
+        builder: (state) => FabricatorPublicProfilePage(
+          slug: state.pathParameters['slug'] ?? '',
+        ),
       ),
       _route(
         path: fabricatorEditProfile,

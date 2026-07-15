@@ -103,6 +103,16 @@ class ProfileRepositoryImpl implements ProfileRepository {
   }
 
   @override
+  Future<Result<FabricatorProfile>> loadPublicProfileBySlug(String slug) async {
+    try {
+      final remote = await _remoteDataSource.loadPublicProfileBySlug(slug);
+      return Success(remote.toEntity());
+    } catch (error) {
+      return ResultFailure(_mapFailure(error));
+    }
+  }
+
+  @override
   Stream<Result<FabricatorProfile>> watchProfile({String? userId}) async* {
     final traceId = FabricatorLogger.traceId('profile-repo');
     final stopwatch = Stopwatch()..start();
