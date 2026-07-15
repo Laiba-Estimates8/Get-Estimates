@@ -258,16 +258,74 @@ class ProfileRemoteDataSource {
       Map<String, dynamic>? fabricatorData;
       Map<String, dynamic>? verificationData;
       try {
-        final results = await Future.wait([
-          _firestore.collection('fabricators').doc(currentUserId).get(),
-          _firestore
-              .collection('fabricators_verification')
-              .doc(currentUserId)
-              .get(),
-        ]);
-        fabricatorData = results[0].data();
-        verificationData = results[1].data();
-      } on FirebaseException {
+        final fabricatorTraceId = '$traceId-fabricator';
+        final fabricatorStopwatch = Stopwatch()..start();
+        FabricatorLogger.info('firestore_query_start', {
+          'feature': 'profile',
+          'route': 'profile',
+          'collection': 'fabricators',
+          'documentPath': 'fabricators/{uid}',
+          'uid': currentUserId,
+          'traceId': fabricatorTraceId,
+        });
+        final fabricatorSnapshot = await _firestore
+            .collection('fabricators')
+            .doc(currentUserId)
+            .get();
+        FabricatorLogger.info(
+          fabricatorSnapshot.exists
+              ? 'firestore_query_success'
+              : 'firestore_query_empty',
+          {
+            'feature': 'profile',
+            'route': 'profile',
+            'collection': 'fabricators',
+            'documentPath': 'fabricators/{uid}',
+            'uid': currentUserId,
+            'traceId': fabricatorTraceId,
+            'durationMs': fabricatorStopwatch.elapsedMilliseconds,
+          },
+        );
+        fabricatorData = fabricatorSnapshot.data();
+        final verificationTraceId = '$traceId-verification';
+        final verificationStopwatch = Stopwatch()..start();
+        FabricatorLogger.info('firestore_query_start', {
+          'feature': 'profile',
+          'route': 'profile',
+          'collection': 'fabricators_verification',
+          'documentPath': 'fabricators_verification/{uid}',
+          'uid': currentUserId,
+          'traceId': verificationTraceId,
+        });
+        final verificationSnapshot = await _firestore
+            .collection('fabricators_verification')
+            .doc(currentUserId)
+            .get();
+        FabricatorLogger.info(
+          verificationSnapshot.exists
+              ? 'firestore_query_success'
+              : 'firestore_query_empty',
+          {
+            'feature': 'profile',
+            'route': 'profile',
+            'collection': 'fabricators_verification',
+            'documentPath': 'fabricators_verification/{uid}',
+            'uid': currentUserId,
+            'traceId': verificationTraceId,
+            'durationMs': verificationStopwatch.elapsedMilliseconds,
+          },
+        );
+        verificationData = verificationSnapshot.data();
+      } on FirebaseException catch (error) {
+        FabricatorLogger.error('firestore_query_error', {
+          'feature': 'profile',
+          'route': 'profile',
+          'collection': 'profile_supporting_docs',
+          'documentPath': 'fabricators/{uid}, fabricators_verification/{uid}',
+          'uid': currentUserId,
+          'traceId': traceId,
+          'errorCode': error.code,
+        });
         fabricatorData = null;
         verificationData = null;
       }
@@ -526,24 +584,39 @@ class ProfileRemoteDataSource {
         normalizedFields['fullName'],
         normalizedFields['name'],
       );
-      final existingSnapshot = await _firestore.collection('fabricators').doc(uid).get();
+      final existingSnapshot = await _firestore
+          .collection('fabricators')
+          .doc(uid)
+          .get();
       final existingData = existingSnapshot.data();
       final slug = _resolvePublicSlug(
         uid: uid,
         explicitSlug: existingData?['slug'],
         fullName: name,
       );
-      await _firestore.collection('fabricators').doc(uid).set(
-        <String, Object?>{
-          'uid': uid,
-          'source': 'fabricator_app',
-          'slug': slug,
-          'shareUrl': '$_publicProfileBaseUrl/$slug',
-          'publicProfileEnabled': true,
-          ...normalizedFields,
-        },
-        SetOptions(merge: true),
-      );
+      final payload = <String, Object?>{
+        'uid': uid,
+        'source': 'fabricator_app',
+        'slug': slug,
+        'shareUrl': '$_publicProfileBaseUrl/$slug',
+        'publicProfileEnabled': true,
+        ...normalizedFields,
+      };
+      FabricatorLogger.info('firestore_write_prepare', {
+        'feature': 'profile',
+        'route': 'edit_profile',
+        'collection': 'fabricators',
+        'documentPath': 'fabricators/{uid}',
+        'uid': uid,
+        'traceId': traceId,
+        'resolvedSlug': slug,
+        'resolvedKeys': payload.keys.toList(),
+        'existingKeys': existingData?.keys.toList() ?? const <String>[],
+      });
+      await _firestore
+          .collection('fabricators')
+          .doc(uid)
+          .set(payload, SetOptions(merge: true));
       FabricatorLogger.info('firestore_write_success', {
         'feature': 'profile',
         'route': 'edit_profile',
@@ -877,7 +950,9 @@ class ProfileRemoteDataSource {
         fabricatorData?['publicReviewsDailyReceived'] ??
             userData?['publicReviewsDailyReceived'],
       ),
-      publicReviewAverageRating: _doubleValue(publicReviewStats['averageRating']),
+      publicReviewAverageRating: _doubleValue(
+        publicReviewStats['averageRating'],
+      ),
       publicReviewCount: _intValue(publicReviewStats['reviewCount']),
       homeownerReviewAverageRating: _doubleValue(
         homeownerReviewStats['averageRating'],
@@ -928,7 +1003,9 @@ class ProfileRemoteDataSource {
   Map<String, Object?> _reviewStatsMap(Object? value) {
     if (value is Map<String, dynamic>) return value;
     if (value is Map) {
-      return value.map((key, entryValue) => MapEntry(key.toString(), entryValue));
+      return value.map(
+        (key, entryValue) => MapEntry(key.toString(), entryValue),
+      );
     }
     return const <String, Object?>{};
   }

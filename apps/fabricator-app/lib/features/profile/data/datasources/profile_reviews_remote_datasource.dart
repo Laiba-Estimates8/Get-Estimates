@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app/core/logging/fabricator_logger.dart';
 import 'package:app/features/profile/domain/entities/fabricator_review_models.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -11,6 +12,7 @@ class ProfileReviewsRemoteDataSource {
   Stream<FabricatorReviewBundle> watchReviewBundle({
     required String fabricatorId,
   }) {
+    final traceId = FabricatorLogger.traceId('review-bundle');
     late final StreamController<FabricatorReviewBundle> controller;
     StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? profileSub;
     StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? publicSub;
@@ -59,15 +61,53 @@ class ProfileReviewsRemoteDataSource {
 
     controller = StreamController<FabricatorReviewBundle>.broadcast(
       onListen: () {
+        FabricatorLogger.info('firestore_stream_subscribe', {
+          'feature': 'profile',
+          'route': 'reviews',
+          'collection': 'fabricators',
+          'documentPath': 'fabricators/{uid}',
+          'uid': fabricatorId,
+          'traceId': traceId,
+        });
         profileSub = _firestore
             .collection('fabricators')
             .doc(fabricatorId)
             .snapshots()
-            .listen((snapshot) {
-              profileData = snapshot.data() ?? <String, dynamic>{};
-              emitBundle();
-            }, onError: controller.addError);
+            .listen(
+              (snapshot) {
+                profileData = snapshot.data() ?? <String, dynamic>{};
+                FabricatorLogger.info('firestore_stream_event', {
+                  'feature': 'profile',
+                  'route': 'reviews',
+                  'collection': 'fabricators',
+                  'documentPath': 'fabricators/{uid}',
+                  'uid': fabricatorId,
+                  'traceId': traceId,
+                  'exists': snapshot.exists,
+                });
+                emitBundle();
+              },
+              onError: (Object error, StackTrace stackTrace) {
+                FabricatorLogger.error('firestore_stream_error', {
+                  'feature': 'profile',
+                  'route': 'reviews',
+                  'collection': 'fabricators',
+                  'documentPath': 'fabricators/{uid}',
+                  'uid': fabricatorId,
+                  'traceId': traceId,
+                }, error: error.toString());
+                controller.addError(error, stackTrace);
+              },
+            );
 
+        FabricatorLogger.info('firestore_stream_subscribe', {
+          'feature': 'profile',
+          'route': 'reviews',
+          'collection': 'fabricator_public_reviews',
+          'documentPath': 'fabricator_public_reviews/*',
+          'uid': fabricatorId,
+          'traceId': traceId,
+        });
         publicSub = _firestore
             .collection('fabricator_public_reviews')
             .where('fabricatorId', isEqualTo: fabricatorId)
@@ -75,18 +115,46 @@ class ProfileReviewsRemoteDataSource {
             .orderBy('submittedAt', descending: true)
             .limit(8)
             .snapshots()
-            .listen((snapshot) {
-              publicReviews = snapshot.docs
-                  .map(
-                    (doc) => _mapReview(
-                      doc,
-                      type: FabricatorReviewType.public,
-                    ),
-                  )
-                  .toList(growable: false);
-              emitBundle();
-            }, onError: controller.addError);
+            .listen(
+              (snapshot) {
+                publicReviews = snapshot.docs
+                    .map(
+                      (doc) =>
+                          _mapReview(doc, type: FabricatorReviewType.public),
+                    )
+                    .toList(growable: false);
+                FabricatorLogger.info('firestore_stream_event', {
+                  'feature': 'profile',
+                  'route': 'reviews',
+                  'collection': 'fabricator_public_reviews',
+                  'documentPath': 'fabricator_public_reviews/*',
+                  'uid': fabricatorId,
+                  'traceId': traceId,
+                  'count': publicReviews.length,
+                });
+                emitBundle();
+              },
+              onError: (Object error, StackTrace stackTrace) {
+                FabricatorLogger.error('firestore_stream_error', {
+                  'feature': 'profile',
+                  'route': 'reviews',
+                  'collection': 'fabricator_public_reviews',
+                  'documentPath': 'fabricator_public_reviews/*',
+                  'uid': fabricatorId,
+                  'traceId': traceId,
+                }, error: error.toString());
+                controller.addError(error, stackTrace);
+              },
+            );
 
+        FabricatorLogger.info('firestore_stream_subscribe', {
+          'feature': 'profile',
+          'route': 'reviews',
+          'collection': 'fabricator_homeowner_reviews',
+          'documentPath': 'fabricator_homeowner_reviews/*',
+          'uid': fabricatorId,
+          'traceId': traceId,
+        });
         homeownerSub = _firestore
             .collection('fabricator_homeowner_reviews')
             .where('fabricatorId', isEqualTo: fabricatorId)
@@ -94,17 +162,37 @@ class ProfileReviewsRemoteDataSource {
             .orderBy('submittedAt', descending: true)
             .limit(8)
             .snapshots()
-            .listen((snapshot) {
-              homeownerReviews = snapshot.docs
-                  .map(
-                    (doc) => _mapReview(
-                      doc,
-                      type: FabricatorReviewType.homeowner,
-                    ),
-                  )
-                  .toList(growable: false);
-              emitBundle();
-            }, onError: controller.addError);
+            .listen(
+              (snapshot) {
+                homeownerReviews = snapshot.docs
+                    .map(
+                      (doc) =>
+                          _mapReview(doc, type: FabricatorReviewType.homeowner),
+                    )
+                    .toList(growable: false);
+                FabricatorLogger.info('firestore_stream_event', {
+                  'feature': 'profile',
+                  'route': 'reviews',
+                  'collection': 'fabricator_homeowner_reviews',
+                  'documentPath': 'fabricator_homeowner_reviews/*',
+                  'uid': fabricatorId,
+                  'traceId': traceId,
+                  'count': homeownerReviews.length,
+                });
+                emitBundle();
+              },
+              onError: (Object error, StackTrace stackTrace) {
+                FabricatorLogger.error('firestore_stream_error', {
+                  'feature': 'profile',
+                  'route': 'reviews',
+                  'collection': 'fabricator_homeowner_reviews',
+                  'documentPath': 'fabricator_homeowner_reviews/*',
+                  'uid': fabricatorId,
+                  'traceId': traceId,
+                }, error: error.toString());
+                controller.addError(error, stackTrace);
+              },
+            );
       },
       onCancel: () async {
         await profileSub?.cancel();
@@ -116,13 +204,27 @@ class ProfileReviewsRemoteDataSource {
     return controller.stream;
   }
 
-  Future<void> submitPublicReview(SubmitFabricatorPublicReviewInput input) async {
+  Future<void> submitPublicReview(
+    SubmitFabricatorPublicReviewInput input,
+  ) async {
+    final traceId = FabricatorLogger.traceId('submit-public-review');
     final normalizedName = input.displayName.trim();
     final normalizedText = input.reviewText.trim();
     final rating = input.rating.clamp(1, 5).toDouble();
-    final profileRef = _firestore.collection('fabricators').doc(input.fabricatorId);
+    final profileRef = _firestore
+        .collection('fabricators')
+        .doc(input.fabricatorId);
     final todayKey = _todayKey();
 
+    FabricatorLogger.info('firestore_write_start', {
+      'feature': 'profile',
+      'route': 'public_review',
+      'collection': 'fabricator_public_reviews',
+      'documentPath': 'fabricator_public_reviews/*',
+      'uid': input.fabricatorId,
+      'traceId': traceId,
+      'fabricatorSlug': input.fabricatorSlug.trim(),
+    });
     await _firestore.runTransaction((transaction) async {
       final profileSnapshot = await transaction.get(profileRef);
       final profileData = profileSnapshot.data() ?? <String, dynamic>{};
@@ -131,11 +233,15 @@ class ProfileReviewsRemoteDataSource {
         fallback: true,
       );
       if (!publicReviewsEnabled) {
-        throw StateError('Public reviews are currently disabled for this profile.');
+        throw StateError(
+          'Public reviews are currently disabled for this profile.',
+        );
       }
 
       final cap = _intValue(profileData['publicReviewsDailyCap']);
-      final storedDay = _stringValue(profileData['publicReviewsDailyReceivedDate']);
+      final storedDay = _stringValue(
+        profileData['publicReviewsDailyReceivedDate'],
+      );
       final currentReceived = storedDay == todayKey
           ? _intValue(profileData['publicReviewsDailyReceived'])
           : 0;
@@ -150,7 +256,9 @@ class ProfileReviewsRemoteDataSource {
       final newCount = currentCount + 1;
       final newAverage = ((currentAverage * currentCount) + rating) / newCount;
 
-      final reviewRef = _firestore.collection('fabricator_public_reviews').doc();
+      final reviewRef = _firestore
+          .collection('fabricator_public_reviews')
+          .doc();
       transaction.set(reviewRef, <String, Object?>{
         'fabricatorId': input.fabricatorId,
         'fabricatorSlug': input.fabricatorSlug.trim(),
@@ -172,6 +280,14 @@ class ProfileReviewsRemoteDataSource {
         },
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
+    });
+    FabricatorLogger.info('firestore_write_success', {
+      'feature': 'profile',
+      'route': 'public_review',
+      'collection': 'fabricator_public_reviews',
+      'documentPath': 'fabricator_public_reviews/*',
+      'uid': input.fabricatorId,
+      'traceId': traceId,
     });
   }
 
@@ -203,7 +319,8 @@ class ProfileReviewsRemoteDataSource {
           : submittedAt is DateTime
           ? submittedAt
           : null,
-      verified: type == FabricatorReviewType.homeowner ||
+      verified:
+          type == FabricatorReviewType.homeowner ||
           data['verified'] == true ||
           _stringValue(data['verifiedRelationType']).isNotEmpty,
     );
@@ -260,7 +377,9 @@ class ProfileReviewsRemoteDataSource {
   Map<String, Object?> _mapValue(Object? value) {
     if (value is Map<String, dynamic>) return value;
     if (value is Map) {
-      return value.map((key, entryValue) => MapEntry(key.toString(), entryValue));
+      return value.map(
+        (key, entryValue) => MapEntry(key.toString(), entryValue),
+      );
     }
     return const <String, Object?>{};
   }

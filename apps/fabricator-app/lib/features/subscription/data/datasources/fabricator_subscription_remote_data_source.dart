@@ -38,6 +38,7 @@ class FabricatorSubscriptionRemoteDataSource {
     if (uid.isEmpty) {
       return const Stream<FabricatorSubscriptionViewData>.empty();
     }
+    final traceId = FabricatorLogger.traceId('subscription-watch');
 
     final userRef = _firestore.collection('users').doc(uid);
     final subscriptionRef = _firestore
@@ -82,33 +83,98 @@ class FabricatorSubscriptionRemoteDataSource {
         );
       }
 
-      final userSub = userRef.snapshots().listen((snapshot) {
-        userData = snapshot.data();
-        emitCurrent();
-      }, onError: controller.addError);
-      final subscriptionSub = subscriptionRef.snapshots().listen((snapshot) {
-        subscriptionData = snapshot.data();
-        emitCurrent();
-      }, onError: controller.addError);
-      final catalogSub = catalogRef.snapshots().listen((snapshot) {
-        catalog = snapshot.data() ?? const <String, dynamic>{};
-        emitCurrent();
-      }, onError: controller.addError);
-      final paymentConfigSub = paymentConfigRef.snapshots().listen((snapshot) {
-        paymentConfig = snapshot.data() ?? const <String, dynamic>{};
-        emitCurrent();
-      }, onError: controller.addError);
-      final requestsSub = paymentRequestsQuery.snapshots().listen((snapshot) {
-        final items = snapshot.docs
-            .map((doc) => <String, dynamic>{'id': doc.id, ...doc.data()})
-            .toList(growable: false);
-        items.sort((a, b) => _compareDatesDesc(a['updatedAt'], b['updatedAt']));
-        paymentRequests = items;
-        emitCurrent();
-      }, onError: (_) {
-        paymentRequests = const <Map<String, dynamic>>[];
-        emitCurrent();
-      });
+      final userSub = userRef.snapshots().listen(
+        (snapshot) {
+          userData = snapshot.data();
+          emitCurrent();
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          FabricatorLogger.error('firestore_stream_error', <String, Object?>{
+            'feature': 'subscription',
+            'route': 'subscription',
+            'collection': 'users',
+            'documentPath': 'users/{uid}',
+            'uid': uid,
+            'traceId': traceId,
+          }, error: error.toString());
+          controller.addError(error, stackTrace);
+        },
+      );
+      final subscriptionSub = subscriptionRef.snapshots().listen(
+        (snapshot) {
+          subscriptionData = snapshot.data();
+          emitCurrent();
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          FabricatorLogger.error('firestore_stream_error', <String, Object?>{
+            'feature': 'subscription',
+            'route': 'subscription',
+            'collection': 'fabricator_subscriptions',
+            'documentPath': 'fabricator_subscriptions/{uid}',
+            'uid': uid,
+            'traceId': traceId,
+          }, error: error.toString());
+          controller.addError(error, stackTrace);
+        },
+      );
+      final catalogSub = catalogRef.snapshots().listen(
+        (snapshot) {
+          catalog = snapshot.data() ?? const <String, dynamic>{};
+          emitCurrent();
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          FabricatorLogger.error('firestore_stream_error', <String, Object?>{
+            'feature': 'subscription',
+            'route': 'subscription',
+            'collection': 'app_config',
+            'documentPath': 'app_config/subscription_catalog',
+            'uid': uid,
+            'traceId': traceId,
+          }, error: error.toString());
+          controller.addError(error, stackTrace);
+        },
+      );
+      final paymentConfigSub = paymentConfigRef.snapshots().listen(
+        (snapshot) {
+          paymentConfig = snapshot.data() ?? const <String, dynamic>{};
+          emitCurrent();
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          FabricatorLogger.error('firestore_stream_error', <String, Object?>{
+            'feature': 'subscription',
+            'route': 'subscription',
+            'collection': 'app_config',
+            'documentPath': 'app_config/fabricator_subscription_payment_config',
+            'uid': uid,
+            'traceId': traceId,
+          }, error: error.toString());
+          controller.addError(error, stackTrace);
+        },
+      );
+      final requestsSub = paymentRequestsQuery.snapshots().listen(
+        (snapshot) {
+          final items = snapshot.docs
+              .map((doc) => <String, dynamic>{'id': doc.id, ...doc.data()})
+              .toList(growable: false);
+          items.sort(
+            (a, b) => _compareDatesDesc(a['updatedAt'], b['updatedAt']),
+          );
+          paymentRequests = items;
+          emitCurrent();
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          FabricatorLogger.error('firestore_stream_error', <String, Object?>{
+            'feature': 'subscription',
+            'route': 'subscription',
+            'collection': 'fabricator_subscription_payment_requests',
+            'documentPath': 'fabricator_subscription_payment_requests/*',
+            'uid': uid,
+            'traceId': traceId,
+          }, error: error.toString());
+          paymentRequests = const <Map<String, dynamic>>[];
+          emitCurrent();
+        },
+      );
 
       controller.onCancel = () async {
         await userSub.cancel();
