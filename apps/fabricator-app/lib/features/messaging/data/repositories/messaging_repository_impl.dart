@@ -15,6 +15,7 @@ import 'package:app/features/messaging/data/models/support_thread_remote_model.d
 import 'package:app/features/messaging/domain/entities/messaging_models.dart';
 import 'package:app/features/messaging/domain/repositories/messaging_repository.dart';
 import 'package:app/features/messaging/domain/repositories/support_chat_repository.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 class MessagingRepositoryImpl
     implements MessagingRepository, SupportChatRepository {
@@ -83,10 +84,14 @@ class MessagingRepositoryImpl
     StreamSubscription<Map<String, dynamic>?>? userSub;
     StreamSubscription<SupportThreadRemoteModel>? supportSub;
     StreamSubscription<List<FabricatorBidThreadSummary>>? bidsSub;
+    StreamSubscription<List<QueryDocumentSnapshot<Map<String, dynamic>>>>?
+    publicLeadsSub;
 
     SupportThreadRemoteModel? latestSupport;
     List<FabricatorBidThreadSummary> latestBidThreads =
         const <FabricatorBidThreadSummary>[];
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> latestPublicLeadThreads =
+        const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
     bool isAllowed = true;
 
     Future<void> emitSnapshot() async {
@@ -105,6 +110,7 @@ class MessagingRepositoryImpl
       final threads = <MessageInboxThread>[
         _supportThreadFromRemote(latestSupport),
         ...latestBidThreads.map(_bidThreadToEntity),
+        ...latestPublicLeadThreads.map(_publicLeadThreadToEntity),
       ];
       await _localDataSource.saveInbox(
         uid,
@@ -188,11 +194,32 @@ class MessagingRepositoryImpl
         controller.add(ResultFailure(_mapFailure(error)));
       },
     );
+    publicLeadsSub = _remoteDataSource
+        .watchPublicLeadThreads(uid)
+        .listen(
+          (docs) async {
+            latestPublicLeadThreads = docs;
+            await emitSnapshot();
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            FabricatorLogger.repositoryLoadError(
+              feature: 'messaging',
+              route: 'messages',
+              operation: 'watchInbox.publicLeads',
+              uid: uid,
+              durationMs: stopwatch.elapsedMilliseconds,
+              traceId: traceId,
+              error: error,
+            );
+            controller.add(ResultFailure(_mapFailure(error)));
+          },
+        );
 
     controller.onCancel = () async {
       await userSub?.cancel();
       await supportSub?.cancel();
       await bidsSub?.cancel();
+      await publicLeadsSub?.cancel();
     };
 
     yield* controller.stream;
@@ -454,6 +481,46 @@ class MessagingRepositoryImpl
           ? project.peerTitle.trim()
           : 'Customer',
     );
+  }
+
+  MessageInboxThread _publicLeadThreadToEntity(
+    QueryDocumentSnapshot<Map<String, dynamic>> doc,
+  ) {
+    final data = doc.data();
+    final homeownerName = (data['homeownerName'] ?? '').toString().trim();
+    final source = (data['source'] ?? '').toString().trim();
+    return MessageInboxThread(
+      threadId: doc.id,
+      type: MessagingThreadType.publicLead,
+      title: homeownerName.isNotEmpty
+          ? 'Homeowner Lead · $homeownerName'
+          : 'Homeowner Lead',
+      sender: homeownerName.isNotEmpty ? homeownerName : 'Homeowner',
+      preview: (data['lastMessage'] ?? '').toString().trim().isNotEmpty
+          ? (data['lastMessage'] ?? '').toString().trim()
+          : 'A homeowner started a conversation from your public profile.',
+      updatedAt: _dateTimeFromAny(
+        data['lastMessageAt'] ?? data['updatedAt'] ?? data['createdAt'],
+      ),
+      unread: false,
+      unreadCount: 0,
+      peerTitle: homeownerName.isNotEmpty ? homeownerName : 'Homeowner',
+      publicThreadId: doc.id,
+      replyEnabled: data['fabricatorReplyEnabled'] == true,
+      bidProjectId: source == 'past_project_details'
+          ? (data['sourceProjectId'] ?? '').toString()
+          : null,
+    );
+  }
+
+  DateTime? _dateTimeFromAny(dynamic value) {
+    if (value is Timestamp) {
+      return value.toDate();
+    }
+    if (value is DateTime) {
+      return value;
+    }
+    return null;
   }
 
   Failure _mapFailure(Object error) {

@@ -12,6 +12,29 @@ Record a new entry whenever one or more of these change:
 - Storage policy
 - hosting-backed backend contract that changes app/backend behavior
 
+## 2026-07-15 - Shared Homeowner And Fabricator Stories
+
+- `schema_version`: `2026.07.15.1`
+- `firestore_rules_version`: `2026.07.15.1`
+- `firestore_indexes_version`: `2026.07.08.1`
+- `storage_policy_version`: `2026.07.15.1`
+
+What changed:
+
+- added shared 24-hour stories, viewer records, seen markers, reactions, private replies, and reports for authenticated homeowner and fabricator clients
+- added owner-scoped image/video story media with content-type and size limits
+- added hourly recursive story/media cleanup and owner notifications for replies and first reactions
+
+Why:
+
+- homeowners and fabricators need one cross-app status feed with Instagram-style publishing and viewing behavior
+- expiry and private interaction data require server-side cleanup and least-privilege access instead of client-only hiding
+
+Related contract and migration:
+
+- [stories_contract.md](./stories_contract.md)
+- [2026-07-15-001-shared-homeowner-fabricator-stories.md](./migrations/2026-07-15-001-shared-homeowner-fabricator-stories.md)
+
 ## 2026-07-13 - Fabricator Past Projects Start Date And Live Writes
 
 - `schema_version`: `2026.07.13.3`
@@ -496,3 +519,47 @@ Why:
 Related migration record:
 
 - [2026-07-05-001-blog-publishing-admin-panel-permission-alignment.md](./migrations/2026-07-05-001-blog-publishing-admin-panel-permission-alignment.md)
+
+## 2026-07-14 - Fabricator Subscription Authority And Public Lead Messaging
+
+- `schema_version`: `2026.07.14.1`
+- `firestore_rules_version`: `2026.07.14.1`
+- `firestore_indexes_version`: `2026.07.03.1`
+- `storage_policy_version`: `2026.07.14.1`
+
+What changed:
+
+- added the shared `fabricator_subscriptions/{uid}` authority contract for Fabricator trial, paid period, grace, cancellation, and revocation state
+- added the shared `fabricator_subscription_payment_requests/{requestId}` contract for manual payment screenshot review
+- added the shared `fabricator_public_threads/{threadId}` public lead chat contract so homeowners can initiate direct profile contact with Fabricators
+- added the shared Storage path `fabricators/subscriptions/payment_proofs/{uid}/{requestId}/**`
+- added shared Firebase Functions to initialize missing Fabricator subscription records from `users/{uid}.createdAt` and to mirror public-safe subscription entitlement fields into `fabricators/{uid}` and summary fields into `users/{uid}`
+
+Why:
+
+- Fabricator subscription is now a product-facing shared backend contract instead of a placeholder UI-only flow
+- homeowner public-profile messaging needed a shared rule-backed contract where lead creation stays open but Fabricator reply is entitlement-gated
+- Office Suite operations needed one shared manual payment review queue and one shared place to manage payment destination details and plan metadata
+
+Related migration record:
+
+- [2026-07-14-001-fabricator-subscription-model-and-management.md](./migrations/2026-07-14-001-fabricator-subscription-model-and-management.md)
+
+## 2026-07-14 - Fabricator Subscription Yearly Plans And Discount Management
+
+- `schema_version`: `2026.07.14.2`
+- `firestore_rules_version`: `2026.07.14.1`
+- `firestore_indexes_version`: `2026.07.03.1`
+- `storage_policy_version`: `2026.07.14.1`
+
+What changed:
+
+- expanded `app_config/subscription_catalog` so Fabricator subscriptions can expose both monthly and yearly plan variants
+- added Office Suite-managed yearly discount metadata and derived yearly pricing to the shared plan catalog
+- extended Fabricator payment-proof and subscription mirror flows to preserve the selected billing interval
+
+Why:
+
+- yearly Fabricator subscription plans now need to be selectable in-app instead of remaining a placeholder toggle
+- Office Suite needs one shared place to manage yearly discounts without hand-editing raw Firestore data
+- subscription approvals and mirrored status need to distinguish monthly and yearly paid access correctly

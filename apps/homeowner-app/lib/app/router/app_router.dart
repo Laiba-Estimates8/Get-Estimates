@@ -37,15 +37,19 @@ import 'package:app/features/notifications/presentation/pages/homeowner_notifica
 import 'package:app/app/router/homeowner_shell_route_names.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_main_shell.dart';
 import 'package:app/features/profile/presentation/pages/homeowner_edit_profile_page.dart';
+import 'package:app/features/profile/presentation/pages/homeowner_my_profile_page.dart';
+import 'package:app/features/subscription/presentation/pages/homeowner_subscription_plans_page.dart';
 import 'package:app/features/help/presentation/pages/home_owner_help_page.dart';
 import 'package:app/features/ai_chat/presentation/pages/home_owner_ai_chat_page.dart';
 import 'package:app/features/messaging/presentation/pages/homeowner_live_chat_page.dart';
 import 'package:app/features/messaging/presentation/pages/homeowner_chat_threads_page.dart';
+import 'package:app/features/messaging/presentation/pages/homeowner_public_fabricator_chat_page.dart';
 import 'package:app/features/checkout/presentation/pages/homeowner_checkout_page.dart';
 import 'package:app/features/checkout/presentation/pages/homeowner_checkout_payment_proof_page.dart';
 import 'package:app/features/bid_projects/presentation/pages/homeowner_project_bids_page.dart';
 import 'package:app/features/bid_projects/presentation/pages/homeowner_bid_vendor_chat_page.dart';
-import 'package:app/features/profile/presentation/pages/homeowner_fabricator_profile_page.dart';
+import 'package:app/features/profile/presentation/pages/fabricator_profile_page.dart';
+import 'package:app/features/profile/presentation/pages/fabricator_past_project_details_page.dart';
 import 'package:app/features/shell/presentation/widgets/homeowner_protected_route_gate.dart';
 import 'package:app/shared/widgets/estimate_folder_icons.dart';
 import 'package:app/app/router/home_owner_saved_tab.dart';
@@ -123,7 +127,10 @@ class AppRouter {
   static const String homeOwnerProfilePopRouteKey =
       HomeownerShellRouteNames.profilePopRouteKey;
 
+  static const homeOwnerMyProfile = '/role/home-owner/profile/my-profile';
   static const homeOwnerEditProfile = '/role/home-owner/profile/edit';
+  static const homeOwnerSubscriptionPlans =
+      '/role/home-owner/profile/subscription';
   static const homeOwnerHelp = '/role/home-owner/help';
   static const homeOwnerAiChat = '/role/home-owner/help/ai-chat';
   static const homeOwnerLiveChat = '/role/home-owner/help/live-chat';
@@ -132,6 +139,12 @@ class AppRouter {
   static const homeOwnerBidVendorChat =
       '/role/home-owner/projects/bids/vendor-chat';
   static const homeOwnerFabricatorProfile =
+      '/role/home-owner/fabricators/profile';
+  static const homeOwnerFabricatorPastProjectDetails =
+      '/role/home-owner/fabricators/past-project';
+  static const homeOwnerFabricatorPublicChat =
+      '/role/home-owner/fabricators/chat';
+  static const _legacyHomeOwnerFabricatorProfile =
       '/role/home-owner/projects/bids/fabricator-profile';
   static const homeOwnerCheckout = '/role/home-owner/checkout';
   static const homeOwnerCheckoutPaymentProof =
@@ -581,6 +594,18 @@ class AppRouter {
           arguments: arguments,
           child: const HomeownerEditProfilePage(),
         );
+      case homeOwnerMyProfile:
+        return _protectedHomeownerRoute(
+          routeName: homeOwnerMyProfile,
+          arguments: arguments,
+          child: const HomeownerMyProfilePage(),
+        );
+      case homeOwnerSubscriptionPlans:
+        return _protectedHomeownerRoute(
+          routeName: homeOwnerSubscriptionPlans,
+          arguments: arguments,
+          child: const HomeownerSubscriptionPlansPage(),
+        );
       case homeOwnerHelp:
         return const HomeOwnerHelpPage();
       case homeOwnerAiChat:
@@ -618,10 +643,23 @@ class AppRouter {
           child: const HomeOwnerBidVendorChatPage(),
         );
       case homeOwnerFabricatorProfile:
+      case _legacyHomeOwnerFabricatorProfile:
         return _protectedHomeownerRoute(
-          routeName: homeOwnerFabricatorProfile,
+          routeName: routeName,
           arguments: arguments,
-          child: const HomeOwnerFabricatorProfilePage(),
+          child: const FabricatorProfilePage(),
+        );
+      case homeOwnerFabricatorPastProjectDetails:
+        return _protectedHomeownerRoute(
+          routeName: homeOwnerFabricatorPastProjectDetails,
+          arguments: arguments,
+          child: const FabricatorPastProjectDetailsPage(),
+        );
+      case homeOwnerFabricatorPublicChat:
+        return _protectedHomeownerRoute(
+          routeName: homeOwnerFabricatorPublicChat,
+          arguments: arguments,
+          child: const HomeownerPublicFabricatorChatPage(),
         );
       case homeOwnerCheckout:
         return _protectedHomeownerRoute(

@@ -32,6 +32,7 @@ const String routeVettingCharges = '/vetting_charges';
 const String routeBidEye = '/bid_eye';
 const String routeApiConnections = '/api_connections';
 const String routeProjects = '/projects';
+const String routeFabricatorSubscriptions = '/fabricator_subscriptions';
 const String routeOfficeTiming = '/office_timing';
 const String routePayslip = '/payslip';
 const String routeDailyTasks = '/daily_tasks';
@@ -331,6 +332,11 @@ List<ModuleNavItem> modulesForRole(String role) {
           route: routeOfficeTiming,
         ),
         ModuleNavItem(
+          label: 'Fabricator Subscriptions',
+          icon: Icons.workspace_premium_outlined,
+          route: routeFabricatorSubscriptions,
+        ),
+        ModuleNavItem(
           label: 'Projects',
           icon: Icons.apartment_outlined,
           route: routeProjects,
@@ -353,6 +359,11 @@ List<ModuleNavItem> modulesForRole(String role) {
           label: 'Office Timing',
           icon: Icons.schedule_outlined,
           route: routeOfficeTiming,
+        ),
+        ModuleNavItem(
+          label: 'Fabricator Subscriptions',
+          icon: Icons.workspace_premium_outlined,
+          route: routeFabricatorSubscriptions,
         ),
         ModuleNavItem(
           label: 'Projects',

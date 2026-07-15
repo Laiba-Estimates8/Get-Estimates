@@ -178,7 +178,11 @@ class FabricatorMessagesPage extends StatelessWidget {
                                 ),
                                 child: _ThreadTile(
                                   data: data,
-                                  icon: Icons.handyman_outlined,
+                                  icon:
+                                      item.type ==
+                                          MessagingThreadType.publicLead
+                                      ? Icons.mark_email_read_outlined
+                                      : Icons.handyman_outlined,
                                   title: item.title,
                                   preview: item.sender.trim().isEmpty
                                       ? item.preview
@@ -229,7 +233,11 @@ class FabricatorMessagesPage extends StatelessWidget {
 
   List<MessageInboxThread> _projectThreads(List<MessageInboxThread> threads) {
     return threads
-        .where((thread) => thread.type == MessagingThreadType.bid)
+        .where(
+          (thread) =>
+              thread.type == MessagingThreadType.bid ||
+              thread.type == MessagingThreadType.publicLead,
+        )
         .toList(growable: false);
   }
 
@@ -245,6 +253,26 @@ class FabricatorMessagesPage extends StatelessWidget {
           AppRouter.fabricatorPopRouteKey: AppRouter.fabricatorMessages,
           'mode': 'support',
           'title': 'Support',
+        },
+      );
+      return;
+    }
+    if (thread.type == MessagingThreadType.publicLead) {
+      final publicThreadId = thread.publicThreadId?.trim() ?? thread.threadId;
+      if (publicThreadId.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Conversation is not available yet.')),
+        );
+        return;
+      }
+      context.pushNamed(
+        AppRouter.fabricatorPublicLeadChat,
+        extra: <String, dynamic>{
+          'threadId': publicThreadId,
+          'peerTitle': thread.peerTitle?.trim().isNotEmpty == true
+              ? thread.peerTitle!.trim()
+              : 'Homeowner',
+          AppRouter.fabricatorPopRouteKey: AppRouter.fabricatorMessages,
         },
       );
       return;

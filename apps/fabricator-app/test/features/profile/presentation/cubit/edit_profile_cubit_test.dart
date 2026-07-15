@@ -1,6 +1,8 @@
 import 'package:app/core/result/result.dart';
 import 'package:app/features/profile/application/usecases/load_profile_usecase.dart';
+import 'package:app/features/profile/application/usecases/remove_profile_photo_usecase.dart';
 import 'package:app/features/profile/application/usecases/update_profile_usecase.dart';
+import 'package:app/features/profile/application/usecases/update_profile_photo_usecase.dart';
 import 'package:app/features/profile/domain/entities/fabricator_profile.dart';
 import 'package:app/features/profile/domain/entities/update_fabricator_profile_input.dart';
 import 'package:app/features/profile/domain/repositories/profile_repository.dart';
@@ -19,6 +21,8 @@ void main() {
       const UpdateFabricatorProfileInput(
         fullName: '',
         phoneNumber: '',
+        email: '',
+        about: '',
         currentPassword: '',
         newPassword: '',
         confirmPassword: '',
@@ -34,6 +38,8 @@ void main() {
     return EditProfileCubit(
       LoadProfileUseCase(repository),
       UpdateProfileUseCase(repository),
+      UpdateProfilePhotoUseCase(repository),
+      RemoveProfilePhotoUseCase(repository),
     );
   }
 
@@ -43,6 +49,8 @@ void main() {
     phoneNumber: '+923001112233',
     email: 'ali@example.com',
     about: 'About',
+    workCategoryCode: 'FWC-2',
+    workCategoryLabel: 'Steel & Iron',
     hasPasswordProvider: true,
   );
 
@@ -59,7 +67,11 @@ void main() {
       isA<EditProfileState>().having((state) => state.loading, 'loading', true),
       isA<EditProfileState>()
           .having((state) => state.loading, 'loading', false)
-          .having((state) => state.profile?.displayName, 'name', 'Ali Fabricator'),
+          .having(
+            (state) => state.profile?.displayName,
+            'name',
+            'Ali Fabricator',
+          ),
     ],
   );
 
@@ -78,6 +90,8 @@ void main() {
       const UpdateFabricatorProfileInput(
         fullName: 'Ali Fabricator',
         phoneNumber: '+923001112233',
+        email: 'ali@example.com',
+        about: 'About',
         currentPassword: '',
         newPassword: '',
         confirmPassword: '',
@@ -87,8 +101,16 @@ void main() {
       isA<EditProfileState>().having((state) => state.saving, 'saving', true),
       isA<EditProfileState>()
           .having((state) => state.saving, 'saving', false)
-          .having((state) => state.saved, 'saved', true)
-          .having((state) => state.profile?.displayName, 'name', 'Ali Fabricator'),
+          .having(
+            (state) => state.successAction,
+            'successAction',
+            EditProfileSuccessAction.saveProfile,
+          )
+          .having(
+            (state) => state.profile?.displayName,
+            'name',
+            'Ali Fabricator',
+          ),
     ],
   );
 }

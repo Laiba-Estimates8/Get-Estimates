@@ -26,6 +26,7 @@ This document describes the shared Storage contract exposed by the root [storage
 | `tasks/{taskId}/**` | Office task attachments and quotations | office_suite | office staff or admin/support | office staff or admin/support, size limited | stable |
 | `profile_photos/{fileName}` | Office employee profile photos | office_suite | office staff or admin/support | office staff or admin/support, size limited | stable |
 | `daily_tasks/{uid}/**` | Daily task file attachments | office_suite | owner or elevated office roles | owner with `technologydevelopment` role and size guard | stable |
+| `stories/{uid}/{storyId}/{fileName}` | Shared 24-hour story images and videos | homeowner, fabricator | authenticated users | owner only, type and size limited | new |
 
 `social_content_planner/{dateKey}/{contentType}/submission_{slot}_picture_{timestamp}_{index}.{ext}` stores one or more mood board images for individual social planner submission slots. Reads, creates, and updates are intentionally open at the rules layer for this scoped planner path so mood board upload/preview is not blocked by delayed custom role claims; delete remains restricted to reporter/admin access.
 
@@ -44,12 +45,17 @@ Explicit upload restrictions currently documented in rules:
 - `fabricators/past_projects/{uid}/{projectId}/**`
   - content type: `image/*`
   - max size: `10 MB`
+- `fabricators/subscriptions/payment_proofs/{uid}/{requestId}/**`
+  - content type: `image/*`
+  - max size: `10 MB`
 - `tasks/{taskId}/**`
   - max size: `25 MB`
 - `profile_photos/{fileName}`
   - max size: `10 MB`
 - `daily_tasks/{uid}/**`
   - max size: `25 MB`
+- `stories/{uid}/{storyId}/{fileName}`
+  - content type: `image/*` up to `15 MB` or `video/*` up to `50 MB`
 
 ## Ownership Model
 
@@ -58,7 +64,9 @@ Explicit upload restrictions currently documented in rules:
 - fabricator license/KYC assets are fabricator-scoped with elevated operational override
 - fabricator profile photos are owner-scoped profile assets with elevated operational override
 - fabricator past-project images are owner-scoped for profile showcase management with elevated operational override
+- fabricator subscription payment proofs are owner-scoped for manual payment review with elevated operational override
 - office attachments are role-gated to Office Suite staff
+- story media is readable by authenticated clients and writable/deletable only by the owning uid
 
 ## Default Deny
 

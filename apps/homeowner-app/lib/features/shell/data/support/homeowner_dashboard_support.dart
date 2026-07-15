@@ -17,13 +17,25 @@ class HomeownerSavedEstimateRecord {
   final int? updatedAtMillis;
 }
 
+class HomeownerDashboardHeaderProfile {
+  const HomeownerDashboardHeaderProfile({
+    required this.displayName,
+    required this.photoUrl,
+  });
+
+  final String displayName;
+  final String photoUrl;
+}
+
 class HomeownerDashboardSupport {
   HomeownerDashboardSupport({FirebaseFirestore? firestore})
     : _firestore = firestore ?? FirebaseFirestore.instance;
 
   final FirebaseFirestore _firestore;
 
-  Stream<String?> watchUserDisplayName(String userId) {
+  Stream<HomeownerDashboardHeaderProfile?> watchUserHeaderProfile(
+    String userId,
+  ) {
     return _firestore.collection('users').doc(userId).snapshots().map((snap) {
       if (!snap.exists) return null;
       final userData = snap.data();
@@ -31,8 +43,26 @@ class HomeownerDashboardSupport {
       final displayName =
           (userData['fullName'] ?? userData['name'] ?? userData['firstName'])
               ?.toString();
-      if (displayName == null || displayName.trim().isEmpty) return null;
-      return displayName.trim();
+      final photoUrl =
+          (userData['photoUrl'] ??
+                  userData['profileImageUrl'] ??
+                  userData['photoURL'])
+              ?.toString()
+              .trim() ??
+          '';
+      if (displayName == null || displayName.trim().isEmpty) {
+        if (photoUrl.isEmpty) {
+          return null;
+        }
+        return HomeownerDashboardHeaderProfile(
+          displayName: 'User',
+          photoUrl: photoUrl,
+        );
+      }
+      return HomeownerDashboardHeaderProfile(
+        displayName: displayName.trim(),
+        photoUrl: photoUrl,
+      );
     });
   }
 

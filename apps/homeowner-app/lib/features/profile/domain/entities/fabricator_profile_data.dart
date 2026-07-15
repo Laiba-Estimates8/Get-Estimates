@@ -12,6 +12,14 @@ class FabricatorProfileData {
     required this.jobsValue,
     required this.productsValue,
     required this.totalViewsValue,
+    required this.homeownerMessageInitiationEnabled,
+    required this.fabricatorReplyEnabled,
+    required this.subscriptionPublicStatus,
+    required this.subscriptionPlanLabel,
+    required this.subscriptionContactAdminRequired,
+    this.subscriptionTrialEndsAt,
+    this.subscriptionCurrentPeriodEndAt,
+    this.subscriptionGraceEndsAt,
   });
 
   final String name;
@@ -26,4 +34,12 @@ class FabricatorProfileData {
   final int jobsValue;
   final int productsValue;
   final int totalViewsValue;
+  final bool homeownerMessageInitiationEnabled;
+  final bool fabricatorReplyEnabled;
+  final String subscriptionPublicStatus;
+  final String subscriptionPlanLabel;
+  final bool subscriptionContactAdminRequired;
+  final DateTime? subscriptionTrialEndsAt;
+  final DateTime? subscriptionCurrentPeriodEndAt;
+  final DateTime? subscriptionGraceEndsAt;
 }

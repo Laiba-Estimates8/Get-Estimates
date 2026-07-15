@@ -37,6 +37,8 @@ void main() {
             phoneNumber: '+923001112233',
             email: 'ali@example.com',
             about: 'About',
+            workCategoryCode: 'FWC-2',
+            workCategoryLabel: 'Steel & Iron',
             hasPasswordProvider: true,
           ),
         ),

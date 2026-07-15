@@ -25,6 +25,7 @@ import 'package:office_suite/modules/vetting_requests/screens/vetting_charges_sc
 import 'package:office_suite/modules/bid_eye/screens/bid_eye_screen.dart';
 import 'package:office_suite/modules/integrations/screens/api_connections_screen.dart';
 import 'package:office_suite/modules/projects/screens/projects_screen.dart';
+import 'package:office_suite/modules/subscriptions/screens/fabricator_subscriptions_screen.dart';
 import 'package:office_suite/modules/office_timing/screens/office_timing_screen.dart';
 import 'package:office_suite/modules/payslip/screens/payslip_screen.dart';
 import 'package:office_suite/modules/daily_tasks/screens/daily_tasks_screen.dart';
@@ -226,6 +227,8 @@ class _RoleDashboardWithModulesState extends State<RoleDashboardWithModules> {
         return const BidEyeScreen();
       case routeProjects:
         return const ProjectsScreen();
+      case routeFabricatorSubscriptions:
+        return const FabricatorSubscriptionsScreen();
       case routeOfficeTiming:
         return const OfficeTimingScreen();
       case routeApiConnections:

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:app/core/images/firestore_image_uris.dart';
 import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/features/messaging/data/support/bid_chat_image_encode.dart';
 import 'package:app/features/messaging/data/support/bid_chat_incoming_feedback.dart';
@@ -125,11 +126,14 @@ class HomeownerMessagingCenter extends ChangeNotifier {
   _fabricLastMessageSubs = {};
   final Map<String, StreamSubscription<QuerySnapshot<Map<String, dynamic>>>>
   _fabricHomeownerGateSubs = {};
+  final Map<String, StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>>
+  _fabricatorProfileSubs = {};
 
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _supportLastSub;
 
   final Map<String, String> _projectTitles = {};
   final Map<String, Map<String, _VendorBidInfo>> _vendorsByProject = {};
+  final Map<String, Map<String, dynamic>> _fabricatorProfilesById = {};
   final Map<String, FabricatorThreadRow> _fabricRowsByKey = {};
 
   final Map<String, bool> _fabricPrimed = {};
@@ -320,6 +324,11 @@ class HomeownerMessagingCenter extends ChangeNotifier {
       s.cancel();
     }
     _fabricHomeownerGateSubs.clear();
+    for (final s in _fabricatorProfileSubs.values) {
+      s.cancel();
+    }
+    _fabricatorProfileSubs.clear();
+    _fabricatorProfilesById.clear();
     _supportLastSub?.cancel();
     _supportLastSub = null;
   }
@@ -342,8 +351,9 @@ class HomeownerMessagingCenter extends ChangeNotifier {
     for (final id in _responseSubs.keys.toList()) {
       if (!active.contains(id)) {
         _responseSubs.remove(id)?.cancel();
-        _vendorsByProject.remove(id);
         _removeFabricListenersForProject(id);
+        _vendorsByProject.remove(id);
+        _projectTitles.remove(id);
       }
     }
   }
@@ -376,14 +386,18 @@ class HomeownerMessagingCenter extends ChangeNotifier {
     String projectId,
     QuerySnapshot<Map<String, dynamic>> snap,
   ) {
+    final previousVendorIds =
+        _vendorsByProject[projectId]?.keys.toSet() ?? const <String>{};
     final byVendor = <String, _VendorBidInfo>{};
     for (final d in snap.docs) {
       final m = d.data();
       final vendorId = (m['vendorId'] ?? '').toString().trim();
       if (vendorId.isEmpty) continue;
+      _listenFabricatorProfile(vendorId);
       final vendorName = (m['vendorName'] ?? '').toString().trim();
-      final companyName =
-          (m['companyName'] ?? m['vendorCompany'] ?? '').toString().trim();
+      final companyName = (m['companyName'] ?? m['vendorCompany'] ?? '')
+          .toString()
+          .trim();
       final avatarUrl =
           (m['photoUrl'] ??
                   m['photoURL'] ??
@@ -402,6 +416,14 @@ class HomeownerMessagingCenter extends ChangeNotifier {
       );
     }
     _vendorsByProject[projectId] = byVendor;
+    for (final vendorId in previousVendorIds.difference(
+      byVendor.keys.toSet(),
+    )) {
+      _releaseFabricatorProfileIfUnused(
+        vendorId,
+        excludingProjectId: projectId,
+      );
+    }
 
     final wantKeys = <String>{};
     for (final vid in byVendor.keys) {
@@ -432,7 +454,93 @@ class HomeownerMessagingCenter extends ChangeNotifier {
     _pruneFabricRowsForProject(projectId);
   }
 
+  void _listenFabricatorProfile(String vendorId) {
+    if (_fabricatorProfileSubs.containsKey(vendorId)) return;
+    _fabricatorProfileSubs[vendorId] = FirebaseFirestore.instance
+        .collection('fabricators')
+        .doc(vendorId)
+        .snapshots()
+        .listen(
+          (doc) {
+            final data = doc.data();
+            if (data == null) {
+              _fabricatorProfilesById.remove(vendorId);
+            } else {
+              _fabricatorProfilesById[vendorId] = data;
+            }
+            _refreshFabricRowsForVendor(vendorId);
+          },
+          onError: (e) {
+            HomeownerLogger.error('firestore_stream_error', <String, Object?>{
+              'feature': 'messaging',
+              'route': 'homeowner_chat_threads',
+              'uid': _uid,
+              'collection': 'fabricators',
+              'documentPath': 'fabricators/$vendorId',
+              'operation': 'listenFabricatorProfile',
+              'vendorId': vendorId,
+              'errorType': e.runtimeType.toString(),
+            }, error: e);
+          },
+        );
+  }
+
+  void _refreshFabricRowsForVendor(String vendorId) {
+    var changed = false;
+    for (final entry in _fabricRowsByKey.entries.toList()) {
+      final row = entry.value;
+      if (row.vendorId != vendorId) continue;
+      final info = _vendorInfo(row.bidProjectId, vendorId);
+      if (info == null) continue;
+      _fabricRowsByKey[entry.key] = FabricatorThreadRow(
+        bidProjectId: row.bidProjectId,
+        vendorId: row.vendorId,
+        peerName: info.peerName,
+        companyName: info.companyName,
+        avatarUrl: info.avatarUrl,
+        projectLabel: row.projectLabel,
+        preview: row.preview,
+        lastAt: row.lastAt,
+        lastMessageDocId: row.lastMessageDocId,
+        lastMessageSenderId: row.lastMessageSenderId,
+      );
+      changed = true;
+    }
+    if (changed) {
+      _emitFabricList();
+    }
+  }
+
+  _VendorBidInfo? _vendorInfo(String projectId, String vendorId) {
+    final response = _vendorsByProject[projectId]?[vendorId];
+    final profile = _fabricatorProfilesById[vendorId];
+    if (response == null && profile == null) return null;
+    return _VendorBidInfo(
+      peerName: _firstNonEmpty([
+        profile?['fullName'],
+        profile?['name'],
+        profile?['displayName'],
+        response?.peerName,
+      ], fallback: 'Fabricator'),
+      companyName: _firstNonEmpty([
+        profile?['companyName'],
+        profile?['businessName'],
+        response?.companyName,
+      ]),
+      avatarUrl: _firstNonEmpty([
+        if (profile != null) resolveFirestoreImageUri(profile),
+        profile?['photoURL'],
+        profile?['profileImageUrl'],
+        profile?['profileImage'],
+        profile?['avatarUrl'],
+        profile?['imageUrl'],
+        response?.avatarUrl,
+      ]),
+    );
+  }
+
   void _removeFabricListenersForProject(String projectId) {
+    final vendorIds = _vendorsByProject[projectId]?.keys.toList() ?? const [];
     for (final k in _fabricLastMessageSubs.keys.toList()) {
       if (k.startsWith('$projectId::')) {
         _fabricLastMessageSubs.remove(k)?.cancel();
@@ -443,21 +551,57 @@ class HomeownerMessagingCenter extends ChangeNotifier {
       }
     }
     _fabricRowsByKey.removeWhere((k, _) => k.startsWith('$projectId::'));
+    for (final vendorId in vendorIds) {
+      _releaseFabricatorProfileIfUnused(
+        vendorId,
+        excludingProjectId: projectId,
+      );
+    }
     _emitFabricList();
+  }
+
+  void _releaseFabricatorProfileIfUnused(
+    String vendorId, {
+    String? excludingProjectId,
+  }) {
+    final stillUsed = _vendorsByProject.entries.any(
+      (entry) =>
+          entry.key != excludingProjectId && entry.value.containsKey(vendorId),
+    );
+    if (stillUsed) return;
+    _fabricatorProfileSubs.remove(vendorId)?.cancel();
+    _fabricatorProfilesById.remove(vendorId);
   }
 
   void _pruneFabricRowsForProject(String projectId) {
     final vendors = _vendorsByProject[projectId];
     if (vendors == null || vendors.isEmpty) {
+      for (final key in _fabricRowsByKey.keys.toList()) {
+        if (!key.startsWith('$projectId::')) continue;
+        final vendorId = key.substring(projectId.length + 2);
+        _releaseFabricatorProfileIfUnused(
+          vendorId,
+          excludingProjectId: projectId,
+        );
+      }
       _fabricRowsByKey.removeWhere((k, _) => k.startsWith('$projectId::'));
       _emitFabricList();
       return;
     }
+    final removedVendorIds = <String>[];
     _fabricRowsByKey.removeWhere((k, _) {
       if (!k.startsWith('$projectId::')) return false;
       final vid = k.substring(projectId.length + 2);
-      return !vendors.containsKey(vid);
+      final remove = !vendors.containsKey(vid);
+      if (remove) removedVendorIds.add(vid);
+      return remove;
     });
+    for (final vendorId in removedVendorIds) {
+      _releaseFabricatorProfileIfUnused(
+        vendorId,
+        excludingProjectId: projectId,
+      );
+    }
     _emitFabricList();
   }
 
@@ -591,13 +735,15 @@ class HomeownerMessagingCenter extends ChangeNotifier {
         }
 
         final label = _projectTitles[projectId] ?? 'Project';
+        final info =
+            _vendorInfo(projectId, vendorId) ??
+            _VendorBidInfo(peerName: peerName, companyName: '', avatarUrl: '');
         _fabricRowsByKey[key] = FabricatorThreadRow(
           bidProjectId: projectId,
           vendorId: vendorId,
-          peerName: peerName,
-          companyName:
-              _vendorsByProject[projectId]?[vendorId]?.companyName ?? '',
-          avatarUrl: _vendorsByProject[projectId]?[vendorId]?.avatarUrl ?? '',
+          peerName: info.peerName,
+          companyName: info.companyName,
+          avatarUrl: info.avatarUrl,
           projectLabel: label,
           preview: preview,
           lastAt: lastAt,
@@ -745,6 +891,14 @@ class HomeownerMessagingCenter extends ChangeNotifier {
       ),
     );
   }
+}
+
+String _firstNonEmpty(List<dynamic> values, {String fallback = ''}) {
+  for (final value in values) {
+    final text = (value ?? '').toString().trim();
+    if (text.isNotEmpty) return text;
+  }
+  return fallback;
 }
 
 class _VendorBidInfo {

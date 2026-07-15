@@ -240,7 +240,8 @@ class _HomeOwnerBidVendorChatPageState
   String _resolveAvatarUrl(Map<String, dynamic>? response) {
     final map = response ?? const <String, dynamic>{};
     final direct =
-        (map['photoUrl'] ??
+        (resolveFirestoreImageUri(map) ??
+                map['photoUrl'] ??
                 map['photoURL'] ??
                 map['profileImageUrl'] ??
                 map['profileImage'] ??
@@ -255,8 +256,9 @@ class _HomeOwnerBidVendorChatPageState
 
   String _resolveCompanyName(Map<String, dynamic>? response) {
     final map = response ?? const <String, dynamic>{};
-    final direct =
-        (map['companyName'] ?? map['vendorCompany'] ?? '').toString().trim();
+    final direct = (map['companyName'] ?? map['vendorCompany'] ?? '')
+        .toString()
+        .trim();
     if (direct.isNotEmpty) return direct;
     return _companyName.trim();
   }
@@ -542,6 +544,8 @@ class _HomeOwnerBidVendorChatPageState
                         avatarUrl: _resolveAvatarUrl(response),
                         onAvatarTap: () =>
                             _openFabricatorProfile(response: response),
+                        onTitleTap: () =>
+                            _openFabricatorProfile(response: response),
                       ),
                       if (project != null &&
                           response != null &&
@@ -694,8 +698,8 @@ class _HomeOwnerBidVendorChatPageState
     String title, {
     String avatarUrl = '',
     VoidCallback? onAvatarTap,
-  }
-  ) {
+    VoidCallback? onTitleTap,
+  }) {
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
@@ -770,16 +774,20 @@ class _HomeOwnerBidVendorChatPageState
           ),
           SizedBox(width: data.sx(12)),
           Expanded(
-            child: Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? AppColors.darkText
-                    : const Color(0xFF4A5565),
-                fontSize: data.sp(16).clamp(15.0, 16.0),
-                fontWeight: FontWeight.w600,
+            child: InkWell(
+              onTap: onTitleTap,
+              borderRadius: BorderRadius.circular(data.sr(6)),
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? AppColors.darkText
+                      : const Color(0xFF4A5565),
+                  fontSize: data.sp(16).clamp(15.0, 16.0),
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ),

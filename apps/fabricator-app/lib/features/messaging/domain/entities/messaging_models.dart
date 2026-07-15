@@ -1,6 +1,6 @@
 enum MessagingAvailability { available, requiresSignIn, forbidden }
 
-enum MessagingThreadType { support, bid }
+enum MessagingThreadType { support, bid, publicLead }
 
 class MessageInboxThread {
   const MessageInboxThread({
@@ -14,6 +14,8 @@ class MessageInboxThread {
     required this.unreadCount,
     this.bidProjectId,
     this.peerTitle,
+    this.publicThreadId,
+    this.replyEnabled,
   });
 
   final String threadId;
@@ -26,6 +28,8 @@ class MessageInboxThread {
   final int unreadCount;
   final String? bidProjectId;
   final String? peerTitle;
+  final String? publicThreadId;
+  final bool? replyEnabled;
 }
 
 class MessagesInboxSnapshot {
@@ -66,4 +70,40 @@ class SupportChatSnapshot {
   final String currentUserId;
   final String title;
   final List<SupportChatMessage> messages;
+}
+
+class PublicLeadChatMessage {
+  const PublicLeadChatMessage({
+    required this.id,
+    required this.senderId,
+    required this.text,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String senderId;
+  final String text;
+  final DateTime? createdAt;
+}
+
+class PublicLeadChatSnapshot {
+  const PublicLeadChatSnapshot({
+    required this.availability,
+    required this.currentUserId,
+    required this.threadId,
+    required this.peerTitle,
+    required this.avatarUrl,
+    required this.replyEnabled,
+    required this.subscriptionStatus,
+    required this.messages,
+  });
+
+  final MessagingAvailability availability;
+  final String currentUserId;
+  final String threadId;
+  final String peerTitle;
+  final String avatarUrl;
+  final bool replyEnabled;
+  final String subscriptionStatus;
+  final List<PublicLeadChatMessage> messages;
 }
