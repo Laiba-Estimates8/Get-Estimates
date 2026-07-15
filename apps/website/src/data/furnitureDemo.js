@@ -8,7 +8,14 @@ export const FEATURED = {
   body:
     "Plan your home with a clear exterior direction and practical room flow before construction begins. GetEstimates helps you shape front elevation concepts, space planning, and layout details that fit your plot, lifestyle, and budget.",
   cta: "Get estimate",
-  image: "/services/ultra-modern-straight-elevation.jpg",
+  image: "/services/frontelevation1.jpg",
+  images: [
+    "/services/frontelevation1.jpg",
+    "/services/frontelevation2.jpg",
+    "/services/frontelevation3.jpg",
+    "/services/frontelevation4.jpg",
+    "/services/frontelevation5.jpg",
+  ],
   tooltip: { name: "Architecture Planning", price: "Custom estimate" },
 };
 
@@ -135,9 +142,19 @@ export const BATHROOM = [
 ];
 
 export const STAFF_PICK = [
-  { title: "Main Gate", image: "/subcategories/main-gate.jpg" },
-  { title: "Kitchen", image: "/subcategories/kitchen.jpg" },
-  { title: "Bathroom", image: "/subcategories/bathroom.jpg" },
+  { title: "Dining room interior inspiration", image: "/most-pick/most-pick-01.jpg" },
+  { title: "Modern bedroom interior inspiration", image: "/most-pick/most-pick-02.jpg" },
+  { title: "Bright dining area inspiration", image: "/most-pick/most-pick-03.jpg" },
+  { title: "Contemporary living room inspiration", image: "/most-pick/most-pick-04.jpg" },
+  { title: "Elegant lounge interior inspiration", image: "/most-pick/most-pick-05.jpg" },
+  { title: "Modern home interior inspiration", image: "/most-pick/most-pick-06.jpg" },
+  { title: "Warm residential interior inspiration", image: "/most-pick/most-pick-07.jpg" },
+  { title: "Luxury room design inspiration", image: "/most-pick/most-pick-08.jpg" },
+  { title: "Minimal home interior inspiration", image: "/most-pick/most-pick-09.jpg" },
+  { title: "Contemporary room layout inspiration", image: "/most-pick/most-pick-10.jpg" },
+  { title: "Premium interior finish inspiration", image: "/most-pick/most-pick-11.jpg" },
+  { title: "Pakistan home interior inspiration", image: "/most-pick/most-pick-12.jpg" },
+  { title: "Modern residential design inspiration", image: "/most-pick/most-pick-13.jpg" },
 ];
 
 export const INSPIRATION_FILTERS = [
@@ -300,22 +317,193 @@ export const INSPIRATION_GALLERY = [
 
 export const TESTIMONIALS = [
   {
+    rating: 5,
     quote:
       "We shortlisted gate designs here, understood the finish we wanted, and then discussed pricing with much more confidence. It saved us a lot of confusion before starting work on our home.",
     name: "Ahmed Raza",
     role: "Homeowner, Lahore",
   },
   {
+    rating: 4.5,
     quote:
       "The inspiration gallery made it easy for our family to compare kitchen and wardrobe ideas in one place. We agreed on a direction quickly and moved ahead without wasting time.",
     name: "Fatima Khalid",
     role: "Homeowner, Islamabad",
   },
   {
+    rating: 4,
     quote:
       "What I liked most was that the designs did not feel random. We could explore real styles, understand what suited our rooms, and feel prepared before speaking to a fabricator.",
     name: "Usman Siddiqui",
     role: "Homeowner, Karachi",
+  },
+  {
+    rating: 5,
+    quote:
+      "The front elevation ideas helped us explain exactly what we wanted. Our family could compare styles together before calling anyone for an estimate.",
+    name: "Ayesha Malik",
+    role: "Homeowner, Lahore",
+  },
+  {
+    rating: 4.5,
+    quote:
+      "I liked seeing doors, railings, kitchen work, and ceilings in one place. It made the discussion with our fabricator much more practical.",
+    name: "Bilal Khan",
+    role: "Homeowner, Rawalpindi",
+  },
+  {
+    rating: 4,
+    quote:
+      "The design categories were easy to browse, and the estimate conversation became clearer because we already had references selected.",
+    name: "Hira Nadeem",
+    role: "Homeowner, Faisalabad",
+  },
+  {
+    rating: 5,
+    quote:
+      "Before this, we were saving random pictures from everywhere. Get Estimates gave us a cleaner way to shortlist ideas for our new house.",
+    name: "Saad Qureshi",
+    role: "Homeowner, Multan",
+  },
+  {
+    rating: 4.5,
+    quote:
+      "The inspiration gallery gave us enough options without feeling messy. We quickly picked the gate and kitchen direction we wanted.",
+    name: "Maham Tariq",
+    role: "Homeowner, Gujranwala",
+  },
+  {
+    rating: 5,
+    quote:
+      "It helped us understand what finish, color, and layout details to discuss before asking for prices. That made the whole process smoother.",
+    name: "Hamza Farooq",
+    role: "Homeowner, Islamabad",
+  },
+  {
+    rating: 4,
+    quote:
+      "The website was helpful for comparing modern and classic options. We used it to prepare notes before meeting the person doing our work.",
+    name: "Nimra Shah",
+    role: "Homeowner, Sialkot",
+  },
+  {
+    rating: 4.5,
+    quote:
+      "I found good references for room doors and wardrobes. Having everything organized by category saved time for our family.",
+    name: "Danish Iqbal",
+    role: "Homeowner, Lahore",
+  },
+  {
+    rating: 5,
+    quote:
+      "The best part was clarity. We could show the style we liked and ask for an estimate without trying to explain everything from memory.",
+    name: "Zainab Ahmed",
+    role: "Homeowner, Karachi",
+  },
+  {
+    rating: 4,
+    quote:
+      "The gallery made it easier to compare designs for our entrance door and safety grills. It gave us a proper starting point.",
+    name: "Omer Javed",
+    role: "Homeowner, Bahawalpur",
+  },
+  {
+    rating: 4.5,
+    quote:
+      "We were planning several small upgrades, and the categories helped us keep each item separate. It felt organized and simple.",
+    name: "Sana Mir",
+    role: "Homeowner, Hyderabad",
+  },
+  {
+    rating: 5,
+    quote:
+      "My parents and I used the site together to decide between different gate styles. It made the decision easier for everyone.",
+    name: "Muneeb Hassan",
+    role: "Homeowner, Peshawar",
+  },
+  {
+    rating: 4.5,
+    quote:
+      "The house layout and elevation references were useful because they felt closer to homes we actually see here, not just foreign examples.",
+    name: "Iqra Sohail",
+    role: "Homeowner, Lahore",
+  },
+  {
+    rating: 4,
+    quote:
+      "We used the design ideas to make a shortlist before getting quotes. It helped us avoid changing our mind again and again.",
+    name: "Rehan Aslam",
+    role: "Homeowner, Islamabad",
+  },
+  {
+    rating: 5,
+    quote:
+      "The kitchen cabinet ideas were very useful. We could compare open shelves, panels, and finishes before finalizing the look.",
+    name: "Mehwish Rauf",
+    role: "Homeowner, Lahore",
+  },
+  {
+    rating: 4.5,
+    quote:
+      "I appreciated that the designs were grouped properly. It felt easier to move from inspiration to a real conversation about cost.",
+    name: "Ali Mustafa",
+    role: "Homeowner, Karachi",
+  },
+  {
+    rating: 4,
+    quote:
+      "The website gave us a better way to explain what kind of ceiling and wall paneling we wanted for our drawing room.",
+    name: "Rabia Noor",
+    role: "Homeowner, Abbottabad",
+  },
+  {
+    rating: 5,
+    quote:
+      "It was helpful to see complete home-related options, not only furniture. We used it for gates, doors, and kitchen planning.",
+    name: "Fahad Sheikh",
+    role: "Homeowner, Gujrat",
+  },
+  {
+    rating: 4.5,
+    quote:
+      "The visual references helped us ask better questions. We were more confident about materials, style, and expected pricing.",
+    name: "Areeba Jamil",
+    role: "Homeowner, Rawalpindi",
+  },
+  {
+    rating: 5,
+    quote:
+      "We found front elevation ideas that matched our taste and shared them before the appointment. The discussion became very focused.",
+    name: "Waleed Akram",
+    role: "Homeowner, Faisalabad",
+  },
+  {
+    rating: 4,
+    quote:
+      "The experience was straightforward. I browsed, selected references, and had a clearer idea of what to ask for in the estimate.",
+    name: "Laiba Saleem",
+    role: "Homeowner, Multan",
+  },
+  {
+    rating: 4.5,
+    quote:
+      "It reduced the back and forth for us. Everyone could see the same references and agree on the direction before contacting a fabricator.",
+    name: "Kamran Butt",
+    role: "Homeowner, Lahore",
+  },
+  {
+    rating: 5,
+    quote:
+      "The design collection made our renovation planning feel less scattered. We could compare options and keep the best ones ready.",
+    name: "Noor Fatima",
+    role: "Homeowner, Sargodha",
+  },
+  {
+    rating: 4.5,
+    quote:
+      "I used it to understand what was possible for railings and entrance doors. It gave me a better sense of style before asking for rates.",
+    name: "Taimoor Ali",
+    role: "Homeowner, Sahiwal",
   },
 ];
 

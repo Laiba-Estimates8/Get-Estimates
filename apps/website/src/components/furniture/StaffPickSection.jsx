@@ -30,11 +30,26 @@ export function StaffPickSection() {
                         className="est-furn-staff-card__img"
                         aria-expanded={isActive}
                         aria-label={`${isActive ? "Collapse" : "Expand"} ${s.title}`}
-                        onClick={() => setActiveIndex(isActive ? null : index)}
-                        style={{
-                          backgroundImage: `linear-gradient(180deg, rgba(15,17,16,.06) 0%, rgba(15,17,16,.76) 100%), url(${s.image})`,
+                        onClick={(event) => {
+                          setActiveIndex(isActive ? null : index);
+                          if (!isActive) {
+                            event.currentTarget.scrollIntoView({
+                              behavior: "smooth",
+                              block: "nearest",
+                              inline: "center",
+                            });
+                          }
                         }}
-                      />
+                      >
+                        <img
+                          src={s.image}
+                          alt={s.title}
+                          width="961"
+                          height="1200"
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      </button>
                     </article>
                   );
                 })}
