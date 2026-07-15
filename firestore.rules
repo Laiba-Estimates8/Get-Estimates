@@ -1414,8 +1414,10 @@ service cloud.firestore {
 
     // Fabricators (KYC + vendor directory).
     match /fabricators/{fabricatorId} {
-      // Public fabricator profile surfaces are readable by the fabricator
-      // owner and by signed-in app users that already carry an assigned role.
+      // Public website profile reads are anonymous only when the owner has
+      // explicitly mirrored this document as public. Signed-in app users keep
+      // the broader directory read contract.
+      allow read: if resource.data.publicProfileEnabled == true;
       allow read: if isSignedIn() && (
         request.auth.uid == fabricatorId ||
         hasAssignedUserRole() ||
@@ -1537,11 +1539,11 @@ service cloud.firestore {
     match /fabricators/{fabricatorId}/past_projects/{projectId} {
       // Signed-in viewers may read published showcase items, while owners and
       // staff retain read access to the full set.
+      allow read: if resource.data.isPublishedOnProfile == true;
       allow read: if isSignedIn() && (
         request.auth.uid == fabricatorId ||
         isAdminOrSupport() ||
-        isOfficeStaff() ||
-        resource.data.isPublishedOnProfile == true
+        isOfficeStaff()
       );
       // Owner can create only under their own parent path, and only with the
       // approved shared contract fields for profile showcase content.
