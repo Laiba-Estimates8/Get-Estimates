@@ -5,6 +5,8 @@ import 'package:app/features/profile/domain/entities/update_fabricator_profile_i
 abstract class ProfileRepository {
   Future<Result<FabricatorProfile>> loadProfile({String? userId});
 
+  Future<Result<FabricatorProfile>> loadPublicProfileBySlug(String slug);
+
   Stream<Result<FabricatorProfile>> watchProfile({String? userId});
 
   Future<Result<void>> updateCurrentProfile(UpdateFabricatorProfileInput input);

@@ -10,6 +10,15 @@ class FabricatorProfileRemoteModel {
     required this.hasPasswordProvider,
     required this.city,
     required this.profileImageUrl,
+    required this.publicProfileSlug,
+    required this.publicShareUrl,
+    required this.publicReviewsEnabled,
+    required this.publicReviewsDailyCap,
+    required this.publicReviewsDailyReceived,
+    required this.publicReviewAverageRating,
+    required this.publicReviewCount,
+    required this.homeownerReviewAverageRating,
+    required this.homeownerReviewCount,
   });
 
   final String userId;
@@ -22,4 +31,13 @@ class FabricatorProfileRemoteModel {
   final bool hasPasswordProvider;
   final String city;
   final String profileImageUrl;
+  final String publicProfileSlug;
+  final String publicShareUrl;
+  final bool publicReviewsEnabled;
+  final int publicReviewsDailyCap;
+  final int publicReviewsDailyReceived;
+  final double publicReviewAverageRating;
+  final int publicReviewCount;
+  final double homeownerReviewAverageRating;
+  final int homeownerReviewCount;
 }

@@ -15,6 +15,15 @@ extension FabricatorProfileRemoteModelMapper on FabricatorProfileRemoteModel {
       hasPasswordProvider: hasPasswordProvider,
       city: city,
       profileImageUrl: profileImageUrl,
+      publicProfileSlug: publicProfileSlug,
+      publicShareUrl: publicShareUrl,
+      publicReviewsEnabled: publicReviewsEnabled,
+      publicReviewsDailyCap: publicReviewsDailyCap,
+      publicReviewsDailyReceived: publicReviewsDailyReceived,
+      publicReviewAverageRating: publicReviewAverageRating,
+      publicReviewCount: publicReviewCount,
+      homeownerReviewAverageRating: homeownerReviewAverageRating,
+      homeownerReviewCount: homeownerReviewCount,
     );
   }
 
@@ -30,6 +39,15 @@ extension FabricatorProfileRemoteModelMapper on FabricatorProfileRemoteModel {
       hasPasswordProvider: hasPasswordProvider,
       city: city,
       profileImageUrl: profileImageUrl,
+      publicProfileSlug: publicProfileSlug,
+      publicShareUrl: publicShareUrl,
+      publicReviewsEnabled: publicReviewsEnabled,
+      publicReviewsDailyCap: publicReviewsDailyCap,
+      publicReviewsDailyReceived: publicReviewsDailyReceived,
+      publicReviewAverageRating: publicReviewAverageRating,
+      publicReviewCount: publicReviewCount,
+      homeownerReviewAverageRating: homeownerReviewAverageRating,
+      homeownerReviewCount: homeownerReviewCount,
     );
   }
 }
@@ -47,6 +65,15 @@ extension FabricatorProfileLocalModelMapper on FabricatorProfileLocalModel {
       hasPasswordProvider: hasPasswordProvider,
       city: city,
       profileImageUrl: profileImageUrl,
+      publicProfileSlug: publicProfileSlug,
+      publicShareUrl: publicShareUrl,
+      publicReviewsEnabled: publicReviewsEnabled,
+      publicReviewsDailyCap: publicReviewsDailyCap,
+      publicReviewsDailyReceived: publicReviewsDailyReceived,
+      publicReviewAverageRating: publicReviewAverageRating,
+      publicReviewCount: publicReviewCount,
+      homeownerReviewAverageRating: homeownerReviewAverageRating,
+      homeownerReviewCount: homeownerReviewCount,
     );
   }
 }

@@ -19,6 +19,8 @@ class ProfileRemoteDataSource {
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
   final FirebaseStorage _storage;
+  static const String _publicProfileBaseUrl =
+      'https://getestimates.pk/profile/fabricator';
 
   Future<String> resolveCurrentUserId() async {
     final user = _auth.currentUser;
@@ -187,6 +189,41 @@ class ProfileRemoteDataSource {
       );
     }
     return profile;
+  }
+
+  Future<FabricatorProfileRemoteModel> loadPublicProfileBySlug(
+    String slug,
+  ) async {
+    final normalizedSlug = slug.trim().toLowerCase();
+    if (normalizedSlug.isEmpty) {
+      throw FirebaseException(
+        plugin: 'cloud_firestore',
+        message: 'Public profile slug is missing.',
+      );
+    }
+
+    final slugQuery = await _firestore
+        .collection('fabricators')
+        .where('slug', isEqualTo: normalizedSlug)
+        .limit(1)
+        .get();
+    final snapshot = slugQuery.docs.isNotEmpty
+        ? slugQuery.docs.first
+        : await _firestore.collection('fabricators').doc(normalizedSlug).get();
+    if (!snapshot.exists) {
+      throw FirebaseException(
+        plugin: 'cloud_firestore',
+        message: 'Public profile not found.',
+      );
+    }
+    final data = snapshot.data();
+    return _composeProfile(
+      userId: snapshot.id,
+      authUser: null,
+      userData: data,
+      fabricatorData: data,
+      verificationData: null,
+    );
   }
 
   Stream<FabricatorProfileRemoteModel> watchProfile({String? userId}) async* {
@@ -484,11 +521,26 @@ class ProfileRemoteDataSource {
       'mirroredKeys': fields.keys.toList(),
     });
     try {
+      final normalizedFields = Map<String, Object?>.from(fields);
+      final name = _firstNonEmpty(
+        normalizedFields['fullName'],
+        normalizedFields['name'],
+      );
+      final existingSnapshot = await _firestore.collection('fabricators').doc(uid).get();
+      final existingData = existingSnapshot.data();
+      final slug = _resolvePublicSlug(
+        uid: uid,
+        explicitSlug: existingData?['slug'],
+        fullName: name,
+      );
       await _firestore.collection('fabricators').doc(uid).set(
         <String, Object?>{
           'uid': uid,
           'source': 'fabricator_app',
-          ...fields,
+          'slug': slug,
+          'shareUrl': '$_publicProfileBaseUrl/$slug',
+          'publicProfileEnabled': true,
+          ...normalizedFields,
         },
         SetOptions(merge: true),
       );
@@ -530,8 +582,29 @@ class ProfileRemoteDataSource {
       'phone': profile.phoneNumber,
       'email': profile.email,
       'about': profile.about,
+      'city': profile.city,
+      'businessLocation': profile.city,
+      'businessAddress': profile.city,
       'photoUrl': profile.profileImageUrl,
       'profileImageUrl': profile.profileImageUrl,
+      'slug': _resolvePublicSlug(
+        uid: uid,
+        explicitSlug: profile.publicProfileSlug,
+        fullName: profile.fullName,
+      ),
+      'shareUrl':
+          '$_publicProfileBaseUrl/${_resolvePublicSlug(uid: uid, explicitSlug: profile.publicProfileSlug, fullName: profile.fullName)}',
+      'publicReviewsEnabled': profile.publicReviewsEnabled,
+      'publicReviewsDailyCap': profile.publicReviewsDailyCap,
+      'publicReviewsDailyReceived': profile.publicReviewsDailyReceived,
+      'publicReviewStats': <String, Object?>{
+        'averageRating': profile.publicReviewAverageRating,
+        'reviewCount': profile.publicReviewCount,
+      },
+      'homeownerReviewStats': <String, Object?>{
+        'averageRating': profile.homeownerReviewAverageRating,
+        'reviewCount': profile.homeownerReviewCount,
+      },
       if ((userData?['photoStoragePath'] ?? '').toString().trim().isNotEmpty)
         'photoStoragePath': userData!['photoStoragePath'],
       'updatedAt': FieldValue.serverTimestamp(),
@@ -759,6 +832,18 @@ class ProfileRemoteDataSource {
       fabricatorData?['profileImageUrl'],
       authUser?.photoURL,
     );
+    final slug = _resolvePublicSlug(
+      uid: userId,
+      explicitSlug: fabricatorData?['slug'] ?? userData?['slug'],
+      fullName: fullName,
+    );
+    final publicReviewStats = _reviewStatsMap(
+      fabricatorData?['publicReviewStats'] ?? userData?['publicReviewStats'],
+    );
+    final homeownerReviewStats = _reviewStatsMap(
+      fabricatorData?['homeownerReviewStats'] ??
+          userData?['homeownerReviewStats'],
+    );
 
     return FabricatorProfileRemoteModel(
       userId: userId,
@@ -773,6 +858,31 @@ class ProfileRemoteDataSource {
       hasPasswordProvider: authUser == null
           ? false
           : _hasPasswordProvider(authUser),
+      publicProfileSlug: slug,
+      publicShareUrl: _firstNonEmpty(
+        fabricatorData?['shareUrl'],
+        userData?['shareUrl'],
+        '$_publicProfileBaseUrl/$slug',
+      ),
+      publicReviewsEnabled: _boolValue(
+        fabricatorData?['publicReviewsEnabled'] ??
+            userData?['publicReviewsEnabled'],
+        fallback: true,
+      ),
+      publicReviewsDailyCap: _intValue(
+        fabricatorData?['publicReviewsDailyCap'] ??
+            userData?['publicReviewsDailyCap'],
+      ),
+      publicReviewsDailyReceived: _intValue(
+        fabricatorData?['publicReviewsDailyReceived'] ??
+            userData?['publicReviewsDailyReceived'],
+      ),
+      publicReviewAverageRating: _doubleValue(publicReviewStats['averageRating']),
+      publicReviewCount: _intValue(publicReviewStats['reviewCount']),
+      homeownerReviewAverageRating: _doubleValue(
+        homeownerReviewStats['averageRating'],
+      ),
+      homeownerReviewCount: _intValue(homeownerReviewStats['reviewCount']),
     );
   }
 
@@ -796,5 +906,50 @@ class ProfileRemoteDataSource {
       }
     }
     return '';
+  }
+
+  String _resolvePublicSlug({
+    required String uid,
+    Object? explicitSlug,
+    String? fullName,
+  }) {
+    final provided = explicitSlug?.toString().trim().toLowerCase() ?? '';
+    if (provided.isNotEmpty) return provided;
+    final baseName = (fullName ?? '')
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+        .replaceAll(RegExp(r'-+'), '-')
+        .replaceAll(RegExp(r'^-+|-+$'), '');
+    if (baseName.isEmpty) return uid;
+    final suffix = uid.length <= 6 ? uid : uid.substring(uid.length - 6);
+    return '$baseName-$suffix';
+  }
+
+  Map<String, Object?> _reviewStatsMap(Object? value) {
+    if (value is Map<String, dynamic>) return value;
+    if (value is Map) {
+      return value.map((key, entryValue) => MapEntry(key.toString(), entryValue));
+    }
+    return const <String, Object?>{};
+  }
+
+  bool _boolValue(Object? value, {required bool fallback}) {
+    if (value is bool) return value;
+    final normalized = value?.toString().trim().toLowerCase();
+    if (normalized == 'true') return true;
+    if (normalized == 'false') return false;
+    return fallback;
+  }
+
+  int _intValue(Object? value) {
+    if (value is int) return value;
+    if (value is num) return value.round();
+    return int.tryParse(value?.toString() ?? '') ?? 0;
+  }
+
+  double _doubleValue(Object? value) {
+    if (value is double) return value;
+    if (value is num) return value.toDouble();
+    return double.tryParse(value?.toString() ?? '') ?? 0;
   }
 }

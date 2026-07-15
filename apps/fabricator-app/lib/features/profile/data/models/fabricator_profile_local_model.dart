@@ -12,6 +12,15 @@ class FabricatorProfileLocalModel {
     required this.hasPasswordProvider,
     required this.city,
     required this.profileImageUrl,
+    required this.publicProfileSlug,
+    required this.publicShareUrl,
+    required this.publicReviewsEnabled,
+    required this.publicReviewsDailyCap,
+    required this.publicReviewsDailyReceived,
+    required this.publicReviewAverageRating,
+    required this.publicReviewCount,
+    required this.homeownerReviewAverageRating,
+    required this.homeownerReviewCount,
   });
 
   final String userId;
@@ -24,6 +33,15 @@ class FabricatorProfileLocalModel {
   final bool hasPasswordProvider;
   final String city;
   final String profileImageUrl;
+  final String publicProfileSlug;
+  final String publicShareUrl;
+  final bool publicReviewsEnabled;
+  final int publicReviewsDailyCap;
+  final int publicReviewsDailyReceived;
+  final double publicReviewAverageRating;
+  final int publicReviewCount;
+  final double homeownerReviewAverageRating;
+  final int homeownerReviewCount;
 
   Map<String, dynamic> toJson() {
     return <String, dynamic>{
@@ -37,6 +55,15 @@ class FabricatorProfileLocalModel {
       'hasPasswordProvider': hasPasswordProvider,
       'city': city,
       'profileImageUrl': profileImageUrl,
+      'publicProfileSlug': publicProfileSlug,
+      'publicShareUrl': publicShareUrl,
+      'publicReviewsEnabled': publicReviewsEnabled,
+      'publicReviewsDailyCap': publicReviewsDailyCap,
+      'publicReviewsDailyReceived': publicReviewsDailyReceived,
+      'publicReviewAverageRating': publicReviewAverageRating,
+      'publicReviewCount': publicReviewCount,
+      'homeownerReviewAverageRating': homeownerReviewAverageRating,
+      'homeownerReviewCount': homeownerReviewCount,
     };
   }
 
@@ -61,6 +88,33 @@ class FabricatorProfileLocalModel {
       hasPasswordProvider: decoded['hasPasswordProvider'] == true,
       city: decoded['city']?.toString() ?? '',
       profileImageUrl: decoded['profileImageUrl']?.toString() ?? '',
+      publicProfileSlug: decoded['publicProfileSlug']?.toString() ?? '',
+      publicShareUrl: decoded['publicShareUrl']?.toString() ?? '',
+      publicReviewsEnabled: decoded['publicReviewsEnabled'] == true,
+      publicReviewsDailyCap: _intValue(decoded['publicReviewsDailyCap']),
+      publicReviewsDailyReceived: _intValue(
+        decoded['publicReviewsDailyReceived'],
+      ),
+      publicReviewAverageRating: _doubleValue(
+        decoded['publicReviewAverageRating'],
+      ),
+      publicReviewCount: _intValue(decoded['publicReviewCount']),
+      homeownerReviewAverageRating: _doubleValue(
+        decoded['homeownerReviewAverageRating'],
+      ),
+      homeownerReviewCount: _intValue(decoded['homeownerReviewCount']),
     );
+  }
+
+  static int _intValue(Object? value) {
+    if (value is int) return value;
+    if (value is num) return value.round();
+    return int.tryParse(value?.toString() ?? '') ?? 0;
+  }
+
+  static double _doubleValue(Object? value) {
+    if (value is double) return value;
+    if (value is num) return value.toDouble();
+    return double.tryParse(value?.toString() ?? '') ?? 0;
   }
 }

@@ -10,6 +10,15 @@ class FabricatorProfile {
     required this.hasPasswordProvider,
     this.city = '',
     this.profileImageUrl = '',
+    this.publicProfileSlug = '',
+    this.publicShareUrl = '',
+    this.publicReviewsEnabled = false,
+    this.publicReviewsDailyCap = 0,
+    this.publicReviewsDailyReceived = 0,
+    this.publicReviewAverageRating = 0,
+    this.publicReviewCount = 0,
+    this.homeownerReviewAverageRating = 0,
+    this.homeownerReviewCount = 0,
   });
 
   final String userId;
@@ -22,6 +31,15 @@ class FabricatorProfile {
   final bool hasPasswordProvider;
   final String city;
   final String profileImageUrl;
+  final String publicProfileSlug;
+  final String publicShareUrl;
+  final bool publicReviewsEnabled;
+  final int publicReviewsDailyCap;
+  final int publicReviewsDailyReceived;
+  final double publicReviewAverageRating;
+  final int publicReviewCount;
+  final double homeownerReviewAverageRating;
+  final int homeownerReviewCount;
 
   String get displayName => fullName.trim().isEmpty ? 'User' : fullName.trim();
 
@@ -61,6 +79,22 @@ class FabricatorProfile {
   String get displayCity => city.trim().isEmpty ? 'Not added' : city.trim();
 
   bool get hasProfileImage => profileImageUrl.trim().isNotEmpty;
+
+  bool get hasPublicProfileSlug => publicProfileSlug.trim().isNotEmpty;
+
+  String get resolvedPublicProfileSlug =>
+      publicProfileSlug.trim().isEmpty ? userId.trim() : publicProfileSlug.trim();
+
+  String get resolvedPublicShareUrl =>
+      publicShareUrl.trim().isNotEmpty
+          ? publicShareUrl.trim()
+          : 'https://getestimates.pk/profile/fabricator/$resolvedPublicProfileSlug';
+
+  double get primaryRatingAverage =>
+      homeownerReviewCount > 0 ? homeownerReviewAverageRating : publicReviewAverageRating;
+
+  int get primaryRatingCount =>
+      homeownerReviewCount > 0 ? homeownerReviewCount : publicReviewCount;
 
   String get initials {
     final parts = displayName.split(RegExp(r'\s+'));
