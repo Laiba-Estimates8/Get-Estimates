@@ -1,10 +1,10 @@
-const SITE_URL = "https://getestimates.pk";
+import { SEO_SITE } from "../data/seoMetadata";
+
+const SITE_URL = SEO_SITE.url;
 const DEFAULT_IMAGE = "/home-furnishing.jpg";
-const BRAND_NAME = "Get Estimates";
-const BRAND_ALTERNATE_NAME = "Murad Furnihome";
-const BRAND_DESCRIPTION =
-  "Get Estimates helps homeowners browse furniture, live design inspiration, and estimate-ready home project ideas for doors, windows, wardrobes, ceilings, furnishing, marble, tiles, and room design.";
-const BRAND_EMAIL = "hello@getestimates.pk";
+const BRAND_NAME = SEO_SITE.name;
+const BRAND_DESCRIPTION = SEO_SITE.description;
+const BRAND_EMAIL = SEO_SITE.email;
 const SOCIAL_PROFILES = [
   "https://www.facebook.com/getestimates.pk/",
   "https://www.instagram.com/getestimates.pk/",
@@ -57,7 +57,6 @@ export function setSeo({
   image = DEFAULT_IMAGE,
   type = "website",
   robots = "index,follow",
-  keywords = [],
   structuredData,
 }) {
   if (typeof document === "undefined") return;
@@ -67,8 +66,9 @@ export function setSeo({
   document.title = title;
 
   upsertMeta('meta[name="description"]', { name: "description", content: description });
-  upsertMeta('meta[name="robots"]', { name: "robots", content: robots });
-  upsertMeta('meta[name="googlebot"]', { name: "googlebot", content: robots });
+  const robotsContent = `${robots},max-snippet:-1,max-image-preview:large,max-video-preview:-1`;
+  upsertMeta('meta[name="robots"]', { name: "robots", content: robotsContent });
+  upsertMeta('meta[name="googlebot"]', { name: "googlebot", content: robotsContent });
   upsertMeta('meta[name="author"]', { name: "author", content: BRAND_NAME });
   upsertMeta('meta[name="application-name"]', { name: "application-name", content: BRAND_NAME });
   upsertMeta('meta[name="apple-mobile-web-app-title"]', {
@@ -76,9 +76,7 @@ export function setSeo({
     content: BRAND_NAME,
   });
   upsertMeta('meta[name="format-detection"]', { name: "format-detection", content: "telephone=no" });
-  if (keywords.length > 0) {
-    upsertMeta('meta[name="keywords"]', { name: "keywords", content: keywords.join(", ") });
-  }
+  document.head.querySelector('meta[name="keywords"]')?.remove();
   upsertMeta('meta[property="og:site_name"]', { property: "og:site_name", content: BRAND_NAME });
   upsertMeta('meta[property="og:locale"]', { property: "og:locale", content: "en_PK" });
   upsertMeta('meta[property="og:title"]', { property: "og:title", content: title });
@@ -121,16 +119,11 @@ export function getWebsiteStructuredData() {
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: BRAND_NAME,
-    alternateName: BRAND_ALTERNATE_NAME,
+    alternateName: "GetEstimates.pk",
     url: SITE_URL,
     description: BRAND_DESCRIPTION,
     publisher: {
       "@id": `${SITE_URL}/#organization`,
-    },
-    potentialAction: {
-      "@type": "SearchAction",
-      target: `${SITE_URL}/inspiration-gallery/?q={search_term_string}`,
-      "query-input": "required name=search_term_string",
     },
   };
 }
@@ -141,12 +134,17 @@ export function getOrganizationStructuredData() {
     "@type": "Organization",
     "@id": `${SITE_URL}/#organization`,
     name: BRAND_NAME,
-    alternateName: BRAND_ALTERNATE_NAME,
+    alternateName: "GetEstimates.pk",
     url: SITE_URL,
     logo: absoluteUrl("/logo-dark-transparent.png"),
     image: absoluteUrl(DEFAULT_IMAGE),
     description: BRAND_DESCRIPTION,
     email: BRAND_EMAIL,
+    address: {
+      "@type": "PostalAddress",
+      ...SEO_SITE.address,
+    },
+    areaServed: SEO_SITE.country,
     sameAs: SOCIAL_PROFILES,
   };
 }
@@ -159,6 +157,7 @@ export function getWebPageStructuredData({ title, description, path = "/", image
     description,
     url: absoluteUrl(path),
     image: absoluteUrl(image),
+    primaryImageOfPage: absoluteUrl(image),
     isPartOf: {
       "@type": "WebSite",
       name: BRAND_NAME,
@@ -189,12 +188,16 @@ export function getHomeServiceStructuredData() {
     "@type": "HomeAndConstructionBusiness",
     "@id": `${SITE_URL}/#home-services`,
     name: BRAND_NAME,
-    alternateName: BRAND_ALTERNATE_NAME,
+    alternateName: "GetEstimates.pk",
     url: SITE_URL,
     image: absoluteUrl(DEFAULT_IMAGE),
     logo: absoluteUrl("/logo-dark-transparent.png"),
     description: BRAND_DESCRIPTION,
-    areaServed: "Pakistan",
+    address: {
+      "@type": "PostalAddress",
+      ...SEO_SITE.address,
+    },
+    areaServed: SEO_SITE.country,
     email: BRAND_EMAIL,
     sameAs: SOCIAL_PROFILES,
     contactPoint: {
@@ -209,14 +212,16 @@ export function getHomeServiceStructuredData() {
         "@type": "Offer",
         itemOffered: {
           "@type": "Service",
-          name: "Home project estimates",
+          name: "Preliminary home project cost estimates",
+          areaServed: SEO_SITE.country,
         },
       },
       {
         "@type": "Offer",
         itemOffered: {
           "@type": "Service",
-          name: "Interior design inspiration and support",
+          name: "Home design inspiration and fabricator matching",
+          areaServed: SEO_SITE.country,
         },
       },
     ],

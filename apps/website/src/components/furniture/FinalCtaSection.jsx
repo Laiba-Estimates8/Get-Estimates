@@ -1,4 +1,11 @@
+const FABRICATOR_APPOINTMENT_EVENT = "get-estimates:fabricator-appointment";
+
 export function FinalCtaSection() {
+  const handleScheduleAppointmentClick = (event) => {
+    event.preventDefault();
+    window.dispatchEvent(new Event(FABRICATOR_APPOINTMENT_EVENT));
+  };
+
   return (
     <section className="est-final" id="get-started">
       <div className="est-final__inner">
@@ -19,7 +26,11 @@ export function FinalCtaSection() {
           <a href="#hero" className="est-final__btn est-final__btn--solid">
             Download app
           </a>
-          <a href="#contact" className="est-final__btn est-final__btn--ghost">
+          <a
+            href="#contact"
+            className="est-final__btn est-final__btn--ghost"
+            onClick={handleScheduleAppointmentClick}
+          >
             Schedule appointment
           </a>
         </div>

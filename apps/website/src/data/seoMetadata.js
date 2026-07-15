@@ -1,0 +1,272 @@
+export const SEO_SITE = {
+  name: "Get Estimates",
+  url: "https://getestimates.pk",
+  email: "hello@getestimates.pk",
+  locale: "en_PK",
+  country: "Pakistan",
+  address: {
+    streetAddress: "124, Block L, Johar Town",
+    addressLocality: "Lahore",
+    addressRegion: "Punjab",
+    addressCountry: "PK",
+  },
+  description:
+    "Get Estimates helps homeowners in Pakistan plan home projects, calculate preliminary costs, compare design options, and connect with local fabricators for project bids.",
+};
+
+export const HOME_SEO = {
+  path: "/",
+  title: "Home Project Cost Estimates Pakistan | Get Estimates",
+  description:
+    "Plan gates, doors, windows, wardrobes, ceilings and room projects with cost estimate tools, design inspiration and fabricator bids across Pakistan.",
+  image: "/home-space-designer.jpg",
+  type: "website",
+  changefreq: "weekly",
+  priority: "1.0",
+};
+
+export const STATIC_PAGE_SEO = {
+  "/blog/": {
+    path: "/blog/",
+    title: "Home Improvement Cost & Design Guides | Get Estimates",
+    description:
+      "Read practical Pakistan-focused guides for gates, wardrobes, ceilings, rooms, materials, measurements, project budgets and fabricator quotations.",
+    image: "/home-furnishing.jpg",
+    type: "blog",
+    changefreq: "weekly",
+    priority: "0.8",
+  },
+  "/inspiration-gallery/": {
+    path: "/inspiration-gallery/",
+    title: "Home Design Inspiration & Estimates | Get Estimates",
+    description:
+      "Browse home design ideas for gates, doors, windows, wardrobes, ceilings, rooms, marble and tiles, then prepare details for a clearer project estimate.",
+    image: "/home-space-designer.jpg",
+    type: "website",
+    changefreq: "daily",
+    priority: "0.9",
+  },
+  "/faqs/": {
+    path: "/faqs/",
+    title: "Home Project Estimate FAQs | Get Estimates Pakistan",
+    description:
+      "Get answers about preliminary home project estimates, supported categories, measurements, fabricator bids, final quotations and using Get Estimates in Pakistan.",
+    image: "/home-space-designer.jpg",
+    type: "website",
+    changefreq: "monthly",
+    priority: "0.6",
+  },
+  "/privacy-policy/": {
+    path: "/privacy-policy/",
+    title: "Privacy Policy | Get Estimates",
+    description:
+      "Learn how Get Estimates collects, uses, protects and manages information submitted through its website, apps, estimate tools and contact forms.",
+    image: "/home-space-designer.jpg",
+    type: "website",
+    changefreq: "yearly",
+    priority: "0.3",
+  },
+  "/terms-conditions/": {
+    path: "/terms-conditions/",
+    title: "Terms and Conditions | Get Estimates",
+    description:
+      "Review the terms for using Get Estimates, preparing project estimates, browsing design inspiration, contacting fabricators and requesting support.",
+    image: "/home-space-designer.jpg",
+    type: "website",
+    changefreq: "yearly",
+    priority: "0.3",
+  },
+};
+
+const galleryCategoryData = [
+  {
+    id: "doors_gate",
+    label: "Doors & Gates",
+    slug: "doors-gate",
+    title: "Gate & Door Designs and Price Estimates | Get Estimates",
+    image: "/home-doors-gate.jpg",
+    subcategories: [
+      ["main_gate", "Main Gate", "main-gate"],
+      ["room_door", "Room Door", "room-door"],
+      ["entrance_door", "Entrance Door", "entrance-door"],
+    ],
+  },
+  {
+    id: "windows",
+    label: "Windows",
+    slug: "windows",
+    title: "Window Designs & Cost Estimates Pakistan | Get Estimates",
+    image: "/home-windows.jpg",
+    subcategories: [],
+  },
+  {
+    id: "railings_and_grills",
+    label: "Railings & Grills",
+    slug: "railings-and-grills",
+    title: "Railing & Safety Grill Estimates Pakistan | Get Estimates",
+    image: "/home-railings-grills.jpg",
+    subcategories: [
+      ["railings", "Railings", "railings"],
+      ["safety_grills", "Safety Grills", "safety-grills"],
+    ],
+  },
+  {
+    id: "wardrobe_panels",
+    label: "Wardrobes & Panels",
+    slug: "wardrobe-panels",
+    title: "Wardrobe & Panel Cost Estimates Pakistan | Get Estimates",
+    image: "/home-wardrobe-panels.jpg",
+    subcategories: [
+      ["kitchen_wardrobes", "Kitchen Wardrobes", "kitchen-wardrobes"],
+      ["clothing_wardrobes", "Clothing Wardrobes", "clothing-wardrobes"],
+      ["aluminium_panels", "Aluminium Panels", "aluminium-panels"],
+    ],
+  },
+  {
+    id: "space_designer",
+    label: "Room & Space Design",
+    slug: "space-designer",
+    title: "Room Design Ideas & Project Estimates | Get Estimates",
+    image: "/home-space-designer.jpg",
+    subcategories: [
+      ["kitchen", "Kitchen", "kitchen"],
+      ["living_room", "Living Room", "living-room"],
+      ["bedroom", "Bedroom", "bedroom"],
+      ["home_office", "Home Office", "home-office"],
+      ["bathroom", "Bathroom", "bathroom"],
+      ["dining_room", "Dining Room", "dining-room"],
+      ["study_room", "Study Room", "study-room"],
+      ["restaurant", "Restaurant", "restaurant"],
+      ["gaming_room", "Gaming Room", "gaming-room"],
+      ["office", "Office", "office"],
+      ["attic", "Attic", "attic"],
+      ["toilet", "Toilet", "toilet"],
+    ],
+  },
+  {
+    id: "ceilings",
+    label: "Ceilings",
+    slug: "ceilings",
+    title: "Ceiling Designs & Cost Estimates Pakistan | Get Estimates",
+    image: "/home-ceilings.jpg",
+    subcategories: [
+      ["kitchen", "Kitchen Ceiling", "kitchen"],
+      ["living_room", "Living Room Ceiling", "living-room"],
+      ["bedroom", "Bedroom Ceiling", "bedroom"],
+      ["home_office", "Home Office Ceiling", "home-office"],
+      ["bathroom", "Bathroom Ceiling", "bathroom"],
+      ["dining_room", "Dining Room Ceiling", "dining-room"],
+      ["study_room", "Study Room Ceiling", "study-room"],
+      ["restaurant", "Restaurant Ceiling", "restaurant"],
+      ["gaming_room", "Gaming Room Ceiling", "gaming-room"],
+      ["office", "Office Ceiling", "office"],
+      ["attic", "Attic Ceiling", "attic"],
+      ["toilet", "Toilet Ceiling", "toilet"],
+    ],
+  },
+  {
+    id: "architecture",
+    label: "Architecture",
+    slug: "architecture",
+    title: "House Elevation & Layout Plans Pakistan | Get Estimates",
+    image: "/home-architecture.jpg",
+    subcategories: [],
+  },
+  {
+    id: "furnishing",
+    label: "Furnishing",
+    slug: "furnishing",
+    title: "Home Furnishing Ideas & Cost Estimates | Get Estimates",
+    image: "/home-furnishing.jpg",
+    subcategories: [],
+  },
+  {
+    id: "marble_tiles",
+    label: "Marble & Tiles",
+    slug: "marble-tiles",
+    title: "Marble & Tile Designs and Cost Estimates | Get Estimates",
+    image: "/home-marble-tiles.jpg",
+    subcategories: [],
+  },
+];
+
+const availableSubcategoryImages = new Set([
+  "aluminium-panels",
+  "bathroom",
+  "bedroom",
+  "clothing-wardrobes",
+  "entrance-door",
+  "kitchen-wardrobes",
+  "kitchen",
+  "living-room",
+  "main-gate",
+  "railings",
+  "room-door",
+  "safety-grills",
+]);
+
+function galleryDescription(label) {
+  return `Explore ${label.toLowerCase()} designs for Pakistani homes, compare styles and materials, and prepare project details for clearer estimates from local fabricators.`;
+}
+
+function subcategoryTitle(label, categoryId) {
+  if (categoryId === "ceilings") {
+    return `${label} Designs & Cost Estimates | Get Estimates`;
+  }
+  if (categoryId === "wardrobe_panels") {
+    return `${label} Cost Estimates Pakistan | Get Estimates`;
+  }
+  return `${label} Designs & Cost Estimates Pakistan | Get Estimates`;
+}
+
+export const GALLERY_ROUTE_SEO = galleryCategoryData.flatMap((category) => {
+  const categoryPath = `/inspiration-gallery/${category.slug}/`;
+  const categoryEntry = {
+    categoryId: category.id,
+    subcategoryId: "",
+    label: category.label,
+    path: categoryPath,
+    title: category.title,
+    description: galleryDescription(category.label),
+    image: category.image,
+    type: "website",
+    changefreq: "weekly",
+    priority: "0.75",
+  };
+
+  const subcategoryEntries = category.subcategories.map(([id, label, slug]) => ({
+    categoryId: category.id,
+    subcategoryId: id,
+    label,
+    parentLabel: category.label,
+    path: `${categoryPath}${slug}/`,
+    title: subcategoryTitle(label, category.id),
+    description: galleryDescription(label),
+    image: availableSubcategoryImages.has(slug)
+      ? `/subcategories/${slug}.jpg`
+      : category.image,
+    type: "website",
+    changefreq: "weekly",
+    priority: "0.7",
+  }));
+
+  return [categoryEntry, ...subcategoryEntries];
+});
+
+export const INDEXABLE_PAGE_SEO = [
+  HOME_SEO,
+  ...Object.values(STATIC_PAGE_SEO),
+  ...GALLERY_ROUTE_SEO,
+];
+
+export function getStaticPageSeo(path = "/") {
+  const normalized = path === "/" ? "/" : `${path.replace(/\/+$/, "")}/`;
+  if (normalized === "/") return HOME_SEO;
+  return STATIC_PAGE_SEO[normalized] ?? null;
+}
+
+export function getGalleryRouteSeo(categoryId = "", subcategoryId = "") {
+  return GALLERY_ROUTE_SEO.find(
+    (entry) => entry.categoryId === categoryId && entry.subcategoryId === subcategoryId,
+  ) ?? STATIC_PAGE_SEO["/inspiration-gallery/"];
+}
