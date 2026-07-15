@@ -28,55 +28,55 @@ function isLockedFloorPlanImage(imageUrl = "") {
   ].some((token) => value.includes(token));
 }
 
-const DESCRIPTION_SECTION_RULES = [
-  { title: "Material", pattern: /\bmaterials?\b/i },
-  { title: "Specification", pattern: /\bspecifications?\b|\bgauge\b|\bsections?\b/i },
-  { title: "Features", pattern: /\bfeatures?\b/i },
-  { title: "Finish", pattern: /\bfinish(?:es)?\b|\bpaint\b|\bpolish\b|\blaminate\b|\bpowder coating\b|\btexture\b/i },
-  { title: "Usage", pattern: /\buseful\b|\bsuitable\b|\bcustomers?\b|\bpractical product option\b/i },
-  { title: "Recommendation", pattern: /\brecommend(?:ed|ation|ations)?\b/i },
-];
+const ALLOWED_DESCRIPTION_TAGS = new Set([
+  "H1",
+  "H2",
+  "H3",
+  "H4",
+  "H5",
+  "H6",
+  "P",
+  "BR",
+  "STRONG",
+  "B",
+  "EM",
+  "I",
+  "UL",
+  "OL",
+  "LI",
+  "SPAN",
+]);
 
-function splitDescriptionSentences(text) {
-  return text
-    .split(/(?<=[.!?])\s+/)
-    .map((sentence) => sentence.trim())
-    .filter(Boolean);
-}
-
-function getDescriptionSectionTitle(sentence, index) {
-  if (index === 0) return "Description";
-  return DESCRIPTION_SECTION_RULES.find((rule) => rule.pattern.test(sentence))?.title || "Description";
-}
-
-function buildDescriptionSections(text) {
-  const sentences = splitDescriptionSentences(text);
-  if (!sentences.length) return [];
-
-  return sentences.reduce((sections, sentence, index) => {
-    const title = getDescriptionSectionTitle(sentence, index);
-    const existing = sections.find((section) => section.title === title);
-    if (existing) {
-      existing.body = `${existing.body} ${sentence}`;
-      return sections;
+function sanitizeDescriptionHtml(html) {
+  if (typeof html !== "string" || !html.trim()) return "";
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(html, "text/html");
+  doc.body.querySelectorAll("*").forEach((node) => {
+    if (!ALLOWED_DESCRIPTION_TAGS.has(node.tagName)) {
+      node.replaceWith(...node.childNodes);
+      return;
     }
-    sections.push({ title, body: sentence });
-    return sections;
-  }, []);
+    [...node.attributes].forEach((attr) => node.removeAttribute(attr.name));
+  });
+  return doc.body.innerHTML.trim();
 }
 
-function FormattedDescription({ text }) {
-  const sections = buildDescriptionSections(text);
-  if (!sections.length) return null;
+function FormattedDescription({ text, html }) {
+  const safeHtml = sanitizeDescriptionHtml(html);
+  if (safeHtml) {
+    return (
+      <div
+        className="inspiration-detail__description inspiration-detail__description--html"
+        dangerouslySetInnerHTML={{ __html: safeHtml }}
+      />
+    );
+  }
+
+  if (!text?.trim()) return null;
 
   return (
     <div className="inspiration-detail__description">
-      {sections.map((section, index) => (
-        <section key={`${section.title}-${index}`} className="inspiration-detail__description-section">
-          <h2 className="inspiration-detail__description-heading">{section.title}</h2>
-          <p>{section.body}</p>
-        </section>
-      ))}
+      <p>{text}</p>
     </div>
   );
 }
@@ -142,10 +142,17 @@ export function InspirationProductDetailsPage() {
     [displayItem, product],
   );
   const detailDescription =
+    product?.descriptionText ||
     product?.description ||
+    displayItem?.descriptionText ||
     displayItem?.description ||
     "Thoughtfully selected inspiration for your next project.";
-  const shouldCollapse = detailDescription.length > 220;
+  const detailDescriptionHtml =
+    product?.descriptionHtml ||
+    displayItem?.descriptionHtml ||
+    "";
+  const hasDescriptionHtml = Boolean(detailDescriptionHtml.trim());
+  const shouldCollapse = !hasDescriptionHtml && detailDescription.length > 220;
   const shownDescription =
     expanded || !shouldCollapse
       ? detailDescription
@@ -370,7 +377,10 @@ export function InspirationProductDetailsPage() {
                     ))}
                   </div>
 
-                  <FormattedDescription text={shownDescription} />
+                  <FormattedDescription
+                    text={shownDescription}
+                    html={detailDescriptionHtml}
+                  />
                   {shouldCollapse ? (
                     <button
                       type="button"

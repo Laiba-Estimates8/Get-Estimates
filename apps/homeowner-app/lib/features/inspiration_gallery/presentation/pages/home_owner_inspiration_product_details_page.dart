@@ -35,81 +35,15 @@ const Duration _kFirestoreProductFetchTimeout = Duration(seconds: 30);
 /// Warm every slide URI (product galleries are typically under 20 images).
 const int _kPrecacheAllSlidesLimit = 999;
 
-const List<_DescriptionSectionRule> _kDescriptionSectionRules = [
-  _DescriptionSectionRule('Material', r'\bmaterials?\b'),
-  _DescriptionSectionRule(
-    'Specification',
-    r'\bspecifications?\b|\bgauge\b|\bsections?\b',
-  ),
-  _DescriptionSectionRule('Features', r'\bfeatures?\b'),
-  _DescriptionSectionRule(
-    'Finish',
-    r'\bfinish(?:es)?\b|\bpaint\b|\bpolish\b|\blaminate\b|\bpowder coating\b|\btexture\b',
-  ),
-  _DescriptionSectionRule(
-    'Usage',
-    r'\buseful\b|\bsuitable\b|\bcustomers?\b|\bpractical product option\b',
-  ),
-  _DescriptionSectionRule(
-    'Recommendation',
-    r'\brecommend(?:ed|ation|ations)?\b',
-  ),
-];
-
-class _DescriptionSectionRule {
-  const _DescriptionSectionRule(this.title, this.pattern);
-
-  final String title;
-  final String pattern;
-
-  bool matches(String value) {
-    return RegExp(pattern, caseSensitive: false).hasMatch(value);
-  }
-}
-
-class _DescriptionSection {
-  const _DescriptionSection({required this.title, required this.body});
-
-  final String title;
-  final String body;
-}
-
-List<String> _splitDescriptionSentences(String text) {
-  return RegExp(r'[^.!?]+[.!?]*')
-      .allMatches(text)
-      .map((match) => match.group(0)?.trim() ?? '')
-      .where((sentence) => sentence.isNotEmpty)
-      .toList(growable: false);
-}
-
-String _descriptionSectionTitle(String sentence, int index) {
-  if (index == 0) return 'Description';
-  for (final rule in _kDescriptionSectionRules) {
-    if (rule.matches(sentence)) return rule.title;
-  }
-  return 'Description';
-}
-
-List<_DescriptionSection> _buildDescriptionSections(String text) {
-  final sentences = _splitDescriptionSentences(text);
-  final sections = <_DescriptionSection>[];
-  for (var index = 0; index < sentences.length; index += 1) {
-    final sentence = sentences[index];
-    final title = _descriptionSectionTitle(sentence, index);
-    final existingIndex = sections.indexWhere(
-      (section) => section.title == title,
-    );
-    if (existingIndex >= 0) {
-      final existing = sections[existingIndex];
-      sections[existingIndex] = _DescriptionSection(
-        title: existing.title,
-        body: '${existing.body} $sentence',
-      );
-    } else {
-      sections.add(_DescriptionSection(title: title, body: sentence));
-    }
-  }
-  return sections;
+String _decodeDescriptionHtmlText(String value) {
+  return value
+      .replaceAll('&nbsp;', ' ')
+      .replaceAll('&amp;', '&')
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&#39;', "'")
+      .replaceAll('&apos;', "'");
 }
 
 /// Route arguments, parsed from [Map] in a [Future.microtask] (not in [AppRouter]).
@@ -128,6 +62,7 @@ class _InspirationProductDetailsViewModel {
     this.architectureImageKinds = const <String>[],
     this.architectureLayoutLocked = const <bool>[],
     this.description = '',
+    this.descriptionHtml = '',
     this.displayTags = const [],
     this.materialType = 'UPVC',
     this.isSafetyGrillsFlow = false,
@@ -176,6 +111,7 @@ class _InspirationProductDetailsViewModel {
   final List<bool> architectureLayoutLocked;
 
   final String description;
+  final String descriptionHtml;
   final List<String> displayTags;
   final String materialType;
   final bool isSafetyGrillsFlow;
@@ -213,6 +149,7 @@ class _InspirationProductDetailsViewModel {
       ..remove('architectureImageKinds')
       ..remove('architectureLayoutLocked')
       ..remove('description')
+      ..remove('descriptionHtml')
       ..remove('displayTags')
       ..remove('homeownerEstimateName')
       ..remove('folderIconCodePoint')
@@ -263,6 +200,7 @@ class _InspirationProductDetailsViewModel {
       architectureImageKinds: architectureImageKinds,
       architectureLayoutLocked: architectureLayoutLocked,
       description: RouteArgs.string(args, 'description') ?? '',
+      descriptionHtml: RouteArgs.string(args, 'descriptionHtml') ?? '',
       displayTags: displayTags,
       materialType: RouteArgs.string(args, 'materialType') ?? 'UPVC',
       isSafetyGrillsFlow:
@@ -1524,29 +1462,103 @@ class _HomeOwnerInspirationProductDetailsPageState
   }
 
   TextSpan _buildDescriptionTextSpan(String text, TextStyle textStyle) {
-    final sections = _buildDescriptionSections(text);
-    if (sections.isEmpty) {
+    final html = w.descriptionHtml.trim();
+    if (html.isEmpty) {
       return TextSpan(text: text, style: textStyle);
     }
 
-    final headingStyle = textStyle.copyWith(
+    final headingStyle = _descriptionHeadingStyle(textStyle);
+    final boldStyle = textStyle.copyWith(fontWeight: FontWeight.w800);
+    final italicStyle = textStyle.copyWith(fontStyle: FontStyle.italic);
+    final children = <TextSpan>[];
+    var isHeading = false;
+    var isBold = false;
+    var isItalic = false;
+
+    void addLineBreak({bool doubleBreak = false}) {
+      if (children.isEmpty) return;
+      final last = children.last.text ?? '';
+      if (last.endsWith('\n\n')) return;
+      if (last.endsWith('\n') && !doubleBreak) return;
+      children.add(
+        TextSpan(text: doubleBreak ? '\n\n' : '\n', style: textStyle),
+      );
+    }
+
+    TextStyle activeStyle() {
+      if (isHeading) return headingStyle;
+      if (isBold) return boldStyle;
+      if (isItalic) return italicStyle;
+      return textStyle;
+    }
+
+    for (final match in RegExp(r'<[^>]+>|[^<]+').allMatches(html)) {
+      final token = match.group(0) ?? '';
+      if (token.startsWith('<')) {
+        final raw = token
+            .replaceAll(RegExp(r'[<>/]'), '')
+            .trim()
+            .split(RegExp(r'\s+'))
+            .first
+            .toLowerCase();
+        final closing = token.startsWith('</');
+        if (RegExp(r'^h[1-6]$').hasMatch(raw)) {
+          if (closing) {
+            isHeading = false;
+            addLineBreak(doubleBreak: true);
+          } else {
+            addLineBreak(doubleBreak: true);
+            isHeading = true;
+          }
+        } else if (raw == 'p') {
+          if (closing) addLineBreak(doubleBreak: true);
+        } else if (raw == 'br') {
+          addLineBreak();
+        } else if (raw == 'strong' || raw == 'b') {
+          isBold = !closing;
+        } else if (raw == 'em' || raw == 'i') {
+          isItalic = !closing;
+        } else if (raw == 'li') {
+          if (!closing) {
+            addLineBreak();
+            children.add(TextSpan(text: '• ', style: textStyle));
+          } else {
+            addLineBreak();
+          }
+        } else if (raw == 'ul' || raw == 'ol') {
+          if (closing) addLineBreak(doubleBreak: true);
+        }
+        continue;
+      }
+
+      final value = _decodeDescriptionHtmlText(
+        token,
+      ).replaceAll(RegExp(r'\s+'), ' ');
+      if (value.trim().isNotEmpty) {
+        children.add(TextSpan(text: value, style: activeStyle()));
+      }
+    }
+    if (children.isEmpty) {
+      return TextSpan(text: text, style: textStyle);
+    }
+    return TextSpan(style: textStyle, children: _trimTrailingBreaks(children));
+  }
+
+  TextStyle _descriptionHeadingStyle(TextStyle textStyle) {
+    return textStyle.copyWith(
       color: Theme.of(context).brightness == Brightness.dark
           ? AppColors.darkText
           : const Color(0xFF22141E),
       fontWeight: FontWeight.w800,
     );
-    final children = <TextSpan>[];
-    for (var index = 0; index < sections.length; index += 1) {
-      final section = sections[index];
-      if (index > 0) {
-        children.add(TextSpan(text: '\n\n', style: textStyle));
-      }
-      children
-        ..add(TextSpan(text: section.title, style: headingStyle))
-        ..add(TextSpan(text: '\n', style: textStyle))
-        ..add(TextSpan(text: section.body, style: textStyle));
+  }
+
+  List<TextSpan> _trimTrailingBreaks(List<TextSpan> spans) {
+    final next = [...spans];
+    while (next.isNotEmpty && (next.last.text ?? '').trim().isEmpty) {
+      next.removeLast();
     }
-    return TextSpan(style: textStyle, children: children);
+    return next;
   }
 
   Widget _buildTabletGalleryPanel(

@@ -44,8 +44,32 @@ const UPLOAD_DEBUG_ENABLED =
 
 function uploadDebug(...args) {
   if (!UPLOAD_DEBUG_ENABLED) return;
-  // eslint-disable-next-line no-console
   console.warn("[UPLOAD_DEBUG]", ...args);
+}
+
+function escapeDescriptionHtml(text) {
+  return String(text ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function plainTextToDescriptionHtml(text) {
+  const value = String(text ?? "").trim();
+  if (!value) return "";
+  return value
+    .split(/\n{2,}/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => `<p>${escapeDescriptionHtml(part).replace(/\n/g, "<br>")}</p>`)
+    .join("");
+}
+
+function normalizeDescriptionHtml(html, text) {
+  const sourceHtml = String(html ?? "").trim();
+  return sourceHtml || plainTextToDescriptionHtml(text);
 }
 
 const APP_CONFIG_COLLECTION = "app_config";
@@ -2281,13 +2305,16 @@ export async function listProductDrafts(maxItems = 500) {
  
     const galleryImageUrls = orderedDraftImageUrlsFromDoc(data);
     const primaryImg = galleryImageUrls[0] ?? "";
+    const descriptionText = data.descriptionText || data.description || "";
  
     return {
       id: `product_drafts:${d.id}`,
       sourceCollection: "product_drafts",
       sourceDocId: d.id,
       title: data.title ?? "",
-      description: data.description || data.descriptionText || "",
+      description: descriptionText,
+      descriptionText,
+      descriptionHtml: normalizeDescriptionHtml(data.descriptionHtml, descriptionText),
       category: data.category || data.categoryLabel || "",
       categoryId: data.categoryId ?? "",
       subCategory: data.subCategory || data.subCategoryLabel || "",
@@ -2339,12 +2366,15 @@ export async function listInspirationGalleryItems(maxItems = 500, options = {}) 
     const updatedAtMs = typeof data.updatedAt?.toMillis === "function" ? data.updatedAt.toMillis() : 0;
     const galleryImageUrls = inspirationGalleryDocImageRefs(data);
     const primaryImg = galleryImageUrls[0] ?? inspirationGalleryPrimaryImageUrlFromDoc(data);
+    const descriptionText = data.descriptionText ?? data.description ?? "";
     return {
       id: `inspiration_gallery:${d.id}`,
       sourceCollection: "inspiration_gallery",
       sourceDocId: d.id,
       title: data.title ?? "",
-      description: data.description ?? data.descriptionText ?? "",
+      description: descriptionText,
+      descriptionText,
+      descriptionHtml: normalizeDescriptionHtml(data.descriptionHtml, descriptionText),
       category: data.category ?? "",
       categoryId: data.categoryId ?? "",
       subCategory: data.subCategory ?? "",
@@ -2396,12 +2426,15 @@ export async function listInspirationGalleryItems(maxItems = 500, options = {}) 
     const galleryImageUrls = productGalleryRefsFromDoc(data);
     const firstImage = galleryImageUrls[0] ?? "";
     const firstStoragePath = Array.isArray(data.images) ? data.images[0]?.storagePath ?? "" : "";
+    const descriptionText = data.descriptionText ?? "";
     return {
       id: `products:${d.id}`,
       sourceCollection: "products",
       sourceDocId: d.id,
       title: data.title ?? "",
-      description: data.descriptionText ?? "",
+      description: descriptionText,
+      descriptionText,
+      descriptionHtml: normalizeDescriptionHtml(data.descriptionHtml, descriptionText),
       category: data.categoryLabel ?? "",
       categoryId: data.categoryId ?? "",
       subCategory: data.subCategoryLabel ?? "",
@@ -2679,6 +2712,18 @@ export async function updateProductDraft(itemId, fields, options = {}) {
   const patch = {};
   if (Object.prototype.hasOwnProperty.call(fields, "title")) patch.title = fields.title;
   if (Object.prototype.hasOwnProperty.call(fields, "description")) patch.description = fields.description;
+  if (Object.prototype.hasOwnProperty.call(fields, "descriptionText")) patch.descriptionText = fields.descriptionText;
+  if (Object.prototype.hasOwnProperty.call(fields, "descriptionHtml")) patch.descriptionHtml = fields.descriptionHtml;
+  if (
+    Object.prototype.hasOwnProperty.call(patch, "description") ||
+    Object.prototype.hasOwnProperty.call(patch, "descriptionText") ||
+    Object.prototype.hasOwnProperty.call(patch, "descriptionHtml")
+  ) {
+    patch.descriptionHtml = normalizeDescriptionHtml(
+      patch.descriptionHtml,
+      patch.descriptionText ?? patch.description,
+    );
+  }
   if (Object.prototype.hasOwnProperty.call(fields, "categoryId")) patch.categoryId = fields.categoryId;
   if (Object.prototype.hasOwnProperty.call(fields, "category")) patch.category = fields.category;
   if (Object.prototype.hasOwnProperty.call(fields, "subCategoryId")) patch.subCategoryId = fields.subCategoryId;
@@ -2741,7 +2786,8 @@ export async function publishProductDraft(itemId, options = {}) {
 
   const draftData = draftDoc.data();
   const approverMeta = currentAdminActorMeta();
-  const description = String(draftData.description ?? draftData.descriptionText ?? "").trim();
+  const description = String(draftData.descriptionText ?? draftData.description ?? "").trim();
+  const descriptionHtml = normalizeDescriptionHtml(draftData.descriptionHtml, description);
   const tags = Array.isArray(draftData.tags) ? draftData.tags : draftData.tag ? [draftData.tag] : [];
   const imageUrls = orderedDraftImageUrlsFromDoc(draftData);
   const primaryImageUrl = imageUrls[0] || "";
@@ -2766,6 +2812,7 @@ export async function publishProductDraft(itemId, options = {}) {
     tags,
     description,
     descriptionText: description,
+    descriptionHtml,
     imageCode: "",
     imageUrl: primaryImageUrl,
     thumbnailUrl: primaryImageUrl,
@@ -2805,6 +2852,18 @@ export async function updateInspirationGalleryItem(itemId, fields, options = {})
     if (Object.prototype.hasOwnProperty.call(fields, "description")) {
       patch.descriptionText = fields.description;
     }
+    if (Object.prototype.hasOwnProperty.call(fields, "descriptionText")) {
+      patch.descriptionText = fields.descriptionText;
+    }
+    if (Object.prototype.hasOwnProperty.call(fields, "descriptionHtml")) {
+      patch.descriptionHtml = fields.descriptionHtml;
+    }
+    if (
+      Object.prototype.hasOwnProperty.call(patch, "descriptionText") ||
+      Object.prototype.hasOwnProperty.call(patch, "descriptionHtml")
+    ) {
+      patch.descriptionHtml = normalizeDescriptionHtml(patch.descriptionHtml, patch.descriptionText);
+    }
     if (Object.prototype.hasOwnProperty.call(fields, "categoryId")) patch.categoryId = fields.categoryId;
     if (Object.prototype.hasOwnProperty.call(fields, "category")) patch.categoryLabel = fields.category;
     if (Object.prototype.hasOwnProperty.call(fields, "subCategoryId")) patch.subCategoryId = fields.subCategoryId;
@@ -2836,6 +2895,8 @@ export async function updateInspirationGalleryItem(itemId, fields, options = {})
   const pick = [
     "title",
     "description",
+    "descriptionText",
+    "descriptionHtml",
     "category",
     "categoryId",
     "subCategory",
@@ -2855,6 +2916,16 @@ export async function updateInspirationGalleryItem(itemId, fields, options = {})
     if (Object.prototype.hasOwnProperty.call(fields, key)) {
       patch[key] = fields[key];
     }
+  }
+  if (
+    Object.prototype.hasOwnProperty.call(patch, "descriptionText") ||
+    Object.prototype.hasOwnProperty.call(patch, "description") ||
+    Object.prototype.hasOwnProperty.call(patch, "descriptionHtml")
+  ) {
+    patch.descriptionHtml = normalizeDescriptionHtml(
+      patch.descriptionHtml,
+      patch.descriptionText ?? patch.description,
+    );
   }
   if (!Object.keys(patch).length) return;
   patch.updatedAt = serverTimestamp();
@@ -3472,8 +3543,11 @@ export async function uploadProduct(files, metadata = {}) {
 
   const payload = {
     title: metadata.title ?? list[0]?.name ?? "Untitled",
-    descriptionHtml: metadata.descriptionHtml ?? "",
     descriptionText: metadata.descriptionText ?? "",
+    descriptionHtml: normalizeDescriptionHtml(
+      metadata.descriptionHtml,
+      metadata.descriptionText,
+    ),
     price: typeof metadata.price === "number" ? metadata.price : null,
     materialPricePerSqft,
     ...(materialPricesByPillar !== undefined ? { materialPricesByPillar } : {}),
@@ -3554,6 +3628,8 @@ export async function uploadProduct(files, metadata = {}) {
   const galleryMirrorBase = {
     title: payload.title,
     description: String(payload.descriptionText ?? "").slice(0, 800),
+    descriptionText: payload.descriptionText,
+    descriptionHtml: payload.descriptionHtml,
     category: _categoryFallbackLabel,
     categoryId: payload.categoryId,
     subCategory: _subCategoryFallbackLabel,
@@ -3664,9 +3740,14 @@ export async function syncProductsToGallery() {
     const archLocksRaw = data.architectureLayoutLocked;
     const archLocksAligned = Array.isArray(archLocksRaw) ? archLocksRaw : null;
 
+    const descriptionText = String(data.descriptionText ?? data.description ?? "").trim();
+    const descriptionHtml = normalizeDescriptionHtml(data.descriptionHtml, descriptionText);
+
     const galleryDoc = {
       title: data.title ?? "",
-      description: String(data.descriptionText ?? "").slice(0, 800),
+      description: descriptionText.slice(0, 800),
+      descriptionText,
+      descriptionHtml,
       category: categoryLabel,
       categoryId,
       subCategory: subCategoryLabel,
@@ -3710,6 +3791,49 @@ export async function syncProductsToGallery() {
   }
 
   return { synced, skipped, errors };
+}
+
+async function backfillCollectionDescriptionHtml(collectionName, maxItems) {
+  const cap = Math.min(Math.max(1, Number(maxItems) || 500), 500);
+  const snapshot = await getDocs(query(collection(db, collectionName), limit(cap)));
+  let updated = 0;
+  let skipped = 0;
+  const errors = [];
+
+  for (const itemDoc of snapshot.docs) {
+    const data = itemDoc.data() ?? {};
+    const existingHtml = String(data.descriptionHtml ?? "").trim();
+    const descriptionText = String(data.descriptionText ?? data.description ?? "").trim();
+    if (existingHtml || !descriptionText) {
+      skipped++;
+      continue;
+    }
+
+    try {
+      await updateDoc(doc(db, collectionName, itemDoc.id), {
+        descriptionText,
+        descriptionHtml: normalizeDescriptionHtml("", descriptionText),
+        updatedAt: serverTimestamp(),
+      });
+      updated++;
+    } catch (err) {
+      errors.push(`${collectionName}/${itemDoc.id}: ${err?.message ?? err}`);
+    }
+  }
+
+  return { updated, skipped, errors };
+}
+
+export async function backfillGalleryDescriptionHtml(maxItems = 500) {
+  const gallery = await backfillCollectionDescriptionHtml("inspiration_gallery", maxItems);
+  const products = await backfillCollectionDescriptionHtml("products", maxItems);
+  return {
+    updated: gallery.updated + products.updated,
+    skipped: gallery.skipped + products.skipped,
+    errors: [...gallery.errors, ...products.errors],
+    gallery,
+    products,
+  };
 }
 
 export async function getLatestBids(maxItems = 20) {

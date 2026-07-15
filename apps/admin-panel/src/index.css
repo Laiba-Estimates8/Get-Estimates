@@ -1218,8 +1218,52 @@
     @apply m-0 mb-1 text-sm font-extrabold leading-5 text-black;
   }
 
+  .img-modal-preview-text--html h1,
+  .img-modal-preview-text--html h2,
+  .img-modal-preview-text--html h3,
+  .img-modal-preview-text--html h4,
+  .img-modal-preview-text--html h5,
+  .img-modal-preview-text--html h6 {
+    @apply m-0 mb-1 text-sm font-extrabold leading-5 text-black;
+  }
+
+  .img-modal-preview-text--html p,
+  .img-modal-preview-text--html ul,
+  .img-modal-preview-text--html ol {
+    @apply m-0;
+  }
+
+  .img-modal-preview-text--html ul,
+  .img-modal-preview-text--html ol {
+    @apply pl-5;
+  }
+
   .img-modal-preview-description-section p {
     @apply m-0;
+  }
+
+  .admin-rich-description-editor h1,
+  .admin-rich-description-editor h2,
+  .admin-rich-description-editor h3,
+  .admin-rich-description-editor h4,
+  .admin-rich-description-editor h5,
+  .admin-rich-description-editor h6 {
+    @apply m-0 mb-1 text-sm font-extrabold leading-5 text-black;
+  }
+
+  .admin-rich-description-editor p,
+  .admin-rich-description-editor ul,
+  .admin-rich-description-editor ol {
+    @apply m-0 mb-3;
+  }
+
+  .admin-rich-description-editor :last-child {
+    @apply mb-0;
+  }
+
+  .admin-rich-description-editor ul,
+  .admin-rich-description-editor ol {
+    @apply pl-5;
   }
 
   .img-modal-preview-price {
