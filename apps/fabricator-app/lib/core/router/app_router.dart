@@ -44,6 +44,8 @@ import 'package:app/features/past_projects/presentation/pages/fabricator_past_pr
 import 'package:app/features/profile/presentation/pages/fabricator_my_profile_page.dart';
 import 'package:app/features/profile/presentation/pages/fabricator_public_profile_page.dart';
 import 'package:app/features/profile/presentation/pages/fabricator_profile_settings_page.dart';
+import 'package:app/features/subscription/presentation/pages/fabricator_subscription_payment_page.dart';
+import 'package:app/features/subscription/presentation/pages/fabricator_subscription_plans_page.dart';
 import 'package:app/features/bid_projects/presentation/pages/fabricator_project_bids_page.dart';
 import 'package:app/features/shell/presentation/pages/fabricator_projects_page.dart';
 import 'package:app/features/estimates/safety_grills/presentation/pages/fabricator_safety_grills_dimensions_page.dart';
@@ -122,6 +124,10 @@ class AppRouter {
   static const fabricatorProfile = RouteNames.fabricatorProfile;
   static const fabricatorMyProfile = RouteNames.fabricatorMyProfile;
   static const fabricatorPublicProfile = RouteNames.fabricatorPublicProfile;
+  static const fabricatorSubscriptionPlans =
+      RouteNames.fabricatorSubscriptionPlans;
+  static const fabricatorSubscriptionPayment =
+      RouteNames.fabricatorSubscriptionPayment;
   static const String fabricatorProfilePopRouteKey = 'profilePopRoute';
   static const String fabricatorProfileUserIdKey = 'profileUserId';
   static const String fabricatorProfileReadOnlyKey = 'profileReadOnly';
@@ -409,6 +415,22 @@ class AppRouter {
       _route(
         path: fabricatorMyProfile,
         builder: (_) => const FabricatorMyProfilePage(),
+      ),
+      _route(
+        path: fabricatorSubscriptionPlans,
+        builder: (state) => FabricatorProtectedRouteGate(
+          routeName: fabricatorSubscriptionPlans,
+          routeArguments: _args(state),
+          child: const FabricatorSubscriptionPlansPage(),
+        ),
+      ),
+      _route(
+        path: fabricatorSubscriptionPayment,
+        builder: (state) => FabricatorProtectedRouteGate(
+          routeName: fabricatorSubscriptionPayment,
+          routeArguments: _args(state),
+          child: const FabricatorSubscriptionPaymentPage(),
+        ),
       ),
       _route(
         path: fabricatorPublicProfile,

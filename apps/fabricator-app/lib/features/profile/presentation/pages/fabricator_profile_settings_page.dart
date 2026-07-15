@@ -237,6 +237,12 @@ class _FabricatorProfileSettingsPageState
                               ],
                               if (!isReadOnlyProfile) ...[
                                 SizedBox(height: data.sy(24)),
+                                _buildSubscriptionCard(
+                                  context,
+                                  data,
+                                  dividerColor,
+                                ),
+                                SizedBox(height: data.sy(24)),
                                 _buildThemeCard(context, data),
                                 SizedBox(height: data.sy(24)),
                                 _buildHelpCard(context, data, dividerColor),
@@ -620,6 +626,63 @@ class _FabricatorProfileSettingsPageState
             builder: (context, themeMode, child) {
               return _themeModeSelector(context, data, themeMode);
             },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSubscriptionCard(
+    BuildContext context,
+    ResponsivePageData data,
+    Color dividerColor,
+  ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardColor = isDark
+        ? AppColors.darkSurface.withValues(alpha: 0.92)
+        : const Color.fromRGBO(255, 255, 255, 0.85);
+    return _glassCard(
+      data: data,
+      color: cardColor,
+      padding: EdgeInsets.fromLTRB(
+        data.sx(20),
+        data.sy(24),
+        data.sx(20),
+        data.sy(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _cardTitle(context, data, 'Subscription'),
+          SizedBox(height: data.sy(16)),
+          _rowItem(
+            context: context,
+            data: data,
+            icon: Icons.workspace_premium_outlined,
+            title: 'Subscription Plan',
+            subtitle: 'Review plans and submit payment proof',
+            trailing: Icons.chevron_right,
+            onTap: () => context.pushNamed(
+              AppRouter.fabricatorSubscriptionPlans,
+              extra: {
+                AppRouter.fabricatorPopRouteKey: AppRouter.fabricatorProfile,
+              },
+            ),
+          ),
+          Divider(color: dividerColor, height: data.sy(14)),
+          _rowItem(
+            context: context,
+            data: data,
+            icon: Icons.receipt_long_outlined,
+            title: 'Payment Details',
+            subtitle: 'Upload or re-submit your payment screenshot',
+            trailing: Icons.chevron_right,
+            onTap: () => context.pushNamed(
+              AppRouter.fabricatorSubscriptionPayment,
+              extra: {
+                AppRouter.fabricatorPopRouteKey: AppRouter.fabricatorProfile,
+              },
+            ),
           ),
         ],
       ),

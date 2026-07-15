@@ -61,6 +61,10 @@ class RouteNames {
   static const fabricatorProfile = '/role/fabricator/profile';
   static const fabricatorMyProfile = '/role/fabricator/my-profile';
   static const fabricatorPublicProfile = '/public/fabricator/:slug';
+  static const fabricatorSubscriptionPlans =
+      '/role/fabricator/profile/subscription';
+  static const fabricatorSubscriptionPayment =
+      '/role/fabricator/profile/subscription/payment';
   static const fabricatorEditProfile = '/role/fabricator/profile/edit';
   static const fabricatorPastProjects =
       '/role/fabricator/profile/past-projects';
