@@ -332,12 +332,16 @@ class ProfileReviewsRemoteDataSource {
   }) {
     if (value is Map) {
       final map = value.cast<Object?, Object?>();
-      return FabricatorReviewStats(
-        averageRating: _doubleValue(
-          map['averageRating'] ?? map['avgRating'] ?? map['rating'],
-        ),
-        reviewCount: _intValue(map['reviewCount'] ?? map['count']),
+      final averageRating = _doubleValue(
+        map['averageRating'] ?? map['avgRating'] ?? map['rating'],
       );
+      final reviewCount = _intValue(map['reviewCount'] ?? map['count']);
+      if (reviewCount == 0 || averageRating > 0 || fallback.isEmpty) {
+        return FabricatorReviewStats(
+          averageRating: averageRating,
+          reviewCount: reviewCount,
+        );
+      }
     }
     if (fallback.isEmpty) {
       return const FabricatorReviewStats();

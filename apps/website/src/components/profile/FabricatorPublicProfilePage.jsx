@@ -468,22 +468,31 @@ export function FabricatorPublicProfilePage({ slug }) {
               </label>
               <label>
                 Rating
-                <select
-                  value={formData.rating}
-                  onChange={(event) =>
-                    setFormData((current) => ({
-                      ...current,
-                      rating: Number(event.target.value),
-                    }))
-                  }
-                  disabled={!canSubmitPublicReview || isSubmitting}
-                >
-                  {[5, 4, 3, 2, 1].map((value) => (
-                    <option key={value} value={value}>
-                      {value} star{value === 1 ? "" : "s"}
-                    </option>
-                  ))}
-                </select>
+                <span className="fabricator-public-rating-picker">
+                  <span className="fabricator-public-rating-picker__stars" role="radiogroup" aria-label="Review rating">
+                    {[1, 2, 3, 4, 5].map((value) => (
+                      <button
+                        key={value}
+                        type="button"
+                        role="radio"
+                        aria-checked={formData.rating === value}
+                        aria-label={`${value} star${value === 1 ? "" : "s"}`}
+                        className={
+                          value <= formData.rating
+                            ? "fabricator-public-rating-picker__star fabricator-public-rating-picker__star--selected"
+                            : "fabricator-public-rating-picker__star"
+                        }
+                        onClick={() =>
+                          setFormData((current) => ({ ...current, rating: value }))
+                        }
+                        disabled={!canSubmitPublicReview || isSubmitting}
+                      >
+                        ★
+                      </button>
+                    ))}
+                  </span>
+                  <strong>{formData.rating} out of 5 selected</strong>
+                </span>
               </label>
               <label>
                 Review

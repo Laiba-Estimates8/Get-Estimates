@@ -204,7 +204,10 @@ class _ProfilePageState extends State<ProfilePage> {
     return normalized
         .split(' ')
         .where((part) => part.isNotEmpty)
-        .map((part) => '${part[0].toUpperCase()}${part.substring(1).toLowerCase()}')
+        .map(
+          (part) =>
+              '${part[0].toUpperCase()}${part.substring(1).toLowerCase()}',
+        )
         .join(' ');
   }
 
@@ -791,7 +794,7 @@ class ProfileDetailsPanel extends StatelessWidget {
   }
 }
 
-class ProfileReviewPanels extends StatelessWidget {
+class ProfileReviewPanels extends StatefulWidget {
   const ProfileReviewPanels({
     required this.profile,
     required this.onCopyShareLink,
@@ -804,86 +807,129 @@ class ProfileReviewPanels extends StatelessWidget {
   final VoidCallback onPreviewPublicProfile;
 
   @override
+  State<ProfileReviewPanels> createState() => _ProfileReviewPanelsState();
+}
+
+class _ProfileReviewPanelsState extends State<ProfileReviewPanels> {
+  int _selectedTab = 0;
+
+  @override
   Widget build(BuildContext context) {
     return Container(
       color: AppPalette.white,
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
       child: StreamBuilder<Result<FabricatorReviewBundle>>(
         stream: getIt<WatchFabricatorReviewBundleUseCase>()(
-          fabricatorId: profile.userId,
+          fabricatorId: widget.profile.userId,
         ),
         builder: (context, snapshot) {
           final bundle = snapshot.data?.when(
             success: (value) => value,
             failure: (_) => null,
           );
-          final homeownerStats = bundle?.homeownerStats ??
+          final homeownerStats =
+              bundle?.homeownerStats ??
               FabricatorReviewStats(
-                averageRating: profile.homeownerReviewAverageRating,
-                reviewCount: profile.homeownerReviewCount,
+                averageRating: widget.profile.homeownerReviewAverageRating,
+                reviewCount: widget.profile.homeownerReviewCount,
               );
-          final publicStats = bundle?.publicStats ??
+          final publicStats =
+              bundle?.publicStats ??
               FabricatorReviewStats(
-                averageRating: profile.publicReviewAverageRating,
-                reviewCount: profile.publicReviewCount,
+                averageRating: widget.profile.publicReviewAverageRating,
+                reviewCount: widget.profile.publicReviewCount,
               );
+          final isLoading =
+              snapshot.connectionState == ConnectionState.waiting &&
+              snapshot.data == null;
+          final hasError =
+              snapshot.hasError ||
+              snapshot.data is ResultFailure<FabricatorReviewBundle>;
+          final isHomeownerTab = _selectedTab == 0;
+          final selectedStats = isHomeownerTab ? homeownerStats : publicStats;
+          final selectedReviews = isHomeownerTab
+              ? bundle?.homeownerReviews ?? const <FabricatorReviewItem>[]
+              : bundle?.publicReviews ?? const <FabricatorReviewItem>[];
+
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _ReviewPreviewCard(
-                title: 'Homeowner Reviews',
-                subtitle: 'Verified reviews from real homeowner projects.',
-                stats: homeownerStats,
-                reviews:
-                    bundle?.homeownerReviews ?? const <FabricatorReviewItem>[],
-                accentColor: AppPalette.greenLeft,
-              ),
-              const SizedBox(height: 12),
-              _ReviewPreviewCard(
-                title: 'Public Reviews',
-                subtitle:
-                    'Open public feedback shown separately from homeowner reviews.',
-                stats: publicStats,
-                reviews: bundle?.publicReviews ?? const <FabricatorReviewItem>[],
-                accentColor: const Color(0xFF0F766E),
-                footer: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      bundle?.publicReviewAvailabilityMessage ??
-                          (profile.publicReviewsEnabled
-                              ? 'Public reviews are enabled for this profile.'
-                              : 'Public reviews are currently disabled for this profile.'),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Reviews',
                       style: GoogleFonts.poppins(
-                        color: AppPalette.muted,
-                        fontSize: 11.5,
-                        height: 1.35,
+                        color: AppPalette.strongText,
+                        fontSize: 19,
+                        letterSpacing: -0.3,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: onCopyShareLink,
-                            child: const Text('Copy Share Link'),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: FilledButton(
-                            onPressed: onPreviewPublicProfile,
-                            style: FilledButton.styleFrom(
-                              backgroundColor: AppPalette.greenLeft,
-                            ),
-                            child: const Text('Preview Page'),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                  ),
+                  _ReviewCountPill(
+                    count: homeownerStats.reviewCount + publicStats.reviewCount,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Homeowner feedback and public profile reviews are kept separate.',
+                style: GoogleFonts.poppins(
+                  color: AppPalette.muted,
+                  fontSize: 12,
+                  height: 1.4,
                 ),
               ),
+              const SizedBox(height: 14),
+              _ReviewSourceTabs(
+                selectedIndex: _selectedTab,
+                homeownerCount: homeownerStats.reviewCount,
+                publicCount: publicStats.reviewCount,
+                onSelected: (index) => setState(() => _selectedTab = index),
+              ),
+              const SizedBox(height: 14),
+              if (isLoading)
+                const SizedBox(
+                  height: 180,
+                  child: Center(
+                    child: CircularProgressIndicator(
+                      color: AppPalette.greenLeft,
+                    ),
+                  ),
+                )
+              else
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 220),
+                  switchInCurve: Curves.easeOut,
+                  child: _ReviewTabContent(
+                    key: ValueKey<int>(_selectedTab),
+                    title: isHomeownerTab
+                        ? 'Verified Homeowner Reviews'
+                        : 'Public Profile Reviews',
+                    description: isHomeownerTab
+                        ? 'Feedback connected to real homeowner project relationships.'
+                        : 'Feedback submitted from your public share profile.',
+                    stats: selectedStats,
+                    reviews: selectedReviews,
+                    verifiedSource: isHomeownerTab,
+                    errorMessage: hasError
+                        ? 'Latest reviews could not be refreshed. Showing available profile totals.'
+                        : null,
+                    footer: isHomeownerTab
+                        ? null
+                        : _PublicReviewActions(
+                            availabilityMessage:
+                                bundle?.publicReviewAvailabilityMessage ??
+                                (widget.profile.publicReviewsEnabled
+                                    ? 'Public reviews are enabled for this profile.'
+                                    : 'Public reviews are currently disabled for this profile.'),
+                            onCopyShareLink: widget.onCopyShareLink,
+                            onPreviewPublicProfile:
+                                widget.onPreviewPublicProfile,
+                          ),
+                  ),
+                ),
             ],
           );
         },
@@ -892,28 +938,157 @@ class ProfileReviewPanels extends StatelessWidget {
   }
 }
 
-class _ReviewPreviewCard extends StatelessWidget {
-  const _ReviewPreviewCard({
+class _ReviewSourceTabs extends StatelessWidget {
+  const _ReviewSourceTabs({
+    required this.selectedIndex,
+    required this.homeownerCount,
+    required this.publicCount,
+    required this.onSelected,
+  });
+
+  final int selectedIndex;
+  final int homeownerCount;
+  final int publicCount;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0F3F2),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _ReviewSourceTab(
+              label: 'Homeowners',
+              count: homeownerCount,
+              selected: selectedIndex == 0,
+              onTap: () => onSelected(0),
+            ),
+          ),
+          Expanded(
+            child: _ReviewSourceTab(
+              label: 'Public',
+              count: publicCount,
+              selected: selectedIndex == 1,
+              onTap: () => onSelected(1),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReviewSourceTab extends StatelessWidget {
+  const _ReviewSourceTab({
+    required this.label,
+    required this.count,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final int count;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? AppPalette.white : Colors.transparent,
+      borderRadius: BorderRadius.circular(11),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(11),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(11),
+            border: selected
+                ? Border.all(
+                    color: AppPalette.greenLeft.withValues(alpha: 0.22),
+                  )
+                : null,
+            boxShadow: selected
+                ? const [
+                    BoxShadow(
+                      color: Color(0x12000000),
+                      blurRadius: 10,
+                      offset: Offset(0, 3),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.poppins(
+                    color: selected ? AppPalette.greenRight : AppPalette.muted,
+                    fontSize: 12.5,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: selected
+                      ? AppPalette.greenLeft.withValues(alpha: 0.12)
+                      : const Color(0xFFE2E6E4),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  '$count',
+                  style: GoogleFonts.poppins(
+                    color: selected ? AppPalette.greenRight : AppPalette.muted,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ReviewTabContent extends StatelessWidget {
+  const _ReviewTabContent({
     required this.title,
-    required this.subtitle,
+    required this.description,
     required this.stats,
     required this.reviews,
-    required this.accentColor,
+    required this.verifiedSource,
+    this.errorMessage,
     this.footer,
+    super.key,
   });
 
   final String title;
-  final String subtitle;
+  final String description;
   final FabricatorReviewStats stats;
   final List<FabricatorReviewItem> reviews;
-  final Color accentColor;
+  final bool verifiedSource;
+  final String? errorMessage;
   final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
-    final previewItems = reviews.take(2).toList(growable: false);
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: const Color(0xFFF8FAFB),
         borderRadius: BorderRadius.circular(18),
@@ -926,68 +1101,458 @@ class _ReviewPreviewCard extends StatelessWidget {
             title,
             style: GoogleFonts.poppins(
               color: AppPalette.strongText,
-              fontSize: 16,
+              fontSize: 15.5,
               fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 4),
           Text(
-            subtitle,
+            description,
             style: GoogleFonts.poppins(
               color: AppPalette.muted,
               fontSize: 12,
               height: 1.4,
             ),
           ),
-          const SizedBox(height: 12),
-          Text(
-            '${stats.averageLabel} · ${stats.countLabel}',
-            style: GoogleFonts.poppins(
-              color: accentColor,
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-            ),
+          const SizedBox(height: 16),
+          _ReviewRatingOverview(stats: stats, reviews: reviews),
+          if (errorMessage != null) ...[
+            const SizedBox(height: 12),
+            _ReviewNotice(message: errorMessage!),
+          ],
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Review details',
+                  style: GoogleFonts.poppins(
+                    color: AppPalette.strongText,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Text(
+                stats.countLabel,
+                style: GoogleFonts.poppins(
+                  color: AppPalette.muted,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 12),
-          if (previewItems.isEmpty)
-            Text(
-              'No reviews published yet.',
-              style: GoogleFonts.poppins(
-                color: AppPalette.muted,
-                fontSize: 12,
-              ),
-            )
+          if (reviews.isEmpty)
+            const _EmptyReviews()
           else
-            for (final review in previewItems) ...[
-              Text(
-                review.displayReviewerName,
-                style: GoogleFonts.poppins(
-                  color: AppPalette.strongText,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                ),
+            for (final review in reviews) ...[
+              _ProfileReviewTile(
+                review: review,
+                verifiedSource: verifiedSource,
               ),
-              const SizedBox(height: 4),
-              Text(
-                review.displayReviewText,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.poppins(
-                  color: AppPalette.text,
-                  fontSize: 12.5,
-                  height: 1.4,
-                ),
-              ),
-              if (review != previewItems.last) const SizedBox(height: 10),
+              if (review != reviews.last) const SizedBox(height: 10),
             ],
-          if (footer != null) ...[
-            const SizedBox(height: 14),
-            footer!,
-          ],
+          if (footer != null) ...[const SizedBox(height: 16), footer!],
         ],
       ),
     );
   }
+}
+
+class _ReviewRatingOverview extends StatelessWidget {
+  const _ReviewRatingOverview({required this.stats, required this.reviews});
+
+  final FabricatorReviewStats stats;
+  final List<FabricatorReviewItem> reviews;
+
+  @override
+  Widget build(BuildContext context) {
+    final distribution = List<int>.generate(5, (index) {
+      final rating = 5 - index;
+      return reviews.where((item) => item.rating.round() == rating).length;
+    });
+    final highestCount = distribution.fold<int>(0, math.max);
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        SizedBox(
+          width: 82,
+          child: Column(
+            children: [
+              Text(
+                stats.hasReviews ? stats.averageRating.toStringAsFixed(1) : '—',
+                style: GoogleFonts.poppins(
+                  color: AppPalette.strongText,
+                  fontSize: 30,
+                  height: 1,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 7),
+              _ReviewStars(rating: stats.averageRating, size: 14),
+              const SizedBox(height: 4),
+              Text(
+                stats.countLabel,
+                style: GoogleFonts.poppins(
+                  color: AppPalette.muted,
+                  fontSize: 10.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            children: List<Widget>.generate(5, (index) {
+              final rating = 5 - index;
+              final count = distribution[index];
+              final progress = highestCount == 0 ? 0.0 : count / highestCount;
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2.5),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 12,
+                      child: Text(
+                        '$rating',
+                        style: GoogleFonts.poppins(
+                          color: AppPalette.muted,
+                          fontSize: 9.5,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: LinearProgressIndicator(
+                          minHeight: 4,
+                          value: progress,
+                          backgroundColor: const Color(0xFFE6E9E8),
+                          valueColor: const AlwaysStoppedAnimation<Color>(
+                            Color(0xFFFFB800),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ProfileReviewTile extends StatelessWidget {
+  const _ProfileReviewTile({
+    required this.review,
+    required this.verifiedSource,
+  });
+
+  final FabricatorReviewItem review;
+  final bool verifiedSource;
+
+  @override
+  Widget build(BuildContext context) {
+    final detailParts = <String>[
+      if (review.projectTitle.trim().isNotEmpty) review.projectTitle.trim(),
+      if (review.city.trim().isNotEmpty) review.city.trim(),
+      if (review.submittedAt != null) _reviewDateLabel(review.submittedAt!),
+    ];
+    return Container(
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: AppPalette.white,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: const Color(0xFFE8EBEA)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _ReviewerAvatar(name: review.displayReviewerName),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            review.displayReviewerName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.poppins(
+                              color: AppPalette.strongText,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        if (verifiedSource || review.verified) ...[
+                          const SizedBox(width: 5),
+                          const Icon(
+                            Icons.verified_rounded,
+                            color: AppPalette.greenLeft,
+                            size: 15,
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (detailParts.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        detailParts.join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.poppins(
+                          color: AppPalette.muted,
+                          fontSize: 10.5,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          _ReviewStars(rating: review.rating, size: 16),
+          const SizedBox(height: 7),
+          Text(
+            review.displayReviewText,
+            style: GoogleFonts.poppins(
+              color: AppPalette.text,
+              fontSize: 12,
+              height: 1.5,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReviewStars extends StatelessWidget {
+  const _ReviewStars({required this.rating, required this.size});
+
+  final double rating;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: List<Widget>.generate(5, (index) {
+        final position = index + 1;
+        final icon = rating >= position
+            ? Icons.star_rounded
+            : rating >= position - 0.5
+            ? Icons.star_half_rounded
+            : Icons.star_border_rounded;
+        return Icon(icon, size: size, color: const Color(0xFFFFB800));
+      }),
+    );
+  }
+}
+
+class _ReviewerAvatar extends StatelessWidget {
+  const _ReviewerAvatar({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final initial = name.trim().isEmpty ? 'A' : name.trim()[0].toUpperCase();
+    return Container(
+      width: 36,
+      height: 36,
+      alignment: Alignment.center,
+      decoration: const BoxDecoration(
+        color: Color(0xFFE4F2EB),
+        shape: BoxShape.circle,
+      ),
+      child: Text(
+        initial,
+        style: GoogleFonts.poppins(
+          color: AppPalette.greenRight,
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}
+
+class _ReviewCountPill extends StatelessWidget {
+  const _ReviewCountPill({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE4F2EB),
+        borderRadius: BorderRadius.circular(30),
+      ),
+      child: Text(
+        '$count total',
+        style: GoogleFonts.poppins(
+          color: AppPalette.greenRight,
+          fontSize: 10.5,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyReviews extends StatelessWidget {
+  const _EmptyReviews();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 22),
+      decoration: BoxDecoration(
+        color: AppPalette.white,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: const Color(0xFFE8EBEA)),
+      ),
+      child: Column(
+        children: [
+          const Icon(
+            Icons.reviews_outlined,
+            color: AppPalette.greenLeft,
+            size: 27,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'No reviews published yet',
+            style: GoogleFonts.poppins(
+              color: AppPalette.strongText,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReviewNotice extends StatelessWidget {
+  const _ReviewNotice({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF7DF),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.info_outline_rounded,
+            color: Color(0xFFB7791F),
+            size: 17,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: GoogleFonts.poppins(
+                color: const Color(0xFF805B18),
+                fontSize: 10.5,
+                height: 1.4,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PublicReviewActions extends StatelessWidget {
+  const _PublicReviewActions({
+    required this.availabilityMessage,
+    required this.onCopyShareLink,
+    required this.onPreviewPublicProfile,
+  });
+
+  final String availabilityMessage;
+  final VoidCallback onCopyShareLink;
+  final VoidCallback onPreviewPublicProfile;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          availabilityMessage,
+          style: GoogleFonts.poppins(
+            color: AppPalette.muted,
+            fontSize: 11,
+            height: 1.4,
+          ),
+        ),
+        const SizedBox(height: 11),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: onCopyShareLink,
+                icon: const Icon(Icons.link_rounded, size: 17),
+                label: const Text('Copy Link'),
+              ),
+            ),
+            const SizedBox(width: 9),
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: onPreviewPublicProfile,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppPalette.greenLeft,
+                ),
+                icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                label: const Text('View Page'),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+String _reviewDateLabel(DateTime value) {
+  final now = DateTime.now();
+  final date = value.toLocal();
+  final difference = now.difference(date);
+  if (difference.inDays == 0) return 'Today';
+  if (difference.inDays == 1) return 'Yesterday';
+  if (difference.inDays < 7) return '${difference.inDays} days ago';
+  if (difference.inDays < 30) return '${difference.inDays ~/ 7} weeks ago';
+  if (difference.inDays < 365) return '${difference.inDays ~/ 30} months ago';
+  return '${difference.inDays ~/ 365} years ago';
 }
 
 class _ProfileMetricsRow extends StatelessWidget {

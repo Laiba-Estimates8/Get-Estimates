@@ -403,6 +403,53 @@
   resize: vertical;
 }
 
+.fabricator-public-rating-picker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  border: 1px solid rgba(36, 73, 54, 0.16);
+  border-radius: 16px;
+  padding: 12px 14px;
+  background: #fbfdfb;
+}
+
+.fabricator-public-rating-picker__stars {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.fabricator-public-rating-picker__star {
+  appearance: none;
+  border: 0;
+  padding: 2px;
+  background: transparent;
+  color: #d5ddd8;
+  font-size: 1.65rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.fabricator-public-rating-picker__star--selected {
+  color: #ffb938;
+}
+
+.fabricator-public-rating-picker__star:focus-visible {
+  outline: 3px solid rgba(82, 183, 136, 0.28);
+  border-radius: 6px;
+}
+
+.fabricator-public-rating-picker__star:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.fabricator-public-rating-picker strong {
+  color: #42765a;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
 .fabricator-public-form input:focus,
 .fabricator-public-form select:focus,
 .fabricator-public-form textarea:focus {
@@ -518,5 +565,10 @@
 
   .fabricator-public-main {
     padding-bottom: 64px;
+  }
+
+  .fabricator-public-rating-picker {
+    align-items: flex-start;
+    flex-direction: column;
   }
 }

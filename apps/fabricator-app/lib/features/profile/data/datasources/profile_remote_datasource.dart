@@ -669,15 +669,6 @@ class ProfileRemoteDataSource {
           '$_publicProfileBaseUrl/${_resolvePublicSlug(uid: uid, explicitSlug: profile.publicProfileSlug, fullName: profile.fullName)}',
       'publicReviewsEnabled': profile.publicReviewsEnabled,
       'publicReviewsDailyCap': profile.publicReviewsDailyCap,
-      'publicReviewsDailyReceived': profile.publicReviewsDailyReceived,
-      'publicReviewStats': <String, Object?>{
-        'averageRating': profile.publicReviewAverageRating,
-        'reviewCount': profile.publicReviewCount,
-      },
-      'homeownerReviewStats': <String, Object?>{
-        'averageRating': profile.homeownerReviewAverageRating,
-        'reviewCount': profile.homeownerReviewCount,
-      },
       if ((userData?['photoStoragePath'] ?? '').toString().trim().isNotEmpty)
         'photoStoragePath': userData!['photoStoragePath'],
       'updatedAt': FieldValue.serverTimestamp(),
