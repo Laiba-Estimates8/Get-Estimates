@@ -30,7 +30,8 @@ import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:get_estimates_stories/get_estimates_stories.dart';
+// Deferred for future release: fabricator story UI is temporarily disabled.
+// import 'package:get_estimates_stories/get_estimates_stories.dart';
 
 class FabricatorInterfacePage extends StatefulWidget {
   const FabricatorInterfacePage({super.key});
@@ -371,10 +372,11 @@ class _FabricatorDashboardScrollState extends State<_FabricatorDashboardScroll>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      InstagramStoriesStrip(
-                        repository: getIt<StoriesRepository>(),
-                        ownerType: StoryOwnerType.fabricator,
-                      ),
+                      // Deferred for future release: fabricator story strip UI.
+                      // InstagramStoriesStrip(
+                      //   repository: getIt<StoriesRepository>(),
+                      //   ownerType: StoryOwnerType.fabricator,
+                      // ),
                       Padding(
                         padding: EdgeInsets.fromLTRB(
                           data.sx(10).clamp(8.0, 14.0),

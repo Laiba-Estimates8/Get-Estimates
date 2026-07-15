@@ -31,7 +31,8 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart'
     show RenderRepaintBoundary, ScrollCacheExtent;
-import 'package:get_estimates_stories/get_estimates_stories.dart';
+// Deferred for future release: homeowner story UI is temporarily disabled.
+// import 'package:get_estimates_stories/get_estimates_stories.dart';
 
 /// When `false`, the hero promo pill + badge ([_HeroNavSizedBox]) are not built.
 const bool _kShowHeroPromoBanner = false;
@@ -259,7 +260,8 @@ class _HomeOwnerDashboardScroll extends StatefulWidget {
 
 class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
     with SingleTickerProviderStateMixin {
-  late final StoriesRepository _storiesRepository;
+  // Deferred for future release: re-enable when homeowner story UI returns.
+  // late final StoriesRepository _storiesRepository;
   final HomeownerDashboardSupport _dashboardSupport =
       HomeownerDashboardSupport();
   // final StoriesRepository _storiesRepository = FirebaseStoriesRepository();
@@ -298,7 +300,8 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
   @override
   void initState() {
     super.initState();
-    _storiesRepository = FirebaseStoriesRepository();
+    // Deferred for future release: re-enable when homeowner story UI returns.
+    // _storiesRepository = FirebaseStoriesRepository();
     _mainScrollController = ScrollController();
     _homeListIsScrolling = ValueNotifier<bool>(false);
     _mainScrollController.addListener(_tryAttachScrollBusyListener);
@@ -659,13 +662,14 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      InstagramStoriesStrip(
-                        repository: _storiesRepository,
-                        ownerType: StoryOwnerType.homeowner,
-                        // displayName: _resolvedHeaderProfileName(),
-                        // avatarUrl: _resolvedHeaderProfilePhotoUrl(),
-                        // brandColor: AppColors.primaryGrStart,
-                      ),
+                      // Deferred for future release: homeowner story strip UI.
+                      // InstagramStoriesStrip(
+                      //   repository: _storiesRepository,
+                      //   ownerType: StoryOwnerType.homeowner,
+                      //   // displayName: _resolvedHeaderProfileName(),
+                      //   // avatarUrl: _resolvedHeaderProfilePhotoUrl(),
+                      //   // brandColor: AppColors.primaryGrStart,
+                      // ),
                       Padding(
                         padding: EdgeInsets.fromLTRB(
                           data.sx(10).clamp(8.0, 14.0),
@@ -685,18 +689,19 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
                           ),
                         ),
                       ),
-                      Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          hPad,
-                          data.sy(18),
-                          hPad,
-                          0,
-                        ),
-                        child: InstagramStoriesStrip(
-                          repository: _storiesRepository,
-                          ownerType: StoryOwnerType.homeowner,
-                        ),
-                      ),
+                      // Deferred for future release: homeowner secondary story rail UI.
+                      // Padding(
+                      //   padding: EdgeInsets.fromLTRB(
+                      //     hPad,
+                      //     data.sy(18),
+                      //     hPad,
+                      //     0,
+                      //   ),
+                      //   child: InstagramStoriesStrip(
+                      //     repository: _storiesRepository,
+                      //     ownerType: StoryOwnerType.homeowner,
+                      //   ),
+                      // ),
                       Padding(
                         padding: EdgeInsets.only(top: data.sy(22)),
                         child: RepaintBoundary(

@@ -4,7 +4,7 @@ This folder tracks day-wise changes for `apps/homeowner-app`.
 
 ## Latest Entries
 
-- [2026-07-15](./2026-07-15.md) - Added inspiration description HTML fallbacks and converted homeowner estimate choosers with PNG assets to stop hard-depending on SVGs.
+- [2026-07-15](./2026-07-15.md) - Added inspiration description HTML fallbacks, converted homeowner estimate choosers with PNG assets to stop hard-depending on SVGs, and deferred the homeowner story rails.
 - [2026-07-14](./2026-07-14.md) - Rendered approved inspiration `descriptionHtml` headings in product details.
 - [2026-07-13](./2026-07-13.md) - Normalized fallback marketplace scope labels across homeowner bid chat, project summary, and messaging surfaces.
 - [2026-07-11](./2026-07-11.md) - Added a full homeowner offline-first master plan covering estimates, drafts, designs, assets, and the inspiration gallery.
