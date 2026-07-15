@@ -39,7 +39,7 @@ function StarRow({ rating }) {
               : "fabricator-public-stars__star"
           }
         >
-          ★
+          {value <= safeRating ? "★" : "☆"}
         </span>
       ))}
     </div>
@@ -487,7 +487,7 @@ export function FabricatorPublicProfilePage({ slug }) {
                         }
                         disabled={!canSubmitPublicReview || isSubmitting}
                       >
-                        ★
+                        {value <= formData.rating ? "★" : "☆"}
                       </button>
                     ))}
                   </span>
