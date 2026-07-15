@@ -13,6 +13,8 @@ import 'package:app/features/profile/domain/entities/fabricator_review_models.da
 import 'package:app/features/profile/presentation/cubit/profile_cubit.dart';
 import 'package:app/features/profile/presentation/widgets/fabricator_profile_photo_widgets.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_back_title_header_row.dart';
+import 'package:app/features/subscription/domain/entities/fabricator_subscription_view_data.dart';
+import 'package:app/features/subscription/presentation/cubit/fabricator_subscription_cubit.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -142,7 +144,7 @@ class _ProfilePageState extends State<ProfilePage> {
           : _emptyValue,
       totalSales: _emptyValue,
       views: _emptyValue,
-      location: _displayValue(rawLocation),
+      location: _displayLocation(rawLocation),
       phone: _displayValue(rawPhone),
       email: _displayValue(rawEmail),
       about: _displayValue(rawAbout),
@@ -156,6 +158,56 @@ class _ProfilePageState extends State<ProfilePage> {
     return trimmed.isEmpty ? _emptyValue : trimmed;
   }
 
+  String _displayLocation(String value) {
+    final normalized = _displayValue(value);
+    if (normalized == _emptyValue) {
+      return normalized;
+    }
+    if (normalized.toLowerCase().contains('pakistan')) {
+      return normalized;
+    }
+    return '$normalized, Pakistan';
+  }
+
+  String _subscriptionBadgeTextFromViewData(
+    FabricatorSubscriptionViewData? viewData,
+  ) {
+    final subscription = viewData?.subscription ?? const <String, dynamic>{};
+    final status = (subscription['status'] ?? '').toString().trim();
+    final directPlanLabel = (subscription['planLabel'] ?? '').toString().trim();
+    if (status == 'trialing') {
+      return 'Trial';
+    }
+    if (directPlanLabel.isNotEmpty) {
+      return _baseSubscriptionLabel(directPlanLabel);
+    }
+    final planId = (subscription['planId'] ?? '').toString().trim();
+    if (planId.isEmpty) {
+      return '';
+    }
+    return _baseSubscriptionLabel(
+      planId.replaceAll('_monthly', '').replaceAll('_yearly', ''),
+    );
+  }
+
+  String _baseSubscriptionLabel(String value) {
+    final normalized = value
+        .replaceAll('Monthly', '')
+        .replaceAll('Yearly', '')
+        .replaceAll('_monthly', '')
+        .replaceAll('_yearly', '')
+        .replaceAll('_', ' ')
+        .trim();
+    if (normalized.isEmpty) {
+      return '';
+    }
+    return normalized
+        .split(' ')
+        .where((part) => part.isNotEmpty)
+        .map((part) => '${part[0].toUpperCase()}${part.substring(1).toLowerCase()}')
+        .join(' ');
+  }
+
   @override
   Widget build(BuildContext context) {
     return MultiBlocProvider(
@@ -163,6 +215,9 @@ class _ProfilePageState extends State<ProfilePage> {
         BlocProvider(create: (_) => getIt<ProfileCubit>()..initialize()),
         BlocProvider(
           create: (_) => getIt<FabricatorPastProjectsCubit>()..initialize(),
+        ),
+        BlocProvider(
+          create: (_) => getIt<FabricatorSubscriptionCubit>()..start(),
         ),
       ],
       child: BlocListener<ProfileCubit, ProfileState>(
@@ -176,6 +231,9 @@ class _ProfilePageState extends State<ProfilePage> {
           builder: (context, state) {
             final projectsState = context
                 .watch<FabricatorPastProjectsCubit>()
+                .state;
+            final subscriptionState = context
+                .watch<FabricatorSubscriptionCubit>()
                 .state;
             final profile = _profileDataFromRemote(
               state.profile,
@@ -229,6 +287,10 @@ class _ProfilePageState extends State<ProfilePage> {
                                   ),
                                   ProfileHeader(
                                     profile: profile,
+                                    subscriptionBadgeText:
+                                        _subscriptionBadgeTextFromViewData(
+                                          subscriptionState.viewData,
+                                        ),
                                     onAvatarTap: () {
                                       showFabricatorProfilePhotoViewer(
                                         context,
@@ -333,12 +395,14 @@ class _ProfilePageState extends State<ProfilePage> {
 class ProfileHeader extends StatelessWidget {
   const ProfileHeader({
     required this.profile,
+    required this.subscriptionBadgeText,
     required this.onAvatarTap,
     required this.onEdit,
     super.key,
   });
 
   final ProfileData profile;
+  final String subscriptionBadgeText;
   final VoidCallback onAvatarTap;
   final VoidCallback onEdit;
 
@@ -359,7 +423,15 @@ class ProfileHeader extends StatelessWidget {
             onEdit: onEdit,
           ),
           const SizedBox(height: 12),
-          ProfessionChip(text: profile.profession),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ProfessionChip(text: profile.profession),
+              if (subscriptionBadgeText.trim().isNotEmpty)
+                SubscriptionBadge(text: subscriptionBadgeText),
+            ],
+          ),
           const SizedBox(height: 17),
           Text(
             profile.name,
@@ -504,6 +576,45 @@ class ProfessionChip extends StatelessWidget {
         children: [
           const Icon(
             Icons.assignment_rounded,
+            size: 14,
+            color: AppPalette.greenLeft,
+          ),
+          const SizedBox(width: 6),
+          Text(
+            text,
+            style: GoogleFonts.poppins(
+              color: AppPalette.strongText,
+              fontSize: 12.5,
+              height: 1,
+              letterSpacing: -0.15,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class SubscriptionBadge extends StatelessWidget {
+  const SubscriptionBadge({required this.text, super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 28,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFDCFCE7),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.workspace_premium_rounded,
             size: 14,
             color: AppPalette.greenLeft,
           ),
