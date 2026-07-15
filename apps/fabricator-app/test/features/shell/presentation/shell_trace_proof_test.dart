@@ -79,6 +79,7 @@ void main() {
             availability: FabricatorShellAvailability.available,
             currentUserId: 'fab-trace-user',
             displayName: 'Trace Fabricator',
+            profileImageUrl: '',
           ),
         ),
       ),
