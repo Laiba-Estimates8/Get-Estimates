@@ -13,6 +13,7 @@ import 'package:app/shared/models/homeowner_auth_access.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
+import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -262,7 +263,24 @@ class _HomeownerProfileView extends StatelessWidget {
                           children: [
                             Row(
                               children: [
-                                _avatar(data, profile.name),
+                                InkWell(
+                                  onTap: () {
+                                    _logAction(
+                                      'profile_open_my_profile',
+                                      AppRouter.homeOwnerMyProfile,
+                                    );
+                                    AppRouter.push(
+                                      context,
+                                      AppRouter.homeOwnerMyProfile,
+                                    );
+                                  },
+                                  customBorder: const CircleBorder(),
+                                  child: _avatar(
+                                    data,
+                                    profile.name,
+                                    profile.photoUrl,
+                                  ),
+                                ),
                                 SizedBox(width: data.sx(16)),
                                 Expanded(
                                   child: Column(
@@ -591,7 +609,7 @@ class _HomeownerProfileView extends StatelessWidget {
     );
   }
 
-  Widget _avatar(ResponsivePageData data, String name) {
+  Widget _avatar(ResponsivePageData data, String name, String photoUrl) {
     final parts = name
         .trim()
         .split(RegExp(r'\s+'))
@@ -616,6 +634,21 @@ class _HomeownerProfileView extends StatelessWidget {
         ),
       ),
       alignment: Alignment.center,
+      clipBehavior: Clip.antiAlias,
+      child: photoUrl.trim().isNotEmpty
+          ? FirestoreImage(
+              uri: photoUrl,
+              fit: BoxFit.cover,
+              width: double.infinity,
+              height: double.infinity,
+              placeholder: _avatarInitials(data, initials),
+            )
+          : _avatarInitials(data, initials),
+    );
+  }
+
+  Widget _avatarInitials(ResponsivePageData data, String initials) {
+    return Center(
       child: Text(
         initials,
         style: TextStyle(
