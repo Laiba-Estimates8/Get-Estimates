@@ -214,6 +214,22 @@
   text-align: center;
 }
 
+.fabricator-public-status-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.fabricator-public-section-warning {
+  padding: 14px 18px;
+  border: 1px solid #ead69b;
+  border-radius: 16px;
+  color: #6d560d;
+  background: #fff8df;
+}
+
 .fabricator-public-panel h3,
 .fabricator-public-empty h3,
 .fabricator-public-status-card h1 {

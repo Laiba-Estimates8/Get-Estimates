@@ -13,6 +13,7 @@ admin.initializeApp();
 
 import {enrichBidProjectTaxonomyOnWrite, backfillAllBidProjectTaxonomy} from "./bid_project_taxonomy_enrich";
 import {listFabricatorOpenBidProjects} from "./fabricator_bid_marketplace";
+import {submitFabricatorPublicReview} from "./fabricator_public_review";
 import {
   getFabricatorBidProjectContext,
   getFabricatorBidChatMessages,
@@ -55,6 +56,7 @@ export {
   sendFabricatorBidChatMessage,
   sendFabricatorSupportMessage,
   submitFabricatorBid,
+  submitFabricatorPublicReview,
   verifyHybridOtp,
   cleanupDeletedStoryMedia,
   cleanupExpiredStories,

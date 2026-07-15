@@ -1,5 +1,16 @@
 const DEFAULT_FIREBASE_PROJECT_ID = "get-estimates-pk";
 const DEFAULT_FIREBASE_WEB_API_KEY = "AIzaSyBX7GXW_JgTvpFjNcbnLi0OTCQGdozXJgM";
+const DEFAULT_PUBLIC_REVIEW_FUNCTION_URL =
+  "https://us-central1-get-estimates-pk.cloudfunctions.net/submitFabricatorPublicReview";
+
+export class FabricatorProfileApiError extends Error {
+  constructor(message, { status = 0, code = "unknown" } = {}) {
+    super(message);
+    this.name = "FabricatorProfileApiError";
+    this.status = status;
+    this.code = code;
+  }
+}
 
 function readEnv(name) {
   return import.meta.env?.[name]?.toString().trim() ?? "";
@@ -10,6 +21,36 @@ function getFirebaseConfig() {
     projectId: readEnv("VITE_FIREBASE_PROJECT_ID") || DEFAULT_FIREBASE_PROJECT_ID,
     apiKey: readEnv("VITE_FIREBASE_WEB_API_KEY") || DEFAULT_FIREBASE_WEB_API_KEY,
   };
+}
+
+function getPublicReviewEndpoint() {
+  const configured = readEnv("VITE_PUBLIC_REVIEW_API_URL");
+  if (configured) return configured;
+  if (typeof window !== "undefined" && ["localhost", "127.0.0.1"].includes(window.location.hostname)) {
+    return DEFAULT_PUBLIC_REVIEW_FUNCTION_URL;
+  }
+  return "/api/fabricator-public-review";
+}
+
+async function fetchWithTimeout(url, options, timeoutMs = 15000) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, {...options, signal: controller.signal});
+  } catch (error) {
+    if (error?.name === "AbortError") {
+      throw new FabricatorProfileApiError(
+        "The request took too long. Please check your connection and try again.",
+        {code: "timeout"},
+      );
+    }
+    throw new FabricatorProfileApiError(
+      "We could not reach Get Estimates. Please check your connection and try again.",
+      {code: "network"},
+    );
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 function firestoreValueToJs(value) {
@@ -89,7 +130,7 @@ async function runStructuredQuery(
         .map((part) => encodeURIComponent(part))
         .join("/")}`
     : "";
-  const response = await fetch(
+  const response = await fetchWithTimeout(
     `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents${encodedParentPath}:runQuery?key=${apiKey}`,
     {
       method: "POST",
@@ -106,7 +147,14 @@ async function runStructuredQuery(
   );
 
   if (!response.ok) {
-    throw new Error(`Firestore query failed with ${response.status}`);
+    const payload = await response.json().catch(() => ({}));
+    const backendStatus = payload?.error?.status?.toString().toLowerCase() || "query_failed";
+    throw new FabricatorProfileApiError(
+      response.status === 403
+        ? "This profile is not available publicly."
+        : "We could not load this profile section right now.",
+      {status: response.status, code: backendStatus},
+    );
   }
 
   const rows = await response.json();
@@ -150,11 +198,14 @@ export async function loadFabricatorPublicProfile(slug) {
   );
 
   if (!profileDocs.length) {
-    throw new Error("Fabricator profile not found.");
+    throw new FabricatorProfileApiError("This fabricator profile is not available.", {
+      status: 404,
+      code: "profile_not_found",
+    });
   }
 
   const profile = profileDocs[0];
-  const [publicReviewsRaw, homeownerReviewsRaw, pastProjectsRaw] = await Promise.all([
+  const sectionResults = await Promise.allSettled([
     runStructuredQuery(
       [{ collectionId: "fabricator_public_reviews" }],
       {
@@ -221,6 +272,15 @@ export async function loadFabricatorPublicProfile(slug) {
       `fabricators/${profile.id}`,
     ),
   ]);
+  const [publicReviewsResult, homeownerReviewsResult, pastProjectsResult] = sectionResults;
+  const publicReviewsRaw = publicReviewsResult.status === "fulfilled" ? publicReviewsResult.value : [];
+  const homeownerReviewsRaw = homeownerReviewsResult.status === "fulfilled" ? homeownerReviewsResult.value : [];
+  const pastProjectsRaw = pastProjectsResult.status === "fulfilled" ? pastProjectsResult.value : [];
+  const unavailableSections = [
+    publicReviewsResult.status === "rejected" ? "public reviews" : "",
+    homeownerReviewsResult.status === "rejected" ? "homeowner reviews" : "",
+    pastProjectsResult.status === "rejected" ? "past projects" : "",
+  ].filter(Boolean);
 
   const publicReviews = publicReviewsRaw
     .map((row) => mapReviewRow(row, "public"))
@@ -262,6 +322,7 @@ export async function loadFabricatorPublicProfile(slug) {
       averageRating: Number(homeownerStats.averageRating) || 0,
       reviewCount: Number(homeownerStats.reviewCount) || homeownerReviews.length,
     },
+    unavailableSections,
     pastProjects: pastProjectsRaw
       .filter((item) => item.isPublishedOnProfile !== false)
       .sort((left, right) => (Number(left.displayOrder) || 0) - (Number(right.displayOrder) || 0))
@@ -288,30 +349,29 @@ export async function submitFabricatorPublicReview({
   city,
   rating,
 }) {
-  const { projectId, apiKey } = getFirebaseConfig();
-  const response = await fetch(
-    `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/fabricator_public_reviews?key=${apiKey}`,
+  const response = await fetchWithTimeout(
+    getPublicReviewEndpoint(),
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        fields: {
-          fabricatorId: { stringValue: String(fabricatorId ?? "").trim() },
-          fabricatorSlug: { stringValue: String(fabricatorSlug ?? "").trim() },
-          displayName: { stringValue: String(displayName ?? "").trim() },
-          reviewText: { stringValue: String(reviewText ?? "").trim() },
-          city: { stringValue: String(city ?? "").trim() },
-          rating: { doubleValue: Number(rating) || 0 },
-          status: { stringValue: "published" },
-          source: { stringValue: "website_public_profile" },
-          submittedAt: { timestampValue: new Date().toISOString() },
-        },
+        fabricatorId: String(fabricatorId ?? "").trim(),
+        fabricatorSlug: String(fabricatorSlug ?? "").trim(),
+        displayName: String(displayName ?? "").trim(),
+        reviewText: String(reviewText ?? "").trim(),
+        city: String(city ?? "").trim(),
+        rating: Number(rating) || 0,
+        website: "",
       }),
     },
   );
 
   if (!response.ok) {
-    throw new Error(`Firestore returned ${response.status} while saving the review.`);
+    const payload = await response.json().catch(() => ({}));
+    throw new FabricatorProfileApiError(
+      payload?.error || "We could not save your review right now. Please try again.",
+      {status: response.status, code: "review_submission_failed"},
+    );
   }
 
   return response.json();
