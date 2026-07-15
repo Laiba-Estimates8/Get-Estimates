@@ -42,6 +42,10 @@
           "function": "supportChatIngress"
         },
         {
+          "source": "api/fabricator-public-review",
+          "function": "submitFabricatorPublicReview"
+        },
+        {
           "source": "**",
           "destination": "/index.html"
         }

@@ -4,7 +4,6 @@ import {onDocumentCreated, onDocumentDeleted} from "firebase-functions/v2/firest
 import {onSchedule} from "firebase-functions/v2/scheduler";
 
 const db = admin.firestore();
-const bucket = admin.storage().bucket();
 
 function trimOrEmpty(value: unknown): string {
   return String(value ?? "").trim();
@@ -17,7 +16,9 @@ function toDataString(value: unknown): string {
 async function deleteStorageObject(storagePath: string): Promise<void> {
   if (!storagePath) return;
   try {
-    await bucket.file(storagePath).delete({ignoreNotFound: true});
+    // Resolve Storage inside the handler so Firebase function discovery does
+    // not require bucket configuration while importing the backend bundle.
+    await admin.storage().bucket().file(storagePath).delete({ignoreNotFound: true});
   } catch (error) {
     logger.warn("story storage delete failed", {storagePath, error});
   }

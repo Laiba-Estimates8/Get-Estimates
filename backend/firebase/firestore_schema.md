@@ -137,7 +137,8 @@ Past-project access note:
 Public review note:
 
 - `fabricator_public_reviews` is publicly readable only for `published` entries
-- temporary public intake writes can originate from website or app review forms, while moderation remains elevated
+- anonymous website intake is handled by `submitFabricatorPublicReview`, which validates the public profile and writes the review plus daily/aggregate counters atomically
+- direct client review creation requires an authenticated user; moderation remains elevated
 - `fabricator_homeowner_reviews` also become publicly readable only after publication so verified project feedback can render separately on profile pages
 
 Subscription note:

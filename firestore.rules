@@ -1625,7 +1625,9 @@ service cloud.firestore {
           )
         )
       );
-      allow create: if
+      // Anonymous website reviews are validated and counted atomically by the
+      // public review Cloud Function. Direct client writes require sign-in.
+      allow create: if isSignedIn() &&
         request.resource.data.fabricatorId is string &&
         request.resource.data.fabricatorId != '' &&
         request.resource.data.fabricatorSlug is string &&

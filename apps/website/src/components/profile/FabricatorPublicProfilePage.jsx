@@ -90,6 +90,14 @@ function EmptyState({ title, body }) {
   );
 }
 
+function SafeImage({ src, alt, fallback }) {
+  const [failedSrc, setFailedSrc] = useState("");
+  const failed = Boolean(src) && failedSrc === src;
+
+  if (!src || failed) return fallback;
+  return <img src={src} alt={alt} loading="lazy" onError={() => setFailedSrc(src)} />;
+}
+
 export function FabricatorPublicProfilePage({ slug }) {
   const [profile, setProfile] = useState(null);
   const [errorMessage, setErrorMessage] = useState("");
@@ -173,7 +181,7 @@ export function FabricatorPublicProfilePage({ slug }) {
     setSubmitSuccess("");
 
     try {
-      await submitFabricatorPublicReview({
+      const submission = await submitFabricatorPublicReview({
         fabricatorId: profile.id,
         fabricatorSlug: profile.slug,
         displayName,
@@ -182,7 +190,7 @@ export function FabricatorPublicProfilePage({ slug }) {
         rating,
       });
 
-      const optimisticReview = {
+      const optimisticReview = submission.review ?? {
         id: `local-${Date.now()}`,
         reviewerName: displayName,
         city,
@@ -195,19 +203,16 @@ export function FabricatorPublicProfilePage({ slug }) {
         if (!current) return current;
         const nextCount = (Number(current.publicStats?.reviewCount) || 0) + 1;
         const currentAverage = Number(current.publicStats?.averageRating) || 0;
-        const nextAverage =
-          nextCount <= 0
-            ? rating
-            : ((currentAverage * (nextCount - 1)) + rating) / nextCount;
+        const calculatedAverage = ((currentAverage * (nextCount - 1)) + rating) / nextCount;
 
         return {
           ...current,
           publicReviews: [optimisticReview, ...(current.publicReviews ?? [])],
-          publicStats: {
-            averageRating: nextAverage,
+          publicStats: submission.publicStats ?? {
+            averageRating: calculatedAverage,
             reviewCount: nextCount,
           },
-          publicReviewsDailyReceived:
+          publicReviewsDailyReceived: Number(submission.publicReviewsDailyReceived) ||
             (Number(current.publicReviewsDailyReceived) || 0) + 1,
         };
       });
@@ -246,9 +251,14 @@ export function FabricatorPublicProfilePage({ slug }) {
         <div className="fabricator-public-status-card">
           <h1>Profile unavailable</h1>
           <p>{errorMessage}</p>
-          <a className="fabricator-public-button" href="/">
-            Back to Get Estimates
-          </a>
+          <div className="fabricator-public-status-card__actions">
+            <button className="fabricator-public-button" type="button" onClick={() => window.location.reload()}>
+              Try again
+            </button>
+            <a className="fabricator-public-button fabricator-public-button--secondary" href="/">
+              Back to Get Estimates
+            </a>
+          </div>
         </div>
       </div>
     );
@@ -264,12 +274,12 @@ export function FabricatorPublicProfilePage({ slug }) {
           </a>
           <div className="fabricator-public-hero__grid">
             <div className="fabricator-public-hero__identity">
-              <div className="fabricator-public-hero__avatar" aria-hidden="true">
-                {profile.profileImageUrl ? (
-                  <img src={profile.profileImageUrl} alt={profile.displayName} />
-                ) : (
-                  <span>{profile.displayName.slice(0, 1).toUpperCase()}</span>
-                )}
+              <div className="fabricator-public-hero__avatar">
+                <SafeImage
+                  src={profile.profileImageUrl}
+                  alt={`${profile.displayName} profile`}
+                  fallback={<span aria-hidden="true">{profile.displayName.slice(0, 1).toUpperCase()}</span>}
+                />
               </div>
               <div>
                 <span className="fabricator-public-section__eyebrow">
@@ -321,6 +331,11 @@ export function FabricatorPublicProfilePage({ slug }) {
       </header>
 
       <main className="fabricator-public-shell fabricator-public-main">
+        {profile.unavailableSections?.length ? (
+          <div className="fabricator-public-section-warning" role="status">
+            The profile loaded, but {profile.unavailableSections.join(", ")} could not be refreshed. Please try again shortly.
+          </div>
+        ) : null}
         <section className="fabricator-public-section">
           <SectionHeader
             eyebrow="About"
@@ -358,11 +373,11 @@ export function FabricatorPublicProfilePage({ slug }) {
               {profile.pastProjects.map((project) => (
                 <article key={project.id} className="fabricator-public-project-card">
                   <div className="fabricator-public-project-card__image">
-                    {project.imageUrl ? (
-                      <img src={project.imageUrl} alt={project.title} />
-                    ) : (
-                      <span>Project preview</span>
-                    )}
+                    <SafeImage
+                      src={project.imageUrl}
+                      alt={project.title}
+                      fallback={<span>Project preview</span>}
+                    />
                   </div>
                   <div className="fabricator-public-project-card__body">
                     <h3>{project.title}</h3>
