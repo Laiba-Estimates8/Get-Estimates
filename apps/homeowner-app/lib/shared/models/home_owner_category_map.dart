@@ -148,7 +148,8 @@ class HomeOwnerCategoryMap {
   static const mainGate = HomeOwnerCategoryItem(
     id: 'main_gate',
     label: 'Main Gate',
-    svgAsset: 'assets/images/home_owner_doors_gate_category_icon.svg',
+    // svgAsset: 'assets/images/home_owner_doors_gate_category_icon.svg',
+    pngAsset: 'assets/icons_260715/main_gate_inner.png',
     flowKind: 'mainGate',
     flowLabel: 'Main Gate',
     preserveSvgColors: true,
@@ -156,7 +157,8 @@ class HomeOwnerCategoryMap {
   static const entranceDoor = HomeOwnerCategoryItem(
     id: 'entrance_door',
     label: 'Entrance Door',
-    svgAsset: 'assets/images/home_owner_entrance_door_tile_icon.svg',
+    // svgAsset: 'assets/images/home_owner_entrance_door_tile_icon.svg',
+    pngAsset: 'assets/icons_260715/entrance_door.png',
     flowKind: 'entranceDoor',
     flowLabel: 'Entrance Door',
     preserveSvgColors: true,
@@ -164,7 +166,8 @@ class HomeOwnerCategoryMap {
   static const roomDoor = HomeOwnerCategoryItem(
     id: 'room_door',
     label: 'Room Door',
-    svgAsset: 'assets/images/home_owner_room_door_tile_icon.svg',
+    // svgAsset: 'assets/images/home_owner_room_door_tile_icon.svg',
+    pngAsset: 'assets/icons_260715/room_door.png',
     flowKind: 'roomDoor',
     flowLabel: 'Room Door',
     preserveSvgColors: true,
@@ -206,7 +209,8 @@ class HomeOwnerCategoryMap {
   static const railingsSub = HomeOwnerCategoryItem(
     id: 'railings',
     label: 'Railings',
-    svgAsset: 'assets/images/home_owner_safety_grills_icon.svg',
+    // svgAsset: 'assets/images/home_owner_safety_grills_icon.svg',
+    pngAsset: 'assets/icons_260715/railings.png',
     flowKind: 'safetyGrills',
     flowLabel: 'Railings',
     preserveSvgColors: true,
@@ -214,7 +218,8 @@ class HomeOwnerCategoryMap {
   static const safetyGrillsSub = HomeOwnerCategoryItem(
     id: 'safety_grills',
     label: 'Safety Grills',
-    svgAsset: 'assets/images/home_owner_safety_grills_tile_icon.svg',
+    // svgAsset: 'assets/images/home_owner_safety_grills_tile_icon.svg',
+    pngAsset: 'assets/icons_260715/safety_grills.png',
     flowKind: 'safetyGrills',
     flowLabel: 'Safety Grills',
     preserveSvgColors: true,
@@ -229,7 +234,8 @@ class HomeOwnerCategoryMap {
   static const kitchenWardrobe = HomeOwnerCategoryItem(
     id: 'kitchen_wardrobe',
     label: 'Kitchen Wardrobe',
-    svgAsset: 'assets/images/home_owner_kitchen_wardrobe_icon.svg',
+    // svgAsset: 'assets/images/home_owner_kitchen_wardrobe_icon.svg',
+    pngAsset: 'assets/icons_260715/kitchen_wardrobe.png',
     flowKind: 'kitchenWardrobe',
     flowLabel: 'Kitchen Wardrobe',
     preserveSvgColors: true,
@@ -237,7 +243,8 @@ class HomeOwnerCategoryMap {
   static const clothingWardrobe = HomeOwnerCategoryItem(
     id: 'clothing_wardrobe',
     label: 'Clothing Wardrobe',
-    svgAsset: 'assets/images/home_owner_clothing_wardrobe_icon.svg',
+    // svgAsset: 'assets/images/home_owner_clothing_wardrobe_icon.svg',
+    pngAsset: 'assets/icons_260715/clothing_wardrobe.png',
     flowKind: 'clothingWardrobe',
     flowLabel: 'Clothing Wardrobe',
     preserveSvgColors: true,
@@ -245,7 +252,8 @@ class HomeOwnerCategoryMap {
   static const aluminumPanel = HomeOwnerCategoryItem(
     id: 'aluminum_panel',
     label: 'Aluminum Panel',
-    svgAsset: 'assets/images/home_owner_aluminium_panel_icon.svg',
+    // svgAsset: 'assets/images/home_owner_aluminium_panel_icon.svg',
+    pngAsset: 'assets/icons_260715/aluminum_panel.png',
     flowKind: 'aluminumPanel',
     flowLabel: 'Aluminum Panel',
     preserveSvgColors: true,
