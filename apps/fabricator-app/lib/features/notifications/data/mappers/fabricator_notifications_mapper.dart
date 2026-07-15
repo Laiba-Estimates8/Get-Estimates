@@ -9,6 +9,9 @@ extension FabricatorNotificationRemoteModelMapper
       title: title,
       body: body,
       type: type,
+      action: action,
+      storyId: storyId,
+      ownerId: ownerId,
       createdAt: createdAt,
       isRead: isRead,
     );

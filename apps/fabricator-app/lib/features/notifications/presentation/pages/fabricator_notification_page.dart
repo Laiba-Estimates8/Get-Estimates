@@ -11,6 +11,7 @@ import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:get_estimates_stories/get_estimates_stories.dart';
 
 class FabricatorNotificationPage extends StatelessWidget {
   const FabricatorNotificationPage({
@@ -154,65 +155,77 @@ class _NotificationCard extends StatelessWidget {
     final isDark = AppColors.isDark(context);
     final bubbleColor = _bubbleColorForType(item.type);
     final iconColor = _iconColorForType(item.type);
-    return Container(
-      height: data.sy(100).clamp(92.0, 108.0),
-      padding: EdgeInsets.symmetric(horizontal: data.sx(14)),
-      decoration: BoxDecoration(
-        color: isDark
-            ? AppColors.darkSurface.withValues(alpha: 0.92)
-            : const Color.fromRGBO(255, 255, 255, 0.7),
-        borderRadius: BorderRadius.circular(data.sr(20)),
-        border: Border.all(
-          color: isDark ? AppColors.darkBorder : Colors.transparent,
+    return InkWell(
+      borderRadius: BorderRadius.circular(data.sr(20)),
+      onTap: () {
+        if (item.action == 'story_reply' || item.action == 'story_reaction') {
+          PendingStoryLaunch.schedule(
+            storyId: item.storyId,
+            ownerId: item.ownerId,
+          );
+          context.goNamed(AppRouter.fabricatorInterface);
+        }
+      },
+      child: Container(
+        height: data.sy(100).clamp(92.0, 108.0),
+        padding: EdgeInsets.symmetric(horizontal: data.sx(14)),
+        decoration: BoxDecoration(
+          color: isDark
+              ? AppColors.darkSurface.withValues(alpha: 0.92)
+              : const Color.fromRGBO(255, 255, 255, 0.7),
+          borderRadius: BorderRadius.circular(data.sr(20)),
+          border: Border.all(
+            color: isDark ? AppColors.darkBorder : Colors.transparent,
+          ),
         ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: data.sr(72).clamp(62.0, 72.0),
-            height: data.sr(72).clamp(62.0, 72.0),
-            decoration: BoxDecoration(
-              color: bubbleColor,
-              shape: BoxShape.circle,
+        child: Row(
+          children: [
+            Container(
+              width: data.sr(72).clamp(62.0, 72.0),
+              height: data.sr(72).clamp(62.0, 72.0),
+              decoration: BoxDecoration(
+                color: bubbleColor,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                item.isRead
+                    ? Icons.notifications_none_rounded
+                    : Icons.notifications_active_rounded,
+                color: iconColor,
+                size: data.sr(34).clamp(26.0, 34.0),
+              ),
             ),
-            child: Icon(
-              item.isRead
-                  ? Icons.notifications_none_rounded
-                  : Icons.notifications_active_rounded,
-              color: iconColor,
-              size: data.sr(34).clamp(26.0, 34.0),
-            ),
-          ),
-          SizedBox(width: data.sx(18)),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.title,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: data.sp(14).clamp(12.0, 14.0),
-                    color: AppColors.textFor(context),
-                    height: 1.2,
+            SizedBox(width: data.sx(18)),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.title,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: data.sp(14).clamp(12.0, 14.0),
+                      color: AppColors.textFor(context),
+                      height: 1.2,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                SizedBox(height: data.sy(8)),
-                Text(
-                  _formatTimeAgo(item.createdAt),
-                  style: TextStyle(
-                    fontWeight: FontWeight.w400,
-                    fontSize: data.sp(12).clamp(10.0, 12.0),
-                    color: AppColors.mutedFor(context),
+                  SizedBox(height: data.sy(8)),
+                  Text(
+                    _formatTimeAgo(item.createdAt),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w400,
+                      fontSize: data.sp(12).clamp(10.0, 12.0),
+                      color: AppColors.mutedFor(context),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

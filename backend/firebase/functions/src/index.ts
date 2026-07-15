@@ -30,6 +30,12 @@ import {
 import {resolveOtpAuthResult} from "./otp_auth";
 import {onThumbnailCreated} from "./thumbnail_url_stamp";
 import {requestHybridOtp, verifyHybridOtp} from "./whatsapp_otp";
+import {
+  cleanupDeletedStoryMedia,
+  cleanupExpiredStories,
+  notifyOnStoryReaction,
+  notifyOnStoryReply,
+} from "./stories";
 
 export {
   enrichBidProjectTaxonomyOnWrite,
@@ -41,6 +47,8 @@ export {
   getFabricatorSupportThread,
   listFabricatorOpenBidProjects,
   onThumbnailCreated,
+  notifyOnStoryReaction,
+  notifyOnStoryReply,
   requestHybridOtp,
   resolveOtpAuthResult,
   sendHomeownerBidChatMessage,
@@ -48,6 +56,8 @@ export {
   sendFabricatorSupportMessage,
   submitFabricatorBid,
   verifyHybridOtp,
+  cleanupDeletedStoryMedia,
+  cleanupExpiredStories,
 };
 
 const groqApiKey = defineSecret("GROQ_API_KEY");

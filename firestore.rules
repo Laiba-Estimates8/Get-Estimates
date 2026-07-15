@@ -1778,6 +1778,70 @@ service cloud.firestore {
     // User notifications. Each user can only read/update their own notifications.
     // Homeowners can create notifications for themselves (e.g., estimate saved).
     // Admin/support can read and write all notifications.
+    match /stories/{storyId} {
+      allow read: if isSignedIn() && hasAnyRole(['homeowner', 'fabricator']);
+      allow create: if isSignedIn() &&
+        request.resource.data.ownerId == request.auth.uid &&
+        request.resource.data.ownerType is string &&
+        request.resource.data.ownerType in ['homeowner', 'fabricator'] &&
+        hasRole(request.resource.data.ownerType) &&
+        request.resource.data.mediaType is string &&
+        request.resource.data.mediaType in ['image', 'video'] &&
+        request.resource.data.durationMs is int &&
+        request.resource.data.durationMs >= 0 &&
+        request.resource.data.durationMs <= 60000;
+      allow update, delete: if isSignedIn() &&
+        resource.data.ownerId == request.auth.uid;
+
+      match /views/{viewerId} {
+        allow create, update: if isSignedIn() &&
+          viewerId == request.auth.uid;
+        allow read: if isSignedIn() &&
+          request.auth.uid == get(
+            /databases/$(database)/documents/stories/$(storyId)
+          ).data.ownerId;
+      }
+
+      match /reactions/{senderId} {
+        allow create, update: if isSignedIn() &&
+          senderId == request.auth.uid;
+        allow read: if isSignedIn() &&
+          (
+            request.auth.uid == senderId ||
+            request.auth.uid == get(
+              /databases/$(database)/documents/stories/$(storyId)
+            ).data.ownerId
+          );
+      }
+    }
+
+    match /users/{uid}/storyViews/{storyId} {
+      allow read, create, update: if isSignedIn() &&
+        request.auth.uid == uid;
+    }
+
+    match /storyReplies/{replyId} {
+      allow create: if isSignedIn() &&
+        request.resource.data.senderId == request.auth.uid;
+      allow read: if isSignedIn() &&
+        (
+          resource.data.senderId == request.auth.uid ||
+          resource.data.storyOwnerId == request.auth.uid ||
+          isAdminOrSupport()
+        );
+      allow update: if isSignedIn() &&
+        resource.data.storyOwnerId == request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'read'
+        ]);
+    }
+
+    match /storyReports/{reportId} {
+      allow create: if isSignedIn() &&
+        request.resource.data.reporterId == request.auth.uid;
+      allow read, update, delete: if isSignedIn() && isAdminOrSupport();
+    }
+
     match /notifications/{notificationId} {
       allow get: if isSignedIn() && (
         notificationOwnedByCaller(resource.data) ||

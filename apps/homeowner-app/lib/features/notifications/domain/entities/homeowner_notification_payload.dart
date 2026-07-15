@@ -5,6 +5,8 @@ enum HomeownerNotificationAction {
   fabricatorChat,
   supportChat,
   bidReceived,
+  storyReply,
+  storyReaction,
 }
 
 const kHomeownerNotificationActionKey = 'action';
@@ -22,6 +24,10 @@ HomeownerNotificationAction parseHomeownerNotificationAction(String? raw) {
       return HomeownerNotificationAction.supportChat;
     case 'bid_received':
       return HomeownerNotificationAction.bidReceived;
+    case 'story_reply':
+      return HomeownerNotificationAction.storyReply;
+    case 'story_reaction':
+      return HomeownerNotificationAction.storyReaction;
     default:
       return HomeownerNotificationAction.unknown;
   }
@@ -39,6 +45,10 @@ String homeownerNotificationActionValue(HomeownerNotificationAction action) {
       return 'support_chat';
     case HomeownerNotificationAction.bidReceived:
       return 'bid_received';
+    case HomeownerNotificationAction.storyReply:
+      return 'story_reply';
+    case HomeownerNotificationAction.storyReaction:
+      return 'story_reaction';
     case HomeownerNotificationAction.unknown:
       return '';
   }
@@ -64,6 +74,10 @@ class HomeownerNotificationPayload {
   String get vendorId => (_data['vendorId'] ?? '').toString().trim();
 
   String get peerTitle => (_data['peerTitle'] ?? 'Chat').toString();
+
+  String get storyId => (_data['storyId'] ?? '').toString().trim();
+
+  String get ownerId => (_data['ownerId'] ?? '').toString().trim();
 
   static Map<String, dynamic> fabricatorChat({
     required String bidProjectId,

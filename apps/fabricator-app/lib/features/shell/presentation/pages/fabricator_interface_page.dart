@@ -30,6 +30,7 @@ import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:get_estimates_stories/get_estimates_stories.dart';
 
 class FabricatorInterfacePage extends StatefulWidget {
   const FabricatorInterfacePage({super.key});
@@ -219,6 +220,7 @@ class _FabricatorDashboardScroll extends StatefulWidget {
 
 class _FabricatorDashboardScrollState extends State<_FabricatorDashboardScroll>
     with SingleTickerProviderStateMixin {
+  final StoriesRepository _storiesRepository = FirebaseStoriesRepository();
   bool _heavyBodyMounted = false;
   Animation<double>? _entryRouteAnimation;
   AnimationStatusListener? _entryRouteStatusListener;
@@ -406,7 +408,19 @@ class _FabricatorDashboardScrollState extends State<_FabricatorDashboardScroll>
                         ),
                       ),
                       Padding(
-                        padding: EdgeInsets.only(top: data.sy(26)),
+                        padding: EdgeInsets.fromLTRB(
+                          hPad,
+                          data.sy(18),
+                          hPad,
+                          0,
+                        ),
+                        child: InstagramStoriesStrip(
+                          repository: _storiesRepository,
+                          ownerType: StoryOwnerType.fabricator,
+                        ),
+                      ),
+                      Padding(
+                        padding: EdgeInsets.only(top: data.sy(22)),
                         child: RepaintBoundary(
                           child: AnimatedSwitcher(
                             duration: _heavyFadeDuration,

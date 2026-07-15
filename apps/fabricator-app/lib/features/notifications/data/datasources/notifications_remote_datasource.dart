@@ -237,6 +237,9 @@ class NotificationsRemoteDataSource {
     final title = _firstNonEmpty(data['title'], data['body'], 'Notification');
     final body = _firstNonEmpty(data['body'], data['message'], title);
     final type = data['type']?.toString().trim() ?? 'general';
+    final action = data['action']?.toString().trim() ?? '';
+    final storyId = data['storyId']?.toString().trim() ?? '';
+    final ownerId = data['ownerId']?.toString().trim() ?? '';
     final createdAt = _parseDateTime(data['createdAt']);
     final isRead = data['isRead'] == true || data['read'] == true;
     return FabricatorNotificationRemoteModel(
@@ -244,6 +247,9 @@ class NotificationsRemoteDataSource {
       title: title,
       body: body,
       type: type,
+      action: action,
+      storyId: storyId,
+      ownerId: ownerId,
       createdAt: createdAt,
       isRead: isRead,
     );

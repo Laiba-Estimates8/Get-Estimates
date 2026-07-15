@@ -26,6 +26,7 @@ import 'package:app/shared/widgets/home_owner_saved_preview_grid.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
+import 'package:get_estimates_stories/get_estimates_stories.dart';
 
 import 'package:flutter/foundation.dart'
     show ValueListenable, defaultTargetPlatform, kIsWeb, TargetPlatform;
@@ -261,6 +262,7 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
     with SingleTickerProviderStateMixin {
   final HomeownerDashboardSupport _dashboardSupport =
       HomeownerDashboardSupport();
+  final StoriesRepository _storiesRepository = FirebaseStoriesRepository();
   StreamSubscription<Object?>? _authSub;
   StreamSubscription<List<HomeownerSavedEstimateRecord>>? _estimatesSub;
   StreamSubscription<String?>? _userProfileSub;
@@ -657,7 +659,19 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
                         ),
                       ),
                       Padding(
-                        padding: EdgeInsets.only(top: data.sy(26)),
+                        padding: EdgeInsets.fromLTRB(
+                          hPad,
+                          data.sy(18),
+                          hPad,
+                          0,
+                        ),
+                        child: InstagramStoriesStrip(
+                          repository: _storiesRepository,
+                          ownerType: StoryOwnerType.homeowner,
+                        ),
+                      ),
+                      Padding(
+                        padding: EdgeInsets.only(top: data.sy(22)),
                         child: RepaintBoundary(
                           child: AnimatedSwitcher(
                             duration: _heavyFadeDuration,

@@ -5,6 +5,7 @@ import 'package:app/features/auth/application/use_cases/homeowner_auth_session_u
 import 'package:app/features/notifications/data/repositories/homeowner_notifications_repository.dart';
 import 'package:app/features/notifications/domain/entities/homeowner_notification_payload.dart';
 import 'package:flutter/material.dart';
+import 'package:get_estimates_stories/get_estimates_stories.dart';
 
 final HomeownerNotificationsRepository _notificationsRepository =
     HomeownerNotificationsRepository();
@@ -127,6 +128,16 @@ Future<void> navigateFromHomeOwnerNotificationData(
       AppRouter.homeOwnerLiveChat,
       arguments: const {'mode': 'support'},
     );
+    return;
+  }
+
+  if (action == HomeownerNotificationAction.storyReply ||
+      action == HomeownerNotificationAction.storyReaction) {
+    PendingStoryLaunch.schedule(
+      storyId: payload.storyId,
+      ownerId: payload.ownerId,
+    );
+    await AppRouter.push(context, AppRouter.homeOwnerInterface);
     return;
   }
 

@@ -391,6 +391,23 @@ service firebase.storage {
         request.resource.size < 25 * 1024 * 1024;
     }
 
+    match /stories/{ownerType}/{uid}/{fileName} {
+      allow read: if isSignedIn() && hasAnyRole(['homeowner', 'fabricator']);
+      allow create, update: if isSignedIn() &&
+        request.auth.uid == uid &&
+        hasRole(ownerType) &&
+        request.resource != null &&
+        request.resource.size <= 50 * 1024 * 1024 &&
+        (
+          request.resource.contentType.matches('image/.*') ||
+          request.resource.contentType.matches('video/.*')
+        );
+      allow delete: if isSignedIn() && (
+        request.auth.uid == uid ||
+        isAdminOrSupport()
+      );
+    }
+
     // Default deny
     match /{allPaths=**} {
       allow read, write: if false;
