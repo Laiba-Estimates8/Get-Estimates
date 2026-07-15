@@ -49,7 +49,7 @@ class _HomeOwnerLetsCalculateDoorsGatePageState
   static final _items = [
     _NeedEstimateItem(
       label: HomeOwnerCategoryMap.mainGate.label,
-      svgAsset: HomeOwnerCategoryMap.mainGate.svgAsset!,
+      svgAsset: HomeOwnerCategoryMap.mainGate.svgAsset,
       pngAsset: HomeOwnerCategoryMap.mainGate.pngAsset,
       preserveSvgColors: HomeOwnerCategoryMap.mainGate.preserveSvgColors,
       fallbackIcon: Icons.garage_outlined,
@@ -58,14 +58,14 @@ class _HomeOwnerLetsCalculateDoorsGatePageState
     ),
     _NeedEstimateItem(
       label: HomeOwnerCategoryMap.entranceDoor.label,
-      svgAsset: HomeOwnerCategoryMap.entranceDoor.svgAsset!,
+      svgAsset: HomeOwnerCategoryMap.entranceDoor.svgAsset,
       pngAsset: HomeOwnerCategoryMap.entranceDoor.pngAsset,
       preserveSvgColors: HomeOwnerCategoryMap.entranceDoor.preserveSvgColors,
       fallbackIcon: Icons.door_front_door_outlined,
     ),
     _NeedEstimateItem(
       label: HomeOwnerCategoryMap.roomDoor.label,
-      svgAsset: HomeOwnerCategoryMap.roomDoor.svgAsset!,
+      svgAsset: HomeOwnerCategoryMap.roomDoor.svgAsset,
       pngAsset: HomeOwnerCategoryMap.roomDoor.pngAsset,
       preserveSvgColors: HomeOwnerCategoryMap.roomDoor.preserveSvgColors,
       fallbackIcon: Icons.meeting_room_outlined,
@@ -191,7 +191,10 @@ class _HomeOwnerLetsCalculateDoorsGatePageState
                                             : BlendMode.srcIn,
                                         errorBuilder:
                                             (context, error, stackTrace) {
-                                              if (item.disableSvgFallback) {
+                                              final svgAsset =
+                                                  item.svgAsset?.trim() ?? '';
+                                              if (item.disableSvgFallback ||
+                                                  svgAsset.isEmpty) {
                                                 return Icon(
                                                   item.fallbackIcon,
                                                   color: currentIconTint,
@@ -199,7 +202,7 @@ class _HomeOwnerLetsCalculateDoorsGatePageState
                                                 );
                                               }
                                               return homeOwnerMintTileEmbeddedSvg(
-                                                asset: item.svgAsset,
+                                                asset: svgAsset,
                                                 side: side,
                                                 selected: selected,
                                                 preserveSvgColors:
@@ -209,8 +212,16 @@ class _HomeOwnerLetsCalculateDoorsGatePageState
                                             },
                                       );
                                     }
+                                    final svgAsset = item.svgAsset?.trim() ?? '';
+                                    if (svgAsset.isEmpty) {
+                                      return Icon(
+                                        item.fallbackIcon,
+                                        color: currentIconTint,
+                                        size: side * 0.72,
+                                      );
+                                    }
                                     return homeOwnerMintTileEmbeddedSvg(
-                                      asset: item.svgAsset,
+                                      asset: svgAsset,
                                       side: side,
                                       selected: selected,
                                       preserveSvgColors: item.preserveSvgColors,
@@ -258,7 +269,7 @@ class _HomeOwnerLetsCalculateDoorsGatePageState
 class _NeedEstimateItem {
   const _NeedEstimateItem({
     required this.label,
-    required this.svgAsset,
+    this.svgAsset,
     required this.fallbackIcon,
     this.pngAsset,
     this.preserveSvgColors = false,
@@ -267,7 +278,7 @@ class _NeedEstimateItem {
   });
 
   final String label;
-  final String svgAsset;
+  final String? svgAsset;
   final IconData fallbackIcon;
   final String? pngAsset;
   final bool preserveSvgColors;
