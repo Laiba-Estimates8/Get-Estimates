@@ -37,7 +37,7 @@ class HomeOwnerCategoryMap {
     id: 'doors_gate',
     label: 'Doors & Gate',
     svgAsset: 'assets/images/home_owner_doors_gate_category_icon.svg',
-    pngAsset: 'assets/icons_260715/entrance_door.png',
+    pngAsset: 'assets/icons_260715/main_gate.png',
     preserveSvgColors: true,
     tabIconScale: 1.22,
   );
@@ -45,7 +45,7 @@ class HomeOwnerCategoryMap {
     id: 'windows',
     label: 'Windows',
     svgAsset: 'assets/images/home_owner_windows_icon.svg',
-    pngAsset: 'assets/icons_260715/window.png',
+    pngAsset: 'assets/icons_260715/window_wooden.png',
     preserveSvgColors: true,
   );
 
@@ -68,28 +68,28 @@ class HomeOwnerCategoryMap {
     id: railingsGrillsHubCategoryId,
     label: 'Railings & Grills',
     svgAsset: 'assets/images/home_owner_safety_grills_icon.svg',
-    pngAsset: 'assets/icons_260715/grills.png',
+    pngAsset: 'assets/icons_260715/railing_and_grills_outer.png',
     preserveSvgColors: true,
   );
   static const wardrobePanelsMain = HomeOwnerCategoryItem(
     id: 'wardrobe_panels',
     label: 'Wardrobe & Panels',
     svgAsset: 'assets/images/home_owner_wardrobes_panels_icon.svg',
-    pngAsset: 'assets/icons_260715/wardrobe.png',
+    pngAsset: 'assets/icons_260715/wardrobe_and_panel_outer.png',
     preserveSvgColors: true,
   );
   static const spaceDesignerMain = HomeOwnerCategoryItem(
     id: 'space_designer',
     label: 'Space Designer',
     svgAsset: 'assets/images/home_owner_space_designer_icon.svg',
-    pngAsset: 'assets/icons_260715/3d_space.png',
+    pngAsset: 'assets/icons_260715/space_designer.png',
     preserveSvgColors: true,
   );
   static const ceilingsMain = HomeOwnerCategoryItem(
     id: 'ceilings',
     label: 'Ceilings',
     svgAsset: 'assets/images/home_owner_ceilings_icon.svg',
-    pngAsset: 'assets/icons_260715/ceiling.png',
+    pngAsset: 'assets/icons_260715/ceiling_outer.png',
     preserveSvgColors: true,
     // New asset fills the viewBox more than Space Designer; scale down to match visual weight.
     tabIconScale: 0.92,
@@ -104,6 +104,7 @@ class HomeOwnerCategoryMap {
     id: 'architecture',
     label: 'Architecture',
     svgAsset: architecturePlotIconSvg,
+    pngAsset: 'assets/icons_260715/architecture.png',
     preserveSvgColors: false,
   );
 
