@@ -288,14 +288,22 @@ export async function loadFabricatorPublicProfile(slug) {
   const homeownerReviews = homeownerReviewsRaw
     .map((row) => mapReviewRow(row, "homeowner"))
     .sort(newestFirst);
-  const publicStats = profile.publicReviewStats ?? {
-    averageRating: averageFor(publicReviews),
-    reviewCount: publicReviews.length,
-  };
-  const homeownerStats = profile.homeownerReviewStats ?? {
-    averageRating: averageFor(homeownerReviews),
-    reviewCount: homeownerReviews.length,
-  };
+  const storedPublicStats = profile.publicReviewStats;
+  const storedHomeownerStats = profile.homeownerReviewStats;
+  const publicStats =
+    publicReviews.length > 0 && Number(storedPublicStats?.averageRating) <= 0
+      ? { averageRating: averageFor(publicReviews), reviewCount: publicReviews.length }
+      : storedPublicStats ?? {
+          averageRating: averageFor(publicReviews),
+          reviewCount: publicReviews.length,
+        };
+  const homeownerStats =
+    homeownerReviews.length > 0 && Number(storedHomeownerStats?.averageRating) <= 0
+      ? { averageRating: averageFor(homeownerReviews), reviewCount: homeownerReviews.length }
+      : storedHomeownerStats ?? {
+          averageRating: averageFor(homeownerReviews),
+          reviewCount: homeownerReviews.length,
+        };
 
   return {
     id: profile.id,
