@@ -1,53 +1,54 @@
-const SECTION_RULES = [
-  { title: "Material", pattern: /\bmaterials?\b/i },
-  { title: "Specification", pattern: /\bspecifications?\b|\bgauge\b|\bsections?\b/i },
-  { title: "Features", pattern: /\bfeatures?\b/i },
-  { title: "Finish", pattern: /\bfinish(?:es)?\b|\bpaint\b|\bpolish\b|\blaminate\b|\bpowder coating\b|\btexture\b/i },
-  { title: "Usage", pattern: /\buseful\b|\bsuitable\b|\bcustomers?\b|\bpractical product option\b/i },
-  { title: "Recommendation", pattern: /\brecommend(?:ed|ation|ations)?\b/i },
-];
+const ALLOWED_DESCRIPTION_TAGS = new Set([
+  "H1",
+  "H2",
+  "H3",
+  "H4",
+  "H5",
+  "H6",
+  "P",
+  "BR",
+  "STRONG",
+  "B",
+  "EM",
+  "I",
+  "UL",
+  "OL",
+  "LI",
+  "SPAN",
+]);
 
-function splitPreviewSentences(text) {
-  return text
-    .split(/(?<=[.!?])\s+/)
-    .map((sentence) => sentence.trim())
-    .filter(Boolean);
-}
+function sanitizeDescriptionHtml(html) {
+  if (typeof html !== "string" || !html.trim()) return "";
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(html, "text/html");
 
-function getSectionTitle(sentence, index) {
-  if (index === 0) return "Description";
-  return SECTION_RULES.find((rule) => rule.pattern.test(sentence))?.title || "Description";
-}
-
-function buildDescriptionSections(text) {
-  const sentences = splitPreviewSentences(text);
-  if (!sentences.length) return [];
-
-  return sentences.reduce((sections, sentence, index) => {
-    const title = getSectionTitle(sentence, index);
-    const existing = sections.find((section) => section.title === title);
-    if (existing) {
-      existing.body = `${existing.body} ${sentence}`;
-      return sections;
+  doc.body.querySelectorAll("*").forEach((node) => {
+    if (!ALLOWED_DESCRIPTION_TAGS.has(node.tagName)) {
+      node.replaceWith(...node.childNodes);
+      return;
     }
-    sections.push({ title, body: sentence });
-    return sections;
-  }, []);
+    [...node.attributes].forEach((attr) => node.removeAttribute(attr.name));
+  });
+
+  return doc.body.innerHTML.trim();
 }
 
-export default function ProductPreviewDescription({ text }) {
-  const fallbackText = "No description provided yet.";
-  const cleanText = typeof text === "string" && text.trim() ? text.trim() : fallbackText;
-  const sections = buildDescriptionSections(cleanText);
+export default function ProductPreviewDescription({ text, html }) {
+  const safeHtml = sanitizeDescriptionHtml(html);
+  if (safeHtml) {
+    return (
+      <div
+        className="img-modal-preview-text img-modal-preview-text--html"
+        dangerouslySetInnerHTML={{ __html: safeHtml }}
+      />
+    );
+  }
+
+  const cleanText = typeof text === "string" && text.trim() ? text.trim() : "No description provided yet.";
 
   return (
     <div className="img-modal-preview-text">
-      {sections.map((section, index) => (
-        <section key={`${section.title}-${index}`} className="img-modal-preview-description-section">
-          <h4 className="img-modal-preview-description-heading">{section.title}</h4>
-          <p>{section.body}</p>
-        </section>
-      ))}
+      <p>{cleanText}</p>
     </div>
   );
 }

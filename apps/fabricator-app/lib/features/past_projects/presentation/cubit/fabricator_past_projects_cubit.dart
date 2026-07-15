@@ -87,15 +87,17 @@ class FabricatorPastProjectsCubit extends Cubit<FabricatorPastProjectsState> {
     return _loadProject(projectId);
   }
 
-  Future<void> saveProject(FabricatorPastProject project) async {
+  Future<bool> saveProject(FabricatorPastProject project) async {
     emit(state.copyWith(saving: true, clearError: true));
     try {
       await _saveProject(project);
       emit(state.copyWith(saving: false, clearError: true));
+      return true;
     } catch (_) {
       emit(
         state.copyWith(saving: false, error: 'Failed to save past project.'),
       );
+      return false;
     }
   }
 

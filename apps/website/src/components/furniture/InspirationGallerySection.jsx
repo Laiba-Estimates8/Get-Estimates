@@ -26,7 +26,6 @@ export function InspirationGallerySection() {
   const motionStyle = {
     transform: `translateX(${tx}${slideUnit}) translateY(${(1 - progress) * 20}px) scale(${0.94 + progress * 0.06}) rotate(${(1 - progress) * 0.8}deg)`,
     opacity: 0.2 + progress * 0.8,
-    filter: `blur(${(1 - progress) * 6}px)`,
   };
 
   useEffect(() => {

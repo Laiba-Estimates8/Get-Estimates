@@ -13,7 +13,6 @@ export function NewsletterSection() {
   const motionStyle = {
     transform: `translateX(${tx}${slideUnit}) translateY(${(1 - progress) * 18}px) scale(${0.94 + progress * 0.06}) rotate(${-(1 - progress) * 0.8}deg)`,
     opacity: 0.2 + progress * 0.8,
-    filter: `blur(${(1 - progress) * 6}px)`,
   };
 
   const handleSubmit = async (event) => {

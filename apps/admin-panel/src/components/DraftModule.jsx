@@ -239,6 +239,7 @@ export default function DraftModule() {
         item.title,
         item.description,
         item.descriptionText,
+        item.descriptionHtml,
         item.category,
         item.categoryId,
         item.categoryLabel,
@@ -345,7 +346,7 @@ export default function DraftModule() {
     setEditReplacePreviewUrl("");
     setEditForm({
       title: item.title || "",
-      description: item.description || "",
+      description: item.descriptionText || item.description || "",
       categoryId: item.categoryId || "",
       subCategoryId: item.subCategoryId || "",
       tagsText: (item.tags || []).join(", "),
@@ -399,9 +400,13 @@ export default function DraftModule() {
           (s) => s.id === editForm.subCategoryId
         )?.label || "";
 
+      const nextDescription = editForm.description.trim();
+      const originalDescription = (editItem.descriptionText || editItem.description || "").trim();
       const patch = {
         title: editForm.title.trim(),
-        description: editForm.description.trim(),
+        description: nextDescription,
+        descriptionText: nextDescription,
+        descriptionHtml: nextDescription === originalDescription ? editItem.descriptionHtml || "" : "",
         categoryId: editForm.categoryId,
         category: mainCategoryLabel,
         subCategoryId: editForm.subCategoryId,
@@ -803,7 +808,7 @@ export default function DraftModule() {
                     className="text-xs text-[var(--admin-text-muted)] line-clamp-3 leading-relaxed"
                     title={item.description || "No description provided."}
                   >
-                    {item.description || "No description provided."}
+                    {item.descriptionText || item.description || "No description provided."}
                   </p>
                 </div>
 
@@ -947,7 +952,10 @@ export default function DraftModule() {
                     ) : null}
                   </div>
                 ) : null}
-                <ProductPreviewDescription text={previewItem.description} />
+                <ProductPreviewDescription
+                  text={previewItem.descriptionText || previewItem.description}
+                  html={previewItem.descriptionHtml}
+                />
                 {Array.isArray(previewItem.tags) && previewItem.tags.length ? (
                   <div className="img-modal-preview-tag-row">
                     {previewItem.tags.slice(0, 6).map((tag, idx) => (

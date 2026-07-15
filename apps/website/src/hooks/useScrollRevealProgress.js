@@ -11,7 +11,8 @@ const NARROW_SLIDE_MQ = "(max-width: 1024px)";
 export function useScrollRevealProgress(options = {}) {
   const { endLineRatio = 0.22, easing = 0.26 } = options;
   const ref = useRef(null);
-  const frameRef = useRef(0);
+  const scheduleFrameRef = useRef(0);
+  const animateFrameRef = useRef(0);
   const targetProgressRef = useRef(0);
   const progressRef = useRef(0);
   const [progress, setProgress] = useState(0);
@@ -28,7 +29,7 @@ export function useScrollRevealProgress(options = {}) {
   }, []);
 
   const tick = useCallback(function animate() {
-    frameRef.current = 0;
+    animateFrameRef.current = 0;
 
     const next = targetProgressRef.current;
     const current = progressRef.current;
@@ -44,7 +45,7 @@ export function useScrollRevealProgress(options = {}) {
     progressRef.current = eased;
     setProgress(eased);
 
-    frameRef.current = requestAnimationFrame(animate);
+    animateFrameRef.current = requestAnimationFrame(animate);
   }, [easing]);
 
   const compute = useCallback(() => {
@@ -73,45 +74,24 @@ export function useScrollRevealProgress(options = {}) {
     p = Math.min(1, Math.max(0, p));
     targetProgressRef.current = p;
 
-    if (!frameRef.current) {
-      frameRef.current = requestAnimationFrame(tick);
+    if (!animateFrameRef.current) {
+      animateFrameRef.current = requestAnimationFrame(tick);
     }
   }, [endLineRatio, tick]);
 
   const schedule = useCallback(() => {
-    if (frameRef.current) return;
-    frameRef.current = requestAnimationFrame(() => {
-      frameRef.current = 0;
+    if (scheduleFrameRef.current) return;
+    scheduleFrameRef.current = requestAnimationFrame(() => {
+      scheduleFrameRef.current = 0;
       compute();
     });
   }, [compute]);
 
   useEffect(() => {
     const scrollOpts = { passive: true, capture: true };
-    const targets = [window, document, document.documentElement, document.body].filter(Boolean);
-
-    const attach = () => {
-      for (const t of targets) {
-        t.addEventListener("scroll", schedule, scrollOpts);
-      }
-      if (window.visualViewport) {
-        window.visualViewport.addEventListener("scroll", schedule, scrollOpts);
-        window.visualViewport.addEventListener("resize", schedule, scrollOpts);
-      }
-    };
-
-    const detach = () => {
-      for (const t of targets) {
-        t.removeEventListener("scroll", schedule, scrollOpts);
-      }
-      if (window.visualViewport) {
-        window.visualViewport.removeEventListener("scroll", schedule, scrollOpts);
-        window.visualViewport.removeEventListener("resize", schedule, scrollOpts);
-      }
-    };
-
-    attach();
+    window.addEventListener("scroll", schedule, scrollOpts);
     window.addEventListener("resize", schedule, { passive: true });
+    window.visualViewport?.addEventListener("resize", schedule, { passive: true });
 
     requestAnimationFrame(() => {
       requestAnimationFrame(schedule);
@@ -119,11 +99,16 @@ export function useScrollRevealProgress(options = {}) {
     schedule();
 
     return () => {
-      detach();
+      window.removeEventListener("scroll", schedule, scrollOpts);
       window.removeEventListener("resize", schedule, { passive: true });
-      if (frameRef.current) {
-        cancelAnimationFrame(frameRef.current);
-        frameRef.current = 0;
+      window.visualViewport?.removeEventListener("resize", schedule, { passive: true });
+      if (scheduleFrameRef.current) {
+        cancelAnimationFrame(scheduleFrameRef.current);
+        scheduleFrameRef.current = 0;
+      }
+      if (animateFrameRef.current) {
+        cancelAnimationFrame(animateFrameRef.current);
+        animateFrameRef.current = 0;
       }
     };
   }, [schedule]);

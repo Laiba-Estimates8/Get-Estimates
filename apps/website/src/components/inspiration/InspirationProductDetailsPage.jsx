@@ -28,6 +28,59 @@ function isLockedFloorPlanImage(imageUrl = "") {
   ].some((token) => value.includes(token));
 }
 
+const ALLOWED_DESCRIPTION_TAGS = new Set([
+  "H1",
+  "H2",
+  "H3",
+  "H4",
+  "H5",
+  "H6",
+  "P",
+  "BR",
+  "STRONG",
+  "B",
+  "EM",
+  "I",
+  "UL",
+  "OL",
+  "LI",
+  "SPAN",
+]);
+
+function sanitizeDescriptionHtml(html) {
+  if (typeof html !== "string" || !html.trim()) return "";
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(html, "text/html");
+  doc.body.querySelectorAll("*").forEach((node) => {
+    if (!ALLOWED_DESCRIPTION_TAGS.has(node.tagName)) {
+      node.replaceWith(...node.childNodes);
+      return;
+    }
+    [...node.attributes].forEach((attr) => node.removeAttribute(attr.name));
+  });
+  return doc.body.innerHTML.trim();
+}
+
+function FormattedDescription({ text, html }) {
+  const safeHtml = sanitizeDescriptionHtml(html);
+  if (safeHtml) {
+    return (
+      <div
+        className="inspiration-detail__description inspiration-detail__description--html"
+        dangerouslySetInnerHTML={{ __html: safeHtml }}
+      />
+    );
+  }
+
+  if (!text?.trim()) return null;
+
+  return (
+    <div className="inspiration-detail__description">
+      <p>{text}</p>
+    </div>
+  );
+}
+
 export function InspirationProductDetailsPage() {
   const [item, setItem] = useState(null);
   const [product, setProduct] = useState(null);
@@ -89,10 +142,17 @@ export function InspirationProductDetailsPage() {
     [displayItem, product],
   );
   const detailDescription =
+    product?.descriptionText ||
     product?.description ||
+    displayItem?.descriptionText ||
     displayItem?.description ||
     "Thoughtfully selected inspiration for your next project.";
-  const shouldCollapse = detailDescription.length > 220;
+  const detailDescriptionHtml =
+    product?.descriptionHtml ||
+    displayItem?.descriptionHtml ||
+    "";
+  const hasDescriptionHtml = Boolean(detailDescriptionHtml.trim());
+  const shouldCollapse = !hasDescriptionHtml && detailDescription.length > 220;
   const shownDescription =
     expanded || !shouldCollapse
       ? detailDescription
@@ -317,7 +377,10 @@ export function InspirationProductDetailsPage() {
                     ))}
                   </div>
 
-                  <p className="inspiration-detail__description">{shownDescription}</p>
+                  <FormattedDescription
+                    text={shownDescription}
+                    html={detailDescriptionHtml}
+                  />
                   {shouldCollapse ? (
                     <button
                       type="button"
@@ -339,7 +402,7 @@ export function InspirationProductDetailsPage() {
                   <img src="/estimates-logo-white-text-transparent.png?v=1" alt="Get Estimates" className="est-furn-footer__logo-img" />
                 </div>
                 <p className="est-furn-footer__tagline">
-                  Elegant furniture, clear estimates, and white-glove delivery for rooms that feel thoughtfully finished.
+                  {FOOTER.tagline}
                 </p>
               </div>
               <div className="est-furn-footer__cols">

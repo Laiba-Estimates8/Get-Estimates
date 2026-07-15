@@ -2,6 +2,7 @@ import { startTransition, useCallback, useDeferredValue, useEffect, useMemo, use
 import { useOutletContext } from "react-router-dom";
 import {
   deleteInspirationGalleryItem,
+  backfillGalleryDescriptionHtml,
   getHomeownerCategoriesAdminView,
   listInspirationGalleryItems,
   normalizeMaterialPricePerSqft,
@@ -16,7 +17,102 @@ import {
   syncProductsToGallery,
   updateInspirationGalleryItem,
 } from "../firebase/services";
-import { toFriendlyError } from "../utils/format";
+import { formatDate, toFriendlyError } from "../utils/format";
+
+const ALLOWED_DESCRIPTION_TAGS = new Set([
+  "H1",
+  "H2",
+  "H3",
+  "H4",
+  "H5",
+  "H6",
+  "P",
+  "BR",
+  "STRONG",
+  "B",
+  "EM",
+  "I",
+  "UL",
+  "OL",
+  "LI",
+  "SPAN",
+]);
+
+function sanitizeDescriptionHtml(html) {
+  if (typeof html !== "string" || !html.trim()) return "";
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(html, "text/html");
+  doc.body.querySelectorAll("*").forEach((node) => {
+    if (!ALLOWED_DESCRIPTION_TAGS.has(node.tagName)) {
+      node.replaceWith(...node.childNodes);
+      return;
+    }
+    [...node.attributes].forEach((attr) => node.removeAttribute(attr.name));
+  });
+  return doc.body.innerHTML.trim();
+}
+
+function plainTextToDescriptionHtml(text) {
+  const value = String(text ?? "").trim();
+  if (!value) return "";
+  const doc = document.implementation.createHTMLDocument("");
+  const parts = value.split(/\n{2,}/).map((part) => part.trim()).filter(Boolean);
+  return parts
+    .map((part) => {
+      const p = doc.createElement("p");
+      p.textContent = part;
+      return p.outerHTML;
+    })
+    .join("");
+}
+
+function readEditableDescriptionText(element) {
+  return String(element?.innerText ?? "")
+    .replace(/\u00a0/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+function RichDescriptionEditor({ html, text, className, onChange }) {
+  const ref = useRef(null);
+  const lastSourceRef = useRef("");
+  const sourceHtml = sanitizeDescriptionHtml(html) || plainTextToDescriptionHtml(text);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (lastSourceRef.current === sourceHtml) return;
+    el.innerHTML = sourceHtml;
+    lastSourceRef.current = sourceHtml;
+  }, [sourceHtml]);
+
+  const emitChange = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    const nextHtml = sanitizeDescriptionHtml(el.innerHTML);
+    if (nextHtml !== el.innerHTML.trim()) {
+      el.innerHTML = nextHtml;
+    }
+    lastSourceRef.current = nextHtml;
+    onChange({
+      description: readEditableDescriptionText(el),
+      descriptionHtml: nextHtml,
+    });
+  }, [onChange]);
+
+  return (
+    <div
+      ref={ref}
+      className={`${className} admin-rich-description-editor min-h-[116px] overflow-auto`}
+      contentEditable
+      role="textbox"
+      aria-multiline="true"
+      onInput={emitChange}
+      onBlur={emitChange}
+      suppressContentEditableWarning
+    />
+  );
+}
 
 function parseTagsInput(value) {
   return String(value ?? "")
@@ -692,6 +788,7 @@ function InspirationGalleryManagePage() {
   const [editForm, setEditForm] = useState({
     title: "",
     description: "",
+    descriptionHtml: "",
     mainCategoryId: "",
     subCategoryId: "",
     tagsText: "",
@@ -996,7 +1093,8 @@ function InspirationGalleryManagePage() {
     editArchLockBaselineRef.current = {};
     setEditForm({
       title: row.title,
-      description: row.description,
+      description: row.descriptionText || row.description,
+      descriptionHtml: row.descriptionHtml || "",
       mainCategoryId: mainId,
       subCategoryId: subId,
       tagsText: row.tags.length ? row.tags.join(", ") : row.tag,
@@ -1073,6 +1171,7 @@ function InspirationGalleryManagePage() {
     setEditForm({
       title: "",
       description: "",
+      descriptionHtml: "",
       mainCategoryId: "",
       subCategoryId: "",
       tagsText: "",
@@ -1176,9 +1275,14 @@ function InspirationGalleryManagePage() {
         linkedProductId &&
         editGalleryImageOrder.length > 0;
 
+      const nextDescription = editForm.description.trim();
+      const originalDescription = (editItem.descriptionText || editItem.description || "").trim();
+      const nextDescriptionHtml = String(editForm.descriptionHtml ?? "").trim();
       const patch = {
         title: editForm.title.trim(),
-        description: editForm.description.trim(),
+        description: nextDescription,
+        descriptionText: nextDescription,
+        descriptionHtml: nextDescriptionHtml || (nextDescription === originalDescription ? editItem.descriptionHtml || "" : ""),
         categoryId: editForm.mainCategoryId,
         category: main?.label ?? editItem.category ?? "General",
         subCategoryId: editForm.subCategoryId,
@@ -1445,6 +1549,32 @@ function InspirationGalleryManagePage() {
             }}
           >
             {syncing ? "Syncing…" : "Sync from Products"}
+          </button>
+          <button
+            className="btn btn-outline shrink-0 transition-colors duration-150 hover:border-[var(--admin-accent)]/45 hover:bg-[rgba(63,127,98,0.07)] active:scale-[0.98] disabled:opacity-50 disabled:hover:bg-transparent"
+            type="button"
+            disabled={syncing || loading}
+            onClick={async () => {
+              if (!window.confirm("Fill missing description HTML for old gallery and product items?")) return;
+              setSyncing(true);
+              setError("");
+              setMessage("");
+              try {
+                const result = await backfillGalleryDescriptionHtml();
+                const errNote = result.errors.length ? ` (${result.errors.length} item${result.errors.length === 1 ? "" : "s"} failed)` : "";
+                setMessage(
+                  `HTML fill complete — ${result.updated} updated, ${result.skipped} skipped. ` +
+                    `Gallery: ${result.gallery.updated} updated. Products: ${result.products.updated} updated.${errNote}`,
+                );
+                await loadItems();
+              } catch {
+                setError("HTML fill failed. Please try again.");
+              } finally {
+                setSyncing(false);
+              }
+            }}
+          >
+            Fill old HTML
           </button>
           <button
             className="btn btn-outline shrink-0 transition-colors duration-150 hover:border-[var(--admin-accent)]/45 hover:bg-[rgba(63,127,98,0.07)] active:scale-[0.98] disabled:opacity-50 disabled:hover:bg-transparent"
@@ -1719,6 +1849,9 @@ function InspirationGalleryManagePage() {
                 <p className="muted text-[11px] m-0">
                   Approved by: <span className="text-[var(--admin-text)]">{row.approvedByEmail || row.approvedByName || row.approvedBy || row.createdByEmail || row.createdBy || "—"}</span>
                 </p>
+                <p className="muted text-[11px] m-0">
+                  Approved on: <span className="text-[var(--admin-text)]">{row.approvedAtMs ? formatDate(row.approvedAtMs) : "—"}</span>
+                </p>
                 <p className="muted text-[11px] m-0 font-mono">
                   SKU: <span className="text-[var(--admin-text)]">{row.sku || "—"}</span>
                 </p>
@@ -1809,11 +1942,17 @@ function InspirationGalleryManagePage() {
               </label>
               <label className="grid w-full gap-1.5">
                 <span className={igEditLabelClass}>Description</span>
-                <textarea
-                  className={`${igEditFieldClass} min-h-[88px] resize-y`}
-                  rows={3}
-                  value={editForm.description}
-                  onChange={(e) => setEditForm((f) => ({ ...f, description: e.target.value }))}
+                <RichDescriptionEditor
+                  className={igEditFieldClass}
+                  text={editForm.description}
+                  html={editForm.descriptionHtml || editItem?.descriptionHtml || ""}
+                  onChange={(next) =>
+                    setEditForm((f) => ({
+                      ...f,
+                      description: next.description,
+                      descriptionHtml: next.descriptionHtml,
+                    }))
+                  }
                 />
               </label>
               <label className="grid w-full gap-1.5">

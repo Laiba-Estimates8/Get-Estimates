@@ -35,6 +35,17 @@ const Duration _kFirestoreProductFetchTimeout = Duration(seconds: 30);
 /// Warm every slide URI (product galleries are typically under 20 images).
 const int _kPrecacheAllSlidesLimit = 999;
 
+String _decodeDescriptionHtmlText(String value) {
+  return value
+      .replaceAll('&nbsp;', ' ')
+      .replaceAll('&amp;', '&')
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&#39;', "'")
+      .replaceAll('&apos;', "'");
+}
+
 /// Route arguments, parsed from [Map] in a [Future.microtask] (not in [AppRouter]).
 @immutable
 class _InspirationProductDetailsViewModel {
@@ -51,6 +62,7 @@ class _InspirationProductDetailsViewModel {
     this.architectureImageKinds = const <String>[],
     this.architectureLayoutLocked = const <bool>[],
     this.description = '',
+    this.descriptionHtml = '',
     this.displayTags = const [],
     this.materialType = 'UPVC',
     this.isSafetyGrillsFlow = false,
@@ -99,6 +111,7 @@ class _InspirationProductDetailsViewModel {
   final List<bool> architectureLayoutLocked;
 
   final String description;
+  final String descriptionHtml;
   final List<String> displayTags;
   final String materialType;
   final bool isSafetyGrillsFlow;
@@ -136,6 +149,7 @@ class _InspirationProductDetailsViewModel {
       ..remove('architectureImageKinds')
       ..remove('architectureLayoutLocked')
       ..remove('description')
+      ..remove('descriptionHtml')
       ..remove('displayTags')
       ..remove('homeownerEstimateName')
       ..remove('folderIconCodePoint')
@@ -186,6 +200,7 @@ class _InspirationProductDetailsViewModel {
       architectureImageKinds: architectureImageKinds,
       architectureLayoutLocked: architectureLayoutLocked,
       description: RouteArgs.string(args, 'description') ?? '',
+      descriptionHtml: RouteArgs.string(args, 'descriptionHtml') ?? '',
       displayTags: displayTags,
       materialType: RouteArgs.string(args, 'materialType') ?? 'UPVC',
       isSafetyGrillsFlow:
@@ -850,70 +865,70 @@ class _HomeOwnerInspirationProductDetailsPageState
           final showStickyFloater =
               showActionSection || showPayRemainingActionSection;
 
-        /// Clearance stacked above system home indicator — always reserve even when the
-        /// product action card is hidden, or the layout thinks the viewport is huge.
-        final stackedBottomInset =
-            data.homeOwnerShellNavOverlayHeight(context) + data.sy(8);
+          /// Clearance stacked above system home indicator — always reserve even when the
+          /// product action card is hidden, or the layout thinks the viewport is huge.
+          final stackedBottomInset =
+              data.homeOwnerShellNavOverlayHeight(context) + data.sy(8);
 
-        final stickyActionFloaterReserve = showStickyFloater
-            ? data.sy(92).clamp(76.0, 108.0)
-            : 0.0;
+          final stickyActionFloaterReserve = showStickyFloater
+              ? data.sy(92).clamp(76.0, 108.0)
+              : 0.0;
 
-        final gapBetweenContainers = data.sy(24);
+          final gapBetweenContainers = data.sy(24);
 
-        /// When expanded, omit the tall placeholder spacer under the card so the
-        /// description fills toward the overlays instead of hollow gray space.
-        final responsiveNavSpacer = _isReadMoreExpanded
-            ? data.sy(8)
-            : data.height * 0.2;
-        final heroHeightForLayout = _heroCarouselLogicalHeight(data);
-        final useTabletShowcaseLayout =
-            data.width >= 900 && data.width > (data.height * 1.05);
-        final mobileFixedPanelBottomReserve =
-            stackedBottomInset + stickyActionFloaterReserve + data.sy(8);
-        final viewportBottomFence =
-            (useTabletShowcaseLayout
-                ? stackedBottomInset +
-                    stickyActionFloaterReserve +
-                    gapBetweenContainers
-                : mobileFixedPanelBottomReserve) +
-            (_isReadMoreExpanded ? data.sy(4) : 0.0);
-        final chromeAboveDesc = _chromeAboveDescription(
-          data,
-          showTagsBeforeDescription: _visibleDisplayTags.isNotEmpty,
-          showArchitecturePrice: _isArchitecturePlotInspirationFlow,
-        );
-        final chromeBelowDesc =
-            data.sy(4) +
-            data.sy(22) +
-            data.sy(16); // gap, read-more line, card bottom inset
-        final descViewportTopOffset =
-            heroHeightForLayout + data.sy(16) + chromeAboveDesc;
+          /// When expanded, omit the tall placeholder spacer under the card so the
+          /// description fills toward the overlays instead of hollow gray space.
+          final responsiveNavSpacer = _isReadMoreExpanded
+              ? data.sy(8)
+              : data.height * 0.2;
+          final heroHeightForLayout = _heroCarouselLogicalHeight(data);
+          final useTabletShowcaseLayout =
+              data.width >= 900 && data.width > (data.height * 1.05);
+          final mobileFixedPanelBottomReserve =
+              stackedBottomInset + stickyActionFloaterReserve + data.sy(8);
+          final viewportBottomFence =
+              (useTabletShowcaseLayout
+                  ? stackedBottomInset +
+                        stickyActionFloaterReserve +
+                        gapBetweenContainers
+                  : mobileFixedPanelBottomReserve) +
+              (_isReadMoreExpanded ? data.sy(4) : 0.0);
+          final chromeAboveDesc = _chromeAboveDescription(
+            data,
+            showTagsBeforeDescription: _visibleDisplayTags.isNotEmpty,
+            showArchitecturePrice: _isArchitecturePlotInspirationFlow,
+          );
+          final chromeBelowDesc =
+              data.sy(4) +
+              data.sy(22) +
+              data.sy(16); // gap, read-more line, card bottom inset
+          final descViewportTopOffset =
+              heroHeightForLayout + data.sy(16) + chromeAboveDesc;
 
-        /// Raw slack under tags before read-more footer inside the white card.
-        final rawExpandedDescViewport =
-            data.height -
-            descViewportTopOffset -
-            viewportBottomFence -
-            chromeBelowDesc;
+          /// Raw slack under tags before read-more footer inside the white card.
+          final rawExpandedDescViewport =
+              data.height -
+              descViewportTopOffset -
+              viewportBottomFence -
+              chromeBelowDesc;
 
-        /// Clamp by layout and by a design cap so prose scrolls inside a compact box,
-        /// not "open" into a near full-screen slab that looks like the card inflated.
-        const expandedDescHardCapDp = 200.0;
-        final expandedHardCapPx = data
-            .sy(expandedDescHardCapDp)
-            .clamp(136.0, 248.0);
-        final expandedDescViewportHeight = math.min(
-          math.max(120.0, rawExpandedDescViewport),
-          expandedHardCapPx,
-        );
-        final stickyFloaterWidth = useTabletShowcaseLayout
-            ? homeOwnerConstrainedContentWidth(
-                data,
-                tabletWidthFactor: 0.82,
-                maxWidth: 920,
-              )
-            : data.width - data.sx(16);
+          /// Clamp by layout and by a design cap so prose scrolls inside a compact box,
+          /// not "open" into a near full-screen slab that looks like the card inflated.
+          const expandedDescHardCapDp = 200.0;
+          final expandedHardCapPx = data
+              .sy(expandedDescHardCapDp)
+              .clamp(136.0, 248.0);
+          final expandedDescViewportHeight = math.min(
+            math.max(120.0, rawExpandedDescViewport),
+            expandedHardCapPx,
+          );
+          final stickyFloaterWidth = useTabletShowcaseLayout
+              ? homeOwnerConstrainedContentWidth(
+                  data,
+                  tabletWidthFactor: 0.82,
+                  maxWidth: 920,
+                )
+              : data.width - data.sx(16);
           return Stack(
             fit: StackFit.expand,
             children: [
@@ -1287,6 +1302,7 @@ class _HomeOwnerInspirationProductDetailsPageState
       height: 1.4,
       fontWeight: FontWeight.w500,
     );
+    final descriptionText = hasDesc ? desc : 'No details';
 
     final card = Container(
       width: double.infinity,
@@ -1385,9 +1401,8 @@ class _HomeOwnerInspirationProductDetailsPageState
             _buildArchitecturePriceRow(data),
           SizedBox(height: data.sy(12)),
           if (!_isReadMoreExpanded)
-            Text(
-              hasDesc ? desc : 'No details',
-              style: textStyle,
+            RichText(
+              text: _buildDescriptionTextSpan(descriptionText, textStyle),
               maxLines: 4,
               overflow: TextOverflow.ellipsis,
             )
@@ -1397,9 +1412,8 @@ class _HomeOwnerInspirationProductDetailsPageState
                 behavior: const _HiddenScrollbarScrollBehavior(),
                 child: SingleChildScrollView(
                   physics: const BouncingScrollPhysics(),
-                  child: Text(
-                    hasDesc ? desc : 'No details',
-                    style: textStyle,
+                  child: RichText(
+                    text: _buildDescriptionTextSpan(descriptionText, textStyle),
                   ),
                 ),
               ),
@@ -1412,9 +1426,8 @@ class _HomeOwnerInspirationProductDetailsPageState
                 behavior: const _HiddenScrollbarScrollBehavior(),
                 child: SingleChildScrollView(
                   physics: const BouncingScrollPhysics(),
-                  child: Text(
-                    hasDesc ? desc : 'No details',
-                    style: textStyle,
+                  child: RichText(
+                    text: _buildDescriptionTextSpan(descriptionText, textStyle),
                   ),
                 ),
               ),
@@ -1446,6 +1459,106 @@ class _HomeOwnerInspirationProductDetailsPageState
       return card;
     }
     return SizedBox.expand(child: card);
+  }
+
+  TextSpan _buildDescriptionTextSpan(String text, TextStyle textStyle) {
+    final html = w.descriptionHtml.trim();
+    if (html.isEmpty) {
+      return TextSpan(text: text, style: textStyle);
+    }
+
+    final headingStyle = _descriptionHeadingStyle(textStyle);
+    final boldStyle = textStyle.copyWith(fontWeight: FontWeight.w800);
+    final italicStyle = textStyle.copyWith(fontStyle: FontStyle.italic);
+    final children = <TextSpan>[];
+    var isHeading = false;
+    var isBold = false;
+    var isItalic = false;
+
+    void addLineBreak({bool doubleBreak = false}) {
+      if (children.isEmpty) return;
+      final last = children.last.text ?? '';
+      if (last.endsWith('\n\n')) return;
+      if (last.endsWith('\n') && !doubleBreak) return;
+      children.add(
+        TextSpan(text: doubleBreak ? '\n\n' : '\n', style: textStyle),
+      );
+    }
+
+    TextStyle activeStyle() {
+      if (isHeading) return headingStyle;
+      if (isBold) return boldStyle;
+      if (isItalic) return italicStyle;
+      return textStyle;
+    }
+
+    for (final match in RegExp(r'<[^>]+>|[^<]+').allMatches(html)) {
+      final token = match.group(0) ?? '';
+      if (token.startsWith('<')) {
+        final raw = token
+            .replaceAll(RegExp(r'[<>/]'), '')
+            .trim()
+            .split(RegExp(r'\s+'))
+            .first
+            .toLowerCase();
+        final closing = token.startsWith('</');
+        if (RegExp(r'^h[1-6]$').hasMatch(raw)) {
+          if (closing) {
+            isHeading = false;
+            addLineBreak(doubleBreak: true);
+          } else {
+            addLineBreak(doubleBreak: true);
+            isHeading = true;
+          }
+        } else if (raw == 'p') {
+          if (closing) addLineBreak(doubleBreak: true);
+        } else if (raw == 'br') {
+          addLineBreak();
+        } else if (raw == 'strong' || raw == 'b') {
+          isBold = !closing;
+        } else if (raw == 'em' || raw == 'i') {
+          isItalic = !closing;
+        } else if (raw == 'li') {
+          if (!closing) {
+            addLineBreak();
+            children.add(TextSpan(text: '• ', style: textStyle));
+          } else {
+            addLineBreak();
+          }
+        } else if (raw == 'ul' || raw == 'ol') {
+          if (closing) addLineBreak(doubleBreak: true);
+        }
+        continue;
+      }
+
+      final value = _decodeDescriptionHtmlText(
+        token,
+      ).replaceAll(RegExp(r'\s+'), ' ');
+      if (value.trim().isNotEmpty) {
+        children.add(TextSpan(text: value, style: activeStyle()));
+      }
+    }
+    if (children.isEmpty) {
+      return TextSpan(text: text, style: textStyle);
+    }
+    return TextSpan(style: textStyle, children: _trimTrailingBreaks(children));
+  }
+
+  TextStyle _descriptionHeadingStyle(TextStyle textStyle) {
+    return textStyle.copyWith(
+      color: Theme.of(context).brightness == Brightness.dark
+          ? AppColors.darkText
+          : const Color(0xFF22141E),
+      fontWeight: FontWeight.w800,
+    );
+  }
+
+  List<TextSpan> _trimTrailingBreaks(List<TextSpan> spans) {
+    final next = [...spans];
+    while (next.isNotEmpty && (next.last.text ?? '').trim().isEmpty) {
+      next.removeLast();
+    }
+    return next;
   }
 
   Widget _buildTabletGalleryPanel(

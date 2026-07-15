@@ -9,6 +9,26 @@ import { ContactSection } from "./ContactSection";
 import { FaqSection } from "./FaqSection";
 import { FOOTER, TESTIMONIALS } from "../../data/furnitureDemo";
 
+const REVIEW_AVATAR_BACKGROUNDS = ["#d8f3dc", "#ece1cb", "#dfe7f2", "#f4dfdf", "#e4ead8"];
+const REVIEW_AVATARS = ["👩", "🧑", "👨", "👱", "👩‍🦱"];
+const REVIEW_TRACK = [...TESTIMONIALS, ...TESTIMONIALS, ...TESTIMONIALS];
+
+function renderRatingStars(rating = 5) {
+  return [1, 2, 3, 4, 5].map((star) => {
+    const fill = Math.max(0, Math.min(1, rating - star + 1));
+    return (
+      <span
+        key={star}
+        className="est-review__star"
+        aria-hidden="true"
+        style={{ "--star-fill": fill }}
+      >
+        ★
+      </span>
+    );
+  });
+}
+
 export function FurnitureDemoBody() {
   return (
     <>
@@ -29,32 +49,32 @@ export function FurnitureDemoBody() {
             Loved by homeowners
           </h2>
         </div>
-        <div className="est-reviews__grid">
-          {TESTIMONIALS.map((t, i) => (
-            <blockquote key={t.name} className="est-review">
-              <div className="est-review__stars" aria-label="5 out of 5 stars">
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <span key={n} className="est-review__star" aria-hidden="true">★</span>
-                ))}
-              </div>
-              <p className="est-review__text">{t.quote}</p>
-              <footer className="est-review__foot">
-                <div
-                  className="est-review__avatar"
-                  aria-hidden="true"
-                  style={{
-                    background: ["#d8f3dc", "#ece1cb", "#dfe7f2"][i],
-                  }}
-                >
-                  {["👩", "🧑", "👨"][i]}
+        <div className="est-reviews__viewport" aria-label="Sliding customer reviews">
+          <div className="est-reviews__track">
+            {REVIEW_TRACK.map((t, i) => (
+              <blockquote key={`${t.name}-${i}`} className="est-review">
+                <div className="est-review__stars" aria-label={`${t.rating} out of 5 stars`}>
+                  {renderRatingStars(t.rating)}
                 </div>
-                <div>
-                  <cite className="est-review__name">{t.name}</cite>
-                  <p className="est-review__role">{t.role}</p>
-                </div>
-              </footer>
-            </blockquote>
-          ))}
+                <p className="est-review__text">{t.quote}</p>
+                <footer className="est-review__foot">
+                  <div
+                    className="est-review__avatar"
+                    aria-hidden="true"
+                    style={{
+                      background: REVIEW_AVATAR_BACKGROUNDS[i % REVIEW_AVATAR_BACKGROUNDS.length],
+                    }}
+                  >
+                    {REVIEW_AVATARS[i % REVIEW_AVATARS.length]}
+                  </div>
+                  <div>
+                    <cite className="est-review__name">{t.name}</cite>
+                    <p className="est-review__role">{t.role}</p>
+                  </div>
+                </footer>
+              </blockquote>
+            ))}
+          </div>
         </div>
       </section>
       
@@ -73,7 +93,7 @@ export function FurnitureDemoBody() {
               <img src="/estimates-logo-white-text-transparent.png?v=1" alt="Get Estimates" className="est-furn-footer__logo-img" />
             </div>
             <p className="est-furn-footer__tagline">
-              Elegant furniture, clear estimates, and white-glove delivery for rooms that feel thoughtfully finished.
+              {FOOTER.tagline}
             </p>
             <div className="est-furn-footer__social">
               <a
