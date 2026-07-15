@@ -124,7 +124,7 @@ class HomeOwnerCategoryMap {
     id: 'home_third_architecture',
     label: 'Architecture',
     svgAsset: 'assets/images/home_owner_architecture_icon.svg',
-    pngAsset: 'assets/images/home_owner_architecture_icon@3x.png',
+    pngAsset: 'assets/icons_260715/architecture.png',
     preserveSvgColors: true,
     tabIconScale: 1.22,
   );
@@ -219,7 +219,7 @@ class HomeOwnerCategoryMap {
     id: 'safety_grills',
     label: 'Safety Grills',
     // svgAsset: 'assets/images/home_owner_safety_grills_tile_icon.svg',
-    pngAsset: 'assets/icons_260715/safety_grills.png',
+    pngAsset: 'assets/icons_260715/grills.png',
     flowKind: 'safetyGrills',
     flowLabel: 'Safety Grills',
     preserveSvgColors: true,
