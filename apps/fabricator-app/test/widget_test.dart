@@ -4,10 +4,14 @@ import 'package:app/core/di/injector.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/localization/app_localizations.dart';
 import 'package:app/core/result/result.dart';
+import 'package:app/features/auth/application/usecases/fabricator_auth_session_usecase.dart';
+import 'package:app/features/auth/domain/entities/fabricator_auth_access_state.dart';
 import 'package:app/features/profile/application/usecases/load_profile_usecase.dart';
+import 'package:app/features/profile/application/usecases/remove_profile_photo_usecase.dart';
 import 'package:app/features/profile/application/usecases/request_account_deletion_usecase.dart';
 import 'package:app/features/profile/application/usecases/sign_out_usecase.dart';
 import 'package:app/features/profile/application/usecases/update_profile_usecase.dart';
+import 'package:app/features/profile/application/usecases/update_profile_photo_usecase.dart';
 import 'package:app/features/profile/application/usecases/watch_profile_usecase.dart';
 import 'package:app/features/profile/domain/entities/fabricator_profile.dart';
 import 'package:app/features/profile/domain/entities/update_fabricator_profile_input.dart';
@@ -21,6 +25,10 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mocktail/mocktail.dart';
+
+class _MockFabricatorAuthSessionUseCase extends Mock
+    implements FabricatorAuthSessionUseCase {}
 
 class _FakeProfileRepository implements ProfileRepository {
   static const profile = FabricatorProfile(
@@ -29,12 +37,24 @@ class _FakeProfileRepository implements ProfileRepository {
     phoneNumber: '+923001112233',
     email: 'ali@example.com',
     about: 'About',
+    workCategoryCode: 'FWC-2',
+    workCategoryLabel: 'Steel & Iron',
     hasPasswordProvider: true,
   );
 
   @override
   Future<Result<FabricatorProfile>> loadProfile({String? userId}) async {
     return const Success(profile);
+  }
+
+  @override
+  Future<Result<FabricatorProfile>> loadPublicProfileBySlug(String slug) async {
+    return const Success(profile);
+  }
+
+  @override
+  Future<Result<void>> removeCurrentProfilePhoto() async {
+    return const Success<void>(null);
   }
 
   @override
@@ -51,6 +71,11 @@ class _FakeProfileRepository implements ProfileRepository {
   Future<Result<void>> updateCurrentProfile(
     UpdateFabricatorProfileInput input,
   ) async {
+    return const Success<void>(null);
+  }
+
+  @override
+  Future<Result<void>> updateCurrentProfilePhoto(String localPath) async {
     return const Success<void>(null);
   }
 
@@ -99,6 +124,12 @@ void main() {
   setUp(() async {
     await resetDependencies();
     final repository = _FakeProfileRepository();
+    final authSession = _MockFabricatorAuthSessionUseCase();
+    when(() => authSession.isAuthenticated).thenReturn(true);
+    when(
+      () => authSession.currentAccessState(),
+    ).thenAnswer((_) async => FabricatorAuthAccessState.approved);
+    getIt.registerSingleton<FabricatorAuthSessionUseCase>(authSession);
     getIt.registerLazySingleton<ProfileRepository>(() => repository);
     getIt.registerLazySingleton<LoadProfileUseCase>(
       () => LoadProfileUseCase(repository),
@@ -108,6 +139,12 @@ void main() {
     );
     getIt.registerLazySingleton<UpdateProfileUseCase>(
       () => UpdateProfileUseCase(repository),
+    );
+    getIt.registerLazySingleton<UpdateProfilePhotoUseCase>(
+      () => UpdateProfilePhotoUseCase(repository),
+    );
+    getIt.registerLazySingleton<RemoveProfilePhotoUseCase>(
+      () => RemoveProfilePhotoUseCase(repository),
     );
     getIt.registerLazySingleton<SignOutUseCase>(
       () => SignOutUseCase(repository),
@@ -126,6 +163,8 @@ void main() {
       () => EditProfileCubit(
         getIt<LoadProfileUseCase>(),
         getIt<UpdateProfileUseCase>(),
+        getIt<UpdateProfilePhotoUseCase>(),
+        getIt<RemoveProfilePhotoUseCase>(),
       ),
     );
   });
@@ -159,4 +198,3 @@ void main() {
     expect(find.text('Save'), findsOneWidget);
   });
 }
-

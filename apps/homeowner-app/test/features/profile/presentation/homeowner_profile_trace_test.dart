@@ -6,6 +6,7 @@ import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/core/logging/route_logging.dart';
 import 'package:app/features/profile/data/repositories/homeowner_profile_repository.dart';
 import 'package:app/features/profile/domain/entities/fabricator_profile_data.dart';
+import 'package:app/features/profile/domain/entities/fabricator_public_past_project.dart';
 import 'package:app/features/profile/domain/entities/homeowner_profile_data.dart';
 import 'package:app/features/profile/presentation/pages/homeowner_edit_profile_page.dart';
 import 'package:app/shared/presentation/bloc_observer/homeowner_app_bloc_observer.dart';
@@ -73,7 +74,10 @@ void main() {
         find.byType(TextField).first,
         'Updated Trace User',
       );
-      await tester.tap(find.text('Save Changes'));
+      final saveButton = find.text('Save Changes');
+      await tester.ensureVisible(saveButton);
+      await tester.pumpAndSettle();
+      await tester.tap(saveButton);
       await tester.pump();
       await tester.pumpAndSettle();
 
@@ -169,7 +173,11 @@ class _TraceProofProfileRepository
   }
 
   @override
-  Future<void> updateProfileName(String name) async {
+  Future<void> updateProfile({
+    required String name,
+    required String city,
+    String? newProfileImageLocalPath,
+  }) async {
     lastUpdatedName = name;
     HomeownerLogger.repositoryWriteStart(
       feature: 'profile',
@@ -208,6 +216,13 @@ class _TraceProofProfileRepository
     required String fallbackAvatarUrl,
   }) {
     return const Stream<FabricatorProfileData?>.empty();
+  }
+
+  @override
+  Stream<List<FabricatorPublicPastProject>> watchFabricatorPastProjects(
+    String vendorId,
+  ) {
+    return const Stream<List<FabricatorPublicPastProject>>.empty();
   }
 }
 

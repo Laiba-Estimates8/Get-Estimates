@@ -24,6 +24,7 @@ void main() {
             availability: FabricatorShellAvailability.available,
             currentUserId: 'fab-1',
             displayName: 'Areeb Fabricator',
+            profileImageUrl: '',
           ),
         ),
       ),
