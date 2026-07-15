@@ -8,6 +8,7 @@ import { PrivacyPolicy } from "./legal/PrivacyPolicy";
 import { TermsConditions } from "./legal/TermsConditions";
 import { QrPortalPage } from "./QrPortalPage";
 import { ChatWidget } from "./chat/ChatWidget";
+import { FabricatorPublicProfilePage } from "./profile/FabricatorPublicProfilePage";
 import { HOME_FAQS } from "../data/homeFaqs";
 import { getStaticPageSeo } from "../data/seoMetadata";
 import {
@@ -37,8 +38,16 @@ function isKnownAppRoute(path = "/") {
   const normalizedPath = normalizeRoutePath(path);
   return (
     KNOWN_ROUTES.has(normalizedPath) ||
-    normalizedPath.startsWith("/inspiration-gallery/")
+    normalizedPath.startsWith("/inspiration-gallery/") ||
+    normalizedPath.startsWith("/profile/fabricator/")
   );
+}
+
+function getFabricatorProfileSlug(path = "/") {
+  const normalizedPath = normalizeRoutePath(path);
+  const prefix = "/profile/fabricator/";
+  if (!normalizedPath.startsWith(prefix)) return "";
+  return decodeURIComponent(normalizedPath.slice(prefix.length)).trim().toLowerCase();
 }
 
 function PageLoader() {
@@ -182,6 +191,8 @@ export function AppRouter() {
 
   // Render appropriate component based on route
   const renderPage = () => {
+    const fabricatorProfileSlug = getFabricatorProfileSlug(currentPath);
+
     switch (currentPath) {
     case '/privacy-policy':
       return (
@@ -268,6 +279,9 @@ export function AppRouter() {
       return <QrPortalPage />;
     
     default:
+      if (fabricatorProfileSlug) {
+        return <FabricatorPublicProfilePage slug={fabricatorProfileSlug} />;
+      }
       return currentPath.startsWith("/inspiration-gallery/")
         ? <InspirationGalleryPage />
         : isKnownRoute
