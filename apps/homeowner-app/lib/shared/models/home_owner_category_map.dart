@@ -253,7 +253,7 @@ class HomeOwnerCategoryMap {
     id: 'aluminum_panel',
     label: 'Aluminum Panel',
     // svgAsset: 'assets/images/home_owner_aluminium_panel_icon.svg',
-    pngAsset: 'assets/icons_260715/aluminum_panel.png',
+    pngAsset: 'assets/icons_260715/aluminium_panel.png',
     flowKind: 'aluminumPanel',
     flowLabel: 'Aluminum Panel',
     preserveSvgColors: true,

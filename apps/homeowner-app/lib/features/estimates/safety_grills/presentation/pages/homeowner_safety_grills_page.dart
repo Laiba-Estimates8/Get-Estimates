@@ -42,7 +42,8 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
         (sub) => _GrillsOptionItem(
           railingsGrillsLine: sub.id,
           label: sub.label,
-          svgAsset: sub.svgAsset!,
+          svgAsset: sub.svgAsset,
+          pngAsset: sub.pngAsset,
           fallbackIcon: _fallbackIconForLine(sub.id),
           preserveSvgColors: sub.preserveSvgColors,
         ),
@@ -62,12 +63,16 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
   @override
   void initState() {
     super.initState();
-    final railingsSvg = HomeOwnerCategoryMap.railingsSub.svgAsset!;
-    final safetyGrillsSvg = HomeOwnerCategoryMap.safetyGrillsSub.svgAsset!;
-    // Start base64 decode in a worker isolate before first paint to shorten
-    // the window where heavy [EmbeddedSvgPicture]s contend on the UI thread.
-    embeddedSvgXmlForAsset(railingsSvg);
-    embeddedSvgXmlForAsset(safetyGrillsSvg);
+    final railingsSvg = HomeOwnerCategoryMap.railingsSub.svgAsset?.trim() ?? '';
+    final safetyGrillsSvg =
+        HomeOwnerCategoryMap.safetyGrillsSub.svgAsset?.trim() ?? '';
+    // Preload SVGs only when this tile still uses them.
+    if (railingsSvg.isNotEmpty) {
+      embeddedSvgXmlForAsset(railingsSvg);
+    }
+    if (safetyGrillsSvg.isNotEmpty) {
+      embeddedSvgXmlForAsset(safetyGrillsSvg);
+    }
     // Reveal one heavy [SvgPicture] per frame after initial layout so we never
     // parse the same multi-hundred-path SVG twice on one UI-thread slice.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -155,8 +160,48 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
                                           ),
                                         );
                                       }
+                                      final pngAsset =
+                                          item.pngAsset?.trim() ?? '';
+                                      if (pngAsset.isNotEmpty) {
+                                        final iconPx =
+                                            (side *
+                                                    MediaQuery.devicePixelRatioOf(
+                                                      context,
+                                                    ))
+                                                .round()
+                                                .clamp(64, 768);
+                                        return RepaintBoundary(
+                                          child: Image.asset(
+                                            pngAsset,
+                                            width: side,
+                                            height: side,
+                                            fit: BoxFit.contain,
+                                            filterQuality: FilterQuality.low,
+                                            cacheWidth: iconPx,
+                                            cacheHeight: iconPx,
+                                            errorBuilder:
+                                                (context, error, stackTrace) =>
+                                                    Icon(
+                                                      item.fallbackIcon,
+                                                      color: selected
+                                                          ? Colors.white
+                                                          : null,
+                                                      size: side * 0.45,
+                                                    ),
+                                          ),
+                                        );
+                                      }
+                                      if ((item.svgAsset?.trim() ?? '').isEmpty) {
+                                        return Icon(
+                                          item.fallbackIcon,
+                                          color: selected
+                                              ? Colors.white
+                                              : null,
+                                          size: side * 0.45,
+                                        );
+                                      }
                                       return homeOwnerMintTileEmbeddedSvg(
-                                        asset: item.svgAsset,
+                                        asset: item.svgAsset!,
                                         side: side,
                                         selected: selected,
                                         preserveSvgColors:
@@ -246,14 +291,16 @@ class _GrillsOptionItem {
   const _GrillsOptionItem({
     required this.railingsGrillsLine,
     required this.label,
-    required this.svgAsset,
+    this.svgAsset,
+    this.pngAsset,
     required this.fallbackIcon,
     required this.preserveSvgColors,
   });
 
   final String railingsGrillsLine;
   final String label;
-  final String svgAsset;
+  final String? svgAsset;
+  final String? pngAsset;
   final IconData fallbackIcon;
   final bool preserveSvgColors;
 }

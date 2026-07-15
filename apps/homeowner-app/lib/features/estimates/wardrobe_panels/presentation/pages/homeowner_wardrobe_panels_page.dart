@@ -32,20 +32,23 @@ class _HomeOwnerWardrobePanelsPageState
   static final _items = [
     _WardrobeOptionItem(
       label: HomeOwnerCategoryMap.kitchenWardrobe.label,
-      svgAsset: HomeOwnerCategoryMap.kitchenWardrobe.svgAsset!,
+      svgAsset: HomeOwnerCategoryMap.kitchenWardrobe.svgAsset,
+      pngAsset: HomeOwnerCategoryMap.kitchenWardrobe.pngAsset,
       fallbackIcon: Icons.kitchen_outlined,
       preserveSvgColors: HomeOwnerCategoryMap.kitchenWardrobe.preserveSvgColors,
     ),
     _WardrobeOptionItem(
       label: HomeOwnerCategoryMap.clothingWardrobe.label,
-      svgAsset: HomeOwnerCategoryMap.clothingWardrobe.svgAsset!,
+      svgAsset: HomeOwnerCategoryMap.clothingWardrobe.svgAsset,
+      pngAsset: HomeOwnerCategoryMap.clothingWardrobe.pngAsset,
       fallbackIcon: Icons.checkroom_outlined,
       preserveSvgColors:
           HomeOwnerCategoryMap.clothingWardrobe.preserveSvgColors,
     ),
     _WardrobeOptionItem(
       label: HomeOwnerCategoryMap.aluminumPanel.label,
-      svgAsset: HomeOwnerCategoryMap.aluminumPanel.svgAsset!,
+      svgAsset: HomeOwnerCategoryMap.aluminumPanel.svgAsset,
+      pngAsset: HomeOwnerCategoryMap.aluminumPanel.pngAsset,
       fallbackIcon: Icons.meeting_room_outlined,
       preserveSvgColors: HomeOwnerCategoryMap.aluminumPanel.preserveSvgColors,
     ),
@@ -167,8 +170,60 @@ class _HomeOwnerWardrobePanelsPageState
                                     required maxSide,
                                   }) {
                                     final item = _items[i];
+                                    final pngAsset = item.pngAsset?.trim() ?? '';
+                                    if (pngAsset.isNotEmpty) {
+                                      final iconPx =
+                                          (side *
+                                                  MediaQuery.devicePixelRatioOf(
+                                                    context,
+                                                  ))
+                                              .round()
+                                              .clamp(64, 768);
+                                      return RepaintBoundary(
+                                        child: Image.asset(
+                                          pngAsset,
+                                          width: side,
+                                          height: side,
+                                          fit: BoxFit.contain,
+                                          filterQuality: FilterQuality.low,
+                                          cacheWidth: iconPx,
+                                          cacheHeight: iconPx,
+                                          errorBuilder:
+                                              (context, error, stackTrace) {
+                                                final svgAsset =
+                                                    item.svgAsset?.trim() ?? '';
+                                                if (svgAsset.isEmpty) {
+                                                  return Icon(
+                                                    item.fallbackIcon,
+                                                    color: selected
+                                                        ? Colors.white
+                                                        : null,
+                                                    size: side * 0.45,
+                                                  );
+                                                }
+                                                return homeOwnerMintTileEmbeddedSvg(
+                                                  asset: svgAsset,
+                                                  side: side,
+                                                  selected: selected,
+                                                  preserveSvgColors:
+                                                      item.preserveSvgColors,
+                                                  fallbackIcon:
+                                                      item.fallbackIcon,
+                                                );
+                                              },
+                                        ),
+                                      );
+                                    }
+                                    final svgAsset = item.svgAsset?.trim() ?? '';
+                                    if (svgAsset.isEmpty) {
+                                      return Icon(
+                                        item.fallbackIcon,
+                                        color: selected ? Colors.white : null,
+                                        size: side * 0.45,
+                                      );
+                                    }
                                     return homeOwnerMintTileEmbeddedSvg(
-                                      asset: item.svgAsset,
+                                      asset: svgAsset,
                                       side: side,
                                       selected: selected,
                                       preserveSvgColors: item.preserveSvgColors,
@@ -224,13 +279,15 @@ class _HomeOwnerWardrobePanelsPageState
 class _WardrobeOptionItem {
   const _WardrobeOptionItem({
     required this.label,
-    required this.svgAsset,
+    this.svgAsset,
+    this.pngAsset,
     required this.fallbackIcon,
     required this.preserveSvgColors,
   });
 
   final String label;
-  final String svgAsset;
+  final String? svgAsset;
+  final String? pngAsset;
   final IconData fallbackIcon;
   final bool preserveSvgColors;
 }
