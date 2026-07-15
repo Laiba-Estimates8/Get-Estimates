@@ -71,6 +71,10 @@ function averageFor(items) {
   return items.reduce((total, item) => total + (Number(item.rating) || 0), 0) / items.length;
 }
 
+function newestFirst(left, right) {
+  return new Date(right.submittedAt || 0).getTime() - new Date(left.submittedAt || 0).getTime();
+}
+
 async function runStructuredQuery(
   from,
   where,
@@ -174,7 +178,7 @@ export async function loadFabricatorPublicProfile(slug) {
           ],
         },
       },
-      [{ field: { fieldPath: "submittedAt" }, direction: "DESCENDING" }],
+      [],
       8,
     ),
     runStructuredQuery(
@@ -200,7 +204,7 @@ export async function loadFabricatorPublicProfile(slug) {
           ],
         },
       },
-      [{ field: { fieldPath: "submittedAt" }, direction: "DESCENDING" }],
+      [],
       8,
     ),
     runStructuredQuery(
@@ -218,8 +222,12 @@ export async function loadFabricatorPublicProfile(slug) {
     ),
   ]);
 
-  const publicReviews = publicReviewsRaw.map((row) => mapReviewRow(row, "public"));
-  const homeownerReviews = homeownerReviewsRaw.map((row) => mapReviewRow(row, "homeowner"));
+  const publicReviews = publicReviewsRaw
+    .map((row) => mapReviewRow(row, "public"))
+    .sort(newestFirst);
+  const homeownerReviews = homeownerReviewsRaw
+    .map((row) => mapReviewRow(row, "homeowner"))
+    .sort(newestFirst);
   const publicStats = profile.publicReviewStats ?? {
     averageRating: averageFor(publicReviews),
     reviewCount: publicReviews.length,
