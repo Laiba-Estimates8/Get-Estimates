@@ -11,6 +11,7 @@ import 'package:app/shared/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/features/estimates/shared/presentation/widgets/home_owner_progress_chrome_footer.dart';
 import 'package:app/features/estimates/shared/presentation/widgets/home_owner_wizard_next_button.dart';
 import 'package:app/features/estimates/shared/presentation/widgets/home_owner_wizard_progress_stepper.dart';
+import 'package:app/shared/presentation/feet_inches_converter.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/shared/presentation/feet_text_input_formatter.dart';
 import 'package:flutter/gestures.dart';
@@ -65,6 +66,10 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
   final TextEditingController _estimateNameController = TextEditingController();
   final TextEditingController _lengthController = TextEditingController();
   final TextEditingController _heightController = TextEditingController();
+  final TextEditingController _lengthFeetController = TextEditingController();
+  final TextEditingController _lengthInchesController = TextEditingController();
+  final TextEditingController _heightFeetController = TextEditingController();
+  final TextEditingController _heightInchesController = TextEditingController();
   final FocusNode _lengthFocusNode = FocusNode();
   final FocusNode _heightFocusNode = FocusNode();
   final TextEditingController _consultationNoteController =
@@ -128,11 +133,40 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
     _estimateNameController.dispose();
     _lengthController.dispose();
     _heightController.dispose();
+    _lengthFeetController.dispose();
+    _lengthInchesController.dispose();
+    _heightFeetController.dispose();
+    _heightInchesController.dispose();
     _consultationNoteController.dispose();
     _lengthFocusNode.dispose();
     _heightFocusNode.dispose();
     _reachTeamRecognizer.dispose();
     super.dispose();
+  }
+
+  void _syncSplitControllersFromMainValues() {
+    final length = FeetInchesConverter.splitFromFeetText(_lengthController.text);
+    _lengthFeetController.text = length.feet == 0 ? '' : '${length.feet}';
+    _lengthInchesController.text =
+        length.inches == 0 ? '' : '${length.inches}';
+    final height = FeetInchesConverter.splitFromFeetText(_heightController.text);
+    _heightFeetController.text = height.feet == 0 ? '' : '${height.feet}';
+    _heightInchesController.text =
+        height.inches == 0 ? '' : '${height.inches}';
+  }
+
+  void _updateMainDimensionFromSplit({required bool isLength}) {
+    final next = FeetInchesConverter.formatFeetText(
+      feetText: isLength
+          ? _lengthFeetController.text
+          : _heightFeetController.text,
+      inchesText: isLength
+          ? _lengthInchesController.text
+          : _heightInchesController.text,
+    );
+    final controller = isLength ? _lengthController : _heightController;
+    if (controller.text == next) return;
+    controller.text = next;
   }
 
   @override
@@ -187,7 +221,10 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
       _selectedFolderIconId = resolvedIcon;
       didPrefill = true;
     }
-    if (didPrefill && mounted) setState(() {});
+    if (didPrefill && mounted) {
+      _syncSplitControllersFromMainValues();
+      setState(() {});
+    }
   }
 
   ResponsivePageData? _pageData;
@@ -237,6 +274,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
         _selectedFolderIconId = folderIconId;
       }
     });
+    _syncSplitControllersFromMainValues();
   }
 
   Future<void> _saveDraft() {
@@ -439,18 +477,39 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
             ),
           ),
           SizedBox(height: data.sy(16)),
+          Text(
+            'Enter dimensions in feet and inches',
+            style: TextStyle(
+              color: isDark ? AppColors.darkText : const Color(0xFF4A5565),
+              fontSize: data.sp(12).clamp(11.0, 12.0),
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          SizedBox(height: data.sy(12)),
           _buildLabeledField(
             data: data,
             label: isCeilingsFlow
                 ? 'Length'
                 : (isMainGateFlow ? 'Width' : 'Length'),
             controller: _lengthController,
+            feetController: _lengthFeetController,
+            inchesController: _lengthInchesController,
+            useFeetInchesEntry: true,
+            onFeetInchesChanged: () => _updateMainDimensionFromSplit(
+              isLength: true,
+            ),
           ),
           SizedBox(height: data.sy(12)),
           _buildLabeledField(
             data: data,
             label: isCeilingsFlow ? 'Width' : 'Height',
             controller: _heightController,
+            feetController: _heightFeetController,
+            inchesController: _heightInchesController,
+            useFeetInchesEntry: true,
+            onFeetInchesChanged: () => _updateMainDimensionFromSplit(
+              isLength: false,
+            ),
           ),
           if (isMainGateFlow) ...[
             SizedBox(height: data.sy(12)),
@@ -934,6 +993,10 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
     required ResponsivePageData data,
     required String label,
     required TextEditingController controller,
+    required TextEditingController feetController,
+    required TextEditingController inchesController,
+    required bool useFeetInchesEntry,
+    required VoidCallback onFeetInchesChanged,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final focusNode = controller == _lengthController
@@ -954,49 +1017,131 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
           ),
         ),
         SizedBox(height: data.sy(8)),
-        SizedBox(
-          height: data.sy(49).clamp(46.0, 50.0),
-          child: TextField(
-            controller: controller,
-            focusNode: focusNode,
-            scrollPadding: EdgeInsets.only(
-              bottom: MediaQuery.viewInsetsOf(context).bottom + data.sy(24),
+        if (!useFeetInchesEntry)
+          SizedBox(
+            height: data.sy(49).clamp(46.0, 50.0),
+            child: TextField(
+              controller: controller,
+              focusNode: focusNode,
+              scrollPadding: EdgeInsets.only(
+                bottom: MediaQuery.viewInsetsOf(context).bottom + data.sy(24),
+              ),
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: const <TextInputFormatter>[
+                FeetTextInputFormatter(),
+              ],
+              decoration: InputDecoration(
+                contentPadding: EdgeInsets.symmetric(horizontal: data.sx(23)),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(data.sr(14)),
+                  borderSide: BorderSide(
+                    color: isDark
+                        ? AppColors.darkBorder
+                        : const Color(0xFFD7D7D7),
+                  ),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(data.sr(14)),
+                  borderSide: BorderSide(
+                    color: isDark
+                        ? AppColors.darkBorder
+                        : const Color(0xFFD7D7D7),
+                  ),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(data.sr(14)),
+                  borderSide: const BorderSide(color: Color(0xFF4C8F70)),
+                ),
+              ),
+              style: TextStyle(
+                color: isDark ? AppColors.darkText : const Color(0xFF646464),
+                fontSize: data.sp(14).clamp(13.0, 14.0),
+                fontWeight: FontWeight.w400,
+                height: 1.7,
+              ),
             ),
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: const <TextInputFormatter>[
-              FeetTextInputFormatter(),
+          )
+        else
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: data.sy(49).clamp(46.0, 50.0),
+                  child: TextField(
+                    controller: feetController,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: <TextInputFormatter>[
+                      FilteringTextInputFormatter.digitsOnly,
+                    ],
+                    onChanged: (_) => onFeetInchesChanged(),
+                    decoration: InputDecoration(
+                      hintText: 'Feet',
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: data.sx(16),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(data.sr(14)),
+                        borderSide: BorderSide(
+                          color: isDark
+                              ? AppColors.darkBorder
+                              : const Color(0xFFD7D7D7),
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(data.sr(14)),
+                        borderSide: const BorderSide(
+                          color: Color(0xFF4C8F70),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              SizedBox(width: data.sx(10)),
+              Expanded(
+                child: SizedBox(
+                  height: data.sy(49).clamp(46.0, 50.0),
+                  child: TextField(
+                    controller: inchesController,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: <TextInputFormatter>[
+                      FilteringTextInputFormatter.digitsOnly,
+                    ],
+                    onChanged: (value) {
+                      final parsed = int.tryParse(value) ?? 0;
+                      if (parsed > 11) {
+                        inchesController.text = '11';
+                        inchesController.selection =
+                            const TextSelection.collapsed(offset: 2);
+                      }
+                      onFeetInchesChanged();
+                    },
+                    decoration: InputDecoration(
+                      hintText: 'Inches',
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: data.sx(16),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(data.sr(14)),
+                        borderSide: BorderSide(
+                          color: isDark
+                              ? AppColors.darkBorder
+                              : const Color(0xFFD7D7D7),
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(data.sr(14)),
+                        borderSide: const BorderSide(
+                          color: Color(0xFF4C8F70),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ],
-            decoration: InputDecoration(
-              contentPadding: EdgeInsets.symmetric(horizontal: data.sx(23)),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(data.sr(14)),
-                borderSide: BorderSide(
-                  color: isDark
-                      ? AppColors.darkBorder
-                      : const Color(0xFFD7D7D7),
-                ),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(data.sr(14)),
-                borderSide: BorderSide(
-                  color: isDark
-                      ? AppColors.darkBorder
-                      : const Color(0xFFD7D7D7),
-                ),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(data.sr(14)),
-                borderSide: const BorderSide(color: Color(0xFF4C8F70)),
-              ),
-            ),
-            style: TextStyle(
-              color: isDark ? AppColors.darkText : const Color(0xFF646464),
-              fontSize: data.sp(14).clamp(13.0, 14.0),
-              fontWeight: FontWeight.w400,
-              height: 1.7,
-            ),
           ),
-        ),
       ],
     );
   }

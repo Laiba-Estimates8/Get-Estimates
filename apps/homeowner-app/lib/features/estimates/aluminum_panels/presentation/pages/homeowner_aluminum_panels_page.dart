@@ -10,6 +10,7 @@ import 'package:app/shared/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/features/estimates/shared/presentation/widgets/home_owner_progress_chrome_footer.dart';
 import 'package:app/features/estimates/shared/presentation/widgets/home_owner_wizard_next_button.dart';
 import 'package:app/features/estimates/shared/presentation/widgets/home_owner_wizard_progress_stepper.dart';
+import 'package:app/shared/presentation/feet_inches_converter.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/shared/presentation/feet_text_input_formatter.dart';
 import 'package:flutter/material.dart';
@@ -30,6 +31,10 @@ class _HomeOwnerAluminumPanelsPageState
     extends State<HomeOwnerAluminumPanelsPage> {
   final TextEditingController _lengthController = TextEditingController();
   final TextEditingController _heightController = TextEditingController();
+  final TextEditingController _lengthFeetController = TextEditingController();
+  final TextEditingController _lengthInchesController = TextEditingController();
+  final TextEditingController _heightFeetController = TextEditingController();
+  final TextEditingController _heightInchesController = TextEditingController();
   final TextEditingController _estimateNameController = TextEditingController();
   final FocusNode _lengthFocusNode = FocusNode();
   final FocusNode _heightFocusNode = FocusNode();
@@ -58,6 +63,31 @@ class _HomeOwnerAluminumPanelsPageState
   void _onDimensionOrNameChanged() {
     if (mounted) setState(() {});
     _saveDraft();
+  }
+
+  void _syncSplitControllersFromMainValues() {
+    final length = FeetInchesConverter.splitFromFeetText(_lengthController.text);
+    _lengthFeetController.text = length.feet == 0 ? '' : '${length.feet}';
+    _lengthInchesController.text =
+        length.inches == 0 ? '' : '${length.inches}';
+    final height = FeetInchesConverter.splitFromFeetText(_heightController.text);
+    _heightFeetController.text = height.feet == 0 ? '' : '${height.feet}';
+    _heightInchesController.text =
+        height.inches == 0 ? '' : '${height.inches}';
+  }
+
+  void _updateMainDimensionFromSplit({required bool isLength}) {
+    final next = FeetInchesConverter.formatFeetText(
+      feetText: isLength
+          ? _lengthFeetController.text
+          : _heightFeetController.text,
+      inchesText: isLength
+          ? _lengthInchesController.text
+          : _heightInchesController.text,
+    );
+    final controller = isLength ? _lengthController : _heightController;
+    if (controller.text == next) return;
+    controller.text = next;
   }
 
   /// True when the text parses to a strictly positive length in feet (e.g. `6ft`, `3.5ft`).
@@ -113,6 +143,10 @@ class _HomeOwnerAluminumPanelsPageState
     _estimateNameController.removeListener(_onDimensionOrNameChanged);
     _lengthController.dispose();
     _heightController.dispose();
+    _lengthFeetController.dispose();
+    _lengthInchesController.dispose();
+    _heightFeetController.dispose();
+    _heightInchesController.dispose();
     _estimateNameController.dispose();
     _lengthFocusNode.dispose();
     _heightFocusNode.dispose();
@@ -318,11 +352,26 @@ class _HomeOwnerAluminumPanelsPageState
             ),
           ),
           SizedBox(height: data.sy(12)),
+          Text(
+            'Enter dimensions in feet and inches',
+            style: TextStyle(
+              color: isDark ? AppColors.darkText : const Color(0xFF4A5565),
+              fontSize: data.sp(12).clamp(11.0, 12.0),
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          SizedBox(height: data.sy(12)),
           _buildLabeledField(
             data: data,
             label: 'Width',
             controller: _lengthController,
             hintText: 'e.g. 6ft',
+            feetController: _lengthFeetController,
+            inchesController: _lengthInchesController,
+            useFeetInchesEntry: true,
+            onFeetInchesChanged: () => _updateMainDimensionFromSplit(
+              isLength: true,
+            ),
           ),
           SizedBox(height: data.sy(12)),
           _buildLabeledField(
@@ -330,6 +379,12 @@ class _HomeOwnerAluminumPanelsPageState
             label: 'Height',
             controller: _heightController,
             hintText: 'e.g. 7ft',
+            feetController: _heightFeetController,
+            inchesController: _heightInchesController,
+            useFeetInchesEntry: true,
+            onFeetInchesChanged: () => _updateMainDimensionFromSplit(
+              isLength: false,
+            ),
           ),
         ],
       ),
@@ -469,6 +524,10 @@ class _HomeOwnerAluminumPanelsPageState
     required ResponsivePageData data,
     required String label,
     required TextEditingController controller,
+    required TextEditingController feetController,
+    required TextEditingController inchesController,
+    required bool useFeetInchesEntry,
+    required VoidCallback onFeetInchesChanged,
     String? hintText,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -490,7 +549,8 @@ class _HomeOwnerAluminumPanelsPageState
           ),
         ),
         SizedBox(height: data.sy(8)),
-        SizedBox(
+        if (!useFeetInchesEntry)
+          SizedBox(
           height: data.sy(49).clamp(46.0, 50.0),
           child: TextField(
             controller: controller,
@@ -540,7 +600,87 @@ class _HomeOwnerAluminumPanelsPageState
               height: 1.7,
             ),
           ),
-        ),
+        )
+        else
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: data.sy(49).clamp(46.0, 50.0),
+                  child: TextField(
+                    controller: feetController,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: <TextInputFormatter>[
+                      FilteringTextInputFormatter.digitsOnly,
+                    ],
+                    onChanged: (_) => onFeetInchesChanged(),
+                    decoration: InputDecoration(
+                      hintText: 'Feet',
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: data.sx(16),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(data.sr(14)),
+                        borderSide: BorderSide(
+                          color: isDark
+                              ? AppColors.darkBorder
+                              : const Color(0xFFD7D7D7),
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(data.sr(14)),
+                        borderSide: const BorderSide(
+                          color: Color(0xFF4C8F70),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              SizedBox(width: data.sx(10)),
+              Expanded(
+                child: SizedBox(
+                  height: data.sy(49).clamp(46.0, 50.0),
+                  child: TextField(
+                    controller: inchesController,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: <TextInputFormatter>[
+                      FilteringTextInputFormatter.digitsOnly,
+                    ],
+                    onChanged: (value) {
+                      final parsed = int.tryParse(value) ?? 0;
+                      if (parsed > 11) {
+                        inchesController.text = '11';
+                        inchesController.selection =
+                            const TextSelection.collapsed(offset: 2);
+                      }
+                      onFeetInchesChanged();
+                    },
+                    decoration: InputDecoration(
+                      hintText: 'Inches',
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: data.sx(16),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(data.sr(14)),
+                        borderSide: BorderSide(
+                          color: isDark
+                              ? AppColors.darkBorder
+                              : const Color(0xFFD7D7D7),
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(data.sr(14)),
+                        borderSide: const BorderSide(
+                          color: Color(0xFF4C8F70),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
       ],
     );
   }
@@ -610,6 +750,7 @@ class _HomeOwnerAluminumPanelsPageState
       }
       _restoredPanelDrafts = restoredDrafts;
     });
+    _syncSplitControllersFromMainValues();
   }
 
   Future<void> _saveDraft() {

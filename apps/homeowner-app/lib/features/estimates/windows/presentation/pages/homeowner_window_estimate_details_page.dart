@@ -13,6 +13,7 @@ import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/features/estimates/shared/presentation/widgets/home_owner_progress_chrome_footer.dart';
 import 'package:app/features/estimates/shared/presentation/widgets/home_owner_wizard_next_button.dart';
 import 'package:app/features/estimates/shared/presentation/widgets/home_owner_wizard_progress_stepper.dart';
+import 'package:app/shared/presentation/feet_inches_converter.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/shared/presentation/feet_text_input_formatter.dart';
 import 'package:flutter/foundation.dart';
@@ -60,6 +61,10 @@ class _HomeOwnerWindowEstimateDetailsPageState
   final _windowNameController = TextEditingController();
   final _widthController = TextEditingController();
   final _heightController = TextEditingController();
+  final _widthFeetController = TextEditingController();
+  final _widthInchesController = TextEditingController();
+  final _heightFeetController = TextEditingController();
+  final _heightInchesController = TextEditingController();
   final FocusNode _widthFocusNode = FocusNode();
   final FocusNode _heightFocusNode = FocusNode();
 
@@ -200,6 +205,27 @@ class _HomeOwnerWindowEstimateDetailsPageState
     final value = match == null ? null : double.tryParse(match.group(1)!);
     if (value == null || value <= 0) return null;
     return value;
+  }
+
+  void _syncSplitControllersFromMainValues() {
+    final width = FeetInchesConverter.splitFromFeetText(_widthController.text);
+    _widthFeetController.text = width.feet == 0 ? '' : '${width.feet}';
+    _widthInchesController.text = width.inches == 0 ? '' : '${width.inches}';
+    final height = FeetInchesConverter.splitFromFeetText(_heightController.text);
+    _heightFeetController.text = height.feet == 0 ? '' : '${height.feet}';
+    _heightInchesController.text =
+        height.inches == 0 ? '' : '${height.inches}';
+  }
+
+  void _updateMainDimensionFromSplit({required bool isWidth}) {
+    final next = FeetInchesConverter.formatFeetText(
+      feetText: isWidth ? _widthFeetController.text : _heightFeetController.text,
+      inchesText:
+          isWidth ? _widthInchesController.text : _heightInchesController.text,
+    );
+    final controller = isWidth ? _widthController : _heightController;
+    if (controller.text == next) return;
+    controller.text = next;
   }
 
   List<String> _missingForDraft(_WindowEstimateDraft d) {
@@ -484,6 +510,7 @@ class _HomeOwnerWindowEstimateDetailsPageState
     _windowNameController.text = draft.windowName;
     _widthController.text = draft.width;
     _heightController.text = draft.height;
+    _syncSplitControllersFromMainValues();
     _selectedGlazingIndex = draft.glazingIndex;
     _isGeorgianBarEnabled = draft.isGeorgianBarEnabled;
     _selectedGeorgianBarDesignIndex = draft.georgianBarDesignIndex;
@@ -652,6 +679,10 @@ class _HomeOwnerWindowEstimateDetailsPageState
     _windowNameController.dispose();
     _widthController.dispose();
     _heightController.dispose();
+    _widthFeetController.dispose();
+    _widthInchesController.dispose();
+    _heightFeetController.dispose();
+    _heightInchesController.dispose();
     _widthFocusNode.dispose();
     _heightFocusNode.dispose();
     super.dispose();
@@ -896,9 +927,31 @@ class _HomeOwnerWindowEstimateDetailsPageState
           SizedBox(height: data.sy(16)),
           _heading(data, 'Enter Window Dimensions'),
           SizedBox(height: data.sy(16)),
+          Text(
+            'Enter dimensions in feet and inches',
+            style: TextStyle(
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? AppColors.darkText
+                  : const Color(0xFF4A5565),
+              fontSize: data.sp(12).clamp(11.0, 12.0),
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          SizedBox(height: data.sy(12)),
           _label(data, 'Width'),
           SizedBox(height: data.sy(8)),
-          _outlinedField(data, _widthController, '0ft', fieldKey: 'Width'),
+          _outlinedField(
+            data,
+            _widthController,
+            '0ft',
+            fieldKey: 'Width',
+            feetController: _widthFeetController,
+            inchesController: _widthInchesController,
+            useFeetInchesEntry: true,
+            onFeetInchesChanged: () => _updateMainDimensionFromSplit(
+              isWidth: true,
+            ),
+          ),
           if (_isMissing('Width')) ...[
             SizedBox(height: data.sy(6)),
             _inlineError(data, 'Width is required'),
@@ -906,7 +959,18 @@ class _HomeOwnerWindowEstimateDetailsPageState
           SizedBox(height: data.sy(16)),
           _label(data, 'Height'),
           SizedBox(height: data.sy(8)),
-          _outlinedField(data, _heightController, '0ft', fieldKey: 'Height'),
+          _outlinedField(
+            data,
+            _heightController,
+            '0ft',
+            fieldKey: 'Height',
+            feetController: _heightFeetController,
+            inchesController: _heightInchesController,
+            useFeetInchesEntry: true,
+            onFeetInchesChanged: () => _updateMainDimensionFromSplit(
+              isWidth: false,
+            ),
+          ),
           if (_isMissing('Height')) ...[
             SizedBox(height: data.sy(6)),
             _inlineError(data, 'Height is required'),
@@ -1394,10 +1458,16 @@ class _HomeOwnerWindowEstimateDetailsPageState
     TextEditingController controller,
     String hint, {
     String? fieldKey,
+    TextEditingController? feetController,
+    TextEditingController? inchesController,
+    bool useFeetInchesEntry = false,
+    VoidCallback? onFeetInchesChanged,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final showError = fieldKey != null && _isMissing(fieldKey);
-    return SizedBox(
+    if (!useFeetInchesEntry ||
+        controller != _widthController && controller != _heightController) {
+      return SizedBox(
       height: data.sy(49).clamp(46.0, 50.0),
       child: TextField(
         controller: controller,
@@ -1459,6 +1529,88 @@ class _HomeOwnerWindowEstimateDetailsPageState
           ),
         ),
       ),
+      );
+    }
+    return Row(
+      children: [
+        Expanded(
+          child: SizedBox(
+            height: data.sy(49).clamp(46.0, 50.0),
+            child: TextField(
+              controller: feetController,
+              keyboardType: TextInputType.number,
+              inputFormatters: <TextInputFormatter>[
+                FilteringTextInputFormatter.digitsOnly,
+              ],
+              onChanged: (_) {
+                onFeetInchesChanged?.call();
+                _persistActiveDraftFromInputs();
+                if (_highlightMissing.isNotEmpty) _recomputeMissingHighlights();
+              },
+              decoration: InputDecoration(
+                hintText: 'Feet',
+                contentPadding: EdgeInsets.symmetric(horizontal: data.sx(16)),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(data.sr(14)),
+                  borderSide: BorderSide(
+                    color: showError
+                        ? const Color(0xFFD13E3E)
+                        : (isDark
+                              ? AppColors.darkBorder
+                              : const Color(0xFFD7D7D7)),
+                  ),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(data.sr(14)),
+                  borderSide: const BorderSide(color: Color(0xFF4C8F70)),
+                ),
+              ),
+            ),
+          ),
+        ),
+        SizedBox(width: data.sx(10)),
+        Expanded(
+          child: SizedBox(
+            height: data.sy(49).clamp(46.0, 50.0),
+            child: TextField(
+              controller: inchesController,
+              keyboardType: TextInputType.number,
+              inputFormatters: <TextInputFormatter>[
+                FilteringTextInputFormatter.digitsOnly,
+              ],
+              onChanged: (value) {
+                final parsed = int.tryParse(value) ?? 0;
+                if (parsed > 11) {
+                  inchesController?.text = '11';
+                  inchesController?.selection =
+                      const TextSelection.collapsed(offset: 2);
+                }
+                onFeetInchesChanged?.call();
+                _persistActiveDraftFromInputs();
+                if (_highlightMissing.isNotEmpty) _recomputeMissingHighlights();
+              },
+              decoration: InputDecoration(
+                hintText: 'Inches',
+                contentPadding: EdgeInsets.symmetric(horizontal: data.sx(16)),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(data.sr(14)),
+                  borderSide: BorderSide(
+                    color: showError
+                        ? const Color(0xFFD13E3E)
+                        : (isDark
+                              ? AppColors.darkBorder
+                              : const Color(0xFFD7D7D7)),
+                  ),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(data.sr(14)),
+                  borderSide: const BorderSide(color: Color(0xFF4C8F70)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
