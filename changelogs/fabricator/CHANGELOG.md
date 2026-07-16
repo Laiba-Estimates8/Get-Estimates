@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/fabricator-app`.
 
 ## Latest Entries
 
+- [2026-07-16](./2026-07-16.md) - Disabled fabricator story package initialization and commented the remaining story DI and notification hooks in place.
 - [2026-07-15](./2026-07-15.md) - Restored the Fabricator subscription feature slice, reconnected subscription routes, brought back the profile subscription badge and payment flow, and deferred the fabricator story rail.
 - [2026-07-13](./2026-07-13.md) - Moved the Fabricator edit-profile save action to the end of the form and added category and city details inside the edit screen.
 - [2026-07-10](./2026-07-10.md) - Simplified the shared fabricator work-category contract so verification now stores only one authoritative `FWC-*` code.
