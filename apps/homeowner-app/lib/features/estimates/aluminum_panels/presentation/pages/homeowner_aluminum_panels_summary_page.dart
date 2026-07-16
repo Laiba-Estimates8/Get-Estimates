@@ -30,7 +30,7 @@ class HomeOwnerAluminumPanelsSummaryPage extends StatefulWidget {
     this.previewImageAsset,
     this.previewImageUrl,
     this.previewImageAssets,
-    this.flowLabel = 'Aluminum Panels',
+    this.flowLabel = 'Wardrobe Panels',
     this.lengthText = '0',
     this.heightText = '0',
     this.viewingSavedEstimate = false,
@@ -289,7 +289,7 @@ class _HomeOwnerAluminumPanelsSummaryPageState
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return HomeOwnerBackTitleHeaderRow(
       data: data,
-      title: 'Aluminum Panels',
+      title: 'Wardrobe Panels',
       foregroundColor: isDark ? AppColors.darkText : const Color(0xFF090909),
       onBack: () => Navigator.of(context).pop(),
     );
@@ -479,7 +479,7 @@ class _HomeOwnerAluminumPanelsSummaryPageState
           ),
           SizedBox(height: data.sy(16)),
           Text(
-            'Aluminum Panels Final Specifications',
+            'Wardrobe Panels Final Specifications',
             style: TextStyle(
               color: Colors.white,
               fontSize: data.sp(16).clamp(14.0, 16.0),

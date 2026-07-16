@@ -604,9 +604,9 @@ class _HomeOwnerInspirationGalleryPageState
         ];
       case 'wardrobe_panels':
         return const [
-          _FilterOption(id: 'kitchen_wardrobe', label: 'Kitchen Wardrobe'),
+          _FilterOption(id: 'kitchen_wardrobe', label: 'Kitchen Cabinets'),
           _FilterOption(id: 'clothing_wardrobe', label: 'Clothing Wardrobe'),
-          _FilterOption(id: 'aluminum_panel', label: 'Aluminum Panel'),
+          _FilterOption(id: 'aluminum_panel', label: 'Wardrobe Panels'),
         ];
       case 'space_designer':
       case 'ceilings':
@@ -2177,7 +2177,7 @@ class _HomeOwnerInspirationGalleryPageState
   }
 }
 
-class _GalleryCard extends StatelessWidget {
+class _GalleryCard extends StatefulWidget {
   const _GalleryCard({
     super.key,
     required this.data,
@@ -2196,25 +2196,75 @@ class _GalleryCard extends StatelessWidget {
   final VoidCallback onToggleLike;
 
   @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primaryGalleryUri = item.galleryImageUrls
+  State<_GalleryCard> createState() => _GalleryCardState();
+}
+
+class _GalleryCardState extends State<_GalleryCard> {
+  late double _aspectRatio;
+  int _resolutionGeneration = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _aspectRatio = _safeInitialAspectRatio(widget.item.initialAspectRatio);
+    unawaited(_resolveIntrinsicAspectRatio());
+  }
+
+  @override
+  void didUpdateWidget(covariant _GalleryCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.item.id == widget.item.id &&
+        oldWidget.item.imageUrl == widget.item.imageUrl &&
+        oldWidget.item.fallbackImageUrl == widget.item.fallbackImageUrl &&
+        oldWidget.item.galleryImageUrls == widget.item.galleryImageUrls) {
+      return;
+    }
+    _aspectRatio = _safeInitialAspectRatio(widget.item.initialAspectRatio);
+    unawaited(_resolveIntrinsicAspectRatio());
+  }
+
+  static double _safeInitialAspectRatio(double ratio) {
+    if (!ratio.isFinite || ratio <= 0) {
+      return inspirationSquarePreviewAspectRatio;
+    }
+    return ratio.clamp(0.05, 20.0);
+  }
+
+  String get _preferredImageUri {
+    final primaryGalleryUri = widget.item.galleryImageUrls
         .map((uri) => uri.trim())
         .firstWhere((uri) => uri.isNotEmpty, orElse: () => '');
-    final preferredImageUri = primaryGalleryUri.isNotEmpty
-        ? primaryGalleryUri
-        : (item.fallbackImageUrl ?? '').trim().isNotEmpty
-        ? item.fallbackImageUrl
-        : item.imageUrl;
-    final ratio = item.initialAspectRatio.clamp(
-      inspirationPortraitPreviewAspectRatio,
-      inspirationSquarePreviewAspectRatio,
+    if (primaryGalleryUri.isNotEmpty) return primaryGalleryUri;
+    final fallback = (widget.item.fallbackImageUrl ?? '').trim();
+    if (fallback.isNotEmpty) return fallback;
+    return (widget.item.imageUrl ?? '').trim();
+  }
+
+  Future<void> _resolveIntrinsicAspectRatio() async {
+    final uri = _preferredImageUri;
+    if (uri.isEmpty) return;
+    final generation = ++_resolutionGeneration;
+    final ratio = await resolveInspirationPreviewAspectRatio(
+      uri,
+      fallbackUri: widget.item.fallbackImageUrl ?? '',
     );
+    if (!mounted || generation != _resolutionGeneration) return;
+    if ((ratio - _aspectRatio).abs() < 0.001) return;
+    setState(() => _aspectRatio = ratio);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final data = widget.data;
+    final tileWidth = widget.tileWidth;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final preferredImageUri = _preferredImageUri;
+    final ratio = _aspectRatio;
     final memPx = (tileWidth * MediaQuery.devicePixelRatioOf(context)).round();
     final memCacheHeight = (memPx / ratio).round();
 
     return InkWell(
-      onTap: onTap,
+      onTap: widget.onTap,
       borderRadius: BorderRadius.circular(data.sr(12)),
       child: AspectRatio(
         aspectRatio: ratio,
@@ -2227,12 +2277,12 @@ class _GalleryCard extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if ((preferredImageUri ?? '').trim().isNotEmpty)
+              if (preferredImageUri.isNotEmpty)
                 Positioned.fill(
                   child: LayoutBuilder(
                     builder: (context, constraints) => FirestoreImage(
                       uri: preferredImageUri,
-                      fit: BoxFit.cover,
+                      fit: BoxFit.contain,
                       width: constraints.maxWidth,
                       height: constraints.maxHeight,
                       memCacheWidth: memPx,
@@ -2266,10 +2316,14 @@ class _GalleryCard extends StatelessWidget {
                 top: data.sy(6),
                 right: data.sx(6),
                 child: InkWell(
-                  onTap: onToggleLike,
+                  onTap: widget.onToggleLike,
                   child: Icon(
-                    isLiked ? Icons.favorite : Icons.favorite_border_rounded,
-                    color: isLiked ? const Color(0xFFE74C5B) : Colors.white,
+                    widget.isLiked
+                        ? Icons.favorite
+                        : Icons.favorite_border_rounded,
+                    color: widget.isLiked
+                        ? const Color(0xFFE74C5B)
+                        : Colors.white,
                     size: data.sr(24).clamp(20.0, 24.0),
                   ),
                 ),

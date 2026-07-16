@@ -4,7 +4,7 @@ This folder tracks day-wise changes for `apps/homeowner-app`.
 
 ## Latest Entries
 
-- [2026-07-16](./2026-07-16.md) - Disabled homeowner story package initialization and removed the temporary story package from the resolved dependency graph.
+- [2026-07-16](./2026-07-16.md) - Disabled homeowner story package initialization, added feet-plus-inches entry mode, refined home category icon spacing, changed home categories to a two-row horizontal scroller, and promoted estimate sub-categories to main home categories.
 - [2026-07-15](./2026-07-15.md) - Added inspiration description HTML fallbacks, converted homeowner estimate choosers with PNG assets to stop hard-depending on SVGs, and deferred the homeowner story rails.
 - [2026-07-14](./2026-07-14.md) - Rendered approved inspiration `descriptionHtml` headings in product details.
 - [2026-07-13](./2026-07-13.md) - Normalized fallback marketplace scope labels across homeowner bid chat, project summary, and messaging surfaces.

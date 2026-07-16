@@ -1,26 +1,21 @@
 import 'dart:math' as math;
 
 import 'package:app/app/router/app_router.dart';
-import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/features/checkout/data/stores/user_purchased_assets_store.dart';
 import 'package:app/features/estimates/shared/domain/entities/saved_estimate.dart';
 import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_feature_access.dart';
-import 'package:app/features/estimates/shared/presentation/support/saved_estimate_navigation.dart';
 import 'package:app/features/inspiration_gallery/data/stores/design_wishlist_store.dart';
-import 'package:app/features/inspiration_gallery/presentation/support/homeowner_inspiration_feature_access.dart';
 import 'package:app/features/profile/data/repositories/homeowner_profile_repository.dart';
 import 'package:app/features/profile/domain/entities/homeowner_profile_data.dart';
 import 'package:app/features/profile/presentation/cubit/homeowner_profile_cubit.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_dashboard_shell_host.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
-import 'package:app/shared/widgets/estimate_folder_icons.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
-import 'package:app/shared/widgets/home_owner_saved_preview_grid.dart';
+import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-
-enum _HomeownerMyProfileTab { estimates, designs, assets }
+import 'package:intl/intl.dart';
 
 class HomeownerMyProfilePage extends StatefulWidget {
   const HomeownerMyProfilePage({super.key, this.repository});
@@ -35,13 +30,10 @@ class HomeownerMyProfilePage extends StatefulWidget {
 }
 
 class _HomeownerMyProfilePageState extends State<HomeownerMyProfilePage> {
-  _HomeownerMyProfileTab _tab = _HomeownerMyProfileTab.estimates;
-  final TextEditingController _searchController = TextEditingController();
-  String _searchQuery = '';
-
   @override
   void initState() {
     super.initState();
+    PurchasedAssetsStore.instance.ensureFirebaseSyncStarted();
     DesignWishlist.instance.savedDesignsListenable.addListener(_refreshAuxData);
     PurchasedAssetsStore.instance.assetsListenable.addListener(_refreshAuxData);
   }
@@ -54,7 +46,6 @@ class _HomeownerMyProfilePageState extends State<HomeownerMyProfilePage> {
     PurchasedAssetsStore.instance.assetsListenable.removeListener(
       _refreshAuxData,
     );
-    _searchController.dispose();
     super.dispose();
   }
 
@@ -97,12 +88,6 @@ class _HomeownerMyProfilePageState extends State<HomeownerMyProfilePage> {
     AppRouter.go(context, AppRouter.homeOwnerInterface);
   }
 
-  String get _searchHint => switch (_tab) {
-    _HomeownerMyProfileTab.estimates => 'Search estimates...',
-    _HomeownerMyProfileTab.designs => 'Search designs...',
-    _HomeownerMyProfileTab.assets => 'Search assets...',
-  };
-
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
@@ -118,50 +103,16 @@ class _HomeownerMyProfilePageState extends State<HomeownerMyProfilePage> {
           return BlocBuilder<HomeownerProfileCubit, HomeownerProfileState>(
             builder: (context, state) {
               final profile = _resolvedProfile(state.profile);
-              final wishlistDesigns = DesignWishlist
-                  .instance
-                  .savedDesignsListenable
-                  .value
-                  .entries
-                  .map(
-                    (entry) => HomeOwnerSavedDesignItem(
-                      designId: entry.key,
-                      title: entry.value.title,
-                      previewImageUrl: entry.value.previewImageUrl,
-                      productId: entry.value.productId,
-                    ),
-                  )
-                  .toList(growable: false);
-              final purchasedAssets = PurchasedAssetsStore
-                  .instance
-                  .assetsListenable
-                  .value
-                  .values
-                  .map(
-                    (asset) => HomeOwnerSavedAssetItem(
-                      productId: asset.productId,
-                      title: asset.title,
-                      subtitle: asset.subtitle,
-                      previewImageUrl: asset.previewImageUrl,
-                      remainingLabel: purchasedAssetTerm2RemainingLabel(asset),
-                    ),
-                  )
-                  .toList(growable: false);
-              final normalizedQuery = _searchQuery.trim().toLowerCase();
-              final filteredDesigns = wishlistDesigns
-                  .where((item) {
-                    return item.title.toLowerCase().contains(normalizedQuery);
-                  })
-                  .toList(growable: false);
-              final filteredAssets = purchasedAssets
-                  .where((item) {
-                    return item.title.toLowerCase().contains(normalizedQuery) ||
-                        item.subtitle.toLowerCase().contains(normalizedQuery) ||
-                        (item.remainingLabel ?? '').toLowerCase().contains(
-                          normalizedQuery,
-                        );
-                  })
-                  .toList(growable: false);
+              final designCount =
+                  DesignWishlist.instance.savedDesignsListenable.value.length;
+              final purchasedAssetValues =
+                  PurchasedAssetsStore.instance.assetsListenable.value.values;
+              final purchasedAssetTransactions =
+                  purchasedAssetValues.toList(growable: false)..sort((a, b) {
+                    final aMs = a.purchasedAtMs ?? 0;
+                    final bMs = b.purchasedAtMs ?? 0;
+                    return bMs.compareTo(aMs);
+                  });
 
               return Scaffold(
                 backgroundColor: const Color(0xFFECF3F8),
@@ -195,6 +146,8 @@ class _HomeownerMyProfilePageState extends State<HomeownerMyProfilePage> {
                                     data: data,
                                     profile: profile,
                                     cityLabel: _displayLocation(profile.city),
+                                    designCount: designCount,
+                                    assetCount: purchasedAssetValues.length,
                                     onAvatarTap: () => AppRouter.push(
                                       context,
                                       AppRouter.homeOwnerEditProfile,
@@ -204,93 +157,9 @@ class _HomeownerMyProfilePageState extends State<HomeownerMyProfilePage> {
                                       AppRouter.homeOwnerEditProfile,
                                     ),
                                   ),
-                                  _SavedPanel(
+                                  _TransactionHistorySection(
                                     data: data,
-                                    activeTab: _tab,
-                                    searchController: _searchController,
-                                    searchHint: _searchHint,
-                                    onSearchChanged: (value) {
-                                      setState(() => _searchQuery = value);
-                                    },
-                                    onTabChanged: (tab) {
-                                      setState(() => _tab = tab);
-                                    },
-                                    estimateContent: _EstimateSection(
-                                      data: data,
-                                      normalizedQuery: normalizedQuery,
-                                    ),
-                                    designsContent: filteredDesigns.isEmpty
-                                        ? _EmptyProfileTabState(
-                                            data: data,
-                                            message: normalizedQuery.isEmpty
-                                                ? 'No saved designs yet'
-                                                : 'No matching results',
-                                          )
-                                        : HomeOwnerSavedDesignGrid(
-                                            data: data,
-                                            items: filteredDesigns,
-                                            onItemTap: (item) {
-                                              final url = item.previewImageUrl
-                                                  .trim();
-                                              AppRouter.push(
-                                                context,
-                                                AppRouter
-                                                    .homeOwnerInspirationProductDetails,
-                                                arguments: {
-                                                  'designId': item.designId,
-                                                  'title': item.title,
-                                                  'previewImageUrl': url.isEmpty
-                                                      ? null
-                                                      : url,
-                                                  if (item.productId != null &&
-                                                      item.productId!
-                                                          .trim()
-                                                          .isNotEmpty)
-                                                    'productId': item.productId,
-                                                  'hideProductActions': true,
-                                                },
-                                              );
-                                            },
-                                            onFavoriteTap: (item) {
-                                              HomeownerInspirationFeatureAccess.toggleWishlist(
-                                                designId: item.designId,
-                                                title: item.title,
-                                                previewImageUrl: item
-                                                    .previewImageUrl
-                                                    .trim(),
-                                                productId: item.productId,
-                                              );
-                                            },
-                                          ),
-                                    assetsContent: filteredAssets.isEmpty
-                                        ? _EmptyProfileTabState(
-                                            data: data,
-                                            message: normalizedQuery.isEmpty
-                                                ? 'No saved assets yet'
-                                                : 'No matching results',
-                                          )
-                                        : HomeOwnerSavedAssetGrid(
-                                            data: data,
-                                            items: filteredAssets,
-                                            onItemTap: (item) {
-                                              final url = item.previewImageUrl
-                                                  .trim();
-                                              AppRouter.push(
-                                                context,
-                                                AppRouter
-                                                    .homeOwnerInspirationProductDetails,
-                                                arguments: {
-                                                  'designId': item.productId,
-                                                  'title': item.title,
-                                                  'previewImageUrl': url.isEmpty
-                                                      ? null
-                                                      : url,
-                                                  'productId': item.productId,
-                                                  'hideProductActions': true,
-                                                },
-                                              );
-                                            },
-                                          ),
+                                    transactions: purchasedAssetTransactions,
                                   ),
                                 ],
                               ),
@@ -328,37 +197,10 @@ class _MyProfileHeaderBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        InkWell(
-          onTap: onBack,
-          borderRadius: BorderRadius.circular(data.sr(18)),
-          child: Container(
-            width: data.sr(36),
-            height: data.sr(36),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(data.sr(18)),
-            ),
-            child: const Icon(
-              Icons.arrow_back_ios_new_rounded,
-              size: 16,
-              color: Color(0xFF11151D),
-            ),
-          ),
-        ),
-        const Spacer(),
-        Text(
-          'My Profile',
-          style: TextStyle(
-            color: const Color(0xFF11151D),
-            fontSize: data.sp(24).clamp(20.0, 24.0),
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const Spacer(),
-        SizedBox(width: data.sr(36), height: data.sr(36)),
-      ],
+    return HomeOwnerBackTitleHeaderRow(
+      data: data,
+      title: 'My Profile',
+      onBack: onBack,
     );
   }
 }
@@ -368,6 +210,8 @@ class _TopProfileSection extends StatelessWidget {
     required this.data,
     required this.profile,
     required this.cityLabel,
+    required this.designCount,
+    required this.assetCount,
     required this.onAvatarTap,
     required this.onEditTap,
   });
@@ -375,6 +219,8 @@ class _TopProfileSection extends StatelessWidget {
   final ResponsivePageData data;
   final HomeownerProfileData profile;
   final String cityLabel;
+  final int designCount;
+  final int assetCount;
   final VoidCallback onAvatarTap;
   final VoidCallback onEditTap;
 
@@ -426,69 +272,27 @@ class _TopProfileSection extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          Text(
-            profile.name,
-            style: TextStyle(
-              color: const Color(0xFF11151D),
-              fontSize: data.sp(25).clamp(22.0, 25.0),
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 10),
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE5E7EB)),
+              borderRadius: BorderRadius.circular(24),
             ),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Text(
-                      'Profile completion',
-                      style: TextStyle(
-                        color: const Color(0xFF11151D),
-                        fontSize: data.sp(13).clamp(12.0, 13.0),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      profile.city.trim().isEmpty ? '67%' : '100%',
-                      style: TextStyle(
-                        color: const Color(0xFF4B8E6F),
-                        fontSize: data.sp(14).clamp(12.0, 14.0),
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
+                _DetailRow(
+                  data: data,
+                  icon: Icons.phone_outlined,
+                  text: profile.phoneNumber.trim().isEmpty
+                      ? 'Phone number not available'
+                      : profile.phoneNumber,
                 ),
-                const SizedBox(height: 10),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(999),
-                  child: LinearProgressIndicator(
-                    value: profile.city.trim().isEmpty ? 0.67 : 1.0,
-                    minHeight: 8,
-                    backgroundColor: const Color(0xFFE3ECE7),
-                    valueColor: const AlwaysStoppedAnimation<Color>(
-                      Color(0xFF4B8E6F),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  profile.city.trim().isEmpty
-                      ? 'Add your city from Edit Profile to complete this page.'
-                      : 'Your homeowner profile is ready.',
-                  style: TextStyle(
-                    color: const Color(0xFF4A5565),
-                    fontSize: data.sp(11.5).clamp(10.5, 11.5),
-                    height: 1.35,
-                  ),
+                const SizedBox(height: 12),
+                _DetailRow(
+                  data: data,
+                  icon: Icons.location_on_outlined,
+                  text: cityLabel,
                 ),
               ],
             ),
@@ -504,46 +308,31 @@ class _TopProfileSection extends StatelessWidget {
                     return _StatCard(
                       data: data,
                       value: count.toString(),
-                      label: 'Estimates',
+                      label: 'My Estimates',
                       icon: Icons.description_outlined,
                     );
                   },
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 8),
               Expanded(
                 child: _StatCard(
                   data: data,
-                  value: profile.city.trim().isEmpty ? '0' : '1',
-                  label: 'City',
-                  icon: Icons.location_city_outlined,
+                  value: designCount.toString(),
+                  label: 'My Designs',
+                  icon: Icons.favorite_border_rounded,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _StatCard(
+                  data: data,
+                  value: assetCount.toString(),
+                  label: 'My Assets',
+                  icon: Icons.inventory_2_outlined,
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 18),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-            ),
-            child: Column(
-              children: [
-                _DetailRow(
-                  data: data,
-                  icon: Icons.phone_outlined,
-                  text: profile.phoneNumber,
-                ),
-                const SizedBox(height: 12),
-                _DetailRow(
-                  data: data,
-                  icon: Icons.location_on_outlined,
-                  text: cityLabel,
-                ),
-              ],
-            ),
           ),
         ],
       ),
@@ -551,48 +340,55 @@ class _TopProfileSection extends StatelessWidget {
   }
 }
 
-class _SavedPanel extends StatelessWidget {
-  const _SavedPanel({
+class _TransactionHistorySection extends StatelessWidget {
+  const _TransactionHistorySection({
     required this.data,
-    required this.activeTab,
-    required this.searchController,
-    required this.searchHint,
-    required this.onSearchChanged,
-    required this.onTabChanged,
-    required this.estimateContent,
-    required this.designsContent,
-    required this.assetsContent,
+    required this.transactions,
   });
 
   final ResponsivePageData data;
-  final _HomeownerMyProfileTab activeTab;
-  final TextEditingController searchController;
-  final String searchHint;
-  final ValueChanged<String> onSearchChanged;
-  final ValueChanged<_HomeownerMyProfileTab> onTabChanged;
-  final Widget estimateContent;
-  final Widget designsContent;
-  final Widget assetsContent;
+  final List<PurchasedAssetMeta> transactions;
+
+  static final NumberFormat _pkrFormatter = NumberFormat('#,##0');
+  static final DateFormat _dateFormatter = DateFormat('dd MMM yyyy');
+
+  String _amountLabel(PurchasedAssetMeta asset) {
+    final price = asset.unitPricePkr;
+    if (price == null || price <= 0) {
+      return 'PKR --';
+    }
+    return 'PKR ${_pkrFormatter.format(price)}';
+  }
+
+  String _dateLabel(PurchasedAssetMeta asset) {
+    final ms = asset.purchasedAtMs;
+    if (ms == null || ms <= 0) {
+      return 'Date pending';
+    }
+    return _dateFormatter.format(DateTime.fromMillisecondsSinceEpoch(ms));
+  }
+
+  String _statusLabel(PurchasedAssetMeta asset) {
+    if (asset.hasOutstandingArchitectureTerm2) {
+      return 'Part paid';
+    }
+    return 'Paid';
+  }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bottomPadding = math.max(
+      data.sy(18),
+      data.homeOwnerShellNavOverlayHeight(context),
+    );
     return Container(
-      decoration: const BoxDecoration(
-        color: Color(0xFFF0F5F3),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      padding: EdgeInsets.fromLTRB(
-        data.sx(12),
-        data.sy(24),
-        data.sx(12),
-        math.max(24.0, MediaQuery.paddingOf(context).bottom + 14.0),
-      ),
+      color: const Color(0xFFF0F5F3),
+      padding: EdgeInsets.fromLTRB(data.sx(12), 0, data.sx(12), bottomPadding),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Saved Items',
+            'Transaction History',
             style: TextStyle(
               color: const Color(0xFF11151D),
               fontSize: data.sp(18).clamp(16.0, 18.0),
@@ -600,339 +396,170 @@ class _SavedPanel extends StatelessWidget {
             ),
           ),
           SizedBox(height: data.sy(12)),
-          Container(
-            decoration: BoxDecoration(
-              color: isDark
-                  ? AppColors.darkSurfaceElevated
-                  : const Color(0xFFE8E8E8),
-              borderRadius: BorderRadius.circular(data.sr(14)),
-            ),
-            padding: EdgeInsets.all(data.sr(3)),
-            child: Row(
-              children: [
-                _SegmentChip(
-                  data: data,
-                  label: 'My Estimates',
-                  selected: activeTab == _HomeownerMyProfileTab.estimates,
-                  onTap: () => onTabChanged(_HomeownerMyProfileTab.estimates),
-                ),
-                _SegmentChip(
-                  data: data,
-                  label: 'My Designs',
-                  selected: activeTab == _HomeownerMyProfileTab.designs,
-                  onTap: () => onTabChanged(_HomeownerMyProfileTab.designs),
-                ),
-                _SegmentChip(
-                  data: data,
-                  label: 'My Assets',
-                  selected: activeTab == _HomeownerMyProfileTab.assets,
-                  onTap: () => onTabChanged(_HomeownerMyProfileTab.assets),
-                ),
-              ],
-            ),
-          ),
-          SizedBox(height: data.sy(10)),
-          Container(
-            height: data.sy(49).clamp(46.0, 52.0),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(data.sr(41)),
-              border: Border.all(color: const Color(0xFFD7D7D7)),
-            ),
-            padding: EdgeInsets.symmetric(horizontal: data.sx(14)),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.search_rounded,
+          if (transactions.isEmpty)
+            Container(
+              padding: EdgeInsets.symmetric(
+                horizontal: data.sx(14),
+                vertical: data.sy(18),
+              ),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(data.sr(16)),
+                border: Border.all(color: const Color(0xFFE5E7EB)),
+              ),
+              child: Text(
+                'No asset purchases yet',
+                textAlign: TextAlign.center,
+                style: TextStyle(
                   color: const Color(0xFF8C95A3),
-                  size: data.sr(20),
+                  fontSize: data.sp(13).clamp(11.0, 13.0),
+                  fontWeight: FontWeight.w500,
                 ),
-                SizedBox(width: data.sx(6)),
-                Expanded(
-                  child: TextField(
-                    controller: searchController,
-                    onChanged: onSearchChanged,
-                    decoration: InputDecoration(
-                      hintText: searchHint,
-                      hintStyle: TextStyle(
-                        color: const Color(0xFF8C95A3),
-                        fontSize: data.sp(14).clamp(12.0, 14.0),
-                      ),
-                      border: InputBorder.none,
-                      isDense: true,
-                    ),
-                    style: TextStyle(
-                      color: const Color(0xFF3E3E3E),
-                      fontSize: data.sp(14).clamp(12.0, 14.0),
-                    ),
-                  ),
-                ),
-              ],
+              ),
+            )
+          else
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: transactions.length,
+              separatorBuilder: (_, _) => SizedBox(height: data.sy(10)),
+              itemBuilder: (context, index) {
+                final asset = transactions[index];
+                return _TransactionHistoryCard(
+                  data: data,
+                  title: asset.title,
+                  subtitle: asset.subtitle.trim().isEmpty
+                      ? asset.productId
+                      : asset.subtitle,
+                  amount: _amountLabel(asset),
+                  date: _dateLabel(asset),
+                  status: _statusLabel(asset),
+                  isPartial: asset.hasOutstandingArchitectureTerm2,
+                );
+              },
             ),
-          ),
-          SizedBox(height: data.sy(14)),
-          ConstrainedBox(
-            constraints: BoxConstraints(minHeight: data.sy(300)),
-            child: switch (activeTab) {
-              _HomeownerMyProfileTab.estimates => estimateContent,
-              _HomeownerMyProfileTab.designs => designsContent,
-              _HomeownerMyProfileTab.assets => assetsContent,
-            },
-          ),
         ],
       ),
     );
   }
 }
 
-class _EstimateSection extends StatelessWidget {
-  const _EstimateSection({required this.data, required this.normalizedQuery});
-
-  final ResponsivePageData data;
-  final String normalizedQuery;
-
-  @override
-  Widget build(BuildContext context) {
-    final user = HomeownerAuthSessionUseCase.instance.authenticatedUser;
-    if (user == null) {
-      return StreamBuilder<List<SavedEstimate>>(
-        stream: HomeownerEstimateFeatureAccess.watchCurrentScopeEstimates(),
-        builder: (context, snapshot) {
-          final filtered = (snapshot.data ?? const <SavedEstimate>[])
-              .where(
-                (estimate) =>
-                    estimate.title.toLowerCase().contains(normalizedQuery),
-              )
-              .toList(growable: false);
-          if (filtered.isEmpty) {
-            return _EmptyProfileTabState(
-              data: data,
-              message: normalizedQuery.isEmpty
-                  ? 'No saved estimates on this device yet'
-                  : 'No matching results',
-            );
-          }
-          return _EstimateList(data: data, estimates: filtered);
-        },
-      );
-    }
-    return StreamBuilder<List<SavedEstimate>>(
-      stream: HomeownerEstimateFeatureAccess.watchSavedEstimatesForUser(
-        user.uid,
-      ),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting &&
-            !snapshot.hasData) {
-          HomeownerEstimateFeatureAccess.refreshSavedEstimatesForUser(user.uid);
-          return const Center(
-            child: CircularProgressIndicator(color: Color(0xFF4C8F70)),
-          );
-        }
-        final filtered = (snapshot.data ?? const <SavedEstimate>[])
-            .where(
-              (estimate) =>
-                  estimate.title.toLowerCase().contains(normalizedQuery),
-            )
-            .toList(growable: false);
-        if (filtered.isEmpty) {
-          return _EmptyProfileTabState(
-            data: data,
-            message: normalizedQuery.isEmpty
-                ? 'No saved estimates yet'
-                : 'No matching results',
-          );
-        }
-        return _EstimateList(data: data, estimates: filtered);
-      },
-    );
-  }
-}
-
-class _EstimateList extends StatelessWidget {
-  const _EstimateList({required this.data, required this.estimates});
-
-  final ResponsivePageData data;
-  final List<SavedEstimate> estimates;
-
-  Map<String, dynamic> _detailDoc(SavedEstimate estimate) {
-    return Map<String, dynamic>.from(estimate.detailPayload);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView.separated(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: estimates.length,
-      separatorBuilder: (_, _) => SizedBox(height: data.sy(12)),
-      itemBuilder: (context, index) {
-        final estimate = estimates[index];
-        return _EstimateCard(
-          data: data,
-          title: estimate.title,
-          dateText: estimate.dateText,
-          folderIconId: estimate.folderIconId ?? EstimateFolderIcons.defaultId,
-          onView: () {
-            final doc = _detailDoc(estimate);
-            AppRouter.push(
-              context,
-              savedEstimateDetailRoute(doc),
-              arguments: savedEstimateOpenArguments(
-                doc,
-                firestoreDocId: estimate.remoteId,
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-}
-
-class _EstimateCard extends StatelessWidget {
-  const _EstimateCard({
+class _TransactionHistoryCard extends StatelessWidget {
+  const _TransactionHistoryCard({
     required this.data,
     required this.title,
-    required this.dateText,
-    required this.folderIconId,
-    required this.onView,
+    required this.subtitle,
+    required this.amount,
+    required this.date,
+    required this.status,
+    required this.isPartial,
   });
 
   final ResponsivePageData data;
   final String title;
-  final String dateText;
-  final String folderIconId;
-  final VoidCallback onView;
+  final String subtitle;
+  final String amount;
+  final String date;
+  final String status;
+  final bool isPartial;
 
   @override
   Widget build(BuildContext context) {
+    final statusColor = isPartial
+        ? const Color(0xFFE59A23)
+        : const Color(0xFF4B8E6F);
     return Container(
       padding: EdgeInsets.all(data.sr(13)),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(data.sr(14)),
+        borderRadius: BorderRadius.circular(data.sr(16)),
         border: Border.all(color: const Color(0xFFE5E7EB)),
       ),
       child: Row(
         children: [
           Container(
-            width: data.sr(48),
-            height: data.sr(48),
+            width: data.sr(42),
+            height: data.sr(42),
             decoration: BoxDecoration(
-              color: AppColors.background,
-              borderRadius: BorderRadius.circular(data.sr(10)),
+              color: const Color(0xFFEAF3EF),
+              borderRadius: BorderRadius.circular(data.sr(12)),
             ),
-            child: Center(
-              child: EstimateFolderIcons.iconWidgetForId(
-                folderIconId,
-                size: data.sr(22),
-                color: AppColors.primaryGrStart,
-              ),
+            child: Icon(
+              Icons.receipt_long_outlined,
+              color: const Color(0xFF4B8E6F),
+              size: data.sr(21),
             ),
           ),
-          SizedBox(width: data.sx(12)),
+          SizedBox(width: data.sx(11)),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: const Color(0xFF4A5565),
-                    fontSize: data.sp(14).clamp(12.0, 14.0),
-                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF11151D),
+                    fontSize: data.sp(13.5).clamp(12.0, 13.5),
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                SizedBox(height: data.sy(2)),
+                SizedBox(height: data.sy(3)),
                 Text(
-                  dateText,
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: const Color(0xFF6A7282),
-                    fontSize: data.sp(10).clamp(9.0, 10.0),
+                    fontSize: data.sp(11).clamp(10.0, 11.0),
+                  ),
+                ),
+                SizedBox(height: data.sy(5)),
+                Text(
+                  date,
+                  style: TextStyle(
+                    color: const Color(0xFF8C95A3),
+                    fontSize: data.sp(10.5).clamp(9.5, 10.5),
                   ),
                 ),
               ],
             ),
           ),
-          InkWell(
-            onTap: onView,
-            borderRadius: BorderRadius.circular(data.sr(8)),
-            child: Container(
-              height: data.sy(30).clamp(28.0, 32.0),
-              padding: EdgeInsets.symmetric(horizontal: data.sx(10)),
-              decoration: BoxDecoration(
-                gradient: AppColors.primaryGrGradient,
-                borderRadius: BorderRadius.circular(data.sr(8)),
+          SizedBox(width: data.sx(8)),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                amount,
+                style: TextStyle(
+                  color: const Color(0xFF11151D),
+                  fontSize: data.sp(12.5).clamp(11.0, 12.5),
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.remove_red_eye_outlined,
-                    color: Colors.white,
-                    size: data.sr(14),
-                  ),
-                  SizedBox(width: data.sx(4)),
-                  Text(
-                    'View',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: data.sp(12).clamp(10.0, 12.0),
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SegmentChip extends StatelessWidget {
-  const _SegmentChip({
-    required this.data,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final ResponsivePageData data;
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        height: data.sy(42).clamp(38.0, 44.0),
-        decoration: BoxDecoration(
-          gradient: selected ? AppColors.primaryGrGradient : null,
-          borderRadius: BorderRadius.circular(data.sr(12)),
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(data.sr(12)),
-          onTap: onTap,
-          child: Center(
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: data.sx(4)),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
+              SizedBox(height: data.sy(7)),
+              Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: data.sx(8),
+                  vertical: data.sy(4),
+                ),
+                decoration: BoxDecoration(
+                  color: statusColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(data.sr(999)),
+                ),
                 child: Text(
-                  label,
-                  maxLines: 1,
+                  status,
                   style: TextStyle(
-                    color: selected ? Colors.white : const Color(0xFF0A0A0A),
-                    fontSize: data.sp(13).clamp(11.0, 13.0),
-                    fontWeight: FontWeight.w500,
+                    color: statusColor,
+                    fontSize: data.sp(10).clamp(9.0, 10.0),
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
-            ),
+            ],
           ),
-        ),
+        ],
       ),
     );
   }
@@ -1137,31 +764,6 @@ class _DetailRow extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _EmptyProfileTabState extends StatelessWidget {
-  const _EmptyProfileTabState({required this.data, required this.message});
-
-  final ResponsivePageData data;
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: EdgeInsets.symmetric(vertical: data.sy(24)),
-        child: Text(
-          message,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: const Color(0xFF8C95A3),
-            fontSize: data.sp(14).clamp(12.0, 14.0),
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-      ),
     );
   }
 }

@@ -151,7 +151,7 @@ class _HomeOwnerAluminumPanelsDesignPageState
   Widget _buildTopBar(BuildContext context, ResponsivePageData data) {
     return HomeOwnerBackTitleHeaderRow(
       data: data,
-      title: 'Aluminum Panels',
+      title: 'Wardrobe Panels',
       foregroundColor: const Color(0xFF090909),
       onBack: () => Navigator.of(context).pop(),
     );
@@ -254,7 +254,7 @@ class _HomeOwnerAluminumPanelsDesignPageState
       AppRouter.homeOwnerInspirationGallery,
       arguments: <String, dynamic>{
         'flowKind': 'aluminumPanel',
-        'flowLabel': 'Aluminum Panel',
+        'flowLabel': 'Wardrobe Panels',
         'wardrobeSubCategoryId': 'aluminum_panel',
         'materialType': 'Aluminum',
         'panelCount': _panelCount,

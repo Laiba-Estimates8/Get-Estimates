@@ -315,7 +315,7 @@ class _HomeOwnerAluminumPanelsDetailsPageState
   Widget _buildTopBar(ResponsivePageData data) {
     return HomeOwnerBackTitleHeaderRow(
       data: data,
-      title: 'Aluminum Panels',
+      title: 'Wardrobe Panels',
       foregroundColor: const Color(0xFF090909),
       onBack: () => Navigator.of(context).pop(),
     );
