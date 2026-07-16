@@ -53,9 +53,9 @@ double _normalizedPreviewAspectRatio(double sourceAspectRatio) {
     return kLandscapePreviewAspectRatio;
   }
 
-  // Preserve the source image ratio so masonry tiles don't stretch or squash
-  // uploads, but clamp extreme panoramas/tall banners to keep the feed usable.
-  return sourceAspectRatio.clamp(0.6, 1.8);
+  // Keep the intrinsic ratio for masonry. The broad bounds only reject values
+  // that cannot represent a practical decoded image.
+  return sourceAspectRatio.clamp(0.05, 20.0);
 }
 
 Future<double?> _resolveIntrinsicAspectRatio(

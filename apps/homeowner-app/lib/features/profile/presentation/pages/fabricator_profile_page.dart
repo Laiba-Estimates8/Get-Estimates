@@ -6,9 +6,11 @@ import 'package:app/features/profile/data/repositories/homeowner_profile_reposit
 import 'package:app/features/profile/domain/entities/fabricator_profile_data.dart';
 import 'package:app/features/profile/domain/entities/fabricator_public_past_project.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
+import 'package:app/shared/widgets/animated_story_ring.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:flutter/material.dart';
+import 'package:get_estimates_stories/get_estimates_stories.dart';
 
 class FabricatorProfilePage extends StatelessWidget {
   const FabricatorProfilePage({super.key});
@@ -17,6 +19,8 @@ class FabricatorProfilePage extends StatelessWidget {
   static const _designHeight = 812.0;
   static final HomeownerProfileRepository _repository =
       HomeownerProfileRepository();
+  static final StoriesRepository _storiesRepository =
+      FirebaseStoriesRepository();
 
   @override
   Widget build(BuildContext context) {
@@ -110,16 +114,11 @@ class FabricatorProfilePage extends StatelessWidget {
                     ]);
                     final city = _firstNonEmpty([profile?.city]);
                     final phone = _firstNonEmpty([profile?.phone]);
-                    final email = _firstNonEmpty([profile?.email]);
                     final about = _firstNonEmpty([profile?.about]).trim();
                     final avatarUrl = _firstNonEmpty([
                       profile?.avatarUrl,
                       fallbackAvatarUrl,
                     ]);
-                    final fabricatorReplyEnabled =
-                        profile?.fabricatorReplyEnabled ?? false;
-                    final subscriptionStatus =
-                        profile?.subscriptionPublicStatus.trim() ?? '';
                     final ratingValue = profile?.ratingValue ?? 0;
                     return StreamBuilder<List<FabricatorPublicPastProject>>(
                       stream: publicPastProjectsStream,
@@ -163,7 +162,6 @@ class FabricatorProfilePage extends StatelessWidget {
                               ratingValue: ratingValue,
                               city: city,
                               phone: phone,
-                              email: email,
                               about: about,
                               vendorId: vendorId,
                               fallbackName: name,
@@ -171,8 +169,6 @@ class FabricatorProfilePage extends StatelessWidget {
                               fallbackAvatarUrl: avatarUrl,
                               fallbackBidProjectId: fallbackBidProjectId,
                               publishedProjects: publishedProjects,
-                              fabricatorReplyEnabled: fabricatorReplyEnabled,
-                              subscriptionStatus: subscriptionStatus,
                             ),
                           ],
                         );
@@ -198,7 +194,6 @@ class FabricatorProfilePage extends StatelessWidget {
     required double ratingValue,
     required String city,
     required String phone,
-    required String email,
     required String about,
     required String vendorId,
     required String fallbackName,
@@ -206,19 +201,14 @@ class FabricatorProfilePage extends StatelessWidget {
     required String fallbackAvatarUrl,
     required String fallbackBidProjectId,
     required List<FabricatorPublicPastProject> publishedProjects,
-    required bool fabricatorReplyEnabled,
-    required String subscriptionStatus,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final companyText = company.trim();
     final aboutText = about.trim();
     final productsText = productsValue > 0 ? '$productsValue' : '-----';
-    final ratingText = ratingValue > 0
-        ? ratingValue.toStringAsFixed(1)
-        : '-----';
+    final displayRating = ratingValue > 0 ? ratingValue.clamp(0.0, 5.0) : 4.5;
     final cityText = _displayLocation(city);
     final phoneText = phone.trim().isNotEmpty ? phone.trim() : '-----';
-    final emailText = email.trim().isNotEmpty ? email.trim() : '-----';
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
@@ -234,7 +224,20 @@ class FabricatorProfilePage extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _avatarCircle(data, avatarUrl, name, size: data.sr(86)),
+          _FabricatorStoryAvatar(
+            repository: _storiesRepository,
+            vendorId: vendorId,
+            name: name,
+            side: data.sr(86),
+            idleAvatar: _avatarCircle(data, avatarUrl, name, size: data.sr(86)),
+            activeAvatar: _avatarCircle(
+              data,
+              avatarUrl,
+              name,
+              size: data.sr(78),
+              borderWidth: 0,
+            ),
+          ),
           SizedBox(height: data.sy(8)),
           Container(
             padding: EdgeInsets.symmetric(
@@ -257,13 +260,38 @@ class FabricatorProfilePage extends StatelessWidget {
             ),
           ),
           SizedBox(height: data.sy(10)),
-          Text(
-            name,
-            style: TextStyle(
-              color: isDark ? AppColors.darkText : const Color(0xFF101828),
-              fontSize: data.sp(28).clamp(22.0, 28.0),
-              fontWeight: FontWeight.w700,
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Text(
+                  name,
+                  style: TextStyle(
+                    color: isDark
+                        ? AppColors.darkText
+                        : const Color(0xFF101828),
+                    fontSize: data.sp(28).clamp(22.0, 28.0),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Message fabricator',
+                onPressed: vendorId.trim().isEmpty
+                    ? null
+                    : () => _openFabricatorChat(
+                        context,
+                        vendorId: vendorId,
+                        vendorName: fallbackName,
+                        companyName: fallbackCompany,
+                        avatarUrl: fallbackAvatarUrl,
+                      ),
+                icon: const Icon(Icons.chat_bubble_outline_rounded),
+                color: AppColors.primaryGrStart,
+                iconSize: data.sr(24).clamp(21.0, 26.0),
+                visualDensity: VisualDensity.compact,
+              ),
+            ],
           ),
           if (companyText.isNotEmpty) ...[
             SizedBox(height: data.sy(6)),
@@ -292,13 +320,7 @@ class FabricatorProfilePage extends StatelessWidget {
               ),
               SizedBox(width: data.sx(12)),
               Expanded(
-                child: _statCard(
-                  context,
-                  data,
-                  value: ratingText,
-                  label: 'Ratings',
-                  trailing: Icons.star_rounded,
-                ),
+                child: _ratingCard(context, data, rating: displayRating),
               ),
             ],
           ),
@@ -320,12 +342,6 @@ class FabricatorProfilePage extends StatelessWidget {
                   data,
                   icon: Icons.phone_outlined,
                   text: phoneText,
-                ),
-                _detailRow(
-                  context,
-                  data,
-                  icon: Icons.mail_outline,
-                  text: emailText,
                   removeBottomPadding: true,
                 ),
               ],
@@ -349,21 +365,10 @@ class FabricatorProfilePage extends StatelessWidget {
               height: 1.5,
             ),
           ),
-          SizedBox(height: data.sy(18)),
-          _messageActionCard(
-            context,
-            data,
-            vendorId: vendorId,
-            vendorName: fallbackName,
-            companyName: fallbackCompany,
-            avatarUrl: fallbackAvatarUrl,
-            fabricatorReplyEnabled: fabricatorReplyEnabled,
-            subscriptionStatus: subscriptionStatus,
-          ),
           if (publishedProjects.isNotEmpty) ...[
             SizedBox(height: data.sy(20)),
             Text(
-              'Past Projects',
+              'Portfolio',
               style: TextStyle(
                 color: isDark ? AppColors.darkText : const Color(0xFF101828),
                 fontSize: data.sp(18).clamp(16.0, 18.0),
@@ -392,89 +397,79 @@ class FabricatorProfilePage extends StatelessWidget {
     );
   }
 
-  Widget _messageActionCard(
-    BuildContext context,
-    ResponsivePageData data, {
+  void _openFabricatorChat(
+    BuildContext context, {
     required String vendorId,
     required String vendorName,
     required String companyName,
     required String avatarUrl,
-    required bool fabricatorReplyEnabled,
-    required String subscriptionStatus,
+  }) {
+    AppRouter.push(
+      context,
+      AppRouter.homeOwnerFabricatorPublicChat,
+      arguments: <String, dynamic>{
+        'vendorId': vendorId,
+        'vendorName': vendorName,
+        'companyName': companyName,
+        'avatarUrl': avatarUrl,
+        'source': 'public_profile',
+      },
+    );
+  }
+
+  Widget _ratingCard(
+    BuildContext context,
+    ResponsivePageData data, {
+    required double rating,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final statusNote = fabricatorReplyEnabled
-        ? 'Replies are currently available.'
-        : subscriptionStatus == 'needs_admin_review'
-        ? 'This fabricator needs an admin subscription review before replies can unlock.'
-        : 'You can still send the first message. Replies may stay locked until the fabricator activates their subscription.';
+    final starSize = data.sr(13).clamp(11.0, 14.0);
     return Container(
-      width: double.infinity,
       padding: EdgeInsets.all(data.sx(14)),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurfaceElevated : const Color(0xFFF7FBF8),
-        borderRadius: BorderRadius.circular(data.sr(18)),
-        border: Border.all(
-          color: fabricatorReplyEnabled
-              ? const Color(0xFFBFDCCA)
-              : const Color(0xFFF6C453),
-        ),
+        color: isDark ? AppColors.darkSurface : Colors.white,
+        borderRadius: BorderRadius.circular(data.sr(14)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Contact this fabricator',
-            style: TextStyle(
-              color: isDark ? AppColors.darkText : const Color(0xFF101828),
-              fontSize: data.sp(15).clamp(14.0, 15.0),
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          SizedBox(height: data.sy(6)),
-          Text(
-            statusNote,
-            style: TextStyle(
-              color: isDark ? AppColors.darkMutedText : const Color(0xFF5C6677),
-              fontSize: data.sp(12).clamp(11.0, 12.0),
-              height: 1.4,
-            ),
-          ),
-          SizedBox(height: data.sy(12)),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: vendorId.trim().isEmpty
-                  ? null
-                  : () {
-                      AppRouter.push(
-                        context,
-                        AppRouter.homeOwnerFabricatorPublicChat,
-                        arguments: <String, dynamic>{
-                          'vendorId': vendorId,
-                          'vendorName': vendorName,
-                          'companyName': companyName,
-                          'avatarUrl': avatarUrl,
-                          'source': 'public_profile',
-                        },
-                      );
-                    },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaryGrStart,
-                foregroundColor: Colors.white,
-                elevation: 0,
-                padding: EdgeInsets.symmetric(vertical: data.sy(12)),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(data.sr(14)),
-                ),
-              ),
-              child: Text(
-                'Message Fabricator',
+          Row(
+            children: [
+              Text(
+                rating.toStringAsFixed(1),
                 style: TextStyle(
-                  fontSize: data.sp(13).clamp(12.0, 13.0),
+                  color: isDark ? AppColors.darkText : const Color(0xFF101828),
+                  fontSize: data.sp(20).clamp(18.0, 20.0),
                   fontWeight: FontWeight.w700,
                 ),
               ),
+              SizedBox(width: data.sx(6).clamp(4.0, 7.0)),
+              Expanded(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: List.generate(5, (index) {
+                    final difference = rating - index;
+                    final icon = difference >= 1
+                        ? Icons.star_rounded
+                        : difference >= 0.5
+                        ? Icons.star_half_rounded
+                        : Icons.star_border_rounded;
+                    return Icon(
+                      icon,
+                      color: const Color(0xFFF4B400),
+                      size: starSize,
+                    );
+                  }),
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: data.sy(4)),
+          Text(
+            'Ratings',
+            style: TextStyle(
+              color: isDark ? AppColors.darkMutedText : const Color(0xFF6A7282),
+              fontSize: data.sp(12).clamp(11.0, 12.0),
             ),
           ),
         ],
@@ -752,6 +747,7 @@ class FabricatorProfilePage extends StatelessWidget {
     String avatarUrl,
     String name, {
     required double size,
+    double borderWidth = 2.5,
   }) {
     final initials = _initialsFor(name);
     return Container(
@@ -759,7 +755,7 @@ class FabricatorProfilePage extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(color: const Color(0xFFDDB06A), width: 2.5),
+        border: Border.all(color: const Color(0xFFDDB06A), width: borderWidth),
       ),
       child: ClipOval(
         child: avatarUrl.isNotEmpty
@@ -820,5 +816,93 @@ class FabricatorProfilePage extends StatelessWidget {
       return trimmed;
     }
     return '$trimmed, Pakistan';
+  }
+}
+
+class _FabricatorStoryAvatar extends StatefulWidget {
+  const _FabricatorStoryAvatar({
+    required this.repository,
+    required this.vendorId,
+    required this.name,
+    required this.side,
+    required this.idleAvatar,
+    required this.activeAvatar,
+  });
+
+  final StoriesRepository repository;
+  final String vendorId;
+  final String name;
+  final double side;
+  final Widget idleAvatar;
+  final Widget activeAvatar;
+
+  @override
+  State<_FabricatorStoryAvatar> createState() => _FabricatorStoryAvatarState();
+}
+
+class _FabricatorStoryAvatarState extends State<_FabricatorStoryAvatar> {
+  late Stream<List<StoryGroup>> _storyFeed;
+
+  @override
+  void initState() {
+    super.initState();
+    _storyFeed = widget.repository.watchStoryFeed();
+  }
+
+  @override
+  void didUpdateWidget(covariant _FabricatorStoryAvatar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.repository != widget.repository ||
+        oldWidget.vendorId != widget.vendorId) {
+      _storyFeed = widget.repository.watchStoryFeed();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<StoryGroup>>(
+      stream: _storyFeed,
+      builder: (context, snapshot) {
+        StoryGroup? activeGroup;
+        for (final group in snapshot.data ?? const <StoryGroup>[]) {
+          if (group.ownerId == widget.vendorId &&
+              group.ownerType == StoryOwnerType.fabricator &&
+              group.hasActiveStories) {
+            activeGroup = group;
+            break;
+          }
+        }
+        if (activeGroup == null) return widget.idleAvatar;
+        final group = activeGroup;
+        return Semantics(
+          button: true,
+          label: 'View ${widget.name} story',
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () {
+                Navigator.of(context).push(
+                  PageRouteBuilder<void>(
+                    opaque: false,
+                    pageBuilder: (_, animation, secondaryAnimation) =>
+                        StoryViewerSheet(
+                          repository: widget.repository,
+                          groups: <StoryGroup>[group],
+                          initialGroupIndex: 0,
+                        ),
+                  ),
+                );
+              },
+              child: AnimatedStoryRing(
+                side: widget.side,
+                radius: widget.side / 2,
+                child: ClipOval(child: widget.activeAvatar),
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 }

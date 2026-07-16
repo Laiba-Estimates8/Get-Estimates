@@ -5,7 +5,7 @@ import 'package:app/shared/models/home_owner_category_map.dart';
 /// a single event-loop turn is not full of [compute] work (reduces startup jank).
 Future<void> warmEmbeddedSvgsForHomeOwnerShell() async {
   final paths = <String>[
-    for (final c in HomeOwnerCategoryMap.mainCategories)
+    for (final c in HomeOwnerCategoryMap.homeownerMainCategories)
       if (c.svgAsset != null) c.svgAsset!,
     // Architecture + Furnishing load as JPEG rasters (pngAsset) — no SVG warmup needed.
     if (HomeOwnerCategoryMap.homeThirdRowMarbleTiles.svgAsset != null)

@@ -80,7 +80,7 @@ class _HomeOwnerWardrobePanelsPageState
         AppRouter.homeOwnerInspirationGallery,
         arguments: const {
           'flowKind': 'kitchenWardrobe',
-          'flowLabel': 'Kitchen Wardrobe',
+          'flowLabel': 'Kitchen Cabinets',
           'wardrobeSubCategoryId': 'kitchen_wardrobe',
           'materialType': 'UPVC',
         },
@@ -102,7 +102,7 @@ class _HomeOwnerWardrobePanelsPageState
         AppRouter.homeOwnerAluminumPanels,
         arguments: const {
           'flowKind': 'aluminumPanel',
-          'flowLabel': 'Aluminum Panel',
+          'flowLabel': 'Wardrobe Panels',
           'wardrobeSubCategoryId': 'aluminum_panel',
           'materialType': 'Aluminum',
         },
@@ -170,7 +170,8 @@ class _HomeOwnerWardrobePanelsPageState
                                     required maxSide,
                                   }) {
                                     final item = _items[i];
-                                    final pngAsset = item.pngAsset?.trim() ?? '';
+                                    final pngAsset =
+                                        item.pngAsset?.trim() ?? '';
                                     if (pngAsset.isNotEmpty) {
                                       final iconPx =
                                           (side *
@@ -214,7 +215,8 @@ class _HomeOwnerWardrobePanelsPageState
                                         ),
                                       );
                                     }
-                                    final svgAsset = item.svgAsset?.trim() ?? '';
+                                    final svgAsset =
+                                        item.svgAsset?.trim() ?? '';
                                     if (svgAsset.isEmpty) {
                                       return Icon(
                                         item.fallbackIcon,

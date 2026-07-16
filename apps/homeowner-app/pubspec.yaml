@@ -78,9 +78,8 @@ dependencies:
   http: ^1.6.0
   error_monitoring_sdk:
     path: ../../security-monitoring-bridge/apps/mobile-sdk
-  # Deferred for future release: homeowner story package is temporarily disabled.
-  # get_estimates_stories:
-  #   path: ../../packages/get_estimates_stories
+  get_estimates_stories:
+    path: ../../packages/get_estimates_stories
   flutter_native_splash: ^2.4.7
   logger: ^2.7.0
   go_router: ^14.8.1

@@ -53,6 +53,28 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
     );
   }
 
+  void _openFabricatorMessage(FabricatorThreadRow row) {
+    final lastId = row.lastMessageDocId;
+    if (lastId != null && lastId.isNotEmpty) {
+      HomeownerMessagingCenter.instance.acknowledgeFabricatorThreadReadThrough(
+        row.bidProjectId,
+        row.vendorId,
+        lastId,
+      );
+    }
+    AppRouter.push(
+      context,
+      AppRouter.homeOwnerBidVendorChat,
+      arguments: {
+        'bidProjectId': row.bidProjectId,
+        'vendorId': row.vendorId,
+        'peerTitle': row.peerName,
+        'companyName': row.companyName,
+        'avatarUrl': row.avatarUrl,
+      },
+    );
+  }
+
   Widget _threadTile({
     required ResponsivePageData data,
     required IconData icon,
@@ -274,28 +296,8 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
                   titleBold: unread,
                   showUnreadDot: unread,
                   onAvatarTap: () => _openFabricatorProfile(row),
-                  onTitleTap: () => _openFabricatorProfile(row),
-                  onTap: () {
-                    final lastId = row.lastMessageDocId;
-                    if (lastId != null && lastId.isNotEmpty) {
-                      center.acknowledgeFabricatorThreadReadThrough(
-                        row.bidProjectId,
-                        row.vendorId,
-                        lastId,
-                      );
-                    }
-                    AppRouter.push(
-                      context,
-                      AppRouter.homeOwnerBidVendorChat,
-                      arguments: {
-                        'bidProjectId': row.bidProjectId,
-                        'vendorId': row.vendorId,
-                        'peerTitle': row.peerName,
-                        'companyName': row.companyName,
-                        'avatarUrl': row.avatarUrl,
-                      },
-                    );
-                  },
+                  onTitleTap: () => _openFabricatorMessage(row),
+                  onTap: () => _openFabricatorMessage(row),
                 ),
               );
             }

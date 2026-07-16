@@ -66,14 +66,16 @@ class _HomeOwnerAluminumPanelsPageState
   }
 
   void _syncSplitControllersFromMainValues() {
-    final length = FeetInchesConverter.splitFromFeetText(_lengthController.text);
+    final length = FeetInchesConverter.splitFromFeetText(
+      _lengthController.text,
+    );
     _lengthFeetController.text = length.feet == 0 ? '' : '${length.feet}';
-    _lengthInchesController.text =
-        length.inches == 0 ? '' : '${length.inches}';
-    final height = FeetInchesConverter.splitFromFeetText(_heightController.text);
+    _lengthInchesController.text = length.inches == 0 ? '' : '${length.inches}';
+    final height = FeetInchesConverter.splitFromFeetText(
+      _heightController.text,
+    );
     _heightFeetController.text = height.feet == 0 ? '' : '${height.feet}';
-    _heightInchesController.text =
-        height.inches == 0 ? '' : '${height.inches}';
+    _heightInchesController.text = height.inches == 0 ? '' : '${height.inches}';
   }
 
   void _updateMainDimensionFromSplit({required bool isLength}) {
@@ -276,7 +278,7 @@ class _HomeOwnerAluminumPanelsPageState
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return HomeOwnerBackTitleHeaderRow(
       data: data,
-      title: 'Aluminum Panels',
+      title: 'Wardrobe Panels',
       foregroundColor: isDark ? AppColors.darkText : const Color(0xFF090909),
       onBack: () => Navigator.of(context).pop(),
     );
@@ -369,9 +371,8 @@ class _HomeOwnerAluminumPanelsPageState
             feetController: _lengthFeetController,
             inchesController: _lengthInchesController,
             useFeetInchesEntry: true,
-            onFeetInchesChanged: () => _updateMainDimensionFromSplit(
-              isLength: true,
-            ),
+            onFeetInchesChanged: () =>
+                _updateMainDimensionFromSplit(isLength: true),
           ),
           SizedBox(height: data.sy(12)),
           _buildLabeledField(
@@ -382,9 +383,8 @@ class _HomeOwnerAluminumPanelsPageState
             feetController: _heightFeetController,
             inchesController: _heightInchesController,
             useFeetInchesEntry: true,
-            onFeetInchesChanged: () => _updateMainDimensionFromSplit(
-              isLength: false,
-            ),
+            onFeetInchesChanged: () =>
+                _updateMainDimensionFromSplit(isLength: false),
           ),
         ],
       ),
@@ -551,56 +551,58 @@ class _HomeOwnerAluminumPanelsPageState
         SizedBox(height: data.sy(8)),
         if (!useFeetInchesEntry)
           SizedBox(
-          height: data.sy(49).clamp(46.0, 50.0),
-          child: TextField(
-            controller: controller,
-            focusNode: focusNode,
-            scrollPadding: EdgeInsets.only(
-              bottom: MediaQuery.viewInsetsOf(context).bottom + data.sy(24),
-            ),
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: <TextInputFormatter>[
-              FeetTextInputFormatter(allowEmpty: true),
-            ],
-            decoration: InputDecoration(
-              hintText: hintText,
-              hintStyle: TextStyle(
-                color: isDark
-                    ? AppColors.darkMutedText
-                    : const Color(0xFF9CA3AF),
+            height: data.sy(49).clamp(46.0, 50.0),
+            child: TextField(
+              controller: controller,
+              focusNode: focusNode,
+              scrollPadding: EdgeInsets.only(
+                bottom: MediaQuery.viewInsetsOf(context).bottom + data.sy(24),
+              ),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              inputFormatters: <TextInputFormatter>[
+                FeetTextInputFormatter(allowEmpty: true),
+              ],
+              decoration: InputDecoration(
+                hintText: hintText,
+                hintStyle: TextStyle(
+                  color: isDark
+                      ? AppColors.darkMutedText
+                      : const Color(0xFF9CA3AF),
+                  fontSize: data.sp(14).clamp(13.0, 14.0),
+                  fontWeight: FontWeight.w400,
+                ),
+                contentPadding: EdgeInsets.symmetric(horizontal: data.sx(23)),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(data.sr(14)),
+                  borderSide: BorderSide(
+                    color: isDark
+                        ? AppColors.darkBorder
+                        : const Color(0xFFD7D7D7),
+                  ),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(data.sr(14)),
+                  borderSide: BorderSide(
+                    color: isDark
+                        ? AppColors.darkBorder
+                        : const Color(0xFFD7D7D7),
+                  ),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(data.sr(14)),
+                  borderSide: const BorderSide(color: Color(0xFF4C8F70)),
+                ),
+              ),
+              style: TextStyle(
+                color: isDark ? AppColors.darkText : const Color(0xFF646464),
                 fontSize: data.sp(14).clamp(13.0, 14.0),
                 fontWeight: FontWeight.w400,
-              ),
-              contentPadding: EdgeInsets.symmetric(horizontal: data.sx(23)),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(data.sr(14)),
-                borderSide: BorderSide(
-                  color: isDark
-                      ? AppColors.darkBorder
-                      : const Color(0xFFD7D7D7),
-                ),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(data.sr(14)),
-                borderSide: BorderSide(
-                  color: isDark
-                      ? AppColors.darkBorder
-                      : const Color(0xFFD7D7D7),
-                ),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(data.sr(14)),
-                borderSide: const BorderSide(color: Color(0xFF4C8F70)),
+                height: 1.7,
               ),
             ),
-            style: TextStyle(
-              color: isDark ? AppColors.darkText : const Color(0xFF646464),
-              fontSize: data.sp(14).clamp(13.0, 14.0),
-              fontWeight: FontWeight.w400,
-              height: 1.7,
-            ),
-          ),
-        )
+          )
         else
           Row(
             children: [
@@ -629,9 +631,7 @@ class _HomeOwnerAluminumPanelsPageState
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(data.sr(14)),
-                        borderSide: const BorderSide(
-                          color: Color(0xFF4C8F70),
-                        ),
+                        borderSide: const BorderSide(color: Color(0xFF4C8F70)),
                       ),
                     ),
                   ),
@@ -671,9 +671,7 @@ class _HomeOwnerAluminumPanelsPageState
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(data.sr(14)),
-                        borderSide: const BorderSide(
-                          color: Color(0xFF4C8F70),
-                        ),
+                        borderSide: const BorderSide(color: Color(0xFF4C8F70)),
                       ),
                     ),
                   ),

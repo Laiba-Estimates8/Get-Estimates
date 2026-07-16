@@ -39,14 +39,15 @@ class _HomeOwnerHelpPageState extends State<HomeOwnerHelpPage> {
           '• Main Gates\n'
           '• Entrance Doors\n'
           '• Room Doors\n'
-          '• Railings & Grills\n'
-          '• Wardrobe Aluminum Panels\n'
+          '• Railings\n'
+          '• Safety Grills\n'
+          '• Wardrobe Panels\n'
           '• Ceilings',
     ),
     _FaqItem(
       'Why do some categories not show estimates?',
       answer:
-          'Some sections are for inspiration only. You can explore and save designs, but estimates are not available for categories like kitchen wardrobes, furniture, and room designs.',
+          'Some sections are for inspiration only. You can explore and save designs, but estimates are not available for categories like kitchen cabinets, furniture, and room designs.',
     ),
     _FaqItem(
       'Are app estimates final prices?',
@@ -136,7 +137,9 @@ class _HomeOwnerHelpPageState extends State<HomeOwnerHelpPage> {
                                 color: isDark
                                     ? AppColors.darkSurface
                                     : Colors.white,
-                                borderRadius: BorderRadius.circular(data.sr(14)),
+                                borderRadius: BorderRadius.circular(
+                                  data.sr(14),
+                                ),
                               ),
                               child: Center(
                                 child: Row(
@@ -196,7 +199,9 @@ class _HomeOwnerHelpPageState extends State<HomeOwnerHelpPage> {
                                 color: isDark
                                     ? AppColors.darkSurface
                                     : Colors.white,
-                                borderRadius: BorderRadius.circular(data.sr(14)),
+                                borderRadius: BorderRadius.circular(
+                                  data.sr(14),
+                                ),
                               ),
                               child: Center(
                                 child: Row(

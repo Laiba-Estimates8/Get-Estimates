@@ -18,7 +18,6 @@ import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
 
 import 'dart:async' show unawaited;
-import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
@@ -344,7 +343,6 @@ class _HomeOwnerInspirationProductDetailsPageState
   List<String> get _visibleDisplayTags =>
       inspirationUserVisibleTags(w.displayTags);
 
-  bool _isReadMoreExpanded = false;
   final PageController _imagePageController = PageController();
   final ScrollController _pageScrollController = ScrollController();
   int _activeImageIndex = 0;
@@ -876,52 +874,11 @@ class _HomeOwnerInspirationProductDetailsPageState
 
           final gapBetweenContainers = data.sy(24);
 
-          /// When expanded, omit the tall placeholder spacer under the card so the
-          /// description fills toward the overlays instead of hollow gray space.
-          final responsiveNavSpacer = _isReadMoreExpanded
-              ? data.sy(8)
-              : data.height * 0.2;
-          final heroHeightForLayout = _heroCarouselLogicalHeight(data);
+          final responsiveNavSpacer = data.height * 0.2;
           final useTabletShowcaseLayout =
               data.width >= 900 && data.width > (data.height * 1.05);
           final mobileFixedPanelBottomReserve =
               stackedBottomInset + stickyActionFloaterReserve + data.sy(8);
-          final viewportBottomFence =
-              (useTabletShowcaseLayout
-                  ? stackedBottomInset +
-                        stickyActionFloaterReserve +
-                        gapBetweenContainers
-                  : mobileFixedPanelBottomReserve) +
-              (_isReadMoreExpanded ? data.sy(4) : 0.0);
-          final chromeAboveDesc = _chromeAboveDescription(
-            data,
-            showTagsBeforeDescription: _visibleDisplayTags.isNotEmpty,
-            showArchitecturePrice: _isArchitecturePlotInspirationFlow,
-          );
-          final chromeBelowDesc =
-              data.sy(4) +
-              data.sy(22) +
-              data.sy(16); // gap, read-more line, card bottom inset
-          final descViewportTopOffset =
-              heroHeightForLayout + data.sy(16) + chromeAboveDesc;
-
-          /// Raw slack under tags before read-more footer inside the white card.
-          final rawExpandedDescViewport =
-              data.height -
-              descViewportTopOffset -
-              viewportBottomFence -
-              chromeBelowDesc;
-
-          /// Clamp by layout and by a design cap so prose scrolls inside a compact box,
-          /// not "open" into a near full-screen slab that looks like the card inflated.
-          const expandedDescHardCapDp = 200.0;
-          final expandedHardCapPx = data
-              .sy(expandedDescHardCapDp)
-              .clamp(136.0, 248.0);
-          final expandedDescViewportHeight = math.min(
-            math.max(120.0, rawExpandedDescViewport),
-            expandedHardCapPx,
-          );
           final stickyFloaterWidth = useTabletShowcaseLayout
               ? homeOwnerConstrainedContentWidth(
                   data,
@@ -941,12 +898,7 @@ class _HomeOwnerInspirationProductDetailsPageState
                         gapBetweenContainers +
                         responsiveNavSpacer,
                   ),
-                  child: _buildTabletShowcaseLayout(
-                    context,
-                    data,
-                    expandedDescriptionViewportHeight:
-                        expandedDescViewportHeight,
-                  ),
+                  child: _buildTabletShowcaseLayout(context, data),
                 )
               else
                 Column(
@@ -960,8 +912,6 @@ class _HomeOwnerInspirationProductDetailsPageState
                         child: _buildDetailsCard(
                           context,
                           data,
-                          expandedDescriptionViewportHeight:
-                              expandedDescViewportHeight,
                           fillAvailableHeight: true,
                         ),
                       ),
@@ -1020,9 +970,8 @@ class _HomeOwnerInspirationProductDetailsPageState
 
   Widget _buildTabletShowcaseLayout(
     BuildContext context,
-    ResponsivePageData data, {
-    required double expandedDescriptionViewportHeight,
-  }) {
+    ResponsivePageData data,
+  ) {
     final contentWidth = homeOwnerConstrainedContentWidth(
       data,
       tabletWidthFactor: 0.78,
@@ -1061,8 +1010,6 @@ class _HomeOwnerInspirationProductDetailsPageState
                     child: _buildDetailsCard(
                       context,
                       data,
-                      expandedDescriptionViewportHeight:
-                          expandedDescriptionViewportHeight,
                       useTabletShowcaseSpacing: true,
                     ),
                   ),
@@ -1264,30 +1211,9 @@ class _HomeOwnerInspirationProductDetailsPageState
     );
   }
 
-  double _chromeAboveDescription(
-    ResponsivePageData data, {
-    required bool showTagsBeforeDescription,
-    bool showArchitecturePrice = false,
-  }) {
-    double chrome = data.sy(20); // Card top padding before title row.
-    chrome += math.max(
-      data.sp(20).clamp(16.0, 20.0) * 1.42,
-      data.sr(24),
-    ); // Title line vs favorite affordance height.
-    if (showTagsBeforeDescription) {
-      chrome += data.sy(8 + 26 + 6); // Spacing → single-row chip lane → slack.
-    }
-    if (showArchitecturePrice) {
-      chrome += data.sy(8 + 28 + 4); // Spacing → price line → slack.
-    }
-    chrome += data.sy(12); // Gap before description.
-    return chrome;
-  }
-
   Widget _buildDetailsCard(
     BuildContext context,
     ResponsivePageData data, {
-    required double expandedDescriptionViewportHeight,
     bool useTabletShowcaseSpacing = false,
     bool fillAvailableHeight = false,
   }) {
@@ -1387,86 +1313,22 @@ class _HomeOwnerInspirationProductDetailsPageState
               ),
             ),
           ],
-          if (_visibleDisplayTags.isNotEmpty) ...[
-            SizedBox(height: data.sy(8)),
-            Wrap(
-              spacing: data.sx(8),
-              runSpacing: data.sy(6),
-              children: _visibleDisplayTags
-                  .map((t) => _TagChip(label: t))
-                  .toList(),
-            ),
-          ],
           if (_isArchitecturePlotInspirationFlow)
             _buildArchitecturePriceRow(data),
-          SizedBox(height: data.sy(12)),
+          SizedBox(height: data.sy(20).clamp(16.0, 22.0)),
           if (fillAvailableHeight)
             Expanded(
-              child: !_isReadMoreExpanded
-                  ? Align(
-                      alignment: Alignment.topLeft,
-                      child: RichText(
-                        text: _buildDescriptionTextSpan(
-                          descriptionText,
-                          textStyle,
-                        ),
-                        maxLines: 4,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    )
-                  : ScrollConfiguration(
-                      behavior: const _HiddenScrollbarScrollBehavior(),
-                      child: SingleChildScrollView(
-                        physics: const BouncingScrollPhysics(),
-                        child: RichText(
-                          text: _buildDescriptionTextSpan(
-                            descriptionText,
-                            textStyle,
-                          ),
-                        ),
-                      ),
-                    ),
-            )
-          else if (!_isReadMoreExpanded)
-            RichText(
-              text: _buildDescriptionTextSpan(descriptionText, textStyle),
-              maxLines: 4,
-              overflow: TextOverflow.ellipsis,
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                child: RichText(
+                  text: _buildDescriptionTextSpan(descriptionText, textStyle),
+                ),
+              ),
             )
           else
-            SizedBox(
-              height: expandedDescriptionViewportHeight,
-              width: double.infinity,
-              child: ScrollConfiguration(
-                behavior: const _HiddenScrollbarScrollBehavior(),
-                child: SingleChildScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  child: RichText(
-                    text: _buildDescriptionTextSpan(descriptionText, textStyle),
-                  ),
-                ),
-              ),
+            RichText(
+              text: _buildDescriptionTextSpan(descriptionText, textStyle),
             ),
-          if (hasDesc) ...[
-            SizedBox(height: data.sy(4)),
-            InkWell(
-              onTap: () {
-                setState(() {
-                  _isReadMoreExpanded = !_isReadMoreExpanded;
-                });
-              },
-              child: Text(
-                _isReadMoreExpanded ? 'Read Less' : 'Read More',
-                style: TextStyle(
-                  color: isDark
-                      ? AppColors.darkMutedText
-                      : const Color(0xFF4A5565),
-                  fontSize: data.sp(14).clamp(12.0, 14.0),
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
         ],
       ),
     );
@@ -2180,7 +2042,7 @@ class _HomeOwnerInspirationProductDetailsPageState
           'previewImageUrl': w.previewImageUrl,
           if (w.previewImageAssets != null && w.previewImageAssets!.isNotEmpty)
             'previewImageAssets': w.previewImageAssets,
-          'flowLabel': w.flowLabel ?? 'Aluminum Panels',
+          'flowLabel': w.flowLabel ?? 'Wardrobe Panels',
           'length': w.aluminumLengthText ?? '',
           'height': w.aluminumHeightText ?? '',
           'panelCount': w.aluminumPanelCount ?? 1,
@@ -2302,46 +2164,6 @@ class _HomeOwnerInspirationProductDetailsPageState
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Scrollbars are hidden for nested description scroll views (read-more body).
-class _HiddenScrollbarScrollBehavior extends MaterialScrollBehavior {
-  const _HiddenScrollbarScrollBehavior();
-
-  @override
-  Widget buildScrollbar(
-    BuildContext context,
-    Widget child,
-    ScrollableDetails details,
-  ) {
-    return child;
-  }
-}
-
-class _TagChip extends StatelessWidget {
-  const _TagChip({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurfaceElevated : const Color(0xFFF0F5F3),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: isDark ? AppColors.darkMutedText : const Color(0xFF646464),
-          fontSize: 10,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
     );
   }
 }

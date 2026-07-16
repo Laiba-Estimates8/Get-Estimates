@@ -152,8 +152,8 @@ Map<String, dynamic> savedEstimateDetailArguments(Map<String, dynamic> doc) {
       type.contains('panel')) {
     return {
       'designId': doc['designId'] ?? 'aluminum-panel-design',
-      'title': doc['title'] ?? 'Aluminum Panel Design',
-      'flowLabel': doc['type'] ?? 'Aluminum Panels',
+      'title': doc['title'] ?? 'Wardrobe Panel Design',
+      'flowLabel': doc['type'] ?? 'Wardrobe Panels',
       'length': doc['lengthText'] ?? '0',
       'height': doc['heightText'] ?? '0',
       'panelCount': doc['panelCount'] ?? 1,

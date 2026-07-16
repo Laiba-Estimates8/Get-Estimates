@@ -141,22 +141,23 @@ class HomeOwnerCategoryMap {
     label: 'Marble & Tiles',
     svgAsset: 'assets/images/home_owner_marble_tiles_icon.svg',
     preserveSvgColors: true,
-    tabIconScale: 1.22,
+    tabIconScale: 1.12,
   );
 
   // Doors & Gate sub-categories
   static const mainGate = HomeOwnerCategoryItem(
     id: 'main_gate',
-    label: 'Main Gate',
+    label: 'Main Gates',
     // svgAsset: 'assets/images/home_owner_doors_gate_category_icon.svg',
-    pngAsset: 'assets/icons_260715/main_gate_inner.png',
+    pngAsset: 'assets/icons_260715/main_gate.png',
     flowKind: 'mainGate',
     flowLabel: 'Main Gate',
     preserveSvgColors: true,
+    tabIconScale: 1.22,
   );
   static const entranceDoor = HomeOwnerCategoryItem(
     id: 'entrance_door',
-    label: 'Entrance Door',
+    label: 'Entrance Doors',
     // svgAsset: 'assets/images/home_owner_entrance_door_tile_icon.svg',
     pngAsset: 'assets/icons_260715/entrance_door.png',
     flowKind: 'entranceDoor',
@@ -165,12 +166,13 @@ class HomeOwnerCategoryMap {
   );
   static const roomDoor = HomeOwnerCategoryItem(
     id: 'room_door',
-    label: 'Room Door',
+    label: 'Room Doors',
     // svgAsset: 'assets/images/home_owner_room_door_tile_icon.svg',
     pngAsset: 'assets/icons_260715/room_door.png',
     flowKind: 'roomDoor',
     flowLabel: 'Room Door',
     preserveSvgColors: true,
+    tabIconScale: 1.48,
   );
 
   static const doorsAndGateSubCategories = <HomeOwnerCategoryItem>[
@@ -214,6 +216,7 @@ class HomeOwnerCategoryMap {
     flowKind: 'safetyGrills',
     flowLabel: 'Railings',
     preserveSvgColors: true,
+    tabIconScale: 1.28,
   );
   static const safetyGrillsSub = HomeOwnerCategoryItem(
     id: 'safety_grills',
@@ -233,11 +236,11 @@ class HomeOwnerCategoryMap {
   // Wardrobe & Panels sub-categories
   static const kitchenWardrobe = HomeOwnerCategoryItem(
     id: 'kitchen_wardrobe',
-    label: 'Kitchen Wardrobe',
+    label: 'Kitchen Cabinets',
     // svgAsset: 'assets/images/home_owner_kitchen_wardrobe_icon.svg',
     pngAsset: 'assets/icons_260715/kitchen_wardrobe.png',
     flowKind: 'kitchenWardrobe',
-    flowLabel: 'Kitchen Wardrobe',
+    flowLabel: 'Kitchen Cabinets',
     preserveSvgColors: true,
   );
   static const clothingWardrobe = HomeOwnerCategoryItem(
@@ -251,18 +254,34 @@ class HomeOwnerCategoryMap {
   );
   static const aluminumPanel = HomeOwnerCategoryItem(
     id: 'aluminum_panel',
-    label: 'Aluminum Panel',
+    label: 'Wardrobe Panels',
     // svgAsset: 'assets/images/home_owner_aluminium_panel_icon.svg',
     pngAsset: 'assets/icons_260715/aluminium_panel.png',
     flowKind: 'aluminumPanel',
-    flowLabel: 'Aluminum Panel',
+    flowLabel: 'Wardrobe Panels',
     preserveSvgColors: true,
   );
-
   static const wardrobePanelsSubCategories = <HomeOwnerCategoryItem>[
     kitchenWardrobe,
     clothingWardrobe,
     aluminumPanel,
+  ];
+
+  static const homeownerMainCategories = <HomeOwnerCategoryItem>[
+    mainGate,
+    entranceDoor,
+    roomDoor,
+    windowsMain,
+    railingsSub,
+    safetyGrillsSub,
+    kitchenWardrobe,
+    clothingWardrobe,
+    homeThirdRowFurnishing,
+    aluminumPanel,
+    spaceDesignerMain,
+    homeThirdRowMarbleTiles,
+    ceilingsMain,
+    homeThirdRowArchitecture,
   ];
 
   /// Same room ids/labels as [ceilingsSubCategories]; Space Designer flows use `flowKind: spaceDesigner`.
@@ -395,22 +414,9 @@ class HomeOwnerCategoryMap {
       if (item.flowLabel != null) 'flowLabel': item.flowLabel,
     };
 
-    final mainCategoriesForBackend = mainCategories.map(mapItem).toList();
-    final ceilingsMainIdx = mainCategoriesForBackend.indexWhere(
-      (m) => m['id'] == ceilingsMain.id,
-    );
-    if (ceilingsMainIdx >= 0) {
-      mainCategoriesForBackend.insert(
-        ceilingsMainIdx,
-        mapItem(architectureMain),
-      );
-    } else {
-      mainCategoriesForBackend.add(mapItem(architectureMain));
-    }
-
     return {
-      'version': 9,
-      'mainCategories': mainCategoriesForBackend,
+      'version': 10,
+      'mainCategories': homeownerMainCategories.map(mapItem).toList(),
       'subCategories': {
         'doors_gate': doorsAndGateSubCategories.map(mapItem).toList(),
         'windows': windowsSubCategories.map(mapItem).toList(),

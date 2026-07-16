@@ -27,6 +27,22 @@ class HomeownerDashboardHeaderProfile {
   final String photoUrl;
 }
 
+class HomeownerVerifiedFabricatorRecord {
+  const HomeownerVerifiedFabricatorRecord({
+    required this.vendorId,
+    required this.name,
+    required this.companyName,
+    required this.avatarUrl,
+    required this.hasActiveStory,
+  });
+
+  final String vendorId;
+  final String name;
+  final String companyName;
+  final String avatarUrl;
+  final bool hasActiveStory;
+}
+
 class HomeownerDashboardSupport {
   HomeownerDashboardSupport({FirebaseFirestore? firestore})
     : _firestore = firestore ?? FirebaseFirestore.instance;
@@ -76,6 +92,76 @@ class HomeownerDashboardSupport {
         .map((snap) => snap.docs.isNotEmpty);
   }
 
+  Stream<List<HomeownerVerifiedFabricatorRecord>> watchVerifiedFabricators() {
+    late StreamSubscription<QuerySnapshot<Map<String, dynamic>>> fabricatorsSub;
+    late StreamSubscription<QuerySnapshot<Map<String, dynamic>>> storiesSub;
+
+    return Stream<List<HomeownerVerifiedFabricatorRecord>>.multi((controller) {
+      var fabricatorDocs =
+          const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+      var activeStoryOwnerIds = const <String>{};
+      var fabricatorsReady = false;
+
+      void emit() {
+        if (!fabricatorsReady || controller.isClosed) return;
+        final records = fabricatorDocs
+            .map((doc) => _mapVerifiedFabricator(doc, activeStoryOwnerIds))
+            .whereType<HomeownerVerifiedFabricatorRecord>()
+            .take(12)
+            .toList(growable: false);
+        controller.add(records);
+      }
+
+      fabricatorsSub = _firestore
+          .collection('fabricators')
+          .where('publicProfileEnabled', isEqualTo: true)
+          .limit(30)
+          .snapshots()
+          .listen(
+            (snapshot) {
+              fabricatorsReady = true;
+              fabricatorDocs = snapshot.docs;
+              emit();
+            },
+            onError: (Object error, StackTrace stackTrace) {
+              if (!controller.isClosed) {
+                controller.addError(error, stackTrace);
+              }
+            },
+          );
+
+      storiesSub = _firestore
+          .collection('stories')
+          .where('ownerType', isEqualTo: 'fabricator')
+          .limit(100)
+          .snapshots()
+          .listen(
+            (snapshot) {
+              final now = DateTime.now();
+              activeStoryOwnerIds = snapshot.docs
+                  .where((doc) {
+                    final expiresAt = _dateTimeFromAny(doc.data()['expiresAt']);
+                    if (expiresAt == null) return true;
+                    return expiresAt.isAfter(now);
+                  })
+                  .map((doc) => (doc.data()['ownerId'] ?? '').toString().trim())
+                  .where((ownerId) => ownerId.isNotEmpty)
+                  .toSet();
+              emit();
+            },
+            onError: (_) {
+              activeStoryOwnerIds = const <String>{};
+              emit();
+            },
+          );
+
+      controller.onCancel = () async {
+        await fabricatorsSub.cancel();
+        await storiesSub.cancel();
+      };
+    });
+  }
+
   Stream<List<HomeownerSavedEstimateRecord>> watchSavedEstimates(
     String userId,
   ) {
@@ -98,6 +184,55 @@ class HomeownerDashboardSupport {
   String? get authenticatedUserId =>
       HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid;
 
+  HomeownerVerifiedFabricatorRecord? _mapVerifiedFabricator(
+    QueryDocumentSnapshot<Map<String, dynamic>> doc,
+    Set<String> activeStoryOwnerIds,
+  ) {
+    final map = doc.data();
+    final status = _firstNonEmpty([
+      map['kycStatus'],
+      map['verificationStatus'],
+      map['status'],
+    ]).toLowerCase();
+    final verified =
+        _boolFromAny(map['verifiedFabricator']) ||
+        _boolFromAny(map['isVerified']) ||
+        _boolFromAny(map['verified']) ||
+        status == 'verified' ||
+        status == 'approved';
+    if (!verified) return null;
+    final name = _firstNonEmpty([
+      map['fullName'],
+      map['name'],
+      map['displayName'],
+      map['ownerName'],
+      map['companyPersonName'],
+      map['contactPersonName'],
+      map['businessName'],
+      map['companyName'],
+    ], fallback: 'Fabricator');
+    return HomeownerVerifiedFabricatorRecord(
+      vendorId: doc.id,
+      name: name,
+      companyName: _firstNonEmpty([
+        map['businessName'],
+        map['companyName'],
+        map['vendorCompany'],
+      ]),
+      avatarUrl: _firstNonEmpty([
+        map['photoUrl'],
+        map['photoURL'],
+        map['profileImageUrl'],
+        map['profileImage'],
+        map['avatarUrl'],
+      ]),
+      hasActiveStory:
+          activeStoryOwnerIds.contains(doc.id) ||
+          _boolFromAny(map['hasActiveStory']) ||
+          _boolFromAny(map['activeStory']),
+    );
+  }
+
   List<HomeownerSavedEstimateRecord> _mapLocalSavedEstimates(
     List<SavedEstimate> estimates,
   ) {
@@ -112,5 +247,26 @@ class HomeownerDashboardSupport {
           ),
         )
         .toList(growable: false);
+  }
+
+  static bool _boolFromAny(Object? value) {
+    if (value is bool) return value;
+    final text = value?.toString().trim().toLowerCase() ?? '';
+    return text == 'true' || text == 'yes' || text == 'verified';
+  }
+
+  static String _firstNonEmpty(List<Object?> values, {String fallback = ''}) {
+    for (final value in values) {
+      final text = value?.toString().trim() ?? '';
+      if (text.isNotEmpty) return text;
+    }
+    return fallback;
+  }
+
+  static DateTime? _dateTimeFromAny(Object? value) {
+    if (value is Timestamp) return value.toDate();
+    if (value is DateTime) return value;
+    if (value is int) return DateTime.fromMillisecondsSinceEpoch(value);
+    return DateTime.tryParse(value?.toString() ?? '');
   }
 }

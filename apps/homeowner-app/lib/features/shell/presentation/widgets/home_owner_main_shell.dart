@@ -149,14 +149,26 @@ class HomeOwnerMainShellState extends State<HomeOwnerMainShell>
       index: _selectedTab.index,
       sizing: StackFit.expand,
       children: [
-        const HomeOwnerInterfacePage(key: _tab0Key),
-        HomeOwnerEstimatesPage(
-          key: _tab1Key,
-          highlightEstimateId: widget.highlightEstimateId,
-          initialPrimaryTab: _savedPrimaryTab,
+        TickerMode(
+          enabled: _selectedTab == HomeOwnerNavTab.home,
+          child: const HomeOwnerInterfacePage(key: _tab0Key),
         ),
-        const HomeownerProjectsPage(key: _tab2Key),
-        const HomeownerProfilePage(key: _tab3Key),
+        TickerMode(
+          enabled: _selectedTab == HomeOwnerNavTab.saved,
+          child: HomeOwnerEstimatesPage(
+            key: _tab1Key,
+            highlightEstimateId: widget.highlightEstimateId,
+            initialPrimaryTab: _savedPrimaryTab,
+          ),
+        ),
+        TickerMode(
+          enabled: _selectedTab == HomeOwnerNavTab.projects,
+          child: const HomeownerProjectsPage(key: _tab2Key),
+        ),
+        TickerMode(
+          enabled: _selectedTab == HomeOwnerNavTab.profile,
+          child: const HomeownerProfilePage(key: _tab3Key),
+        ),
       ],
     );
   }

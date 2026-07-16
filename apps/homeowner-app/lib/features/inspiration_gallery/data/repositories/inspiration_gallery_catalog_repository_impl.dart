@@ -260,10 +260,7 @@ class InspirationGalleryCatalogRepositoryImpl
         readRatio(data['previewAspectRatio']) ??
         readRatio(data['imageAspectRatio']);
     if (explicitRatio != null) {
-      return explicitRatio.clamp(
-        inspirationPortraitPreviewAspectRatio,
-        inspirationSquarePreviewAspectRatio,
-      );
+      return explicitRatio.clamp(0.05, 20.0);
     }
 
     final width =
@@ -275,13 +272,10 @@ class InspirationGalleryCatalogRepositoryImpl
         readDimension(data['imageHeight']) ??
         readDimension(data['height']);
     if (width != null && height != null && height > 0) {
-      return (width / height).clamp(
-        inspirationPortraitPreviewAspectRatio,
-        inspirationSquarePreviewAspectRatio,
-      );
+      return (width / height).clamp(0.05, 20.0);
     }
 
-    return inspirationPortraitPreviewAspectRatio;
+    return inspirationSquarePreviewAspectRatio;
   }
 
   DateTime? _readUpdatedAt(dynamic value) {
