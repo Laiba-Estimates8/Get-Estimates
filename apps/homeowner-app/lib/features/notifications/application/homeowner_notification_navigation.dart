@@ -5,7 +5,8 @@ import 'package:app/features/auth/application/use_cases/homeowner_auth_session_u
 import 'package:app/features/notifications/data/repositories/homeowner_notifications_repository.dart';
 import 'package:app/features/notifications/domain/entities/homeowner_notification_payload.dart';
 import 'package:flutter/material.dart';
-import 'package:get_estimates_stories/get_estimates_stories.dart';
+// Deferred for future release: homeowner story deep-link package is temporarily disabled.
+// import 'package:get_estimates_stories/get_estimates_stories.dart';
 
 final HomeownerNotificationsRepository _notificationsRepository =
     HomeownerNotificationsRepository();
@@ -133,10 +134,12 @@ Future<void> navigateFromHomeOwnerNotificationData(
 
   if (action == HomeownerNotificationAction.storyReply ||
       action == HomeownerNotificationAction.storyReaction) {
-    PendingStoryLaunch.schedule(
-      storyId: payload.storyId,
-      ownerId: payload.ownerId,
-    );
+    // Deferred for future release: homeowner story deep-link launch is disabled
+    // while story UI/package wiring stays out of the app build.
+    // PendingStoryLaunch.schedule(
+    //   storyId: payload.storyId,
+    //   ownerId: payload.ownerId,
+    // );
     await AppRouter.push(context, AppRouter.homeOwnerInterface);
     return;
   }
