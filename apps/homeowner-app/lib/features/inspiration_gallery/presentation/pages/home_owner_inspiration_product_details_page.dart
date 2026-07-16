@@ -1400,23 +1400,38 @@ class _HomeOwnerInspirationProductDetailsPageState
           if (_isArchitecturePlotInspirationFlow)
             _buildArchitecturePriceRow(data),
           SizedBox(height: data.sy(12)),
-          if (!_isReadMoreExpanded)
+          if (fillAvailableHeight)
+            Expanded(
+              child: !_isReadMoreExpanded
+                  ? Align(
+                      alignment: Alignment.topLeft,
+                      child: RichText(
+                        text: _buildDescriptionTextSpan(
+                          descriptionText,
+                          textStyle,
+                        ),
+                        maxLines: 4,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    )
+                  : ScrollConfiguration(
+                      behavior: const _HiddenScrollbarScrollBehavior(),
+                      child: SingleChildScrollView(
+                        physics: const BouncingScrollPhysics(),
+                        child: RichText(
+                          text: _buildDescriptionTextSpan(
+                            descriptionText,
+                            textStyle,
+                          ),
+                        ),
+                      ),
+                    ),
+            )
+          else if (!_isReadMoreExpanded)
             RichText(
               text: _buildDescriptionTextSpan(descriptionText, textStyle),
               maxLines: 4,
               overflow: TextOverflow.ellipsis,
-            )
-          else if (fillAvailableHeight)
-            Expanded(
-              child: ScrollConfiguration(
-                behavior: const _HiddenScrollbarScrollBehavior(),
-                child: SingleChildScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  child: RichText(
-                    text: _buildDescriptionTextSpan(descriptionText, textStyle),
-                  ),
-                ),
-              ),
             )
           else
             SizedBox(
