@@ -2129,10 +2129,11 @@ function draftImageMainPriority(data, ref, url) {
 
   const roleParts = [];
   if (ref && typeof ref === "object") {
-    for (const key of ["role", "type", "view", "slot", "name", "fileName", "filename", "originalName"]) {
+    for (const key of ["role", "type", "view", "slot", "name", "fileName", "filename", "originalName", "storagePath"]) {
       roleParts.push(ref[key]);
     }
   }
+  roleParts.push(url);
 
   const imageRoles =
     data && typeof data === "object" && data.imageRoles && typeof data.imageRoles === "object"
@@ -2164,10 +2165,34 @@ function draftImageMainPriority(data, ref, url) {
     const raw = String(part ?? "").trim().toLowerCase();
     if (!raw) return false;
     const base = raw.split(/[\\/]/).pop()?.replace(/\.[a-z0-9]+$/i, "") ?? raw;
-    return base === "main" || raw === "main";
+    return base === "main" || raw === "main" || imageRefHasBaseName(raw, "main");
   });
 
   return hasPlainMain ? 1 : 2;
+}
+
+function imageRefBaseNameCandidates(raw) {
+  const text = String(raw ?? "").trim();
+  if (!text) return [];
+  const withoutQuery = text.split(/[?#]/)[0];
+  const decoded = (() => {
+    try {
+      return decodeURIComponent(withoutQuery);
+    } catch {
+      return withoutQuery;
+    }
+  })();
+  const values = [text, withoutQuery, decoded];
+  return values
+    .map((value) => String(value ?? "").trim().split(/[\\/]/).pop() || "")
+    .map((value) => value.replace(/\.[a-z0-9]+$/i, "").trim().toLowerCase())
+    .filter(Boolean);
+}
+
+function imageRefHasBaseName(raw, expected) {
+  const target = String(expected ?? "").trim().toLowerCase();
+  if (!target) return false;
+  return imageRefBaseNameCandidates(raw).some((base) => base === target);
 }
 
 // If an image filename or explicit role is just "C" (single-letter), deprioritize
@@ -2185,15 +2210,7 @@ function draftImageCDepriority(ref, url) {
   }
   if (url) checks.push(String(url ?? "").trim());
 
-  for (const raw of checks) {
-    if (!raw) continue;
-    const lower = raw.toLowerCase();
-    // Extract final path segment and strip extension
-    const last = lower.split(/[\\/]/).pop() || lower;
-    const base = last.replace(/\.[a-z0-9]+$/i, "");
-    if (base === "c") return true;
-  }
-  return false;
+  return checks.some((raw) => imageRefHasBaseName(raw, "c"));
 }
 
 function orderedDraftImageUrlsFromDoc(data) {
@@ -2208,11 +2225,20 @@ function orderedDraftImageUrlsFromDoc(data) {
     }
   }
   if (explicitOrdered.length) {
-    return mergeImageReferenceLists(explicitOrdered, [
+    const ordered = mergeImageReferenceLists(explicitOrdered, [
       data.imageUrl,
       data.primaryImageUrl,
       data.thumbnailUrl,
     ]);
+    return ordered
+      .map((url, index) => ({ url, index }))
+      .sort((a, b) => {
+        const aPriority = draftImageMainPriority(data, null, a.url);
+        const bPriority = draftImageMainPriority(data, null, b.url);
+        if (aPriority !== bPriority) return aPriority - bPriority;
+        return a.index - b.index;
+      })
+      .map((item) => item.url);
   }
 
   const candidates = [];
