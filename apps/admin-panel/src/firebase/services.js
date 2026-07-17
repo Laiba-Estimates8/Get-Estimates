@@ -2198,6 +2198,23 @@ function draftImageCDepriority(ref, url) {
 
 function orderedDraftImageUrlsFromDoc(data) {
   if (!data || typeof data !== "object") return [];
+  const explicitOrdered = [];
+  for (const key of ["imageUrls", "galleryImageUrls"]) {
+    if (Array.isArray(data[key])) {
+      for (const url of data[key]) {
+        const value = String(url ?? "").trim();
+        if (value) explicitOrdered.push(value);
+      }
+    }
+  }
+  if (explicitOrdered.length) {
+    return mergeImageReferenceLists(explicitOrdered, [
+      data.imageUrl,
+      data.primaryImageUrl,
+      data.thumbnailUrl,
+    ]);
+  }
+
   const candidates = [];
   const add = (value, ref = null) => {
     const url = String(value ?? "").trim();
@@ -2732,8 +2749,14 @@ export async function updateProductDraft(itemId, fields, options = {}) {
   if (Object.prototype.hasOwnProperty.call(fields, "tags")) patch.tags = fields.tags;
   if (Object.prototype.hasOwnProperty.call(fields, "tag")) patch.tag = fields.tag;
   if (Object.prototype.hasOwnProperty.call(fields, "imageUrls")) patch.imageUrls = fields.imageUrls;
+  if (Object.prototype.hasOwnProperty.call(fields, "galleryImageUrls")) patch.galleryImageUrls = fields.galleryImageUrls;
   if (Object.prototype.hasOwnProperty.call(fields, "imageUrl")) patch.imageUrl = fields.imageUrl;
+  if (Object.prototype.hasOwnProperty.call(fields, "primaryImageUrl")) patch.primaryImageUrl = fields.primaryImageUrl;
   if (Object.prototype.hasOwnProperty.call(fields, "thumbnailUrl")) patch.thumbnailUrl = fields.thumbnailUrl;
+
+  Object.keys(patch).forEach((key) => {
+    if (patch[key] === undefined) delete patch[key];
+  });
 
   if (!Object.keys(patch).length) return;
   patch.updatedAt = serverTimestamp();

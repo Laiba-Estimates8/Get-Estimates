@@ -18,6 +18,14 @@ function moveDraftImageOrder(list, fromIndex, toIndex) {
   return next;
 }
 
+function firstDraftTextValue(...values) {
+  for (const value of values) {
+    const text = String(value ?? "").trim();
+    if (text) return text;
+  }
+  return "";
+}
+
 function DraftQueueStat({ label, value, tone = "default" }) {
   const toneClass =
     tone === "accent"
@@ -391,14 +399,19 @@ export default function DraftModule() {
         .map((t) => t.trim())
         .filter(Boolean);
 
-      const mainCategoryLabel =
-        taxonomy?.mainCategories?.find((c) => c.id === editForm.categoryId)?.label ||
-        editItem.category;
+      const categoryId = String(editForm.categoryId ?? "").trim();
+      const subCategoryId = String(editForm.subCategoryId ?? "").trim();
+      const mainCategoryLabel = firstDraftTextValue(
+        taxonomy?.mainCategories?.find((c) => c.id === categoryId)?.label,
+        editItem.category,
+        editItem.categoryLabel,
+      );
 
-      const subCategoryLabel =
-        taxonomy?.subCategoriesByMain?.[editForm.categoryId]?.find(
-          (s) => s.id === editForm.subCategoryId
-        )?.label || "";
+      const subCategoryLabel = firstDraftTextValue(
+        taxonomy?.subCategoriesByMain?.[categoryId]?.find((s) => s.id === subCategoryId)?.label,
+        editItem.subCategory,
+        editItem.subCategoryLabel,
+      );
 
       const nextDescription = editForm.description.trim();
       const originalDescription = (editItem.descriptionText || editItem.description || "").trim();
@@ -407,9 +420,9 @@ export default function DraftModule() {
         description: nextDescription,
         descriptionText: nextDescription,
         descriptionHtml: nextDescription === originalDescription ? editItem.descriptionHtml || "" : "",
-        categoryId: editForm.categoryId,
+        categoryId,
         category: mainCategoryLabel,
-        subCategoryId: editForm.subCategoryId,
+        subCategoryId,
         subCategory: subCategoryLabel,
         tags: parsedTags,
         tag: parsedTags[0] || "",
@@ -422,12 +435,18 @@ export default function DraftModule() {
           draftId: editItem.sourceDocId,
           file: editReplaceFile,
         });
-        if (uploaded.imageUrl) nextImageOrder = [...nextImageOrder, uploaded.imageUrl];
+        if (uploaded.imageUrl) {
+          nextImageOrder = nextImageOrder.length
+            ? [uploaded.imageUrl, ...nextImageOrder.slice(1)]
+            : [uploaded.imageUrl];
+        }
       }
       nextImageOrder = [...new Set(nextImageOrder.map((url) => String(url ?? "").trim()).filter(Boolean))];
       if (nextImageOrder.length) {
         patch.imageUrls = nextImageOrder;
+        patch.galleryImageUrls = nextImageOrder;
         patch.imageUrl = nextImageOrder[0];
+        patch.primaryImageUrl = nextImageOrder[0];
         patch.thumbnailUrl = nextImageOrder[0];
       }
 
@@ -1092,11 +1111,11 @@ export default function DraftModule() {
                   </p>
                 ) : editImageOrder.length === 1 ? (
                   <p className="muted m-0 mb-3 text-xs leading-relaxed">
-                    The first image is the hero. Add another photo or save a new order before publishing.
+                    The first image is the hero. Choose a new photo to replace it before publishing.
                   </p>
                 ) : (
                   <p className="muted m-0 mb-3 text-xs leading-relaxed">
-                    Add a photo to attach an image to this draft.
+                    Choose a photo to use as this draft's hero image.
                   </p>
                 )}
                 <DraftEditImageThumbnails
@@ -1110,7 +1129,7 @@ export default function DraftModule() {
                     className="inline-flex min-h-[100px] min-w-[120px] cursor-pointer flex-col items-center justify-center rounded-[10px] border border-[var(--admin-border)] bg-white px-4 py-5 text-center text-sm text-[var(--admin-text-muted)] shadow-[inset_0_1px_1px_rgba(22,34,42,0.04)] transition hover:border-[rgba(63,127,98,0.45)] hover:bg-[rgba(63,127,98,0.06)] hover:text-[var(--admin-text)]"
                   >
                     <span className="text-2xl leading-none text-[var(--admin-accent)]">+</span>
-                    <span className="mt-1.5 font-medium">Add photo</span>
+                    <span className="mt-1.5 font-medium">Replace hero photo</span>
                   </label>
                   <input
                     id="draft-edit-replace-image"
