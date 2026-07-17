@@ -8,6 +8,7 @@ import 'package:app/features/auth/presentation/pages/login_signup_page_three_sig
 import 'package:app/features/auth/presentation/pages/login_signup_page_four_phone_number.dart';
 import 'package:app/features/auth/presentation/pages/login_signup_page_five_otp_verification.dart';
 import 'package:app/features/auth/presentation/pages/login_signup_page_six_sign_in.dart';
+import 'package:app/features/build_boards/presentation/pages/homeowner_build_boards_page.dart';
 import 'package:app/features/fabricator_hub/presentation/pages/fabricator_interface_page.dart';
 import 'package:app/features/estimates/main_gate/presentation/pages/homeowner_lets_calculate_page.dart';
 import 'package:app/features/estimates/main_gate/presentation/pages/homeowner_lets_calculate_doors_gate_page.dart';
@@ -109,6 +110,7 @@ class AppRouter {
       '/role/home-owner/page-2-inspiration-product-details';
   static const homeOwnerHomeBrowsePlaceholder =
       '/role/home-owner/browse-placeholder';
+  static const homeOwnerBuildBoards = '/role/home-owner/build-boards';
   static const homeOwnerWindowEstimate =
       '/role/home-owner/page-2-window-estimate';
   static const homeOwnerWindowEstimateDetails =
@@ -510,6 +512,13 @@ class AppRouter {
         final args = RouteArgs.fromObject(arguments);
         return HomeOwnerHomeBrowsePlaceholderPage(
           title: RouteArgs.string(args, 'title') ?? 'Browse',
+        );
+      case homeOwnerBuildBoards:
+        return _protectedHomeownerRoute(
+          routeName: homeOwnerBuildBoards,
+          arguments: arguments,
+          message: 'Enter your phone number to open your build boards.',
+          child: const HomeownerBuildBoardsPage(),
         );
       case homeOwnerWindowEstimate:
         return const HomeOwnerWindowEstimatePage();

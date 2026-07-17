@@ -66,6 +66,45 @@ class FabricatorThreadRow {
   final DateTime? lastAt;
   final String? lastMessageDocId;
   final String? lastMessageSenderId;
+
+  Map<String, dynamic> toCacheMap() {
+    return <String, dynamic>{
+      'bidProjectId': bidProjectId,
+      'vendorId': vendorId,
+      'peerName': peerName,
+      'companyName': companyName,
+      'avatarUrl': avatarUrl,
+      'projectLabel': projectLabel,
+      'preview': preview,
+      'lastAtMs': lastAt?.millisecondsSinceEpoch,
+      'lastMessageDocId': lastMessageDocId,
+      'lastMessageSenderId': lastMessageSenderId,
+    };
+  }
+
+  static FabricatorThreadRow? fromCacheMap(Map<String, dynamic> map) {
+    final bidProjectId = (map['bidProjectId'] ?? '').toString().trim();
+    final vendorId = (map['vendorId'] ?? '').toString().trim();
+    if (bidProjectId.isEmpty || vendorId.isEmpty) return null;
+    final peerName = (map['peerName'] ?? '').toString().trim();
+    final projectLabel = (map['projectLabel'] ?? '').toString().trim();
+    final preview = (map['preview'] ?? '').toString().trim();
+    final lastAtMs = map['lastAtMs'];
+    return FabricatorThreadRow(
+      bidProjectId: bidProjectId,
+      vendorId: vendorId,
+      peerName: peerName.isEmpty ? 'Fabricator' : peerName,
+      companyName: (map['companyName'] ?? '').toString().trim(),
+      avatarUrl: (map['avatarUrl'] ?? '').toString().trim(),
+      projectLabel: projectLabel.isEmpty ? 'Project' : projectLabel,
+      preview: preview.isEmpty ? 'Tap to chat about the quote' : preview,
+      lastAt: lastAtMs is int
+          ? DateTime.fromMillisecondsSinceEpoch(lastAtMs)
+          : null,
+      lastMessageDocId: (map['lastMessageDocId'] ?? '').toString().trim(),
+      lastMessageSenderId: (map['lastMessageSenderId'] ?? '').toString().trim(),
+    );
+  }
 }
 
 String formatMessageThreadTime(DateTime? t) {
@@ -160,6 +199,8 @@ class HomeownerMessagingCenter extends ChangeNotifier {
   }
 
   static String _fabricAckPrefsKey(String uid) => 'ho_fabric_read_ack_v1_$uid';
+  static String _fabricRowsPrefsKey(String uid) =>
+      'ho_fabric_thread_rows_v1_$uid';
 
   void acknowledgeFabricatorThreadReadThrough(
     String bidProjectId,
@@ -223,6 +264,61 @@ class HomeownerMessagingCenter extends ChangeNotifier {
     }
   }
 
+  Future<void> _loadCachedFabricRows(String uid) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_fabricRowsPrefsKey(uid));
+      if (raw == null || raw.isEmpty) return;
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return;
+      final rows = <String, FabricatorThreadRow>{};
+      for (final item in decoded) {
+        if (item is! Map) continue;
+        final row = FabricatorThreadRow.fromCacheMap(
+          Map<String, dynamic>.from(item),
+        );
+        if (row == null) continue;
+        rows['${row.bidProjectId}::${row.vendorId}'] = row;
+      }
+      if (rows.isEmpty) return;
+      _fabricRowsByKey
+        ..clear()
+        ..addAll(rows);
+      _emitFabricList(persist: false);
+    } catch (e) {
+      HomeownerLogger.repositoryLoadError(
+        feature: 'messaging',
+        route: 'homeowner_chat_threads',
+        operation: 'loadCachedFabricRows',
+        uid: uid,
+        durationMs: 0,
+        error: e,
+      );
+    }
+  }
+
+  Future<void> _persistCachedFabricRows(List<FabricatorThreadRow> rows) async {
+    final uid = _uid;
+    if (uid == null || uid.isEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _fabricRowsPrefsKey(uid),
+        jsonEncode(rows.map((row) => row.toCacheMap()).toList()),
+      );
+    } catch (e) {
+      HomeownerLogger.repositoryWriteError(
+        feature: 'messaging',
+        route: 'homeowner_chat_threads',
+        operation: 'persistCachedFabricRows',
+        uid: uid,
+        durationMs: 0,
+        error: e,
+        fields: <String, Object?>{'threadCount': rows.length},
+      );
+    }
+  }
+
   void ensureStarted() {
     if (_started) return;
     _started = true;
@@ -262,6 +358,7 @@ class HomeownerMessagingCenter extends ChangeNotifier {
     if (uid == null || uid.isEmpty) return;
 
     await _loadFabricReadAcks(uid);
+    await _loadCachedFabricRows(uid);
 
     try {
       await homeownerEnsureSupportThread(uid);
@@ -642,6 +739,11 @@ class HomeownerMessagingCenter extends ChangeNotifier {
             peerName: peerName,
           );
         }
+        _upsertFabricPlaceholderRow(
+          projectId: projectId,
+          vendorId: vendorId,
+          peerName: peerName,
+        );
         _emitFabricList();
       },
       onError: (e) {
@@ -661,7 +763,30 @@ class HomeownerMessagingCenter extends ChangeNotifier {
     );
   }
 
-  void _emitFabricList() {
+  void _upsertFabricPlaceholderRow({
+    required String projectId,
+    required String vendorId,
+    required String peerName,
+  }) {
+    final key = '$projectId::$vendorId';
+    if (_fabricRowsByKey.containsKey(key)) return;
+    final label = _projectTitles[projectId] ?? 'Project';
+    final info =
+        _vendorInfo(projectId, vendorId) ??
+        _VendorBidInfo(peerName: peerName, companyName: '', avatarUrl: '');
+    _fabricRowsByKey[key] = FabricatorThreadRow(
+      bidProjectId: projectId,
+      vendorId: vendorId,
+      peerName: info.peerName,
+      companyName: info.companyName,
+      avatarUrl: info.avatarUrl,
+      projectLabel: label,
+      preview: 'Tap to chat about the quote',
+      lastAt: null,
+    );
+  }
+
+  void _emitFabricList({bool persist = true}) {
     final list = _fabricRowsByKey.values.toList();
     list.sort((a, b) {
       final ta = a.lastAt ?? DateTime.fromMillisecondsSinceEpoch(0);
@@ -669,6 +794,9 @@ class HomeownerMessagingCenter extends ChangeNotifier {
       return tb.compareTo(ta);
     });
     fabricatorThreads = list;
+    if (persist) {
+      unawaited(_persistCachedFabricRows(list));
+    }
     notifyListeners();
   }
 

@@ -1226,6 +1226,7 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
             items: latestDesigns,
             onItemTap: (item) => _openSavedDesign(context, item),
             onFavoriteTap: _toggleSavedDesign,
+            horizontal: true,
           ),
         ),
       ),
@@ -3125,7 +3126,7 @@ class _QuickTabs extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        const columns = 4;
+        const columns = 3;
         final panelPadding = data.sx(6).clamp(5.0, 10.0);
         final gridGap = data.sx(4).clamp(3.0, 7.0);
         final cellWidth =
@@ -3214,7 +3215,8 @@ class _HomeFeatureCardsRow extends StatelessWidget {
             imageAsset: 'assets/images/home_owner_build_boards_icon.png',
             imageSize: 76,
             imageTopOffset: -31,
-            onTap: () => _showComingSoon(context, 'Build Boards'),
+            onTap: () =>
+                AppRouter.push(context, AppRouter.homeOwnerBuildBoards),
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
@@ -3454,7 +3456,7 @@ class _TabChip extends StatelessWidget {
         ? (dim * 0.12).clamp(8.0, 12.0)
         : (dim * 0.14).clamp(12.0, 22.0);
     final baseIconSide = compact
-        ? (dim * 0.58).clamp(40.0, 62.0)
+        ? (dim * 0.64).clamp(48.0, 76.0)
         : (dim * 0.56).clamp(42.0, 88.0);
     // Same icon slot for every tile so rows line up; must be >= largest tabIconScale.
     const maxTabIconScale = 1.48;
@@ -3468,7 +3470,7 @@ class _TabChip extends StatelessWidget {
         : (dim * 0.28).clamp(36.0, 56.0);
     var iconSlotSize = showIcon
         ? compact
-              ? (baseIconSide * maxTabIconScale).clamp(36.0, 64.0)
+              ? (baseIconSide * maxTabIconScale).clamp(48.0, 82.0)
               : (baseIconSide * maxTabIconScale).clamp(52.0, 118.0)
         : 0.0;
     final maxIconSlot = v - labelGap - minLabelSlot;
@@ -3478,7 +3480,7 @@ class _TabChip extends StatelessWidget {
     final labelSlotHeight = showIcon ? v - iconSlotSize - labelGap : v;
     final iconDrawSize = showIcon
         ? compact
-              ? (baseIconSide * tabIconScale).clamp(40.0, 74.0)
+              ? (baseIconSide * tabIconScale).clamp(48.0, 92.0)
               : (baseIconSide * tabIconScale).clamp(48.0, 118.0)
         : 0.0;
     final iconInnerSize = showIcon ? min(iconDrawSize, iconSlotSize) : 0.0;
@@ -3563,7 +3565,7 @@ class _TabChip extends StatelessWidget {
               ),
               style: TextStyle(
                 color: Theme.of(context).brightness == Brightness.dark
-                    ? AppColors.darkText
+                    ? const Color(0xFF202020)
                     : const Color(0xFF202020),
                 fontSize: fontSize,
                 fontWeight: FontWeight.w400,
@@ -3586,7 +3588,7 @@ class _TabChip extends StatelessWidget {
             height: dim,
             decoration: BoxDecoration(
               color: Theme.of(context).brightness == Brightness.dark
-                  ? AppColors.darkSurface
+                  ? const Color(0xFFE9ECEB)
                   : compact
                   ? const Color(0xFFF8FAF9)
                   : const Color(0xFFF0F5F3),
