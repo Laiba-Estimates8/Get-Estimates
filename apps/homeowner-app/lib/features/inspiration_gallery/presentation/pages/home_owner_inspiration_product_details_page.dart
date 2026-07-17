@@ -11,7 +11,7 @@ import 'package:app/features/inspiration_gallery/data/stores/design_wishlist_sto
 import 'package:app/features/inspiration_gallery/data/support/inspiration_gallery_presentation_support.dart';
 import 'package:app/features/inspiration_gallery/domain/support/inspiration_user_visible_tags.dart';
 import 'package:app/features/inspiration_gallery/presentation/support/homeowner_inspiration_feature_access.dart';
-import 'package:app/features/shell/presentation/widgets/home_owner_bottom_nav.dart';
+import 'package:app/shared/presentation/home_owner_nav_bar_metrics.dart';
 import 'package:app/shared/widgets/summary/home_owner_full_screen_image_gallery.dart';
 import 'package:app/shared/widgets/summary/home_owner_summary_image_tile.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
@@ -860,7 +860,7 @@ class _HomeOwnerInspirationProductDetailsPageState
               w.hideActionButtons && _architectureTerm2RemainingLabel != null;
 
           final showActionSection = !w.hideActionButtons;
-          final showStickyFloater =
+          final showBottomActionBar =
               showActionSection || showPayRemainingActionSection;
 
           /// Clearance stacked above system home indicator — always reserve even when the
@@ -868,8 +868,8 @@ class _HomeOwnerInspirationProductDetailsPageState
           final stackedBottomInset =
               data.homeOwnerShellNavOverlayHeight(context) + data.sy(8);
 
-          final stickyActionFloaterReserve = showStickyFloater
-              ? data.sy(92).clamp(76.0, 108.0)
+          final bottomActionReserve = showBottomActionBar
+              ? data.sy(10) + stackedBottomInset
               : 0.0;
 
           final gapBetweenContainers = data.sy(24);
@@ -878,14 +878,14 @@ class _HomeOwnerInspirationProductDetailsPageState
           final useTabletShowcaseLayout =
               data.width >= 900 && data.width > (data.height * 1.05);
           final mobileFixedPanelBottomReserve =
-              stackedBottomInset + stickyActionFloaterReserve + data.sy(8);
-          final stickyFloaterWidth = useTabletShowcaseLayout
+              bottomActionReserve + data.sy(8);
+          final bottomActionWidth = useTabletShowcaseLayout
               ? homeOwnerConstrainedContentWidth(
                   data,
                   tabletWidthFactor: 0.82,
                   maxWidth: 920,
                 )
-              : data.width - data.sx(16);
+              : data.width - (data.sx(20).clamp(16.0, 32.0) * 2);
           return Stack(
             fit: StackFit.expand,
             children: [
@@ -893,74 +893,44 @@ class _HomeOwnerInspirationProductDetailsPageState
                 Padding(
                   padding: EdgeInsets.only(
                     bottom:
-                        stackedBottomInset +
-                        stickyActionFloaterReserve +
+                        bottomActionReserve +
                         gapBetweenContainers +
                         responsiveNavSpacer,
                   ),
                   child: _buildTabletShowcaseLayout(context, data),
                 )
               else
-                Column(
-                  children: [
-                    _buildHero(context, data),
-                    Expanded(
-                      child: Padding(
-                        padding: EdgeInsets.only(
-                          bottom: mobileFixedPanelBottomReserve,
-                        ),
-                        child: _buildDetailsCard(
-                          context,
-                          data,
-                          fillAvailableHeight: true,
-                        ),
-                      ),
+                Positioned.fill(
+                  child: SingleChildScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    padding: EdgeInsets.only(
+                      bottom: mobileFixedPanelBottomReserve,
                     ),
-                  ],
-                ),
-              if (showStickyFloater)
-                Positioned(
-                  left: (data.width - stickyFloaterWidth) / 2,
-                  bottom: stackedBottomInset,
-                  child: Material(
-                    color: Colors.transparent,
-                    child: Container(
-                      width: stickyFloaterWidth,
-                      padding: EdgeInsets.symmetric(
-                        horizontal: data.sx(12),
-                        vertical: data.sy(10),
-                      ),
-                      decoration: BoxDecoration(
-                        color: isDark ? AppColors.darkSurface : Colors.white,
-                        borderRadius: BorderRadius.circular(data.sr(16)),
-                        boxShadow: AppColors.summaryPrimaryCardShadow,
-                      ),
-                      child: _buildStickyActionStrip(
-                        context,
-                        data,
-                        primaryCtaLabel: showPayRemainingActionSection
-                            ? 'Pay Remaining'
-                            : null,
-                        onPrimaryCta: showPayRemainingActionSection
-                            ? () => _handlePayRemaining(context)
-                            : null,
-                      ),
+                    child: Column(
+                      children: [
+                        _buildHero(context, data),
+                        _buildDetailsCard(context, data),
+                        SizedBox(height: data.sy(18)),
+                      ],
                     ),
                   ),
                 ),
-              Positioned(
-                left: (data.width - stickyFloaterWidth) / 2,
-                right: 0,
-                bottom: 0,
-                child: HomeOwnerBottomNav(
-                  data: data,
-                  activeTab: HomeOwnerNavTab.home,
-                  disableActiveState: true,
-                  useViewPaddingBottomInset: true,
-                  onTabSelected: (i) =>
-                      HomeOwnerBottomNav.navigateToDashboardTab(context, i),
+              if (showBottomActionBar)
+                Positioned(
+                  left: (data.width - bottomActionWidth) / 2,
+                  bottom: 0,
+                  child: _buildBottomActionNavBar(
+                    context,
+                    data,
+                    width: bottomActionWidth,
+                    primaryCtaLabel: showPayRemainingActionSection
+                        ? 'Pay Remaining'
+                        : null,
+                    onPrimaryCta: showPayRemainingActionSection
+                        ? () => _handlePayRemaining(context)
+                        : null,
+                  ),
                 ),
-              ),
             ],
           );
         },
@@ -2163,6 +2133,56 @@ class _HomeOwnerInspirationProductDetailsPageState
             ],
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _buildBottomActionNavBar(
+    BuildContext context,
+    ResponsivePageData data, {
+    required double width,
+    String? primaryCtaLabel,
+    VoidCallback? onPrimaryCta,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final navHeight = homeOwnerNavBarContentHeight(data.sy);
+    final bottomInset =
+        data.homeOwnerShellNavOverlayHeight(context) - navHeight;
+    final barRadius = data.sr(28).clamp(22.0, 34.0);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Material(
+          color: Colors.transparent,
+          child: Container(
+            width: width,
+            height: navHeight,
+            padding: EdgeInsets.symmetric(horizontal: data.sx(12)),
+            decoration: BoxDecoration(
+              color: isDark ? AppColors.darkSurfaceElevated : Colors.white,
+              borderRadius: BorderRadius.all(Radius.circular(barRadius)),
+              boxShadow: [
+                BoxShadow(
+                  color: isDark
+                      ? const Color(0x33000000)
+                      : const Color(0x140F172A),
+                  blurRadius: 16,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Center(
+              child: _buildStickyActionStrip(
+                context,
+                data,
+                primaryCtaLabel: primaryCtaLabel,
+                onPrimaryCta: onPrimaryCta,
+              ),
+            ),
+          ),
+        ),
+        if (bottomInset > 0.5)
+          SizedBox(width: double.infinity, height: bottomInset),
       ],
     );
   }

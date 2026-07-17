@@ -10,6 +10,7 @@ import 'package:app/features/profile/data/repositories/homeowner_profile_reposit
 import 'package:app/features/profile/domain/entities/homeowner_profile_data.dart';
 import 'package:app/features/profile/presentation/cubit/homeowner_profile_cubit.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_dashboard_shell_host.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
@@ -90,6 +91,10 @@ class _HomeownerMyProfilePageState extends State<HomeownerMyProfilePage> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final pageBackground = isDark
+        ? AppColors.darkBackground
+        : const Color(0xFFECF3F8);
     return BlocProvider(
       create: (_) => HomeownerProfileCubit(
         widget.repository ?? HomeownerProfileRepository(),
@@ -97,8 +102,8 @@ class _HomeownerMyProfilePageState extends State<HomeownerMyProfilePage> {
       child: ResponsivePage(
         designWidth: HomeownerMyProfilePage._designWidth,
         designHeight: HomeownerMyProfilePage._designHeight,
-        backgroundColor: const Color(0xFFECF3F8),
-        statusBarForegroundColor: Colors.black,
+        backgroundColor: pageBackground,
+        statusBarForegroundColor: isDark ? Colors.white : Colors.black,
         builder: (context, data) {
           return BlocBuilder<HomeownerProfileCubit, HomeownerProfileState>(
             builder: (context, state) {
@@ -115,7 +120,7 @@ class _HomeownerMyProfilePageState extends State<HomeownerMyProfilePage> {
                   });
 
               return Scaffold(
-                backgroundColor: const Color(0xFFECF3F8),
+                backgroundColor: pageBackground,
                 body: LayoutBuilder(
                   builder: (context, constraints) {
                     final pageWidth = math.min(constraints.maxWidth, 430.0);
@@ -197,9 +202,13 @@ class _MyProfileHeaderBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final foregroundColor = Theme.of(context).brightness == Brightness.dark
+        ? AppColors.darkText
+        : const Color(0xFF1F1F39);
     return HomeOwnerBackTitleHeaderRow(
       data: data,
       title: 'My Profile',
+      foregroundColor: foregroundColor,
       onBack: onBack,
     );
   }
@@ -226,12 +235,13 @@ class _TopProfileSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final user = HomeownerAuthSessionUseCase.instance.authenticatedUser;
     final estimateCountStream = user == null
         ? HomeownerEstimateFeatureAccess.watchCurrentScopeEstimates()
         : HomeownerEstimateFeatureAccess.watchSavedEstimatesForUser(user.uid);
     return Container(
-      color: const Color(0xFFECF3F8),
+      color: isDark ? AppColors.darkBackground : const Color(0xFFECF3F8),
       padding: const EdgeInsets.fromLTRB(15, 12, 15, 26),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -248,7 +258,7 @@ class _TopProfileSection extends StatelessWidget {
             height: 28,
             padding: const EdgeInsets.symmetric(horizontal: 10),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: isDark ? AppColors.darkSurface : Colors.white,
               borderRadius: BorderRadius.circular(16),
             ),
             child: Row(
@@ -263,7 +273,9 @@ class _TopProfileSection extends StatelessWidget {
                 Text(
                   'Home Owner',
                   style: TextStyle(
-                    color: const Color(0xFF11151D),
+                    color: isDark
+                        ? AppColors.darkText
+                        : const Color(0xFF11151D),
                     fontSize: data.sp(12.5).clamp(11.0, 12.5),
                     fontWeight: FontWeight.w500,
                   ),
@@ -276,7 +288,7 @@ class _TopProfileSection extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: isDark ? AppColors.darkSurface : Colors.white,
               borderRadius: BorderRadius.circular(24),
             ),
             child: Column(
@@ -377,12 +389,13 @@ class _TransactionHistorySection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final bottomPadding = math.max(
       data.sy(18),
       data.homeOwnerShellNavOverlayHeight(context),
     );
     return Container(
-      color: const Color(0xFFF0F5F3),
+      color: isDark ? AppColors.darkBackground : const Color(0xFFF0F5F3),
       padding: EdgeInsets.fromLTRB(data.sx(12), 0, data.sx(12), bottomPadding),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -390,7 +403,7 @@ class _TransactionHistorySection extends StatelessWidget {
           Text(
             'Transaction History',
             style: TextStyle(
-              color: const Color(0xFF11151D),
+              color: isDark ? AppColors.darkText : const Color(0xFF11151D),
               fontSize: data.sp(18).clamp(16.0, 18.0),
               fontWeight: FontWeight.w600,
             ),
@@ -403,15 +416,21 @@ class _TransactionHistorySection extends StatelessWidget {
                 vertical: data.sy(18),
               ),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: isDark ? AppColors.darkSurface : Colors.white,
                 borderRadius: BorderRadius.circular(data.sr(16)),
-                border: Border.all(color: const Color(0xFFE5E7EB)),
+                border: Border.all(
+                  color: isDark
+                      ? AppColors.darkBorder
+                      : const Color(0xFFE5E7EB),
+                ),
               ),
               child: Text(
                 'No asset purchases yet',
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: const Color(0xFF8C95A3),
+                  color: isDark
+                      ? AppColors.darkMutedText
+                      : const Color(0xFF8C95A3),
                   fontSize: data.sp(13).clamp(11.0, 13.0),
                   fontWeight: FontWeight.w500,
                 ),
@@ -465,15 +484,18 @@ class _TransactionHistoryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final statusColor = isPartial
         ? const Color(0xFFE59A23)
         : const Color(0xFF4B8E6F);
     return Container(
       padding: EdgeInsets.all(data.sr(13)),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: isDark ? AppColors.darkSurface : Colors.white,
         borderRadius: BorderRadius.circular(data.sr(16)),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
+        border: Border.all(
+          color: isDark ? AppColors.darkBorder : const Color(0xFFE5E7EB),
+        ),
       ),
       child: Row(
         children: [
@@ -481,7 +503,9 @@ class _TransactionHistoryCard extends StatelessWidget {
             width: data.sr(42),
             height: data.sr(42),
             decoration: BoxDecoration(
-              color: const Color(0xFFEAF3EF),
+              color: isDark
+                  ? AppColors.darkSurfaceElevated
+                  : const Color(0xFFEAF3EF),
               borderRadius: BorderRadius.circular(data.sr(12)),
             ),
             child: Icon(
@@ -500,7 +524,9 @@ class _TransactionHistoryCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: const Color(0xFF11151D),
+                    color: isDark
+                        ? AppColors.darkText
+                        : const Color(0xFF11151D),
                     fontSize: data.sp(13.5).clamp(12.0, 13.5),
                     fontWeight: FontWeight.w700,
                   ),
@@ -511,7 +537,9 @@ class _TransactionHistoryCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: const Color(0xFF6A7282),
+                    color: isDark
+                        ? AppColors.darkMutedText
+                        : const Color(0xFF6A7282),
                     fontSize: data.sp(11).clamp(10.0, 11.0),
                   ),
                 ),
@@ -519,7 +547,9 @@ class _TransactionHistoryCard extends StatelessWidget {
                 Text(
                   date,
                   style: TextStyle(
-                    color: const Color(0xFF8C95A3),
+                    color: isDark
+                        ? AppColors.darkMutedText
+                        : const Color(0xFF8C95A3),
                     fontSize: data.sp(10.5).clamp(9.5, 10.5),
                   ),
                 ),
@@ -533,7 +563,7 @@ class _TransactionHistoryCard extends StatelessWidget {
               Text(
                 amount,
                 style: TextStyle(
-                  color: const Color(0xFF11151D),
+                  color: isDark ? AppColors.darkText : const Color(0xFF11151D),
                   fontSize: data.sp(12.5).clamp(11.0, 12.5),
                   fontWeight: FontWeight.w700,
                 ),
@@ -582,6 +612,7 @@ class _ProfileAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return SizedBox(
       width: 132,
       height: 132,
@@ -597,10 +628,12 @@ class _ProfileAvatar extends StatelessWidget {
                 customBorder: const CircleBorder(),
                 child: Container(
                   clipBehavior: Clip.antiAlias,
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: Color(0xFFF2F3F4),
-                    boxShadow: [
+                    color: isDark
+                        ? AppColors.darkSurface
+                        : const Color(0xFFF2F3F4),
+                    boxShadow: const [
                       BoxShadow(
                         color: Color(0x28000000),
                         blurRadius: 12,
@@ -625,19 +658,21 @@ class _ProfileAvatar extends StatelessWidget {
             right: 0,
             bottom: 0,
             child: Material(
-              color: Colors.white,
+              color: isDark ? AppColors.darkSurfaceElevated : Colors.white,
               shape: const CircleBorder(),
               elevation: 3,
               child: InkWell(
                 onTap: onEdit,
                 customBorder: const CircleBorder(),
-                child: const SizedBox(
+                child: SizedBox(
                   width: 34,
                   height: 34,
                   child: Icon(
                     Icons.edit_rounded,
                     size: 18,
-                    color: Color(0xFF11151D),
+                    color: isDark
+                        ? AppColors.darkText
+                        : const Color(0xFF11151D),
                   ),
                 ),
               ),
@@ -693,11 +728,12 @@ class _StatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       height: 64,
       padding: const EdgeInsets.fromLTRB(13, 10, 12, 8),
       decoration: BoxDecoration(
-        color: const Color(0xFFFBFDFE),
+        color: isDark ? AppColors.darkSurface : const Color(0xFFFBFDFE),
         borderRadius: BorderRadius.circular(18),
       ),
       child: Column(
@@ -709,20 +745,28 @@ class _StatCard extends StatelessWidget {
                 child: Text(
                   value,
                   style: TextStyle(
-                    color: const Color(0xFF11151D),
+                    color: isDark
+                        ? AppColors.darkText
+                        : const Color(0xFF11151D),
                     fontSize: data.sp(19).clamp(17.0, 19.0),
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
-              Icon(icon, size: 20, color: const Color(0xFF4A5565)),
+              Icon(
+                icon,
+                size: 20,
+                color: isDark
+                    ? AppColors.darkMutedText
+                    : const Color(0xFF4A5565),
+              ),
             ],
           ),
           const Spacer(),
           Text(
             label,
             style: TextStyle(
-              color: const Color(0xFF7A8391),
+              color: isDark ? AppColors.darkMutedText : const Color(0xFF7A8391),
               fontSize: data.sp(11).clamp(10.0, 11.0),
             ),
           ),
@@ -745,11 +789,16 @@ class _DetailRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Row(
       children: [
         SizedBox(
           width: 20,
-          child: Icon(icon, size: 20, color: const Color(0xFF7E899A)),
+          child: Icon(
+            icon,
+            size: 20,
+            color: isDark ? AppColors.darkMutedText : const Color(0xFF7E899A),
+          ),
         ),
         const SizedBox(width: 11),
         Expanded(
@@ -758,7 +807,7 @@ class _DetailRow extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              color: const Color(0xFF4A5565),
+              color: isDark ? AppColors.darkText : const Color(0xFF4A5565),
               fontSize: data.sp(14.5).clamp(13.0, 14.5),
             ),
           ),

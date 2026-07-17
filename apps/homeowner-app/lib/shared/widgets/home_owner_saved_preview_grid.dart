@@ -43,6 +43,7 @@ class HomeOwnerSavedDesignGrid extends StatelessWidget {
     required this.onItemTap,
     this.onFavoriteTap,
     this.padding = EdgeInsets.zero,
+    this.horizontal = false,
   });
 
   final ResponsivePageData data;
@@ -50,9 +51,26 @@ class HomeOwnerSavedDesignGrid extends StatelessWidget {
   final ValueChanged<HomeOwnerSavedDesignItem> onItemTap;
   final ValueChanged<HomeOwnerSavedDesignItem>? onFavoriteTap;
   final EdgeInsetsGeometry padding;
+  final bool horizontal;
 
   @override
   Widget build(BuildContext context) {
+    if (horizontal) {
+      return _HorizontalPreviewStrip<HomeOwnerSavedDesignItem>(
+        data: data,
+        items: items,
+        padding: padding,
+        itemBuilder: (context, item) => _SavedDesignCard(
+          data: data,
+          item: item,
+          onTap: () => onItemTap(item),
+          onFavoriteTap: onFavoriteTap == null
+              ? null
+              : () => onFavoriteTap!(item),
+        ),
+      );
+    }
+
     return _TwoColumnPreviewGrid<HomeOwnerSavedDesignItem>(
       data: data,
       items: items,
@@ -65,6 +83,50 @@ class HomeOwnerSavedDesignGrid extends StatelessWidget {
             ? null
             : () => onFavoriteTap!(item),
       ),
+    );
+  }
+}
+
+class _HorizontalPreviewStrip<T> extends StatelessWidget {
+  const _HorizontalPreviewStrip({
+    required this.data,
+    required this.items,
+    required this.itemBuilder,
+    required this.padding,
+  });
+
+  final ResponsivePageData data;
+  final List<T> items;
+  final Widget Function(BuildContext context, T item) itemBuilder;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final gap = data.sx(12).clamp(10.0, 14.0);
+        final cardSide = ((constraints.maxWidth - (gap * 1.5)) / 2.5).clamp(
+          132.0,
+          180.0,
+        );
+        return SizedBox(
+          height: cardSide,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            physics: const ClampingScrollPhysics(),
+            clipBehavior: Clip.none,
+            padding: padding,
+            itemCount: items.length,
+            separatorBuilder: (context, index) => SizedBox(width: gap),
+            itemBuilder: (context, index) {
+              return SizedBox(
+                width: cardSide,
+                child: itemBuilder(context, items[index]),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 }

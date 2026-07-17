@@ -388,10 +388,6 @@ class _HomeownerGuestPhoneAuthSheetState
           _phoneError = '';
           _otpError = '';
         });
-        await _verificationDialog.showSuccess(
-          context,
-          message: state.message ?? 'Continue with the OTP we sent.',
-        );
         if (!mounted) return;
         await _focusOtpField(clearFirst: true);
         _phoneEntryCubit.clearTransientState();
@@ -934,16 +930,37 @@ class _HomeownerGuestPhoneAuthSheetState
         const SizedBox(height: 12),
         _buildTermsRow(context, compact: true),
         const SizedBox(height: 14),
-        if (OtpChannelEntryOptions.showWhatsappButton) ...[
+        if (OtpChannelEntryOptions.showWhatsappButton &&
+            OtpChannelEntryOptions.showPhoneButton)
+          Row(
+            children: [
+              Expanded(
+                child: _buildPrimaryButton(
+                  label: 'Send WhatsApp OTP',
+                  isEnabled: _canSendPhone,
+                  onTap: () => _submitPhone(),
+                  isLoading: _isPhoneActionLoading('whatsapp'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _buildPrimaryButton(
+                  label: 'Send Phone OTP',
+                  isEnabled: _canSendPhone,
+                  onTap: () => _submitPhone(preferredChannel: 'phone'),
+                  isLoading: _isPhoneActionLoading('phone'),
+                ),
+              ),
+            ],
+          )
+        else if (OtpChannelEntryOptions.showWhatsappButton)
           _buildPrimaryButton(
             label: 'Send WhatsApp OTP',
             isEnabled: _canSendPhone,
             onTap: () => _submitPhone(),
             isLoading: _isPhoneActionLoading('whatsapp'),
-          ),
-          const SizedBox(height: 10),
-        ],
-        if (OtpChannelEntryOptions.showPhoneButton)
+          )
+        else if (OtpChannelEntryOptions.showPhoneButton)
           _buildPrimaryButton(
             label: 'Send Phone OTP',
             isEnabled: _canSendPhone,
@@ -1231,11 +1248,18 @@ class _HomeownerGuestPhoneAuthSheetState
                         strokeWidth: 2.5,
                       ),
                     )
-                  : Text(
-                      label,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
+                  : Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
                     ),
             ),

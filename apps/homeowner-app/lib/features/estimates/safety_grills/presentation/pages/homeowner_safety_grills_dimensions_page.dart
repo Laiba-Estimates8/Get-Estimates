@@ -14,6 +14,7 @@ import 'package:app/features/estimates/shared/presentation/widgets/home_owner_wi
 import 'package:app/shared/presentation/feet_inches_converter.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/shared/presentation/feet_text_input_formatter.dart';
+import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -75,11 +76,11 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
   final TextEditingController _consultationNoteController =
       TextEditingController();
   static const List<String> _pillarOptions = [
-    'With MS Pillar',
     'Without MS Pillar',
-    'Automatic',
+    'With MS Pillar',
   ];
-  String? _selectedPillarOption;
+  String? _selectedPillarOption = 'Without MS Pillar';
+  bool _automaticGate = false;
   late final TapGestureRecognizer _reachTeamRecognizer;
   bool _routePrefillApplied = false;
   bool _didRestoreDraft = false;
@@ -94,9 +95,6 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
   @override
   void initState() {
     super.initState();
-    _lengthController.text = '0ft';
-    _heightController.text = '0ft';
-
     void selectNumeric(TextEditingController c) {
       final text = c.text;
       final end = text.toLowerCase().endsWith(FeetTextInputFormatter.unit)
@@ -145,14 +143,16 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
   }
 
   void _syncSplitControllersFromMainValues() {
-    final length = FeetInchesConverter.splitFromFeetText(_lengthController.text);
+    final length = FeetInchesConverter.splitFromFeetText(
+      _lengthController.text,
+    );
     _lengthFeetController.text = length.feet == 0 ? '' : '${length.feet}';
-    _lengthInchesController.text =
-        length.inches == 0 ? '' : '${length.inches}';
-    final height = FeetInchesConverter.splitFromFeetText(_heightController.text);
+    _lengthInchesController.text = length.inches == 0 ? '' : '${length.inches}';
+    final height = FeetInchesConverter.splitFromFeetText(
+      _heightController.text,
+    );
     _heightFeetController.text = height.feet == 0 ? '' : '${height.feet}';
-    _heightInchesController.text =
-        height.inches == 0 ? '' : '${height.inches}';
+    _heightInchesController.text = height.inches == 0 ? '' : '${height.inches}';
   }
 
   void _updateMainDimensionFromSplit({required bool isLength}) {
@@ -203,6 +203,11 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
     final pillar = RouteArgs.string(args, 'prefillPillarOption');
     if (pillar != null && _pillarOptions.contains(pillar)) {
       _selectedPillarOption = pillar;
+      didPrefill = true;
+    }
+    final automaticGate = RouteArgs.boolValue(args, 'prefillAutomaticGate');
+    if (automaticGate != null) {
+      _automaticGate = automaticGate;
       didPrefill = true;
     }
     final iconArgs = <String, dynamic>{
@@ -269,6 +274,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
       if (_pillarOptions.contains(pillar)) {
         _selectedPillarOption = pillar;
       }
+      _automaticGate = payload['automaticGate'] == true;
       final folderIconId = (payload['folderIconId'] ?? '').toString().trim();
       if (folderIconId.isNotEmpty) {
         _selectedFolderIconId = folderIconId;
@@ -289,6 +295,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
         'height': _heightController.text.trim(),
         if (_selectedPillarOption != null)
           'pillarOption': _selectedPillarOption,
+        'automaticGate': _automaticGate,
         'folderIconId': _selectedFolderIconId,
       },
       linkedEstimateLocalId: RouteArgs.string(args, 'existingEstimateDesignId'),
@@ -415,33 +422,10 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
   }
 
   Widget _buildTopBar(ResponsivePageData data) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return SizedBox(
-      width: double.infinity,
-      height: data.sy(32).clamp(30.0, 36.0),
-      child: Row(
-        children: [
-          InkWell(
-            onTap: () => Navigator.of(context).pop(),
-            borderRadius: BorderRadius.circular(data.sr(10)),
-            child: Container(
-              width: data.sr(27).clamp(24.0, 27.0),
-              height: data.sr(27).clamp(24.0, 27.0),
-              decoration: BoxDecoration(
-                border: Border.all(
-                  color: isDark ? AppColors.darkText : const Color(0xFF090909),
-                ),
-                borderRadius: BorderRadius.circular(data.sr(10)),
-              ),
-              child: Icon(
-                Icons.arrow_back_ios_new_rounded,
-                size: data.sr(13).clamp(11.0, 13.0),
-                color: isDark ? AppColors.darkText : const Color(0xFF090909),
-              ),
-            ),
-          ),
-        ],
-      ),
+    return HomeOwnerBackTitleHeaderRow(
+      data: data,
+      title: '',
+      onBack: () => Navigator.of(context).pop(),
     );
   }
 
@@ -494,10 +478,10 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
             controller: _lengthController,
             feetController: _lengthFeetController,
             inchesController: _lengthInchesController,
-            useFeetInchesEntry: true,
-            onFeetInchesChanged: () => _updateMainDimensionFromSplit(
-              isLength: true,
-            ),
+            useFeetInchesEntry: !isMainGateFlow,
+            hintText: 'Feet & inches',
+            onFeetInchesChanged: () =>
+                _updateMainDimensionFromSplit(isLength: true),
           ),
           SizedBox(height: data.sy(12)),
           _buildLabeledField(
@@ -506,14 +490,16 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
             controller: _heightController,
             feetController: _heightFeetController,
             inchesController: _heightInchesController,
-            useFeetInchesEntry: true,
-            onFeetInchesChanged: () => _updateMainDimensionFromSplit(
-              isLength: false,
-            ),
+            useFeetInchesEntry: !isMainGateFlow,
+            hintText: 'Feet & inches',
+            onFeetInchesChanged: () =>
+                _updateMainDimensionFromSplit(isLength: false),
           ),
           if (isMainGateFlow) ...[
             SizedBox(height: data.sy(12)),
             _buildMainGateDropdownPlaceholder(data),
+            SizedBox(height: data.sy(14)),
+            _buildAutomaticGateToggle(data),
           ],
           SizedBox(height: data.sy(18)),
           Container(
@@ -612,14 +598,6 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                 child: DropdownButton<String>(
                   isExpanded: true,
                   value: _selectedPillarOption,
-                  hint: Text(
-                    'Select pillar option',
-                    style: fieldStyle.copyWith(
-                      color: isDark
-                          ? AppColors.darkMutedText
-                          : const Color(0xFF9CA3AF),
-                    ),
-                  ),
                   borderRadius: BorderRadius.circular(data.sr(12)),
                   icon: Icon(
                     Icons.keyboard_arrow_down_rounded,
@@ -646,6 +624,32 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
               ),
             ),
           ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAutomaticGateToggle(ResponsivePageData data) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            'Automatic Gate',
+            style: TextStyle(
+              color: isDark ? AppColors.darkText : const Color(0xFF252B42),
+              fontSize: data.sp(16).clamp(14.0, 16.0),
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        Switch.adaptive(
+          value: _automaticGate,
+          activeThumbColor: AppColors.primaryGrStart,
+          onChanged: (value) {
+            setState(() => _automaticGate = value);
+            _saveDraft();
+          },
         ),
       ],
     );
@@ -996,6 +1000,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
     required TextEditingController feetController,
     required TextEditingController inchesController,
     required bool useFeetInchesEntry,
+    required String hintText,
     required VoidCallback onFeetInchesChanged,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -1026,12 +1031,21 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
               scrollPadding: EdgeInsets.only(
                 bottom: MediaQuery.viewInsetsOf(context).bottom + data.sy(24),
               ),
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               inputFormatters: const <TextInputFormatter>[
                 FeetTextInputFormatter(),
               ],
               decoration: InputDecoration(
+                hintText: hintText,
+                hintStyle: TextStyle(
+                  color: isDark
+                      ? AppColors.darkMutedText
+                      : const Color(0xFF646464),
+                  fontSize: data.sp(16).clamp(14.0, 16.0),
+                  fontWeight: FontWeight.w400,
+                ),
                 contentPadding: EdgeInsets.symmetric(horizontal: data.sx(23)),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(data.sr(14)),
@@ -1090,9 +1104,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(data.sr(14)),
-                        borderSide: const BorderSide(
-                          color: Color(0xFF4C8F70),
-                        ),
+                        borderSide: const BorderSide(color: Color(0xFF4C8F70)),
                       ),
                     ),
                   ),
@@ -1132,9 +1144,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(data.sr(14)),
-                        borderSide: const BorderSide(
-                          color: Color(0xFF4C8F70),
-                        ),
+                        borderSide: const BorderSide(color: Color(0xFF4C8F70)),
                       ),
                     ),
                   ),
