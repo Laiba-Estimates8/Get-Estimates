@@ -2192,7 +2192,9 @@ function imageRefBaseNameCandidates(raw) {
 function imageRefHasBaseName(raw, expected) {
   const target = String(expected ?? "").trim().toLowerCase();
   if (!target) return false;
-  return imageRefBaseNameCandidates(raw).some((base) => base === target);
+  return imageRefBaseNameCandidates(raw).some(
+    (base) => base === target || base.endsWith(`-${target}`) || base.endsWith(`_${target}`),
+  );
 }
 
 // If an image filename or explicit role is just "C" (single-letter), deprioritize
@@ -2215,6 +2217,16 @@ function draftImageCDepriority(ref, url) {
 
 function orderedDraftImageUrlsFromDoc(data) {
   if (!data || typeof data !== "object") return [];
+  const refsByUrl = new Map();
+  if (Array.isArray(data.images)) {
+    for (const img of data.images) {
+      if (!img || typeof img !== "object") continue;
+      for (const key of ["url", "imageUrl", "imageCode"]) {
+        const url = String(img[key] ?? "").trim();
+        if (url && !refsByUrl.has(url)) refsByUrl.set(url, img);
+      }
+    }
+  }
   const explicitOrdered = [];
   for (const key of ["imageUrls", "galleryImageUrls"]) {
     if (Array.isArray(data[key])) {
@@ -2231,10 +2243,10 @@ function orderedDraftImageUrlsFromDoc(data) {
       data.thumbnailUrl,
     ]);
     return ordered
-      .map((url, index) => ({ url, index }))
+      .map((url, index) => ({ url, index, ref: refsByUrl.get(url) ?? null }))
       .sort((a, b) => {
-        const aPriority = draftImageMainPriority(data, null, a.url);
-        const bPriority = draftImageMainPriority(data, null, b.url);
+        const aPriority = draftImageMainPriority(data, a.ref, a.url);
+        const bPriority = draftImageMainPriority(data, b.ref, b.url);
         if (aPriority !== bPriority) return aPriority - bPriority;
         return a.index - b.index;
       })
@@ -2795,7 +2807,14 @@ export async function uploadProductDraftImage({ draftId, file }) {
   if (!(file instanceof File)) throw new Error("Please choose an image file.");
   const imageFile = prepareProductImageFileForUpload(file);
   const ext = storageExtensionForImage(file, imageFile);
-  const path = `inspiration_gallery/${id}/drafts/${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`;
+  const originalBaseName = String(file.name ?? "")
+    .trim()
+    .replace(/\.[a-z0-9]+$/i, "")
+    .replace(/[^a-zA-Z0-9._-]/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 60);
+  const namePart = originalBaseName || Math.random().toString(36).slice(2, 8);
+  const path = `inspiration_gallery/${id}/drafts/${Date.now()}-${namePart}${ext}`;
   const { url, storagePath } = await uploadFileToStorage({
     file: imageFile,
     path,
