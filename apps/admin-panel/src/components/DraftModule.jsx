@@ -608,11 +608,11 @@ export default function DraftModule() {
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-          <DraftQueueStat label="Total drafts" value={queueStats.totalAll} tone="accent" />
-          <DraftQueueStat label="Visible" value={queueStats.visible} />
+          <DraftQueueStat label="All drafts" value={queueStats.totalAll} tone="accent" />
+          <DraftQueueStat label="Loaded drafts" value={queueStats.visible} />
           <DraftQueueStat label="Selected" value={queueStats.selected} />
-          <DraftQueueStat label="With images" value={queueStats.withImages} />
-          <DraftQueueStat label="Needs image" value={queueStats.missingImages} tone={queueStats.missingImages ? "warn" : "default"} />
+          <DraftQueueStat label="Loaded with images" value={queueStats.withImages} />
+          <DraftQueueStat label="Loaded needs image" value={queueStats.missingImages} tone={queueStats.missingImages ? "warn" : "default"} />
         </div>
       </div>
 
