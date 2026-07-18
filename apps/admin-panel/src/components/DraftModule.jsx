@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import {
   listProductDrafts,
+  countProductDrafts,
   updateProductDraft,
   deleteProductDraft,
   publishProductDraft,
@@ -177,6 +178,7 @@ function DraftEditImageThumbnails({ urls, disabled, onReorder }) {
 
 export default function DraftModule() {
   const [items, setItems] = useState([]);
+  const [totalDraftCount, setTotalDraftCount] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
@@ -212,9 +214,12 @@ export default function DraftModule() {
     setLoading(true);
     setError("");
     try {
-      // Fetch drafts from product_drafts collection
-      const drafts = await listProductDrafts(500);
+      const [drafts, draftCount] = await Promise.all([
+        listProductDrafts(500),
+        countProductDrafts(),
+      ]);
       setItems(drafts);
+      setTotalDraftCount(draftCount);
     } catch (err) {
       setError(toFriendlyError(err, "Failed to load drafts."));
     } finally {
@@ -293,13 +298,14 @@ export default function DraftModule() {
     );
     return {
       total: items.length,
+      totalAll: totalDraftCount ?? items.length,
       visible: filteredDrafts.length,
       selected: selectionCount,
       withImages,
       missingImages: Math.max(0, items.length - withImages),
       categories: categorySet.size,
     };
-  }, [filteredDrafts.length, items, selectionCount]);
+  }, [filteredDrafts.length, items, selectionCount, totalDraftCount]);
 
   useEffect(() => {
     const el = selectAllFilteredRef.current;
@@ -602,7 +608,7 @@ export default function DraftModule() {
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-          <DraftQueueStat label="Total drafts" value={queueStats.total} tone="accent" />
+          <DraftQueueStat label="Total drafts" value={queueStats.totalAll} tone="accent" />
           <DraftQueueStat label="Visible" value={queueStats.visible} />
           <DraftQueueStat label="Selected" value={queueStats.selected} />
           <DraftQueueStat label="With images" value={queueStats.withImages} />
