@@ -14,6 +14,7 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  startAfter,
   updateDoc,
   doc,
   documentId,
@@ -2347,15 +2348,33 @@ async function batchFetchFirestoreDocsById(collectionName, ids) {
  * @param {{ includeProducts?: boolean }} [options]
  */
 export async function listProductDrafts(maxItems = 500) {
-  const cap = Math.min(Math.max(1, maxItems), 500);
-  const draftsQuery = query(
-    collection(db, PRODUCT_DRAFTS_COLLECTION),
-    orderBy("updatedAt", "desc"),
-    limit(cap),
-  );
-  const draftsRes = await getDocs(draftsQuery);
+  const cap = Math.max(1, Number(maxItems) || 500);
+  const pageSize = 500;
+  const docs = [];
+  let lastDoc = null;
+
+  while (docs.length < cap) {
+    const pageLimit = Math.min(pageSize, cap - docs.length);
+    const draftsQuery = lastDoc
+      ? query(
+          collection(db, PRODUCT_DRAFTS_COLLECTION),
+          orderBy("updatedAt", "desc"),
+          startAfter(lastDoc),
+          limit(pageLimit),
+        )
+      : query(
+          collection(db, PRODUCT_DRAFTS_COLLECTION),
+          orderBy("updatedAt", "desc"),
+          limit(pageLimit),
+        );
+    const draftsRes = await getDocs(draftsQuery);
+    if (draftsRes.empty) break;
+    docs.push(...draftsRes.docs);
+    lastDoc = draftsRes.docs[draftsRes.docs.length - 1] ?? null;
+    if (draftsRes.docs.length < pageLimit || !lastDoc) break;
+  }
  
-  const draftItems = draftsRes.docs.map((d) => {
+  const draftItems = docs.map((d) => {
     const data = d.data();
     const updatedAtMs = typeof data.updatedAt?.toMillis === "function" ? data.updatedAt.toMillis() : 0;
  

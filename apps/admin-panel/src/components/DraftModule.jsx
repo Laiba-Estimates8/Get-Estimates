@@ -214,10 +214,8 @@ export default function DraftModule() {
     setLoading(true);
     setError("");
     try {
-      const [drafts, draftCount] = await Promise.all([
-        listProductDrafts(500),
-        countProductDrafts(),
-      ]);
+      const draftCount = await countProductDrafts();
+      const drafts = await listProductDrafts(Math.max(500, draftCount));
       setItems(drafts);
       setTotalDraftCount(draftCount);
     } catch (err) {
@@ -609,10 +607,10 @@ export default function DraftModule() {
         </div>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
           <DraftQueueStat label="All drafts" value={queueStats.totalAll} tone="accent" />
-          <DraftQueueStat label="Loaded drafts" value={queueStats.visible} />
+          <DraftQueueStat label="Visible" value={queueStats.visible} />
           <DraftQueueStat label="Selected" value={queueStats.selected} />
-          <DraftQueueStat label="Loaded with images" value={queueStats.withImages} />
-          <DraftQueueStat label="Loaded needs image" value={queueStats.missingImages} tone={queueStats.missingImages ? "warn" : "default"} />
+          <DraftQueueStat label="With images" value={queueStats.withImages} />
+          <DraftQueueStat label="Needs image" value={queueStats.missingImages} tone={queueStats.missingImages ? "warn" : "default"} />
         </div>
       </div>
 
