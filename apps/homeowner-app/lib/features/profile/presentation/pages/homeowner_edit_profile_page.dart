@@ -6,6 +6,7 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/profile/data/repositories/homeowner_profile_repository.dart';
 import 'package:app/features/profile/domain/entities/homeowner_profile_data.dart';
 import 'package:app/features/profile/presentation/cubit/homeowner_edit_profile_cubit.dart';
+import 'package:app/features/profile/presentation/widgets/profile_picture_helper.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/shared/widgets/app_success_feedback.dart';
