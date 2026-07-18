@@ -5,6 +5,7 @@ import {
   collection,
   deleteDoc,
   deleteField,
+  getCountFromServer,
   getDoc,
   getDocs,
   limit,
@@ -2403,6 +2404,11 @@ export async function listProductDrafts(maxItems = 500) {
   });
  
   return draftItems;
+}
+
+export async function countProductDrafts() {
+  const snapshot = await getCountFromServer(collection(db, PRODUCT_DRAFTS_COLLECTION));
+  return snapshot.data().count ?? 0;
 }
 export async function listInspirationGalleryItems(maxItems = 500, options = {}) {
   const cap = Math.min(Math.max(1, maxItems), 500);
