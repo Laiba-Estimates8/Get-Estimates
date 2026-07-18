@@ -179,7 +179,21 @@ class HomeownerProfileRepository implements HomeownerProfileRepositoryContract {
       final existingProfileImageStoragePath =
           currentUserData?['photoStoragePath']?.toString().trim() ?? '';
 
-      if (normalizedLocalImagePath.isNotEmpty) {
+      if (normalizedLocalImagePath == 'DELETE') {
+        profileImageUrl = '';
+        if (existingProfileImageStoragePath.isNotEmpty) {
+          await _deleteProfilePhotoIfPresent(existingProfileImageStoragePath);
+        }
+        try {
+          await user.updatePhotoURL(null);
+        } catch (_) {}
+        await _firestore.collection('users').doc(user.uid).set({
+          'photoUrl': '',
+          'profileImageUrl': '',
+          'photoStoragePath': '',
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      } else if (normalizedLocalImagePath.isNotEmpty) {
         final uploaded = await _uploadProfilePhoto(
           uid: user.uid,
           localPath: normalizedLocalImagePath,

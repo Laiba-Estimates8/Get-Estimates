@@ -9,13 +9,16 @@ import 'package:app/features/inspiration_gallery/data/stores/design_wishlist_sto
 import 'package:app/features/profile/data/repositories/homeowner_profile_repository.dart';
 import 'package:app/features/profile/domain/entities/homeowner_profile_data.dart';
 import 'package:app/features/profile/presentation/cubit/homeowner_profile_cubit.dart';
+import 'package:app/features/profile/presentation/widgets/profile_picture_helper.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_dashboard_shell_host.dart';
+import 'package:app/app/router/home_owner_saved_tab.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
 class HomeownerMyProfilePage extends StatefulWidget {
@@ -241,55 +244,98 @@ class _TopProfileSection extends StatelessWidget {
         ? HomeownerEstimateFeatureAccess.watchCurrentScopeEstimates()
         : HomeownerEstimateFeatureAccess.watchSavedEstimatesForUser(user.uid);
     return Container(
-      color: isDark ? AppColors.darkBackground : const Color(0xFFECF3F8),
-      padding: const EdgeInsets.fromLTRB(15, 12, 15, 26),
+      color: Colors.transparent,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 26),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _ProfileAvatar(
-            data: data,
-            imageUrl: profile.photoUrl,
-            initials: _initials(profile.name),
-            onTap: onAvatarTap,
-            onEdit: onEditTap,
+          Center(
+            child: _ProfileAvatar(
+              data: data,
+              imageUrl: profile.photoUrl,
+              initials: _initials(profile.name),
+              onTap: () {
+                ProfilePictureActionsDialog.show(
+                  context,
+                  photoUrl: profile.photoUrl,
+                  placeholder: _AvatarFallback(
+                    initials: _initials(profile.name),
+                  ),
+                  heroTag: 'profile_avatar_hero',
+                  onSelectSource: (source) async {
+                    final picked = await ImagePicker().pickImage(
+                      source: source,
+                      imageQuality: 85,
+                    );
+                    if (picked != null && context.mounted) {
+                      context.read<HomeownerProfileCubit>().updateProfileImage(
+                        picked.path,
+                      );
+                    }
+                  },
+                  onRemove: () {
+                    context.read<HomeownerProfileCubit>().updateProfileImage(
+                      'DELETE',
+                    );
+                  },
+                );
+              },
+              onEdit: onEditTap,
+            ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
+          // Luxury Membership Gold Badge
           Container(
-            height: 28,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
             decoration: BoxDecoration(
-              color: isDark ? AppColors.darkSurface : Colors.white,
-              borderRadius: BorderRadius.circular(16),
+              gradient: const LinearGradient(
+                colors: [Color(0xFFC5A059), Color(0xFFE5C185)],
+              ),
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFFC5A059).withValues(alpha: 0.25),
+                  blurRadius: 8,
+                  offset: const Offset(0, 4),
+                ),
+              ],
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 const Icon(
-                  Icons.home_work_outlined,
+                  Icons.verified_user_rounded,
                   size: 14,
-                  color: Color(0xFF4B8E6F),
+                  color: Colors.white,
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  'Home Owner',
+                  'GOLD HOMEOWNER',
                   style: TextStyle(
-                    color: isDark
-                        ? AppColors.darkText
-                        : const Color(0xFF11151D),
-                    fontSize: data.sp(12.5).clamp(11.0, 12.5),
-                    fontWeight: FontWeight.w500,
+                    color: Colors.white,
+                    fontSize: data.sp(10.5).clamp(9.0, 11.5),
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.2,
                   ),
                 ),
               ],
             ),
           ),
           const SizedBox(height: 16),
+          // Detail card
           Container(
             width: double.infinity,
             padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
             decoration: BoxDecoration(
-              color: isDark ? AppColors.darkSurface : Colors.white,
+              color: isDark
+                  ? AppColors.darkSurface.withValues(alpha: 0.7)
+                  : Colors.white.withValues(alpha: 0.9),
               borderRadius: BorderRadius.circular(24),
+              border: Border.all(
+                color: isDark
+                    ? AppColors.darkBorder.withValues(alpha: 0.5)
+                    : const Color(0xFFE5ECE8),
+                width: 1,
+              ),
             ),
             child: Column(
               children: [
@@ -309,7 +355,8 @@ class _TopProfileSection extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 13),
+          const SizedBox(height: 16),
+          // Stats Row
           Row(
             children: [
               Expanded(
@@ -322,6 +369,16 @@ class _TopProfileSection extends StatelessWidget {
                       value: count.toString(),
                       label: 'My Estimates',
                       icon: Icons.description_outlined,
+                      onTap: () {
+                        final shell = tryReadHomeOwnerDashboardShellHost(
+                          context,
+                        );
+                        if (shell != null) {
+                          shell.selectHomeOwnerMainTab(1);
+                        } else {
+                          AppRouter.push(context, AppRouter.homeOwnerEstimates);
+                        }
+                      },
                     );
                   },
                 ),
@@ -333,6 +390,12 @@ class _TopProfileSection extends StatelessWidget {
                   value: designCount.toString(),
                   label: 'My Designs',
                   icon: Icons.favorite_border_rounded,
+                  onTap: () {
+                    final shell = tryReadHomeOwnerDashboardShellHost(context);
+                    if (shell != null) {
+                      shell.showHomeOwnerSavedTab(HomeOwnerSavedTab.designs);
+                    }
+                  },
                 ),
               ),
               const SizedBox(width: 8),
@@ -342,6 +405,9 @@ class _TopProfileSection extends StatelessWidget {
                   value: assetCount.toString(),
                   label: 'My Assets',
                   icon: Icons.inventory_2_outlined,
+                  onTap: () {
+                    // Navigate / Scroll to Transaction History
+                  },
                 ),
               ),
             ],
@@ -395,44 +461,47 @@ class _TransactionHistorySection extends StatelessWidget {
       data.homeOwnerShellNavOverlayHeight(context),
     );
     return Container(
-      color: isDark ? AppColors.darkBackground : const Color(0xFFF0F5F3),
-      padding: EdgeInsets.fromLTRB(data.sx(12), 0, data.sx(12), bottomPadding),
+      color: Colors.transparent,
+      padding: EdgeInsets.fromLTRB(16, 0, 16, bottomPadding),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Transaction History',
-            style: TextStyle(
-              color: isDark ? AppColors.darkText : const Color(0xFF11151D),
-              fontSize: data.sp(18).clamp(16.0, 18.0),
-              fontWeight: FontWeight.w600,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Text(
+              'Transaction History',
+              style: TextStyle(
+                color: isDark ? AppColors.darkText : const Color(0xFF11151D),
+                fontSize: data.sp(18).clamp(16.0, 18.0),
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
-          SizedBox(height: data.sy(12)),
+          const SizedBox(height: 16),
           if (transactions.isEmpty)
-            Container(
-              padding: EdgeInsets.symmetric(
-                horizontal: data.sx(14),
-                vertical: data.sy(18),
+            TactileCard(
+              onTap: null,
+              color: isDark
+                  ? AppColors.darkSurface.withValues(alpha: 0.7)
+                  : Colors.white.withValues(alpha: 0.9),
+              border: Border.all(
+                color: isDark
+                    ? AppColors.darkBorder.withValues(alpha: 0.5)
+                    : const Color(0xFFE5ECE8),
+                width: 1,
               ),
-              decoration: BoxDecoration(
-                color: isDark ? AppColors.darkSurface : Colors.white,
-                borderRadius: BorderRadius.circular(data.sr(16)),
-                border: Border.all(
-                  color: isDark
-                      ? AppColors.darkBorder
-                      : const Color(0xFFE5E7EB),
-                ),
-              ),
-              child: Text(
-                'No asset purchases yet',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: isDark
-                      ? AppColors.darkMutedText
-                      : const Color(0xFF8C95A3),
-                  fontSize: data.sp(13).clamp(11.0, 13.0),
-                  fontWeight: FontWeight.w500,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Text(
+                  'No asset purchases yet',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: isDark
+                        ? AppColors.darkMutedText
+                        : const Color(0xFF8C95A3),
+                    fontSize: data.sp(13.5).clamp(12.0, 13.5),
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             )
@@ -441,7 +510,7 @@ class _TransactionHistorySection extends StatelessWidget {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: transactions.length,
-              separatorBuilder: (_, _) => SizedBox(height: data.sy(10)),
+              separatorBuilder: (_, _) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
                 final asset = transactions[index];
                 return _TransactionHistoryCard(
@@ -486,35 +555,38 @@ class _TransactionHistoryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final statusColor = isPartial
-        ? const Color(0xFFE59A23)
+        ? const Color(0xFFC5A059)
         : const Color(0xFF4B8E6F);
-    return Container(
-      padding: EdgeInsets.all(data.sr(13)),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : Colors.white,
-        borderRadius: BorderRadius.circular(data.sr(16)),
-        border: Border.all(
-          color: isDark ? AppColors.darkBorder : const Color(0xFFE5E7EB),
-        ),
+    return TactileCard(
+      onTap: () {
+        // Optional receipt tap actions
+      },
+      color: isDark
+          ? AppColors.darkSurface.withValues(alpha: 0.7)
+          : Colors.white.withValues(alpha: 0.9),
+      border: Border.all(
+        color: isDark
+            ? AppColors.darkBorder.withValues(alpha: 0.5)
+            : const Color(0xFFE5ECE8),
+        width: 1,
       ),
+      padding: const EdgeInsets.all(14),
       child: Row(
         children: [
           Container(
-            width: data.sr(42),
-            height: data.sr(42),
+            width: 44,
+            height: 44,
             decoration: BoxDecoration(
-              color: isDark
-                  ? AppColors.darkSurfaceElevated
-                  : const Color(0xFFEAF3EF),
-              borderRadius: BorderRadius.circular(data.sr(12)),
+              color: const Color(0xFF4B8E6F).withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(
-              Icons.receipt_long_outlined,
-              color: const Color(0xFF4B8E6F),
-              size: data.sr(21),
+            child: const Icon(
+              Icons.receipt_long_rounded,
+              color: Color(0xFF4B8E6F),
+              size: 22,
             ),
           ),
-          SizedBox(width: data.sx(11)),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -527,11 +599,11 @@ class _TransactionHistoryCard extends StatelessWidget {
                     color: isDark
                         ? AppColors.darkText
                         : const Color(0xFF11151D),
-                    fontSize: data.sp(13.5).clamp(12.0, 13.5),
-                    fontWeight: FontWeight.w700,
+                    fontSize: data.sp(14).clamp(13.0, 14.5),
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
-                SizedBox(height: data.sy(3)),
+                const SizedBox(height: 3),
                 Text(
                   subtitle,
                   maxLines: 1,
@@ -540,50 +612,53 @@ class _TransactionHistoryCard extends StatelessWidget {
                     color: isDark
                         ? AppColors.darkMutedText
                         : const Color(0xFF6A7282),
-                    fontSize: data.sp(11).clamp(10.0, 11.0),
+                    fontSize: data.sp(11.5).clamp(10.5, 11.5),
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
-                SizedBox(height: data.sy(5)),
+                const SizedBox(height: 5),
                 Text(
                   date,
                   style: TextStyle(
                     color: isDark
                         ? AppColors.darkMutedText
                         : const Color(0xFF8C95A3),
-                    fontSize: data.sp(10.5).clamp(9.5, 10.5),
+                    fontSize: data.sp(11).clamp(10.0, 11.0),
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ],
             ),
           ),
-          SizedBox(width: data.sx(8)),
+          const SizedBox(width: 8),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text(
                 amount,
                 style: TextStyle(
                   color: isDark ? AppColors.darkText : const Color(0xFF11151D),
-                  fontSize: data.sp(12.5).clamp(11.0, 12.5),
-                  fontWeight: FontWeight.w700,
+                  fontSize: data.sp(13.5).clamp(12.0, 14.0),
+                  fontWeight: FontWeight.w800,
                 ),
               ),
-              SizedBox(height: data.sy(7)),
+              const SizedBox(height: 6),
               Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: data.sx(8),
-                  vertical: data.sy(4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
                 ),
                 decoration: BoxDecoration(
                   color: statusColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(data.sr(999)),
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
                   status,
                   style: TextStyle(
                     color: statusColor,
-                    fontSize: data.sp(10).clamp(9.0, 10.0),
-                    fontWeight: FontWeight.w700,
+                    fontSize: data.sp(10.5).clamp(9.0, 10.5),
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
@@ -614,59 +689,73 @@ class _ProfileAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return SizedBox(
-      width: 132,
-      height: 132,
+      width: 140,
+      height: 140,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
           Positioned.fill(
-            child: Material(
-              color: Colors.transparent,
-              shape: const CircleBorder(),
-              child: InkWell(
-                onTap: onTap,
-                customBorder: const CircleBorder(),
+            child: GestureDetector(
+              onTap: onTap,
+              child: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(
+                    colors: [
+                      Color(0xFFC5A059),
+                      Color(0xFF3F7F62),
+                      Color(0xFFC5A059),
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF3F7F62).withValues(alpha: 0.15),
+                      blurRadius: 16,
+                      spreadRadius: 2,
+                    ),
+                  ],
+                ),
                 child: Container(
-                  clipBehavior: Clip.antiAlias,
+                  padding: const EdgeInsets.all(2),
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: isDark
-                        ? AppColors.darkSurface
-                        : const Color(0xFFF2F3F4),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x28000000),
-                        blurRadius: 12,
-                        offset: Offset(0, 6),
-                      ),
-                    ],
+                    color: isDark ? const Color(0xFF090E0C) : Colors.white,
                   ),
-                  child: imageUrl.trim().isNotEmpty
-                      ? FirestoreImage(
-                          uri: imageUrl,
-                          fit: BoxFit.cover,
-                          width: double.infinity,
-                          height: double.infinity,
-                          placeholder: _AvatarFallback(initials: initials),
-                        )
-                      : _AvatarFallback(initials: initials),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: Hero(
+                      tag: 'profile_avatar_hero',
+                      child: imageUrl.trim().isNotEmpty
+                          ? FirestoreImage(
+                              uri: imageUrl,
+                              fit: BoxFit.cover,
+                              width: double.infinity,
+                              height: double.infinity,
+                              placeholder: _AvatarFallback(initials: initials),
+                            )
+                          : _AvatarFallback(initials: initials),
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
           Positioned(
-            right: 0,
-            bottom: 0,
+            right: 4,
+            bottom: 4,
             child: Material(
-              color: isDark ? AppColors.darkSurfaceElevated : Colors.white,
+              color: isDark ? const Color(0xFF2C2C2C) : Colors.white,
               shape: const CircleBorder(),
-              elevation: 3,
+              elevation: 4,
               child: InkWell(
                 onTap: onEdit,
                 customBorder: const CircleBorder(),
                 child: SizedBox(
-                  width: 34,
-                  height: 34,
+                  width: 36,
+                  height: 36,
                   child: Icon(
                     Icons.edit_rounded,
                     size: 18,
@@ -694,8 +783,8 @@ class _AvatarFallback extends StatelessWidget {
     return DecoratedBox(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
           colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
         ),
       ),
@@ -705,7 +794,8 @@ class _AvatarFallback extends StatelessWidget {
           style: const TextStyle(
             color: Colors.white,
             fontSize: 34,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 1.0,
           ),
         ),
       ),
@@ -719,58 +809,72 @@ class _StatCard extends StatelessWidget {
     required this.value,
     required this.label,
     required this.icon,
+    this.onTap,
   });
 
   final ResponsivePageData data;
   final String value;
   final String label;
   final IconData icon;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      height: 64,
+    return TactileCard(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
       padding: const EdgeInsets.fromLTRB(13, 10, 12, 8),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : const Color(0xFFFBFDFE),
-        borderRadius: BorderRadius.circular(18),
+      color: isDark
+          ? AppColors.darkSurface.withValues(alpha: 0.7)
+          : const Color(0xFFFBFDFE),
+      border: Border.all(
+        color: isDark
+            ? AppColors.darkBorder.withValues(alpha: 0.5)
+            : const Color(0xFFE5ECE8),
+        width: 1,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  value,
-                  style: TextStyle(
-                    color: isDark
-                        ? AppColors.darkText
-                        : const Color(0xFF11151D),
-                    fontSize: data.sp(19).clamp(17.0, 19.0),
-                    fontWeight: FontWeight.w600,
+      child: SizedBox(
+        height: 48,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    value,
+                    style: TextStyle(
+                      color: isDark
+                          ? AppColors.darkText
+                          : const Color(0xFF11151D),
+                      fontSize: data.sp(18).clamp(16.0, 18.0),
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
-              ),
-              Icon(
-                icon,
-                size: 20,
+                Icon(
+                  icon,
+                  size: 18,
+                  color: isDark
+                      ? AppColors.darkMutedText
+                      : const Color(0xFF4A5565),
+                ),
+              ],
+            ),
+            const Spacer(),
+            Text(
+              label,
+              style: TextStyle(
                 color: isDark
                     ? AppColors.darkMutedText
-                    : const Color(0xFF4A5565),
+                    : const Color(0xFF7A8391),
+                fontSize: data.sp(10.5).clamp(9.0, 10.5),
+                fontWeight: FontWeight.w500,
               ),
-            ],
-          ),
-          const Spacer(),
-          Text(
-            label,
-            style: TextStyle(
-              color: isDark ? AppColors.darkMutedText : const Color(0xFF7A8391),
-              fontSize: data.sp(11).clamp(10.0, 11.0),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -792,15 +896,17 @@ class _DetailRow extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Row(
       children: [
-        SizedBox(
-          width: 20,
-          child: Icon(
-            icon,
-            size: 20,
-            color: isDark ? AppColors.darkMutedText : const Color(0xFF7E899A),
+        Container(
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(
+            color: const Color(0xFF4B8E6F).withValues(alpha: 0.1),
+            shape: BoxShape.circle,
           ),
+          alignment: Alignment.center,
+          child: Icon(icon, size: 16, color: const Color(0xFF4B8E6F)),
         ),
-        const SizedBox(width: 11),
+        const SizedBox(width: 12),
         Expanded(
           child: Text(
             text,
@@ -809,6 +915,7 @@ class _DetailRow extends StatelessWidget {
             style: TextStyle(
               color: isDark ? AppColors.darkText : const Color(0xFF4A5565),
               fontSize: data.sp(14.5).clamp(13.0, 14.5),
+              fontWeight: FontWeight.w600,
             ),
           ),
         ),

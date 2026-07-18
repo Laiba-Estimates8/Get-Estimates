@@ -180,6 +180,47 @@ class HomeownerProfileCubit extends Cubit<HomeownerProfileState> {
     }
   }
 
+  Future<void> updateProfileImage(String? localPath) async {
+    final current = state.profile;
+    if (current == null) return;
+    HomeownerLogger.info('profile_image_update_start', <String, Object?>{
+      'owner': runtimeType.toString(),
+      'feature': 'profile',
+      'route': 'profile',
+      'traceId': HomeownerLogger.activeTraceId,
+      'isDelete': localPath == 'DELETE',
+    });
+    emit(state.copyWith(processing: true, clearError: true));
+    try {
+      await _repository.updateProfile(
+        name: current.name,
+        city: current.city,
+        newProfileImageLocalPath: localPath,
+      );
+      HomeownerLogger.info('profile_image_update_success', <String, Object?>{
+        'owner': runtimeType.toString(),
+        'feature': 'profile',
+        'route': 'profile',
+        'traceId': HomeownerLogger.activeTraceId,
+      });
+      emit(state.copyWith(processing: false, clearError: true));
+    } catch (error, stackTrace) {
+      HomeownerLogger.error(
+        'profile_image_update_error',
+        <String, Object?>{
+          'owner': runtimeType.toString(),
+          'feature': 'profile',
+          'route': 'profile',
+          'traceId': HomeownerLogger.activeTraceId,
+          'errorType': error.runtimeType.toString(),
+        },
+        error: error,
+        stackTrace: stackTrace,
+      );
+      emit(state.copyWith(processing: false, error: '$error'));
+    }
+  }
+
   @override
   Future<void> close() async {
     await _subscription?.cancel();

@@ -84,6 +84,7 @@ dependencies:
   logger: ^2.7.0
   go_router: ^14.8.1
   firebase_app_check: ^0.4.5
+  camera_android_camerax: 0.7.3
 dev_dependencies:
   flutter_test:
     sdk: flutter
