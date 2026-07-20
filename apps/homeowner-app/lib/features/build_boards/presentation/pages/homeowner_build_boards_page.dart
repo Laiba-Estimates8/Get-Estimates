@@ -8,6 +8,7 @@ import 'package:app/shared/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/features/build_boards/domain/entities/build_board.dart';
 import 'package:app/features/build_boards/presentation/bloc/build_boards_cubit.dart';
 import 'package:app/features/build_boards/presentation/bloc/build_boards_state.dart';
+import 'package:app/features/build_boards/presentation/pages/homeowner_build_categories_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -164,22 +165,32 @@ class _HomeownerBuildBoardsPageState extends State<HomeownerBuildBoardsPage>
   /// Opens the category picker for "Build from Scratch".
   Future<void> _openScratchCategoryPicker(BuildContext ctx) async {
     _closeOverlay();
-    await showModalBottomSheet<void>(
-      context: ctx,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => BlocProvider.value(
-        value: ctx.read<BuildBoardsCubit>(),
-        child: _CategoryPickerSheet(
-          isDark: Theme.of(ctx).brightness == Brightness.dark,
-        ),
-      ),
+    final selection = await AppRouter.push<HomeownerBuildCategorySelection>(
+      ctx,
+      AppRouter.homeOwnerBuildCategories,
+      arguments: const {'mode': 'build'},
+    );
+    if (selection == null || !ctx.mounted) return;
+    ctx.read<BuildBoardsCubit>().addBuildBoard(
+      selection.category,
+      'scratch',
+      category: selection.category,
     );
   }
 
-  void _createRemodelBoard(BuildContext ctx) {
-    ctx.read<BuildBoardsCubit>().addBuildBoard('My Remodel Project', 'remodel');
+  Future<void> _createRemodelBoard(BuildContext ctx) async {
     _closeOverlay();
+    final selection = await AppRouter.push<HomeownerBuildCategorySelection>(
+      ctx,
+      AppRouter.homeOwnerBuildCategories,
+      arguments: const {'mode': 'renovation'},
+    );
+    if (selection == null || !ctx.mounted) return;
+    ctx.read<BuildBoardsCubit>().addBuildBoard(
+      selection.category,
+      'remodel',
+      category: selection.category,
+    );
   }
 
   @override
@@ -549,10 +560,7 @@ class _ActiveState extends StatelessWidget {
 
         // Drag-hint pill
         Padding(
-          padding: EdgeInsets.only(
-            left: data.sx(20),
-            bottom: data.sy(6),
-          ),
+          padding: EdgeInsets.only(left: data.sx(20), bottom: data.sy(6)),
           child: Row(
             children: [
               Icon(
@@ -587,14 +595,17 @@ class _ActiveState extends StatelessWidget {
               data.sy(20),
             ),
             itemCount: boards.length,
-            onReorder: (oldIndex, newIndex) =>
-                context.read<BuildBoardsCubit>().reorderBoards(oldIndex, newIndex),
+            onReorder: (oldIndex, newIndex) => context
+                .read<BuildBoardsCubit>()
+                .reorderBoards(oldIndex, newIndex),
             proxyDecorator: (child, index, animation) {
               return AnimatedBuilder(
                 animation: animation,
                 builder: (_, __) {
-                  final elevation =
-                      Tween<double>(begin: 0, end: 12).evaluate(animation);
+                  final elevation = Tween<double>(
+                    begin: 0,
+                    end: 12,
+                  ).evaluate(animation);
                   return Material(
                     elevation: elevation,
                     borderRadius: BorderRadius.circular(data.sr(18)),
@@ -722,7 +733,7 @@ class _HorizontalBoardCardState extends State<_HorizontalBoardCard>
         : [const Color(0xFF2A8FBF), const Color(0xFF1E6F9F)];
 
     // If board has a category, find its gradient for the left panel
-    final categoryData = isScratch && board.category != null
+    final categoryData = board.category != null
         ? _kBuildCategories.firstWhere(
             (c) => c.name == board.category,
             orElse: () => _kBuildCategories.first,
@@ -730,12 +741,14 @@ class _HorizontalBoardCardState extends State<_HorizontalBoardCard>
         : null;
 
     final panelGradient = categoryData?.gradient ?? trackGradient;
-    final panelIcon = categoryData?.icon ??
+    final panelIcon =
+        categoryData?.icon ??
         (isScratch ? Icons.architecture_rounded : Icons.home_work_rounded);
 
-    final trackLabel = isScratch
-        ? (board.category != null ? board.category! : 'Build from Scratch')
-        : 'Remodel & Renovate';
+    final trackLabel = isScratch ? 'BUILD FROM SCRATCH' : 'RENOVATION';
+    final trackIcon = isScratch
+        ? Icons.foundation_rounded
+        : Icons.home_repair_service_rounded;
 
     return GestureDetector(
       onTapDown: (_) => _pressCtrl.forward(),
@@ -772,7 +785,8 @@ class _HorizontalBoardCardState extends State<_HorizontalBoardCard>
             children: [
               // ── Drag handle ──────────────────────────────────────────
               ReorderableDragStartListener(
-                index: 0, // placeholder; parent ReorderableListView handles actual index
+                index:
+                    0, // placeholder; parent ReorderableListView handles actual index
                 child: Container(
                   width: data.sr(32),
                   height: double.infinity,
@@ -898,8 +912,7 @@ class _HorizontalBoardCardState extends State<_HorizontalBoardCard>
                                 GestureDetector(
                                   onTap: _startRename,
                                   child: Padding(
-                                    padding:
-                                        EdgeInsets.only(left: data.sx(4)),
+                                    padding: EdgeInsets.only(left: data.sx(4)),
                                     child: Icon(
                                       Icons.edit_rounded,
                                       size: data.sr(13),
@@ -927,13 +940,10 @@ class _HorizontalBoardCardState extends State<_HorizontalBoardCard>
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Container(
-                              width: data.sr(5),
-                              height: data.sr(5),
-                              decoration: BoxDecoration(
-                                color: trackColor,
-                                shape: BoxShape.circle,
-                              ),
+                            Icon(
+                              trackIcon,
+                              size: data.sr(10),
+                              color: trackColor,
                             ),
                             SizedBox(width: data.sx(4)),
                             Flexible(
@@ -955,7 +965,9 @@ class _HorizontalBoardCardState extends State<_HorizontalBoardCard>
 
                       SizedBox(height: data.sy(4)),
                       Text(
-                        'Just now',
+                        '${board.category ?? 'General project'}  •  Just now',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: data.sp(9),
                           color: isDark
@@ -1045,8 +1057,10 @@ class _IconActionButtonState extends State<_IconActionButton>
       vsync: this,
       duration: const Duration(milliseconds: 100),
     );
-    _scaleAnim = Tween<double>(begin: 1.0, end: 0.82)
-        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
+    _scaleAnim = Tween<double>(
+      begin: 1.0,
+      end: 0.82,
+    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
   }
 
   @override
@@ -1280,18 +1294,42 @@ class _GlassOverlay extends StatelessWidget {
 
             // Question panel
             Positioned(
-              left: data.sx(24),
-              right: data.sx(24),
+              left: data.sx(14),
+              right: data.sx(14),
               bottom: data.sy(110),
               child: Transform.translate(
                 offset: Offset(0, overlaySlide.value),
                 child: Opacity(
                   opacity: v.clamp(0.0, 1.0),
-                  child: _QuestionPanel(
-                    data: data,
-                    isDark: isDark,
-                    onBuildScratch: onBuildScratch,
-                    onRemodel: onRemodel,
+                  child: Container(
+                    padding: EdgeInsets.fromLTRB(
+                      data.sx(16),
+                      data.sy(18),
+                      data.sx(16),
+                      data.sy(16),
+                    ),
+                    decoration: BoxDecoration(
+                      color: isDark ? const Color(0xFF202321) : Colors.white,
+                      borderRadius: BorderRadius.circular(data.sr(26)),
+                      border: Border.all(
+                        color: isDark
+                            ? AppColors.darkBorder
+                            : const Color(0xFFE2EBE6),
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.2),
+                          blurRadius: 30,
+                          offset: const Offset(0, 12),
+                        ),
+                      ],
+                    ),
+                    child: _QuestionPanel(
+                      data: data,
+                      isDark: isDark,
+                      onBuildScratch: onBuildScratch,
+                      onRemodel: onRemodel,
+                    ),
                   ),
                 ),
               ),
@@ -1327,12 +1365,12 @@ class _QuestionPanel extends StatelessWidget {
         ? const Color(0xFFB7C8BF)
         : const Color(0xFF5F7380);
 
-    final onScratch = onBuildScratch ??
-        () => _openCategorySheet(context);
-    final onRem = onRemodel ??
-        () => context
-            .read<BuildBoardsCubit>()
-            .addBuildBoard('My Remodel Project', 'remodel');
+    final onScratch =
+        onBuildScratch ??
+        () => _openCategoryPage(context, HomeownerBuildCategoryMode.build);
+    final onRem =
+        onRemodel ??
+        () => _openCategoryPage(context, HomeownerBuildCategoryMode.renovation);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1356,7 +1394,7 @@ class _QuestionPanel extends StatelessWidget {
             SizedBox(width: data.sx(14)),
             Expanded(
               child: Text(
-                'What are you building?',
+                'What are you Planning?',
                 style: TextStyle(
                   fontSize: data.sp(20),
                   fontWeight: FontWeight.w800,
@@ -1388,31 +1426,26 @@ class _QuestionPanel extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
-                child: _OptionButton3D(
+                child: _ProjectTrackCard(
                   data: data,
-                  icon: Icons.architecture_rounded,
-                  label: 'Build from\nScratch',
-                  subtitle: 'Choose category',
-                  gradientColors: [
-                    const Color(0xFF5BB386),
-                    const Color(0xFF2E7D63),
-                  ],
-                  depthColor: const Color(0xFF1A5C42),
+                  isDark: isDark,
+                  imageAsset:
+                      'assets/images/homeowner_build_from_scratch_3d.png',
+                  title: 'Build from Scratch',
+                  subtitle: 'Create a new project',
+                  accent: AppColors.primaryGrStart,
                   onTap: onScratch,
                 ),
               ),
-              SizedBox(width: data.sx(14)),
+              SizedBox(width: data.sx(12)),
               Expanded(
-                child: _OptionButton3D(
+                child: _ProjectTrackCard(
                   data: data,
-                  icon: Icons.home_repair_service_rounded,
-                  label: 'Remodel &\nRenovation',
-                  subtitle: 'Existing spaces',
-                  gradientColors: [
-                    const Color(0xFF4AAAD4),
-                    const Color(0xFF1E6F9F),
-                  ],
-                  depthColor: const Color(0xFF134D72),
+                  isDark: isDark,
+                  imageAsset: 'assets/images/homeowner_renovation_3d.png',
+                  title: 'Remodel & Renovation',
+                  subtitle: 'Upgrade existing spaces',
+                  accent: const Color(0xFF1E6F9F),
                   onTap: onRem,
                 ),
               ),
@@ -1423,15 +1456,154 @@ class _QuestionPanel extends StatelessWidget {
     );
   }
 
-  void _openCategorySheet(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => BlocProvider.value(
-        value: context.read<BuildBoardsCubit>(),
-        child: _CategoryPickerSheet(
-          isDark: Theme.of(context).brightness == Brightness.dark,
+  Future<void> _openCategoryPage(
+    BuildContext context,
+    HomeownerBuildCategoryMode mode,
+  ) async {
+    final selection = await AppRouter.push<HomeownerBuildCategorySelection>(
+      context,
+      AppRouter.homeOwnerBuildCategories,
+      arguments: {
+        'mode': mode == HomeownerBuildCategoryMode.renovation
+            ? 'renovation'
+            : 'build',
+      },
+    );
+    if (selection == null || !context.mounted) return;
+    context.read<BuildBoardsCubit>().addBuildBoard(
+      selection.category,
+      mode == HomeownerBuildCategoryMode.build ? 'scratch' : 'remodel',
+      category: selection.category,
+    );
+  }
+}
+
+class _ProjectTrackCard extends StatelessWidget {
+  const _ProjectTrackCard({
+    required this.data,
+    required this.isDark,
+    required this.imageAsset,
+    required this.title,
+    required this.subtitle,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final ResponsivePageData data;
+  final bool isDark;
+  final String imageAsset;
+  final String title;
+  final String subtitle;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(data.sr(20)),
+        child: Ink(
+          padding: EdgeInsets.fromLTRB(
+            data.sx(10),
+            data.sy(10),
+            data.sx(10),
+            data.sy(13),
+          ),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF252525) : Colors.white,
+            borderRadius: BorderRadius.circular(data.sr(20)),
+            border: Border.all(
+              color: isDark
+                  ? AppColors.darkBorder
+                  : accent.withValues(alpha: 0.2),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: accent.withValues(alpha: isDark ? 0.08 : 0.12),
+                blurRadius: 22,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Column(
+            children: [
+              SizedBox(
+                height: data.sy(102).clamp(92.0, 110.0),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Container(
+                      width: data.sr(88),
+                      height: data.sr(62),
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: isDark ? 0.12 : 0.08),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    Image.asset(
+                      imageAsset,
+                      width: data.sr(104).clamp(94.0, 110.0),
+                      height: data.sr(104).clamp(94.0, 110.0),
+                      fit: BoxFit.contain,
+                      filterQuality: FilterQuality.high,
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(height: data.sy(5)),
+              SizedBox(
+                height: data.sy(35).clamp(32.0, 38.0),
+                child: Center(
+                  child: Text(
+                    title,
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: isDark ? AppColors.darkText : AppColors.text,
+                      fontSize: data.sp(14).clamp(12.0, 14.0),
+                      fontWeight: FontWeight.w800,
+                      height: 1.15,
+                    ),
+                  ),
+                ),
+              ),
+              SizedBox(height: data.sy(4)),
+              SizedBox(
+                height: data.sy(29).clamp(26.0, 31.0),
+                child: Text(
+                  subtitle,
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: isDark
+                        ? AppColors.darkMutedText
+                        : AppColors.mutedText,
+                    fontSize: data.sp(10.5).clamp(9.5, 10.5),
+                    height: 1.25,
+                  ),
+                ),
+              ),
+              SizedBox(height: data.sy(10)),
+              Container(
+                height: data.sy(32).clamp(30.0, 34.0),
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(data.sr(12)),
+                ),
+                alignment: Alignment.center,
+                child: Icon(
+                  Icons.arrow_forward_rounded,
+                  color: accent,
+                  size: data.sr(18),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1477,10 +1649,10 @@ class _CategoryPickerSheetState extends State<_CategoryPickerSheet>
     if (!mounted) return;
     final cat = _kBuildCategories[index];
     context.read<BuildBoardsCubit>().addBuildBoard(
-          cat.name,
-          'scratch',
-          category: cat.name,
-        );
+      cat.name,
+      'scratch',
+      category: cat.name,
+    );
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -1489,16 +1661,18 @@ class _CategoryPickerSheetState extends State<_CategoryPickerSheet>
     final isDark = widget.isDark;
     final bgColor = isDark ? const Color(0xFF1A1A1A) : Colors.white;
     final textColor = isDark ? Colors.white : const Color(0xFF16222A);
-    final subtitleColor =
-        isDark ? const Color(0xFFB7C8BF) : const Color(0xFF5F7380);
-    final dividerColor =
-        isDark ? const Color(0xFF2A2A2A) : const Color(0xFFF0F0F0);
+    final subtitleColor = isDark
+        ? const Color(0xFFB7C8BF)
+        : const Color(0xFF5F7380);
+    final dividerColor = isDark
+        ? const Color(0xFF2A2A2A)
+        : const Color(0xFFF0F0F0);
 
     return SlideTransition(
-      position: Tween<Offset>(
-        begin: const Offset(0, 1),
-        end: Offset.zero,
-      ).animate(CurvedAnimation(parent: _sheetCtrl, curve: Curves.easeOutCubic)),
+      position: Tween<Offset>(begin: const Offset(0, 1), end: Offset.zero)
+          .animate(
+            CurvedAnimation(parent: _sheetCtrl, curve: Curves.easeOutCubic),
+          ),
       child: Container(
         decoration: BoxDecoration(
           color: bgColor,
@@ -1667,8 +1841,10 @@ class _CategoryTileState extends State<_CategoryTile>
       vsync: this,
       duration: const Duration(milliseconds: 120),
     );
-    _scaleAnim = Tween<double>(begin: 1.0, end: 0.93)
-        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
+    _scaleAnim = Tween<double>(
+      begin: 1.0,
+      end: 0.93,
+    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
   }
 
   @override
@@ -1712,8 +1888,8 @@ class _CategoryTileState extends State<_CategoryTile>
               color: isSelected
                   ? cat.gradient.first.withValues(alpha: 0.6)
                   : (isDark
-                      ? const Color(0xFF3A3A3A)
-                      : const Color(0xFFE8EEE9)),
+                        ? const Color(0xFF3A3A3A)
+                        : const Color(0xFFE8EEE9)),
               width: isSelected ? 0 : 1.5,
             ),
             boxShadow: isSelected
@@ -1726,7 +1902,9 @@ class _CategoryTileState extends State<_CategoryTile>
                   ]
                 : [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.15 : 0.04),
+                      color: Colors.black.withValues(
+                        alpha: isDark ? 0.15 : 0.04,
+                      ),
                       blurRadius: 8,
                       offset: const Offset(0, 2),
                     ),
@@ -1754,9 +1932,7 @@ class _CategoryTileState extends State<_CategoryTile>
                       : null,
                   color: isSelected
                       ? null
-                      : (isDark
-                          ? const Color(0xFF303030)
-                          : Colors.white),
+                      : (isDark ? const Color(0xFF303030) : Colors.white),
                   border: Border.all(
                     color: isSelected
                         ? Colors.white.withValues(alpha: 0.3)
@@ -1767,8 +1943,9 @@ class _CategoryTileState extends State<_CategoryTile>
                       ? null
                       : [
                           BoxShadow(
-                            color: cat.gradient.first
-                                .withValues(alpha: isDark ? 0.15 : 0.12),
+                            color: cat.gradient.first.withValues(
+                              alpha: isDark ? 0.15 : 0.12,
+                            ),
                             blurRadius: 8,
                             offset: const Offset(0, 3),
                           ),
@@ -1797,8 +1974,8 @@ class _CategoryTileState extends State<_CategoryTile>
                     color: isSelected
                         ? Colors.white
                         : (isDark
-                            ? const Color(0xFFCCDDD5)
-                            : const Color(0xFF2A3A32)),
+                              ? const Color(0xFFCCDDD5)
+                              : const Color(0xFF2A3A32)),
                     height: 1.2,
                     letterSpacing: 0.1,
                   ),

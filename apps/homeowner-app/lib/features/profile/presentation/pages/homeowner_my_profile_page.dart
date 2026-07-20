@@ -248,114 +248,155 @@ class _TopProfileSection extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 26),
       child: Column(
         children: [
-          Center(
-            child: _ProfileAvatar(
-              data: data,
-              imageUrl: profile.photoUrl,
-              initials: _initials(profile.name),
-              onTap: () {
-                ProfilePictureActionsDialog.show(
-                  context,
-                  photoUrl: profile.photoUrl,
-                  placeholder: _AvatarFallback(
-                    initials: _initials(profile.name),
-                  ),
-                  heroTag: 'profile_avatar_hero',
-                  onSelectSource: (source) async {
-                    final picked = await ImagePicker().pickImage(
-                      source: source,
-                      imageQuality: 85,
-                    );
-                    if (picked != null && context.mounted) {
-                      context.read<HomeownerProfileCubit>().updateProfileImage(
-                        picked.path,
-                      );
-                    }
-                  },
-                  onRemove: () {
-                    context.read<HomeownerProfileCubit>().updateProfileImage(
-                      'DELETE',
-                    );
-                  },
-                );
-              },
-              onEdit: onEditTap,
-            ),
-          ),
-          const SizedBox(height: 16),
-          // Luxury Membership Gold Badge
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFFC5A059), Color(0xFFE5C185)],
-              ),
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFFC5A059).withValues(alpha: 0.25),
-                  blurRadius: 8,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.verified_user_rounded,
-                  size: 14,
-                  color: Colors.white,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  'GOLD HOMEOWNER',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: data.sp(10.5).clamp(9.0, 11.5),
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.2,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          // Detail card
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
+            clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              color: isDark
-                  ? AppColors.darkSurface.withValues(alpha: 0.7)
-                  : Colors.white.withValues(alpha: 0.9),
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(
-                color: isDark
-                    ? AppColors.darkBorder.withValues(alpha: 0.5)
-                    : const Color(0xFFE5ECE8),
-                width: 1,
-              ),
-            ),
-            child: Column(
-              children: [
-                _DetailRow(
-                  data: data,
-                  icon: Icons.phone_outlined,
-                  text: profile.phoneNumber.trim().isEmpty
-                      ? 'Phone number not available'
-                      : profile.phoneNumber,
+              gradient: isDark
+                  ? const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFF263D33), Color(0xFF15251E)],
+                    )
+                  : AppColors.primaryGrGradient,
+              borderRadius: BorderRadius.circular(30),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.primaryGrEnd.withValues(alpha: 0.25),
+                  blurRadius: 28,
+                  offset: const Offset(0, 14),
                 ),
-                const SizedBox(height: 12),
-                _DetailRow(
-                  data: data,
-                  icon: Icons.location_on_outlined,
-                  text: cityLabel,
+              ],
+            ),
+            child: Stack(
+              children: [
+                const Positioned(
+                  right: -34,
+                  top: -38,
+                  child: _ProfileHeroOrb(size: 132),
+                ),
+                const Positioned(
+                  left: -28,
+                  bottom: -48,
+                  child: _ProfileHeroOrb(size: 104),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
+                  child: Column(
+                    children: [
+                      _ProfileAvatar(
+                        data: data,
+                        imageUrl: profile.photoUrl,
+                        initials: _initials(profile.name),
+                        onTap: () {
+                          ProfilePictureActionsDialog.show(
+                            context,
+                            photoUrl: profile.photoUrl,
+                            placeholder: _AvatarFallback(
+                              initials: _initials(profile.name),
+                            ),
+                            heroTag: 'profile_avatar_hero',
+                            onSelectSource: (source) async {
+                              final picked = await ImagePicker().pickImage(
+                                source: source,
+                                imageQuality: 85,
+                              );
+                              if (picked != null && context.mounted) {
+                                context
+                                    .read<HomeownerProfileCubit>()
+                                    .updateProfileImage(picked.path);
+                              }
+                            },
+                            onRemove: () {
+                              context
+                                  .read<HomeownerProfileCubit>()
+                                  .updateProfileImage('DELETE');
+                            },
+                          );
+                        },
+                        onEdit: onAvatarTap,
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        profile.name.trim().isEmpty ? 'Homeowner' : profile.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: data.sp(24).clamp(21.0, 25.0),
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.4,
+                        ),
+                      ),
+                      const SizedBox(height: 7),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 11,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.2),
+                          ),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.home_rounded,
+                              color: Colors.white,
+                              size: 14,
+                            ),
+                            SizedBox(width: 6),
+                            Text(
+                              'HOMEOWNER ACCOUNT',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      _HeroContactRow(
+                        data: data,
+                        phone: profile.phoneNumber.trim().isEmpty
+                            ? 'Phone number not available'
+                            : profile.phoneNumber,
+                        location: cityLabel,
+                      ),
+                      const SizedBox(height: 18),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          onPressed: onEditTap,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: AppColors.primaryGrEnd,
+                            minimumSize: const Size.fromHeight(48),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                          ),
+                          icon: const Icon(Icons.edit_outlined, size: 18),
+                          label: const Text(
+                            'Edit profile',
+                            style: TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 22),
           // Stats Row
           Row(
             children: [
@@ -670,6 +711,113 @@ class _TransactionHistoryCard extends StatelessWidget {
   }
 }
 
+class _ProfileHeroOrb extends StatelessWidget {
+  const _ProfileHeroOrb({required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Colors.white.withValues(alpha: 0.07),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+      ),
+    );
+  }
+}
+
+class _HeroContactRow extends StatelessWidget {
+  const _HeroContactRow({
+    required this.data,
+    required this.phone,
+    required this.location,
+  });
+
+  final ResponsivePageData data;
+  final String phone;
+  final String location;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+      ),
+      child: Column(
+        children: [
+          _HeroContactItem(
+            data: data,
+            icon: Icons.phone_outlined,
+            text: phone,
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Divider(
+              height: 1,
+              color: Colors.white.withValues(alpha: 0.16),
+            ),
+          ),
+          _HeroContactItem(
+            data: data,
+            icon: Icons.location_on_outlined,
+            text: location,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeroContactItem extends StatelessWidget {
+  const _HeroContactItem({
+    required this.data,
+    required this.icon,
+    required this.text,
+  });
+
+  final ResponsivePageData data;
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          alignment: Alignment.center,
+          child: Icon(icon, color: Colors.white, size: 17),
+        ),
+        const SizedBox(width: 11),
+        Expanded(
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: data.sp(13.5).clamp(12.0, 14.0),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _ProfileAvatar extends StatelessWidget {
   const _ProfileAvatar({
     required this.data,
@@ -688,9 +836,10 @@ class _ProfileAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final avatarSize = data.sr(132).clamp(118.0, 138.0);
     return SizedBox(
-      width: 140,
-      height: 140,
+      width: avatarSize,
+      height: avatarSize,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
@@ -876,50 +1025,6 @@ class _StatCard extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _DetailRow extends StatelessWidget {
-  const _DetailRow({
-    required this.data,
-    required this.icon,
-    required this.text,
-  });
-
-  final ResponsivePageData data;
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Row(
-      children: [
-        Container(
-          width: 32,
-          height: 32,
-          decoration: BoxDecoration(
-            color: const Color(0xFF4B8E6F).withValues(alpha: 0.1),
-            shape: BoxShape.circle,
-          ),
-          alignment: Alignment.center,
-          child: Icon(icon, size: 16, color: const Color(0xFF4B8E6F)),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            text,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: isDark ? AppColors.darkText : const Color(0xFF4A5565),
-              fontSize: data.sp(14.5).clamp(13.0, 14.5),
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

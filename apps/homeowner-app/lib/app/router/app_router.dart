@@ -9,6 +9,7 @@ import 'package:app/features/auth/presentation/pages/login_signup_page_four_phon
 import 'package:app/features/auth/presentation/pages/login_signup_page_five_otp_verification.dart';
 import 'package:app/features/auth/presentation/pages/login_signup_page_six_sign_in.dart';
 import 'package:app/features/build_boards/presentation/pages/homeowner_build_boards_page.dart';
+import 'package:app/features/build_boards/presentation/pages/homeowner_build_categories_page.dart';
 import 'package:app/features/fabricator_hub/presentation/pages/fabricator_interface_page.dart';
 import 'package:app/features/estimates/main_gate/presentation/pages/homeowner_lets_calculate_page.dart';
 import 'package:app/features/estimates/main_gate/presentation/pages/homeowner_lets_calculate_doors_gate_page.dart';
@@ -111,6 +112,8 @@ class AppRouter {
   static const homeOwnerHomeBrowsePlaceholder =
       '/role/home-owner/browse-placeholder';
   static const homeOwnerBuildBoards = '/role/home-owner/build-boards';
+  static const homeOwnerBuildCategories =
+      '/role/home-owner/build-boards/categories';
   static const homeOwnerWindowEstimate =
       '/role/home-owner/page-2-window-estimate';
   static const homeOwnerWindowEstimateDetails =
@@ -520,6 +523,12 @@ class AppRouter {
           message: 'Enter your phone number to open your build boards.',
           child: const HomeownerBuildBoardsPage(),
         );
+      case homeOwnerBuildCategories:
+        final args = RouteArgs.fromObject(arguments);
+        final mode = RouteArgs.string(args, 'mode') == 'renovation'
+            ? HomeownerBuildCategoryMode.renovation
+            : HomeownerBuildCategoryMode.build;
+        return HomeownerBuildCategoriesPage(mode: mode);
       case homeOwnerWindowEstimate:
         return const HomeOwnerWindowEstimatePage();
       case homeOwnerWindowEstimateDetails:

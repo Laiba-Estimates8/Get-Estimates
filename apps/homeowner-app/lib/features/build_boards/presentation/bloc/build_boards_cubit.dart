@@ -14,23 +14,24 @@ class BuildBoardsCubit extends Cubit<BuildBoardsState> {
       category: category,
       description: type == 'scratch'
           ? (category != null
-              ? 'Build from Scratch · $category'
-              : 'Custom project built from standard specifications')
-          : 'Renovation or remodel project based on existing structure',
+                ? 'Build from Scratch · $category'
+                : 'Custom project built from standard specifications')
+          : (category != null
+                ? 'Remodel & Renovation · $category'
+                : 'Renovation or remodel project based on existing structure'),
       imageAsset: type == 'scratch'
           ? 'assets/images/home_owner_build_boards_icon.png'
           : null,
     );
-    emit(state.copyWith(
-      boards: [...state.boards, newBoard],
-      isAdding: false,
-    ));
+    emit(state.copyWith(boards: [...state.boards, newBoard], isAdding: false));
   }
 
   void deleteBuildBoard(String id) {
-    emit(state.copyWith(
-      boards: state.boards.where((board) => board.id != id).toList(),
-    ));
+    emit(
+      state.copyWith(
+        boards: state.boards.where((board) => board.id != id).toList(),
+      ),
+    );
   }
 
   void renameBoard(String id, String newTitle) {
