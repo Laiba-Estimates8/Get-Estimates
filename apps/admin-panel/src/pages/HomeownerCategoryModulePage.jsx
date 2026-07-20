@@ -25,12 +25,12 @@ import hingedWindowIconSvg from "../../../../apps/homeowner-app/assets/images/Hi
 import fixedWindowIconSvg from "../../../../apps/homeowner-app/assets/images/FixedWindowIcon.svg?raw";
 import kitchenWardrobeIconSvg from "../../../../apps/homeowner-app/assets/images/home_owner_kitchen_wardrobe_icon.svg?raw";
 import aluminumPanelIconSvg from "../../../../apps/homeowner-app/assets/images/home_owner_aluminium_panel_icon.svg?raw";
-import wardrobePanelsIconSvg from "../../../../apps/homeowner-app/assets/images/home_owner_wardrobes_panels_icon.svg?raw";
 import clothingWardrobeTintedIconSvg from "../../../../apps/homeowner-app/assets/images/home_owner_clothing_wardrobe_icon.svg?raw";
 import railingsIconSvg from "../../../../apps/homeowner-app/assets/images/home_owner_safety_grills_icon.svg?raw";
 import safetyGrillsTileIconSvg from "../../../../apps/homeowner-app/assets/images/home_owner_safety_grills_tile_icon.svg?raw";
 import architecturePlotIconSvg from "../../../../apps/homeowner-app/assets/images/home_owner_architecture_plot_icon.svg?raw";
 import { DEFAULT_SPACE_DESIGNER_ROOM_ICON_SVG } from "../data/spaceDesignerRoomIconsFromApp.js";
+import { homeownerPromotedCategory } from "../data/homeownerPromotedCategories.js";
 
 /** Aligns with homeowner app hub id (`railings_grills`). */
 const RAILINGS_GRILLS_MAIN_ID = "railings_grills";
@@ -194,14 +194,6 @@ function toggleKeyInList(list, key, setList) {
   }
 }
 
-function toggleLabelInList(list, label, setList) {
-  if (list.includes(label)) {
-    setList(list.filter((l) => l !== label));
-  } else {
-    setList([...list, label]);
-  }
-}
-
 function normalizeRouteId(value) {
   let v = String(value ?? "");
   try {
@@ -213,7 +205,7 @@ function normalizeRouteId(value) {
   v = v.replace(/[\u200B-\u200D\uFEFF]/g, "");
   v = v.trim().toLowerCase();
   // Normalize common separators to underscores to be resilient.
-  v = v.replace(/[\/\s-]+/g, "_");
+  v = v.replace(/[/\s-]+/g, "_");
   if (v === "safety_grills") return "railings_grills";
   return v;
 }
@@ -447,14 +439,18 @@ function normalizeInlineSvg(svgText) {
 
 function HomeownerCategoryModulePage() {
   const params = useParams();
-  const mainCategoryId = normalizeRouteId(params.categoryId);
-  const categoryMeta = CATEGORY_CONFIG[mainCategoryId] ?? null;
+  const routeCategoryId = normalizeRouteId(params.categoryId);
+  const promotedCategory = homeownerPromotedCategory(routeCategoryId);
+  const mainCategoryId = promotedCategory?.categoryId ?? routeCategoryId;
+  const fixedSubCategoryId = promotedCategory?.subCategoryId ?? "";
+  const categoryMeta = promotedCategory ?? CATEGORY_CONFIG[mainCategoryId] ?? null;
+  const storageCategoryMeta = CATEGORY_CONFIG[mainCategoryId] ?? null;
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [data, setData] = useState(null);
-  const [activeSubCategoryId, setActiveSubCategoryId] = useState("");
+  const [activeSubCategoryId, setActiveSubCategoryId] = useState(fixedSubCategoryId);
   const [windowMaterials, setWindowMaterials] = useState(() => []);
   const [windowGlazing, setWindowGlazing] = useState(() => []);
   const [windowGeorgianBar, setWindowGeorgianBar] = useState("");
@@ -949,7 +945,7 @@ function HomeownerCategoryModulePage() {
 
   function toggleArchitectureLayoutSlotLock(id) {
     setArchitectureLayoutImageSlots((prev) =>
-      prev.map((s) => (s.id === id ? { ...s, locked: !Boolean(s.locked) } : s)),
+      prev.map((s) => (s.id === id ? { ...s, locked: !s.locked } : s)),
     );
   }
 
@@ -1062,7 +1058,7 @@ function HomeownerCategoryModulePage() {
 
     setMessage("");
     setError("");
-    setActiveSubCategoryId("");
+    setActiveSubCategoryId(fixedSubCategoryId);
     setWindowMaterials([]);
     setWindowGlazing([]);
     setWindowGeorgianBar("");
@@ -1101,7 +1097,7 @@ function HomeownerCategoryModulePage() {
     if (editorRef.current) {
       editorRef.current.innerHTML = "";
     }
-  }, [mainCategoryId]);
+  }, [mainCategoryId, fixedSubCategoryId]);
 
   useEffect(() => {
     if (activeSubCategoryId !== "main_gate") {
@@ -1167,7 +1163,7 @@ function HomeownerCategoryModulePage() {
   const doorsGateButtons = useMemo(() => {
     if (mainCategoryId !== "doors_gate") return [];
     const byId = new Map(subCategories.map((s) => [s.id, s]));
-    return [
+    const buttons = [
       {
         id: "main_gate",
         label: byId.get("main_gate")?.label ?? "Main Gate",
@@ -1190,7 +1186,8 @@ function HomeownerCategoryModulePage() {
         flowLabel: byId.get("room_door")?.flowLabel ?? "Room Door",
       },
     ];
-  }, [mainCategoryId, subCategories]);
+    return fixedSubCategoryId ? buttons.filter((item) => item.id === fixedSubCategoryId) : buttons;
+  }, [mainCategoryId, subCategories, fixedSubCategoryId]);
 
   const windowsButtons = useMemo(() => {
     if (mainCategoryId !== "windows") return [];
@@ -1217,7 +1214,7 @@ function HomeownerCategoryModulePage() {
   const wardrobeButtons = useMemo(() => {
     if (mainCategoryId !== "wardrobe_panels") return [];
     const byId = new Map(subCategories.map((s) => [s.id, s]));
-    return [
+    const buttons = [
       {
         id: "kitchen_wardrobe",
         label: byId.get("kitchen_wardrobe")?.label ?? "Kitchen Wardrobe",
@@ -1234,13 +1231,14 @@ function HomeownerCategoryModulePage() {
         iconSvg: aluminumPanelIconSvg,
       },
     ];
-  }, [mainCategoryId, subCategories]);
+    return fixedSubCategoryId ? buttons.filter((item) => item.id === fixedSubCategoryId) : buttons;
+  }, [mainCategoryId, subCategories, fixedSubCategoryId]);
 
   /** Tiles for Railings & Grills: source from Firestore, fall back to defaults. */
   const safetyGrillsButtons = useMemo(() => {
     if (mainCategoryId !== RAILINGS_GRILLS_MAIN_ID) return [];
     const byId = new Map(subCategories.map((s) => [s.id, s]));
-    return [
+    const buttons = [
       {
         id: "railings",
         label: byId.get("railings")?.label ?? "Railings",
@@ -1252,7 +1250,8 @@ function HomeownerCategoryModulePage() {
         iconSvg: safetyGrillsTileIconSvg,
       },
     ];
-  }, [mainCategoryId, subCategories]);
+    return fixedSubCategoryId ? buttons.filter((item) => item.id === fixedSubCategoryId) : buttons;
+  }, [mainCategoryId, subCategories, fixedSubCategoryId]);
 
   /** Plot sizes for Architecture — matches homeowner [HomeOwnerExteriorPlotSizesPage] + `exterior_plot:*` tags. */
   const architectureButtons = useMemo(() => {
@@ -1723,6 +1722,7 @@ function HomeownerCategoryModulePage() {
 
   const combinedTags = useMemo(() => {
     const all = [...derivedTags, ...productExtraTags];
+    all.push(`home_category:${routeCategoryId}`);
     if (mainCategoryId === "windows" && activeSubCategory?.id) {
       all.push(`window_type:${activeSubCategory.id}`);
     }
@@ -1745,6 +1745,7 @@ function HomeownerCategoryModulePage() {
   }, [
     derivedTags,
     productExtraTags,
+    routeCategoryId,
     mainCategoryId,
     activeSubCategory?.id,
     activeSubCategoryId,
@@ -1884,7 +1885,6 @@ function HomeownerCategoryModulePage() {
   }
 
   function runEditorCommand(command, value = null) {
-    // eslint-disable-next-line deprecation/deprecation
     document.execCommand(command, false, value);
     editorRef.current?.focus();
   }
@@ -2067,7 +2067,7 @@ function HomeownerCategoryModulePage() {
         descriptionText: getEditorText(),
         primaryImageIndex: 0,
         categoryId: mainCategoryId,
-        categoryLabel: categoryMeta?.label ?? "",
+        categoryLabel: storageCategoryMeta?.label ?? categoryMeta?.label ?? "",
         subCategoryId:
           mainCategoryId === "space_designer" || mainCategoryId === "ceilings"
             ? activePickerRoom?.id ?? ""
@@ -2632,7 +2632,7 @@ function HomeownerCategoryModulePage() {
       <header className="section section-row">
         <div>
           <h2>{categoryMeta.label}</h2>
-          <p className="muted">Manage sub-categories for this homeowner category.</p>
+          <p className="muted">Manage products and tags for this homeowner category.</p>
         </div>
         <button className="btn btn-outline" type="button" onClick={load} disabled={loading}>
           Refresh
@@ -5196,5 +5196,3 @@ function HomeownerCategoryModulePage() {
 }
 
 export default HomeownerCategoryModulePage;
-
-

@@ -19,6 +19,12 @@ import {
   updateInspirationGalleryItem,
 } from "../firebase/services";
 import { formatDate, toFriendlyError } from "../utils/format";
+import {
+  HOMEOWNER_PROMOTED_CATEGORIES,
+  homeownerPromotedCategory,
+  homeownerPromotedCategoryForStorage,
+  rowMatchesHomeownerPromotedCategory,
+} from "../data/homeownerPromotedCategories.js";
 
 const ALLOWED_DESCRIPTION_TAGS = new Set([
   "H1",
@@ -260,6 +266,9 @@ function rowMatchesGallerySubCategoryFilter(row, categoryFilter, subCategoryFilt
 function rowMatchesGalleryCategoryFilter(row, categoryFilter) {
   if (!categoryFilter) return true;
   if (categoryFilter === "__empty_cat__") return !String(row.categoryId ?? "").trim();
+  if (homeownerPromotedCategory(categoryFilter)) {
+    return rowMatchesHomeownerPromotedCategory(row, categoryFilter);
+  }
   const cid = String(row.categoryId ?? "").trim();
   if (categoryFilter === "railings_grills") {
     return cid === "railings_grills" || cid === "safety_grills";
@@ -279,6 +288,9 @@ function resolveGalleryFilterTagOptions({
   tagsByMainCategory,
   items,
 }) {
+  const promoted = homeownerPromotedCategory(categoryFilter);
+  const effectiveCategoryFilter = promoted?.categoryId ?? categoryFilter;
+  const effectiveSubCategoryFilter = promoted?.subCategoryId || subCategoryFilter;
   const tagsByMain = tagsByMainCategory ?? {};
   const scopeList = tagsByScope ?? [];
 
@@ -291,7 +303,12 @@ function resolveGalleryFilterTagOptions({
   const itemTagsForCategorySub = () => {
     const rows = items.filter((row) => {
       if (!rowMatchesGalleryCategoryFilter(row, categoryFilter)) return false;
-      return rowMatchesGallerySubCategoryFilter(row, categoryFilter, subCategoryFilter, filterSubCategoryOptions);
+      return rowMatchesGallerySubCategoryFilter(
+        row,
+        effectiveCategoryFilter,
+        effectiveSubCategoryFilter,
+        filterSubCategoryOptions,
+      );
     });
     return collectTagsFromRows(rows);
   };
@@ -311,7 +328,7 @@ function resolveGalleryFilterTagOptions({
 
   let scopes = [];
 
-  switch (categoryFilter) {
+  switch (effectiveCategoryFilter) {
     case "windows": {
       scopes = scopeList.filter(
         (s) =>
@@ -347,16 +364,8 @@ function resolveGalleryFilterTagOptions({
   return [...allowed].sort((a, b) => a.localeCompare(b));
 }
 
-/** Main homeowner modules — same IDs as sidebar routes (`/homeowner/:categoryId`). */
-const INSPIRATION_GALLERY_CATEGORY_FILTERS = [
-  { id: "doors_gate", label: "Doors & Gate" },
-  { id: "windows", label: "Windows" },
-  { id: "architecture", label: "Architecture" },
-  { id: "railings_grills", label: "Railings & Grills" },
-  { id: "wardrobe_panels", label: "Wardrobe & Panels" },
-  { id: "space_designer", label: "Space Designer" },
-  { id: "ceilings", label: "Ceilings" },
-];
+/** Same promoted homeowner categories used by the sidebar and app gallery. */
+const INSPIRATION_GALLERY_CATEGORY_FILTERS = HOMEOWNER_PROMOTED_CATEGORIES;
 
 /** Same rules as homeowner product upload: material PKR/sqft for estimate math only. */
 function categorySupportsMaterialPrice(mainCategoryId, subCategoryId) {
@@ -904,11 +913,21 @@ function InspirationGalleryManagePage() {
     if (!editForm.mainCategoryId) return [];
     return taxonomy?.subCategoriesByMain?.[editForm.mainCategoryId] ?? [];
   }, [taxonomy, editForm.mainCategoryId]);
+  const editPromotedCategory = useMemo(
+    () =>
+      homeownerPromotedCategoryForStorage(
+        editForm.mainCategoryId,
+        editForm.subCategoryId,
+      ),
+    [editForm.mainCategoryId, editForm.subCategoryId],
+  );
 
   /** Sub-categories for the gallery filter row (driven by selected main category). */
   const filterSubCategoryOptions = useMemo(() => {
     if (!categoryFilter || categoryFilter === "__empty_cat__") return [];
-    return taxonomy?.subCategoriesByMain?.[categoryFilter] ?? [];
+    const promoted = homeownerPromotedCategory(categoryFilter);
+    if (promoted?.subCategoryId) return [];
+    return taxonomy?.subCategoriesByMain?.[promoted?.categoryId ?? categoryFilter] ?? [];
   }, [taxonomy, categoryFilter]);
 
   const editLinkedProductId = useMemo(() => {
@@ -1199,7 +1218,16 @@ function InspirationGalleryManagePage() {
     try {
       const main = mainCategories.find((c) => c.id === editForm.mainCategoryId);
       const sub = subCategories.find((s) => s.id === editForm.subCategoryId);
-      const tags = [...new Set(parseTagsInput(editForm.tagsText))];
+      const promoted = homeownerPromotedCategoryForStorage(
+        editForm.mainCategoryId,
+        editForm.subCategoryId,
+      );
+      const tags = [
+        ...new Set([
+          ...parseTagsInput(editForm.tagsText),
+          ...(promoted ? [`home_category:${promoted.id}`] : []),
+        ]),
+      ];
       const targetApps = [];
       if (editForm.targetHomeowner) targetApps.push("homeowner");
       if (editForm.targetFabricator) targetApps.push("fabricator");
@@ -1964,24 +1992,26 @@ function InspirationGalleryManagePage() {
                 <span className={igEditLabelClass}>Main category</span>
                 <select
                   className={igEditFieldClass}
-                  value={editForm.mainCategoryId}
-                  onChange={(e) =>
+                  value={editPromotedCategory?.id ?? editForm.mainCategoryId}
+                  onChange={(e) => {
+                    const promoted = homeownerPromotedCategory(e.target.value);
                     setEditForm((f) => ({
                       ...f,
-                      mainCategoryId: e.target.value,
-                      subCategoryId: "",
-                    }))
-                  }
+                      mainCategoryId: promoted?.categoryId ?? e.target.value,
+                      subCategoryId: promoted?.subCategoryId ?? "",
+                    }));
+                  }}
                 >
                   <option value="">—</option>
-                  {mainCategories.map((c) => (
+                  {HOMEOWNER_PROMOTED_CATEGORIES.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.label}
                     </option>
                   ))}
                 </select>
               </label>
-              <label className="grid w-full gap-1.5">
+              {!editPromotedCategory?.subCategoryId ? (
+                <label className="grid w-full gap-1.5">
                 <span className={igEditLabelClass}>Sub category</span>
                 <select
                   className={igEditFieldClass}
@@ -1996,7 +2026,8 @@ function InspirationGalleryManagePage() {
                     </option>
                   ))}
                 </select>
-              </label>
+                </label>
+              ) : null}
               <label className="grid w-full gap-1.5">
                 <span className={igEditLabelClass}>Tags (comma-separated)</span>
                 <input
