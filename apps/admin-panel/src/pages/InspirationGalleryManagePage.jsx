@@ -3,6 +3,7 @@ import { useOutletContext } from "react-router-dom";
 import {
   deleteInspirationGalleryItem,
   backfillGalleryDescriptionHtml,
+  countInspirationGalleryItems,
   getHomeownerCategoriesAdminView,
   listInspirationGalleryItems,
   normalizeMaterialPricePerSqft,
@@ -805,7 +806,11 @@ function InspirationGalleryManagePage() {
     setLoading(true);
     setError("");
     try {
-      const list = await listInspirationGalleryItems(500, { includeProducts: false });
+      const galleryCount = await countInspirationGalleryItems();
+      const list = await listInspirationGalleryItems(Math.max(500, galleryCount), {
+        includeProducts: false,
+        hydrateLinkedProducts: true,
+      });
       // MAG role users can only see their own uploads.
       const filteredList = isMagScopedRole(userProfile?.role)
         ? list.filter(
