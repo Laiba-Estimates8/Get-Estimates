@@ -2024,40 +2024,52 @@ function mergeImageReferenceLists(primary, extras) {
   return out;
 }
 
+function imageRefsFromStructuredImages(images) {
+  const refs = [];
+  if (!Array.isArray(images)) return refs;
+  for (const image of images) {
+    if (image && typeof image === "object") {
+      for (const key of ["url", "imageUrl", "imageCode", "downloadUrl", "downloadURL", "src", "thumbnailUrl"]) {
+        const value = String(image[key] ?? "").trim();
+        if (value) refs.push(value);
+      }
+    } else {
+      const value = String(image ?? "").trim();
+      if (value) refs.push(value);
+    }
+  }
+  return refs;
+}
+
+function documentImageRefsFromDoc(data) {
+  if (!data || typeof data !== "object") return [];
+  const refs = [];
+  for (const key of ["imageUrls", "galleryImageUrls", "imageCodes"]) {
+    if (Array.isArray(data[key])) {
+      for (const value of data[key]) {
+        const url = String(value ?? "").trim();
+        if (url) refs.push(url);
+      }
+    }
+  }
+  refs.push(...imageRefsFromStructuredImages(data.images));
+  for (const key of ["imageUrl", "primaryImageUrl", "thumbnailUrl", "imageCode"]) {
+    const url = String(data[key] ?? "").trim();
+    if (url) refs.push(url);
+  }
+  return mergeImageReferenceLists(refs, []);
+}
+
 /**
  * Ordered URLs / imageCodes from a `products/{id}` document (multi-slot uploads).
  * @param {Record<string, unknown> | null | undefined} data
  */
 function productGalleryRefsFromDoc(data) {
   if (!data || typeof data !== "object") return [];
-  /** @type {string[]} */
-  const ordered = [];
-  const seen = new Set();
-  const add = (v) => {
-    const s = String(v ?? "").trim();
-    if (!s || seen.has(s)) return;
-    seen.add(s);
-    ordered.push(s);
-  };
-  const urls = Array.isArray(data.imageUrls) ? data.imageUrls : [];
-  for (const u of urls) {
-    add(u);
-  }
-  const codes = Array.isArray(data.imageCodes) ? data.imageCodes : [];
-  for (const c of codes) {
-    add(c);
-  }
-  const imgs = Array.isArray(data.images) ? data.images : [];
-  for (const im of imgs) {
-    if (im && typeof im === "object") {
-      add(im.imageCode ?? im.url ?? "");
-    }
-  }
+  const ordered = documentImageRefsFromDoc(data);
   const primary = pickProductPrimaryImageUrl(data);
   if (primary) {
-    if (!seen.has(primary)) {
-      ordered.unshift(primary);
-    }
+    return mergeImageReferenceLists([primary], ordered);
   }
   return ordered;
 }
@@ -2068,13 +2080,7 @@ function productGalleryRefsFromDoc(data) {
 function inspirationGalleryDocImageRefs(data) {
   if (!data || typeof data !== "object") return [];
   const hero = inspirationGalleryPrimaryImageUrlFromDoc(data);
-  const urls = Array.isArray(data.imageUrls)
-    ? data.imageUrls.map((u) => String(u ?? "").trim()).filter(Boolean)
-    : [];
-  const galleryUrls = Array.isArray(data.galleryImageUrls)
-    ? data.galleryImageUrls.map((u) => String(u ?? "").trim()).filter(Boolean)
-    : [];
-  return mergeImageReferenceLists(hero ? [hero] : [], [...urls, ...galleryUrls]);
+  return mergeImageReferenceLists(hero ? [hero] : [], documentImageRefsFromDoc(data));
 }
 
 function normalizedDraftImageRoleText(data, ref, url) {
@@ -2220,12 +2226,15 @@ function draftImageCDepriority(ref, url) {
 function orderedDraftImageUrlsFromDoc(data) {
   if (!data || typeof data !== "object") return [];
   const refsByUrl = new Map();
+  const imageEntryUrls = [];
   if (Array.isArray(data.images)) {
     for (const img of data.images) {
       if (!img || typeof img !== "object") continue;
-      for (const key of ["url", "imageUrl", "imageCode"]) {
+      for (const key of ["url", "imageUrl", "imageCode", "downloadUrl", "downloadURL", "src", "thumbnailUrl"]) {
         const url = String(img[key] ?? "").trim();
-        if (url && !refsByUrl.has(url)) refsByUrl.set(url, img);
+        if (!url) continue;
+        if (!refsByUrl.has(url)) refsByUrl.set(url, img);
+        imageEntryUrls.push(url);
       }
     }
   }
@@ -2243,6 +2252,8 @@ function orderedDraftImageUrlsFromDoc(data) {
       data.imageUrl,
       data.primaryImageUrl,
       data.thumbnailUrl,
+      data.imageCode,
+      ...imageEntryUrls,
     ]);
     return ordered
       .map((url, index) => ({ url, index, ref: refsByUrl.get(url) ?? null }))
@@ -2265,7 +2276,9 @@ function orderedDraftImageUrlsFromDoc(data) {
   if (Array.isArray(data.images)) {
     for (const img of data.images) {
       if (img && typeof img === "object") {
-        add(img.url ?? img.imageUrl ?? img.imageCode ?? "", img);
+        for (const key of ["url", "imageUrl", "imageCode", "downloadUrl", "downloadURL", "src", "thumbnailUrl"]) {
+          add(img[key], img);
+        }
       } else {
         add(img, img);
       }
@@ -2429,19 +2442,41 @@ export async function countProductDrafts() {
   const snapshot = await getCountFromServer(collection(db, PRODUCT_DRAFTS_COLLECTION));
   return snapshot.data().count ?? 0;
 }
+
+export async function countInspirationGalleryItems() {
+  const snapshot = await getCountFromServer(collection(db, INSPIRATION_GALLERY_COLLECTION));
+  return snapshot.data().count ?? 0;
+}
+
 export async function listInspirationGalleryItems(maxItems = 500, options = {}) {
-  const cap = Math.min(Math.max(1, maxItems), 500);
+  const cap = Math.max(1, Number(maxItems) || 500);
+  const pageSize = 500;
   const includeProducts = options?.includeProducts === true;
-  const galleryQuery = query(
-    collection(db, INSPIRATION_GALLERY_COLLECTION),
-    orderBy("updatedAt", "desc"),
-    limit(cap),
-  );
-  const galleryRes = await getDocs(galleryQuery);
+  const hydrateLinkedProducts = options?.hydrateLinkedProducts !== false;
+  const galleryDocs = [];
+  let lastGalleryDoc = null;
+  while (galleryDocs.length < cap) {
+    const pageLimit = Math.min(pageSize, cap - galleryDocs.length);
+    const galleryQuery = lastGalleryDoc
+      ? query(
+          collection(db, INSPIRATION_GALLERY_COLLECTION),
+          orderBy("updatedAt", "desc"),
+          startAfter(lastGalleryDoc),
+          limit(pageLimit),
+        )
+      : query(
+          collection(db, INSPIRATION_GALLERY_COLLECTION),
+          orderBy("updatedAt", "desc"),
+          limit(pageLimit),
+        );
+    const galleryRes = await getDocs(galleryQuery);
+    if (galleryRes.empty) break;
+    galleryDocs.push(...galleryRes.docs);
+    lastGalleryDoc = galleryRes.docs[galleryRes.docs.length - 1] ?? null;
+    if (galleryRes.docs.length < pageLimit || !lastGalleryDoc) break;
+  }
 
-  const gallerySnap = galleryRes;
-
-  const galleryItems = gallerySnap.docs.map((d) => {
+  const galleryItems = galleryDocs.map((d) => {
     const data = d.data();
     const updatedAtMs = typeof data.updatedAt?.toMillis === "function" ? data.updatedAt.toMillis() : 0;
     const galleryImageUrls = inspirationGalleryDocImageRefs(data);
@@ -2488,68 +2523,75 @@ export async function listInspirationGalleryItems(maxItems = 500, options = {}) 
     };
   });
 
-  if (!includeProducts) {
-    return galleryItems;
+  let merged = galleryItems;
+
+  if (includeProducts) {
+    const productDocs = [];
+    let lastProductDoc = null;
+    while (productDocs.length < cap) {
+      const pageLimit = Math.min(pageSize, cap - productDocs.length);
+      const productsQuery = lastProductDoc
+        ? query(collection(db, "products"), orderBy("updatedAt", "desc"), startAfter(lastProductDoc), limit(pageLimit))
+        : query(collection(db, "products"), orderBy("updatedAt", "desc"), limit(pageLimit));
+      const productsSnap = await getDocs(productsQuery);
+      if (productsSnap.empty) break;
+      productDocs.push(...productsSnap.docs);
+      lastProductDoc = productsSnap.docs[productsSnap.docs.length - 1] ?? null;
+      if (productsSnap.docs.length < pageLimit || !lastProductDoc) break;
+    }
+
+    const productItems = productDocs.map((d) => {
+      const data = d.data();
+      const updatedAtMs = typeof data.updatedAt?.toMillis === "function" ? data.updatedAt.toMillis() : 0;
+      const tags = Array.isArray(data.tags) ? data.tags : [];
+      const galleryImageUrls = productGalleryRefsFromDoc(data);
+      const firstImage = galleryImageUrls[0] ?? "";
+      const firstStoragePath = Array.isArray(data.images) ? data.images[0]?.storagePath ?? "" : "";
+      const descriptionText = data.descriptionText ?? "";
+      return {
+        id: `products:${d.id}`,
+        sourceCollection: "products",
+        sourceDocId: d.id,
+        title: data.title ?? "",
+        description: descriptionText,
+        descriptionText,
+        descriptionHtml: normalizeDescriptionHtml(data.descriptionHtml, descriptionText),
+        category: data.categoryLabel ?? "",
+        categoryId: data.categoryId ?? "",
+        subCategory: data.subCategoryLabel ?? "",
+        subCategoryId: data.subCategoryId ?? "",
+        tag: tags[0] ?? "",
+        tags,
+        targetApps: ["homeowner"],
+        imageUrl: firstImage ?? "",
+        thumbnailUrl: String(data.thumbnailUrl ?? firstImage ?? "").trim(),
+        galleryImageUrls,
+        storagePath: firstStoragePath ?? "",
+        status: data.status ?? "active",
+        source: data.source ?? "",
+        productId: d.id,
+        materialId: data.materialId ?? "",
+        materialPricePerSqft: normalizeMaterialPricePerSqft(data.materialPricePerSqft),
+        materialPricesByPillar: normalizeMaterialPricesByPillar(data.materialPricesByPillar),
+        price: normalizeListedProductPrice(data.price),
+        createdBy: String(data.createdBy ?? "").trim(),
+        createdByUid: String(data.createdByUid ?? "").trim(),
+        createdByEmail: String(data.createdByEmail ?? "").trim().toLowerCase(),
+        createdByName: String(data.createdByName ?? "").trim(),
+        sku: String(data.sku ?? "").trim(),
+        updatedAtMs,
+      };
+    });
+
+    // De-dupe: products uploaded through admin are also mirrored into inspiration_gallery
+    // with `productId` set. Prefer the inspiration_gallery document in that case.
+    const mirroredProductIds = new Set(
+      galleryItems.map((g) => String(g.productId ?? "").trim()).filter(Boolean),
+    );
+    const dedupedProducts = productItems.filter((p) => !mirroredProductIds.has(String(p.productId ?? "").trim()));
+
+    merged = [...galleryItems, ...dedupedProducts].sort((a, b) => b.updatedAtMs - a.updatedAtMs);
   }
-
-  const productsQuery = query(
-    collection(db, "products"),
-    orderBy("updatedAt", "desc"),
-    limit(cap),
-  );
-  const productsSnap = await getDocs(productsQuery);
-
-  const productItems = productsSnap.docs.map((d) => {
-    const data = d.data();
-    const updatedAtMs = typeof data.updatedAt?.toMillis === "function" ? data.updatedAt.toMillis() : 0;
-    const tags = Array.isArray(data.tags) ? data.tags : [];
-    const galleryImageUrls = productGalleryRefsFromDoc(data);
-    const firstImage = galleryImageUrls[0] ?? "";
-    const firstStoragePath = Array.isArray(data.images) ? data.images[0]?.storagePath ?? "" : "";
-    const descriptionText = data.descriptionText ?? "";
-    return {
-      id: `products:${d.id}`,
-      sourceCollection: "products",
-      sourceDocId: d.id,
-      title: data.title ?? "",
-      description: descriptionText,
-      descriptionText,
-      descriptionHtml: normalizeDescriptionHtml(data.descriptionHtml, descriptionText),
-      category: data.categoryLabel ?? "",
-      categoryId: data.categoryId ?? "",
-      subCategory: data.subCategoryLabel ?? "",
-      subCategoryId: data.subCategoryId ?? "",
-      tag: tags[0] ?? "",
-      tags,
-      targetApps: ["homeowner"],
-      imageUrl: firstImage ?? "",
-      thumbnailUrl: String(data.thumbnailUrl ?? firstImage ?? "").trim(),
-      galleryImageUrls,
-      storagePath: firstStoragePath ?? "",
-      status: data.status ?? "active",
-      source: data.source ?? "",
-      productId: d.id,
-      materialId: data.materialId ?? "",
-      materialPricePerSqft: normalizeMaterialPricePerSqft(data.materialPricePerSqft),
-      materialPricesByPillar: normalizeMaterialPricesByPillar(data.materialPricesByPillar),
-      price: normalizeListedProductPrice(data.price),
-      createdBy: String(data.createdBy ?? "").trim(),
-      createdByUid: String(data.createdByUid ?? "").trim(),
-      createdByEmail: String(data.createdByEmail ?? "").trim().toLowerCase(),
-      createdByName: String(data.createdByName ?? "").trim(),
-      sku: String(data.sku ?? "").trim(),
-      updatedAtMs,
-    };
-  });
-
-  // De-dupe: products uploaded through admin are also mirrored into inspiration_gallery
-  // with `productId` set. Prefer the inspiration_gallery document in that case.
-  const mirroredProductIds = new Set(
-    galleryItems.map((g) => String(g.productId ?? "").trim()).filter(Boolean),
-  );
-  const dedupedProducts = productItems.filter((p) => !mirroredProductIds.has(String(p.productId ?? "").trim()));
-
-  const merged = [...galleryItems, ...dedupedProducts].sort((a, b) => b.updatedAtMs - a.updatedAtMs);
 
   /** Linked `products/{productId}` for mirrored gallery docs — images + pricing. */
   const productIdsToHydrate = new Set();
@@ -2559,7 +2601,9 @@ export async function listInspirationGalleryItems(maxItems = 500, options = {}) 
     if (pid) productIdsToHydrate.add(pid);
   }
   /** @type {Map<string, Record<string, unknown>>} */
-  const productSnapById = await batchFetchFirestoreDocsById("products", productIdsToHydrate);
+  const productSnapById = hydrateLinkedProducts
+    ? await batchFetchFirestoreDocsById("products", productIdsToHydrate)
+    : new Map();
 
   return merged.map((row) => {
     let galleryImageUrls = Array.isArray(row.galleryImageUrls) ? [...row.galleryImageUrls] : [];
