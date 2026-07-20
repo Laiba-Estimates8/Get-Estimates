@@ -76,6 +76,20 @@ class InspirationGalleryCatalogRepositoryImpl
       return;
     }
 
+    final latestCachedAt = await _localDatasource.latestCachedAt();
+    if (latestCachedAt != null) {
+      final cacheAge = DateTime.now().difference(latestCachedAt);
+      if (cacheAge <= cacheStaleAfter) {
+        return;
+      }
+
+      // Keep the complete cached catalog visible until its replacement is
+      // ready. Replacing it with the small preview makes category products
+      // disappear and reappear while a gallery page is already open.
+      await _refreshCompleteCatalog(forceRefresh: false);
+      return;
+    }
+
     final previewDocs = await fetchActiveInspirationGalleryPreviewDocuments();
     await _replaceCachedSources((
       galleryDocs: previewDocs,
