@@ -213,10 +213,12 @@ Future<List<String>> fetchHomeownerInspirationCarouselSlideUris() async {
 
 Future<List<HomeownerInspirationCarouselItem>>
 fetchHomeownerInspirationCarouselItems() async {
-  var items = await HomeownerInspirationGalleryFeatureAccess.getCachedGalleryItems();
+  var items =
+      await HomeownerInspirationGalleryFeatureAccess.getCachedGalleryItems();
   if (items.isEmpty) {
     await HomeownerInspirationGalleryFeatureAccess.refreshGalleryItems();
-    items = await HomeownerInspirationGalleryFeatureAccess.getCachedGalleryItems();
+    items =
+        await HomeownerInspirationGalleryFeatureAccess.getCachedGalleryItems();
   }
 
   return items
@@ -225,7 +227,7 @@ fetchHomeownerInspirationCarouselItems() async {
         (item) => HomeownerInspirationCarouselItem(
           id: item.localId,
           title: item.title,
-          imageUrl: (item.fallbackImageUrl ?? item.heroImageUrl ?? '').trim(),
+          imageUrl: (item.heroImageUrl ?? item.fallbackImageUrl ?? '').trim(),
           fallbackImageUrl: (item.fallbackImageUrl ?? '').trim(),
           galleryImageUrls: item.galleryImageUrls,
           architectureImageKinds: item.architectureImageKinds,

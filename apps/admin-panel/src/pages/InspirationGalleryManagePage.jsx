@@ -28,6 +28,8 @@ import {
   rowMatchesHomeownerPromotedCategory,
 } from "../data/homeownerPromotedCategories.js";
 
+const INITIAL_GALLERY_FETCH_ITEMS = 120;
+
 const ALLOWED_DESCRIPTION_TAGS = new Set([
   "H1",
   "H2",
@@ -791,6 +793,7 @@ function InspirationGalleryManagePage() {
   const userEmail = String(userProfile?.email ?? "");
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [search, setSearch] = useState("");
@@ -843,22 +846,40 @@ function InspirationGalleryManagePage() {
 
   const loadItems = useCallback(async () => {
     setLoading(true);
+    setLoadingMore(false);
     setError("");
     try {
-      const galleryCount = await countInspirationGalleryItems();
-      const list = await listInspirationGalleryItems(Math.max(500, galleryCount), {
+      const applyRoleScope = (list) =>
+        isMagScopedRole(userRole)
+          ? list.filter(
+              (item) =>
+                galleryRowOwnedByUser(item, { uid: userUid, email: userEmail }) ||
+                !galleryRowHasExplicitOwner(item),
+            )
+          : list;
+      const galleryCountPromise = countInspirationGalleryItems();
+      const initialList = await listInspirationGalleryItems(INITIAL_GALLERY_FETCH_ITEMS, {
         includeProducts: false,
-        hydrateLinkedProducts: true,
+        hydrateLinkedProducts: false,
       });
-      // MAG role users can only see their own uploads.
-      const filteredList = isMagScopedRole(userRole)
-        ? list.filter(
-            (item) =>
-              galleryRowOwnedByUser(item, { uid: userUid, email: userEmail }) ||
-              !galleryRowHasExplicitOwner(item),
-          )
-        : list;
-      setItems(filteredList);
+      setItems(applyRoleScope(initialList));
+      setLoading(false);
+
+      const galleryCount = await galleryCountPromise;
+      if (galleryCount > initialList.length) {
+        setLoadingMore(true);
+        try {
+          const completeList = await listInspirationGalleryItems(galleryCount, {
+            includeProducts: false,
+            hydrateLinkedProducts: true,
+          });
+          setItems(applyRoleScope(completeList));
+        } catch {
+          // Keep the usable first page visible if background hydration fails.
+        } finally {
+          setLoadingMore(false);
+        }
+      }
     } catch (err) {
       setError(toFriendlyError(err, "Failed to load gallery."));
     } finally {
@@ -1845,7 +1866,7 @@ function InspirationGalleryManagePage() {
         ) : null}
         <p className="muted small mt-3 text-right">
           Showing {Math.min(visibleItems.length, filteredItems.length)} of {filteredItems.length} filtered · {items.length} loaded
-          {loading ? " · Loading…" : ""}
+          {loading ? " · Loading…" : loadingMore ? " · Loading remaining items…" : ""}
         </p>
       </div>
 
