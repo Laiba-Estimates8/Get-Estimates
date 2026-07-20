@@ -11,13 +11,14 @@ class FabricatorVerificationRemoteDataSource {
   Stream<List<FabricatorVerificationRecordModel>>
   watchFabricatorVerifications() {
     return _firestore
-        .collection('fabricators')
+        .collection('fabricators_verification')
         .orderBy('createdAt', descending: true)
         .snapshots()
         .asyncMap((snapshot) async {
           final records = await Future.wait(
             snapshot.docs.map(
-              (doc) => _composeRecord(uid: doc.id, fabricatorData: doc.data()),
+              (doc) =>
+                  _composeRecord(uid: doc.id, verificationData: doc.data()),
             ),
           );
           return records;
@@ -61,7 +62,6 @@ class FabricatorVerificationRemoteDataSource {
       reviewerName: reviewerName,
       reviewerRole: reviewerRole,
       verificationStatus: 'approved',
-      kycStatus: 'Approved',
       accountStatus: 'approved',
     );
   }
@@ -79,7 +79,6 @@ class FabricatorVerificationRemoteDataSource {
       reviewerName: reviewerName,
       reviewerRole: reviewerRole,
       verificationStatus: 'rejected',
-      kycStatus: 'Rejected',
       accountStatus: 'verification_pending',
       reason: reason,
     );
@@ -91,7 +90,6 @@ class FabricatorVerificationRemoteDataSource {
     required String reviewerName,
     required String reviewerRole,
     required String verificationStatus,
-    required String kycStatus,
     required String accountStatus,
     String? reason,
   }) async {
@@ -101,15 +99,6 @@ class FabricatorVerificationRemoteDataSource {
     batch.set(_firestore.collection('users').doc(uid), <String, dynamic>{
       'accountStatus': accountStatus,
       'verificationStatus': verificationStatus,
-      'updatedAt': now,
-    }, SetOptions(merge: true));
-
-    batch.set(_firestore.collection('fabricators').doc(uid), <String, dynamic>{
-      'kycStatus': kycStatus,
-      if (verificationStatus == 'approved')
-        'verifiedAt': now
-      else
-        'verifiedAt': FieldValue.delete(),
       'updatedAt': now,
     }, SetOptions(merge: true));
 
@@ -134,18 +123,17 @@ class FabricatorVerificationRemoteDataSource {
 
   Future<FabricatorVerificationRecordModel> _composeRecord({
     required String uid,
-    required Map<String, dynamic> fabricatorData,
+    required Map<String, dynamic> verificationData,
   }) async {
-    final verificationDoc = await _firestore
-        .collection('fabricators_verification')
-        .doc(uid)
-        .get();
-    final userDoc = await _firestore.collection('users').doc(uid).get();
+    final snapshots = await Future.wait([
+      _firestore.collection('fabricators').doc(uid).get(),
+      _firestore.collection('users').doc(uid).get(),
+    ]);
     return FabricatorVerificationRecordModel.fromDocuments(
       uid: uid,
-      userData: userDoc.data() ?? const <String, dynamic>{},
-      fabricatorData: fabricatorData,
-      verificationData: verificationDoc.data() ?? const <String, dynamic>{},
+      userData: snapshots[1].data() ?? const <String, dynamic>{},
+      fabricatorData: snapshots[0].data() ?? const <String, dynamic>{},
+      verificationData: verificationData,
     );
   }
 }

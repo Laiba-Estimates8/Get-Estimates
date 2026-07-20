@@ -17,7 +17,8 @@ class BuildInspirationGalleryRouteContextUseCase {
       windowMaterialType: payload.materialType,
       windowPanelCount: payload.windowPanelCount,
       windowEstimatesPresent:
-          payload.windowEstimates != null && payload.windowEstimates!.isNotEmpty,
+          payload.windowEstimates != null &&
+          payload.windowEstimates!.isNotEmpty,
     );
   }
 }

@@ -51,13 +51,13 @@ void registerSubscriptionDependencies(GetIt getIt) {
       ),
     );
   }
-  if (!getIt
-      .isRegistered<SubmitFabricatorSubscriptionPaymentProofUseCase>()) {
-    getIt.registerLazySingleton<SubmitFabricatorSubscriptionPaymentProofUseCase>(
-      () => SubmitFabricatorSubscriptionPaymentProofUseCase(
-        getIt<FabricatorSubscriptionRepository>(),
-      ),
-    );
+  if (!getIt.isRegistered<SubmitFabricatorSubscriptionPaymentProofUseCase>()) {
+    getIt
+        .registerLazySingleton<SubmitFabricatorSubscriptionPaymentProofUseCase>(
+          () => SubmitFabricatorSubscriptionPaymentProofUseCase(
+            getIt<FabricatorSubscriptionRepository>(),
+          ),
+        );
   }
   if (!getIt
       .isRegistered<UpdateFabricatorSubscriptionCancelPreferenceUseCase>()) {

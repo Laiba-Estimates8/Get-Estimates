@@ -1,6 +1,7 @@
 import 'package:app/core/di/injector.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/router/route_payloads.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/past_projects/domain/entities/fabricator_past_project.dart';
 import 'package:app/features/past_projects/presentation/cubit/fabricator_past_projects_cubit.dart';
 import 'package:app/features/past_projects/presentation/widgets/past_project_cover_image.dart';
@@ -27,11 +28,11 @@ class FabricatorPastProjectDetailsPage extends StatelessWidget {
       child: ResponsivePage(
         designWidth: _designWidth,
         designHeight: _designHeight,
-        backgroundColor: Colors.white,
-        statusBarForegroundColor: Colors.black,
+        backgroundColor: AppColors.pageBackground(context),
+        statusBarForegroundColor: AppColors.textFor(context),
         builder: (context, data) {
           return Scaffold(
-            backgroundColor: Colors.white,
+            backgroundColor: AppColors.pageBackground(context),
             body: SafeArea(
               child:
                   BlocBuilder<
@@ -58,7 +59,7 @@ class FabricatorPastProjectDetailsPage extends StatelessWidget {
                           child: Text(
                             'Past project not found.',
                             style: GoogleFonts.poppins(
-                              color: const Color(0xFF5C6677),
+                              color: AppColors.mutedFor(context),
                             ),
                           ),
                         );
@@ -116,7 +117,7 @@ class _DetailsBodyState extends State<_DetailsBody> {
           FabricatorBackTitleHeaderRow(
             data: widget.data,
             title: 'Past Project Details',
-            foregroundColor: Colors.black,
+            foregroundColor: AppColors.textFor(context),
             onBack: () {
               if (context.canPop()) {
                 context.pop();
@@ -137,7 +138,7 @@ class _DetailsBodyState extends State<_DetailsBody> {
                   Container(
                     height: widget.data.sy(240).clamp(220.0, 260.0),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF4F7F5),
+                      color: AppColors.elevatedSurfaceFor(context),
                       borderRadius: BorderRadius.circular(widget.data.sr(22)),
                     ),
                     child: PastProjectCoverImage(
@@ -166,7 +167,7 @@ class _DetailsBodyState extends State<_DetailsBody> {
                                 border: Border.all(
                                   color: selected
                                       ? const Color(0xFF4C8F70)
-                                      : const Color.fromRGBO(17, 21, 29, 0.1),
+                                      : AppColors.borderFor(context),
                                   width: selected ? 1.5 : 1,
                                 ),
                               ),
@@ -189,7 +190,7 @@ class _DetailsBodyState extends State<_DetailsBody> {
                   Text(
                     project.title,
                     style: GoogleFonts.poppins(
-                      color: const Color(0xFF11151D),
+                      color: AppColors.textFor(context),
                       fontSize: widget.data.sp(20).clamp(18.0, 22.0),
                       fontWeight: FontWeight.w700,
                     ),
@@ -198,7 +199,7 @@ class _DetailsBodyState extends State<_DetailsBody> {
                   Text(
                     project.summary,
                     style: GoogleFonts.poppins(
-                      color: const Color(0xFF5C6677),
+                      color: AppColors.mutedFor(context),
                       fontSize: widget.data.sp(13).clamp(12.0, 14.0),
                       height: 1.45,
                     ),
@@ -221,7 +222,7 @@ class _DetailsBodyState extends State<_DetailsBody> {
                   Text(
                     'About this project',
                     style: GoogleFonts.poppins(
-                      color: const Color(0xFF11151D),
+                      color: AppColors.textFor(context),
                       fontSize: widget.data.sp(16).clamp(14.0, 16.0),
                       fontWeight: FontWeight.w600,
                     ),
@@ -230,7 +231,7 @@ class _DetailsBodyState extends State<_DetailsBody> {
                   Text(
                     project.description,
                     style: GoogleFonts.poppins(
-                      color: const Color(0xFF364153),
+                      color: AppColors.textFor(context),
                       fontSize: widget.data.sp(13).clamp(12.0, 14.0),
                       height: 1.55,
                     ),
@@ -294,13 +295,13 @@ class _InfoChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: const Color(0xFFF4F7F5),
+        color: AppColors.elevatedSurfaceFor(context),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         text,
         style: GoogleFonts.poppins(
-          color: const Color(0xFF5C6677),
+          color: AppColors.mutedFor(context),
           fontSize: 11.5,
           fontWeight: FontWeight.w500,
         ),

@@ -178,9 +178,7 @@ class LoginSignupPageOne extends StatelessWidget {
                                         if (!context.mounted) return;
                                         context.goNamed(
                                           AppRouter.loginSignupFourPhoneNumber,
-                                          extra: const {
-                                            'flow': 'phone-signup',
-                                          },
+                                          extra: const {'flow': 'phone-signup'},
                                         );
                                       });
                                     },

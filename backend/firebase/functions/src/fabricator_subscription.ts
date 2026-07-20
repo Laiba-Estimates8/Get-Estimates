@@ -419,6 +419,233 @@ function isSubscriptionManagerUser(userData: Record<string, unknown>): boolean {
     roles.includes("super_admin");
 }
 
+function isPaymentReviewerUser(userData: Record<string, unknown>): boolean {
+  const role = asString(userData.role).toLowerCase();
+  const roles = Array.isArray(userData.roles)
+    ? userData.roles.map((value) => asString(value).toLowerCase())
+    : [];
+  const allowed = new Set([
+    "superadmin",
+    "super_admin",
+    "cto",
+    "operationsmanager",
+    "admin",
+    "financeaccounts",
+  ]);
+  return allowed.has(role) || roles.some((value) => allowed.has(value));
+}
+
+function safeOperationId(value: unknown): string {
+  const normalized = asString(value).replace(/[^a-zA-Z0-9_-]/g, "");
+  if (normalized.length < 12 || normalized.length > 96) {
+    throw new HttpsError("invalid-argument", "A valid client operation id is required.");
+  }
+  return normalized;
+}
+
+export const submitFabricatorSubscriptionPaymentRequest = onCall(async (request) => {
+  const uid = request.auth?.uid;
+  if (!uid) {
+    throw new HttpsError("unauthenticated", "Sign in again to continue.");
+  }
+
+  const planId = asString(request.data?.planId);
+  const payerName = asString(request.data?.payerName);
+  const proofStoragePath = asString(request.data?.proofStoragePath);
+  const clientOperationId = safeOperationId(request.data?.clientOperationId);
+  if (!planId || !payerName || !proofStoragePath) {
+    throw new HttpsError("invalid-argument", "Plan, payer name, and payment proof are required.");
+  }
+  const expectedPrefix = `fabricators/subscriptions/payment_proofs/${uid}/${clientOperationId}/`;
+  if (!proofStoragePath.startsWith(expectedPrefix)) {
+    throw new HttpsError("permission-denied", "Payment proof path does not belong to this account.");
+  }
+
+  await ensureSubscriptionConfigDocs();
+  const [userSnap, catalogSnap, subscriptionSnap] = await Promise.all([
+    db.collection("users").doc(uid).get(),
+    db.collection("app_config").doc("subscription_catalog").get(),
+    db.collection("fabricator_subscriptions").doc(uid).get(),
+  ]);
+  const userData = (userSnap.data() ?? {}) as Record<string, unknown>;
+  if (!isFabricatorUser(userData) || asString(userData.verificationStatus).toLowerCase() !== "approved") {
+    throw new HttpsError("failed-precondition", "An approved fabricator account is required.");
+  }
+
+  const catalog = (catalogSnap.data() ?? {}) as Record<string, unknown>;
+  const fabricatorCatalog = (catalog.fabricator ?? {}) as Record<string, unknown>;
+  const plans = (fabricatorCatalog.plans ?? {}) as Record<string, Record<string, unknown>>;
+  const plan = plans[planId];
+  if (!plan) {
+    throw new HttpsError("not-found", "The selected subscription plan is unavailable.");
+  }
+
+  const file = admin.storage().bucket().file(proofStoragePath);
+  const [exists] = await file.exists();
+  if (!exists) {
+    throw new HttpsError("not-found", "Payment proof upload was not found.");
+  }
+  const [metadata] = await file.getMetadata();
+  const size = Number(metadata.size ?? 0);
+  const contentType = asString(metadata.contentType).toLowerCase();
+  if (!Number.isFinite(size) || size <= 0 || size > 10 * 1024 * 1024 || !contentType.startsWith("image/")) {
+    throw new HttpsError("invalid-argument", "Payment proof must be an image no larger than 10 MB.");
+  }
+  if (asString(metadata.metadata?.ownerUid) !== uid) {
+    throw new HttpsError("permission-denied", "Payment proof ownership metadata is invalid.");
+  }
+  if (asString(metadata.metadata?.clientOperationId) !== clientOperationId) {
+    throw new HttpsError("permission-denied", "Payment proof operation metadata is invalid.");
+  }
+
+  const interval = normalizedPlanInterval(plan.interval ?? planId);
+  const billingCycleMonths = interval === "yearly" ? 12 : 1;
+  const amountPkr = Math.max(0, Math.trunc(asNumber(plan.pricePkr)));
+  const requestId = `${uid}_${clientOperationId}`;
+  const requestRef = db.collection("fabricator_subscription_payment_requests").doc(requestId);
+  const subscription = (subscriptionSnap.data() ?? {}) as Record<string, unknown>;
+  const now = admin.firestore.FieldValue.serverTimestamp();
+  return db.runTransaction(async (transaction) => {
+    const existing = await transaction.get(requestRef);
+    if (existing.exists) {
+      const data = existing.data() ?? {};
+      if (asString(data.ownerUid) !== uid || asString(data.clientOperationId) !== clientOperationId) {
+        throw new HttpsError("already-exists", "Payment request id is already in use.");
+      }
+      return {
+        requestId,
+        status: asString(data.status),
+        revision: asNumber(data.revision, 1),
+        idempotentReplay: true,
+      };
+    }
+    transaction.create(requestRef, {
+      requestId,
+      fabricatorId: uid,
+      ownerUid: uid,
+      clientOperationId,
+      planId,
+      planLabel: planLabel(plan, planId),
+      planInterval: interval,
+      billingCycleMonths,
+      amountPkr,
+      planSnapshot: {
+        planId,
+        label: planLabel(plan, planId),
+        interval,
+        billingCycleMonths,
+        amountPkr,
+        catalogUpdatedAt: catalog.updatedAt ?? null,
+      },
+      status: "submitted",
+      revision: 1,
+      paymentMethod: "manual_transfer",
+      paymentProofImagePath: proofStoragePath,
+      paymentScreenshotFileName: proofStoragePath.split("/").pop() ?? "payment_proof",
+      payerName,
+      linkedSubscriptionId: uid,
+      previousSubscriptionStatus: asString(subscription.status),
+      submittedAt: now,
+      createdAt: now,
+      updatedAt: now,
+    });
+    return {requestId, status: "submitted", revision: 1};
+  });
+});
+
+export const reviewFabricatorSubscriptionPaymentRequest = onCall(async (request) => {
+  const reviewerUid = request.auth?.uid;
+  if (!reviewerUid) {
+    throw new HttpsError("unauthenticated", "Sign in again to continue.");
+  }
+  const requestId = asString(request.data?.requestId);
+  const decision = asString(request.data?.decision).toLowerCase();
+  const reviewNote = asString(request.data?.reviewNote);
+  const expectedRevision = Math.trunc(asNumber(request.data?.expectedRevision));
+  if (!requestId || !["approved", "rejected"].includes(decision) || expectedRevision < 1) {
+    throw new HttpsError("invalid-argument", "Request, decision, and revision are required.");
+  }
+  const reviewerSnap = await db.collection("users").doc(reviewerUid).get();
+  const reviewerData = (reviewerSnap.data() ?? {}) as Record<string, unknown>;
+  if (!isPaymentReviewerUser(reviewerData)) {
+    throw new HttpsError("permission-denied", "This account cannot review subscription payments.");
+  }
+
+  const requestRef = db.collection("fabricator_subscription_payment_requests").doc(requestId);
+  const eventRef = db.collection("fabricator_subscription_events").doc();
+  const result = await db.runTransaction(async (transaction) => {
+    const requestSnap = await transaction.get(requestRef);
+    if (!requestSnap.exists) throw new HttpsError("not-found", "Payment request was not found.");
+    const payment = (requestSnap.data() ?? {}) as Record<string, unknown>;
+    const revision = Math.trunc(asNumber(payment.revision, 1));
+    if (revision !== expectedRevision) {
+      throw new HttpsError("aborted", "Payment request changed. Refresh and review again.");
+    }
+    if (asString(payment.status) !== "submitted") {
+      throw new HttpsError("failed-precondition", "Only submitted requests can be reviewed.");
+    }
+    const fabricatorId = asString(payment.fabricatorId);
+    const subscriptionRef = db.collection("fabricator_subscriptions").doc(fabricatorId);
+    const subscriptionSnap = await transaction.get(subscriptionRef);
+    const subscription = (subscriptionSnap.data() ?? {}) as Record<string, unknown>;
+    const reviewedAt = admin.firestore.Timestamp.now();
+
+    if (decision === "approved") {
+      const currentEnd = toDate(subscription.currentPeriodEndAt);
+      const base = currentEnd && currentEnd > reviewedAt.toDate() ? currentEnd : reviewedAt.toDate();
+      const months = Math.max(1, Math.trunc(asNumber(payment.billingCycleMonths, 1)));
+      const nextEnd = addMonths(base, months);
+      transaction.set(subscriptionRef, {
+        fabricatorId,
+        ownerUid: fabricatorId,
+        status: "active",
+        planId: asString(payment.planId),
+        planLabel: asString(payment.planLabel),
+        planInterval: normalizedPlanInterval(payment.planInterval),
+        billingCycleMonths: months,
+        currentPeriodStartAt: reviewedAt,
+        currentPeriodEndAt: admin.firestore.Timestamp.fromDate(nextEnd),
+        subscriptionStartedAt: subscription.subscriptionStartedAt ?? reviewedAt,
+        cancelAtPeriodEnd: false,
+        cancelRequestedAt: null,
+        graceStartedAt: null,
+        graceEndsAt: null,
+        lastPaidAt: reviewedAt,
+        nextBillingDueAt: admin.firestore.Timestamp.fromDate(nextEnd),
+        entitlementActive: true,
+        entitlementSource: "paid",
+        paymentStatus: "approved",
+        managedByUid: reviewerUid,
+        managedByRole: asString(reviewerData.role) || "office",
+        managementNote: reviewNote || "Payment approved from Office Suite.",
+        updatedAt: reviewedAt,
+      }, {merge: true});
+    }
+
+    transaction.update(requestRef, {
+      status: decision,
+      revision: revision + 1,
+      reviewDecision: decision,
+      reviewNote,
+      reviewedAt,
+      reviewedByUid: reviewerUid,
+      reviewedByRole: asString(reviewerData.role) || "office",
+      updatedAt: reviewedAt,
+    });
+    transaction.set(eventRef, {
+      eventType: decision === "approved" ? "approve_and_activate_paid_plan" : "payment_rejected",
+      fabricatorId,
+      requestId,
+      performedByUid: reviewerUid,
+      performedByRole: asString(reviewerData.role) || "office",
+      decision,
+      createdAt: reviewedAt,
+    });
+    return {fabricatorId, status: decision, revision: revision + 1};
+  });
+  return {requestId, ...result};
+});
+
 async function initializeFabricatorSubscriptionRecord(
   uid: string,
   userData: Record<string, unknown>,

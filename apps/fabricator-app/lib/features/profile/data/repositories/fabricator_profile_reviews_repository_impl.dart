@@ -15,14 +15,13 @@ class FabricatorProfileReviewsRepositoryImpl
     required String fabricatorId,
   }) async* {
     try {
-      await for (final bundle
-          in _remoteDataSource.watchReviewBundle(fabricatorId: fabricatorId)) {
+      await for (final bundle in _remoteDataSource.watchReviewBundle(
+        fabricatorId: fabricatorId,
+      )) {
         yield Success<FabricatorReviewBundle>(bundle);
       }
     } catch (error) {
-      yield ResultFailure<FabricatorReviewBundle>(
-        PersistenceFailure('$error'),
-      );
+      yield ResultFailure<FabricatorReviewBundle>(PersistenceFailure('$error'));
     }
   }
 

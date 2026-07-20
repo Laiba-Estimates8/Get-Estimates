@@ -1,6 +1,5 @@
 import 'package:go_router/go_router.dart';
 import 'dart:async' show unawaited;
-import 'dart:math' as math;
 
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/router/route_payloads.dart';
@@ -9,6 +8,7 @@ import 'package:app/core/images/firestore_preview_aspect_ratio.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_product_details.dart';
 import 'package:app/features/inspiration_gallery/presentation/cubit/inspiration_product_details_cubit.dart';
+import 'package:app/features/shell/presentation/widgets/fabricator_back_title_header_row.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
@@ -18,6 +18,17 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 const double _kInspProductDetailsDesignW = 375.0;
 const double _kInspProductDetailsDesignH = 812.0;
 const int _kPrecacheAllSlidesLimit = 999;
+
+String _decodeDescriptionHtmlText(String value) {
+  return value
+      .replaceAll('&nbsp;', ' ')
+      .replaceAll('&amp;', '&')
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&#39;', "'")
+      .replaceAll('&apos;', "'");
+}
 
 class FabricatorInspirationProductDetailsPage extends StatefulWidget {
   const FabricatorInspirationProductDetailsPage({super.key});
@@ -33,7 +44,6 @@ class _FabricatorInspirationProductDetailsPageState
       context.read<InspirationProductDetailsCubit>().state.details;
   InspirationProductDetails get w => _details!;
 
-  bool _isReadMoreExpanded = false;
   final PageController _imagePageController = PageController();
   final ScrollController _pageScrollController = ScrollController();
   int _activeImageIndex = 0;
@@ -57,19 +67,6 @@ class _FabricatorInspirationProductDetailsPageState
       return [asset];
     }
     return const [];
-  }
-
-  List<String> get _visibleDisplayTags {
-    final seen = <String>{};
-    final out = <String>[];
-    for (final raw in w.displayTags) {
-      final tag = raw.trim();
-      final key = tag.toLowerCase();
-      if (tag.isEmpty || seen.contains(key)) continue;
-      seen.add(key);
-      out.add(tag);
-    }
-    return out;
   }
 
   double _heroCarouselLogicalHeight(ResponsivePageData data) =>
@@ -187,16 +184,16 @@ class _FabricatorInspirationProductDetailsPageState
       child: ResponsivePage(
         designWidth: _kInspProductDetailsDesignW,
         designHeight: _kInspProductDetailsDesignH,
-        backgroundColor: const Color(0xFFF0F5F3),
+        backgroundColor: AppColors.pageBackground(context),
         statusBarForegroundColor: Colors.white,
         builder: (context, data) {
           final detailsState = context
               .watch<InspirationProductDetailsCubit>()
               .state;
           if (detailsState.details == null) {
-            return const Scaffold(
-              backgroundColor: Color(0xFFF0F5F3),
-              body: Center(
+            return Scaffold(
+              backgroundColor: AppColors.pageBackground(context),
+              body: const Center(
                 child: CircularProgressIndicator(color: Color(0xFF4B8F6F)),
               ),
             );
@@ -208,42 +205,15 @@ class _FabricatorInspirationProductDetailsPageState
               ? data.sy(170).clamp(150.0, 190.0)
               : 0.0;
           final gapBetweenContainers = data.sy(24);
-          final responsiveNavSpacer = _isReadMoreExpanded
-              ? data.sy(8)
-              : data.height * 0.2;
+          final responsiveNavSpacer = data.sy(18);
           final stackedBottomInset = bottomNavHeight + data.sy(8);
-          final heroHeightForLayout = _heroCarouselLogicalHeight(data);
-          final viewportBottomFence =
-              stackedBottomInset +
-              stickyActionFloaterReserve +
-              gapBetweenContainers;
-          final chromeAboveDesc = _chromeAboveDescription(
-            data,
-            showTagsBeforeDescription: _visibleDisplayTags.isNotEmpty,
-          );
-          final chromeBelowDesc = data.sy(4) + data.sy(22) + data.sy(16);
-          final descViewportTopOffset =
-              heroHeightForLayout + data.sy(16) + chromeAboveDesc;
-          final rawExpandedDescViewport =
-              data.height -
-              descViewportTopOffset -
-              viewportBottomFence -
-              chromeBelowDesc;
-          const expandedDescHardCapDp = 200.0;
-          final expandedHardCapPx = data
-              .sy(expandedDescHardCapDp)
-              .clamp(136.0, 248.0);
-          final expandedDescViewportHeight = math.min(
-            math.max(120.0, rawExpandedDescViewport),
-            expandedHardCapPx,
-          );
 
           return Stack(
             fit: StackFit.expand,
             children: [
               SingleChildScrollView(
                 controller: _pageScrollController,
-                physics: const NeverScrollableScrollPhysics(),
+                physics: const BouncingScrollPhysics(),
                 padding: EdgeInsets.only(
                   bottom:
                       stackedBottomInset +
@@ -255,12 +225,7 @@ class _FabricatorInspirationProductDetailsPageState
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     _buildHero(context, data),
-                    _buildDetailsCard(
-                      context,
-                      data,
-                      expandedDescriptionViewportHeight:
-                          expandedDescViewportHeight,
-                    ),
+                    _buildDetailsCard(context, data),
                     SizedBox(height: responsiveNavSpacer),
                   ],
                 ),
@@ -278,7 +243,7 @@ class _FabricatorInspirationProductDetailsPageState
                         vertical: data.sy(10),
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: AppColors.surfaceFor(context),
                         borderRadius: BorderRadius.circular(data.sr(16)),
                         boxShadow: const [
                           BoxShadow(
@@ -405,31 +370,17 @@ class _FabricatorInspirationProductDetailsPageState
             top: data.sy(59),
             left: data.sx(16),
             right: data.sx(16),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: InkWell(
-                onTap: () {
-                  if (context.canPop()) {
-                    context.pop();
-                    return;
-                  }
-                  context.goNamed(AppRouter.fabricatorInspirationGallery);
-                },
-                borderRadius: BorderRadius.circular(data.sr(10)),
-                child: Container(
-                  width: data.sr(27).clamp(24.0, 27.0),
-                  height: data.sr(27).clamp(24.0, 27.0),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Colors.white),
-                    borderRadius: BorderRadius.circular(data.sr(10)),
-                  ),
-                  child: Icon(
-                    Icons.arrow_back_ios_new_rounded,
-                    size: data.sr(13).clamp(11.0, 13.0),
-                    color: Colors.white,
-                  ),
-                ),
-              ),
+            child: FabricatorBackTitleHeaderRow(
+              data: data,
+              title: '',
+              foregroundColor: Colors.white,
+              onBack: () {
+                if (context.canPop()) {
+                  context.pop();
+                  return;
+                }
+                context.goNamed(AppRouter.fabricatorInspirationGallery);
+              },
             ),
           ),
           if (_galleryImages.length > 1)
@@ -461,25 +412,19 @@ class _FabricatorInspirationProductDetailsPageState
     );
   }
 
-  double _chromeAboveDescription(
-    ResponsivePageData data, {
-    required bool showTagsBeforeDescription,
-  }) {
-    double chrome = data.sy(20);
-    chrome += math.max(data.sp(20).clamp(16.0, 20.0) * 1.42, data.sr(24));
-    if (showTagsBeforeDescription) {
-      chrome += data.sy(8 + 26 + 6);
-    }
-    chrome += data.sy(12);
-    return chrome;
-  }
-
-  Widget _buildDetailsCard(
-    BuildContext context,
-    ResponsivePageData data, {
-    required double expandedDescriptionViewportHeight,
-  }) {
+  Widget _buildDetailsCard(BuildContext context, ResponsivePageData data) {
     final detailsState = context.watch<InspirationProductDetailsCubit>().state;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final desc = w.description.trim();
+    final hasDesc = desc.isNotEmpty;
+    final textStyle = TextStyle(
+      color: hasDesc
+          ? (isDark ? AppColors.darkText : const Color(0xFF22141E))
+          : (isDark ? AppColors.darkMutedText : const Color(0xFF9CA3AF)),
+      fontSize: data.sp(14).clamp(12.0, 14.0),
+      height: 1.4,
+      fontWeight: FontWeight.w500,
+    );
     return Container(
       width: double.infinity,
       margin: EdgeInsets.only(top: data.sy(16)),
@@ -490,8 +435,9 @@ class _FabricatorInspirationProductDetailsPageState
         data.sy(16),
       ),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: isDark ? AppColors.darkSurface : Colors.white,
         borderRadius: BorderRadius.circular(data.sr(18)),
+        border: isDark ? Border.all(color: AppColors.darkBorder) : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -503,7 +449,9 @@ class _FabricatorInspirationProductDetailsPageState
                 child: Text(
                   w.title,
                   style: TextStyle(
-                    color: const Color(0xFF22141E),
+                    color: isDark
+                        ? AppColors.darkText
+                        : const Color(0xFF22141E),
                     fontSize: data.sp(20).clamp(16.0, 20.0),
                     fontWeight: FontWeight.w700,
                   ),
@@ -519,86 +467,162 @@ class _FabricatorInspirationProductDetailsPageState
                       : Icons.favorite_border_rounded,
                   color: detailsState.wishlist.isSaved(w.designId)
                       ? const Color(0xFFE74C5B)
-                      : const Color(0xFFD7D7D7),
+                      : (isDark
+                            ? AppColors.darkMutedText
+                            : const Color(0xFFD7D7D7)),
                   size: data.sr(24),
                 ),
               ),
             ],
           ),
-          if (_visibleDisplayTags.isNotEmpty) ...[
-            SizedBox(height: data.sy(8)),
-            Wrap(
-              spacing: data.sx(8),
-              runSpacing: data.sy(6),
-              children: _visibleDisplayTags
-                  .map((tag) => _TagChip(label: tag))
-                  .toList(),
+          SizedBox(height: data.sy(20).clamp(16.0, 22.0)),
+          RichText(
+            text: _buildDescriptionTextSpan(
+              hasDesc ? desc : 'No details',
+              textStyle,
             ),
-          ],
-          SizedBox(height: data.sy(12)),
-          Builder(
-            builder: (_) {
-              final desc = w.description.trim();
-              final hasDesc = desc.isNotEmpty;
-              final textStyle = TextStyle(
-                color: hasDesc
-                    ? const Color(0xFF22141E)
-                    : const Color(0xFF9CA3AF),
-                fontSize: data.sp(14).clamp(12.0, 14.0),
-                height: 1.4,
-                fontWeight: FontWeight.w500,
-              );
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (!_isReadMoreExpanded)
-                    Text(
-                      hasDesc ? desc : 'No details',
-                      style: textStyle,
-                      maxLines: 4,
-                      overflow: TextOverflow.ellipsis,
-                    )
-                  else
-                    SizedBox(
-                      height: expandedDescriptionViewportHeight,
-                      width: double.infinity,
-                      child: ScrollConfiguration(
-                        behavior: const _HiddenScrollbarScrollBehavior(),
-                        child: SingleChildScrollView(
-                          physics: const BouncingScrollPhysics(),
-                          child: Text(
-                            hasDesc ? desc : 'No details',
-                            style: textStyle,
-                          ),
-                        ),
-                      ),
-                    ),
-                  if (hasDesc) ...[
-                    SizedBox(height: data.sy(4)),
-                    InkWell(
-                      onTap: () {
-                        setState(() {
-                          _isReadMoreExpanded = !_isReadMoreExpanded;
-                        });
-                      },
-                      child: Text(
-                        _isReadMoreExpanded ? 'Read Less' : 'Read More',
-                        style: TextStyle(
-                          color: const Color(0xFF4A5565),
-                          fontSize: data.sp(14).clamp(12.0, 14.0),
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              );
-            },
           ),
         ],
       ),
     );
+  }
+
+  TextSpan _buildDescriptionTextSpan(String text, TextStyle textStyle) {
+    final html = w.descriptionHtml.trim();
+    if (html.isEmpty) {
+      return TextSpan(
+        style: textStyle,
+        children: _trimTrailingBreaks(
+          _buildPlainDescriptionSpans(text, textStyle),
+        ),
+      );
+    }
+
+    final headingStyle = _descriptionHeadingStyle(textStyle);
+    final boldStyle = textStyle.copyWith(fontWeight: FontWeight.w800);
+    final italicStyle = textStyle.copyWith(fontStyle: FontStyle.italic);
+    final children = <TextSpan>[];
+    var isHeading = false;
+    var isBold = false;
+    var isItalic = false;
+
+    void addLineBreak({bool doubleBreak = false}) {
+      if (children.isEmpty) return;
+      final last = children.last.text ?? '';
+      if (last.endsWith('\n\n')) return;
+      if (last.endsWith('\n') && !doubleBreak) return;
+      children.add(
+        TextSpan(text: doubleBreak ? '\n\n' : '\n', style: textStyle),
+      );
+    }
+
+    TextStyle activeStyle() {
+      if (isHeading) return headingStyle;
+      if (isBold) return boldStyle;
+      if (isItalic) return italicStyle;
+      return textStyle;
+    }
+
+    for (final match in RegExp(r'<[^>]+>|[^<]+').allMatches(html)) {
+      final token = match.group(0) ?? '';
+      if (token.startsWith('<')) {
+        final raw = token
+            .replaceAll(RegExp(r'[<>/]'), '')
+            .trim()
+            .split(RegExp(r'\s+'))
+            .first
+            .toLowerCase();
+        final closing = token.startsWith('</');
+        if (RegExp(r'^h[1-6]$').hasMatch(raw)) {
+          if (closing) {
+            isHeading = false;
+            addLineBreak(doubleBreak: true);
+          } else {
+            addLineBreak(doubleBreak: true);
+            isHeading = true;
+          }
+        } else if (raw == 'p') {
+          if (closing) addLineBreak(doubleBreak: true);
+        } else if (raw == 'br') {
+          addLineBreak();
+        } else if (raw == 'strong' || raw == 'b') {
+          isBold = !closing;
+        } else if (raw == 'em' || raw == 'i') {
+          isItalic = !closing;
+        } else if (raw == 'li') {
+          if (!closing) {
+            addLineBreak();
+            children.add(TextSpan(text: '• ', style: textStyle));
+          } else {
+            addLineBreak();
+          }
+        } else if (raw == 'ul' || raw == 'ol') {
+          if (closing) addLineBreak(doubleBreak: true);
+        }
+        continue;
+      }
+
+      final value = _decodeDescriptionHtmlText(
+        token,
+      ).replaceAll(RegExp(r'\s+'), ' ');
+      if (value.trim().isNotEmpty) {
+        children.add(TextSpan(text: value, style: activeStyle()));
+      }
+    }
+    if (children.isEmpty) {
+      return TextSpan(
+        style: textStyle,
+        children: _trimTrailingBreaks(
+          _buildPlainDescriptionSpans(text, textStyle),
+        ),
+      );
+    }
+    return TextSpan(style: textStyle, children: _trimTrailingBreaks(children));
+  }
+
+  List<TextSpan> _buildPlainDescriptionSpans(String text, TextStyle textStyle) {
+    final headingStyle = _descriptionHeadingStyle(textStyle);
+    final lines = text.split(RegExp(r'\r?\n'));
+    final children = <TextSpan>[];
+    for (final rawLine in lines) {
+      final line = rawLine.trim();
+      if (line.isEmpty) {
+        if (children.isNotEmpty) {
+          children.add(TextSpan(text: '\n', style: textStyle));
+        }
+        continue;
+      }
+      final isHeadingLike =
+          line.length <= 48 &&
+          !line.endsWith('.') &&
+          !line.endsWith(',') &&
+          line.split(RegExp(r'\s+')).length <= 6;
+      children.add(
+        TextSpan(text: line, style: isHeadingLike ? headingStyle : textStyle),
+      );
+      children.add(TextSpan(text: '\n', style: textStyle));
+    }
+    if (children.isEmpty) {
+      children.add(TextSpan(text: text, style: textStyle));
+    }
+    return children;
+  }
+
+  TextStyle _descriptionHeadingStyle(TextStyle textStyle) {
+    return textStyle.copyWith(
+      color: Theme.of(context).brightness == Brightness.dark
+          ? AppColors.darkText
+          : const Color(0xFF22141E),
+      fontWeight: FontWeight.w800,
+    );
+  }
+
+  List<TextSpan> _trimTrailingBreaks(List<TextSpan> spans) {
+    final next = [...spans];
+    while (next.isNotEmpty && (next.last.text ?? '').trim().isEmpty) {
+      next.removeLast();
+    }
+    return next;
   }
 
   Widget _buildStoreSection(ResponsivePageData data) {
@@ -747,44 +771,6 @@ class _FabricatorInspirationProductDetailsPageState
         ],
       ),
     );
-  }
-}
-
-class _TagChip extends StatelessWidget {
-  const _TagChip({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF0F5F3),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          color: Color(0xFF646464),
-          fontSize: 10,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
-    );
-  }
-}
-
-class _HiddenScrollbarScrollBehavior extends MaterialScrollBehavior {
-  const _HiddenScrollbarScrollBehavior();
-
-  @override
-  Widget buildScrollbar(
-    BuildContext context,
-    Widget child,
-    ScrollableDetails details,
-  ) {
-    return child;
   }
 }
 
@@ -1098,9 +1084,11 @@ class _FullScreenZoomImageSlide extends StatefulWidget {
 
 class _FullScreenZoomImageSlideState extends State<_FullScreenZoomImageSlide> {
   static const _zoomedScaleThreshold = 1.02;
+  static const _doubleTapZoomScale = 3.0;
 
   final TransformationController _transformController =
       TransformationController();
+  TapDownDetails? _doubleTapDetails;
 
   @override
   void initState() {
@@ -1159,24 +1147,58 @@ class _FullScreenZoomImageSlideState extends State<_FullScreenZoomImageSlide> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          InteractiveViewer(
-            transformationController: _transformController,
-            minScale: 1,
-            maxScale: 5,
-            panEnabled: true,
-            scaleEnabled: true,
-            clipBehavior: Clip.none,
-            child: SizedBox.expand(
-              child: _FabricatorSummaryImageTile(
-                uri: widget.uri,
-                fit: BoxFit.contain,
-                fallbackAsset: widget.fallbackAsset,
-                showNetworkProgress: true,
-                progressPlaceholder: _fullScreenImageLoadingPlaceholder(),
-                memCacheWidth: 1440,
-                memCacheHeight: 1440,
-              ),
-            ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              void handleDoubleTap() {
+                final currentScale = _transformController.value
+                    .getMaxScaleOnAxis();
+                if (currentScale > _zoomedScaleThreshold) {
+                  _resetZoom(notifyParent: true);
+                  return;
+                }
+
+                final tapPosition =
+                    _doubleTapDetails?.localPosition ??
+                    Offset(constraints.maxWidth / 2, constraints.maxHeight / 2);
+                final translateX =
+                    constraints.maxWidth / 2 -
+                    (tapPosition.dx * _doubleTapZoomScale);
+                final translateY =
+                    constraints.maxHeight / 2 -
+                    (tapPosition.dy * _doubleTapZoomScale);
+                final zoomedMatrix = Matrix4.identity()
+                  ..setEntry(0, 0, _doubleTapZoomScale)
+                  ..setEntry(1, 1, _doubleTapZoomScale)
+                  ..setEntry(0, 3, translateX)
+                  ..setEntry(1, 3, translateY);
+                _transformController.value = zoomedMatrix;
+                widget.onZoomChanged(true);
+              }
+
+              return GestureDetector(
+                onDoubleTapDown: (details) => _doubleTapDetails = details,
+                onDoubleTap: handleDoubleTap,
+                child: InteractiveViewer(
+                  transformationController: _transformController,
+                  minScale: 1,
+                  maxScale: 5,
+                  panEnabled: true,
+                  scaleEnabled: true,
+                  clipBehavior: Clip.none,
+                  child: SizedBox.expand(
+                    child: _FabricatorSummaryImageTile(
+                      uri: widget.uri,
+                      fit: BoxFit.contain,
+                      fallbackAsset: widget.fallbackAsset,
+                      showNetworkProgress: true,
+                      progressPlaceholder: _fullScreenImageLoadingPlaceholder(),
+                      memCacheWidth: 1440,
+                      memCacheHeight: 1440,
+                    ),
+                  ),
+                ),
+              );
+            },
           ),
           Positioned(
             top: 0,

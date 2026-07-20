@@ -1,6 +1,6 @@
 import 'package:app/features/auth/domain/entities/phone_verification_completion.dart';
+import 'package:app/features/auth/domain/entities/auth_session_user.dart';
 import 'package:app/features/auth/domain/repositories/auth_session_repository.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 
 class CompletePhoneVerificationUseCase {
   CompletePhoneVerificationUseCase(this._repository);
@@ -8,7 +8,7 @@ class CompletePhoneVerificationUseCase {
   final AuthSessionRepository _repository;
 
   Future<PhoneVerificationCompletion> call({
-    required PhoneAuthCredential credential,
+    required AuthPhoneCredential credential,
     required String phoneNumber,
     String? fullNameFromSignup,
     String? cityFromSignup,

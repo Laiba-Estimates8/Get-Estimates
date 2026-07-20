@@ -1,5 +1,4 @@
 import 'package:app/core/router/app_router.dart';
-import 'package:app/core/localization/app_locale_controller.dart';
 import 'package:app/core/localization/app_localizations.dart';
 import 'package:app/core/theme/app_theme.dart';
 import 'package:app/core/theme/app_theme_controller.dart';
@@ -29,34 +28,27 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<Locale?>(
-      valueListenable: AppLocaleController.instance.localeNotifier,
-      builder: (context, selectedLocale, child) {
-        return ValueListenableBuilder<ThemeMode>(
-          valueListenable: AppThemeController.instance.themeModeNotifier,
-          builder: (context, themeMode, child) {
-            return MaterialApp.router(
-              debugShowCheckedModeBanner: false,
-              locale: selectedLocale,
-              themeMode: themeMode,
-              scrollBehavior: const _NoStretchScrollBehavior(),
-              onGenerateTitle: (context) =>
-                  AppLocalizations.of(context).appTitle,
-              theme: AppTheme.lightTheme,
-              darkTheme: AppTheme.darkTheme,
-              routerConfig: AppRouter.router,
-              localizationsDelegates: const [
-                AppLocalizationsDelegate(),
-                GlobalMaterialLocalizations.delegate,
-                GlobalWidgetsLocalizations.delegate,
-                GlobalCupertinoLocalizations.delegate,
-              ],
-              supportedLocales: AppLocalizations.supportedLocales,
-            );
-          },
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: AppThemeController.instance.themeModeNotifier,
+      builder: (context, themeMode, child) {
+        return MaterialApp.router(
+          debugShowCheckedModeBanner: false,
+          locale: const Locale('en'),
+          themeMode: themeMode,
+          scrollBehavior: const _NoStretchScrollBehavior(),
+          onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          routerConfig: AppRouter.router,
+          localizationsDelegates: const [
+            AppLocalizationsDelegate(),
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
         );
       },
     );
   }
 }
-

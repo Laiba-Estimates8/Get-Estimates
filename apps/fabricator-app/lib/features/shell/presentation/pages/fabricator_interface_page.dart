@@ -12,6 +12,7 @@ import 'package:app/core/router/route_payloads.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/auth/domain/entities/fabricator_auth_access_state.dart';
+import 'package:app/features/auth/domain/entities/fabricator_auth_intent.dart';
 import 'package:app/features/auth/presentation/widgets/fabricator_auth_gate.dart';
 import 'package:app/features/auth/presentation/widgets/fabricator_approval_pending_sheet.dart';
 import 'package:app/features/auth/presentation/widgets/fabricator_approval_rejected_sheet.dart';
@@ -24,12 +25,11 @@ import 'package:app/features/shell/presentation/cubit/fabricator_shell_cubit.dar
 import 'package:app/features/shell/presentation/navigation/fabricator_shell_project_navigation.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_my_project_card.dart';
-import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/shared/widgets/app_coming_soon_sheet.dart';
+import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 // Deferred for future release: fabricator story UI is temporarily disabled.
 // import 'package:get_estimates_stories/get_estimates_stories.dart';
 
@@ -89,9 +89,6 @@ class _FabricatorInterfacePageState extends State<FabricatorInterfacePage> {
       final accessState = await FabricatorAuthGate.currentAccessState();
       if (!mounted) return;
       switch (accessState) {
-        case FabricatorAuthAccessState.verificationRequired:
-          await FabricatorVerificationRequiredSheet.show(context);
-          return;
         case FabricatorAuthAccessState.approvalPending:
           await FabricatorApprovalPendingSheet.show(context);
           return;
@@ -100,6 +97,7 @@ class _FabricatorInterfacePageState extends State<FabricatorInterfacePage> {
           return;
         case FabricatorAuthAccessState.guest:
         case FabricatorAuthAccessState.pendingOtp:
+        case FabricatorAuthAccessState.verificationRequired:
         case FabricatorAuthAccessState.approved:
           return;
       }
@@ -328,7 +326,7 @@ class _FabricatorDashboardScrollState extends State<_FabricatorDashboardScroll>
     final trayBottomRadius = data.sr(28).clamp(24.0, 34.0);
     final heroToBodyHairline = data.sy(1).clamp(0.5, 1.0);
     final trayOverlapUp = data.sy(22).clamp(16.0, 28.0);
-    final quickTabsPlaceholderHeight = (data.width * 0.46).clamp(128.0, 170.0);
+    final quickTabsPlaceholderHeight = data.sy(96).clamp(90.0, 104.0);
     final galleryPlaceholderHeight = _fabricatorGallerySectionHeight(
       data,
       widget.isTablet,
@@ -380,7 +378,7 @@ class _FabricatorDashboardScrollState extends State<_FabricatorDashboardScroll>
                       Padding(
                         padding: EdgeInsets.fromLTRB(
                           data.sx(10).clamp(8.0, 14.0),
-                          data.sy(8).clamp(6.0, 12.0),
+                          data.sy(46).clamp(42.0, 52.0),
                           data.sx(10).clamp(8.0, 14.0),
                           0,
                         ),
@@ -398,15 +396,16 @@ class _FabricatorDashboardScrollState extends State<_FabricatorDashboardScroll>
                                 extra: <String, dynamic>{'traceId': traceId},
                               );
                             },
-                            onLetsCalculateTap: () {
+                            onCalculateTap: () {
                               _logDashboardAction(
                                 'shell_home_quick_calculate_tap',
-                                outcome: 'comingSoon',
+                                outcome: 'coming_soon',
                               );
                               showComingSoonSheet(
                                 context,
+                                title: 'Coming soon',
                                 message:
-                                    'Let\'s Calculate is not available for fabricator users yet.',
+                                    "Let's Calculate will be available soon.",
                               );
                             },
                           ),
@@ -786,11 +785,37 @@ class _HeroTopIconsWithScrollState extends State<_HeroTopIconsWithScroll> {
                   displayName: widget.profileDisplayName,
                   profileImageUrl: widget.profileImageUrl,
                   alpha: 1.0,
-                  onOpenProfile: () {
-                    _logDashboardAction(
+                  onOpenProfile: () async {
+                    final traceId = _logDashboardAction(
                       'shell_home_profile_tap',
                       routeName: AppRouter.fabricatorMyProfile,
+                      outcome: 'authCheck',
                     );
+                    final result = await FabricatorAuthGate.requireAuth(
+                      context,
+                      intent: const FabricatorAuthIntent(
+                        routeName: AppRouter.fabricatorMyProfile,
+                      ),
+                      title: 'Log in to view profile',
+                      message:
+                          'Enter your phone number to open your fabricator profile.',
+                      allowVerificationRequired: true,
+                      allowApprovalPending: true,
+                      allowApprovalRejected: true,
+                    );
+                    if (!context.mounted ||
+                        result != FabricatorAuthRequirementResult.granted) {
+                      FabricatorLogger.warning(
+                        'ui_action_blocked',
+                        <String, Object?>{
+                          'traceId': traceId,
+                          'action': 'shell_home_profile_tap',
+                          'feature': 'shell_home',
+                          'reason': 'authNotGranted',
+                        },
+                      );
+                      return;
+                    }
                     context.pushNamed(AppRouter.fabricatorMyProfile);
                   },
                 ),
@@ -910,12 +935,14 @@ class _HeroHeaderSearchStripState extends State<_HeroHeaderSearchStrip> {
     final iconSz = data.sr(20).clamp(18.0, 22.0);
     final fillColor = _applyScrollAlpha(
       isDark
-          ? AppColors.darkSurfaceElevated.withValues(alpha: 0.96)
+          ? const Color(0xFF353633).withValues(alpha: 0.96)
           : const Color.fromRGBO(255, 255, 255, 0.94),
       alpha,
     );
     final strokeColor = _applyScrollAlpha(
-      (isDark ? AppColors.darkBorder : Colors.white.withValues(alpha: 0.65)),
+      (isDark
+          ? const Color(0xFF5B5C57).withValues(alpha: 0.72)
+          : Colors.white.withValues(alpha: 0.65)),
       alpha,
     );
     final iconColor = _applyScrollAlpha(
@@ -975,6 +1002,11 @@ class _HeroHeaderSearchStripState extends State<_HeroHeaderSearchStrip> {
                     ),
                     decoration: InputDecoration(
                       border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      disabledBorder: InputBorder.none,
+                      errorBorder: InputBorder.none,
+                      focusedErrorBorder: InputBorder.none,
                       filled: false,
                       fillColor: Colors.transparent,
                       focusColor: Colors.transparent,
@@ -1068,6 +1100,7 @@ class _HeroWelcomeWithScroll extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textScrollProgress = (shrinkOffset / 100.0).clamp(0.0, 1.0);
+    final titleOpacity = (1.0 - (shrinkOffset / 32.0)).clamp(0.0, 1.0);
     final shadowOpacity = (1.0 - textScrollProgress) * 0.16;
     final greetingStyle = TextStyle(
       color: Colors.white.withValues(alpha: 0.92),
@@ -1099,12 +1132,15 @@ class _HeroWelcomeWithScroll extends StatelessWidget {
           children: [
             Text('Welcome back, fabricator', style: greetingStyle),
             SizedBox(height: data.sy(10).clamp(8.0, 12.0)),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: _FabricatorHeroTypoSequence(
-                style: titleStyle,
-                animateActive: textScrollProgress < 0.35,
+            Opacity(
+              opacity: titleOpacity,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: _FabricatorHeroTypoSequence(
+                  style: titleStyle,
+                  animateActive: textScrollProgress < 0.35,
+                ),
               ),
             ),
           ],
@@ -1293,39 +1329,47 @@ class _FabricatorQuickActions extends StatelessWidget {
   const _FabricatorQuickActions({
     required this.data,
     required this.onBidsTap,
-    required this.onLetsCalculateTap,
+    required this.onCalculateTap,
   });
 
   final ResponsivePageData data;
   final VoidCallback onBidsTap;
-  final VoidCallback onLetsCalculateTap;
+  final VoidCallback onCalculateTap;
 
   @override
   Widget build(BuildContext context) {
-    final tabGap = data.sx(8).clamp(6.0, 10.0);
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
-          child: AspectRatio(
-            aspectRatio: 1.16,
-            child: _ActionChip(
-              data: data,
-              label: 'Bids on Estimate',
-              svgAsset: 'assets/images/bottom_nav_bids_icon.svg',
-              onTap: onBidsTap,
+          child: _TexturedActionButton(
+            data: data,
+            title: 'Bids on Estimate',
+            subtitle: 'Review and bid on new projects',
+            imageAsset: 'assets/images/fabricator_bids_action_icon.png',
+            imageSize: 76,
+            imageTopOffset: -31,
+            onTap: onBidsTap,
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF07172E), Color(0xFF12355F)],
             ),
           ),
         ),
-        SizedBox(width: tabGap),
+        SizedBox(width: data.sx(8).clamp(8.0, 12.0)),
         Expanded(
-          child: AspectRatio(
-            aspectRatio: 1.16,
-            child: _ActionChip(
-              data: data,
-              label: 'Let\'s Calculate',
-              svgAsset: 'assets/images/fabricator_lets_calculate_icon.svg',
-              onTap: onLetsCalculateTap,
+          child: _TexturedActionButton(
+            data: data,
+            title: "Let's Calculate",
+            subtitle: 'Estimate tools coming soon',
+            imageAsset: 'assets/images/fabricator_calculate_action_icon.png',
+            imageSize: 78,
+            imageTopOffset: -31,
+            onTap: onCalculateTap,
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF3D8D67), Color(0xFF5DB184)],
             ),
           ),
         ),
@@ -1334,82 +1378,156 @@ class _FabricatorQuickActions extends StatelessWidget {
   }
 }
 
-class _ActionChip extends StatelessWidget {
-  const _ActionChip({
+class _TexturedActionButton extends StatelessWidget {
+  const _TexturedActionButton({
     required this.data,
-    required this.label,
-    required this.svgAsset,
+    required this.title,
+    required this.subtitle,
+    required this.imageAsset,
+    required this.imageSize,
+    required this.imageTopOffset,
+    required this.gradient,
     required this.onTap,
   });
 
   final ResponsivePageData data;
-  final String label;
-  final String svgAsset;
+  final String title;
+  final String subtitle;
+  final String imageAsset;
+  final double imageSize;
+  final double imageTopOffset;
+  final Gradient gradient;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final radius = data.sr(18).clamp(14.0, 22.0);
-    final iconSide = data.sr(52).clamp(42.0, 64.0);
-    final fontSize = data.sp(12).clamp(10.0, 14.0);
+    final radius = BorderRadius.circular(data.sr(18).clamp(14.0, 20.0));
+    final subtitleFontSize = data.sp(8.8).clamp(7.8, 9.2);
+    final subtitleHeight = subtitleFontSize * 2.3;
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(radius),
-        child: Container(
-          decoration: BoxDecoration(
-            color: const Color(0xFFF0F5F3),
-            borderRadius: BorderRadius.circular(radius),
-            border: Border.all(color: const Color(0xFFE0E3E1)),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x12000000),
-                blurRadius: 3,
-                offset: Offset(0, 2),
+        borderRadius: radius,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned.fill(
+              child: ClipRRect(
+                borderRadius: radius,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: gradient,
+                    borderRadius: radius,
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x18000000),
+                        blurRadius: 10,
+                        offset: Offset(0, 5),
+                      ),
+                    ],
+                  ),
+                  child: Stack(
+                    children: [
+                      const Positioned.fill(
+                        child: CustomPaint(
+                          painter: _FabricatorActionTexturePainter(),
+                        ),
+                      ),
+                      Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: data.sx(13),
+                          vertical: data.sy(11),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Spacer(),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                title,
+                                maxLines: 1,
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: data.sp(14).clamp(12.0, 14.0),
+                                  fontWeight: FontWeight.w700,
+                                  height: 1.1,
+                                ),
+                              ),
+                            ),
+                            SizedBox(height: data.sy(3)),
+                            SizedBox(
+                              height: subtitleHeight,
+                              child: Text(
+                                subtitle,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.84),
+                                  fontSize: subtitleFontSize,
+                                  fontWeight: FontWeight.w500,
+                                  height: 1.15,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ],
-          ),
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: data.sx(12).clamp(10.0, 14.0),
-              vertical: data.sy(12).clamp(10.0, 14.0),
             ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                SizedBox(
-                  width: iconSide,
-                  height: iconSide,
-                  child: SvgPicture.asset(
-                    svgAsset,
-                    fit: BoxFit.contain,
-                    colorFilter: const ColorFilter.mode(
-                      Color(0xFF202020),
-                      BlendMode.srcIn,
-                    ),
-                  ),
+            Positioned(
+              left: data.sx(8),
+              top: data.sy(imageTopOffset),
+              child: IgnorePointer(
+                child: Image.asset(
+                  imageAsset,
+                  width: data.sr(imageSize),
+                  height: data.sr(imageSize),
+                  fit: BoxFit.contain,
+                  filterQuality: FilterQuality.high,
                 ),
-                SizedBox(height: data.sy(8).clamp(6.0, 10.0)),
-                Text(
-                  label,
-                  maxLines: 2,
-                  textAlign: TextAlign.center,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: const Color(0xFF202020),
-                    fontSize: fontSize,
-                    fontWeight: FontWeight.w500,
-                    height: 1.1,
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
   }
+}
+
+class _FabricatorActionTexturePainter extends CustomPainter {
+  const _FabricatorActionTexturePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final linePaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.08)
+      ..strokeWidth = 1;
+    for (double x = -size.height; x < size.width; x += 14) {
+      canvas.drawLine(
+        Offset(x, size.height),
+        Offset(x + size.height, 0),
+        linePaint,
+      );
+    }
+
+    final dotPaint = Paint()..color = Colors.white.withValues(alpha: 0.10);
+    const step = 18.0;
+    for (double x = 8; x < size.width; x += step) {
+      for (double y = 8; y < size.height; y += step) {
+        canvas.drawCircle(Offset(x, y), 0.9, dotPaint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _FabricatorActionTexturePainter oldDelegate) =>
+      false;
 }
 
 class _ActiveProjectsSection extends StatelessWidget {

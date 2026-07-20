@@ -3,6 +3,7 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/bid_projects/domain/entities/bid_project_models.dart';
 import 'package:app/features/bid_projects/presentation/cubit/fabricator_submit_bid_cubit.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
+import 'package:app/shared/widgets/pending_sync_banner.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -126,8 +127,8 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
       child: ResponsivePage(
         designWidth: _designWidth,
         designHeight: _designHeight,
-        backgroundColor: const Color(0xFFF0F5F3),
-        statusBarForegroundColor: Colors.black,
+        backgroundColor: AppColors.pageBackground(context),
+        statusBarForegroundColor: AppColors.textFor(context),
         builder: (context, data) {
           return BlocConsumer<
             FabricatorSubmitBidCubit,
@@ -169,6 +170,10 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
                       ),
                       child: Column(
                         children: [
+                          if (!readOnly)
+                            const PendingSyncBanner(
+                              operationType: 'bid_submission',
+                            ),
                           _buildEstimateSummaryCard(data, state),
                           SizedBox(height: data.sy(24)),
                           _buildQuotationCard(
@@ -220,9 +225,9 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
         data.sx(24),
         data.sy(1),
       ),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(bottom: BorderSide(color: Color(0xFFF3F4F6))),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceFor(context),
+        border: Border(bottom: BorderSide(color: AppColors.borderFor(context))),
       ),
       child: Row(
         children: [
@@ -235,7 +240,7 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
               child: Icon(
                 Icons.arrow_back_rounded,
                 size: data.sr(16),
-                color: const Color(0xFF0A0A0A),
+                color: AppColors.textFor(context),
               ),
             ),
           ),

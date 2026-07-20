@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'dart:async' show unawaited;
 
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/images/firestore_preview_aspect_ratio.dart';
@@ -27,6 +28,9 @@ class FabricatorInspirationGalleryPage extends StatefulWidget {
 
 class _FabricatorInspirationGalleryPageState
     extends State<FabricatorInspirationGalleryPage> {
+  static const _darkGalleryBackground = Color(0xFF000000);
+  static const _darkGallerySurface = Color(0xFF3C3C3C);
+
   static const _kRoomGallerySubCategoryOptions = <_FilterOption>[
     _FilterOption(id: 'kitchen', label: 'Kitchen'),
     _FilterOption(id: 'living_room', label: 'Living Room'),
@@ -120,7 +124,7 @@ class _FabricatorInspirationGalleryPageState
             expand: false,
             builder: (sheetContext, scrollController) => Container(
               decoration: BoxDecoration(
-                color: isDark ? AppColors.darkBackground : Colors.white,
+                color: isDark ? _darkGalleryBackground : Colors.white,
                 borderRadius: BorderRadius.vertical(
                   top: Radius.circular(data.sr(20)),
                 ),
@@ -374,7 +378,7 @@ class _FabricatorInspirationGalleryPageState
         galleryState.error.isEmpty;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final pageBackground = isDark
-        ? AppColors.darkBackground
+        ? _darkGalleryBackground
         : const Color(0xFFF0F5F3);
 
     return ResponsivePage(
@@ -394,7 +398,7 @@ class _FabricatorInspirationGalleryPageState
               children: [
                 ColoredBox(
                   color: isDark
-                      ? AppColors.darkSurface
+                      ? _darkGalleryBackground
                       : const Color(0xFFF0F5F3),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -614,7 +618,7 @@ class _FabricatorInspirationGalleryPageState
     return Container(
       height: data.sy(49).clamp(46.0, 52.0),
       decoration: BoxDecoration(
-        color: isDark ? Colors.black : Colors.white,
+        color: isDark ? _darkGallerySurface : Colors.white,
         borderRadius: BorderRadius.circular(data.sr(41)),
         border: Border.all(
           color: isDark ? Colors.transparent : const Color(0xFFD7D7D7),
@@ -640,6 +644,10 @@ class _FabricatorInspirationGalleryPageState
                 disabledBorder: InputBorder.none,
                 errorBorder: InputBorder.none,
                 focusedErrorBorder: InputBorder.none,
+                filled: false,
+                fillColor: Colors.transparent,
+                focusColor: Colors.transparent,
+                hoverColor: Colors.transparent,
                 hintText: 'Search Designs...',
                 hintStyle: TextStyle(
                   color: isDark
@@ -649,6 +657,7 @@ class _FabricatorInspirationGalleryPageState
                   fontWeight: FontWeight.w400,
                 ),
                 isDense: true,
+                contentPadding: EdgeInsets.zero,
               ),
               style: TextStyle(
                 color: isDark ? AppColors.darkText : const Color(0xFF3E3E3E),
@@ -707,7 +716,7 @@ class _FabricatorInspirationGalleryPageState
   }
 }
 
-class _GalleryCard extends StatelessWidget {
+class _GalleryCard extends StatefulWidget {
   const _GalleryCard({
     required this.data,
     required this.item,
@@ -725,102 +734,142 @@ class _GalleryCard extends StatelessWidget {
   final VoidCallback onToggleLike;
 
   @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primaryGalleryUri = item.galleryImageUrls
+  State<_GalleryCard> createState() => _GalleryCardState();
+}
+
+class _GalleryCardState extends State<_GalleryCard> {
+  late double _aspectRatio;
+  int _resolutionGeneration = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _aspectRatio = _safeInitialAspectRatio(widget.item.initialAspectRatio);
+    unawaited(_resolveIntrinsicAspectRatio());
+  }
+
+  @override
+  void didUpdateWidget(covariant _GalleryCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.item.id == widget.item.id &&
+        oldWidget.item.imageUrl == widget.item.imageUrl &&
+        oldWidget.item.fallbackImageUrl == widget.item.fallbackImageUrl &&
+        oldWidget.item.galleryImageUrls == widget.item.galleryImageUrls) {
+      return;
+    }
+    _aspectRatio = _safeInitialAspectRatio(widget.item.initialAspectRatio);
+    unawaited(_resolveIntrinsicAspectRatio());
+  }
+
+  static double _safeInitialAspectRatio(double ratio) {
+    if (!ratio.isFinite || ratio <= 0) {
+      return kSquarePreviewAspectRatio;
+    }
+    return ratio.clamp(0.05, 20.0);
+  }
+
+  String get _preferredImageUri {
+    final primaryGalleryUri = widget.item.galleryImageUrls
         .map((uri) => uri.trim())
         .firstWhere((uri) => uri.isNotEmpty, orElse: () => '');
-    final fallbackUri = item.fallbackImageUrl.trim();
-    final preferredImageUri = primaryGalleryUri.isNotEmpty
-        ? primaryGalleryUri
-        : fallbackUri.isNotEmpty
-        ? fallbackUri
-        : item.imageUrl;
+    if (primaryGalleryUri.isNotEmpty) return primaryGalleryUri;
+    final fallbackUri = widget.item.fallbackImageUrl.trim();
+    if (fallbackUri.isNotEmpty) return fallbackUri;
+    return widget.item.imageUrl.trim();
+  }
 
-    return FutureBuilder<double>(
-      future: resolveFirestorePreviewAspectRatio(
-        preferredImageUri,
-        fallbackUri: fallbackUri,
-      ),
-      initialData: item.initialAspectRatio,
-      builder: (context, snapshot) {
-        final ratio = (snapshot.data ?? item.initialAspectRatio).clamp(
-          kPortraitPreviewAspectRatio,
-          kSquarePreviewAspectRatio,
-        );
-        final memPx = (tileWidth * MediaQuery.devicePixelRatioOf(context))
-            .round();
-        final memCacheHeight = (memPx / ratio).round();
+  Future<void> _resolveIntrinsicAspectRatio() async {
+    final uri = _preferredImageUri;
+    if (uri.isEmpty) return;
+    final generation = ++_resolutionGeneration;
+    final ratio = await resolveFirestorePreviewAspectRatio(
+      uri,
+      fallbackUri: widget.item.fallbackImageUrl,
+    );
+    if (!mounted || generation != _resolutionGeneration) return;
+    if ((ratio - _aspectRatio).abs() < 0.001) return;
+    setState(() => _aspectRatio = ratio);
+  }
 
-        return InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(data.sr(12)),
-          child: AspectRatio(
-            aspectRatio: ratio,
-            child: Container(
-              decoration: BoxDecoration(
-                color: isDark ? AppColors.darkSurface : Colors.white,
-                borderRadius: BorderRadius.circular(data.sr(12)),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (preferredImageUri.trim().isNotEmpty)
-                    Positioned.fill(
-                      child: LayoutBuilder(
-                        builder: (context, constraints) => FirestoreImage(
-                          uri: preferredImageUri,
-                          fit: BoxFit.cover,
-                          width: constraints.maxWidth,
-                          height: constraints.maxHeight,
-                          memCacheWidth: memPx,
-                          memCacheHeight: memCacheHeight,
-                          fadeInDuration: Duration.zero,
-                          placeholder: ColoredBox(
-                            color: isDark
-                                ? AppColors.darkSurfaceElevated
-                                : const Color(0xFFE5E7EB),
-                          ),
-                        ),
-                      ),
-                    )
-                  else
-                    ColoredBox(
-                      color: isDark
-                          ? AppColors.darkSurfaceElevated
-                          : const Color(0xFFE5E7EB),
-                    ),
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Color(0x0022141E), Color(0x6B22141E)],
-                        stops: [0.7, 1.0],
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    top: data.sy(6),
-                    right: data.sx(6),
-                    child: InkWell(
-                      onTap: onToggleLike,
-                      child: Icon(
-                        isLiked
-                            ? Icons.favorite
-                            : Icons.favorite_border_rounded,
-                        color: isLiked ? const Color(0xFFE74C5B) : Colors.white,
-                        size: data.sr(24).clamp(20.0, 24.0),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+  @override
+  Widget build(BuildContext context) {
+    final data = widget.data;
+    final tileWidth = widget.tileWidth;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final preferredImageUri = _preferredImageUri;
+    final ratio = _aspectRatio;
+    final memPx = (tileWidth * MediaQuery.devicePixelRatioOf(context)).round();
+    final memCacheHeight = (memPx / ratio).round();
+
+    return InkWell(
+      onTap: widget.onTap,
+      borderRadius: BorderRadius.circular(data.sr(12)),
+      child: AspectRatio(
+        aspectRatio: ratio,
+        child: Container(
+          decoration: BoxDecoration(
+            color: isDark ? AppColors.darkSurface : Colors.white,
+            borderRadius: BorderRadius.circular(data.sr(12)),
           ),
-        );
-      },
+          clipBehavior: Clip.antiAlias,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (preferredImageUri.isNotEmpty)
+                Positioned.fill(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) => FirestoreImage(
+                      uri: preferredImageUri,
+                      fit: BoxFit.contain,
+                      width: constraints.maxWidth,
+                      height: constraints.maxHeight,
+                      memCacheWidth: memPx,
+                      memCacheHeight: memCacheHeight,
+                      fadeInDuration: Duration.zero,
+                      placeholder: ColoredBox(
+                        color: isDark
+                            ? AppColors.darkSurfaceElevated
+                            : const Color(0xFFE5E7EB),
+                      ),
+                    ),
+                  ),
+                )
+              else
+                ColoredBox(
+                  color: isDark
+                      ? AppColors.darkSurfaceElevated
+                      : const Color(0xFFE5E7EB),
+                ),
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0x0022141E), Color(0x6B22141E)],
+                    stops: [0.7, 1.0],
+                  ),
+                ),
+              ),
+              Positioned(
+                top: data.sy(6),
+                right: data.sx(6),
+                child: InkWell(
+                  onTap: widget.onToggleLike,
+                  child: Icon(
+                    widget.isLiked
+                        ? Icons.favorite
+                        : Icons.favorite_border_rounded,
+                    color: widget.isLiked
+                        ? const Color(0xFFE74C5B)
+                        : Colors.white,
+                    size: data.sr(24).clamp(20.0, 24.0),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

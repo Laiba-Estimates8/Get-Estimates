@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:app/core/di/injector.dart';
 import 'package:app/core/router/app_router.dart';
-import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/auth/application/usecases/complete_guest_fabricator_profile_usecase.dart';
 import 'package:app/features/auth/domain/entities/fabricator_auth_access_state.dart';
@@ -361,6 +360,21 @@ class _FabricatorGuestPhoneAuthSheetState
       return;
     }
     if (navigation.requiresGuestProfileCompletion == true) {
+      if (navigation.routeName == AppRouter.fabricatorVerification) {
+        if (!mounted) return;
+        await _verificationDialog.showSuccess(context, message: successMessage);
+        await Future<void>.delayed(_kSuccessDelay);
+        if (!mounted) return;
+        await _verificationDialog.dismiss();
+        if (!mounted) return;
+        context.pop(true);
+        if (!widget.hostContext.mounted) return;
+        widget.hostContext.goNamed(
+          AppRouter.fabricatorVerification,
+          extra: navigation.arguments,
+        );
+        return;
+      }
       if (!mounted) return;
       setState(() {
         _step = FabricatorGuestAuthSheetStep.profile;
@@ -463,8 +477,6 @@ class _FabricatorGuestPhoneAuthSheetState
       );
       if (!mounted) return;
       setState(() => _submittingProfile = false);
-      await LocalStorageService.instance.clearPendingFabricatorAuthIntent();
-      if (!mounted) return;
       await _verificationDialog.showSuccess(
         context,
         message:
@@ -669,11 +681,19 @@ class _FabricatorGuestPhoneAuthSheetState
                         strokeWidth: 2.5,
                       ),
                     )
-                  : Text(
-                      label,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
+                  : Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
                     ),
             ),
@@ -892,56 +912,108 @@ class _FabricatorGuestPhoneAuthSheetState
                                       _buildTermsRow(compact: true),
                                       const SizedBox(height: 14),
                                       if (OtpChannelEntryOptions
-                                          .showWhatsappButton)
-                                        _buildPrimaryButton(
-                                          label: 'Send WhatsApp OTP',
-                                          enabled:
-                                              canSend &&
-                                              OtpChannelEntryOptions
-                                                  .enableWhatsappOtp,
-                                          loading:
-                                              state.status ==
-                                                  PhoneEntryStatus
-                                                      .requestingOtp &&
-                                              state.requestedChannel ==
-                                                  'whatsapp',
-                                          onTap: () {
-                                            _phoneCubit.setAgreed(
-                                              _hasAcceptedTerms,
-                                            );
-                                            _phoneCubit.sendOtpForChannel(
-                                              'whatsapp',
-                                            );
-                                          },
-                                        ),
-                                      if (OtpChannelEntryOptions
                                               .showWhatsappButton &&
                                           OtpChannelEntryOptions
                                               .showPhoneButton)
-                                        const SizedBox(height: 10),
-                                      if (OtpChannelEntryOptions
-                                          .showPhoneButton)
-                                        _buildPrimaryButton(
-                                          label: 'Send Phone OTP',
-                                          enabled:
-                                              canSend &&
-                                              OtpChannelEntryOptions
-                                                  .enablePhoneOtp,
-                                          loading:
-                                              state.status ==
-                                                  PhoneEntryStatus
-                                                      .requestingOtp &&
-                                              state.requestedChannel ==
-                                                  'phone',
-                                          onTap: () {
-                                            _phoneCubit.setAgreed(
-                                              _hasAcceptedTerms,
-                                            );
-                                            _phoneCubit.sendOtpForChannel(
-                                              'phone',
-                                            );
-                                          },
-                                        ),
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: _buildPrimaryButton(
+                                                label: 'Send WhatsApp OTP',
+                                                enabled:
+                                                    canSend &&
+                                                    OtpChannelEntryOptions
+                                                        .enableWhatsappOtp,
+                                                loading:
+                                                    state.status ==
+                                                        PhoneEntryStatus
+                                                            .requestingOtp &&
+                                                    state.requestedChannel ==
+                                                        'whatsapp',
+                                                onTap: () {
+                                                  _phoneCubit.setAgreed(
+                                                    _hasAcceptedTerms,
+                                                  );
+                                                  _phoneCubit.sendOtpForChannel(
+                                                    'whatsapp',
+                                                  );
+                                                },
+                                              ),
+                                            ),
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              child: _buildPrimaryButton(
+                                                label: 'Send Phone OTP',
+                                                enabled:
+                                                    canSend &&
+                                                    OtpChannelEntryOptions
+                                                        .enablePhoneOtp,
+                                                loading:
+                                                    state.status ==
+                                                        PhoneEntryStatus
+                                                            .requestingOtp &&
+                                                    state.requestedChannel ==
+                                                        'phone',
+                                                onTap: () {
+                                                  _phoneCubit.setAgreed(
+                                                    _hasAcceptedTerms,
+                                                  );
+                                                  _phoneCubit.sendOtpForChannel(
+                                                    'phone',
+                                                  );
+                                                },
+                                              ),
+                                            ),
+                                          ],
+                                        )
+                                      else ...[
+                                        if (OtpChannelEntryOptions
+                                            .showWhatsappButton)
+                                          _buildPrimaryButton(
+                                            label: 'Send WhatsApp OTP',
+                                            enabled:
+                                                canSend &&
+                                                OtpChannelEntryOptions
+                                                    .enableWhatsappOtp,
+                                            loading:
+                                                state.status ==
+                                                    PhoneEntryStatus
+                                                        .requestingOtp &&
+                                                state.requestedChannel ==
+                                                    'whatsapp',
+                                            onTap: () {
+                                              _phoneCubit.setAgreed(
+                                                _hasAcceptedTerms,
+                                              );
+                                              _phoneCubit.sendOtpForChannel(
+                                                'whatsapp',
+                                              );
+                                            },
+                                          ),
+                                        if (OtpChannelEntryOptions
+                                            .showPhoneButton)
+                                          _buildPrimaryButton(
+                                            label: 'Send Phone OTP',
+                                            enabled:
+                                                canSend &&
+                                                OtpChannelEntryOptions
+                                                    .enablePhoneOtp,
+                                            loading:
+                                                state.status ==
+                                                    PhoneEntryStatus
+                                                        .requestingOtp &&
+                                                state.requestedChannel ==
+                                                    'phone',
+                                            onTap: () {
+                                              _phoneCubit.setAgreed(
+                                                _hasAcceptedTerms,
+                                              );
+                                              _phoneCubit.sendOtpForChannel(
+                                                'phone',
+                                              );
+                                            },
+                                          ),
+                                      ],
                                     ],
                                   );
                                 },

@@ -21,4 +21,3 @@ class AppThemeController {
     await LocalStorageService.instance.setThemeMode(mode);
   }
 }
-

@@ -52,7 +52,8 @@ class _FabricatorSafetyGrillsStylePageState
   Widget build(BuildContext context) {
     final args = RouteArgs.fromContext(context);
     final flowKind = RouteArgs.string(args, 'flowKind') ?? 'safetyGrills';
-    final flowLabel = RouteArgs.string(args, 'flowLabel') ?? 'Railings & Grills';
+    final flowLabel =
+        RouteArgs.string(args, 'flowLabel') ?? 'Railings & Grills';
     final styleTitle = '$flowLabel Style';
     final styleSubtitle = 'Choose your $flowLabel Style';
     final isProgressFlow = flowKind == 'safetyGrills' || flowKind == 'mainGate';
@@ -420,6 +421,3 @@ class _ProgressStepper extends StatelessWidget {
     );
   }
 }
-
-
-

@@ -1,6 +1,8 @@
 import 'dart:async' show unawaited;
 
 import 'package:app/core/di/injector.dart';
+import 'package:app/core/router/app_router.dart';
+import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/auth/presentation/cubit/splash_cubit.dart';
 import 'package:flutter/material.dart';
@@ -18,10 +20,10 @@ class SplashPage extends StatefulWidget {
 
 class _SplashPageState extends State<SplashPage>
     with SingleTickerProviderStateMixin {
-  static const _seg0 = 'bid';
+  static const _seg0 = 'Bids';
   static const _seg1 = ' to ';
-  static const _seg2 = 'projects';
-  static const _totalChars = 3 + 4 + 9;
+  static const _seg2 = 'Projects';
+  static const _totalChars = 4 + 4 + 8;
   static const _textPhaseDuration = Duration(milliseconds: 1600);
   static const _typingFraction = 1000.0 / 1600.0;
   static const _holdFraction = 1400.0 / 1600.0;
@@ -71,7 +73,7 @@ class _SplashPageState extends State<SplashPage>
   void _handleState(BuildContext context, SplashState state) {
     if (state.status != SplashStatus.ready) return;
     if (!state.showIntro) {
-      context.goNamed(state.target.route, extra: state.target.arguments);
+      unawaited(_navigateToTarget(state));
       return;
     }
     if (!_textController.isAnimating && _textController.value == 0) {
@@ -82,7 +84,25 @@ class _SplashPageState extends State<SplashPage>
   void _onIntroEnd() {
     final state = _splashCubit.state;
     if (!mounted || state.status != SplashStatus.ready) return;
-    context.goNamed(state.target.route, extra: state.target.arguments);
+    unawaited(_navigateToTarget(state));
+  }
+
+  Future<void> _navigateToTarget(SplashState state) async {
+    if (state.target.resumePendingIntent) {
+      final intent = LocalStorageService.instance
+          .getPendingFabricatorAuthIntent();
+      if (intent != null && intent.routeName.isNotEmpty) {
+        await LocalStorageService.instance.clearPendingFabricatorAuthIntent();
+        if (!mounted) return;
+        context.goNamed(intent.routeName, extra: intent.routeArguments);
+        return;
+      }
+    }
+    if (!mounted) return;
+    context.goNamed(
+      AppRouter.routeForStartupDestination(state.target.destination),
+      extra: state.target.arguments,
+    );
   }
 
   @override
@@ -110,8 +130,11 @@ class _SplashPageState extends State<SplashPage>
             child: SizedBox.expand(
               child: BlocBuilder<SplashCubit, SplashState>(
                 builder: (context, state) {
+                  if (state.status == SplashStatus.failed) {
+                    return _buildStartupFailure(isDark);
+                  }
                   if (!state.showIntro) {
-                    return const SizedBox.shrink();
+                    return const Center(child: CircularProgressIndicator());
                   }
                   return AnimatedBuilder(
                     animation: _textController,
@@ -120,6 +143,46 @@ class _SplashPageState extends State<SplashPage>
                 },
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStartupFailure(bool isDark) {
+    final foreground = isDark ? Colors.white : AppColors.darkText;
+    return SafeArea(
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.cloud_off_outlined, size: 48, color: foreground),
+              const SizedBox(height: 20),
+              Text(
+                'Unable to connect',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  color: foreground,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Check your connection and try again.',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                  color: foreground.withValues(alpha: 0.75),
+                ),
+              ),
+              const SizedBox(height: 24),
+              FilledButton.icon(
+                onPressed: _splashCubit.retry,
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('Retry'),
+              ),
+            ],
           ),
         ),
       ),

@@ -28,15 +28,13 @@ class FabricatorReviewItem {
   String get displayReviewerName =>
       reviewerName.trim().isEmpty ? 'Anonymous' : reviewerName.trim();
 
-  String get displayReviewText =>
-      reviewText.trim().isEmpty ? 'No written feedback provided.' : reviewText.trim();
+  String get displayReviewText => reviewText.trim().isEmpty
+      ? 'No written feedback provided.'
+      : reviewText.trim();
 }
 
 class FabricatorReviewStats {
-  const FabricatorReviewStats({
-    this.averageRating = 0,
-    this.reviewCount = 0,
-  });
+  const FabricatorReviewStats({this.averageRating = 0, this.reviewCount = 0});
 
   final double averageRating;
   final int reviewCount;
@@ -46,7 +44,8 @@ class FabricatorReviewStats {
   String get averageLabel =>
       hasReviews ? averageRating.toStringAsFixed(1) : 'New';
 
-  String get countLabel => reviewCount == 1 ? '1 review' : '$reviewCount reviews';
+  String get countLabel =>
+      reviewCount == 1 ? '1 review' : '$reviewCount reviews';
 }
 
 class FabricatorReviewBundle {
@@ -75,7 +74,8 @@ class FabricatorReviewBundle {
   final FabricatorReviewStats homeownerStats;
 
   bool get publicReviewCapReached =>
-      publicReviewsDailyCap > 0 && publicReviewsDailyReceived >= publicReviewsDailyCap;
+      publicReviewsDailyCap > 0 &&
+      publicReviewsDailyReceived >= publicReviewsDailyCap;
 
   String get publicReviewAvailabilityMessage {
     if (!publicReviewsEnabled) {

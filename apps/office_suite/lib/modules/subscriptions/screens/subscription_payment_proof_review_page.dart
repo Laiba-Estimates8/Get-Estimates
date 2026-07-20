@@ -1,5 +1,8 @@
+import 'dart:typed_data';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 
 class SubscriptionPaymentProofReviewPage extends StatefulWidget {
@@ -20,97 +23,24 @@ class SubscriptionPaymentProofReviewPage extends StatefulWidget {
 class _SubscriptionPaymentProofReviewPageState
     extends State<SubscriptionPaymentProofReviewPage> {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final FirebaseFunctions _functions = FirebaseFunctions.instance;
 
   Future<void> _approvePayment(Map<String, dynamic> request) async {
-    final fabricatorId = (request['fabricatorId'] ?? '').toString().trim();
     final requestId = (request['requestId'] ?? request['id'] ?? '')
         .toString()
         .trim();
-    if (fabricatorId.isEmpty || requestId.isEmpty) return;
-
-    final now = DateTime.now();
-    final planInterval = _normalizedPlanInterval(request['planInterval']);
-    final billingCycleMonths = _billingCycleMonthsForInterval(planInterval);
-    final subscriptionRef = _firestore
-        .collection('fabricator_subscriptions')
-        .doc(fabricatorId);
-    final requestRef = _firestore
-        .collection('fabricator_subscription_payment_requests')
-        .doc(requestId);
-    final subscriptionSnap = await subscriptionRef.get();
-    final subscription = subscriptionSnap.data() ?? const <String, dynamic>{};
-    final currentPeriodEndAt = _dateTimeFromAny(
-      subscription['currentPeriodEndAt'],
+    if (requestId.isEmpty) return;
+    await _reviewPayment(
+      requestId: requestId,
+      decision: 'approved',
+      reviewNote: 'Payment proof approved from Office Suite.',
+      expectedRevision: ((request['revision'] as num?) ?? 1).toInt(),
     );
-    final base = currentPeriodEndAt != null && currentPeriodEndAt.isAfter(now)
-        ? currentPeriodEndAt
-        : now;
-    final nextEnd = _addMonths(base, billingCycleMonths);
-    final actorUid = FirebaseAuth.instance.currentUser?.uid ?? '';
-
-    await _firestore.runTransaction((transaction) async {
-      transaction.set(subscriptionRef, <String, Object?>{
-        'fabricatorId': fabricatorId,
-        'ownerUid': fabricatorId,
-        'status': 'active',
-        'planId': request['planId'],
-        'planLabel': request['planLabel'],
-        'planInterval': planInterval,
-        'billingCycleMonths': billingCycleMonths,
-        'currentPeriodStartAt': Timestamp.fromDate(now),
-        'currentPeriodEndAt': Timestamp.fromDate(nextEnd),
-        'subscriptionStartedAt':
-            subscription['subscriptionStartedAt'] ?? Timestamp.fromDate(now),
-        'cancelAtPeriodEnd': false,
-        'cancelRequestedAt': null,
-        'graceStartedAt': null,
-        'graceEndsAt': null,
-        'revokedAt': null,
-        'revocationReason': null,
-        'lastPaidAt': Timestamp.fromDate(now),
-        'nextBillingDueAt': Timestamp.fromDate(nextEnd),
-        'entitlementActive': true,
-        'entitlementSource': 'paid',
-        'paymentStatus': 'approved',
-        'managedByUid': actorUid,
-        'managedByRole': 'office',
-        'managementNote': 'Payment approved from Office Suite.',
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-      transaction.set(requestRef, <String, Object?>{
-        'status': 'approved',
-        'reviewDecision': 'approved',
-        'reviewedAt': FieldValue.serverTimestamp(),
-        'reviewedByUid': actorUid,
-        'reviewedByRole': 'office',
-        'reviewNote':
-            'Payment approved and subscription extended for the selected billing interval.',
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-    });
-
-    await subscriptionRef.collection('events').add({
-      'eventType': 'approve_and_activate_paid_plan',
-      'fabricatorId': fabricatorId,
-      'beforeStatus': subscription['status'],
-      'afterStatus': 'active',
-      'performedByUid': actorUid,
-      'performedByRole': 'office',
-      'note': 'Payment proof approved from Office Suite.',
-      'metadata': {
-        'planId': request['planId'],
-        'planInterval': planInterval,
-        'requestId': requestId,
-      },
-      'createdAt': FieldValue.serverTimestamp(),
-    });
 
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Payment proof approved and subscription extended for ${_intervalLabel(planInterval)} billing.',
-        ),
+      const SnackBar(
+        content: Text('Payment proof approved and subscription activated.'),
       ),
     );
   }
@@ -148,23 +78,33 @@ class _SubscriptionPaymentProofReviewPageState
         .trim();
     if (requestId.isEmpty) return;
 
-    await _firestore
-        .collection('fabricator_subscription_payment_requests')
-        .doc(requestId)
-        .set(<String, Object?>{
-          'status': 'rejected',
-          'reviewDecision': 'rejected',
-          'reviewNote': noteController.text.trim(),
-          'reviewedAt': FieldValue.serverTimestamp(),
-          'reviewedByUid': FirebaseAuth.instance.currentUser?.uid ?? '',
-          'reviewedByRole': 'office',
-          'updatedAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
+    await _reviewPayment(
+      requestId: requestId,
+      decision: 'rejected',
+      reviewNote: noteController.text.trim(),
+      expectedRevision: ((request['revision'] as num?) ?? 1).toInt(),
+    );
 
     if (!mounted) return;
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(const SnackBar(content: Text('Payment proof rejected.')));
+  }
+
+  Future<void> _reviewPayment({
+    required String requestId,
+    required String decision,
+    required String reviewNote,
+    required int expectedRevision,
+  }) async {
+    await _functions
+        .httpsCallable('reviewFabricatorSubscriptionPaymentRequest')
+        .call<Map<String, dynamic>>(<String, dynamic>{
+          'requestId': requestId,
+          'decision': decision,
+          'reviewNote': reviewNote,
+          'expectedRevision': expectedRevision,
+        });
   }
 
   @override
@@ -198,9 +138,6 @@ class _SubscriptionPaymentProofReviewPageState
           itemBuilder: (context, index) {
             final request = requests[index];
             final status = (request['status'] ?? '').toString().trim();
-            final imageUrl = (request['paymentProofImageUrl'] ?? '')
-                .toString()
-                .trim();
             final interval = _normalizedPlanInterval(request['planInterval']);
 
             return Card(
@@ -222,7 +159,7 @@ class _SubscriptionPaymentProofReviewPageState
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _ProofThumbnail(imageUrl: imageUrl),
+                      _ProofThumbnail(request: request),
                       const SizedBox(width: 14),
                       Expanded(
                         child: Column(
@@ -299,27 +236,10 @@ class _SubscriptionPaymentProofReviewPageState
     );
   }
 
-  static DateTime _addMonths(DateTime base, int months) {
-    return DateTime(
-      base.year,
-      base.month + months,
-      base.day,
-      base.hour,
-      base.minute,
-      base.second,
-      base.millisecond,
-      base.microsecond,
-    );
-  }
-
   static String _normalizedPlanInterval(dynamic value) {
     return value?.toString().trim().toLowerCase() == 'yearly'
         ? 'yearly'
         : 'monthly';
-  }
-
-  static int _billingCycleMonthsForInterval(String interval) {
-    return interval == 'yearly' ? 12 : 1;
   }
 
   static String _intervalLabel(String interval) {
@@ -362,7 +282,6 @@ class _PaymentProofDetailsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final status = (request['status'] ?? '').toString().trim();
-    final imageUrl = (request['paymentProofImageUrl'] ?? '').toString().trim();
     final interval =
         request['planInterval']?.toString().trim().toLowerCase() == 'yearly'
         ? 'Yearly'
@@ -373,38 +292,17 @@ class _PaymentProofDetailsPage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          if (imageUrl.isNotEmpty)
-            Card(
-              clipBehavior: Clip.antiAlias,
-              child: AspectRatio(
-                aspectRatio: 1,
-                child: InteractiveViewer(
-                  minScale: 1,
-                  maxScale: 5,
-                  child: Image.network(
-                    imageUrl,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => const Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(24),
-                        child: Text('Could not load payment proof image.'),
-                      ),
-                    ),
-                    loadingBuilder: (context, child, progress) {
-                      if (progress == null) return child;
-                      return const Center(child: CircularProgressIndicator());
-                    },
-                  ),
-                ),
-              ),
-            )
-          else
-            const Card(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text('No payment proof image was uploaded.'),
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: AspectRatio(
+              aspectRatio: 1,
+              child: InteractiveViewer(
+                minScale: 1,
+                maxScale: 5,
+                child: _AuthenticatedProofImage(request: request),
               ),
             ),
+          ),
           const SizedBox(height: 16),
           Card(
             child: Padding(
@@ -448,7 +346,10 @@ class _PaymentProofDetailsPage extends StatelessWidget {
                     ),
                   ),
                   _DetailRow('Review Note', request['reviewNote']),
-                  _DetailRow('Proof URL', imageUrl),
+                  _DetailRow(
+                    'Proof file',
+                    request['paymentScreenshotFileName'],
+                  ),
                 ],
               ),
             ),
@@ -492,9 +393,9 @@ class _PaymentProofDetailsPage extends StatelessWidget {
 }
 
 class _ProofThumbnail extends StatelessWidget {
-  const _ProofThumbnail({required this.imageUrl});
+  const _ProofThumbnail({required this.request});
 
-  final String imageUrl;
+  final Map<String, dynamic> request;
 
   @override
   Widget build(BuildContext context) {
@@ -504,24 +405,39 @@ class _ProofThumbnail extends StatelessWidget {
         width: 92,
         height: 92,
         color: Colors.grey.shade200,
-        child: imageUrl.isEmpty
-            ? Icon(
-                Icons.image_not_supported_outlined,
-                color: Colors.grey.shade600,
-              )
-            : Image.network(
-                imageUrl,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => Icon(
-                  Icons.broken_image_outlined,
-                  color: Colors.grey.shade600,
-                ),
-                loadingBuilder: (context, child, progress) {
-                  if (progress == null) return child;
-                  return const Center(child: CircularProgressIndicator());
-                },
-              ),
+        child: _AuthenticatedProofImage(request: request),
       ),
+    );
+  }
+}
+
+class _AuthenticatedProofImage extends StatelessWidget {
+  const _AuthenticatedProofImage({required this.request});
+
+  final Map<String, dynamic> request;
+
+  @override
+  Widget build(BuildContext context) {
+    final path = (request['paymentProofImagePath'] ?? '').toString().trim();
+    final legacyUrl = (request['paymentProofImageUrl'] ?? '').toString().trim();
+    if (path.isEmpty && legacyUrl.isEmpty) {
+      return const Center(child: Icon(Icons.image_not_supported_outlined));
+    }
+    if (path.isEmpty) {
+      return Image.network(legacyUrl, fit: BoxFit.cover);
+    }
+    return FutureBuilder<Uint8List?>(
+      future: FirebaseStorage.instance.ref(path).getData(10 * 1024 * 1024),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return const Center(child: Icon(Icons.broken_image_outlined));
+        }
+        final bytes = snapshot.data;
+        if (bytes == null) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        return Image.memory(bytes, fit: BoxFit.cover);
+      },
     );
   }
 }

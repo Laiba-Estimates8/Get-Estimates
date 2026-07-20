@@ -143,6 +143,9 @@ class HomeownerPublicFabricatorContactRepository {
         .doc(normalizedFabricatorId)
         .get();
     final fabricatorData = publicFabricator.data() ?? const <String, dynamic>{};
+    if (fabricatorData['publicProfileEnabled'] != true) {
+      throw StateError('This Fabricator profile is not publicly available.');
+    }
     final homeownerProfile = await _firestore
         .collection('users')
         .doc(homeownerId)

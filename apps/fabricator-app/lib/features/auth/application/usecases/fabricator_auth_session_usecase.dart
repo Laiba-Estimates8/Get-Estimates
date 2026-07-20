@@ -1,8 +1,8 @@
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/features/auth/domain/entities/fabricator_auth_access_state.dart';
+import 'package:app/features/auth/domain/entities/auth_session_user.dart';
 import 'package:app/features/auth/domain/repositories/auth_route_repository.dart';
 import 'package:app/features/auth/domain/repositories/auth_session_repository.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 
 class FabricatorAuthSessionUseCase {
   FabricatorAuthSessionUseCase(
@@ -17,13 +17,13 @@ class FabricatorAuthSessionUseCase {
 
   bool get isAuthenticated => _authSessionRepository.currentUser != null;
 
-  User? get authenticatedUser => _authSessionRepository.currentUser;
+  AuthSessionUser? get authenticatedUser => _authSessionRepository.currentUser;
 
-  Stream<User?> get authenticatedUserChanges =>
+  Stream<AuthSessionUser?> get authenticatedUserChanges =>
       _authSessionRepository.authStateChanges;
 
   Future<FabricatorAuthAccessState> currentAccessState({
-    User? currentUser,
+    AuthSessionUser? currentUser,
   }) async {
     await _localStorageService.ensureInitialized();
     final pendingPhoneAuth = _localStorageService.getPendingPhoneAuth();

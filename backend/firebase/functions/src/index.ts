@@ -15,6 +15,10 @@ import {enrichBidProjectTaxonomyOnWrite, backfillAllBidProjectTaxonomy} from "./
 import {listFabricatorOpenBidProjects} from "./fabricator_bid_marketplace";
 import {submitFabricatorPublicReview} from "./fabricator_public_review";
 import {
+  syncFabricatorPublicProjectionFromUser,
+  syncFabricatorPublicProjectionFromVerification,
+} from "./fabricator_public_projection";
+import {
   getFabricatorBidProjectContext,
   getFabricatorBidChatMessages,
   getHomeownerBidChatMessages,
@@ -31,6 +35,8 @@ import {
 import {
   backfillFabricatorSubscriptionRecords,
   ensureFabricatorSubscriptionRecord,
+  reviewFabricatorSubscriptionPaymentRequest,
+  submitFabricatorSubscriptionPaymentRequest,
   syncFabricatorSubscriptionSeedFromUser,
   syncFabricatorSubscriptionPublicMirror,
 } from "./fabricator_subscription";
@@ -64,9 +70,13 @@ export {
   sendFabricatorBidChatMessage,
   sendFabricatorSupportMessage,
   submitFabricatorBid,
+  submitFabricatorSubscriptionPaymentRequest,
   submitFabricatorPublicReview,
+  syncFabricatorPublicProjectionFromUser,
+  syncFabricatorPublicProjectionFromVerification,
   syncFabricatorSubscriptionPublicMirror,
   syncFabricatorSubscriptionSeedFromUser,
+  reviewFabricatorSubscriptionPaymentRequest,
   verifyHybridOtp,
   cleanupDeletedStoryMedia,
   cleanupExpiredStories,
@@ -629,21 +639,35 @@ async function dispatchFcm(
   title: string,
   body: string,
   data: Record<string, string>,
-): Promise<void> {
-  if (tokens.length === 0) return;
+): Promise<string[]> {
+  if (tokens.length === 0) return [];
 
   const android = {priority: "high" as const};
   const notification = {title, body};
+  const invalidTokens: string[] = [];
+  const isInvalidTokenCode = (code: string) =>
+    code === "messaging/registration-token-not-registered" ||
+    code === "messaging/invalid-registration-token" ||
+    code === "messaging/invalid-argument";
 
   if (tokens.length === 1) {
-    const messageId = await messaging.send({
-      token: tokens[0]!,
-      notification,
-      data,
-      android,
-    });
-    logger.info("dispatchFcm: messaging.send (single token)", {messageId});
-    return;
+    try {
+      const messageId = await messaging.send({
+        token: tokens[0]!,
+        notification,
+        data,
+        android,
+      });
+      logger.info("dispatchFcm: messaging.send (single token)", {messageId});
+    } catch (error) {
+      const code = toDataString((error as {code?: unknown}).code);
+      if (isInvalidTokenCode(code)) {
+        invalidTokens.push(tokens[0]!);
+      } else {
+        throw error;
+      }
+    }
+    return invalidTokens;
   }
 
   const batches = chunk(tokens, 500);
@@ -661,13 +685,18 @@ async function dispatchFcm(
     });
     res.responses.forEach((r, i) => {
       if (!r.success) {
+        const code = toDataString(r.error?.code);
+        if (isInvalidTokenCode(code) && batch[i]) {
+          invalidTokens.push(batch[i]!);
+        }
         logger.warn("FCM send failed", {
           tokenSuffix: batch[i]?.slice(-8),
-          error: r.error?.message,
+          errorCode: code || "unknown",
         });
       }
     });
   }
+  return invalidTokens;
 }
 
 /**
@@ -781,9 +810,18 @@ export const sendPushOnNotificationCreate = onDocumentCreated(
     const data = buildDataPayload(n);
 
     try {
-      await dispatchFcm(tokens, title, body, data);
+      const invalidTokens = await dispatchFcm(tokens, title, body, data);
+      if (invalidTokens.length > 0) {
+        await userSnap.ref.set({
+          fcmTokens: admin.firestore.FieldValue.arrayRemove(...invalidTokens),
+          fcmTokenLastPrunedAt: admin.firestore.FieldValue.serverTimestamp(),
+        }, {merge: true});
+      }
     } catch (err) {
-      logger.error("sendPushOnNotificationCreate: FCM dispatch error", err);
+      logger.error("sendPushOnNotificationCreate: FCM dispatch error", {
+        errorType: err instanceof Error ? err.name : typeof err,
+        errorCode: toDataString((err as {code?: unknown}).code) || "unknown",
+      });
       throw err;
     }
   },

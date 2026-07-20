@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:app/features/past_projects/domain/entities/fabricator_past_project.dart';
 import 'package:app/features/past_projects/domain/repositories/fabricator_past_projects_repository.dart';
+import 'package:app/core/sync/fabricator_operation_outbox.dart';
+import 'package:app/core/sync/pending_fabricator_operation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
@@ -15,7 +17,12 @@ class FirestoreFabricatorPastProjectsRepository
     FirebaseStorage? storage,
   }) : _auth = auth ?? FirebaseAuth.instance,
        _firestore = firestore ?? FirebaseFirestore.instance,
-       _storage = storage ?? FirebaseStorage.instance;
+       _storage = storage ?? FirebaseStorage.instance {
+    FabricatorOperationOutbox.instance.registerHandler(
+      'past_project_publish',
+      _executePendingProject,
+    );
+  }
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
@@ -53,13 +60,118 @@ class FirestoreFabricatorPastProjectsRepository
   @override
   Future<void> saveProject(FabricatorPastProject project) async {
     final uid = _requireUid();
+    final outbox = FabricatorOperationOutbox.instance;
+    final operationId = outbox.newOperationId('past_project', uid);
     final projectId = project.id.trim().isEmpty
-        ? 'pp-${DateTime.now().millisecondsSinceEpoch}'
+        ? 'pp-$operationId'
         : project.id.trim();
+    final localPaths = project.imageUris
+        .where(_isLocalFilePath)
+        .toList(growable: false);
+    final staged = await outbox.stageAssets(
+      operationId: operationId,
+      sourcePaths: localPaths,
+    );
+    if (staged.length != localPaths.length) {
+      for (final path in staged) {
+        final file = File(path);
+        if (await file.exists()) await file.delete();
+      }
+      throw StateError('One or more project images are no longer available.');
+    }
+    var stagedIndex = 0;
+    final imageSlots = project.imageUris
+        .map((uri) {
+          if (_isLocalFilePath(uri)) {
+            final slot = <String, dynamic>{
+              'kind': 'staged',
+              'index': stagedIndex,
+            };
+            stagedIndex += 1;
+            return slot;
+          }
+          return <String, dynamic>{'kind': 'remote', 'value': uri};
+        })
+        .toList(growable: false);
+    final pending = PendingFabricatorOperation(
+      id: operationId,
+      type: 'past_project_publish',
+      payload: <String, dynamic>{
+        'uid': uid,
+        'projectId': projectId,
+        'title': project.title,
+        'summary': project.summary,
+        'description': project.description,
+        'locationLabel': project.locationLabel,
+        'startedOn': project.startedOn,
+        'completedOn': project.completedOn,
+        'priceLabel': project.priceLabel,
+        'displayOrder': project.displayOrder,
+        'tags': project.tags,
+        'isPublishedOnProfile': project.isPublishedOnProfile,
+        'imageSlots': imageSlots,
+      },
+      stagedAssetPaths: staged,
+      attempts: 0,
+      nextRetryAt: DateTime.now(),
+      state: PendingFabricatorOperationState.pending,
+    );
+    await outbox.enqueue(pending);
+    await outbox.runNow(pending);
+  }
+
+  Future<void> _executePendingProject(
+    PendingFabricatorOperation operation,
+  ) async {
+    final payload = operation.payload;
+    final uid = (payload['uid'] ?? '').toString();
+    if (uid.isEmpty || uid != _requireUid()) {
+      throw StateError('Past project operation account is unavailable.');
+    }
+    final slots = (payload['imageSlots'] as List?) ?? const [];
+    final imageUris = slots
+        .map((raw) {
+          final slot = Map<String, dynamic>.from(raw as Map);
+          if (slot['kind'] == 'staged') {
+            final index = (slot['index'] as num?)?.toInt() ?? -1;
+            return index >= 0 && index < operation.stagedAssetPaths.length
+                ? operation.stagedAssetPaths[index]
+                : '';
+          }
+          return (slot['value'] ?? '').toString();
+        })
+        .where((uri) => uri.isNotEmpty)
+        .toList(growable: false);
+    final project = FabricatorPastProject(
+      id: (payload['projectId'] ?? '').toString(),
+      title: (payload['title'] ?? '').toString(),
+      summary: (payload['summary'] ?? '').toString(),
+      description: (payload['description'] ?? '').toString(),
+      locationLabel: (payload['locationLabel'] ?? '').toString(),
+      startedOn: (payload['startedOn'] ?? '').toString(),
+      completedOn: (payload['completedOn'] ?? '').toString(),
+      priceLabel: (payload['priceLabel'] ?? '').toString(),
+      displayOrder: (payload['displayOrder'] as num?)?.toInt() ?? 0,
+      tags: ((payload['tags'] as List?) ?? const [])
+          .map((value) => value.toString())
+          .toList(growable: false),
+      imageUris: imageUris,
+      isPublishedOnProfile: payload['isPublishedOnProfile'] != false,
+    );
+    await _saveProjectNow(uid, project, operation.id);
+  }
+
+  Future<void> _saveProjectNow(
+    String uid,
+    FabricatorPastProject project,
+    String operationId,
+  ) async {
+    final projectId = project.id;
     final imageUris = await _uploadLocalImages(
       uid: uid,
       projectId: projectId,
       imageUris: project.imageUris,
+      operationId: operationId,
     );
     final docRef = _projectsRef(uid).doc(projectId);
     final existing = await docRef.get();
@@ -140,6 +252,7 @@ class FirestoreFabricatorPastProjectsRepository
     required String uid,
     required String projectId,
     required List<String> imageUris,
+    required String operationId,
   }) async {
     final uploaded = <String>[];
     for (var index = 0; index < imageUris.length; index += 1) {
@@ -156,8 +269,7 @@ class FirestoreFabricatorPastProjectsRepository
         continue;
       }
       final extension = _imageExtension(uri);
-      final fileName =
-          'image_${index}_${DateTime.now().millisecondsSinceEpoch}$extension';
+      final fileName = 'image_${index}_$operationId$extension';
       final ref = _storage.ref(
         'fabricators/past_projects/$uid/$projectId/$fileName',
       );

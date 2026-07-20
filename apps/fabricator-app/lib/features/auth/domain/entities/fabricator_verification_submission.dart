@@ -9,6 +9,7 @@ class FabricatorVerificationSubmission {
     required this.businessLocation,
     required this.licenseFilePath,
     required this.licenseFileName,
+    this.registrationDocuments = const <SelectedRegistrationDocument>[],
   });
 
   final String companyName;
@@ -20,4 +21,19 @@ class FabricatorVerificationSubmission {
   final String businessLocation;
   final String licenseFilePath;
   final String licenseFileName;
+  final List<SelectedRegistrationDocument> registrationDocuments;
+}
+
+class SelectedRegistrationDocument {
+  const SelectedRegistrationDocument({
+    required this.filePath,
+    required this.fileName,
+    required this.byteLength,
+    required this.contentType,
+  });
+
+  final String filePath;
+  final String fileName;
+  final int byteLength;
+  final String contentType;
 }

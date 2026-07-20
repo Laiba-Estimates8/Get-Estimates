@@ -474,10 +474,9 @@ async function ensureFabricatorRoleDocs(params: {
   const snap = await ref.get();
   const payload: Record<string, unknown> = {
     uid: params.uid,
-    phone: params.phoneE164,
-    contactPersonMobileNumber: params.phoneE164,
+    publicProfileEnabled: false,
     updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-    source: "fabricator_app",
+    source: "server_public_projection_pending",
   };
 
   if (!snap.exists) {
@@ -496,16 +495,15 @@ async function attachPhoneToLegacyUser(
       return await ensureAuthPhoneNumber(targetUid, phoneE164);
     } catch (error) {
       functions.logger.warn("attachPhoneToLegacyUser update failed", {
-        targetUid,
-        phoneE164,
-        error,
+        targetUidSuffix: targetUid.slice(-6),
+        errorType: error instanceof Error ? error.name : typeof error,
       });
       return await auth.getUser(targetUid);
     }
   } catch (error) {
     functions.logger.warn("attachPhoneToLegacyUser getUser failed", {
-      targetUid,
-      error,
+      targetUidSuffix: targetUid.slice(-6),
+      errorType: error instanceof Error ? error.name : typeof error,
     });
     return null;
   }

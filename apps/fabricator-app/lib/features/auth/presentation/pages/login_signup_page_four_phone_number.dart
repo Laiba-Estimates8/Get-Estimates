@@ -56,9 +56,7 @@ class _LoginSignupPageFourPhoneNumberState
     super.didChangeDependencies();
     if (_routeArgsRead) return;
     _routeArgsRead = true;
-    final routeContext = _resolveRouteContext(
-      RouteArgs.fromContext(context),
-    );
+    final routeContext = _resolveRouteContext(RouteArgs.fromContext(context));
     _flowKind = routeContext.flowKind;
     _restoredPendingPhoneAuth = routeContext.restoredPendingPhoneAuth;
     if (_restoredPendingPhoneAuth && routeContext.phoneNumber.isNotEmpty) {
@@ -406,31 +404,62 @@ class _LoginSignupPageFourPhoneNumberState
                             ],
                           ),
                           SizedBox(height: data.sy(12)),
-                          if (OtpChannelEntryOptions.showWhatsappButton)
-                            _OtpEntryButton(
-                              height: data.sy(40).clamp(36.0, 40.0),
-                              borderRadius: data.sr(6),
-                              label: 'Send WhatsApp OTP',
-                              enabled:
-                                  canSend &&
-                                  OtpChannelEntryOptions.enableWhatsappOtp,
-                              loading: isWhatsappLoading,
-                              onTap: _sendOtp,
-                            ),
                           if (OtpChannelEntryOptions.showWhatsappButton &&
                               OtpChannelEntryOptions.showPhoneButton)
-                            SizedBox(height: data.sy(8).clamp(6.0, 10.0)),
-                          if (OtpChannelEntryOptions.showPhoneButton)
-                            _OtpEntryButton(
-                              height: data.sy(40).clamp(36.0, 40.0),
-                              borderRadius: data.sr(6),
-                              label: 'Send Phone OTP',
-                              enabled:
-                                  canSend &&
-                                  OtpChannelEntryOptions.enablePhoneOtp,
-                              loading: isPhoneLoading,
-                              onTap: _sendPhoneOtp,
-                            ),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _OtpEntryButton(
+                                    height: data.sy(40).clamp(36.0, 40.0),
+                                    borderRadius: data.sr(6),
+                                    label: 'Send WhatsApp OTP',
+                                    enabled:
+                                        canSend &&
+                                        OtpChannelEntryOptions
+                                            .enableWhatsappOtp,
+                                    loading: isWhatsappLoading,
+                                    onTap: _sendOtp,
+                                  ),
+                                ),
+                                SizedBox(width: data.sx(8).clamp(6.0, 10.0)),
+                                Expanded(
+                                  child: _OtpEntryButton(
+                                    height: data.sy(40).clamp(36.0, 40.0),
+                                    borderRadius: data.sr(6),
+                                    label: 'Send Phone OTP',
+                                    enabled:
+                                        canSend &&
+                                        OtpChannelEntryOptions.enablePhoneOtp,
+                                    loading: isPhoneLoading,
+                                    onTap: _sendPhoneOtp,
+                                  ),
+                                ),
+                              ],
+                            )
+                          else ...[
+                            if (OtpChannelEntryOptions.showWhatsappButton)
+                              _OtpEntryButton(
+                                height: data.sy(40).clamp(36.0, 40.0),
+                                borderRadius: data.sr(6),
+                                label: 'Send WhatsApp OTP',
+                                enabled:
+                                    canSend &&
+                                    OtpChannelEntryOptions.enableWhatsappOtp,
+                                loading: isWhatsappLoading,
+                                onTap: _sendOtp,
+                              ),
+                            if (OtpChannelEntryOptions.showPhoneButton)
+                              _OtpEntryButton(
+                                height: data.sy(40).clamp(36.0, 40.0),
+                                borderRadius: data.sr(6),
+                                label: 'Send Phone OTP',
+                                enabled:
+                                    canSend &&
+                                    OtpChannelEntryOptions.enablePhoneOtp,
+                                loading: isPhoneLoading,
+                                onTap: _sendPhoneOtp,
+                              ),
+                          ],
                           SizedBox(height: data.sy(6).clamp(4.0, 8.0)),
                           Center(
                             child: Text.rich(
@@ -531,12 +560,20 @@ class _OtpEntryButton extends StatelessWidget {
                         strokeWidth: 2,
                       ),
                     )
-                  : Text(
-                      label,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 16,
+                  : Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 16,
+                          ),
+                        ),
                       ),
                     ),
             ),

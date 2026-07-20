@@ -25,23 +25,27 @@ class BuildInspirationGalleryViewUseCase {
               .toList(growable: false);
     final baseItems = _baseItemsForRoute(items, routeContext);
     final advancedItems = _applyAdvancedFilters(baseItems, filters);
-    final visibleItems = advancedItems.where((item) {
-      final matchesFilter =
-          filters.activeFilter == 'All' ||
-          _filterChipMatchesTag(item.tag, filters.activeFilter) ||
-          item.allTags.any(
-            (tag) => _filterChipMatchesTag(tag, filters.activeFilter),
-          );
-      final query = filters.searchQuery.trim().toLowerCase();
-      final matchesSearch =
-          query.isEmpty ||
-          item.title.toLowerCase().contains(query) ||
-          item.category.toLowerCase().contains(query) ||
-          item.subCategory.toLowerCase().contains(query) ||
-          item.tag.toLowerCase().contains(query) ||
-          item.allTags.any((tag) => tag.toLowerCase().contains(query));
-      return matchesFilter && matchesSearch && item.imageUrl.trim().isNotEmpty;
-    }).toList(growable: false);
+    final visibleItems = advancedItems
+        .where((item) {
+          final matchesFilter =
+              filters.activeFilter == 'All' ||
+              _filterChipMatchesTag(item.tag, filters.activeFilter) ||
+              item.allTags.any(
+                (tag) => _filterChipMatchesTag(tag, filters.activeFilter),
+              );
+          final query = filters.searchQuery.trim().toLowerCase();
+          final matchesSearch =
+              query.isEmpty ||
+              item.title.toLowerCase().contains(query) ||
+              item.category.toLowerCase().contains(query) ||
+              item.subCategory.toLowerCase().contains(query) ||
+              item.tag.toLowerCase().contains(query) ||
+              item.allTags.any((tag) => tag.toLowerCase().contains(query));
+          return matchesFilter &&
+              matchesSearch &&
+              item.imageUrl.trim().isNotEmpty;
+        })
+        .toList(growable: false);
 
     return InspirationGalleryViewData(
       displayFilters: displayFilters,
@@ -102,7 +106,8 @@ class BuildInspirationGalleryViewUseCase {
     if (doorsGateSubCategoryId != null) {
       return items
           .where(
-            (item) => item.categoryId == 'doors_gate' &&
+            (item) =>
+                item.categoryId == 'doors_gate' &&
                 item.subCategoryId == doorsGateSubCategoryId,
           )
           .toList(growable: false);
@@ -135,31 +140,36 @@ class BuildInspirationGalleryViewUseCase {
       return items;
     }
 
-    return items.where((item) {
-      if (filters.categoryId.isNotEmpty) {
-        final wantWindows = filters.categoryId == 'windows';
-        final wantRailingsHub = filters.categoryId == _railingsHubCategoryId;
-        final categoryOk = wantRailingsHub
-            ? item.categoryId == _railingsHubCategoryId ||
-                item.categoryId == _legacyRailingsHubCategoryId
-            : (item.categoryId == filters.categoryId ||
-                (wantWindows && _isWindowsGalleryItem(item)));
-        if (!categoryOk) return false;
-      }
-      if (filters.subCategoryId.isNotEmpty &&
-          item.subCategoryId != filters.subCategoryId) {
-        return false;
-      }
-      if (filters.selectedTags.isNotEmpty &&
-          !filters.selectedTags.any(
-            (chip) =>
-                item.allTags.any((tag) => _filterChipMatchesTag(tag, chip)) ||
-                _filterChipMatchesTag(item.tag, chip),
-          )) {
-        return false;
-      }
-      return true;
-    }).toList(growable: false);
+    return items
+        .where((item) {
+          if (filters.categoryId.isNotEmpty) {
+            final wantWindows = filters.categoryId == 'windows';
+            final wantRailingsHub =
+                filters.categoryId == _railingsHubCategoryId;
+            final categoryOk = wantRailingsHub
+                ? item.categoryId == _railingsHubCategoryId ||
+                      item.categoryId == _legacyRailingsHubCategoryId
+                : (item.categoryId == filters.categoryId ||
+                      (wantWindows && _isWindowsGalleryItem(item)));
+            if (!categoryOk) return false;
+          }
+          if (filters.subCategoryId.isNotEmpty &&
+              item.subCategoryId != filters.subCategoryId) {
+            return false;
+          }
+          if (filters.selectedTags.isNotEmpty &&
+              !filters.selectedTags.any(
+                (chip) =>
+                    item.allTags.any(
+                      (tag) => _filterChipMatchesTag(tag, chip),
+                    ) ||
+                    _filterChipMatchesTag(item.tag, chip),
+              )) {
+            return false;
+          }
+          return true;
+        })
+        .toList(growable: false);
   }
 
   bool _matchesSpaceSelection(
@@ -348,8 +358,8 @@ class BuildInspirationGalleryViewUseCase {
         (tag) => tag.toLowerCase().startsWith('window_panels:'),
       );
       if (hasPanelTag) {
-        final needle =
-            'window_panels:${routeContext.windowPanelCount}'.toLowerCase();
+        final needle = 'window_panels:${routeContext.windowPanelCount}'
+            .toLowerCase();
         if (!item.allTags.any((tag) => tag.toLowerCase() == needle)) {
           return false;
         }
@@ -366,9 +376,7 @@ class BuildInspirationGalleryViewUseCase {
         .where((item) => _matchesWindowSelection(item, routeContext))
         .toList(growable: false);
     if (strict.isNotEmpty) return strict;
-    final loose = source
-        .where(_isWindowsGalleryItem)
-        .toList(growable: false);
+    final loose = source.where(_isWindowsGalleryItem).toList(growable: false);
     if (loose.isNotEmpty) return loose;
     return List<InspirationGalleryItem>.from(source);
   }

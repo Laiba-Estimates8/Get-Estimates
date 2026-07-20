@@ -1,5 +1,5 @@
+import 'package:app/features/auth/domain/entities/auth_session_user.dart';
 import 'package:app/features/auth/domain/repositories/auth_session_repository.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 
 class VerifyPhoneNumberUseCase {
   VerifyPhoneNumberUseCase(this._repository);
@@ -9,10 +9,10 @@ class VerifyPhoneNumberUseCase {
   Future<void> call({
     required String phoneNumber,
     Duration timeout = const Duration(seconds: 60),
-    required PhoneVerificationCompleted verificationCompleted,
-    required PhoneVerificationFailed verificationFailed,
-    required PhoneCodeSent codeSent,
-    required PhoneCodeAutoRetrievalTimeout codeAutoRetrievalTimeout,
+    required AuthPhoneVerificationCompleted verificationCompleted,
+    required AuthPhoneVerificationFailed verificationFailed,
+    required AuthPhoneCodeSent codeSent,
+    required AuthPhoneCodeAutoRetrievalTimeout codeAutoRetrievalTimeout,
     int? forceResendingToken,
   }) {
     return _repository.verifyPhoneNumber(
