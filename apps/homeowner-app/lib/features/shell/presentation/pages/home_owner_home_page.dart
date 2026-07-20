@@ -4040,7 +4040,7 @@ class _EstimatorCardState extends State<_EstimatorCard>
   }
 }
 
-class _VerifiedFabricatorsSection extends StatelessWidget {
+class _VerifiedFabricatorsSection extends StatefulWidget {
   const _VerifiedFabricatorsSection({
     required this.data,
     required this.height,
@@ -4052,6 +4052,93 @@ class _VerifiedFabricatorsSection extends StatelessWidget {
   final double height;
   final double horizontalPadding;
   final HomeownerDashboardSupport dashboardSupport;
+
+  @override
+  State<_VerifiedFabricatorsSection> createState() =>
+      _VerifiedFabricatorsSectionState();
+}
+
+class _VerifiedFabricatorsSectionState
+    extends State<_VerifiedFabricatorsSection>
+    with WidgetsBindingObserver {
+  final ScrollController _scrollController = ScrollController();
+  Timer? _autoAdvanceTimer;
+  DateTime _lastManualScrollAt = DateTime.fromMillisecondsSinceEpoch(0);
+  bool _autoAdvanceEnabled = false;
+
+  ResponsivePageData get data => widget.data;
+  double get height => widget.height;
+  double get horizontalPadding => widget.horizontalPadding;
+  HomeownerDashboardSupport get dashboardSupport => widget.dashboardSupport;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _startAutoAdvance();
+  }
+
+  void _startAutoAdvance() {
+    _autoAdvanceTimer?.cancel();
+    _autoAdvanceTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (!_autoAdvanceEnabled || !_scrollController.hasClients) return;
+      if (DateTime.now().difference(_lastManualScrollAt) <
+          const Duration(seconds: 3)) {
+        return;
+      }
+      final position = _scrollController.position;
+      if (position.maxScrollExtent <= 1) return;
+      if (position.pixels >= position.maxScrollExtent - 1) {
+        _scrollController.jumpTo(0);
+        return;
+      }
+      final step = (data.width * 0.4).clamp(112.0, 190.0);
+      unawaited(
+        _scrollController.animateTo(
+          min(position.pixels + step, position.maxScrollExtent),
+          duration: const Duration(milliseconds: 650),
+          curve: Curves.easeOutCubic,
+        ),
+      );
+    });
+  }
+
+  void _setAutoAdvanceEnabled(bool enabled) {
+    if (_autoAdvanceEnabled == enabled) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _autoAdvanceEnabled = enabled;
+    });
+  }
+
+  bool _trackManualScroll(ScrollNotification notification) {
+    if (notification is ScrollStartNotification &&
+        notification.dragDetails != null) {
+      _lastManualScrollAt = DateTime.now();
+    } else if (notification is ScrollUpdateNotification &&
+        notification.dragDetails != null) {
+      _lastManualScrollAt = DateTime.now();
+    } else if (notification is ScrollEndNotification) {
+      _lastManualScrollAt = DateTime.now();
+    }
+    return false;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _startAutoAdvance();
+    } else {
+      _autoAdvanceTimer?.cancel();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _autoAdvanceTimer?.cancel();
+    _scrollController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -4106,6 +4193,7 @@ class _VerifiedFabricatorsSection extends StatelessWidget {
                 final records =
                     snapshot.data ??
                     const <HomeownerVerifiedFabricatorRecord>[];
+                _setAutoAdvanceEnabled(records.length > 2);
                 if (records.isEmpty) {
                   return _VerifiedFabricatorsEmptyState(
                     data: data,
@@ -4115,20 +4203,29 @@ class _VerifiedFabricatorsSection extends StatelessWidget {
                         : 'Verified fabricators will appear here soon.',
                   );
                 }
-                return ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  clipBehavior: Clip.none,
-                  padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
-                  itemCount: records.length,
-                  separatorBuilder: (_, _) => SizedBox(width: cardGap),
-                  itemBuilder: (context, index) {
-                    return _VerifiedFabricatorCard(
-                      data: data,
-                      fabricator: records[index],
-                      side: cardSide,
-                    );
-                  },
+                return Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: NotificationListener<ScrollNotification>(
+                    onNotification: _trackManualScroll,
+                    child: ListView.separated(
+                      controller: _scrollController,
+                      scrollDirection: Axis.horizontal,
+                      physics: const BouncingScrollPhysics(),
+                      clipBehavior: Clip.none,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: horizontalPadding,
+                      ),
+                      itemCount: records.length,
+                      separatorBuilder: (_, _) => SizedBox(width: cardGap),
+                      itemBuilder: (context, index) {
+                        return _VerifiedFabricatorCard(
+                          data: data,
+                          fabricator: records[index],
+                          side: cardSide,
+                        );
+                      },
+                    ),
+                  ),
                 );
               },
             ),
