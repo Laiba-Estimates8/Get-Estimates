@@ -15,10 +15,15 @@ import { useMemo, useState } from "react";
 import { adminSignOut, isDemoAdminUser } from "../firebase/auth";
 import brandLogo from "../../../../apps/homeowner-app/assets/images/home_owner_logo.png";
 import collapsedLogo from "../../../../apps/homeowner-app/assets/images/ls_page_3_logo.png";
-import doorsGateIconPng from "../../../../apps/homeowner-app/assets/images/home_owner_doors_gate_category_icon@3x.png";
+import mainGateIconPng from "../../../../apps/homeowner-app/assets/icons_260715/main_gate.png";
+import entranceDoorIconPng from "../../../../apps/homeowner-app/assets/icons_260715/entrance_door.png";
+import roomDoorIconPng from "../../../../apps/homeowner-app/assets/icons_260715/room_door.png";
 import windowsIconPng from "../../../../apps/homeowner-app/assets/images/home_owner_windows_icon@3x.png";
-import railingsGrillsIconPng from "../../../../apps/homeowner-app/assets/images/home_owner_safety_grills_icon@3x.png";
-import wardrobePanelsIconPng from "../../../../apps/homeowner-app/assets/images/home_owner_wardrobes_panels_icon@3x.png";
+import railingsIconPng from "../../../../apps/homeowner-app/assets/icons_260715/railings.png";
+import safetyGrillsIconPng from "../../../../apps/homeowner-app/assets/icons_260715/grills.png";
+import kitchenCabinetsIconPng from "../../../../apps/homeowner-app/assets/icons_260715/kitchen_wardrobe.png";
+import clothingWardrobeIconPng from "../../../../apps/homeowner-app/assets/icons_260715/clothing_wardrobe.png";
+import wardrobePanelsIconPng from "../../../../apps/homeowner-app/assets/icons_260715/aluminium_panel.png";
 import spaceDesignerIconPng from "../../../../apps/homeowner-app/assets/images/home_owner_space_designer_icon@3x.png";
 import ceilingsIconPng from "../../../../apps/homeowner-app/assets/images/home_owner_ceilings_icon@3x.png";
 import architectureIconPng from "../../../../apps/homeowner-app/assets/images/home_owner_architecture_icon@3x.png";
@@ -357,9 +362,21 @@ function LogOffIcon() {
 const mainNav = [
   { to: "/", label: "Dashboard", iconType: "home" },
   {
-    to: "/homeowner/doors_gate",
-    label: "Doors & Gate",
-    iconImg: doorsGateIconPng,
+    to: "/homeowner/main_gate",
+    label: "Main Gates",
+    iconImg: mainGateIconPng,
+    preserveIconColors: true,
+  },
+  {
+    to: "/homeowner/entrance_door",
+    label: "Entrance Doors",
+    iconImg: entranceDoorIconPng,
+    preserveIconColors: true,
+  },
+  {
+    to: "/homeowner/room_door",
+    label: "Room Doors",
+    iconImg: roomDoorIconPng,
     preserveIconColors: true,
   },
   {
@@ -369,14 +386,32 @@ const mainNav = [
     preserveIconColors: true,
   },
   {
-    to: "/homeowner/railings_grills",
-    label: "Railings & Grills",
-    iconImg: railingsGrillsIconPng,
+    to: "/homeowner/railings",
+    label: "Railings",
+    iconImg: railingsIconPng,
     preserveIconColors: true,
   },
   {
-    to: "/homeowner/wardrobe_panels",
-    label: "Wardrobe & Panels",
+    to: "/homeowner/safety_grills",
+    label: "Safety Grills",
+    iconImg: safetyGrillsIconPng,
+    preserveIconColors: true,
+  },
+  {
+    to: "/homeowner/kitchen_wardrobe",
+    label: "Kitchen Cabinets",
+    iconImg: kitchenCabinetsIconPng,
+    preserveIconColors: true,
+  },
+  {
+    to: "/homeowner/clothing_wardrobe",
+    label: "Clothing Wardrobe",
+    iconImg: clothingWardrobeIconPng,
+    preserveIconColors: true,
+  },
+  {
+    to: "/homeowner/aluminum_panel",
+    label: "Wardrobe Panels",
     iconImg: wardrobePanelsIconPng,
     preserveIconColors: true,
   },
