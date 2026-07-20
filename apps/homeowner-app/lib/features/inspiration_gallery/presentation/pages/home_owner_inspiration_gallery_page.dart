@@ -36,6 +36,41 @@ String _descriptionHtmlFallback(String html, String text) {
       .join();
 }
 
+String? _defaultFlowKindForPromotedCategory(String rawCategoryId) {
+  return switch (rawCategoryId.trim().toLowerCase()) {
+    'main_gate' => 'mainGate',
+    'entrance_door' => 'entranceDoor',
+    'room_door' => 'roomDoor',
+    'windows' => 'windowEstimate',
+    'railings' || 'safety_grills' => 'safetyGrills',
+    'kitchen_wardrobe' => 'kitchenWardrobe',
+    'clothing_wardrobe' => 'clothingWardrobe',
+    'aluminum_panel' => 'aluminumPanel',
+    'space_designer' => 'spaceDesigner',
+    'ceilings' => 'ceilings',
+    'architecture' => 'exteriorPlotAll',
+    _ => null,
+  };
+}
+
+String _defaultFlowLabelForPromotedCategory(String rawCategoryId) {
+  return switch (rawCategoryId.trim().toLowerCase()) {
+    'main_gate' => 'Main Gate',
+    'entrance_door' => 'Entrance Door',
+    'room_door' => 'Room Door',
+    'windows' => 'Windows',
+    'railings' => 'Railings',
+    'safety_grills' => 'Safety Grills',
+    'kitchen_wardrobe' => 'Kitchen Cabinets',
+    'clothing_wardrobe' => 'Clothing Wardrobe',
+    'aluminum_panel' => 'Wardrobe Panels',
+    'space_designer' => 'Space Designer',
+    'ceilings' => 'Ceilings',
+    'architecture' => 'Architecture',
+    _ => '',
+  };
+}
+
 class HomeOwnerInspirationGalleryPage extends StatefulWidget {
   const HomeOwnerInspirationGalleryPage({super.key});
 
@@ -1497,8 +1532,21 @@ class _HomeOwnerInspirationGalleryPageState
   void _onTapGalleryItem(_GalleryItemData item) {
     final args = RouteArgs.fromContext(context);
     final windowEstimates = args['windowEstimates'];
-    final flowKind = RouteArgs.string(args, 'flowKind');
-    final flowLabel = RouteArgs.string(args, 'flowLabel') ?? '';
+    final routeFlowKind = RouteArgs.string(args, 'flowKind');
+    final itemPromotedCategoryId = _promotedCategoryId(
+      item.categoryId,
+      item.subCategoryId,
+    );
+    final selectedCategoryId = _filterCategoryId.trim().isNotEmpty
+        ? _filterCategoryId.trim()
+        : itemPromotedCategoryId;
+    final flowKind =
+        routeFlowKind ??
+        _defaultFlowKindForPromotedCategory(selectedCategoryId);
+    final routeFlowLabel = RouteArgs.string(args, 'flowLabel') ?? '';
+    final flowLabel = routeFlowLabel.trim().isNotEmpty
+        ? routeFlowLabel
+        : _defaultFlowLabelForPromotedCategory(selectedCategoryId);
     final spaceRoomId = RouteArgs.string(args, 'spaceRoomId') ?? '';
     final exteriorPlotId = RouteArgs.string(args, 'exteriorPlotId') ?? '';
     final ceilingRoomIdArg = RouteArgs.string(args, 'ceilingRoomId') ?? '';
@@ -1509,12 +1557,15 @@ class _HomeOwnerInspirationGalleryPageState
     final isEntranceDoorFlow = flowKind == 'entranceDoor';
     final isRoomDoorFlow = flowKind == 'roomDoor';
     final isCeilingsFlow = flowKind == 'ceilings';
-    final materialType = RouteArgs.string(args, 'materialType') ?? '';
+    final materialType =
+        RouteArgs.string(args, 'materialType') ??
+        (flowKind == 'windowEstimate' ? 'Aluminum' : '');
     final windowTypeIdArg = RouteArgs.string(args, 'windowTypeId') ?? '';
     final windowPanelCountArg =
         RouteArgs.intValue(args, 'windowPanelCount') ?? 0;
     final galleryFirstToMeasurements =
-        RouteArgs.boolValue(args, 'galleryFirstToMeasurements') ?? false;
+        RouteArgs.boolValue(args, 'galleryFirstToMeasurements') ??
+        (flowKind == 'windowEstimate' && windowEstimates == null);
     final homeownerEstimateName = RouteArgs.string(args, 'estimateName');
     final homeownerFolderIconId =
         EstimateFolderIcons.resolvedIdFromArgumentsMap(args);
@@ -1558,7 +1609,12 @@ class _HomeOwnerInspirationGalleryPageState
         'isCeilingsFlow': isCeilingsFlow,
         'flowKind': flowKind,
         'flowLabel': flowLabel,
-        'railingsGrillsLine': RouteArgs.string(args, 'railingsGrillsLine'),
+        'railingsGrillsLine':
+            RouteArgs.string(args, 'railingsGrillsLine') ??
+            (selectedCategoryId == 'railings' ||
+                    selectedCategoryId == 'safety_grills'
+                ? selectedCategoryId
+                : null),
         'spaceRoomId': spaceRoomId,
         'exteriorPlotId': exteriorPlotId,
         'ceilingRoomId': ceilingRoomIdArg,
