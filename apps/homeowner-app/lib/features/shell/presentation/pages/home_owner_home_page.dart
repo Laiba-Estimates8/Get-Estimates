@@ -151,7 +151,16 @@ Future<void> _navigateHomeQuickTab(
       );
       return;
     case 'windows':
-      await AppRouter.push(context, AppRouter.homeOwnerWindowEstimate);
+      await AppRouter.push(
+        context,
+        AppRouter.homeOwnerInspirationGallery,
+        arguments: const {
+          'flowKind': 'windowEstimate',
+          'flowLabel': 'Windows',
+          'materialType': 'UPVC',
+          'galleryFirstToMeasurements': true,
+        },
+      );
       return;
     case 'railings':
     case 'safety_grills':

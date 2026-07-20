@@ -119,7 +119,13 @@ class _HomeOwnerLetsCalculatePageState
                         } else if (i == 1) {
                           AppRouter.push(
                             context,
-                            AppRouter.homeOwnerWindowEstimate,
+                            AppRouter.homeOwnerInspirationGallery,
+                            arguments: const {
+                              'flowKind': 'windowEstimate',
+                              'flowLabel': 'Windows',
+                              'materialType': 'UPVC',
+                              'galleryFirstToMeasurements': true,
+                            },
                           );
                         } else if (i == 2) {
                           AppRouter.push(

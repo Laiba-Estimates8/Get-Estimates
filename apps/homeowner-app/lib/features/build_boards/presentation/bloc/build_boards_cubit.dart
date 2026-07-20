@@ -41,6 +41,21 @@ class BuildBoardsCubit extends Cubit<BuildBoardsState> {
     emit(state.copyWith(boards: updated));
   }
 
+  void updateBoardCategory(String id, String category) {
+    final updated = state.boards.map((board) {
+      if (board.id != id) return board;
+      final track = board.type == 'scratch'
+          ? 'Build from Scratch'
+          : 'Remodel & Renovation';
+      return board.copyWith(
+        title: category,
+        category: category,
+        description: '$track · $category',
+      );
+    }).toList();
+    emit(state.copyWith(boards: updated));
+  }
+
   void duplicateBoard(String id) {
     final original = state.boards.firstWhere((b) => b.id == id);
     final duplicate = original.copyWith(

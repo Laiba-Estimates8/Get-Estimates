@@ -528,7 +528,10 @@ class AppRouter {
         final mode = RouteArgs.string(args, 'mode') == 'renovation'
             ? HomeownerBuildCategoryMode.renovation
             : HomeownerBuildCategoryMode.build;
-        return HomeownerBuildCategoriesPage(mode: mode);
+        return HomeownerBuildCategoriesPage(
+          mode: mode,
+          initialCategory: RouteArgs.string(args, 'initialCategory'),
+        );
       case homeOwnerWindowEstimate:
         return const HomeOwnerWindowEstimatePage();
       case homeOwnerWindowEstimateDetails:

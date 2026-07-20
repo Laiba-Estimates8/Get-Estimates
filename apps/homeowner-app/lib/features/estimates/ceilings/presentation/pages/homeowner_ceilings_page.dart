@@ -340,7 +340,7 @@ class _HomeOwnerCeilingsPageState extends State<HomeOwnerCeilingsPage> {
   }
 }
 
-class _CeilingRoomCard extends StatelessWidget {
+class _CeilingRoomCard extends StatefulWidget {
   const _CeilingRoomCard({
     required this.data,
     required this.item,
@@ -354,98 +354,147 @@ class _CeilingRoomCard extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  State<_CeilingRoomCard> createState() => _CeilingRoomCardState();
+}
+
+class _CeilingRoomCardState extends State<_CeilingRoomCard> {
+  bool _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
+    final data = widget.data;
+    final item = widget.item;
+    final selected = widget.selected;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final url = item.imageUrl;
     final isTablet = data.width >= 700;
-    return Align(
-      alignment: Alignment.center,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: isTablet ? 560.0 : double.infinity,
-        ),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(data.sr(8)),
-          child: Container(
-            width: double.infinity,
-            padding: EdgeInsets.symmetric(
-              horizontal: isTablet
-                  ? data.sx(14).clamp(14.0, 18.0)
-                  : data.sx(18),
-              vertical: isTablet ? data.sy(14).clamp(12.0, 16.0) : data.sy(18),
-            ),
-            decoration: BoxDecoration(
-              color: selected
-                  ? null
-                  : (isDark
-                        ? AppColors.darkSurface
-                        : HomeOwnerMintSheetColors.sheetCard),
-              gradient: selected ? AppColors.primaryGrGradient : null,
-              borderRadius: BorderRadius.circular(data.sr(8)),
-              border: Border.all(
-                color: HomeOwnerMintSheetColors.innerCardBorderOf(context),
-                width: 1,
+    return AnimatedScale(
+      scale: _pressed ? 0.975 : 1,
+      duration: const Duration(milliseconds: 120),
+      curve: Curves.easeOutCubic,
+      child: Align(
+        alignment: Alignment.center,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: isTablet ? 560.0 : double.infinity,
+          ),
+          child: InkWell(
+            onTap: widget.onTap,
+            onHighlightChanged: (value) => setState(() => _pressed = value),
+            borderRadius: BorderRadius.circular(data.sr(8)),
+            child: Container(
+              width: double.infinity,
+              padding: EdgeInsets.symmetric(
+                horizontal: isTablet
+                    ? data.sx(14).clamp(14.0, 18.0)
+                    : data.sx(18),
+                vertical: isTablet
+                    ? data.sy(14).clamp(12.0, 16.0)
+                    : data.sy(18),
               ),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x0D000000),
-                  blurRadius: 2,
-                  offset: Offset(0, 1),
+              decoration: BoxDecoration(
+                color: selected
+                    ? null
+                    : (isDark
+                          ? AppColors.darkSurface
+                          : HomeOwnerMintSheetColors.sheetCard),
+                gradient: selected ? AppColors.primaryGrGradient : null,
+                borderRadius: BorderRadius.circular(data.sr(8)),
+                border: Border.all(
+                  color: HomeOwnerMintSheetColors.innerCardBorderOf(context),
+                  width: 1,
                 ),
-              ],
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: isTablet
-                      ? data.sr(42).clamp(38.0, 44.0)
-                      : data.sr(48).clamp(44.0, 48.0),
-                  height: isTablet
-                      ? data.sr(42).clamp(38.0, 44.0)
-                      : data.sr(48).clamp(44.0, 48.0),
-                  decoration: BoxDecoration(
-                    color: item.iconBg,
-                    shape: BoxShape.circle,
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x0D000000),
+                    blurRadius: 2,
+                    offset: Offset(0, 1),
                   ),
-                  clipBehavior: Clip.antiAlias,
-                  child: url != null && url.isNotEmpty
-                      ? FirestoreImage(
-                          uri: url,
-                          fit: BoxFit.cover,
-                          placeholder: Icon(
-                            item.icon,
-                            color: item.iconColor,
-                            size: isTablet
-                                ? data.sr(20).clamp(18.0, 22.0)
-                                : data.sr(24).clamp(20.0, 24.0),
-                          ),
-                        )
-                      : _buildRoomIconGlyph(data, item),
-                ),
-                SizedBox(
-                  width: isTablet ? data.sx(12).clamp(10.0, 14.0) : data.sx(16),
-                ),
-                Expanded(
-                  child: Text(
-                    item.label,
-                    style: TextStyle(
-                      fontSize: isTablet
-                          ? data.sp(15).clamp(13.0, 15.0)
-                          : data.sp(16).clamp(14.0, 16.0),
-                      fontWeight: FontWeight.w600,
-                      color: selected
-                          ? Colors.white
-                          : (isDark ? AppColors.darkText : AppColors.text),
+                ],
+              ),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: data.sr(72).clamp(64.0, 74.0),
+                    height: data.sr(72).clamp(64.0, 74.0),
+                    child: url != null && url.isNotEmpty
+                        ? FirestoreImage(
+                            uri: url,
+                            fit: BoxFit.contain,
+                            placeholder: _localRoomIcon(data, item),
+                          )
+                        : _localRoomIcon(data, item),
+                  ),
+                  SizedBox(
+                    width: isTablet
+                        ? data.sx(12).clamp(10.0, 14.0)
+                        : data.sx(16),
+                  ),
+                  Expanded(
+                    child: Text(
+                      item.label,
+                      style: TextStyle(
+                        fontSize: isTablet
+                            ? data.sp(15).clamp(13.0, 15.0)
+                            : data.sp(16).clamp(14.0, 16.0),
+                        fontWeight: FontWeight.w600,
+                        color: selected
+                            ? Colors.white
+                            : (isDark ? AppColors.darkText : AppColors.text),
+                      ),
                     ),
                   ),
-                ),
-              ],
+                  Container(
+                    width: data.sr(32),
+                    height: data.sr(32),
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? Colors.white.withValues(alpha: 0.18)
+                          : AppColors.primaryGrStart.withValues(alpha: 0.09),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.arrow_forward_rounded,
+                      size: data.sr(17),
+                      color: selected ? Colors.white : AppColors.primaryGrEnd,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
       ),
     );
+  }
+
+  static Widget _localRoomIcon(ResponsivePageData data, _CeilingRoomItem item) {
+    return Image.asset(
+      _localRoomAsset(item.id),
+      width: data.sr(72).clamp(64.0, 74.0),
+      height: data.sr(72).clamp(64.0, 74.0),
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.high,
+      errorBuilder: (_, _, _) => _buildRoomIconGlyph(data, item),
+    );
+  }
+
+  static String _localRoomAsset(String id) {
+    const assets = <String, String>{
+      'kitchen': 'assets/images/space_room_kitchen_3d.png',
+      'living_room': 'assets/images/space_room_living_room_3d.png',
+      'bedroom': 'assets/images/space_room_bedroom_3d.png',
+      'home_office': 'assets/images/space_room_home_office_3d.png',
+      'bathroom': 'assets/images/space_room_bathroom_3d.png',
+      'dining_room': 'assets/images/space_room_dining_room_3d.png',
+      'study_room': 'assets/images/space_room_study_room_3d.png',
+      'restaurant': 'assets/images/space_room_restaurant_3d.png',
+      'gaming_room': 'assets/images/space_room_gaming_room_3d.png',
+      'office': 'assets/images/space_room_office_3d.png',
+      'attic': 'assets/images/space_room_toilet_3d.png',
+      'toilet': 'assets/images/space_room_attic_3d.png',
+    };
+    return assets[id] ?? 'assets/images/space_room_living_room_3d.png';
   }
 
   /// Same as Space Designer: Firestore image wins; else embedded SVG; else Material.

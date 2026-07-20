@@ -1,4 +1,5 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/features/estimates/windows/presentation/support/window_estimate_new_tab_seed.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/architecture_gallery_slide.dart';
 import 'package:app/features/checkout/data/stores/architecture_layout_unlock_store.dart';
 import 'package:app/features/checkout/domain/entities/checkout_cart_item.dart';
@@ -63,6 +64,7 @@ class _InspirationProductDetailsViewModel {
     this.description = '',
     this.descriptionHtml = '',
     this.displayTags = const [],
+    this.technicalTags = const [],
     this.materialType = 'UPVC',
     this.isSafetyGrillsFlow = false,
     this.isMainGateFlow = false,
@@ -75,6 +77,7 @@ class _InspirationProductDetailsViewModel {
     this.ceilingRoomId,
     this.hideActionButtons = false,
     this.forceGalleryBackRoute = false,
+    this.galleryFirstToMeasurements = false,
 
     this.inspirationGalleryBackArguments = const <String, dynamic>{},
     this.homeownerEstimateName,
@@ -112,6 +115,7 @@ class _InspirationProductDetailsViewModel {
   final String description;
   final String descriptionHtml;
   final List<String> displayTags;
+  final List<String> technicalTags;
   final String materialType;
   final bool isSafetyGrillsFlow;
   final bool isMainGateFlow;
@@ -128,6 +132,7 @@ class _InspirationProductDetailsViewModel {
   final String? ceilingRoomId;
   final bool hideActionButtons;
   final bool forceGalleryBackRoute;
+  final bool galleryFirstToMeasurements;
   final Map<String, dynamic> inspirationGalleryBackArguments;
   final String? homeownerEstimateName;
   final String folderIconId;
@@ -150,6 +155,7 @@ class _InspirationProductDetailsViewModel {
       ..remove('description')
       ..remove('descriptionHtml')
       ..remove('displayTags')
+      ..remove('technicalTags')
       ..remove('homeownerEstimateName')
       ..remove('folderIconCodePoint')
       ..remove('folderIconId');
@@ -159,6 +165,12 @@ class _InspirationProductDetailsViewModel {
           ? rawDisplayTags.map((e) => e.toString())
           : const <String>[],
     );
+    final technicalTags =
+        (args['technicalTags'] as List?)
+            ?.map((e) => e.toString())
+            .where((e) => e.trim().isNotEmpty)
+            .toList() ??
+        const <String>[];
     final rawAlDrafts = args['panelDrafts'];
     final aluminumPanelDrafts = <Map<String, dynamic>>[];
     if (rawAlDrafts is List) {
@@ -201,6 +213,7 @@ class _InspirationProductDetailsViewModel {
       description: RouteArgs.string(args, 'description') ?? '',
       descriptionHtml: RouteArgs.string(args, 'descriptionHtml') ?? '',
       displayTags: displayTags,
+      technicalTags: technicalTags,
       materialType: RouteArgs.string(args, 'materialType') ?? 'UPVC',
       isSafetyGrillsFlow:
           RouteArgs.boolValue(args, 'isSafetyGrillsFlow') ?? false,
@@ -217,6 +230,8 @@ class _InspirationProductDetailsViewModel {
           RouteArgs.boolValue(args, 'hideProductActions') ?? false,
       forceGalleryBackRoute:
           RouteArgs.boolValue(args, 'forceGalleryBackRoute') ?? false,
+      galleryFirstToMeasurements:
+          RouteArgs.boolValue(args, 'galleryFirstToMeasurements') ?? false,
       inspirationGalleryBackArguments: galleryBackArgs,
       homeownerEstimateName: RouteArgs.string(args, 'homeownerEstimateName'),
       folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(args),
@@ -814,6 +829,73 @@ class _HomeOwnerInspirationProductDetailsPageState
     }
     list[idx] = m;
     return list;
+  }
+
+  List<Map<String, dynamic>> _galleryFirstWindowEstimates() {
+    final row = Map<String, dynamic>.from(defaultEmptyWindowEstimateRow());
+    final windowTypeId = _windowTypeIdFromSelection();
+    final panelCount = _windowPanelCountFromSelection(windowTypeId);
+    final glazingIndex = _glazingIndexFromSelection();
+    if (windowTypeId.isNotEmpty) row['window_type_id'] = windowTypeId;
+    row['window_panel_count'] = panelCount;
+    row['has_mesh'] = windowTypeId == 'fixed_window' ? false : panelCount >= 2;
+    row['glazing_index'] = glazingIndex;
+    row['window_name'] = w.title;
+    final url = (w.previewImageUrl ?? '').trim();
+    if (url.isNotEmpty) row['preview_image_url'] = url;
+    row['inspiration_design_id'] = w.designId;
+    final pid = w.productId?.trim() ?? '';
+    if (pid.isNotEmpty) row['inspiration_product_id'] = pid;
+    normalizeWindowEstimateGeorgianFields(row);
+    return [row];
+  }
+
+  String _windowTypeIdFromSelection() {
+    final tags = w.technicalTags.map((t) => t.toLowerCase().trim()).toList();
+    for (final tag in tags) {
+      if (!tag.startsWith('window_type:')) continue;
+      final value = tag.substring('window_type:'.length).trim();
+      if (value.isNotEmpty) return value;
+    }
+    final haystack = [
+      w.title,
+      w.description,
+      ...w.displayTags,
+      ...w.technicalTags,
+    ].join(' ').toLowerCase();
+    if (haystack.contains('sliding')) return 'sliding_window';
+    if (haystack.contains('hinged') || haystack.contains('casement')) {
+      return 'open_hinged_window';
+    }
+    if (haystack.contains('fixed')) return 'fixed_window';
+    return '';
+  }
+
+  int _windowPanelCountFromSelection(String windowTypeId) {
+    for (final tag in w.technicalTags) {
+      final lower = tag.toLowerCase().trim();
+      if (!lower.startsWith('window_panels:')) continue;
+      final parsed = int.tryParse(lower.substring('window_panels:'.length));
+      if (parsed != null && parsed > 0) return parsed;
+    }
+    if (windowTypeId == 'fixed_window') return 1;
+    return 2;
+  }
+
+  int _glazingIndexFromSelection() {
+    final haystack = [
+      w.title,
+      w.description,
+      ...w.displayTags,
+      ...w.technicalTags,
+    ].join(' ').toLowerCase();
+    if (haystack.contains('double glaze') ||
+        haystack.contains('double glazing') ||
+        haystack.contains('glazing:double') ||
+        haystack.contains('glaze:double')) {
+      return 1;
+    }
+    return 0;
   }
 
   void _openFullScreenGallery() {
@@ -2021,6 +2103,31 @@ class _HomeOwnerInspirationProductDetailsPageState
           'panelDrafts': [
             for (final m in w.aluminumPanelDrafts) Map<String, dynamic>.from(m),
           ],
+        },
+      );
+      return;
+    }
+    if (w.galleryFirstToMeasurements) {
+      final userTitle = (w.homeownerEstimateName ?? '').trim();
+      AppRouter.push(
+        context,
+        AppRouter.homeOwnerWindowEstimateDetails,
+        arguments: {
+          'windowCount': 1,
+          'selectedWindowIndex': 0,
+          'windowEstimates': _galleryFirstWindowEstimates(),
+          'materialType': w.materialType,
+          'galleryFirstToSummary': true,
+          'designId': w.designId,
+          'title': userTitle.isNotEmpty ? userTitle : w.title,
+          'previewImageAsset':
+              (w.previewImageUrl != null &&
+                  w.previewImageUrl!.trim().isNotEmpty)
+              ? w.previewImageUrl!.trim()
+              : w.previewImageAsset,
+          if (w.previewImageAssets != null && w.previewImageAssets!.isNotEmpty)
+            'previewImageAssets': w.previewImageAssets,
+          'folderIconId': w.folderIconId,
         },
       );
       return;

@@ -1443,6 +1443,8 @@ class _HomeOwnerInspirationGalleryPageState
     final windowTypeIdArg = RouteArgs.string(args, 'windowTypeId') ?? '';
     final windowPanelCountArg =
         RouteArgs.intValue(args, 'windowPanelCount') ?? 0;
+    final galleryFirstToMeasurements =
+        RouteArgs.boolValue(args, 'galleryFirstToMeasurements') ?? false;
     final homeownerEstimateName = RouteArgs.string(args, 'estimateName');
     final homeownerFolderIconId =
         EstimateFolderIcons.resolvedIdFromArgumentsMap(args);
@@ -1476,6 +1478,7 @@ class _HomeOwnerInspirationGalleryPageState
         'description': item.description,
         'descriptionHtml': item.descriptionHtml,
         'displayTags': item.displayTags,
+        'technicalTags': item.allTags,
         'windowEstimates': windowEstimates,
         'materialType': materialType,
         'isSafetyGrillsFlow': isSafetyGrillsFlow,
@@ -1492,6 +1495,7 @@ class _HomeOwnerInspirationGalleryPageState
         'wardrobeSubCategoryId': wardrobeSubCategoryId,
         'windowTypeId': windowTypeIdArg,
         'windowPanelCount': windowPanelCountArg,
+        'galleryFirstToMeasurements': galleryFirstToMeasurements,
         'hideProductActions': hideProductActions,
         if (homeownerEstimateName != null &&
             homeownerEstimateName.trim().isNotEmpty)

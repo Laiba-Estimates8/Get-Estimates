@@ -186,6 +186,11 @@ class _HomeOwnerWindowEstimateDetailsPageState
   /// When opened from **summary** (dims for window 2+): primary action pops merged rows
   /// and signals the summary to push **Window type** → gallery → summary again.
   bool _dimsBridgeToType = false;
+  bool _galleryFirstToSummary = false;
+  String _galleryFirstDesignId = '';
+  String _galleryFirstTitle = '';
+  String? _galleryFirstPreviewImageAsset;
+  List<String>? _galleryFirstPreviewImageAssets;
 
   /// Full rows from [windowEstimates] so [Navigator.pop] preserves keys not in
   /// [_WindowEstimateDraft.toJson] (e.g. inspiration preview, type ids).
@@ -211,17 +216,21 @@ class _HomeOwnerWindowEstimateDetailsPageState
     final width = FeetInchesConverter.splitFromFeetText(_widthController.text);
     _widthFeetController.text = width.feet == 0 ? '' : '${width.feet}';
     _widthInchesController.text = width.inches == 0 ? '' : '${width.inches}';
-    final height = FeetInchesConverter.splitFromFeetText(_heightController.text);
+    final height = FeetInchesConverter.splitFromFeetText(
+      _heightController.text,
+    );
     _heightFeetController.text = height.feet == 0 ? '' : '${height.feet}';
-    _heightInchesController.text =
-        height.inches == 0 ? '' : '${height.inches}';
+    _heightInchesController.text = height.inches == 0 ? '' : '${height.inches}';
   }
 
   void _updateMainDimensionFromSplit({required bool isWidth}) {
     final next = FeetInchesConverter.formatFeetText(
-      feetText: isWidth ? _widthFeetController.text : _heightFeetController.text,
-      inchesText:
-          isWidth ? _widthInchesController.text : _heightInchesController.text,
+      feetText: isWidth
+          ? _widthFeetController.text
+          : _heightFeetController.text,
+      inchesText: isWidth
+          ? _widthInchesController.text
+          : _heightInchesController.text,
     );
     final controller = isWidth ? _widthController : _heightController;
     if (controller.text == next) return;
@@ -365,6 +374,8 @@ class _HomeOwnerWindowEstimateDetailsPageState
           RouteArgs.boolValue(args, 'popToTypeWithEstimates') ?? false;
       _dimsBridgeToType =
           RouteArgs.boolValue(args, 'dimsBridgeToType') ?? false;
+      _galleryFirstToSummary =
+          RouteArgs.boolValue(args, 'galleryFirstToSummary') ?? false;
       final fromMap = RouteArgs.intValue(args, 'windowCount');
       if (fromMap != null) requestedCount = fromMap;
       final fromSelected = RouteArgs.intValue(args, 'selectedWindowIndex');
@@ -387,6 +398,16 @@ class _HomeOwnerWindowEstimateDetailsPageState
         _flowEstimateName = en.trim();
       }
       _flowFolderIconId = EstimateFolderIcons.resolvedIdFromArgumentsMap(args);
+      _galleryFirstDesignId = RouteArgs.string(args, 'designId') ?? '';
+      _galleryFirstTitle = RouteArgs.string(args, 'title') ?? '';
+      _galleryFirstPreviewImageAsset = RouteArgs.string(
+        args,
+        'previewImageAsset',
+      );
+      _galleryFirstPreviewImageAssets = RouteArgs.stringList(
+        args,
+        'previewImageAssets',
+      );
     }
     _incomingEstimatesSnapshot = incomingEstimates
         ?.map((row) => Map<String, dynamic>.from(row))
@@ -948,9 +969,8 @@ class _HomeOwnerWindowEstimateDetailsPageState
             feetController: _widthFeetController,
             inchesController: _widthInchesController,
             useFeetInchesEntry: true,
-            onFeetInchesChanged: () => _updateMainDimensionFromSplit(
-              isWidth: true,
-            ),
+            onFeetInchesChanged: () =>
+                _updateMainDimensionFromSplit(isWidth: true),
           ),
           if (_isMissing('Width')) ...[
             SizedBox(height: data.sy(6)),
@@ -967,9 +987,8 @@ class _HomeOwnerWindowEstimateDetailsPageState
             feetController: _heightFeetController,
             inchesController: _heightInchesController,
             useFeetInchesEntry: true,
-            onFeetInchesChanged: () => _updateMainDimensionFromSplit(
-              isWidth: false,
-            ),
+            onFeetInchesChanged: () =>
+                _updateMainDimensionFromSplit(isWidth: false),
           ),
           if (_isMissing('Height')) ...[
             SizedBox(height: data.sy(6)),
@@ -1392,6 +1411,30 @@ class _HomeOwnerWindowEstimateDetailsPageState
                 _popToCallerWithEstimates();
                 return;
               }
+              if (_galleryFirstToSummary) {
+                AppRouter.push(
+                  context,
+                  AppRouter.homeOwnerWindowEstimateSummary,
+                  arguments: {
+                    'designId': _galleryFirstDesignId,
+                    'title': _galleryFirstTitle.isNotEmpty
+                        ? _galleryFirstTitle
+                        : 'Window Design',
+                    'windowEstimates': _mergedEstimatesForPop(),
+                    if (_galleryFirstPreviewImageAsset != null &&
+                        _galleryFirstPreviewImageAsset!.trim().isNotEmpty)
+                      'previewImageAsset': _galleryFirstPreviewImageAsset!
+                          .trim(),
+                    if (_galleryFirstPreviewImageAssets != null &&
+                        _galleryFirstPreviewImageAssets!.isNotEmpty)
+                      'previewImageAssets': _galleryFirstPreviewImageAssets,
+                    'materialType': _selectedMaterial,
+                    'selectedWindowIndex': _selectedWindowIndex,
+                    'folderIconId': _flowFolderIconId,
+                  },
+                );
+                return;
+              }
               if (!_allWindowsComplete()) {
                 final firstBad = _windowDrafts.indexWhere(
                   (d) => _missingForDraft(d).isNotEmpty,
@@ -1468,67 +1511,67 @@ class _HomeOwnerWindowEstimateDetailsPageState
     if (!useFeetInchesEntry ||
         controller != _widthController && controller != _heightController) {
       return SizedBox(
-      height: data.sy(49).clamp(46.0, 50.0),
-      child: TextField(
-        controller: controller,
-        focusNode: controller == _widthController
-            ? _widthFocusNode
-            : controller == _heightController
-            ? _heightFocusNode
-            : null,
-        scrollPadding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(context).bottom + data.sy(24),
-        ),
-        keyboardType:
-            controller == _widthController || controller == _heightController
-            ? const TextInputType.numberWithOptions(decimal: true)
-            : TextInputType.text,
-        inputFormatters:
-            controller == _widthController || controller == _heightController
-            ? const <TextInputFormatter>[FeetTextInputFormatter()]
-            : null,
-        style: TextStyle(
-          color: isDark ? AppColors.darkText : const Color(0xFF646464),
-          fontSize: data.sp(14).clamp(13.0, 14.0),
-          fontWeight: FontWeight.w400,
-        ),
-        onChanged: (_) {
-          _persistActiveDraftFromInputs();
-          if (_highlightMissing.isNotEmpty) _recomputeMissingHighlights();
-        },
-        decoration: InputDecoration(
-          hintText: hint,
-          hintStyle: TextStyle(
-            color: isDark ? AppColors.darkMutedText : const Color(0xFF646464),
+        height: data.sy(49).clamp(46.0, 50.0),
+        child: TextField(
+          controller: controller,
+          focusNode: controller == _widthController
+              ? _widthFocusNode
+              : controller == _heightController
+              ? _heightFocusNode
+              : null,
+          scrollPadding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(context).bottom + data.sy(24),
+          ),
+          keyboardType:
+              controller == _widthController || controller == _heightController
+              ? const TextInputType.numberWithOptions(decimal: true)
+              : TextInputType.text,
+          inputFormatters:
+              controller == _widthController || controller == _heightController
+              ? const <TextInputFormatter>[FeetTextInputFormatter()]
+              : null,
+          style: TextStyle(
+            color: isDark ? AppColors.darkText : const Color(0xFF646464),
             fontSize: data.sp(14).clamp(13.0, 14.0),
+            fontWeight: FontWeight.w400,
           ),
-          contentPadding: EdgeInsets.symmetric(horizontal: data.sx(23)),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(data.sr(14)),
-            borderSide: BorderSide(
-              color: showError
-                  ? const Color(0xFFD13E3E)
-                  : (isDark ? AppColors.darkBorder : const Color(0xFFD7D7D7)),
+          onChanged: (_) {
+            _persistActiveDraftFromInputs();
+            if (_highlightMissing.isNotEmpty) _recomputeMissingHighlights();
+          },
+          decoration: InputDecoration(
+            hintText: hint,
+            hintStyle: TextStyle(
+              color: isDark ? AppColors.darkMutedText : const Color(0xFF646464),
+              fontSize: data.sp(14).clamp(13.0, 14.0),
             ),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(data.sr(14)),
-            borderSide: BorderSide(
-              color: showError
-                  ? const Color(0xFFD13E3E)
-                  : (isDark ? AppColors.darkText : const Color(0xFF4A5565)),
+            contentPadding: EdgeInsets.symmetric(horizontal: data.sx(23)),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(data.sr(14)),
+              borderSide: BorderSide(
+                color: showError
+                    ? const Color(0xFFD13E3E)
+                    : (isDark ? AppColors.darkBorder : const Color(0xFFD7D7D7)),
+              ),
             ),
-          ),
-          errorBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(data.sr(14)),
-            borderSide: const BorderSide(color: Color(0xFFD13E3E)),
-          ),
-          focusedErrorBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(data.sr(14)),
-            borderSide: const BorderSide(color: Color(0xFFD13E3E)),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(data.sr(14)),
+              borderSide: BorderSide(
+                color: showError
+                    ? const Color(0xFFD13E3E)
+                    : (isDark ? AppColors.darkText : const Color(0xFF4A5565)),
+              ),
+            ),
+            errorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(data.sr(14)),
+              borderSide: const BorderSide(color: Color(0xFFD13E3E)),
+            ),
+            focusedErrorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(data.sr(14)),
+              borderSide: const BorderSide(color: Color(0xFFD13E3E)),
+            ),
           ),
         ),
-      ),
       );
     }
     return Row(
@@ -1582,8 +1625,9 @@ class _HomeOwnerWindowEstimateDetailsPageState
                 final parsed = int.tryParse(value) ?? 0;
                 if (parsed > 11) {
                   inchesController?.text = '11';
-                  inchesController?.selection =
-                      const TextSelection.collapsed(offset: 2);
+                  inchesController?.selection = const TextSelection.collapsed(
+                    offset: 2,
+                  );
                 }
                 onFeetInchesChanged?.call();
                 _persistActiveDraftFromInputs();
