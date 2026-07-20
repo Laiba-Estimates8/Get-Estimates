@@ -458,6 +458,7 @@ class AppRouter {
           heightText: RouteArgs.string(args, 'height') ?? '0',
           pillarOption:
               RouteArgs.string(args, 'pillarOption') ?? 'Without MS Pillar',
+          automaticGate: RouteArgs.boolValue(args, 'automaticGate') ?? false,
           previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
           previewImageAssets: RouteArgs.stringList(args, 'previewImageAssets'),
           flowLabel: RouteArgs.string(args, 'flowLabel'),
@@ -546,7 +547,7 @@ class AppRouter {
           windowEstimates: RouteArgs.list(args, 'windowEstimates'),
           previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
           previewImageAssets: RouteArgs.stringList(args, 'previewImageAssets'),
-          materialType: RouteArgs.string(args, 'materialType') ?? 'UPVC',
+          materialType: RouteArgs.string(args, 'materialType') ?? 'Aluminum',
           folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(args),
           initialSelectedWindowIndex: RouteArgs.intValue(
             args,

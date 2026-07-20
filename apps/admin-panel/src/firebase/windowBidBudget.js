@@ -8,6 +8,7 @@ import {
   evaluateFormulaType,
   findMatchingAluminumSectionRows,
   findMatchingColorAddonRow,
+  findMatchingGeorgianBarRow,
   findMatchingGlassRow,
   glassCodeFromParts,
   normalizeGlassColorId,
@@ -77,7 +78,6 @@ function glassColorLabel(w) {
   const i = typeof idx === "number" ? idx : parseInt(String(idx ?? ""), 10);
   if (i < 0) return "Clear";
   const thick = String(w.glass_thickness ?? "").trim();
-  const list = thick === "8mm" ? GLASS_8MM : []; // simplified: 6mm uses kAluminumGlassColors in app
   if (thick === "8mm" && i < GLASS_8MM.length) return GLASS_8MM[i];
   return "Clear";
 }
@@ -179,9 +179,22 @@ function isGlassTempered(glassTypeRaw) {
   return s.includes("tamper");
 }
 
+function georgianBarDesignId(estimate) {
+  if (glazingIndex(estimate) !== 1 || estimate.is_georgian_bar_enabled !== true) return null;
+  const explicit = String(estimate.georgian_bar_design_id ?? "").trim().toLowerCase();
+  if (explicit) return explicit;
+  const rawIndex = estimate.georgian_bar_design_index;
+  if (rawIndex == null || String(rawIndex).trim() === "") return null;
+  const index = Number(rawIndex);
+  return ["grid_2x2", "grid_3x3", "grid_2x3", "grid_3x2"][index] ?? null;
+}
+
 function createDocHelpers(merged) {
   const baseInstallationFeePkr = Number(merged.baseInstallationFeePkr ?? 0) || 0;
   const meshZigzagHingedPkrSqft = Number(merged.meshZigzagHingedPkrSqft ?? 750) || 0;
+  const meshSlidingPkrSqft = Number(
+    merged.meshSlidingPkrSqft ?? meshZigzagHingedPkrSqft,
+  ) || 0;
   const glassPricing = merged.glassPricing && typeof merged.glassPricing === "object" ? merged.glassPricing : {};
   const aluminumRates =
     merged.aluminumRates && typeof merged.aluminumRates === "object" ? merged.aluminumRates : {};
@@ -192,6 +205,9 @@ function createDocHelpers(merged) {
   const aluminumSectionPricesV2 = Array.isArray(merged.aluminumSectionPricesV2) ? merged.aluminumSectionPricesV2 : [];
   const aluminumColorAddonRowsV2 = Array.isArray(merged.aluminumColorAddonRowsV2)
     ? merged.aluminumColorAddonRowsV2
+    : [];
+  const georgianBarRateRowsV2 = Array.isArray(merged.georgianBarRateRowsV2)
+    ? merged.georgianBarRateRowsV2
     : [];
   const glassRateRowsV2 = Array.isArray(merged.glassRateRowsV2) ? merged.glassRateRowsV2 : [];
   const upvcPricing = merged.upvcPricing && typeof merged.upvcPricing === "object" ? merged.upvcPricing : {};
@@ -323,6 +339,18 @@ function operationLabelFromEstimate(estimate) {
     return value > 0 ? value * areaSqFtValue : 0;
   }
 
+  function georgianBarTotalV2(estimate, brandKey) {
+    const designId = georgianBarDesignId(estimate);
+    if (!designId || !georgianBarRateRowsV2.length) return 0;
+    const row = findMatchingGeorgianBarRow(georgianBarRateRowsV2, brandKey, designId);
+    if (!row) return 0;
+    const width = parseFeet(estimate.width ?? estimate.widthText ?? "");
+    const height = parseFeet(estimate.height ?? estimate.heightText ?? "");
+    const rft = evaluateFormulaType(row.formulaType, width, height, row.formulaRule);
+    const pricePerRft = Number(row.pricePerRft ?? row.sourcePricePerRft ?? 0) || 0;
+    return rft * pricePerRft;
+  }
+
   function windowClearGlassPkrSqft(materialType, w) {
     const gi = glazingIndex(w);
     const tempered = isGlassTempered(w.glass_type);
@@ -395,9 +423,15 @@ function operationLabelFromEstimate(estimate) {
     }
 
     const clear = glassTotalV2(estimate, materialType, area) || (windowClearGlassPkrSqft(materialType, wGlass) + windowGlassColorAddonPkrSqft(wGlass)) * area;
-    const meshAdd = mesh ? meshZigzagHingedPkrSqft * area : 0;
+    const meshRate = opening === "fixed"
+      ? 0
+      : opening === "hinged"
+        ? meshZigzagHingedPkrSqft
+        : meshSlidingPkrSqft;
+    const meshAdd = mesh ? meshRate * area : 0;
+    const georgianAdd = materialType === "Aluminum" ? georgianBarTotalV2(estimate, brandKey) : 0;
     if (area <= 0) return baseInstallationFeePkr;
-    return baseInstallationFeePkr + frame + clear + meshAdd;
+    return baseInstallationFeePkr + frame + clear + meshAdd + georgianAdd;
   }
 
   return { totalPkrForBrand };

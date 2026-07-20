@@ -157,7 +157,7 @@ Future<void> _navigateHomeQuickTab(
         arguments: const {
           'flowKind': 'windowEstimate',
           'flowLabel': 'Windows',
-          'materialType': 'UPVC',
+          'materialType': 'Aluminum',
           'galleryFirstToMeasurements': true,
         },
       );

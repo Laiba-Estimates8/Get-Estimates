@@ -94,5 +94,48 @@ void main() {
       expect(listing.title, 'Kitchen Windows');
       expect(listing.tags, ['windows', 'UPVC']);
     });
+
+    test('reads the homeowner Windows marketplace payload shape', () {
+      final payload = <String, dynamic>{
+        'materialType': 'Aluminum',
+        'windowNames': <String>['Bedroom', 'Kitchen'],
+        'windowEstimates': <Map<String, dynamic>>[
+          <String, dynamic>{'width': '6 ft', 'height': '5 ft'},
+          <String, dynamic>{'width': '4 ft', 'height': '3 ft'},
+        ],
+      };
+
+      expect(fabricatorWindowsLine('windows', payload), '2 windows');
+      expect(fabricatorWindowSizeLine(payload), '6 ft × 5 ft + 1 more');
+      expect(fabricatorWindowPayloadTags(payload), <String>['Aluminum']);
+    });
+
+    test('reads area-based and wardrobe marketplace payload shapes', () {
+      final gate = <String, dynamic>{
+        'flowLabel': 'Main Gate',
+        'lengthText': '12 ft',
+        'heightText': '7 ft',
+        'pillarOption': 'With MS Pillar',
+        'automaticGate': true,
+      };
+      expect(fabricatorWindowsLine('main_gate', gate), 'Main Gate');
+      expect(fabricatorWindowSizeLine(gate), '12 ft × 7 ft');
+      expect(fabricatorWindowPayloadTags(gate), <String>[
+        'With MS Pillar',
+        'Automatic Gate',
+      ]);
+
+      final panels = <String, dynamic>{
+        'flowLabel': 'Wardrobe Panels',
+        'lengthText': '3 ft',
+        'heightText': '7 ft',
+        'panelCount': 3,
+      };
+      expect(
+        fabricatorWindowsLine('wardrobe_panels_aluminum', panels),
+        '3 panels',
+      );
+      expect(fabricatorWindowSizeLine(panels), '3 ft × 7 ft');
+    });
   });
 }

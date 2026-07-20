@@ -29,6 +29,81 @@ DateTime? _dateTimeFromBackend(Object? value) {
   return null;
 }
 
+List<Map<String, dynamic>> _fabricatorWindowRows(Map<String, dynamic> payload) {
+  final raw = payload['windowEstimates'];
+  if (raw is! List) return const <Map<String, dynamic>>[];
+  return raw
+      .whereType<Map>()
+      .map((row) => Map<String, dynamic>.from(row))
+      .toList(growable: false);
+}
+
+String fabricatorWindowsLine(String scope, Map<String, dynamic> payload) {
+  if (scope.toLowerCase() != 'windows') {
+    final panelCount = bidProjectsInt(payload['panelCount']);
+    if (panelCount > 0) {
+      return '$panelCount ${panelCount == 1 ? 'panel' : 'panels'}';
+    }
+    final flow = (payload['flowLabel'] ?? '').toString().trim();
+    if (flow.isNotEmpty) return flow;
+    final normalized = scope.replaceAll('_', ' ').trim();
+    return normalized.isNotEmpty ? normalized : 'Estimate';
+  }
+  final rows = _fabricatorWindowRows(payload);
+  final names = payload['windowNames'];
+  final legacyCount = payload['windowCount'] ?? payload['panelCount'];
+  final count = rows.isNotEmpty
+      ? rows.length
+      : names is List && names.isNotEmpty
+      ? names.length
+      : legacyCount is num
+      ? legacyCount.round()
+      : 0;
+  return count > 0 ? '$count ${count == 1 ? 'window' : 'windows'}' : 'Windows';
+}
+
+String fabricatorWindowSizeLine(Map<String, dynamic> payload) {
+  final rows = _fabricatorWindowRows(payload);
+  final dimensions = <String>[];
+  for (final row in rows) {
+    final width = (row['width'] ?? row['widthText'] ?? '').toString().trim();
+    final height = (row['height'] ?? row['heightText'] ?? '').toString().trim();
+    if (width.isNotEmpty && height.isNotEmpty) {
+      dimensions.add('$width × $height');
+    }
+  }
+  if (dimensions.length == 1) return dimensions.first;
+  if (dimensions.length > 1) {
+    return '${dimensions.first} + ${dimensions.length - 1} more';
+  }
+  final width = payload['width'] ?? payload['length'];
+  final height = payload['height'];
+  if (width != null && height != null) return '$width × $height';
+  final lengthText = (payload['lengthText'] ?? '').toString().trim();
+  final heightText = (payload['heightText'] ?? '').toString().trim();
+  if (lengthText.isNotEmpty && heightText.isNotEmpty) {
+    return '$lengthText × $heightText';
+  }
+  return '—';
+}
+
+List<String> fabricatorWindowPayloadTags(Map<String, dynamic> payload) {
+  final material =
+      (payload['materialType'] ??
+              payload['material'] ??
+              payload['materialLabel'])
+          ?.toString()
+          .trim();
+  final tags = <String>[];
+  if (material != null && material.isNotEmpty) tags.add(material);
+  final pillar = (payload['pillarOption'] ?? '').toString().trim();
+  if (pillar.isNotEmpty) tags.add(pillar);
+  if (payload['automaticGate'] == true) tags.add('Automatic Gate');
+  final room = (payload['ceilingRoomId'] ?? '').toString().trim();
+  if (room.isNotEmpty) tags.add(room.replaceAll('_', ' '));
+  return tags;
+}
+
 int fabricatorProjectCustomerBudget(Map<String, dynamic> data) {
   final raw = data['estimatePayload'];
   if (raw is Map) {
@@ -182,27 +257,15 @@ class FirestoreFabricatorBidProjectsRepository
   }
 
   String _windowsLine(String scope, Map<String, dynamic> payload) {
-    if (scope == 'windows') {
-      final count = payload['panelCount'] ?? payload['windowCount'];
-      if (count is num) return '${count.round()} windows';
-    }
-    return scope.isNotEmpty ? scope : 'Estimate';
+    return fabricatorWindowsLine(scope, payload);
   }
 
   String _sizeLine(Map<String, dynamic> payload) {
-    final width = payload['width'] ?? payload['length'];
-    final height = payload['height'];
-    if (width != null && height != null) {
-      return '$width × $height';
-    }
-    return '—';
+    return fabricatorWindowSizeLine(payload);
   }
 
   List<String> _extraTags(Map<String, dynamic> payload) {
-    final material = (payload['material'] ?? payload['materialLabel'])
-        ?.toString()
-        .trim();
-    return material == null || material.isEmpty ? const [] : [material];
+    return fabricatorWindowPayloadTags(payload);
   }
 
   BidProjectListingRecord _mapListingRecord({

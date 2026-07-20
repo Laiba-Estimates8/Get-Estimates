@@ -4,8 +4,10 @@ import {
   deleteInspirationGalleryItem,
   backfillGalleryDescriptionHtml,
   countInspirationGalleryItems,
+  ensureGalleryProductForPriceManagement,
   getHomeownerCategoriesAdminView,
   listInspirationGalleryItems,
+  listProductsForPriceManagement,
   normalizeMaterialPricePerSqft,
   normalizeMaterialPricesByPillar,
   normalizeListedProductPrice,
@@ -366,15 +368,66 @@ function resolveGalleryFilterTagOptions({
 
 /** Same promoted homeowner categories used by the sidebar and app gallery. */
 const INSPIRATION_GALLERY_CATEGORY_FILTERS = HOMEOWNER_PROMOTED_CATEGORIES;
+const PRODUCT_MATERIAL_PRICING_EXCLUDED_PROMOTED_IDS = new Set([
+  "windows",
+  "kitchen_wardrobe",
+  "clothing_wardrobe",
+  "aluminum_panel",
+  "space_designer",
+  "architecture",
+]);
 
 /** Same rules as homeowner product upload: material PKR/sqft for estimate math only. */
 function categorySupportsMaterialPrice(mainCategoryId, subCategoryId) {
-  const m = String(mainCategoryId ?? "").trim();
-  const s = String(subCategoryId ?? "").trim();
-  if (m === "railings_grills" || m === "safety_grills" || m === "ceilings")
-    return true;
-  if (m === "doors_gate" && s === "main_gate") return true;
-  return false;
+  const promoted = homeownerPromotedCategoryForStorage(
+    String(mainCategoryId ?? "").trim(),
+    String(subCategoryId ?? "").trim(),
+  );
+  return Boolean(
+    promoted && !PRODUCT_MATERIAL_PRICING_EXCLUDED_PROMOTED_IDS.has(promoted.id),
+  );
+}
+
+function normalizedCategoryToken(value) {
+  return String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+}
+
+function promotedCategoryForGalleryRow(row) {
+  const direct =
+    HOMEOWNER_PROMOTED_CATEGORIES.find(({ id }) => rowMatchesHomeownerPromotedCategory(row, id)) ??
+    homeownerPromotedCategoryForStorage(row?.categoryId, row?.subCategoryId);
+  if (direct) return direct;
+
+  const tokens = new Set(
+    [
+      row?.categoryId,
+      row?.subCategoryId,
+      row?.category,
+      row?.subCategory,
+      row?.tag,
+      ...(row?.tags ?? []),
+    ]
+      .map(normalizedCategoryToken)
+      .filter(Boolean),
+  );
+  return (
+    HOMEOWNER_PROMOTED_CATEGORIES.find((promoted) => {
+      const candidates = [
+        promoted.id,
+        promoted.label,
+        promoted.subCategoryId,
+        `home_category_${promoted.id}`,
+      ]
+        .map(normalizedCategoryToken)
+        .filter(Boolean);
+      return candidates.some((candidate) => tokens.has(candidate));
+    }) ?? null
+  );
 }
 
 /** Gallery rows are usually `inspiration_gallery` with `productId`; material lives on `products/{id}`. */
@@ -415,6 +468,10 @@ function isMainGateMaterialRow(mainCategoryId, subCategoryId) {
   );
 }
 
+function isMainGateProductPriceRow(row) {
+  return promotedCategoryForGalleryRow(row)?.id === "main_gate";
+}
+
 function emptyMainGateMaterialPillarInputs() {
   return Object.fromEntries(MAIN_GATE_EDIT_PILLAR_FIELDS.map((o) => [o.id, ""]));
 }
@@ -452,65 +509,35 @@ function linkedProductIdFromRow(row) {
   return String(row.productId ?? "").trim();
 }
 
-function adjustedMaterialPrice(previous, mode, delta) {
-  const n = typeof previous === "number" && !Number.isNaN(previous) ? previous : NaN;
-  if (Number.isNaN(n) || n < 0) return null;
-  const d = typeof delta === "number" && Number.isFinite(delta) ? delta : NaN;
-  if (Number.isNaN(d)) return null;
-  const next = mode === "percent" ? n * (1 + d / 100) : n + d;
-  return Math.max(0, Math.round(next));
+function productPriceRowKey(row) {
+  return (
+    linkedProductIdFromRow(row) ||
+    `${String(row?.sourceCollection ?? "gallery")}:${String(row?.sourceDocId ?? row?.id ?? "")}`
+  );
 }
 
-/** @returns {{ applicable: true, patch: object } | { applicable: false, reason: string }} */
-function bulkMaterialPricingPlanForRow(row, mode, delta) {
-  const main = row.categoryId ?? "";
-  const sub = row.subCategoryId ?? "";
-  const pid = linkedProductIdFromRow(row);
-  if (!categorySupportsMaterialPrice(main, sub)) {
-    return { applicable: false, reason: "Material pricing is not used for this category." };
-  }
-  if (!pid) {
-    return { applicable: false, reason: "No linked product." };
-  }
-  if (!canEditMaterialPriceOnRow(row, main, sub)) {
-    return { applicable: false, reason: "Cannot edit material pricing for this row." };
-  }
+function productPriceDraftFromRow(row) {
+  const pillars = normalizeMaterialPricesByPillar(row?.materialPricesByPillar);
+  const perSqft = normalizeMaterialPricePerSqft(row?.materialPricePerSqft);
+  return {
+    automatic: pillars.automatic == null ? "" : String(pillars.automatic),
+    with_ms_pillar: pillars.with_ms_pillar == null ? "" : String(pillars.with_ms_pillar),
+    without_ms_pillar: pillars.without_ms_pillar == null ? "" : String(pillars.without_ms_pillar),
+    perSqft: perSqft == null ? "" : String(perSqft),
+  };
+}
 
-  if (isMainGateMaterialRow(main, sub)) {
-    const current = normalizeMaterialPricesByPillar(row.materialPricesByPillar);
-    const pillarsPayload = Object.fromEntries(MAIN_GATE_EDIT_PILLAR_FIELDS.map(({ id }) => [id, ""]));
-    let touched = 0;
-    for (const { id: key } of MAIN_GATE_EDIT_PILLAR_FIELDS) {
-      const prev = current[key];
-      if (typeof prev !== "number" || Number.isNaN(prev) || prev < 0) continue;
-      const adj = adjustedMaterialPrice(prev, mode, delta);
-      if (adj == null) continue;
-      pillarsPayload[key] = String(adj);
-      touched += 1;
-    }
-    if (touched > 0) {
-      return { applicable: true, patch: { mode: "mainGate", pillars: pillarsPayload } };
-    }
-    const leg = normalizeMaterialPricePerSqft(row.materialPricePerSqft);
-    if (leg == null) {
-      return { applicable: false, reason: "No material price on this item." };
-    }
-    const next = adjustedMaterialPrice(leg, mode, delta);
-    if (next == null) {
-      return { applicable: false, reason: "Invalid adjustment." };
-    }
-    return { applicable: true, patch: { mode: "legacy", legacyValue: next } };
+function productPriceRowHasSavedPrice(row) {
+  if (isMainGateProductPriceRow(row)) {
+    const pillars = normalizeMaterialPricesByPillar(row?.materialPricesByPillar);
+    const hasPillarPrice = MAIN_GATE_EDIT_PILLAR_FIELDS.some(
+      ({ id }) => typeof pillars[id] === "number" && Number.isFinite(pillars[id]) && pillars[id] > 0,
+    );
+    const legacy = normalizeMaterialPricePerSqft(row?.materialPricePerSqft);
+    return hasPillarPrice || (legacy != null && legacy > 0);
   }
-
-  const leg = normalizeMaterialPricePerSqft(row.materialPricePerSqft);
-  if (leg == null) {
-    return { applicable: false, reason: "No material price on this item." };
-  }
-  const next = adjustedMaterialPrice(leg, mode, delta);
-  if (next == null) {
-    return { applicable: false, reason: "Invalid adjustment." };
-  }
-  return { applicable: true, patch: { mode: "legacy", legacyValue: next } };
+  const perSqft = normalizeMaterialPricePerSqft(row?.materialPricePerSqft);
+  return perSqft != null && perSqft > 0;
 }
 
 /** Shared inputs/selects/textarea in the edit modal (aligned single-column layout). */
@@ -759,6 +786,9 @@ function InspirationGalleryManagePage() {
   const INITIAL_VISIBLE_GALLERY_ITEMS = 24;
   const GALLERY_ITEMS_PER_BATCH = 24;
   const { userProfile } = useOutletContext() ?? {};
+  const userRole = String(userProfile?.role ?? "");
+  const userUid = String(userProfile?.uid ?? "");
+  const userEmail = String(userProfile?.email ?? "");
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -785,12 +815,12 @@ function InspirationGalleryManagePage() {
   /** Checkbox selection keyed by gallery row id (`row.id`). */
   const [selectedIds, setSelectedIds] = useState(() => ({}));
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
-  const [bulkPricingOpen, setBulkPricingOpen] = useState(false);
-  const [bulkPricingDirection, setBulkPricingDirection] = useState(
-    /** @type {"increase" | "decrease"} */ ("increase"),
-  );
-  const [bulkPricingMode, setBulkPricingMode] = useState(/** @type {"percent" | "fixed"} */ ("percent"));
-  const [bulkPricingValue, setBulkPricingValue] = useState("");
+  const [productPricesOpen, setProductPricesOpen] = useState(false);
+  const [pricingItems, setPricingItems] = useState([]);
+  const [pricingItemsLoaded, setPricingItemsLoaded] = useState("");
+  const [pricingItemsLoading, setPricingItemsLoading] = useState(false);
+  const [productPriceDrafts, setProductPriceDrafts] = useState(() => ({}));
+  const [productPriceSavingId, setProductPriceSavingId] = useState("");
   const [saving, setSaving] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [replacePreviewUrl, setReplacePreviewUrl] = useState("");
@@ -821,10 +851,10 @@ function InspirationGalleryManagePage() {
         hydrateLinkedProducts: true,
       });
       // MAG role users can only see their own uploads.
-      const filteredList = isMagScopedRole(userProfile?.role)
+      const filteredList = isMagScopedRole(userRole)
         ? list.filter(
             (item) =>
-              galleryRowOwnedByUser(item, userProfile) ||
+              galleryRowOwnedByUser(item, { uid: userUid, email: userEmail }) ||
               !galleryRowHasExplicitOwner(item),
           )
         : list;
@@ -834,11 +864,31 @@ function InspirationGalleryManagePage() {
     } finally {
       setLoading(false);
     }
-  }, [userProfile]);
+  }, [userRole, userUid, userEmail]);
+
+  const loadPricingItems = useCallback(async () => {
+    setPricingItemsLoading(true);
+    setError("");
+    try {
+      const list = await listProductsForPriceManagement(5000);
+      setPricingItems(list);
+      setPricingItemsLoaded("direct_products_v2");
+    } catch (err) {
+      setError(toFriendlyError(err, "Failed to load product prices."));
+    } finally {
+      setPricingItemsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     loadItems();
   }, [loadItems]);
+
+  useEffect(() => {
+    if (productPricesOpen && pricingItemsLoaded !== "direct_products_v2" && !pricingItemsLoading) {
+      loadPricingItems();
+    }
+  }, [productPricesOpen, pricingItemsLoaded, pricingItemsLoading, loadPricingItems]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1040,6 +1090,58 @@ function InspirationGalleryManagePage() {
     () => filteredItems.slice(0, visibleCount),
     [filteredItems, visibleCount],
   );
+
+  const productPriceRows = useMemo(() => {
+    const productsById = new Map();
+    for (const product of pricingItems) {
+      const productId = linkedProductIdFromRow(product);
+      if (productId) productsById.set(productId, product);
+    }
+
+    const selectedPromoted = homeownerPromotedCategory(categoryFilter);
+    const uniqueRows = new Map();
+    for (const galleryRow of filteredItems) {
+      const promoted = selectedPromoted ?? promotedCategoryForGalleryRow(galleryRow);
+      if (!promoted || PRODUCT_MATERIAL_PRICING_EXCLUDED_PROMOTED_IDS.has(promoted.id)) continue;
+      const linkedProduct = productsById.get(String(galleryRow.productId ?? "").trim());
+      const row = linkedProduct
+        ? {
+            ...galleryRow,
+            productId: linkedProduct.sourceDocId,
+            materialPricePerSqft: linkedProduct.materialPricePerSqft,
+            materialPricesByPillar: linkedProduct.materialPricesByPillar,
+          }
+        : galleryRow;
+      const key = productPriceRowKey(row);
+      if (!key || uniqueRows.has(key)) continue;
+      uniqueRows.set(key, row);
+    }
+    return [...uniqueRows.values()].sort((a, b) =>
+      String(a.title ?? "").localeCompare(String(b.title ?? "")),
+    );
+  }, [filteredItems, pricingItems, categoryFilter]);
+
+  const productPriceTableHasMainGates = useMemo(
+    () => productPriceRows.some((row) => isMainGateProductPriceRow(row)),
+    [productPriceRows],
+  );
+  const productPriceTableHasPerSqft = useMemo(
+    () => productPriceRows.some((row) => !isMainGateProductPriceRow(row)),
+    [productPriceRows],
+  );
+
+  const updateProductPriceDraft = useCallback((row, field, value) => {
+    const productId = productPriceRowKey(row);
+    if (!productId) return;
+    setProductPriceDrafts((current) => ({
+      ...current,
+      [productId]: {
+        ...productPriceDraftFromRow(row),
+        ...(current[productId] ?? {}),
+        [field]: value,
+      },
+    }));
+  }, []);
 
   const selectedRows = useMemo(() => {
     const chosen = Object.entries(selectedIds)
@@ -1261,8 +1363,8 @@ function InspirationGalleryManagePage() {
             legacyValue = null;
           } else {
             const mp = Number(rawMp);
-            if (Number.isNaN(mp) || mp < 0) {
-              throw new Error("Enter a valid material price (PKR / sqft), or leave it empty.");
+            if (Number.isNaN(mp) || mp <= 0) {
+              throw new Error("Enter a material price greater than zero, or leave it empty.");
             }
             legacyValue = mp;
           }
@@ -1490,63 +1592,55 @@ function InspirationGalleryManagePage() {
     }
   }
 
-  async function onBulkPricingApply(e) {
-    e.preventDefault();
-    const rows = selectedRows;
-    if (!rows.length) return;
-    const raw = Number(String(bulkPricingValue ?? "").trim().replace(",", "."));
-    if (Number.isNaN(raw) || raw < 0) {
-      setError("Enter a valid non-negative amount.");
-      return;
-    }
-    const signedDelta = bulkPricingDirection === "decrease" ? -raw : raw;
-    const pricingMode = bulkPricingMode === "percent" ? "percent" : "fixed";
-
-    const patchByProductId = new Map();
-    let ineligible = 0;
-    for (const row of rows) {
-      const plan = bulkMaterialPricingPlanForRow(row, pricingMode, signedDelta);
-      if (!plan.applicable) {
-        ineligible += 1;
-        continue;
+  async function saveProductPriceRow(row) {
+    const rowKey = productPriceRowKey(row);
+    if (!rowKey) return;
+    const draft = productPriceDrafts[rowKey] ?? productPriceDraftFromRow(row);
+    const fields = isMainGateProductPriceRow(row)
+      ? ["automatic", "with_ms_pillar", "without_ms_pillar"]
+      : ["perSqft"];
+    for (const field of fields) {
+      const raw = String(draft[field] ?? "").trim();
+      if (!raw) continue;
+      const value = Number(raw);
+      if (!Number.isFinite(value) || value <= 0) {
+        setError("Enter prices greater than zero or leave a price empty to clear it.");
+        return;
       }
-      const pid = linkedProductIdFromRow(row);
-      if (pid) patchByProductId.set(pid, plan.patch);
     }
 
-    if (patchByProductId.size === 0) {
-      setError("No selected items have editable material pricing. Check category and linked product.");
-      return;
-    }
-
-    setSaving(true);
+    setProductPriceSavingId(rowKey);
     setError("");
     setMessage("");
-    let applied = 0;
-    let fail = 0;
     try {
-      for (const [pid, patch] of patchByProductId) {
-        try {
-          await patchProductMaterialPricing(pid, patch);
-          applied += 1;
-        } catch {
-          fail += 1;
-        }
+      const productId = await ensureGalleryProductForPriceManagement(row);
+      if (isMainGateProductPriceRow(row)) {
+        await patchProductMaterialPricing(productId, {
+          mode: "mainGate",
+          pillars: {
+            automatic: draft.automatic,
+            with_ms_pillar: draft.with_ms_pillar,
+            without_ms_pillar: draft.without_ms_pillar,
+          },
+        });
+      } else {
+        const raw = String(draft.perSqft ?? "").trim();
+        await patchProductMaterialPricing(productId, {
+          mode: "legacy",
+          legacyValue: raw ? Number(raw) : null,
+        });
       }
-      setBulkPricingOpen(false);
-      setBulkPricingValue("");
-      clearSelection();
-      await loadItems();
-      const parts = [];
-      parts.push(`Updated material pricing on ${applied} linked product${applied === 1 ? "" : "s"}.`);
-      if (fail > 0) parts.push(`${fail} failed.`);
-      if (ineligible > 0)
-        parts.push(`${ineligible} selected row${ineligible === 1 ? "" : "s"} skipped (not eligible).`);
-      setMessage(parts.join(" "));
+      setProductPriceDrafts((current) => {
+        const next = { ...current };
+        delete next[rowKey];
+        return next;
+      });
+      await Promise.all([loadItems(), loadPricingItems()]);
+      setMessage(`Saved prices for ${row.title || "product"}.`);
     } catch (err) {
-      setError(toFriendlyError(err, "Bulk price update failed."));
+      setError(toFriendlyError(err, "Failed to save product prices."));
     } finally {
-      setSaving(false);
+      setProductPriceSavingId("");
     }
   }
 
@@ -1559,7 +1653,7 @@ function InspirationGalleryManagePage() {
             Browse, search, and curate items shown in the homeowner app feed.
           </p>
         </div>
-        <div className="flex shrink-0 gap-2">
+        <div className="flex shrink-0 flex-wrap justify-end gap-2">
           <button
             className="btn btn-primary shrink-0 transition-colors duration-150 active:scale-[0.98] disabled:opacity-50"
             type="button"
@@ -1582,6 +1676,14 @@ function InspirationGalleryManagePage() {
             }}
           >
             {syncing ? "Syncing…" : "Sync from Products"}
+          </button>
+          <button
+            className="btn btn-accent shrink-0"
+            type="button"
+            onClick={() => setProductPricesOpen((open) => !open)}
+            aria-expanded={productPricesOpen}
+          >
+            {productPricesOpen ? "Close prices" : "Manage prices"}
           </button>
           <button
             className="btn btn-outline shrink-0 transition-colors duration-150 hover:border-[var(--admin-accent)]/45 hover:bg-[rgba(63,127,98,0.07)] active:scale-[0.98] disabled:opacity-50 disabled:hover:bg-transparent"
@@ -1705,7 +1807,7 @@ function InspirationGalleryManagePage() {
             </details>
           </label>
         </div>
-        {filteredItems.length > 0 ? (
+        {filteredItems.length > 0 && !productPricesOpen ? (
           <div className="mt-4 flex flex-col gap-3 border-t border-[var(--admin-border)]/80 pt-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
             <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-[var(--admin-text)]">
               <input
@@ -1723,16 +1825,6 @@ function InspirationGalleryManagePage() {
                   <span className="text-sm text-[var(--admin-text-muted)]">{selectionCount} selected</span>
                   <button type="button" className="btn btn-ghost px-3 py-1.5 text-sm" onClick={clearSelection}>
                     Clear
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-outline px-3 py-1.5 text-sm"
-                    onClick={() => {
-                      setBulkPricingOpen(true);
-                      setError("");
-                    }}
-                  >
-                    Adjust material prices…
                   </button>
                   <button
                     type="button"
@@ -1757,6 +1849,102 @@ function InspirationGalleryManagePage() {
         </p>
       </div>
 
+      {productPricesOpen ? (
+        <section className="mt-5 overflow-hidden rounded-2xl border border-[var(--admin-border)] bg-white/95 shadow-[0_8px_30px_rgba(22,34,42,0.07)] ring-1 ring-black/[0.04]">
+          <div className="border-b border-[var(--admin-border)] px-4 py-4 sm:px-5">
+            <h2 className="m-0 text-lg font-semibold text-[var(--admin-text)]">Manage product prices</h2>
+            <p className="muted m-0 mt-1 text-sm">
+              Main Gates use three estimate rates. Other eligible products use one PKR per square foot rate.
+            </p>
+          </div>
+
+          {pricingItemsLoading && pricingItemsLoaded !== "direct_products_v2" ? (
+            <p className="admin-loading m-0 px-5 py-6">
+              <span className="admin-spinner" aria-hidden="true" />
+              Loading products and prices…
+            </p>
+          ) : productPriceRows.length ? (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[860px] border-collapse text-left text-sm">
+                <thead className="sticky top-0 z-10 bg-[var(--admin-bg-deep)] text-[var(--admin-text)] shadow-sm">
+                  <tr>
+                    <th className="px-4 py-3">Product Title</th>
+                    {productPriceTableHasMainGates ? <th className="px-4 py-3">Automation</th> : null}
+                    {productPriceTableHasMainGates ? <th className="px-4 py-3">With MS Pillar</th> : null}
+                    {productPriceTableHasMainGates ? <th className="px-4 py-3">Without MS Pillar</th> : null}
+                    {productPriceTableHasPerSqft ? <th className="px-4 py-3">Price/SFT</th> : null}
+                    <th className="px-4 py-3 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--admin-border)]">
+                  {productPriceRows.map((row) => {
+                    const productId = productPriceRowKey(row);
+                    const mainGate = isMainGateProductPriceRow(row);
+                    const hasSavedPrice = productPriceRowHasSavedPrice(row);
+                    const draft = productPriceDrafts[productId] ?? productPriceDraftFromRow(row);
+                    const rowSaving = productPriceSavingId === productId;
+                    const priceInput = (field, label) => (
+                      <input
+                        className="input min-w-[120px]"
+                        type="number"
+                        min="1"
+                        step="any"
+                        inputMode="decimal"
+                        value={draft[field]}
+                        onChange={(e) => updateProductPriceDraft(row, field, e.target.value)}
+                        placeholder="Not set"
+                        aria-label={`${label} for ${row.title || "product"}`}
+                        disabled={rowSaving}
+                      />
+                    );
+                    return (
+                      <tr key={productId} className="align-middle hover:bg-[rgba(63,127,98,0.04)]">
+                        <td className="px-4 py-3">
+                          <span className="block min-w-[260px] font-semibold text-[var(--admin-text)]">
+                            {row.title || "Untitled"}
+                          </span>
+                        </td>
+                        {productPriceTableHasMainGates ? (
+                          <td className="px-4 py-3">{mainGate ? priceInput("automatic", "Automation price") : "—"}</td>
+                        ) : null}
+                        {productPriceTableHasMainGates ? (
+                          <td className="px-4 py-3">{mainGate ? priceInput("with_ms_pillar", "With MS Pillar price") : "—"}</td>
+                        ) : null}
+                        {productPriceTableHasMainGates ? (
+                          <td className="px-4 py-3">{mainGate ? priceInput("without_ms_pillar", "Without MS Pillar price") : "—"}</td>
+                        ) : null}
+                        {productPriceTableHasPerSqft ? (
+                          <td className="px-4 py-3">{mainGate ? "—" : priceInput("perSqft", "Price per square foot")}</td>
+                        ) : null}
+                        <td className="px-4 py-3 text-right">
+                          <button
+                            type="button"
+                            className={
+                              hasSavedPrice
+                                ? "btn whitespace-nowrap border-[#b38313] bg-[#d4a72c] px-3 py-1.5 text-sm text-white shadow-[0_5px_14px_rgba(180,132,18,0.24)] hover:bg-[#bd8f1f]"
+                                : "btn btn-accent whitespace-nowrap px-3 py-1.5 text-sm"
+                            }
+                            onClick={() => saveProductPriceRow(row)}
+                            disabled={rowSaving || Boolean(productPriceSavingId && !rowSaving)}
+                          >
+                            {rowSaving ? "Saving…" : hasSavedPrice ? "Update" : "Save price"}
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="muted m-0 px-5 py-6 text-sm">
+              No products in this category use the product price manager.
+            </p>
+          )}
+        </section>
+      ) : null}
+
+      {!productPricesOpen ? (
       <div className="mt-6 md:mt-8">
         {loading && !items.length ? (
           <p className="admin-loading m-0">
@@ -1941,6 +2129,7 @@ function InspirationGalleryManagePage() {
           </div>
         ) : null}
       </div>
+      ) : null}
 
       {editItem ? (
         <div
@@ -2295,98 +2484,6 @@ function InspirationGalleryManagePage() {
                 </button>
                 <button type="submit" className="btn btn-accent transition hover:brightness-105 active:scale-[0.99]" disabled={saving}>
                   {saving ? "Saving…" : "Save changes"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      ) : null}
-
-      {bulkPricingOpen ? (
-        <div
-          className="fixed inset-0 z-[61] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
-          role="presentation"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget && !saving) setBulkPricingOpen(false);
-          }}
-        >
-          <div
-            className="card w-full max-w-lg rounded-2xl border border-[var(--admin-border)] bg-white p-6 shadow-2xl ring-1 ring-black/5"
-            role="dialog"
-            aria-labelledby="ig-bulk-price-title"
-          >
-            <h3 id="ig-bulk-price-title" className="m-0 text-lg font-semibold text-[var(--admin-text)]">
-              Adjust material prices
-            </h3>
-            <p className="muted mt-2 text-[15px] leading-relaxed">
-              Applies PKR material rates on linked{" "}
-              <code className="rounded bg-black/5 px-1 py-px text-[13px]">products</code> docs for eligible
-              rows (main gate pillars where set, ceilings, railings and grills). Other selected rows are
-              skipped.
-            </p>
-            <form className="mt-5 grid gap-4" onSubmit={onBulkPricingApply}>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <label className="grid gap-1">
-                  <span className={igEditLabelClass}>Direction</span>
-                  <select
-                    className={igEditFieldClass}
-                    value={bulkPricingDirection}
-                    onChange={(e) =>
-                      setBulkPricingDirection(e.target.value === "decrease" ? "decrease" : "increase")
-                    }
-                  >
-                    <option value="increase">Increase</option>
-                    <option value="decrease">Decrease</option>
-                  </select>
-                </label>
-                <label className="grid gap-1">
-                  <span className={igEditLabelClass}>How</span>
-                  <select
-                    className={igEditFieldClass}
-                    value={bulkPricingMode}
-                    onChange={(e) =>
-                      setBulkPricingMode(e.target.value === "fixed" ? "fixed" : "percent")
-                    }
-                  >
-                    <option value="percent">Percentage (%)</option>
-                    <option value="fixed">Fixed PKR / sq ft</option>
-                  </select>
-                </label>
-              </div>
-              <label className="grid gap-1">
-                <span className={igEditLabelClass}>
-                  {bulkPricingMode === "percent"
-                    ? "Percent (applied to current rate)"
-                    : "PKR / sq ft (added or subtracted from current rate)"}
-                </span>
-                <input
-                  className={igEditFieldClass}
-                  inputMode="decimal"
-                  step="any"
-                  value={bulkPricingValue}
-                  onChange={(e) => setBulkPricingValue(e.target.value)}
-                  placeholder={bulkPricingMode === "percent" ? "e.g. 5 for 5%" : "e.g. 50"}
-                  required
-                />
-              </label>
-              <p className="muted small m-0">
-                Applying to{" "}
-                <strong>{selectionCount}</strong> selected row
-                {selectionCount === 1 ? "" : "s"}. Unique products update once each.
-              </p>
-              <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-                <button
-                  type="button"
-                  className="btn btn-ghost transition hover:bg-black/5"
-                  disabled={saving}
-                  onClick={() => {
-                    setBulkPricingOpen(false);
-                  }}
-                >
-                  Cancel
-                </button>
-                <button type="submit" className="btn btn-accent transition hover:brightness-105 active:scale-[0.99]" disabled={saving}>
-                  {saving ? "Applying…" : "Apply to linked products"}
                 </button>
               </div>
             </form>

@@ -957,6 +957,9 @@ class _HomeOwnerCeilingsEstimatePageState
           'flowLabel': flowLabel,
           'lengthText': widget.lengthText,
           'heightText': widget.heightText,
+          'areaSqFt': areaSqft,
+          'ratePerSqFt': ratePerSqft,
+          'pricingSource': _rateSource.name,
           'folderIconId': widget.folderIconId,
           if (widget.ceilingRoomId != null &&
               widget.ceilingRoomId!.trim().isNotEmpty)

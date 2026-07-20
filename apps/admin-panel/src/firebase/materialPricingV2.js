@@ -1,5 +1,36 @@
 export const MATERIAL_PRICING_V2_VERSION = 2;
 
+export const SIMPLE_CATEGORY_PRICING_LINES = Object.freeze([
+  { id: "railings.default", label: "Railings", pricePerSqft: 2160 },
+  { id: "safety_grills.default", label: "Safety Grills", pricePerSqft: 2160 },
+  { id: "railings_grills.default", label: "Railings & Grills (legacy fallback)", pricePerSqft: 2160 },
+  { id: "main_gates.default", label: "Main Gates", pricePerSqft: 2160 },
+  { id: "ceilings.default", label: "Ceilings", pricePerSqft: 2160 },
+  { id: "wardrobe_panels.aluminum", label: "Wardrobe Panels · Aluminum base", pricePerSqft: 2160 },
+]);
+
+/** Keeps required pricing lines present while preserving saved admin values and custom rows. */
+export function mergeMaterialPricingLines(lines, requiredLines = SIMPLE_CATEGORY_PRICING_LINES) {
+  const saved = Array.isArray(lines) ? lines.filter((row) => row && typeof row === "object") : [];
+  const savedById = new Map(saved.map((row) => [String(row.id ?? "").trim(), row]));
+  const legacyRailings = savedById.get("railings_grills.default") ?? savedById.get("safety_grills.default");
+  const requiredIds = new Set(requiredLines.map((row) => row.id));
+  return [
+    ...requiredLines.map((fallback) => ({
+      ...fallback,
+      ...((fallback.id === "railings.default" || fallback.id === "safety_grills.default")
+        ? (savedById.get(fallback.id) ?? legacyRailings ?? {})
+        : (savedById.get(fallback.id) ?? {})),
+      id: fallback.id,
+      label: savedById.get(fallback.id)?.label ?? fallback.label,
+    })),
+    ...saved.filter((row) => {
+      const id = String(row.id ?? "").trim();
+      return id && !requiredIds.has(id);
+    }),
+  ];
+}
+
 export const FORMULA_TYPES = Object.freeze({
   PERIMETER: "PERIMETER",
   WIDTH_2: "WIDTH_2",
@@ -8,7 +39,10 @@ export const FORMULA_TYPES = Object.freeze({
   WIDTH_4: "WIDTH_4",
   HEIGHT_4_WIDTH_2: "HEIGHT_4_WIDTH_2",
   HEIGHT_4_WIDTH_4: "HEIGHT_4_WIDTH_4",
+  HEIGHT_1_WIDTH_1: "HEIGHT_1_WIDTH_1",
+  HEIGHT_1_WIDTH_2: "HEIGHT_1_WIDTH_2",
   HEIGHT_2_WIDTH_1: "HEIGHT_2_WIDTH_1",
+  HEIGHT_2_WIDTH_2: "HEIGHT_2_WIDTH_2",
   MANUAL: "MANUAL",
   CUSTOM: "CUSTOM",
 });
@@ -27,6 +61,13 @@ export const BRAND_ROWS = [
 export const SINGLE_GAUGES = ["0.9mm", "1.2mm", "1.6mm", "2.0mm"];
 export const DOUBLE_GAUGES = ["1.6mm", "2.0mm"];
 export const OPERATIONS = ["Sliding", "Fixed", "Hinged"];
+
+export const GEORGIAN_BAR_DESIGNS = [
+  { id: "grid_2x2", label: "2 × 2", formulaRule: "Height+Width", formulaType: FORMULA_TYPES.HEIGHT_1_WIDTH_1 },
+  { id: "grid_3x3", label: "3 × 3", formulaRule: "2*Height+2*Width", formulaType: FORMULA_TYPES.HEIGHT_2_WIDTH_2 },
+  { id: "grid_2x3", label: "2 × 3", formulaRule: "Height+2*Width", formulaType: FORMULA_TYPES.HEIGHT_1_WIDTH_2 },
+  { id: "grid_3x2", label: "3 × 2", formulaRule: "2*Height+Width", formulaType: FORMULA_TYPES.HEIGHT_2_WIDTH_1 },
+];
 
 export const DEFAULT_COLOR_ADDON_PRICE_TYPES = Object.freeze({
   standard: "PER_SFT",
@@ -168,8 +209,14 @@ export function evaluateFormulaType(formulaType, widthFt, heightFt, formulaRule 
       return 4 * h + 2 * w;
     case FORMULA_TYPES.HEIGHT_4_WIDTH_4:
       return 4 * h + 4 * w;
+    case FORMULA_TYPES.HEIGHT_1_WIDTH_1:
+      return h + w;
+    case FORMULA_TYPES.HEIGHT_1_WIDTH_2:
+      return h + 2 * w;
     case FORMULA_TYPES.HEIGHT_2_WIDTH_1:
       return 2 * h + w;
+    case FORMULA_TYPES.HEIGHT_2_WIDTH_2:
+      return 2 * h + 2 * w;
     case FORMULA_TYPES.MANUAL:
       return 0;
     case FORMULA_TYPES.CUSTOM:
@@ -256,10 +303,31 @@ export function defaultAluminumColorAddonRowsV2() {
   return rows;
 }
 
+export function defaultGeorgianBarRateRowsV2() {
+  const rows = [];
+  for (const brand of BRAND_ROWS) {
+    for (const design of GEORGIAN_BAR_DESIGNS) {
+      rows.push({
+        brandId: brand.id,
+        brand: brand.label,
+        designId: design.id,
+        designLabel: design.label,
+        formulaRule: design.formulaRule,
+        formulaType: design.formulaType,
+        sourcePricePerRft: 0,
+        pricePerRft: 0,
+        active: true,
+        notes: "",
+      });
+    }
+  }
+  return rows;
+}
+
 export function defaultGlassRateRowsV2() {
   const rows = [];
   const pushRows = ({ glazing, temperedStatus, gauge, colorGroup, colors, sourcePricePerSft }) => {
-    for (const [colorId, glassColor] of colors) {
+    for (const [, glassColor] of colors) {
       const glassCode = glassCodeFromParts({ glazing, temperedStatus, gauge, glassColor });
       rows.push({
         glassCode,
@@ -428,5 +496,15 @@ export function findMatchingGlassRow(rows, criteria) {
     if (String(row.gauge ?? "").trim() !== gauge) return false;
     if (normalizeGlassColorId(row.glassColor) !== glassColor) return false;
     return true;
+  }) ?? null;
+}
+
+export function findMatchingGeorgianBarRow(rows, brandId, designId) {
+  const normalizedBrandId = brandIdFromLabel(brandId);
+  const normalizedDesignId = String(designId ?? "").trim().toLowerCase();
+  return (Array.isArray(rows) ? rows : []).find((row) => {
+    if (!row || typeof row !== "object" || !row.active) return false;
+    if (String(row.brandId ?? "").trim() !== normalizedBrandId) return false;
+    return String(row.designId ?? "").trim().toLowerCase() === normalizedDesignId;
   }) ?? null;
 }

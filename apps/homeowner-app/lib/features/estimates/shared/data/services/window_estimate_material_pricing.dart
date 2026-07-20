@@ -73,6 +73,25 @@ class WindowEstimateMaterialPricing {
     return 'sliding';
   }
 
+  static String? meshLabel(Map<String, dynamic> w) {
+    return switch (openingKind(w)) {
+      'hinged' => 'Zigzag Fly Mesh',
+      'fixed' => null,
+      _ => 'Mesh',
+    };
+  }
+
+  static double meshRatePkrSqft(
+    MaterialPricingDoc doc,
+    Map<String, dynamic> estimate,
+  ) {
+    return switch (openingKind(estimate)) {
+      'hinged' => doc.meshZigzagHingedPkrSqft,
+      'fixed' => 0,
+      _ => doc.meshSlidingPkrSqft,
+    };
+  }
+
   static String aluminumCompanyToBrandId(String label) {
     return switch (label.trim()) {
       'Chawla' => 'chawla',
@@ -147,8 +166,14 @@ class WindowEstimateMaterialPricing {
         return 4.0 * heightFt + 2.0 * widthFt;
       case 'HEIGHT_4_WIDTH_4':
         return 4.0 * heightFt + 4.0 * widthFt;
+      case 'HEIGHT_1_WIDTH_1':
+        return heightFt + widthFt;
+      case 'HEIGHT_1_WIDTH_2':
+        return heightFt + 2.0 * widthFt;
       case 'HEIGHT_2_WIDTH_1':
         return 2.0 * heightFt + widthFt;
+      case 'HEIGHT_2_WIDTH_2':
+        return 2.0 * heightFt + 2.0 * widthFt;
       default:
         return 0;
     }
@@ -177,6 +202,7 @@ class WindowEstimateMaterialPricing {
 
     double total = 0;
     for (final raw in rows) {
+      if (raw['active'] == false) continue;
       if ((raw['brandId'] ?? '').toString().trim().toLowerCase() != brandId) {
         continue;
       }
@@ -225,6 +251,7 @@ class WindowEstimateMaterialPricing {
               (estimate['height'] ?? estimate['heightText'] ?? '').toString(),
             ));
     for (final raw in rows) {
+      if (raw['active'] == false) continue;
       if ((raw['brandId'] ?? '').toString().trim().toLowerCase() != brandId) {
         continue;
       }
@@ -277,6 +304,7 @@ class WindowEstimateMaterialPricing {
       estimateWithGlassColorForPricing(estimate)['glass_color'],
     );
     for (final raw in rows) {
+      if (raw['active'] == false) continue;
       if ((raw['glazing'] ?? '').toString().trim() != glazing) continue;
       if ((raw['temperedStatus'] ?? '').toString().trim() != temperedStatus) {
         continue;
@@ -291,6 +319,74 @@ class WindowEstimateMaterialPricing {
           (raw['sourcePricePerSft'] as num?)?.toDouble() ??
           0;
       if (price > 0) return price * areaSqFt;
+    }
+    return 0;
+  }
+
+  static String? georgianBarDesignId(Map<String, dynamic> estimate) {
+    if (glazingIndex(estimate) != 1 ||
+        estimate['is_georgian_bar_enabled'] != true) {
+      return null;
+    }
+    final rawId = (estimate['georgian_bar_design_id'] ?? '')
+        .toString()
+        .trim()
+        .toLowerCase();
+    if (rawId.isNotEmpty) return rawId;
+    final rawIndex = estimate['georgian_bar_design_index'];
+    final index = rawIndex is int ? rawIndex : int.tryParse('$rawIndex');
+    return switch (index) {
+      0 => 'grid_2x2',
+      1 => 'grid_3x3',
+      2 => 'grid_2x3',
+      3 => 'grid_3x2',
+      _ => null,
+    };
+  }
+
+  static String georgianBarDesignLabel(Map<String, dynamic> estimate) {
+    return switch (georgianBarDesignId(estimate)) {
+      'grid_2x2' => '2 × 2',
+      'grid_3x3' => '3 × 3',
+      'grid_2x3' => '2 × 3',
+      'grid_3x2' => '3 × 2',
+      _ => '—',
+    };
+  }
+
+  static double georgianBarTotalV2(
+    MaterialPricingDoc doc,
+    Map<String, dynamic> estimate,
+    String brandKey,
+  ) {
+    final designId = georgianBarDesignId(estimate);
+    if (designId == null) return 0;
+    final normalizedBrand = brandKey.trim().toLowerCase();
+    for (final row in doc.georgianBarRateRowsV2) {
+      if (row['active'] == false) continue;
+      if ((row['brandId'] ?? '').toString().trim().toLowerCase() !=
+          normalizedBrand) {
+        continue;
+      }
+      if ((row['designId'] ?? '').toString().trim().toLowerCase() != designId) {
+        continue;
+      }
+      final width = parseFeet(
+        (estimate['width'] ?? estimate['widthText'] ?? '').toString(),
+      );
+      final height = parseFeet(
+        (estimate['height'] ?? estimate['heightText'] ?? '').toString(),
+      );
+      final rft = formulaValue(
+        (row['formulaType'] ?? '').toString(),
+        width,
+        height,
+      );
+      final pricePerRft =
+          (row['pricePerRft'] as num?)?.toDouble() ??
+          (row['sourcePricePerRft'] as num?)?.toDouble() ??
+          0;
+      return rft * pricePerRft;
     }
     return 0;
   }
@@ -326,8 +422,14 @@ class WindowEstimateMaterialPricing {
         areaSqFt,
       );
       final glassTotal = glassTotalV2(doc, estimate, areaSqFt, materialType);
-      final meshTotal = hasMesh ? doc.meshZigzagHingedPkrSqft * areaSqFt : 0.0;
-      if (sectionTotal > 0 || addonTotal > 0 || glassTotal > 0) {
+      final georgianTotal = georgianBarTotalV2(doc, estimate, brandKey);
+      final meshTotal = hasMesh
+          ? meshRatePkrSqft(doc, estimate) * areaSqFt
+          : 0.0;
+      if (sectionTotal > 0 ||
+          addonTotal > 0 ||
+          glassTotal > 0 ||
+          georgianTotal > 0) {
         return doc.baseInstallationFeePkr +
             sectionTotal +
             (addonTotal > 0
@@ -342,6 +444,7 @@ class WindowEstimateMaterialPricing {
                 : (doc.windowClearGlassPkrSqft(materialType, wGlass) +
                           doc.windowGlassColorAddonPkrSqft(wGlass)) *
                       areaSqFt) +
+            georgianTotal +
             meshTotal;
       }
     }
@@ -356,7 +459,7 @@ class WindowEstimateMaterialPricing {
 
     final clear = doc.windowClearGlassPkrSqft(materialType, wGlass);
     final tint = doc.windowGlassColorAddonPkrSqft(wGlass);
-    final mesh = hasMesh ? doc.meshZigzagHingedPkrSqft : 0.0;
+    final mesh = hasMesh ? meshRatePkrSqft(doc, estimate) : 0.0;
     final ratePerSqFt = frame + clear + tint + mesh;
     if (areaSqFt <= 0) return doc.baseInstallationFeePkr;
     return doc.baseInstallationFeePkr + ratePerSqFt * areaSqFt;
@@ -607,6 +710,7 @@ class WindowEstimateMaterialPricing {
   }
 
   static bool hasMesh(Map<String, dynamic> w) {
+    if (openingKind(w) == 'fixed') return false;
     final raw = w['has_mesh'] ?? w['mesh'];
     if (raw is bool) return raw;
     final s = raw.toString().toLowerCase();
