@@ -21,7 +21,8 @@ class NotificationsRepositoryImpl implements NotificationsRepository {
     }
 
     try {
-      await for (final remoteSnapshot in _remoteDataSource.watchNotifications()) {
+      await for (final remoteSnapshot
+          in _remoteDataSource.watchNotifications()) {
         final snapshot = remoteSnapshot.currentUserId.isEmpty
             ? const NotificationsSnapshot.requiresSignIn()
             : NotificationsSnapshot(

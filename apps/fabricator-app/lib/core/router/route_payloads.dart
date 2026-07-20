@@ -181,6 +181,7 @@ class InspirationProductDetailsRoutePayload implements RoutePayload {
     this.fallbackImageUrl = '',
     this.galleryImageUrls = const <String>[],
     this.description = '',
+    this.descriptionHtml = '',
     this.displayTags = const <String>[],
     this.windowEstimates,
     this.materialType = 'UPVC',
@@ -214,6 +215,7 @@ class InspirationProductDetailsRoutePayload implements RoutePayload {
   final String fallbackImageUrl;
   final List<String> galleryImageUrls;
   final String description;
+  final String descriptionHtml;
   final List<String> displayTags;
   final List<dynamic>? windowEstimates;
   final String materialType;
@@ -249,6 +251,7 @@ class InspirationProductDetailsRoutePayload implements RoutePayload {
       'fallbackImageUrl': fallbackImageUrl,
       'galleryImageUrls': galleryImageUrls,
       'description': description,
+      'descriptionHtml': descriptionHtml,
       'displayTags': displayTags,
       if (windowEstimates != null) 'windowEstimates': windowEstimates,
       'materialType': materialType,
@@ -299,6 +302,7 @@ class InspirationProductDetailsRoutePayload implements RoutePayload {
           .where((item) => item.isNotEmpty)
           .toList(growable: false),
       description: RouteArgs.string(args, 'description') ?? '',
+      descriptionHtml: RouteArgs.string(args, 'descriptionHtml') ?? '',
       displayTags: (RouteArgs.list(args, 'displayTags') ?? const [])
           .map((item) => item.toString().trim())
           .where((item) => item.isNotEmpty)

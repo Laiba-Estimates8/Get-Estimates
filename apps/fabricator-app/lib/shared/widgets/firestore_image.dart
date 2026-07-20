@@ -334,11 +334,7 @@ class FirestoreImage extends StatelessWidget {
             progressPlaceholder ?? _defaultNetworkLoading(),
         errorWidget: (context, url, error) {
           return placeholder ??
-              _defaultImagePlaceholder(
-                width: width,
-                height: height,
-                fit: fit,
-              );
+              _defaultImagePlaceholder(width: width, height: height, fit: fit);
         },
       );
     }

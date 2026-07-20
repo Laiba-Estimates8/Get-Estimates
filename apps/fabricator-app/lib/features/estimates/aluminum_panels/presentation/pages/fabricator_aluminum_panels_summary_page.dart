@@ -40,7 +40,8 @@ class FabricatorAluminumPanelsSummaryPage extends StatefulWidget {
 
 class _FabricatorAluminumPanelsSummaryPageState
     extends State<FabricatorAluminumPanelsSummaryPage> {
-  static const _fallbackPreviewImageAsset = 'assets/images/placeholder_image.png';
+  static const _fallbackPreviewImageAsset =
+      'assets/images/placeholder_image.png';
   static const _baseFee = 50.0;
   static const _pricePerSqUnit = 15.0;
 

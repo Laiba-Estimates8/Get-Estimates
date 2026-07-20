@@ -87,9 +87,12 @@ ANDROID_RELEASE_SIGNING.txt
 /apps/fabricator-app/.dart_tool/
 /apps/fabricator-app/build/
 /security-monitoring-bridge/apps/backend/dist/
+/security-monitoring-bridge/apps/backend/coverage/
 /security-monitoring-bridge/apps/dashboard/.next/
+/security-monitoring-bridge/apps/dashboard/tsconfig*.tsbuildinfo
 /security-monitoring-bridge/apps/backend/.env.local
 /security-monitoring-bridge/apps/dashboard/.env.local
+/security-monitoring-bridge/.gcloud/
 /security-monitoring-bridge/apps/mobile-sdk/build/
 /security-monitoring-bridge/apps/mobile-sdk/.dart_tool/
 /security-monitoring-bridge/apps/mobile-sdk/android/.gradle/
@@ -100,3 +103,4 @@ Testing apk/
 # Local testing bundles exceed GitHub's 100MB per-file limit; keep README/checksums only.
 testing-apk/**/*.zip
 node_modules
+*-debug.log

@@ -26,4 +26,3 @@ class ResultFailure<T> extends Result<T> {
 
   final Failure error;
 }
-

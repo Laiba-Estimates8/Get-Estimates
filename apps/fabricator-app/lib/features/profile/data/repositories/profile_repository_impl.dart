@@ -183,7 +183,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
       route: 'edit_profile',
       operation: 'updateCurrentProfile',
       traceId: traceId,
-      fields: {'phone': input.phoneNumber},
+      fields: {'phonePresent': input.phoneNumber.trim().isNotEmpty},
     );
     try {
       await _remoteDataSource.updateCurrentProfile(input);

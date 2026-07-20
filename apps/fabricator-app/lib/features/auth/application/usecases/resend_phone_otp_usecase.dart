@@ -7,6 +7,7 @@ import 'package:app/features/auth/application/models/auth_navigation_result.dart
 import 'package:app/features/auth/application/models/phone_verification_flow_result.dart';
 import 'package:app/features/auth/application/support/phone_auth_error_messages.dart';
 import 'package:app/features/auth/domain/entities/auth_sign_up_draft.dart';
+import 'package:app/features/auth/domain/entities/auth_session_user.dart';
 import 'package:app/features/auth/domain/usecases/clear_pending_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/complete_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/request_hybrid_otp_usecase.dart';
@@ -126,7 +127,7 @@ class ResendPhoneOtpUseCase {
     await _verifyPhoneNumber(
       phoneNumber: phoneNumber,
       timeout: const Duration(seconds: 60),
-      verificationCompleted: (PhoneAuthCredential credential) async {
+      verificationCompleted: (AuthPhoneCredential credential) async {
         try {
           final completion = await _completePhoneVerification(
             credential: credential,
@@ -175,8 +176,12 @@ class ResendPhoneOtpUseCase {
           );
         }
       },
-      verificationFailed: (FirebaseAuthException error) async {
-        await completeWithFailure(friendlyPhoneAuthVerificationMessage(error));
+      verificationFailed: (Object error) async {
+        await completeWithFailure(
+          error is FirebaseAuthException
+              ? friendlyPhoneAuthVerificationMessage(error)
+              : 'We could not verify this phone number. Please try again.',
+        );
       },
       codeSent: (String verificationId, int? resendToken) async {
         await _updatePendingPhoneVerification(verificationId);

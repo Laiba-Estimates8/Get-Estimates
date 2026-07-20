@@ -46,7 +46,8 @@ class FabricatorMainGateEstimatePage extends StatefulWidget {
 
 class _FabricatorMainGateEstimatePageState
     extends State<FabricatorMainGateEstimatePage> {
-  static const _fallbackPreviewImageAsset = 'assets/images/placeholder_image.png';
+  static const _fallbackPreviewImageAsset =
+      'assets/images/placeholder_image.png';
   static const _defaultPricePerSqft = 15.0;
 
   @override

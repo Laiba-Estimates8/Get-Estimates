@@ -39,6 +39,9 @@ class ErrorMonitoringBootstrap {
       appVersion: version,
     );
 
+    final previousFlutterErrorHandler = FlutterError.onError;
+    final previousPlatformErrorHandler = PlatformDispatcher.instance.onError;
+
     FlutterError.onError = (details) {
       FlutterError.presentError(details);
       unawaited(
@@ -50,6 +53,7 @@ class ErrorMonitoringBootstrap {
           errorType: 'FlutterError',
         ),
       );
+      previousFlutterErrorHandler?.call(details);
     };
 
     PlatformDispatcher.instance.onError = (error, stackTrace) {
@@ -62,7 +66,7 @@ class ErrorMonitoringBootstrap {
           errorType: 'UncaughtPlatformError',
         ),
       );
-      return false;
+      return previousPlatformErrorHandler?.call(error, stackTrace) ?? false;
     };
   }
 }

@@ -422,8 +422,8 @@ class HomeownerProfileRepository implements HomeownerProfileRepositoryContract {
           map['location'],
           map['address'],
         ]),
-        phone: _firstNonEmpty([map['phoneNumber'], map['phone']]),
-        email: _firstNonEmpty([map['email']]),
+        phone: '',
+        email: '',
         about: _firstNonEmpty(
           [map['bio'], map['about'], map['description']],
           fallback:
@@ -602,10 +602,6 @@ class HomeownerProfileRepository implements HomeownerProfileRepositoryContract {
                       .toString()
                       .trim()
                       .isNotEmpty,
-                  'hasPhone': (data?['phone'] ?? data?['phoneNumber'] ?? '')
-                      .toString()
-                      .trim()
-                      .isNotEmpty,
                   'avatarSource': avatarSource(data),
                   'roleSource': roleSource(data),
                   'role': (data?['role'] ?? '').toString().trim(),
@@ -624,7 +620,9 @@ class HomeownerProfileRepository implements HomeownerProfileRepositoryContract {
                 },
               );
               if (!controller.isClosed) {
-                publicProfileData = data;
+                publicProfileData = data?['publicProfileEnabled'] == true
+                    ? data
+                    : null;
                 emitCurrentProfile();
               }
             },

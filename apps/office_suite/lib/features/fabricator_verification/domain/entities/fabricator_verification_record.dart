@@ -20,6 +20,7 @@ class FabricatorVerificationRecord {
     required this.contactPersonName,
     required this.contactPersonMobileNumber,
     required this.legalDocumentUrls,
+    required this.registrationDocuments,
     required this.source,
   });
 
@@ -43,6 +44,7 @@ class FabricatorVerificationRecord {
   final String contactPersonName;
   final String contactPersonMobileNumber;
   final List<String> legalDocumentUrls;
+  final List<FabricatorRegistrationDocument> registrationDocuments;
   final String source;
 
   bool get isPending => verificationStatus == 'pending';
@@ -83,4 +85,20 @@ class FabricatorVerificationRecord {
         return workCategoryCode;
     }
   }
+}
+
+class FabricatorRegistrationDocument {
+  const FabricatorRegistrationDocument({
+    required this.storagePath,
+    required this.fileName,
+    required this.mimeType,
+    required this.sizeBytes,
+  });
+
+  final String storagePath;
+  final String fileName;
+  final String mimeType;
+  final int sizeBytes;
+
+  bool get isImage => mimeType.toLowerCase().startsWith('image/');
 }

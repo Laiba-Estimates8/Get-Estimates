@@ -77,7 +77,9 @@ class _PublicProfileView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _PublicPageHeader(onBack: () => Navigator.of(context).maybePop()),
+                _PublicPageHeader(
+                  onBack: () => Navigator.of(context).maybePop(),
+                ),
                 const SizedBox(height: 18),
                 _ProfileHero(profile: profile, bundle: bundle),
                 const SizedBox(height: 18),
@@ -89,12 +91,15 @@ class _PublicProfileView extends StatelessWidget {
                   title: 'Homeowner Reviews',
                   subtitle:
                       'Verified reviews from real homeowner project relationships.',
-                  stats: bundle?.homeownerStats ??
+                  stats:
+                      bundle?.homeownerStats ??
                       FabricatorReviewStats(
                         averageRating: profile.homeownerReviewAverageRating,
                         reviewCount: profile.homeownerReviewCount,
                       ),
-                  reviews: bundle?.homeownerReviews ?? const <FabricatorReviewItem>[],
+                  reviews:
+                      bundle?.homeownerReviews ??
+                      const <FabricatorReviewItem>[],
                   accentColor: _PublicPalette.green,
                   actionLabel: null,
                   onAction: null,
@@ -105,22 +110,27 @@ class _PublicProfileView extends StatelessWidget {
                   title: 'Public Reviews',
                   subtitle:
                       'Open feedback from shared-profile visitors. Shown separately from verified homeowner reviews.',
-                  stats: bundle?.publicStats ??
+                  stats:
+                      bundle?.publicStats ??
                       FabricatorReviewStats(
                         averageRating: profile.publicReviewAverageRating,
                         reviewCount: profile.publicReviewCount,
                       ),
-                  reviews: bundle?.publicReviews ?? const <FabricatorReviewItem>[],
+                  reviews:
+                      bundle?.publicReviews ?? const <FabricatorReviewItem>[],
                   accentColor: const Color(0xFF0F766E),
-                  actionLabel: (bundle?.publicReviewsEnabled ??
+                  actionLabel:
+                      (bundle?.publicReviewsEnabled ??
                           profile.publicReviewsEnabled)
                       ? 'Write Public Review'
                       : null,
-                  onAction: (bundle?.publicReviewsEnabled ??
+                  onAction:
+                      (bundle?.publicReviewsEnabled ??
                           profile.publicReviewsEnabled)
                       ? () => _showPublicReviewSheet(context, profile: profile)
                       : null,
-                  helperText: bundle?.publicReviewAvailabilityMessage ??
+                  helperText:
+                      bundle?.publicReviewAvailabilityMessage ??
                       (profile.publicReviewsEnabled
                           ? null
                           : 'Public reviews are currently disabled for this profile.'),
@@ -200,12 +210,14 @@ class _ProfileHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final homeownerStats = bundle?.homeownerStats ??
+    final homeownerStats =
+        bundle?.homeownerStats ??
         FabricatorReviewStats(
           averageRating: profile.homeownerReviewAverageRating,
           reviewCount: profile.homeownerReviewCount,
         );
-    final publicStats = bundle?.publicStats ??
+    final publicStats =
+        bundle?.publicStats ??
         FabricatorReviewStats(
           averageRating: profile.publicReviewAverageRating,
           reviewCount: profile.publicReviewCount,
@@ -449,7 +461,8 @@ class _PastProjectsPreview extends StatelessWidget {
                   ),
                 );
               }
-              final docs = snapshot.data?.docs ??
+              final docs =
+                  snapshot.data?.docs ??
                   const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
               if (docs.isEmpty) {
                 return Text(
@@ -458,43 +471,46 @@ class _PastProjectsPreview extends StatelessWidget {
                 );
               }
               return Column(
-                children: docs.map((doc) {
-                  final data = doc.data();
-                  final title = (data['title'] ?? '').toString().trim();
-                  final summary = (data['summary'] ?? '').toString().trim();
-                  final description =
-                      (data['description'] ?? '').toString().trim();
-                  return Container(
-                    padding: const EdgeInsets.all(12),
-                    margin: const EdgeInsets.only(bottom: 10),
-                    decoration: BoxDecoration(
-                      color: _PublicPalette.soft,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title.isEmpty ? 'Untitled project' : title,
-                          style: GoogleFonts.poppins(
-                            fontWeight: FontWeight.w600,
-                            color: _PublicPalette.strongText,
-                          ),
+                children: docs
+                    .map((doc) {
+                      final data = doc.data();
+                      final title = (data['title'] ?? '').toString().trim();
+                      final summary = (data['summary'] ?? '').toString().trim();
+                      final description = (data['description'] ?? '')
+                          .toString()
+                          .trim();
+                      return Container(
+                        padding: const EdgeInsets.all(12),
+                        margin: const EdgeInsets.only(bottom: 10),
+                        decoration: BoxDecoration(
+                          color: _PublicPalette.soft,
+                          borderRadius: BorderRadius.circular(16),
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          summary.isEmpty ? description : summary,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.poppins(
-                            color: _PublicPalette.text,
-                            fontSize: 13,
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              title.isEmpty ? 'Untitled project' : title,
+                              style: GoogleFonts.poppins(
+                                fontWeight: FontWeight.w600,
+                                color: _PublicPalette.strongText,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              summary.isEmpty ? description : summary,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.poppins(
+                                color: _PublicPalette.text,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                  );
-                }).toList(growable: false),
+                      );
+                    })
+                    .toList(growable: false),
               );
             },
           ),
@@ -729,9 +745,9 @@ class _SubmitPublicReviewSheetState extends State<_SubmitPublicReviewSheet> {
         );
       },
       failure: (failure) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(failure.message)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(failure.message)));
       },
     );
   }
@@ -781,7 +797,9 @@ class _SubmitPublicReviewSheetState extends State<_SubmitPublicReviewSheet> {
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _cityController,
-                  decoration: const InputDecoration(labelText: 'City (optional)'),
+                  decoration: const InputDecoration(
+                    labelText: 'City (optional)',
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Text(
@@ -817,7 +835,9 @@ class _SubmitPublicReviewSheetState extends State<_SubmitPublicReviewSheet> {
                       backgroundColor: _PublicPalette.green,
                       foregroundColor: Colors.white,
                     ),
-                    child: Text(_submitting ? 'Submitting...' : 'Submit Review'),
+                    child: Text(
+                      _submitting ? 'Submitting...' : 'Submit Review',
+                    ),
                   ),
                 ),
               ],

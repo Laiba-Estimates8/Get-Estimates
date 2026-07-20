@@ -1,11 +1,14 @@
 import 'package:app/core/di/injector.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/past_projects/presentation/cubit/fabricator_past_projects_cubit.dart';
 import 'package:app/features/profile/domain/entities/fabricator_profile.dart';
+import 'package:app/features/profile/domain/entities/fabricator_profile_completion.dart';
 import 'package:app/features/profile/domain/entities/update_fabricator_profile_input.dart';
 import 'package:app/features/profile/presentation/cubit/edit_profile_cubit.dart';
 import 'package:app/features/profile/presentation/widgets/fabricator_profile_photo_widgets.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_back_title_header_row.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
+import 'package:app/features/subscription/presentation/cubit/fabricator_subscription_cubit.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:app/shared/widgets/app_status_snackbar.dart';
@@ -196,34 +199,31 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
     );
   }
 
-  int _profileCompletionPercentage(FabricatorProfile? profile) {
-    final totalFields = profile?.profileCompletionTotalFields ?? 6;
-    var completed = 0;
-    if (_nameController.text.trim().isNotEmpty) {
-      completed += 1;
-    }
-    if (_phoneController.text.trim().isNotEmpty) {
-      completed += 1;
-    }
-    if (_emailController.text.trim().isNotEmpty) {
-      completed += 1;
-    }
-    if (_aboutController.text.trim().isNotEmpty) {
-      completed += 1;
-    }
-    if (profile?.hasWorkCategory ?? false) {
-      completed += 1;
-    }
-    if (profile?.hasCity ?? false) {
-      completed += 1;
-    }
-    return ((completed / totalFields) * 100).round();
+  FabricatorProfileCompletion _profileCompletion(
+    FabricatorProfile? profile, {
+    required int pastProjectsCount,
+    required bool hasPaidSubscription,
+  }) {
+    return FabricatorProfileCompletion(
+      hasAccount: (profile?.userId.trim() ?? '').isNotEmpty,
+      isVerified: profile?.isVerified ?? false,
+      pastProjectsCount: pastProjectsCount,
+      hasPaidSubscription: hasPaidSubscription,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => getIt<EditProfileCubit>()..initialize(),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(create: (_) => getIt<EditProfileCubit>()..initialize()),
+        BlocProvider(
+          create: (_) => getIt<FabricatorPastProjectsCubit>()..initialize(),
+        ),
+        BlocProvider(
+          create: (_) => getIt<FabricatorSubscriptionCubit>()..start(),
+        ),
+      ],
       child: BlocConsumer<EditProfileCubit, EditProfileState>(
         listener: (context, state) async {
           _applyProfile(state.profile);
@@ -275,7 +275,22 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
           }
         },
         builder: (context, state) {
+          final projectsState = context
+              .watch<FabricatorPastProjectsCubit>()
+              .state;
+          final subscriptionState = context
+              .watch<FabricatorSubscriptionCubit>()
+              .state;
           final profile = state.profile;
+          final profileCompletion = _profileCompletion(
+            profile,
+            pastProjectsCount: projectsState.loading
+                ? 0
+                : projectsState.projects.length,
+            hasPaidSubscription: FabricatorProfileCompletion.isPaidSubscription(
+              subscriptionState.viewData?.subscription,
+            ),
+          );
           final hasPasswordProvider = profile?.hasPasswordProvider ?? false;
           final isDark = Theme.of(context).brightness == Brightness.dark;
           return ResponsivePage(
@@ -377,7 +392,8 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
                                           _profileCompletionCard(
                                             context: context,
                                             data: data,
-                                            profile: profile,
+                                            profileCompletion:
+                                                profileCompletion,
                                           ),
                                           SizedBox(height: data.sy(25)),
                                           _editableField(
@@ -843,14 +859,14 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
   Widget _profileCompletionCard({
     required BuildContext context,
     required ResponsivePageData data,
-    required FabricatorProfile? profile,
+    required FabricatorProfileCompletion profileCompletion,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final completion = _profileCompletionPercentage(profile);
-    final progress = completion / 100;
+    final completion = profileCompletion.percentage;
+    final progress = profileCompletion.ratio;
     final helperText = completion >= 100
         ? 'Your profile looks complete.'
-        : 'Add your details so users can trust your profile faster.';
+        : 'Complete verification, add past projects, and get subscribed.';
 
     return Container(
       width: double.infinity,

@@ -120,12 +120,7 @@ class _FabricatorAluminumPanelsDesignPageState
                 ],
               ),
             ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: _buildFooter(data),
-            ),
+            Positioned(left: 0, right: 0, bottom: 0, child: _buildFooter(data)),
           ],
         );
       },
@@ -354,7 +349,8 @@ class _FabricatorAluminumPanelsDesignPageState
                             'selectedPanelIndex': _selectedPanelIndex,
                             'length': _lengthText,
                             'height': _heightText,
-                            if (_estimateName.isNotEmpty) 'estimateName': _estimateName,
+                            if (_estimateName.isNotEmpty)
+                              'estimateName': _estimateName,
                             'folderIconId': _folderIconId,
                           },
                         )
@@ -541,6 +537,3 @@ class _AutoSlidingImageRowState extends State<_AutoSlidingImageRow>
     );
   }
 }
-
-
-

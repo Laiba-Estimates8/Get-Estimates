@@ -2,7 +2,7 @@ import 'package:app/features/inspiration_gallery/data/models/inspiration_gallery
 import 'package:shared_preferences/shared_preferences.dart';
 
 class InspirationGalleryLocalDataSource {
-  static const _cachedGalleryItemsKey = 'inspiration.cachedGalleryItems';
+  static const _cachedGalleryItemsKey = 'inspiration.cachedGalleryItems.v2';
   static const _savedWishlistKey = 'inspiration.savedWishlist';
 
   Future<List<InspirationGalleryItemModel>> loadCachedGalleryItems() async {

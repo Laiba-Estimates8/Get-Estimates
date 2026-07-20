@@ -9,11 +9,14 @@ import 'package:app/core/theme/app_theme_controller.dart';
 import 'package:app/features/auth/domain/entities/fabricator_auth_access_state.dart';
 import 'package:app/features/auth/domain/entities/fabricator_auth_intent.dart';
 import 'package:app/features/auth/presentation/widgets/fabricator_auth_gate.dart';
+import 'package:app/features/past_projects/presentation/cubit/fabricator_past_projects_cubit.dart';
 import 'package:app/features/profile/domain/entities/fabricator_profile.dart';
+import 'package:app/features/profile/domain/entities/fabricator_profile_completion.dart';
 import 'package:app/features/profile/presentation/cubit/profile_cubit.dart';
 import 'package:app/features/profile/presentation/widgets/fabricator_profile_photo_widgets.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_back_title_header_row.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
+import 'package:app/features/subscription/presentation/cubit/fabricator_subscription_cubit.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
@@ -125,14 +128,36 @@ class _FabricatorProfileSettingsPageState
             (accessState == FabricatorAuthAccessState.verificationRequired ||
                 accessState == FabricatorAuthAccessState.approvalPending);
 
-        return BlocProvider(
-          create: (_) {
-            final cubit = getIt<ProfileCubit>();
-            if (!isGuestProfile) {
-              cubit.initialize(userId: userId.isEmpty ? null : userId);
-            }
-            return cubit;
-          },
+        return MultiBlocProvider(
+          providers: [
+            BlocProvider(
+              create: (_) {
+                final cubit = getIt<ProfileCubit>();
+                if (!isGuestProfile) {
+                  cubit.initialize(userId: userId.isEmpty ? null : userId);
+                }
+                return cubit;
+              },
+            ),
+            BlocProvider(
+              create: (_) {
+                final cubit = getIt<FabricatorPastProjectsCubit>();
+                if (!isGuestProfile && !isReadOnlyProfile) {
+                  cubit.initialize();
+                }
+                return cubit;
+              },
+            ),
+            BlocProvider(
+              create: (_) {
+                final cubit = getIt<FabricatorSubscriptionCubit>();
+                if (!isGuestProfile && !isReadOnlyProfile) {
+                  cubit.start();
+                }
+                return cubit;
+              },
+            ),
+          ],
           child: BlocConsumer<ProfileCubit, ProfileState>(
             listener: (context, state) async {
               if (state.action == ProfileAction.signedOut && context.mounted) {
@@ -150,6 +175,12 @@ class _FabricatorProfileSettingsPageState
               }
             },
             builder: (context, state) {
+              final projectsState = context
+                  .watch<FabricatorPastProjectsCubit>()
+                  .state;
+              final subscriptionState = context
+                  .watch<FabricatorSubscriptionCubit>()
+                  .state;
               final theme = Theme.of(context);
               final isDark = theme.brightness == Brightness.dark;
               final dividerColor = isDark
@@ -207,7 +238,7 @@ class _FabricatorProfileSettingsPageState
                             data.sy(59),
                             data.sx(16),
                             data.fabricatorNavOverlayHeight(context) +
-                                data.sy(64),
+                                data.sy(18),
                           ),
                           child: Column(
                             children: [
@@ -226,6 +257,13 @@ class _FabricatorProfileSettingsPageState
                                 isReadOnlyProfile: isReadOnlyProfile,
                                 isLimitedUnverifiedProfile:
                                     isLimitedUnverifiedProfile,
+                                pastProjectsCount: projectsState.loading
+                                    ? 0
+                                    : projectsState.projects.length,
+                                hasPaidSubscription:
+                                    FabricatorProfileCompletion.isPaidSubscription(
+                                      subscriptionState.viewData?.subscription,
+                                    ),
                               ),
                               if (isLimitedUnverifiedProfile) ...[
                                 SizedBox(height: data.sy(24)),
@@ -326,6 +364,8 @@ class _FabricatorProfileSettingsPageState
     required bool isGuestProfile,
     required bool isReadOnlyProfile,
     required bool isLimitedUnverifiedProfile,
+    required int pastProjectsCount,
+    required bool hasPaidSubscription,
   }) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
@@ -385,6 +425,12 @@ class _FabricatorProfileSettingsPageState
       isGuestProfile: isGuestProfile,
       isReadOnlyProfile: isReadOnlyProfile,
       isLimitedUnverifiedProfile: isLimitedUnverifiedProfile,
+      profileCompletion: FabricatorProfileCompletion(
+        hasAccount: profile.userId.trim().isNotEmpty,
+        isVerified: profile.isVerified,
+        pastProjectsCount: pastProjectsCount,
+        hasPaidSubscription: hasPaidSubscription,
+      ),
     );
   }
 
@@ -397,6 +443,7 @@ class _FabricatorProfileSettingsPageState
     required bool isGuestProfile,
     required bool isReadOnlyProfile,
     required bool isLimitedUnverifiedProfile,
+    required FabricatorProfileCompletion profileCompletion,
   }) {
     return _glassCard(
       data: data,
@@ -491,7 +538,7 @@ class _FabricatorProfileSettingsPageState
           ),
           SizedBox(height: data.sy(16)),
           if (!isGuestProfile && !isReadOnlyProfile) ...[
-            _buildProfileCompletionCard(context, data, profile),
+            _buildProfileCompletionCard(context, data, profileCompletion),
             SizedBox(height: data.sy(16)),
           ],
           Row(
@@ -692,13 +739,13 @@ class _FabricatorProfileSettingsPageState
   Widget _buildProfileCompletionCard(
     BuildContext context,
     ResponsivePageData data,
-    FabricatorProfile profile,
+    FabricatorProfileCompletion profileCompletion,
   ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final completion = profile.profileCompletionPercentage;
+    final completion = profileCompletion.percentage;
     final helperText = completion >= 100
         ? 'Your profile is complete and ready for users.'
-        : 'Complete the missing details from Edit Profile to strengthen trust.';
+        : 'Complete verification, add past projects, and get subscribed.';
 
     return Material(
       color: Colors.transparent,
@@ -748,7 +795,7 @@ class _FabricatorProfileSettingsPageState
               ClipRRect(
                 borderRadius: BorderRadius.circular(data.sr(999)),
                 child: LinearProgressIndicator(
-                  value: profile.profileCompletionRatio,
+                  value: profileCompletion.ratio,
                   minHeight: data.sy(8).clamp(6.0, 8.0),
                   backgroundColor: isDark
                       ? AppColors.darkBorder.withValues(alpha: 0.8)

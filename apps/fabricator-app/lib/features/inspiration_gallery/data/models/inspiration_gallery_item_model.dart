@@ -11,6 +11,7 @@ class InspirationGalleryItemModel {
     required this.allTags,
     required this.displayTags,
     required this.description,
+    required this.descriptionHtml,
     required this.category,
     required this.categoryId,
     required this.subCategory,
@@ -27,6 +28,7 @@ class InspirationGalleryItemModel {
   final List<String> allTags;
   final List<String> displayTags;
   final String description;
+  final String descriptionHtml;
   final String category;
   final String categoryId;
   final String subCategory;
@@ -44,6 +46,7 @@ class InspirationGalleryItemModel {
       allTags: allTags,
       displayTags: displayTags,
       description: description,
+      descriptionHtml: descriptionHtml,
       category: category,
       categoryId: categoryId,
       subCategory: subCategory,
@@ -63,6 +66,7 @@ class InspirationGalleryItemModel {
       'allTags': allTags,
       'displayTags': displayTags,
       'description': description,
+      'descriptionHtml': descriptionHtml,
       'category': category,
       'categoryId': categoryId,
       'subCategory': subCategory,
@@ -90,6 +94,7 @@ class InspirationGalleryItemModel {
       allTags: readStringList(json['allTags']),
       displayTags: readStringList(json['displayTags']),
       description: (json['description'] ?? '').toString(),
+      descriptionHtml: (json['descriptionHtml'] ?? '').toString(),
       category: (json['category'] ?? '').toString(),
       categoryId: (json['categoryId'] ?? '').toString(),
       subCategory: (json['subCategory'] ?? '').toString(),
@@ -294,6 +299,13 @@ InspirationGalleryItemModel? mapInspirationGalleryDocument(
     allTags: allTags,
     displayTags: inspirationUserVisibleTags(rawTags),
     description: (data['description'] ?? '').toString().trim(),
+    descriptionHtml:
+        (data['descriptionHtml'] ??
+                data['description_html'] ??
+                data['htmlDescription'] ??
+                '')
+            .toString()
+            .trim(),
     category: category,
     categoryId: categoryId,
     subCategory: subCategory,

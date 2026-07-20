@@ -6,6 +6,7 @@ import 'package:app/core/router/route_names.dart';
 import 'package:app/core/router/route_payloads.dart';
 import 'package:app/core/router/route_guards.dart';
 import 'package:app/features/auth/presentation/pages/change_password_page.dart';
+import 'package:app/features/auth/domain/entities/startup_target.dart';
 import 'package:app/features/auth/presentation/pages/fabricator_approval_pending_page.dart';
 import 'package:app/features/auth/presentation/pages/fabricator_verification_page.dart';
 import 'package:app/features/auth/presentation/pages/login_signup_page_five_otp_verification.dart';
@@ -67,6 +68,15 @@ import 'package:go_router/go_router.dart';
 import 'package:app/core/di/injector.dart';
 
 class AppRouter {
+  static String routeForStartupDestination(StartupDestination destination) {
+    return switch (destination) {
+      StartupDestination.onboarding => onboardingTwo,
+      StartupDestination.homePreview => fabricatorInterface,
+      StartupDestination.phoneEntry => fabricatorInterface,
+      StartupDestination.otpVerification => fabricatorInterface,
+    };
+  }
+
   static const splash = RouteNames.splash;
   static const onboardingTwo = RouteNames.onboardingTwo;
   static const loginSignupOne = RouteNames.loginSignupOne;
@@ -445,6 +455,9 @@ class AppRouter {
         builder: (state) => FabricatorProtectedRouteGate(
           routeName: fabricatorEditProfile,
           routeArguments: _args(state),
+          allowVerificationRequired: true,
+          allowApprovalPending: true,
+          allowApprovalRejected: true,
           child: const FabricatorEditProfilePage(),
         ),
       ),

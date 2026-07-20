@@ -131,12 +131,7 @@ class _FabricatorAluminumPanelsPageState
                 ],
               ),
             ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: _buildFooter(data),
-            ),
+            Positioned(left: 0, right: 0, bottom: 0, child: _buildFooter(data)),
           ],
         );
       },
@@ -706,6 +701,3 @@ class _ProgressStepper extends StatelessWidget {
     );
   }
 }
-
-
-

@@ -455,6 +455,9 @@ export const submitFabricatorBid = functions.https.onCall(
       Math.round(data.quotationAmount) :
       0;
     const proposalText = trimOrEmpty(data?.proposalText);
+    const clientOperationId = trimOrEmpty(data?.clientOperationId)
+      .replace(/[^a-zA-Z0-9_-]/g, "")
+      .slice(0, 96);
 
     if (!projectId) {
       throw new functions.https.HttpsError(
@@ -474,9 +477,18 @@ export const submitFabricatorBid = functions.https.onCall(
         "Proposal description is required.",
       );
     }
+    if (clientOperationId.length < 12) {
+      throw new functions.https.HttpsError(
+        "invalid-argument",
+        "A valid client operation id is required.",
+      );
+    }
 
     const existingResponse = await loadExistingResponse(projectId, uid);
     if (existingResponse !== null) {
+      if (trimOrEmpty(existingResponse.data.clientOperationId) === clientOperationId) {
+        return {ok: true, idempotentReplay: true};
+      }
       throw new functions.https.HttpsError(
         "already-exists",
         "You already submitted a bid for this project.",
@@ -523,22 +535,39 @@ export const submitFabricatorBid = functions.https.onCall(
       .collection("responses")
       .doc(uid);
 
-    await responseRef.set({
-      vendorId: uid,
-      vendorName,
-      companyName,
-      photoUrl,
-      quotationAmount,
-      customerBudget,
-      differenceValue,
-      differencePercent,
-      proposalText,
-      status: "Submitted",
-      homeownerDecision: "",
-      createdAt: admin.firestore.FieldValue.serverTimestamp(),
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-      source: "fabricator_app",
+    const idempotentReplay = await db.runTransaction(async (transaction) => {
+      const current = await transaction.get(responseRef);
+      if (current.exists) {
+        const currentOperationId = trimOrEmpty(current.data()?.clientOperationId);
+        if (currentOperationId === clientOperationId) return true;
+        throw new functions.https.HttpsError(
+          "already-exists",
+          "You already submitted a bid for this project.",
+        );
+      }
+      transaction.create(responseRef, {
+        vendorId: uid,
+        vendorName,
+        companyName,
+        photoUrl,
+        quotationAmount,
+        customerBudget,
+        differenceValue,
+        differencePercent,
+        proposalText,
+        status: "Submitted",
+        homeownerDecision: "",
+        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        source: "fabricator_app",
+        clientOperationId,
+      });
+      return false;
     });
+
+    if (idempotentReplay) {
+      return {ok: true, idempotentReplay: true};
+    }
 
     await upsertVendorChatSummary({
       bidProjectId: projectId,

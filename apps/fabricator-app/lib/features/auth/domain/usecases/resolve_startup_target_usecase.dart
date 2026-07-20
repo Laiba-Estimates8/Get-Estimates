@@ -1,5 +1,4 @@
 import 'package:app/core/services/firebase_app_bootstrap.dart';
-import 'package:app/core/router/app_router.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/features/auth/domain/entities/fabricator_auth_access_state.dart';
 import 'package:app/features/auth/domain/entities/startup_target.dart';
@@ -20,7 +19,9 @@ class ResolveStartupTargetUseCase {
   final AuthRouteRepository _authRouteRepository;
 
   Future<StartupTarget> call() async {
-    var target = const StartupTarget(route: AppRouter.onboardingTwo);
+    var target = const StartupTarget(
+      destination: StartupDestination.onboarding,
+    );
 
     await _localStorageService.ensureInitialized();
     final seenOnboarding = _localStorageService.hasSeenOnboarding;
@@ -30,31 +31,28 @@ class ResolveStartupTargetUseCase {
       final pendingPhoneAuth = _localStorageService.getPendingPhoneAuth();
       if (pendingPhoneAuth != null) {
         await _localStorageService.setIsLoggedIn(false);
-        return pendingPhoneAuth.hasVerificationId
-            ? StartupTarget(
-                route: AppRouter.loginSignupFiveOtpVerification,
-                arguments: pendingPhoneAuth.toRouteArguments(),
-              )
-            : StartupTarget(
-                route: AppRouter.loginSignupFourPhoneNumber,
-                arguments: pendingPhoneAuth.toRouteArguments(),
-              );
+        return const StartupTarget(destination: StartupDestination.homePreview);
       }
     }
 
-    await FirebaseAppBootstrap.firebaseReady.timeout(
-      const Duration(seconds: 5),
-      onTimeout: () {},
-    );
+    await FirebaseAppBootstrap.firebaseReady;
+    if (FirebaseAppBootstrap.status == FirebaseBootstrapStatus.failed) {
+      throw FirebaseBootstrapException(
+        FirebaseAppBootstrap.failureCode ?? 'firebase-initialization-failed',
+      );
+    }
+    if (FirebaseAppBootstrap.status == FirebaseBootstrapStatus.unsupported) {
+      return const StartupTarget(destination: StartupDestination.homePreview);
+    }
 
     final firebaseUser = _authenticationRepository.currentUser;
 
     if (!seenOnboarding) {
       await _localStorageService.setIsLoggedIn(firebaseUser != null);
-      target = const StartupTarget(route: AppRouter.onboardingTwo);
+      target = const StartupTarget(destination: StartupDestination.onboarding);
     } else if (firebaseUser == null) {
       await _localStorageService.setIsLoggedIn(false);
-      target = const StartupTarget(route: AppRouter.fabricatorInterface);
+      target = const StartupTarget(destination: StartupDestination.homePreview);
     } else {
       await _localStorageService.clearPendingPhoneAuth();
       await _localStorageService.setIsLoggedIn(true);
@@ -63,25 +61,26 @@ class ResolveStartupTargetUseCase {
       );
       target = switch (accessState) {
         FabricatorAuthAccessState.guest => const StartupTarget(
-          route: AppRouter.fabricatorInterface,
+          destination: StartupDestination.homePreview,
         ),
         FabricatorAuthAccessState.pendingOtp => const StartupTarget(
-          route: AppRouter.fabricatorInterface,
+          destination: StartupDestination.homePreview,
         ),
         FabricatorAuthAccessState.verificationRequired => const StartupTarget(
-          route: AppRouter.fabricatorInterface,
-          arguments: <String, dynamic>{'showVerificationRequiredSheet': true},
+          destination: StartupDestination.homePreview,
         ),
         FabricatorAuthAccessState.approvalPending => const StartupTarget(
-          route: AppRouter.fabricatorInterface,
+          destination: StartupDestination.homePreview,
           arguments: <String, dynamic>{'showApprovalPendingSheet': true},
         ),
         FabricatorAuthAccessState.approvalRejected => const StartupTarget(
-          route: AppRouter.fabricatorInterface,
+          destination: StartupDestination.homePreview,
           arguments: <String, dynamic>{'showApprovalRejectedSheet': true},
         ),
-        FabricatorAuthAccessState.approved => const StartupTarget(
-          route: AppRouter.fabricatorInterface,
+        FabricatorAuthAccessState.approved => StartupTarget(
+          destination: StartupDestination.homePreview,
+          resumePendingIntent:
+              _localStorageService.getPendingFabricatorAuthIntent() != null,
         ),
       };
     }

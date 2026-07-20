@@ -4,11 +4,13 @@ import 'package:app/core/di/injector.dart';
 import 'package:app/core/result/result.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/router/route_payloads.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/past_projects/domain/entities/fabricator_past_project.dart';
 import 'package:app/features/past_projects/presentation/cubit/fabricator_past_projects_cubit.dart';
 import 'package:app/features/past_projects/presentation/widgets/past_project_cover_image.dart';
 import 'package:app/features/profile/application/usecases/watch_fabricator_review_bundle_usecase.dart';
 import 'package:app/features/profile/domain/entities/fabricator_profile.dart';
+import 'package:app/features/profile/domain/entities/fabricator_profile_completion.dart';
 import 'package:app/features/profile/domain/entities/fabricator_review_models.dart';
 import 'package:app/features/profile/presentation/cubit/profile_cubit.dart';
 import 'package:app/features/profile/presentation/widgets/fabricator_profile_photo_widgets.dart';
@@ -30,35 +32,15 @@ class FabricatorMyProfilePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final baseTheme = ThemeData(
-      useMaterial3: true,
-      brightness: Brightness.light,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: AppPalette.greenLeft,
-        brightness: Brightness.light,
-        surface: AppPalette.white,
-      ),
-    );
-
-    return Theme(
-      data: baseTheme.copyWith(
-        scaffoldBackgroundColor: AppPalette.headerBackground,
-        textTheme: GoogleFonts.poppinsTextTheme(baseTheme.textTheme).apply(
-          bodyColor: AppPalette.text,
-          displayColor: AppPalette.strongText,
-        ),
-        splashColor: AppPalette.greenLeft.withValues(alpha: 0.10),
-        highlightColor: Colors.transparent,
-      ),
-      child: ResponsivePage(
-        designWidth: _designWidth,
-        designHeight: _designHeight,
-        backgroundColor: AppPalette.headerBackground,
-        statusBarForegroundColor: Colors.black,
-        builder: (context, data) {
-          return ProfilePage(data: data);
-        },
-      ),
+    final isDark = AppColors.isDark(context);
+    return ResponsivePage(
+      designWidth: _designWidth,
+      designHeight: _designHeight,
+      backgroundColor: AppColors.pageBackground(context),
+      statusBarForegroundColor: isDark ? Colors.white : Colors.black,
+      builder: (context, data) {
+        return ProfilePage(data: data);
+      },
     );
   }
 }
@@ -123,10 +105,17 @@ class _ProfilePageState extends State<ProfilePage> {
   ProfileData _profileDataFromRemote(
     FabricatorProfile? remoteProfile, {
     int? pastProjectsCount,
+    bool hasPaidSubscription = false,
   }) {
     if (remoteProfile == null) {
       return _emptyProfile;
     }
+    final completion = FabricatorProfileCompletion(
+      hasAccount: remoteProfile.userId.trim().isNotEmpty,
+      isVerified: remoteProfile.isVerified,
+      pastProjectsCount: pastProjectsCount ?? 0,
+      hasPaidSubscription: hasPaidSubscription,
+    );
     final rawEmail = remoteProfile.email.trim();
     final rawAbout = remoteProfile.about.trim();
     final rawLocation = remoteProfile.city.trim();
@@ -149,7 +138,7 @@ class _ProfilePageState extends State<ProfilePage> {
       email: _displayValue(rawEmail),
       about: _displayValue(rawAbout),
       profileImageUrl: remoteProfile.profileImageUrl,
-      completionPercentage: remoteProfile.profileCompletionPercentage,
+      completionPercentage: completion.percentage,
     );
   }
 
@@ -243,11 +232,16 @@ class _ProfilePageState extends State<ProfilePage> {
               pastProjectsCount: projectsState.loading
                   ? null
                   : projectsState.projects.length,
+              hasPaidSubscription:
+                  FabricatorProfileCompletion.isPaidSubscription(
+                    subscriptionState.viewData?.subscription,
+                  ),
             );
             final projects = projectsState.projects
                 .take(3)
                 .toList(growable: false);
             return Scaffold(
+              backgroundColor: AppColors.pageBackground(context),
               body: LayoutBuilder(
                 builder: (context, constraints) {
                   // The reference screen maps closely to a 375 logical-pixel design.
@@ -255,7 +249,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   final pageWidth = math.min(constraints.maxWidth, 430.0);
 
                   return ColoredBox(
-                    color: AppPalette.headerBackground,
+                    color: AppColors.pageBackground(context),
                     child: Align(
                       alignment: Alignment.topCenter,
                       child: SizedBox(
@@ -412,9 +406,11 @@ class ProfileHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const topSpace = 12.0;
+    final isDark = AppColors.isDark(context);
+    final textColor = AppColors.textFor(context);
 
     return Container(
-      color: AppPalette.headerBackground,
+      color: AppColors.pageBackground(context),
       padding: EdgeInsets.fromLTRB(15, topSpace, 15, 27),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -439,7 +435,7 @@ class ProfileHeader extends StatelessWidget {
           Text(
             profile.name,
             style: GoogleFonts.poppins(
-              color: AppPalette.strongText,
+              color: textColor,
               fontSize: 25,
               height: 1.28,
               letterSpacing: -0.45,
@@ -458,7 +454,7 @@ class ProfileHeader extends StatelessWidget {
                 value: profile.products,
                 label: 'Projects',
                 icon: Icons.view_in_ar_outlined,
-                iconColor: AppPalette.text,
+                iconColor: isDark ? AppColors.darkText : AppPalette.text,
               ),
               const SizedBox(width: 12),
               StatCard(
@@ -491,6 +487,7 @@ class ProfileAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
     return Semantics(
       label: 'Profile photo. Double tap to preview.',
       button: true,
@@ -522,9 +519,9 @@ class ProfileAvatar extends StatelessWidget {
                       initials: initials,
                       imageUrl: imageUrl,
                       size: 132,
-                      backgroundColor: AppPalette.softTile,
-                      textColor: AppPalette.muted,
-                      placeholderIconColor: AppPalette.muted,
+                      backgroundColor: AppColors.softSurfaceFor(context),
+                      textColor: AppColors.mutedFor(context),
+                      placeholderIconColor: AppColors.mutedFor(context),
                     ),
                   ),
                 ),
@@ -534,20 +531,22 @@ class ProfileAvatar extends StatelessWidget {
               right: 0,
               bottom: 0,
               child: Material(
-                color: AppPalette.white,
+                color: AppColors.surfaceFor(context),
                 shape: const CircleBorder(),
                 elevation: 3,
                 shadowColor: const Color(0x33000000),
                 child: InkWell(
                   onTap: onEdit,
                   customBorder: const CircleBorder(),
-                  child: const SizedBox(
+                  child: SizedBox(
                     width: 34,
                     height: 34,
                     child: Icon(
                       Icons.edit_rounded,
                       size: 18,
-                      color: AppPalette.strongText,
+                      color: isDark
+                          ? AppColors.darkText
+                          : AppPalette.strongText,
                     ),
                   ),
                 ),
@@ -567,12 +566,14 @@ class ProfessionChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
     return Container(
       height: 28,
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
-        color: AppPalette.white,
+        color: AppColors.surfaceFor(context),
         borderRadius: BorderRadius.circular(16),
+        border: isDark ? Border.all(color: AppColors.darkBorder) : null,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -586,7 +587,7 @@ class ProfessionChip extends StatelessWidget {
           Text(
             text,
             style: GoogleFonts.poppins(
-              color: AppPalette.strongText,
+              color: AppColors.textFor(context),
               fontSize: 12.5,
               height: 1,
               letterSpacing: -0.15,
@@ -654,13 +655,15 @@ class StatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
     return Container(
       width: 114,
       height: 64,
       padding: const EdgeInsets.fromLTRB(13, 10, 12, 8),
       decoration: BoxDecoration(
-        color: AppPalette.statCard,
+        color: isDark ? AppColors.darkSurfaceElevated : AppPalette.statCard,
         borderRadius: BorderRadius.circular(18),
+        border: isDark ? Border.all(color: AppColors.darkBorder) : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -672,7 +675,7 @@ class StatCard extends StatelessWidget {
                 child: Text(
                   value,
                   style: GoogleFonts.poppins(
-                    color: AppPalette.strongText,
+                    color: AppColors.textFor(context),
                     fontSize: 19,
                     height: 1.1,
                     letterSpacing: -0.35,
@@ -687,7 +690,7 @@ class StatCard extends StatelessWidget {
           Text(
             label,
             style: GoogleFonts.poppins(
-              color: AppPalette.muted,
+              color: AppColors.mutedFor(context),
               fontSize: 10.5,
               height: 1.1,
               fontWeight: FontWeight.w400,
@@ -717,10 +720,14 @@ class ProfileDetailsPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
     return Container(
-      decoration: const BoxDecoration(
-        color: AppPalette.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceFor(context),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        border: isDark
+            ? const Border(top: BorderSide(color: AppColors.darkBorder))
+            : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -765,7 +772,7 @@ class ProfileDetailsPanel extends StatelessWidget {
             child: Text(
               'About',
               style: GoogleFonts.poppins(
-                color: AppPalette.text,
+                color: AppColors.textFor(context),
                 fontSize: 16,
                 height: 1.5,
                 letterSpacing: -0.2,
@@ -779,7 +786,7 @@ class ProfileDetailsPanel extends StatelessWidget {
             child: Text(
               profile.about,
               style: GoogleFonts.poppins(
-                color: AppPalette.bodyText,
+                color: AppColors.textFor(context),
                 fontSize: 14.5,
                 height: 1.52,
                 letterSpacing: -0.12,
@@ -816,7 +823,7 @@ class _ProfileReviewPanelsState extends State<ProfileReviewPanels> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: AppPalette.white,
+      color: AppColors.surfaceFor(context),
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
       child: StreamBuilder<Result<FabricatorReviewBundle>>(
         stream: getIt<WatchFabricatorReviewBundleUseCase>()(
@@ -860,7 +867,7 @@ class _ProfileReviewPanelsState extends State<ProfileReviewPanels> {
                     child: Text(
                       'Reviews',
                       style: GoogleFonts.poppins(
-                        color: AppPalette.strongText,
+                        color: AppColors.textFor(context),
                         fontSize: 19,
                         letterSpacing: -0.3,
                         fontWeight: FontWeight.w700,
@@ -876,7 +883,7 @@ class _ProfileReviewPanelsState extends State<ProfileReviewPanels> {
               Text(
                 'Homeowner feedback and public profile reviews are kept separate.',
                 style: GoogleFonts.poppins(
-                  color: AppPalette.muted,
+                  color: AppColors.mutedFor(context),
                   fontSize: 12,
                   height: 1.4,
                 ),
@@ -1623,6 +1630,7 @@ class CompactMetric extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
     return SizedBox(
       width: 96,
       height: 38,
@@ -1632,10 +1640,13 @@ class CompactMetric extends StatelessWidget {
             width: 38,
             height: 38,
             decoration: BoxDecoration(
-              color: AppPalette.softTile,
+              color: isDark
+                  ? AppColors.darkSurfaceElevated
+                  : AppPalette.softTile,
               borderRadius: BorderRadius.circular(8),
+              border: isDark ? Border.all(color: AppColors.darkBorder) : null,
             ),
-            child: Icon(icon, size: 20, color: AppPalette.text),
+            child: Icon(icon, size: 20, color: AppColors.textFor(context)),
           ),
           const SizedBox(width: 9),
           Expanded(
@@ -1647,7 +1658,7 @@ class CompactMetric extends StatelessWidget {
                   value,
                   maxLines: 1,
                   style: GoogleFonts.poppins(
-                    color: AppPalette.text,
+                    color: AppColors.textFor(context),
                     fontSize: 13,
                     height: 1.15,
                     letterSpacing: -0.2,
@@ -1659,7 +1670,7 @@ class CompactMetric extends StatelessWidget {
                   label,
                   maxLines: 1,
                   style: GoogleFonts.poppins(
-                    color: AppPalette.muted,
+                    color: AppColors.mutedFor(context),
                     fontSize: 8.2,
                     height: 1.15,
                     fontWeight: FontWeight.w400,
@@ -1681,6 +1692,7 @@ class ShareProfileButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
     return Semantics(
       button: true,
       label: 'Share profile',
@@ -1690,8 +1702,15 @@ class ShareProfileButton extends StatelessWidget {
           width: 102,
           height: 28,
           decoration: BoxDecoration(
-            color: AppPalette.shareMint,
+            color: isDark
+                ? AppPalette.greenLeft.withValues(alpha: 0.22)
+                : AppPalette.shareMint,
             borderRadius: BorderRadius.circular(16),
+            border: isDark
+                ? Border.all(
+                    color: AppPalette.greenLeft.withValues(alpha: 0.32),
+                  )
+                : null,
           ),
           child: InkWell(
             onTap: onPressed,
@@ -1715,7 +1734,7 @@ class ShareProfileButton extends StatelessWidget {
                 Text(
                   'Share Profile',
                   style: GoogleFonts.poppins(
-                    color: AppPalette.text,
+                    color: isDark ? AppColors.darkText : AppPalette.text,
                     fontSize: 8.5,
                     height: 1,
                     letterSpacing: -0.1,
@@ -1745,6 +1764,7 @@ class ContactRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -1756,7 +1776,13 @@ class ContactRow extends StatelessWidget {
             children: [
               SizedBox(
                 width: 20,
-                child: Icon(icon, size: 20, color: AppPalette.contactIcon),
+                child: Icon(
+                  icon,
+                  size: 20,
+                  color: isDark
+                      ? AppColors.darkMutedText
+                      : AppPalette.contactIcon,
+                ),
               ),
               const SizedBox(width: 11),
               Expanded(
@@ -1765,7 +1791,7 @@ class ContactRow extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.poppins(
-                    color: AppPalette.text,
+                    color: AppColors.textFor(context),
                     fontSize: 14.5,
                     height: 1.25,
                     letterSpacing: -0.15,
@@ -1798,11 +1824,15 @@ class PastProjectsPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final isDark = AppColors.isDark(context);
 
     return Container(
-      decoration: const BoxDecoration(
-        color: AppPalette.recentSection,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkBackground : AppPalette.recentSection,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        border: isDark
+            ? const Border(top: BorderSide(color: AppColors.darkBorder))
+            : null,
       ),
       padding: EdgeInsets.fromLTRB(
         12,
@@ -1819,7 +1849,7 @@ class PastProjectsPanel extends StatelessWidget {
                 child: Text(
                   'Past Projects',
                   style: GoogleFonts.poppins(
-                    color: AppPalette.strongText,
+                    color: AppColors.textFor(context),
                     fontSize: 18,
                     height: 1.4,
                     letterSpacing: -0.35,
@@ -1840,7 +1870,7 @@ class PastProjectsPanel extends StatelessWidget {
                     child: Text(
                       'View All',
                       style: GoogleFonts.poppins(
-                        color: AppPalette.muted,
+                        color: AppColors.mutedFor(context),
                         fontSize: 13.5,
                         height: 1.3,
                         letterSpacing: -0.2,
@@ -1866,7 +1896,7 @@ class PastProjectsPanel extends StatelessWidget {
               child: Text(
                 'No past projects added yet.',
                 style: GoogleFonts.poppins(
-                  color: AppPalette.muted,
+                  color: AppColors.mutedFor(context),
                   fontSize: 13,
                 ),
               ),
@@ -1897,6 +1927,7 @@ class PastProjectCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
     final title = _displayProjectValue(project.title);
     final price = _displayProjectValue(project.priceLabel);
     final completedOn = _displayProjectValue(project.completedOn);
@@ -1905,9 +1936,9 @@ class PastProjectCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
       decoration: BoxDecoration(
-        color: AppPalette.white,
+        color: AppColors.surfaceFor(context),
         borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: AppPalette.cardBorder, width: 1),
+        border: Border.all(color: AppColors.borderFor(context), width: 1),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1916,7 +1947,9 @@ class PastProjectCard extends StatelessWidget {
             width: 84,
             height: 84,
             decoration: BoxDecoration(
-              color: AppPalette.softTile,
+              color: isDark
+                  ? AppColors.darkSurfaceElevated
+                  : AppPalette.softTile,
               borderRadius: BorderRadius.circular(12),
             ),
             child: PastProjectCoverImage(
@@ -1940,7 +1973,7 @@ class PastProjectCard extends StatelessWidget {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.poppins(
-                            color: AppPalette.text,
+                            color: AppColors.textFor(context),
                             fontSize: 13.6,
                             height: 1.25,
                             fontWeight: FontWeight.w600,
@@ -1951,7 +1984,7 @@ class PastProjectCard extends StatelessWidget {
                       Text(
                         price,
                         style: GoogleFonts.poppins(
-                          color: AppPalette.text,
+                          color: AppColors.textFor(context),
                           fontSize: 12.5,
                           height: 1.2,
                           fontWeight: FontWeight.w700,
@@ -1965,7 +1998,7 @@ class PastProjectCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.poppins(
-                      color: AppPalette.muted,
+                      color: AppColors.mutedFor(context),
                       fontSize: 10,
                       height: 1.2,
                       fontWeight: FontWeight.w400,
@@ -1978,7 +2011,7 @@ class PastProjectCard extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.poppins(
-                        color: AppPalette.bodyText,
+                        color: AppColors.textFor(context),
                         fontSize: 11.8,
                         height: 1.3,
                         letterSpacing: -0.12,
@@ -1993,7 +2026,7 @@ class PastProjectCard extends StatelessWidget {
                         child: Text(
                           '${project.imageCount} images',
                           style: GoogleFonts.poppins(
-                            color: AppPalette.muted,
+                            color: AppColors.mutedFor(context),
                             fontSize: 10.5,
                             fontWeight: FontWeight.w500,
                           ),
@@ -2131,9 +2164,10 @@ class ProfileCompletionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final progress = (completionPercentage.clamp(0, 100)) / 100;
+    final isDark = AppColors.isDark(context);
     final helperText = completionPercentage >= 100
         ? 'Your profile is complete.'
-        : 'Complete the missing details from Edit Profile.';
+        : 'Complete verification, add past projects, and get subscribed.';
 
     return Material(
       color: Colors.transparent,
@@ -2144,9 +2178,9 @@ class ProfileCompletionCard extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
           decoration: BoxDecoration(
-            color: AppPalette.white,
+            color: AppColors.surfaceFor(context),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppPalette.cardBorder),
+            border: Border.all(color: AppColors.borderFor(context)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -2156,7 +2190,7 @@ class ProfileCompletionCard extends StatelessWidget {
                   Text(
                     'Profile completion',
                     style: GoogleFonts.poppins(
-                      color: AppPalette.strongText,
+                      color: AppColors.textFor(context),
                       fontSize: 13,
                       height: 1.2,
                       fontWeight: FontWeight.w600,
@@ -2180,7 +2214,9 @@ class ProfileCompletionCard extends StatelessWidget {
                 child: LinearProgressIndicator(
                   value: progress,
                   minHeight: 8,
-                  backgroundColor: const Color(0xFFE3ECE7),
+                  backgroundColor: isDark
+                      ? AppColors.darkSurfaceElevated
+                      : const Color(0xFFE3ECE7),
                   valueColor: const AlwaysStoppedAnimation<Color>(
                     AppPalette.greenLeft,
                   ),
@@ -2190,7 +2226,7 @@ class ProfileCompletionCard extends StatelessWidget {
               Text(
                 helperText,
                 style: GoogleFonts.poppins(
-                  color: AppPalette.text,
+                  color: AppColors.mutedFor(context),
                   fontSize: 11.5,
                   height: 1.35,
                   fontWeight: FontWeight.w400,

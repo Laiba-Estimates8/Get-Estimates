@@ -557,5 +557,3 @@ Widget _buildBidChatHeader(
     ),
   );
 }
-
-

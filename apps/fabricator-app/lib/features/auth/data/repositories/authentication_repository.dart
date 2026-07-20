@@ -1,9 +1,11 @@
 import 'package:app/core/logging/fabricator_logger.dart';
+import 'package:app/core/services/fabricator_notification_service.dart';
 import 'package:app/features/auth/data/datasources/phone_signup_profile_sync.dart';
 import 'package:app/features/auth/data/mappers/synthetic_auth_email.dart';
 import 'package:app/features/auth/application/models/hybrid_otp_request_result.dart';
 import 'package:app/features/auth/application/models/hybrid_otp_verification_result.dart';
 import 'package:app/features/auth/domain/entities/phone_verification_completion.dart';
+import 'package:app/features/auth/domain/entities/auth_session_user.dart';
 import 'package:app/features/auth/domain/repositories/auth_session_repository.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -17,7 +19,7 @@ class AuthenticationRepository implements AuthSessionRepository {
   final FirebaseAuth _auth;
 
   Future<void> _discardCurrentPhoneAuthSession() async {
-    final user = currentUser;
+    final user = _auth.currentUser;
     if (user == null) return;
     try {
       await user.reload();
@@ -117,13 +119,25 @@ class AuthenticationRepository implements AuthSessionRepository {
   }
 
   @override
-  Stream<User?> get authStateChanges => _auth.authStateChanges();
+  Stream<AuthSessionUser?> get authStateChanges => _auth.authStateChanges().map(
+    (user) => user == null ? null : _mapSessionUser(user),
+  );
 
   @override
-  User? get currentUser => _auth.currentUser;
+  AuthSessionUser? get currentUser {
+    final user = _auth.currentUser;
+    return user == null ? null : _mapSessionUser(user);
+  }
+
+  static AuthSessionUser _mapSessionUser(User user) => AuthSessionUser(
+    uid: user.uid,
+    providerIds: user.providerData
+        .map((provider) => provider.providerId)
+        .toList(growable: false),
+  );
 
   @override
-  Future<UserCredential> signInWithPhonePassword({
+  Future<void> signInWithPhonePassword({
     required String tenDigitLocalPhone,
     required String password,
   }) async {
@@ -160,7 +174,7 @@ class AuthenticationRepository implements AuthSessionRepository {
         traceId: traceId,
         fields: {'endpoint': 'FirebaseAuth.signInWithEmailAndPassword'},
       );
-      return credential;
+      return;
     } catch (error) {
       FabricatorLogger.repositoryWriteError(
         feature: 'auth',
@@ -179,16 +193,17 @@ class AuthenticationRepository implements AuthSessionRepository {
   Future<void> verifyPhoneNumber({
     required String phoneNumber,
     Duration timeout = const Duration(seconds: 60),
-    required PhoneVerificationCompleted verificationCompleted,
-    required PhoneVerificationFailed verificationFailed,
-    required PhoneCodeSent codeSent,
-    required PhoneCodeAutoRetrievalTimeout codeAutoRetrievalTimeout,
+    required AuthPhoneVerificationCompleted verificationCompleted,
+    required AuthPhoneVerificationFailed verificationFailed,
+    required AuthPhoneCodeSent codeSent,
+    required AuthPhoneCodeAutoRetrievalTimeout codeAutoRetrievalTimeout,
     int? forceResendingToken,
   }) {
     return _auth.verifyPhoneNumber(
       phoneNumber: phoneNumber,
       timeout: timeout,
-      verificationCompleted: verificationCompleted,
+      verificationCompleted: (credential) =>
+          verificationCompleted(AuthPhoneCredential(credential)),
       verificationFailed: verificationFailed,
       codeSent: codeSent,
       codeAutoRetrievalTimeout: codeAutoRetrievalTimeout,
@@ -331,7 +346,7 @@ class AuthenticationRepository implements AuthSessionRepository {
   }
 
   @override
-  Future<UserCredential> signInWithCustomToken(String token) async {
+  Future<void> signInWithCustomToken(String token) async {
     final traceId = FabricatorLogger.traceId('auth');
     final stopwatch = Stopwatch()..start();
     FabricatorLogger.repositoryWriteStart(
@@ -355,7 +370,7 @@ class AuthenticationRepository implements AuthSessionRepository {
         traceId: traceId,
         fields: {'endpoint': 'FirebaseAuth.signInWithCustomToken'},
       );
-      return credential;
+      return;
     } catch (error) {
       FabricatorLogger.repositoryWriteError(
         feature: 'auth',
@@ -371,13 +386,15 @@ class AuthenticationRepository implements AuthSessionRepository {
   }
 
   @override
-  PhoneAuthCredential createPhoneCredential({
+  AuthPhoneCredential createPhoneCredential({
     required String verificationId,
     required String smsCode,
   }) {
-    return PhoneAuthProvider.credential(
-      verificationId: verificationId,
-      smsCode: smsCode,
+    return AuthPhoneCredential(
+      PhoneAuthProvider.credential(
+        verificationId: verificationId,
+        smsCode: smsCode,
+      ),
     );
   }
 
@@ -412,7 +429,7 @@ class AuthenticationRepository implements AuthSessionRepository {
 
   @override
   Future<PhoneVerificationCompletion> completePhoneVerification({
-    required PhoneAuthCredential credential,
+    required AuthPhoneCredential credential,
     required String phoneNumber,
     String? fullNameFromSignup,
     String? cityFromSignup,
@@ -420,13 +437,17 @@ class AuthenticationRepository implements AuthSessionRepository {
     bool linkCurrentUser = false,
     bool fallbackToSignInIfCurrentUserMissing = false,
   }) async {
-    User? user = currentUser;
+    final firebaseCredential = credential.nativeCredential;
+    if (firebaseCredential is! PhoneAuthCredential) {
+      throw StateError('Unsupported phone credential.');
+    }
+    User? user = _auth.currentUser;
     if (linkCurrentUser) {
       if (user != null) {
-        await user.linkWithCredential(credential);
-        user = currentUser ?? user;
+        await user.linkWithCredential(firebaseCredential);
+        user = _auth.currentUser ?? user;
       } else if (fallbackToSignInIfCurrentUserMissing) {
-        final result = await _auth.signInWithCredential(credential);
+        final result = await _auth.signInWithCredential(firebaseCredential);
         user = result.user;
       } else {
         throw FirebaseAuthException(
@@ -435,7 +456,7 @@ class AuthenticationRepository implements AuthSessionRepository {
         );
       }
     } else {
-      final result = await _auth.signInWithCredential(credential);
+      final result = await _auth.signInWithCredential(firebaseCredential);
       user = result.user;
     }
 
@@ -451,7 +472,7 @@ class AuthenticationRepository implements AuthSessionRepository {
       fullNameFromSignup: fullNameFromSignup,
       cityFromSignup: cityFromSignup,
     );
-    final resolvedUser = currentUser ?? user;
+    final resolvedUser = _auth.currentUser ?? user;
     await mergeFabricatorUserDocAfterPhoneSignIn(
       user: resolvedUser,
       phoneNumber: phoneNumber,
@@ -478,7 +499,7 @@ class AuthenticationRepository implements AuthSessionRepository {
       fullNameFromSignup: fullNameFromSignup,
       cityFromSignup: cityFromSignup,
     );
-    final resolvedUser = currentUser;
+    final resolvedUser = _auth.currentUser;
     if (resolvedUser == null) {
       throw FirebaseAuthException(
         code: 'user-not-found',
@@ -503,7 +524,7 @@ class AuthenticationRepository implements AuthSessionRepository {
   Future<void> signOut() async {
     final traceId = FabricatorLogger.traceId('auth');
     final stopwatch = Stopwatch()..start();
-    final uid = currentUser?.uid;
+    final uid = _auth.currentUser?.uid;
     FabricatorLogger.repositoryWriteStart(
       feature: 'auth',
       route: 'profile',
@@ -513,6 +534,7 @@ class AuthenticationRepository implements AuthSessionRepository {
       fields: {'endpoint': 'FirebaseAuth.signOut'},
     );
     try {
+      await FabricatorNotificationService.instance.removeCurrentDeviceToken();
       await _auth.signOut();
       FabricatorLogger.repositoryWriteSuccess(
         feature: 'auth',
