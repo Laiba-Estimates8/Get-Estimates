@@ -1611,49 +1611,6 @@ class _HomeOwnerWindowEstimateDetailsPageState
             ),
           ),
         ),
-        SizedBox(width: data.sx(10)),
-        Expanded(
-          child: SizedBox(
-            height: data.sy(49).clamp(46.0, 50.0),
-            child: TextField(
-              controller: inchesController,
-              keyboardType: TextInputType.number,
-              inputFormatters: <TextInputFormatter>[
-                FilteringTextInputFormatter.digitsOnly,
-              ],
-              onChanged: (value) {
-                final parsed = int.tryParse(value) ?? 0;
-                if (parsed > 11) {
-                  inchesController?.text = '11';
-                  inchesController?.selection = const TextSelection.collapsed(
-                    offset: 2,
-                  );
-                }
-                onFeetInchesChanged?.call();
-                _persistActiveDraftFromInputs();
-                if (_highlightMissing.isNotEmpty) _recomputeMissingHighlights();
-              },
-              decoration: InputDecoration(
-                hintText: 'Inches',
-                contentPadding: EdgeInsets.symmetric(horizontal: data.sx(16)),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(data.sr(14)),
-                  borderSide: BorderSide(
-                    color: showError
-                        ? const Color(0xFFD13E3E)
-                        : (isDark
-                              ? AppColors.darkBorder
-                              : const Color(0xFFD7D7D7)),
-                  ),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(data.sr(14)),
-                  borderSide: const BorderSide(color: Color(0xFF4C8F70)),
-                ),
-              ),
-            ),
-          ),
-        ),
       ],
     );
   }
@@ -1695,63 +1652,98 @@ class _HomeOwnerWindowEstimateDetailsPageState
         : value;
     return Theme(
       data: dropdownTheme,
-      child: SizedBox(
-        height: data.sy(49).clamp(46.0, 50.0),
-        child: DropdownButtonFormField<String>(
-          key: ValueKey<String>(
-            '${effectiveValue ?? ''}__${options.join('|')}',
-          ),
-          initialValue: effectiveValue,
-          hint: Text(
-            hint,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(data.sr(14)),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(
+                0xFF4C8F70,
+              ).withValues(alpha: isDark ? 0.10 : 0.07),
+              blurRadius: 14,
+              offset: const Offset(0, 5),
+            ),
+          ],
+        ),
+        child: SizedBox(
+          height: data.sy(49).clamp(46.0, 50.0),
+          child: DropdownButtonFormField<String>(
+            key: ValueKey<String>(
+              '${effectiveValue ?? ''}__${options.join('|')}',
+            ),
+            initialValue: effectiveValue,
+            isExpanded: true,
+            hint: Text(
+              hint,
+              style: TextStyle(
+                color: isDark
+                    ? AppColors.darkMutedText
+                    : const Color(0xFF9CA3AF),
+                fontSize: data.sp(14).clamp(13.0, 14.0),
+              ),
+            ),
+            onChanged: options.isEmpty
+                ? null
+                : (newValue) {
+                    onChanged(newValue);
+                    _persistActiveDraftFromInputs();
+                    if (_highlightMissing.isNotEmpty) {
+                      _recomputeMissingHighlights();
+                    }
+                    setState(() {});
+                  },
+            icon: Container(
+              width: data.sr(26),
+              height: data.sr(26),
+              decoration: BoxDecoration(
+                color: const Color(0xFF4C8F70).withValues(alpha: 0.11),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.keyboard_arrow_down_rounded,
+                color: Color(0xFF4C8F70),
+                size: 18,
+              ),
+            ),
+            borderRadius: BorderRadius.circular(data.sr(12)),
+            dropdownColor: isDark ? AppColors.darkSurface : Colors.white,
             style: TextStyle(
-              color: isDark ? AppColors.darkMutedText : const Color(0xFF9CA3AF),
+              color: isDark ? AppColors.darkText : const Color(0xFF1F1F39),
               fontSize: data.sp(14).clamp(13.0, 14.0),
+              fontWeight: FontWeight.w600,
             ),
-          ),
-          onChanged: options.isEmpty
-              ? null
-              : (newValue) {
-                  onChanged(newValue);
-                  _persistActiveDraftFromInputs();
-                  if (_highlightMissing.isNotEmpty) {
-                    _recomputeMissingHighlights();
-                  }
-                  setState(() {});
-                },
-          icon: Icon(
-            Icons.keyboard_arrow_down_rounded,
-            color: isDark ? AppColors.darkText : const Color(0xFF1F1F39),
-          ),
-          borderRadius: BorderRadius.circular(data.sr(12)),
-          dropdownColor: isDark ? AppColors.darkSurface : Colors.white,
-          style: TextStyle(
-            color: isDark ? AppColors.darkText : const Color(0xFF646464),
-            fontSize: data.sp(14).clamp(13.0, 14.0),
-          ),
-          decoration: InputDecoration(
-            contentPadding: EdgeInsets.symmetric(horizontal: data.sx(23)),
-            filled: isDark,
-            fillColor: isDark ? AppColors.darkSurface : null,
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(data.sr(14)),
-              borderSide: BorderSide(
-                color: isDark ? AppColors.darkBorder : const Color(0xFF4A5565),
+            decoration: InputDecoration(
+              contentPadding: EdgeInsets.fromLTRB(
+                data.sx(18),
+                0,
+                data.sx(10),
+                0,
+              ),
+              filled: true,
+              fillColor: isDark ? AppColors.darkSurface : Colors.white,
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(data.sr(14)),
+                borderSide: BorderSide(
+                  color: isDark
+                      ? AppColors.darkBorder
+                      : const Color(0xFFDDE9E3),
+                ),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(data.sr(14)),
+                borderSide: const BorderSide(
+                  color: Color(0xFF4C8F70),
+                  width: 1.4,
+                ),
               ),
             ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(data.sr(14)),
-              borderSide: BorderSide(
-                color: isDark ? AppColors.darkText : const Color(0xFF4A5565),
-              ),
-            ),
+            items: options
+                .map(
+                  (item) =>
+                      DropdownMenuItem<String>(value: item, child: Text(item)),
+                )
+                .toList(),
           ),
-          items: options
-              .map(
-                (item) =>
-                    DropdownMenuItem<String>(value: item, child: Text(item)),
-              )
-              .toList(),
         ),
       ),
     );
