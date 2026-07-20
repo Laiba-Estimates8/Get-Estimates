@@ -2610,14 +2610,13 @@ class _HomeInspirationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final primaryGalleryUri = item.galleryImageUrls
-        .map((uri) => uri.trim())
-        .firstWhere((uri) => uri.isNotEmpty, orElse: () => '');
-    final preferredImageUri = primaryGalleryUri.isNotEmpty
-        ? primaryGalleryUri
+    final preferredImageUri = item.imageUrl.trim().isNotEmpty
+        ? item.imageUrl
         : item.fallbackImageUrl.trim().isNotEmpty
         ? item.fallbackImageUrl
-        : item.imageUrl;
+        : item.galleryImageUrls
+              .map((uri) => uri.trim())
+              .firstWhere((uri) => uri.isNotEmpty, orElse: () => '');
     return GestureDetector(
       onTap: () {
         onBeforeNavigate();
@@ -2637,6 +2636,9 @@ class _HomeInspirationCard extends StatelessWidget {
           children: [
             FirestoreImage(
               uri: preferredImageUri,
+              fallbackUri: item.fallbackImageUrl.trim().isEmpty
+                  ? null
+                  : item.fallbackImageUrl,
               fit: BoxFit.cover,
               fadeInDuration: Duration.zero,
               placeholder: ColoredBox(
@@ -3954,6 +3956,7 @@ class _EstimatorCardState extends State<_EstimatorCard>
     return _CarouselCardItem(
       data: data,
       imageAsset: imageAsset,
+      fallbackImageAsset: carouselItem?.fallbackImageUrl,
       isNetwork: _loadedFromGallery,
       cardWidth: cardWidth,
       cardHeight: cardHeight,
@@ -4454,6 +4457,7 @@ class _CarouselCardItem extends StatelessWidget {
   const _CarouselCardItem({
     required this.data,
     required this.imageAsset,
+    this.fallbackImageAsset,
     required this.isNetwork,
     required this.cardWidth,
     required this.cardHeight,
@@ -4462,6 +4466,7 @@ class _CarouselCardItem extends StatelessWidget {
 
   final ResponsivePageData data;
   final String imageAsset;
+  final String? fallbackImageAsset;
   final bool isNetwork;
   final double cardWidth;
   final double cardHeight;
@@ -4472,6 +4477,7 @@ class _CarouselCardItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dpr = MediaQuery.devicePixelRatioOf(context);
+    final fallback = fallbackImageAsset?.trim() ?? '';
     final wPx = (cardWidth * dpr).round().clamp(400, 2048);
     final hPx = (cardHeight * dpr).round().clamp(300, 2048);
 
@@ -4515,6 +4521,7 @@ class _CarouselCardItem extends StatelessWidget {
                       height: cardHeight,
                       child: FirestoreImage(
                         uri: imageAsset,
+                        fallbackUri: fallback.isEmpty ? null : fallback,
                         fit: BoxFit.cover,
                         fadeInDuration: Duration.zero,
                         progressPlaceholder: _loadPlaceholder,

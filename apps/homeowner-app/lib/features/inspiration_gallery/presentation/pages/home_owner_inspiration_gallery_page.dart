@@ -2295,6 +2295,8 @@ class _GalleryCardState extends State<_GalleryCard> {
   }
 
   String get _preferredImageUri {
+    final thumbnail = (widget.item.imageUrl ?? '').trim();
+    if (thumbnail.isNotEmpty) return thumbnail;
     final primaryGalleryUri = widget.item.galleryImageUrls
         .map((uri) => uri.trim())
         .firstWhere((uri) => uri.isNotEmpty, orElse: () => '');
@@ -2351,6 +2353,7 @@ class _GalleryCardState extends State<_GalleryCard> {
                       height: constraints.maxHeight,
                       memCacheWidth: memPx,
                       memCacheHeight: memCacheHeight,
+                      fallbackUri: (widget.item.fallbackImageUrl ?? '').trim(),
                       fadeInDuration: Duration.zero,
                       placeholder: ColoredBox(
                         color: isDark
