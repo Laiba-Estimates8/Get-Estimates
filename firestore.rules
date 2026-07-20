@@ -1099,6 +1099,11 @@ service cloud.firestore {
           docId in ['subscription_catalog', 'fabricator_subscription_payment_config'] &&
           isSignedIn() &&
           (isAdminOrSupport() || hasRole('cto') || hasRole('superadmin'))
+        ) ||
+        (
+          docId == 'material_pricing' &&
+          isSignedIn() &&
+          (isAdminOrSupport() || hasRole('cto') || hasRole('superadmin'))
         );
       allow update, delete: if
         docId != 'fabricator_public_profile_rollout' &&

@@ -21,6 +21,7 @@ import 'package:app/shared/widgets/summary/home_owner_summary_image_uris.dart';
 import 'package:app/shared/widgets/summary/home_owner_summary_product_image_preview.dart';
 import 'package:app/features/bid_projects/data/services/marketplace_bid_service.dart';
 import 'package:app/features/estimates/shared/data/services/material_estimate_pricing_subscription.dart';
+import 'package:app/features/estimates/shared/data/services/material_pricing_service.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -82,7 +83,12 @@ class _HomeOwnerSafetyGrillsEstimatePageState
   static const _fallbackPreviewImageAsset =
       'assets/images/placeholder_image.png';
   static const _defaultPricePerSqft = 15.0;
-  static const _adminPricingLineId = 'railings_grills.default';
+  String get _adminPricingLineId {
+    final label = (widget.flowLabel ?? '').trim().toLowerCase();
+    return label.contains('railing')
+        ? MaterialPricingDoc.lineRailings
+        : MaterialPricingDoc.lineSafetyGrills;
+  }
 
   static const _savedEditBg = Color(0xFFFFFFFF);
   static const _savedEditBorder = Color(0xFFE0E0E0);
@@ -995,6 +1001,10 @@ class _HomeOwnerSafetyGrillsEstimatePageState
           'flowLabel': flowLabel,
           'lengthText': widget.lengthText,
           'heightText': widget.heightText,
+          'areaSqFt': areaSqft,
+          'ratePerSqFt': ratePerSqft,
+          'pricingLineId': _adminPricingLineId,
+          'pricingSource': _rateSource.name,
           'folderIconId': widget.folderIconId,
           if (_usedProductOrGalleryRate()) 'usedGalleryMaterialRate': true,
           ...homeOwnerMarketplacePreviewPayloadFields(

@@ -183,20 +183,20 @@ class _HomeOwnerInspirationGalleryPageState
         _filterSelectedTags.add('UPVC');
       }
     } else if (_routeFlowKind == 'safetyGrills') {
-      _filterCategoryId = HomeOwnerCategoryMap.railingsGrillsHubCategoryId;
-      if (_routeRailingsGrillsLine.isNotEmpty) {
-        _filterSubCategoryId = _routeRailingsGrillsLine;
-      }
+      _filterCategoryId = _routeRailingsGrillsLine == 'safety_grills'
+          ? 'safety_grills'
+          : 'railings';
     } else if (_routeFlowKind == 'mainGate' ||
         _routeFlowKind == 'entranceDoor' ||
         _routeFlowKind == 'roomDoor') {
-      _filterCategoryId = 'doors_gate';
-      _filterSubCategoryId = _doorsGateSubCategoryForRoute(_routeFlowKind)!;
+      _filterCategoryId = _doorsGateSubCategoryForRoute(_routeFlowKind)!;
     } else if (_routeFlowKind == 'aluminumPanel') {
-      _filterCategoryId = 'wardrobe_panels';
+      _filterCategoryId = 'aluminum_panel';
     } else if (_routeFlowKind == 'kitchenWardrobe' ||
         _routeFlowKind == 'clothingWardrobe') {
-      _filterCategoryId = 'wardrobe_panels';
+      _filterCategoryId = _routeFlowKind == 'kitchenWardrobe'
+          ? 'kitchen_wardrobe'
+          : 'clothing_wardrobe';
       if (_routeFlowLabel.isNotEmpty) _filterSelectedTags.add(_routeFlowLabel);
     } else if (_routeFlowKind == 'spaceDesigner') {
       _filterCategoryId = 'space_designer';
@@ -205,8 +205,10 @@ class _HomeOwnerInspirationGalleryPageState
       }
       if (_routeFlowLabel.isNotEmpty) _filterSelectedTags.add(_routeFlowLabel);
     } else if (_routeFlowKind == 'exteriorPlot') {
+      _filterCategoryId = 'architecture';
       if (_routeFlowLabel.isNotEmpty) _filterSelectedTags.add(_routeFlowLabel);
     } else if (_routeFlowKind == 'exteriorPlotAll') {
+      _filterCategoryId = 'architecture';
       // Show full exterior pool; optional label from custom plot entry is display-only.
     } else if (_routeFlowKind == 'ceilings') {
       _filterCategoryId = 'ceilings';
@@ -563,20 +565,31 @@ class _HomeOwnerInspirationGalleryPageState
         )
         .toList();
     if (strict.isNotEmpty) return strict;
-    final loose = source.where(_isWindowsGalleryItem).toList();
+    final loose = source
+        .where(
+          (item) =>
+              _isWindowsGalleryItem(item) &&
+              _windowMaterialMatchesRoute(item, _routeWindowMaterialType),
+        )
+        .toList();
     if (loose.isNotEmpty) return loose;
     return List<_GalleryItemData>.from(source);
   }
 
   List<_FilterOption> get _categoryOptions {
+    if (_isArchitectureGalleryRoute) {
+      return const [_FilterOption(id: 'architecture', label: 'Architecture')];
+    }
     return const [
-      _FilterOption(id: 'doors_gate', label: 'Doors & Gates'),
+      _FilterOption(id: 'main_gate', label: 'Main Gates'),
+      _FilterOption(id: 'entrance_door', label: 'Entrance Doors'),
+      _FilterOption(id: 'room_door', label: 'Room Doors'),
       _FilterOption(id: 'windows', label: 'Windows'),
-      _FilterOption(
-        id: HomeOwnerCategoryMap.railingsGrillsHubCategoryId,
-        label: 'Railings & Grills',
-      ),
-      _FilterOption(id: 'wardrobe_panels', label: 'Wardrobe & Panels'),
+      _FilterOption(id: 'railings', label: 'Railings'),
+      _FilterOption(id: 'safety_grills', label: 'Safety Grills'),
+      _FilterOption(id: 'kitchen_wardrobe', label: 'Kitchen Cabinets'),
+      _FilterOption(id: 'clothing_wardrobe', label: 'Clothing Wardrobe'),
+      _FilterOption(id: 'aluminum_panel', label: 'Wardrobe Panels'),
       _FilterOption(id: 'space_designer', label: 'Space Designer'),
       _FilterOption(id: 'ceilings', label: 'Ceilings'),
     ];
@@ -584,35 +597,82 @@ class _HomeOwnerInspirationGalleryPageState
 
   List<_FilterOption> _subCategoryOptionsFor(String categoryId) {
     switch (categoryId) {
-      case 'doors_gate':
-        return const [
-          _FilterOption(id: 'main_gate', label: 'Main Gate'),
-          _FilterOption(id: 'entrance_door', label: 'Entrance Door'),
-          _FilterOption(id: 'room_door', label: 'Room Door'),
-        ];
       case 'windows':
         return const [
           _FilterOption(id: 'sliding_window', label: 'Sliding'),
           _FilterOption(id: 'open_hinged_window', label: 'Open Hinged'),
           _FilterOption(id: 'fixed_window', label: 'Fixed'),
         ];
-      case HomeOwnerCategoryMap.railingsGrillsHubCategoryId:
-      case HomeOwnerCategoryMap.legacyRailingsGrillsHubCategoryId:
-        return const [
-          _FilterOption(id: 'railings', label: 'Railings'),
-          _FilterOption(id: 'safety_grills', label: 'Safety Grills'),
-        ];
-      case 'wardrobe_panels':
-        return const [
-          _FilterOption(id: 'kitchen_wardrobe', label: 'Kitchen Cabinets'),
-          _FilterOption(id: 'clothing_wardrobe', label: 'Clothing Wardrobe'),
-          _FilterOption(id: 'aluminum_panel', label: 'Wardrobe Panels'),
-        ];
       case 'space_designer':
       case 'ceilings':
         return _kRoomGallerySubCategoryOptions;
+      case 'architecture':
+        return HomeOwnerCategoryMap.architectureSubCategories
+            .map((item) => _FilterOption(id: item.id, label: item.label))
+            .toList(growable: false);
       default:
         return const [];
+    }
+  }
+
+  String _promotedCategoryId(String categoryId, String subCategoryId) {
+    switch (categoryId) {
+      case 'doors_gate':
+        if (subCategoryId == 'main_gate' ||
+            subCategoryId == 'entrance_door' ||
+            subCategoryId == 'room_door') {
+          return subCategoryId;
+        }
+        break;
+      case HomeOwnerCategoryMap.railingsGrillsHubCategoryId:
+      case HomeOwnerCategoryMap.legacyRailingsGrillsHubCategoryId:
+        if (subCategoryId == 'railings' || subCategoryId == 'safety_grills') {
+          return subCategoryId;
+        }
+        break;
+      case 'wardrobe_panels':
+        if (subCategoryId == 'kitchen_wardrobe' ||
+            subCategoryId == 'clothing_wardrobe' ||
+            subCategoryId == 'aluminum_panel') {
+          return subCategoryId;
+        }
+        break;
+    }
+    return categoryId;
+  }
+
+  bool _matchesPromotedCategory(
+    _GalleryItemData item,
+    String promotedCategoryId,
+  ) {
+    final canonicalTag = 'home_category:$promotedCategoryId';
+    if (item.allTags.any((tag) => tag.toLowerCase() == canonicalTag)) {
+      return true;
+    }
+    switch (promotedCategoryId) {
+      case 'main_gate':
+      case 'entrance_door':
+      case 'room_door':
+        return item.categoryId == 'doors_gate' &&
+            item.subCategoryId == promotedCategoryId;
+      case 'railings':
+      case 'safety_grills':
+        return HomeOwnerCategoryMap.isRailingsGrillsHubCategoryId(
+              item.categoryId,
+            ) &&
+            item.subCategoryId == promotedCategoryId;
+      case 'kitchen_wardrobe':
+      case 'clothing_wardrobe':
+      case 'aluminum_panel':
+        return item.categoryId == 'wardrobe_panels' &&
+            item.subCategoryId == promotedCategoryId;
+      case 'windows':
+      case 'space_designer':
+      case 'ceilings':
+      case 'architecture':
+        return item.categoryId == promotedCategoryId;
+      default:
+        return item.categoryId == promotedCategoryId;
     }
   }
 
@@ -700,7 +760,13 @@ class _HomeOwnerInspirationGalleryPageState
       }
     }
 
-    return (categoryId: categoryId, subCategoryId: subCategoryId, tags: tags);
+    final promotedCategoryId = _promotedCategoryId(categoryId, subCategoryId);
+    final promotedUsesSubCategory = promotedCategoryId == categoryId;
+    return (
+      categoryId: promotedCategoryId,
+      subCategoryId: promotedUsesSubCategory ? subCategoryId : '',
+      tags: tags,
+    );
   }
 
   // ── Gallery loading ──────────────────────────────────────────────────────────
@@ -848,9 +914,13 @@ class _HomeOwnerInspirationGalleryPageState
     final tagSet = <String>{};
     for (final item in scoped) {
       for (final t in item.allTags) {
+        if (scopedWindow && _rawTextImpliesUpvc(t)) continue;
         if (isInspirationUserVisibleTag(t)) tagSet.add(t);
       }
-      if (isInspirationUserVisibleTag(item.tag)) tagSet.add(item.tag);
+      if ((!scopedWindow || !_rawTextImpliesUpvc(item.tag)) &&
+          isInspirationUserVisibleTag(item.tag)) {
+        tagSet.add(item.tag);
+      }
     }
     final availableTags = tagSet.toList()..sort();
     final preset = _routePresetFilters(scoped, tagSet);
@@ -1625,17 +1695,7 @@ class _HomeOwnerInspirationGalleryPageState
         ? baseItems
         : baseItems.where((item) {
             if (_filterCategoryId.isNotEmpty) {
-              final wantWindows = _filterCategoryId == 'windows';
-              final wantRailsHub =
-                  HomeOwnerCategoryMap.isRailingsGrillsHubCategoryId(
-                    _filterCategoryId,
-                  );
-              final catOk = wantRailsHub
-                  ? HomeOwnerCategoryMap.isRailingsGrillsHubCategoryId(
-                      item.categoryId,
-                    )
-                  : (item.categoryId == _filterCategoryId ||
-                        (wantWindows && _isWindowsGalleryItem(item)));
+              final catOk = _matchesPromotedCategory(item, _filterCategoryId);
               if (!catOk) return false;
             }
             if (_filterSubCategoryId.isNotEmpty &&

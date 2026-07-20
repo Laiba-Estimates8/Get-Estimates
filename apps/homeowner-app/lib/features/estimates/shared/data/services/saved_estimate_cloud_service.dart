@@ -380,7 +380,7 @@ class SavedEstimateCloudService {
     required String lengthText,
     required String heightText,
     required int panelCount,
-    required Map<String, dynamic> activeDraft,
+    required List<Map<String, dynamic>> panelDrafts,
   }) async {
     final doc = await _loadMaterialPricingDoc();
     final lengthFt = _parseDimension(lengthText);
@@ -389,26 +389,13 @@ class SavedEstimateCloudService {
       lengthFt,
       heightFt,
     );
-    final totalAreaSqFt = perPanelAreaSqFt * panelCount;
-    final handleIdx = _readIntField(activeDraft, 'handleProfileIndex');
-    final glassType = (activeDraft['glassType'] ?? '').toString().trim();
-    final glassColor = (activeDraft['glassColor'] ?? '').toString().trim();
-    final panelColor = (activeDraft['panelColor'] ?? '').toString().trim();
-    final glassPricingInput = <String, dynamic>{
-      'glass_type': glassType.isEmpty ? 'Non Tempered' : glassType,
-      'glass_color': glassColor.isEmpty ? 'Clear' : glassColor,
-    };
-    final panelRate = doc.rateFor('wardrobe_panels.aluminum');
-    final clearGlass = doc.clearGlassPkrSqft('aluminum', glassPricingInput);
-    final tint = doc.glassColorAddonPkrSqft(glassPricingInput);
-    final handleRate = doc.aluminumPanelHandleProfilePkrSqft(handleIdx);
-    final importedFinish = doc.aluminumWardrobeImportedPanelFinishAddonPkrSqft(
-      handleIdx,
-      panelColor,
-    );
-    final ratePerSqFt =
-        panelRate + handleRate + clearGlass + tint + importedFinish;
-    return (totalAreaSqFt * ratePerSqFt).round();
+    return doc
+        .aluminumWardrobePanelsTotalPkr(
+          perPanelAreaSqFt: perPanelAreaSqFt,
+          panelCount: panelCount,
+          panelDrafts: panelDrafts,
+        )
+        .round();
   }
 
   Future<MaterialPricingDoc> _loadMaterialPricingDoc() async {
@@ -442,13 +429,6 @@ class SavedEstimateCloudService {
   static double _parseDimension(String raw) {
     final normalized = raw.replaceAll(RegExp(r'[^0-9.]'), '');
     return double.tryParse(normalized) ?? 0;
-  }
-
-  static int _readIntField(Map<String, dynamic> data, String key) {
-    final value = data[key];
-    if (value is int) return value;
-    if (value is num) return value.round();
-    return int.tryParse('${value ?? ''}') ?? 0;
   }
 
   static int _millis(dynamic raw) {

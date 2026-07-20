@@ -35,7 +35,7 @@ class HomeOwnerWindowEstimateSummaryPage extends StatefulWidget {
     this.windowEstimates,
     this.previewImageAsset,
     this.previewImageAssets,
-    this.materialType = 'UPVC',
+    this.materialType = 'Aluminum',
     this.managementMode = false,
     this.folderIconId = EstimateFolderIcons.defaultId,
     this.initialSelectedWindowIndex,
@@ -1004,8 +1004,10 @@ class _HomeOwnerWindowEstimateSummaryPageState
       final glazingLabel = WindowEstimateMaterialPricing.glazingLabel(est);
       final panels = '${WindowEstimateMaterialPricing.panelCount(est)}';
       final meshYes = WindowEstimateMaterialPricing.hasMesh(est);
+      final meshLabel = WindowEstimateMaterialPricing.meshLabel(est) ?? 'Mesh';
       final georgian = WindowEstimateMaterialPricing.georgianBarLabel(est);
-      final frameW = (est['frame_width'] ?? '—').toString().trim();
+      final georgianDesign =
+          WindowEstimateMaterialPricing.georgianBarDesignLabel(est);
       final glassTypeRaw = (est['glass_type'] ?? '—').toString().trim();
       final glassThick = (est['glass_thickness'] ?? '—').toString().trim();
       final windowTypeLabel = _openingTypeLabel(est);
@@ -1015,12 +1017,7 @@ class _HomeOwnerWindowEstimateSummaryPageState
         SizedBox(height: data.sy(10)),
         infoRow('Glazing Type', glazingLabel, 'Glass Color', glassColorLabel),
         SizedBox(height: data.sy(10)),
-        infoRow(
-          'Frame Width',
-          frameW.isEmpty ? '—' : frameW,
-          'Window Type',
-          windowTypeLabel,
-        ),
+        infoRow('Window Type', windowTypeLabel, 'Panels', panels),
         SizedBox(height: data.sy(10)),
         infoRow(
           'Glass Type',
@@ -1029,13 +1026,17 @@ class _HomeOwnerWindowEstimateSummaryPageState
           glassThick.isEmpty ? '—' : glassThick,
         ),
         SizedBox(height: data.sy(10)),
-        infoRow('Mesh', meshYes ? 'Yes' : 'No', 'Panels', panels),
+        infoRow(meshLabel, meshYes ? 'Yes' : 'No', 'Georgian Bar', georgian),
         SizedBox(height: data.sy(10)),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: _specItem(data, title: 'Georgian Bar', value: georgian),
+              child: _specItem(
+                data,
+                title: 'Georgian Bar Design',
+                value: georgianDesign,
+              ),
             ),
           ],
         ),

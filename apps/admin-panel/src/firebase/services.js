@@ -16,6 +16,7 @@ import {
   setDoc,
   startAfter,
   updateDoc,
+  writeBatch,
   doc,
   documentId,
   where,
@@ -30,7 +31,10 @@ import {
   MATERIAL_PRICING_V2_VERSION,
   defaultAluminumColorAddonRowsV2,
   defaultAluminumSectionPricesV2,
+  defaultGeorgianBarRateRowsV2,
   defaultGlassRateRowsV2,
+  mergeMaterialPricingLines,
+  SIMPLE_CATEGORY_PRICING_LINES,
 } from "./materialPricingV2.js";
 import {
   DEFAULT_ARCHITECTURE_PLOT_SUBCATEGORIES,
@@ -2448,6 +2452,105 @@ export async function countInspirationGalleryItems() {
   return snapshot.data().count ?? 0;
 }
 
+export async function listProductsForPriceManagement(maxItems = 5000) {
+  const cap = Math.max(1, Math.min(Number(maxItems) || 5000, 5000));
+  const productsSnap = await getDocs(query(collection(db, "products"), limit(cap)));
+  return productsSnap.docs.map((productDoc) => {
+    const data = productDoc.data() ?? {};
+    const tags = Array.isArray(data.tags) ? data.tags : data.tag ? [data.tag] : [];
+    const galleryImageUrls = productGalleryRefsFromDoc(data);
+    const descriptionText = String(data.descriptionText ?? data.description ?? "").trim();
+    return {
+      id: `products:${productDoc.id}`,
+      sourceCollection: "products",
+      sourceDocId: productDoc.id,
+      productId: productDoc.id,
+      title: String(data.title ?? "").trim(),
+      description: descriptionText,
+      category: String(data.categoryLabel ?? data.category ?? "").trim(),
+      categoryId: String(data.categoryId ?? "").trim(),
+      subCategory: String(data.subCategoryLabel ?? data.subCategory ?? "").trim(),
+      subCategoryId: String(data.subCategoryId ?? "").trim(),
+      tag: String(data.tag ?? tags[0] ?? "").trim(),
+      tags,
+      imageUrl: galleryImageUrls[0] ?? "",
+      thumbnailUrl: String(data.thumbnailUrl ?? galleryImageUrls[0] ?? "").trim(),
+      galleryImageUrls,
+      status: String(data.status ?? "active").trim(),
+      materialPricePerSqft: normalizeMaterialPricePerSqft(data.materialPricePerSqft),
+      materialPricesByPillar: normalizeMaterialPricesByPillar(data.materialPricesByPillar),
+      createdBy: String(data.createdBy ?? "").trim(),
+      createdByUid: String(data.createdByUid ?? "").trim(),
+      createdByEmail: String(data.createdByEmail ?? "").trim().toLowerCase(),
+      createdByName: String(data.createdByName ?? "").trim(),
+      sku: String(data.sku ?? "").trim(),
+    };
+  });
+}
+
+/**
+ * Older gallery imports predate the linked `products/{id}` pricing contract.
+ * Create that product record on the first price save and link the gallery row
+ * in the same atomic batch so homeowner estimate pages can resolve its rates.
+ */
+export async function ensureGalleryProductForPriceManagement(row) {
+  const existingProductId = String(row?.productId ?? "").trim();
+  if (existingProductId) return existingProductId;
+  if (row?.sourceCollection === "products") {
+    const sourceProductId = String(row?.sourceDocId ?? "").trim();
+    if (sourceProductId) return sourceProductId;
+  }
+
+  const galleryDocId = String(row?.sourceDocId ?? "").trim();
+  if (row?.sourceCollection !== "inspiration_gallery" || !galleryDocId) {
+    throw new Error("This gallery item cannot be linked to product pricing.");
+  }
+
+  const productRef = doc(collection(db, "products"));
+  const galleryRef = doc(db, INSPIRATION_GALLERY_COLLECTION, galleryDocId);
+  const imageUrls = Array.isArray(row?.galleryImageUrls)
+    ? row.galleryImageUrls.map((value) => String(value ?? "").trim()).filter(Boolean)
+    : [];
+  const fallbackImage = String(row?.imageUrl ?? "").trim();
+  if (!imageUrls.length && fallbackImage) imageUrls.push(fallbackImage);
+  const tags = Array.isArray(row?.tags)
+    ? row.tags.map((value) => String(value ?? "").trim()).filter(Boolean)
+    : String(row?.tag ?? "").trim()
+      ? [String(row.tag).trim()]
+      : [];
+  const descriptionText = String(row?.descriptionText ?? row?.description ?? "").trim();
+  const now = serverTimestamp();
+  const batch = writeBatch(db);
+
+  batch.set(productRef, {
+    title: String(row?.title ?? "Untitled").trim() || "Untitled",
+    descriptionText,
+    descriptionHtml: normalizeDescriptionHtml(row?.descriptionHtml, descriptionText),
+    currency: "PKR",
+    tags,
+    categoryId: String(row?.categoryId ?? "").trim(),
+    categoryLabel: String(row?.category ?? "").trim(),
+    subCategoryId: String(row?.subCategoryId ?? "").trim(),
+    subCategoryLabel: String(row?.subCategory ?? "").trim(),
+    imageUrls,
+    imageCodes: imageUrls,
+    primaryImageUrl: imageUrls[0] ?? "",
+    thumbnailUrl: String(row?.thumbnailUrl ?? imageUrls[0] ?? "").trim(),
+    status: String(row?.status ?? "active").trim() || "active",
+    source: "admin_price_manager",
+    sku: String(row?.sku ?? "").trim(),
+    createdBy: String(row?.createdBy ?? "").trim(),
+    createdByUid: String(row?.createdByUid ?? "").trim(),
+    createdByEmail: String(row?.createdByEmail ?? "").trim().toLowerCase(),
+    createdByName: String(row?.createdByName ?? "").trim(),
+    createdAt: now,
+    updatedAt: now,
+  });
+  batch.update(galleryRef, { productId: productRef.id, updatedAt: now });
+  await batch.commit();
+  return productRef.id;
+}
+
 export async function listInspirationGalleryItems(maxItems = 500, options = {}) {
   const cap = Math.max(1, Number(maxItems) || 500);
   const pageSize = 500;
@@ -2751,9 +2854,10 @@ export async function patchProductMaterialPricing(productId, payload) {
       const s = String(src[key] ?? "").trim();
       if (!s) continue;
       const n = Number(s);
-      if (!Number.isNaN(n) && n >= 0) {
-        by[key] = n;
+      if (Number.isNaN(n) || n <= 0) {
+        throw new Error("Main Gate material prices must be greater than zero.");
       }
+      by[key] = n;
     }
     if (Object.keys(by).length) {
       patch.materialPricesByPillar = by;
@@ -2776,8 +2880,8 @@ export async function patchProductMaterialPricing(productId, payload) {
       patch.materialPricePerSqft = deleteField();
     } else {
       const n = typeof v === "number" ? v : Number(v);
-      if (Number.isNaN(n) || n < 0) {
-        throw new Error("Invalid material price (PKR / sqft).");
+      if (Number.isNaN(n) || n <= 0) {
+        throw new Error("Material price must be greater than zero (PKR / sqft).");
       }
       patch.materialPricePerSqft = n;
     }
@@ -2800,7 +2904,9 @@ export async function patchProductMaterialPricePerSqft(productId, raw) {
     patch.materialPricePerSqft = deleteField();
   } else {
     const n = typeof raw === "number" ? raw : Number(raw);
-    if (Number.isNaN(n) || n < 0) throw new Error("Invalid material price (PKR / sqft).");
+    if (Number.isNaN(n) || n <= 0) {
+      throw new Error("Material price must be greater than zero (PKR / sqft).");
+    }
     patch.materialPricePerSqft = n;
   }
   await updateDoc(doc(db, "products", id), patch);
@@ -5092,18 +5198,18 @@ function _defaultMaterialPricingPayload() {
     lines: [
       { id: "windows.upvc.single", label: "Windows · UPVC · Single glazing (legacy fallback)", pricePerSqft: 2800 },
       { id: "windows.upvc.double", label: "Windows · UPVC · Double glazing (legacy fallback)", pricePerSqft: 3200 },
-      { id: "railings_grills.default", label: "Railings & Grills", pricePerSqft: 2160 },
-      { id: "main_gates.default", label: "Main gates", pricePerSqft: 2160 },
-      { id: "wardrobe_panels.aluminum", label: "Wardrobe & aluminum panels", pricePerSqft: 2160 },
+      ...SIMPLE_CATEGORY_PRICING_LINES,
     ],
     aluminumSectionPricesV2: defaultAluminumSectionPricesV2(),
     aluminumColorAddonRowsV2: defaultAluminumColorAddonRowsV2(),
+    georgianBarRateRowsV2: defaultGeorgianBarRateRowsV2(),
     glassRateRowsV2: defaultGlassRateRowsV2(),
     aluminumRates: defaultAluminumRates(),
     aluminumColorAddons: defaultAluminumColorAddons(),
     aluminumPanelHandleProfiles: defaultAluminumPanelHandleProfiles(),
     glassPricing: defaultGlassPricing(),
     upvcPricing: defaultUpvcPricing(),
+    meshSlidingPkrSqft: 750,
     meshZigzagHingedPkrSqft: 750,
     updatedAt: serverTimestamp(),
   };
@@ -5138,8 +5244,10 @@ export async function getMaterialPricing() {
       Number(migrated.pricingStructureVersion ?? defaults.pricingStructureVersion) >= MATERIAL_PRICING_V2_VERSION
         ? Number(migrated.pricingStructureVersion)
         : MATERIAL_PRICING_V2_VERSION,
+    lines: mergeMaterialPricingLines(migrated.lines, defaults.lines),
     aluminumSectionPricesV2: pickList("aluminumSectionPricesV2"),
     aluminumColorAddonRowsV2: pickList("aluminumColorAddonRowsV2"),
+    georgianBarRateRowsV2: pickList("georgianBarRateRowsV2"),
     glassRateRowsV2: pickList("glassRateRowsV2"),
     aluminumRates: pickMap("aluminumRates"),
     aluminumColorAddons: pickMap("aluminumColorAddons"),
@@ -5161,8 +5269,10 @@ export async function saveMaterialPricing(payload) {
     ...defaults,
     ...incoming,
     pricingStructureVersion: MATERIAL_PRICING_V2_VERSION,
+    lines: mergeMaterialPricingLines(incoming.lines, defaults.lines),
     aluminumSectionPricesV2: pickList("aluminumSectionPricesV2"),
     aluminumColorAddonRowsV2: pickList("aluminumColorAddonRowsV2"),
+    georgianBarRateRowsV2: pickList("georgianBarRateRowsV2"),
     glassRateRowsV2: pickList("glassRateRowsV2"),
     aluminumRates: pickMap("aluminumRates"),
     aluminumColorAddons: pickMap("aluminumColorAddons"),

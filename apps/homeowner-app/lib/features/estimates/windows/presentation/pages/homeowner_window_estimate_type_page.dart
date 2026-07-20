@@ -59,7 +59,7 @@ class _HomeOwnerWindowEstimateTypePageState
   ];
 
   bool _didInit = false;
-  String _materialType = 'UPVC';
+  String _materialType = 'Aluminum';
   String _estimateNameFromFlow = '';
   String _folderIconFromFlowId = EstimateFolderIcons.defaultId;
   List<String> _windowNames = const ['Window 1', 'Window 2', 'Window 3'];

@@ -1228,6 +1228,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                   )!.trim(),
                 if (isDoorFlow) 'flowKind': flowKind,
                 'folderIconId': _selectedFolderIconId,
+                if (isMainGate) 'automaticGate': _automaticGate,
                 if (productId != null && productId.isNotEmpty)
                   'productId': productId,
                 if (!(isMainGate &&
