@@ -87,6 +87,21 @@ const _kBuildCategories = <_BuildCategory>[
   ),
 ];
 
+String? _categoryImageAsset(String? category) {
+  const assets = <String, String>{
+    'Architecture': 'assets/images/build_category_architecture_3d.png',
+    'Entrance Door': 'assets/images/build_category_entrance_door_3d.png',
+    'Room Door': 'assets/images/build_category_room_door_3d.png',
+    'Main Gate': 'assets/images/build_category_main_gate_3d.png',
+    'Window': 'assets/images/build_category_window_3d.png',
+    'Safety Grills': 'assets/images/build_category_safety_grills_3d.png',
+    'Railing': 'assets/images/build_category_railing_3d.png',
+    'Ceilings': 'assets/images/build_category_ceilings_3d.png',
+    'Estimation': 'assets/images/build_category_estimation_3d.png',
+  };
+  return assets[category];
+}
+
 // ===========================================================================
 // Page Root
 // ===========================================================================
@@ -162,34 +177,16 @@ class _HomeownerBuildBoardsPageState extends State<HomeownerBuildBoardsPage>
     }
   }
 
-  /// Opens the category picker for "Build from Scratch".
-  Future<void> _openScratchCategoryPicker(BuildContext ctx) async {
+  void _createScratchFolder(BuildContext ctx) {
     _closeOverlay();
-    final selection = await AppRouter.push<HomeownerBuildCategorySelection>(
-      ctx,
-      AppRouter.homeOwnerBuildCategories,
-      arguments: const {'mode': 'build'},
-    );
-    if (selection == null || !ctx.mounted) return;
-    ctx.read<BuildBoardsCubit>().addBuildBoard(
-      selection.category,
-      'scratch',
-      category: selection.category,
-    );
+    ctx.read<BuildBoardsCubit>().addBuildBoard('Build from Scratch', 'scratch');
   }
 
-  Future<void> _createRemodelBoard(BuildContext ctx) async {
+  void _createRemodelFolder(BuildContext ctx) {
     _closeOverlay();
-    final selection = await AppRouter.push<HomeownerBuildCategorySelection>(
-      ctx,
-      AppRouter.homeOwnerBuildCategories,
-      arguments: const {'mode': 'renovation'},
-    );
-    if (selection == null || !ctx.mounted) return;
     ctx.read<BuildBoardsCubit>().addBuildBoard(
-      selection.category,
+      'Remodel & Renovation',
       'remodel',
-      category: selection.category,
     );
   }
 
@@ -286,9 +283,9 @@ class _HomeownerBuildBoardsPageState extends State<HomeownerBuildBoardsPage>
                                     overlaySlide: _overlaySlide,
                                     onDismiss: _closeOverlay,
                                     onBuildScratch: () =>
-                                        _openScratchCategoryPicker(context),
+                                        _createScratchFolder(context),
                                     onRemodel: () =>
-                                        _createRemodelBoard(context),
+                                        _createRemodelFolder(context),
                                   ),
 
                                 // ── 3-D Floating Action Button ────────────
@@ -515,6 +512,22 @@ class _ActiveState extends StatelessWidget {
     required this.boards,
   });
 
+  Future<void> _openBoard(BuildContext context, BuildBoard board) async {
+    final selection = await AppRouter.push<HomeownerBuildCategorySelection>(
+      context,
+      AppRouter.homeOwnerBuildCategories,
+      arguments: {
+        'mode': board.type == 'scratch' ? 'build' : 'renovation',
+        'initialCategory': board.category,
+      },
+    );
+    if (selection == null || !context.mounted) return;
+    context.read<BuildBoardsCubit>().updateBoardCategory(
+      board.id,
+      selection.category,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -587,7 +600,7 @@ class _ActiveState extends StatelessWidget {
 
         // Reorderable card list
         Expanded(
-          child: ReorderableListView.builder(
+          child: ListView.builder(
             padding: EdgeInsets.fromLTRB(
               data.sx(20),
               data.sy(4),
@@ -595,26 +608,6 @@ class _ActiveState extends StatelessWidget {
               data.sy(20),
             ),
             itemCount: boards.length,
-            onReorder: (oldIndex, newIndex) => context
-                .read<BuildBoardsCubit>()
-                .reorderBoards(oldIndex, newIndex),
-            proxyDecorator: (child, index, animation) {
-              return AnimatedBuilder(
-                animation: animation,
-                builder: (_, __) {
-                  final elevation = Tween<double>(
-                    begin: 0,
-                    end: 12,
-                  ).evaluate(animation);
-                  return Material(
-                    elevation: elevation,
-                    borderRadius: BorderRadius.circular(data.sr(18)),
-                    shadowColor: Colors.black38,
-                    child: child,
-                  );
-                },
-              );
-            },
             itemBuilder: (context, index) {
               final board = boards[index];
               return Padding(
@@ -624,6 +617,7 @@ class _ActiveState extends StatelessWidget {
                   data: data,
                   isDark: isDark,
                   board: board,
+                  onOpen: () => _openBoard(context, board),
                 ),
               );
             },
@@ -642,11 +636,13 @@ class _HorizontalBoardCard extends StatefulWidget {
   final ResponsivePageData data;
   final bool isDark;
   final BuildBoard board;
+  final VoidCallback onOpen;
 
   const _HorizontalBoardCard({
     required this.data,
     required this.isDark,
     required this.board,
+    required this.onOpen,
   });
 
   @override
@@ -657,10 +653,6 @@ class _HorizontalBoardCardState extends State<_HorizontalBoardCard>
     with SingleTickerProviderStateMixin {
   late final AnimationController _pressCtrl;
   late final Animation<double> _scaleAnim;
-
-  bool _isRenaming = false;
-  late TextEditingController _renameCtrl;
-  final FocusNode _renameFocus = FocusNode();
 
   @override
   void initState() {
@@ -675,46 +667,74 @@ class _HorizontalBoardCardState extends State<_HorizontalBoardCard>
       begin: 1.0,
       end: 0.97,
     ).animate(CurvedAnimation(parent: _pressCtrl, curve: Curves.easeInOut));
-    _renameCtrl = TextEditingController(text: widget.board.title);
-  }
-
-  @override
-  void didUpdateWidget(covariant _HorizontalBoardCard old) {
-    super.didUpdateWidget(old);
-    if (!_isRenaming && old.board.title != widget.board.title) {
-      _renameCtrl.text = widget.board.title;
-    }
   }
 
   @override
   void dispose() {
     _pressCtrl.dispose();
-    _renameCtrl.dispose();
-    _renameFocus.dispose();
     super.dispose();
   }
 
-  void _startRename() {
-    setState(() {
-      _isRenaming = true;
-      _renameCtrl.text = widget.board.title;
-      _renameCtrl.selection = TextSelection(
-        baseOffset: 0,
-        extentOffset: _renameCtrl.text.length,
-      );
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _renameFocus.requestFocus();
-    });
-  }
+  Future<void> _renameBoard() async {
+    var draftName = widget.board.title;
+    final board = widget.board;
+    final isScratch = board.type == 'scratch';
+    final categoryData = board.category != null
+        ? _kBuildCategories.firstWhere(
+            (c) => c.name == board.category,
+            orElse: () => _kBuildCategories.first,
+          )
+        : null;
+    final accentColor =
+        categoryData?.gradient.first ??
+        (isScratch ? const Color(0xFF4F9672) : const Color(0xFF2A8FBF));
+    final imageAsset = _categoryImageAsset(board.category);
 
-  void _commitRename() {
-    final newTitle = _renameCtrl.text.trim();
-    if (newTitle.isNotEmpty && newTitle != widget.board.title) {
-      context.read<BuildBoardsCubit>().renameBoard(widget.board.id, newTitle);
-    }
-    setState(() => _isRenaming = false);
-    _renameFocus.unfocus();
+    final renamed = await showGeneralDialog<String>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      barrierColor: Colors.black.withValues(alpha: 0.30),
+      transitionDuration: const Duration(milliseconds: 320),
+      pageBuilder: (dialogContext, _, _) => _GlassBoardRenameDialog(
+        initialName: draftName,
+        imageAsset: imageAsset,
+        accentColor: accentColor,
+        fallbackIcon:
+            categoryData?.icon ??
+            (isScratch
+                ? Icons.foundation_rounded
+                : Icons.home_repair_service_rounded),
+        onChanged: (value) => draftName = value,
+        onCancel: () => Navigator.of(dialogContext).pop(),
+        onSave: () => Navigator.of(dialogContext).pop(draftName),
+      ),
+      transitionBuilder: (_, animation, _, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutBack,
+          reverseCurve: Curves.easeInCubic,
+        );
+        return FadeTransition(
+          opacity: animation,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.86, end: 1).animate(curved),
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, 0.08),
+                end: Offset.zero,
+              ).animate(curved),
+              child: child,
+            ),
+          ),
+        );
+      },
+    );
+    if (!mounted || renamed == null || renamed.trim().isEmpty) return;
+    context.read<BuildBoardsCubit>().renameBoard(
+      widget.board.id,
+      renamed.trim(),
+    );
   }
 
   @override
@@ -744,6 +764,7 @@ class _HorizontalBoardCardState extends State<_HorizontalBoardCard>
     final panelIcon =
         categoryData?.icon ??
         (isScratch ? Icons.architecture_rounded : Icons.home_work_rounded);
+    final categoryImage = _categoryImageAsset(board.category);
 
     final trackLabel = isScratch ? 'BUILD FROM SCRATCH' : 'RENOVATION';
     final trackIcon = isScratch
@@ -754,6 +775,11 @@ class _HorizontalBoardCardState extends State<_HorizontalBoardCard>
       onTapDown: (_) => _pressCtrl.forward(),
       onTapUp: (_) => _pressCtrl.reverse(),
       onTapCancel: () => _pressCtrl.reverse(),
+      onTap: widget.onOpen,
+      onDoubleTap: () {
+        _pressCtrl.reverse();
+        widget.onOpen();
+      },
       child: AnimatedBuilder(
         animation: _pressCtrl,
         builder: (_, child) =>
@@ -784,23 +810,6 @@ class _HorizontalBoardCardState extends State<_HorizontalBoardCard>
           child: Row(
             children: [
               // ── Drag handle ──────────────────────────────────────────
-              ReorderableDragStartListener(
-                index:
-                    0, // placeholder; parent ReorderableListView handles actual index
-                child: Container(
-                  width: data.sr(32),
-                  height: double.infinity,
-                  color: Colors.transparent,
-                  child: Icon(
-                    Icons.drag_indicator_rounded,
-                    size: data.sr(18),
-                    color: isDark
-                        ? const Color(0xFF4A5A52)
-                        : const Color(0xFFCCD8D2),
-                  ),
-                ),
-              ),
-
               // ── Left icon panel ──────────────────────────────────────
               Container(
                 width: data.sr(68),
@@ -837,11 +846,24 @@ class _HorizontalBoardCardState extends State<_HorizontalBoardCard>
                             width: 1.0,
                           ),
                         ),
-                        child: Icon(
-                          panelIcon,
-                          size: data.sr(18),
-                          color: Colors.white,
-                        ),
+                        child: categoryImage == null
+                            ? Icon(
+                                panelIcon,
+                                size: data.sr(18),
+                                color: Colors.white,
+                              )
+                            : Image.asset(
+                                categoryImage,
+                                width: data.sr(48),
+                                height: data.sr(48),
+                                fit: BoxFit.contain,
+                                filterQuality: FilterQuality.high,
+                                errorBuilder: (_, _, _) => Icon(
+                                  panelIcon,
+                                  size: data.sr(18),
+                                  color: Colors.white,
+                                ),
+                              ),
                       ),
                     ),
                   ],
@@ -860,70 +882,43 @@ class _HorizontalBoardCardState extends State<_HorizontalBoardCard>
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       // ── Inline rename field or title ─────────────
-                      _isRenaming
-                          ? SizedBox(
-                              height: data.sr(24),
-                              child: TextField(
-                                controller: _renameCtrl,
-                                focusNode: _renameFocus,
-                                style: TextStyle(
-                                  fontSize: data.sp(14),
-                                  fontWeight: FontWeight.w700,
-                                  color: isDark
-                                      ? Colors.white
-                                      : const Color(0xFF16222A),
-                                  letterSpacing: -0.1,
-                                ),
-                                decoration: InputDecoration(
-                                  isDense: true,
-                                  contentPadding: EdgeInsets.zero,
-                                  border: InputBorder.none,
-                                  hintText: 'Board name',
-                                  hintStyle: TextStyle(
-                                    fontSize: data.sp(14),
-                                    color: isDark
-                                        ? const Color(0xFF5A7068)
-                                        : const Color(0xFFAABBB4),
-                                  ),
-                                ),
-                                textInputAction: TextInputAction.done,
-                                onSubmitted: (_) => _commitRename(),
-                                onTapOutside: (_) => _commitRename(),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              board.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: data.sp(13),
+                                fontWeight: FontWeight.w700,
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF16222A),
+                                letterSpacing: -0.1,
                               ),
-                            )
-                          : Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    board.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: data.sp(13),
-                                      fontWeight: FontWeight.w700,
-                                      color: isDark
-                                          ? Colors.white
-                                          : const Color(0xFF16222A),
-                                      letterSpacing: -0.1,
-                                    ),
-                                  ),
-                                ),
-                                // Pencil rename button
-                                GestureDetector(
-                                  onTap: _startRename,
-                                  child: Padding(
-                                    padding: EdgeInsets.only(left: data.sx(4)),
-                                    child: Icon(
-                                      Icons.edit_rounded,
-                                      size: data.sr(13),
-                                      color: isDark
-                                          ? const Color(0xFF5A7068)
-                                          : const Color(0xFFAABBB4),
-                                    ),
-                                  ),
-                                ),
-                              ],
                             ),
+                          ),
+                          Tooltip(
+                            message: 'Rename board',
+                            child: InkResponse(
+                              onTap: _renameBoard,
+                              radius: data.sr(18),
+                              child: SizedBox(
+                                width: data.sr(30),
+                                height: data.sr(30),
+                                child: Icon(
+                                  Icons.edit_rounded,
+                                  size: data.sr(15),
+                                  color: isDark
+                                      ? const Color(0xFF7A8F87)
+                                      : const Color(0xFF82938B),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
 
                       SizedBox(height: data.sy(4)),
 
@@ -983,33 +978,15 @@ class _HorizontalBoardCardState extends State<_HorizontalBoardCard>
               // ── Action buttons: duplicate + delete ───────────────────
               Padding(
                 padding: EdgeInsets.only(right: data.sx(10)),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    // Duplicate
-                    _IconActionButton(
-                      data: data,
-                      isDark: isDark,
-                      icon: Icons.content_copy_rounded,
-                      iconColor: const Color(0xFF2E7D63),
-                      bgColor: const Color(0xFF2E7D63),
-                      onTap: () => context
-                          .read<BuildBoardsCubit>()
-                          .duplicateBoard(board.id),
-                    ),
-                    SizedBox(height: data.sy(6)),
-                    // Delete
-                    _IconActionButton(
-                      data: data,
-                      isDark: isDark,
-                      icon: Icons.delete_outline_rounded,
-                      iconColor: Colors.redAccent,
-                      bgColor: Colors.redAccent,
-                      onTap: () => context
-                          .read<BuildBoardsCubit>()
-                          .deleteBuildBoard(board.id),
-                    ),
-                  ],
+                child: _IconActionButton(
+                  data: data,
+                  isDark: isDark,
+                  icon: Icons.delete_outline_rounded,
+                  iconColor: Colors.redAccent,
+                  bgColor: Colors.redAccent,
+                  onTap: () => context
+                      .read<BuildBoardsCubit>()
+                      .deleteBuildBoard(board.id),
                 ),
               ),
             ],
@@ -1043,6 +1020,264 @@ class _IconActionButton extends StatefulWidget {
 
   @override
   State<_IconActionButton> createState() => _IconActionButtonState();
+}
+
+class _GlassBoardRenameDialog extends StatelessWidget {
+  const _GlassBoardRenameDialog({
+    required this.initialName,
+    required this.imageAsset,
+    required this.accentColor,
+    required this.fallbackIcon,
+    required this.onChanged,
+    required this.onCancel,
+    required this.onSave,
+  });
+
+  final String initialName;
+  final String? imageAsset;
+  final Color accentColor;
+  final IconData fallbackIcon;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onCancel;
+  final VoidCallback onSave;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Dialog(
+      elevation: 0,
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 26),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(28),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: isDark
+                    ? [const Color(0xEE25302B), const Color(0xE619211E)]
+                    : [
+                        Colors.white.withValues(alpha: 0.92),
+                        const Color(0xFFE8F6EF).withValues(alpha: 0.84),
+                      ],
+              ),
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: isDark ? 0.16 : 0.74),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: accentColor.withValues(alpha: 0.22),
+                  blurRadius: 34,
+                  offset: const Offset(0, 16),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  height: 96,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Container(
+                        width: 90,
+                        height: 90,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: RadialGradient(
+                            colors: [
+                              accentColor.withValues(alpha: 0.25),
+                              accentColor.withValues(alpha: 0.05),
+                            ],
+                          ),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.52),
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: accentColor.withValues(alpha: 0.26),
+                              blurRadius: 26,
+                            ),
+                          ],
+                        ),
+                        child: imageAsset == null
+                            ? Icon(fallbackIcon, size: 36, color: accentColor)
+                            : Image.asset(
+                                imageAsset!,
+                                fit: BoxFit.contain,
+                                filterQuality: FilterQuality.high,
+                                errorBuilder: (_, _, _) => Icon(
+                                  fallbackIcon,
+                                  size: 36,
+                                  color: accentColor,
+                                ),
+                              ),
+                      ),
+                      Positioned(
+                        right: 0,
+                        top: 0,
+                        child: Material(
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.08)
+                              : Colors.white.withValues(alpha: 0.72),
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            onTap: onCancel,
+                            customBorder: const CircleBorder(),
+                            child: const SizedBox(
+                              width: 36,
+                              height: 36,
+                              child: Icon(Icons.close_rounded, size: 19),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: accentColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(30),
+                    ),
+                    child: Text(
+                      'EDIT BOARD',
+                      style: TextStyle(
+                        color: accentColor,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.2,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  'Rename your folder',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  'Keep your build board easy to find.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: isDark
+                        ? AppColors.darkMutedText
+                        : AppColors.mutedText,
+                    fontSize: 12.5,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                TextFormField(
+                  initialValue: initialName,
+                  autofocus: true,
+                  textInputAction: TextInputAction.done,
+                  onChanged: onChanged,
+                  decoration: InputDecoration(
+                    labelText: 'Board name',
+                    prefixIcon: Icon(
+                      Icons.drive_file_rename_outline_rounded,
+                      color: accentColor,
+                    ),
+                    filled: true,
+                    fillColor: isDark
+                        ? Colors.black.withValues(alpha: 0.18)
+                        : Colors.white.withValues(alpha: 0.66),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(15),
+                      borderSide: BorderSide(
+                        color: accentColor.withValues(alpha: 0.28),
+                      ),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(15),
+                      borderSide: BorderSide(
+                        color: accentColor.withValues(alpha: 0.22),
+                      ),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(15),
+                      borderSide: BorderSide(color: accentColor, width: 1.6),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 48,
+                        child: OutlinedButton(
+                          onPressed: onCancel,
+                          style: OutlinedButton.styleFrom(
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          child: const Text('Cancel'),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: SizedBox(
+                        height: 48,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: AppColors.primaryGrGradient,
+                            borderRadius: BorderRadius.circular(14),
+                            boxShadow: [
+                              BoxShadow(
+                                color: accentColor.withValues(alpha: 0.30),
+                                blurRadius: 16,
+                                offset: const Offset(0, 7),
+                              ),
+                            ],
+                          ),
+                          child: TextButton.icon(
+                            onPressed: onSave,
+                            icon: const Icon(
+                              Icons.check_rounded,
+                              color: Colors.white,
+                            ),
+                            label: const Text(
+                              'Save name',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _IconActionButtonState extends State<_IconActionButton>
@@ -1367,10 +1602,16 @@ class _QuestionPanel extends StatelessWidget {
 
     final onScratch =
         onBuildScratch ??
-        () => _openCategoryPage(context, HomeownerBuildCategoryMode.build);
+        () => context.read<BuildBoardsCubit>().addBuildBoard(
+          'Build from Scratch',
+          'scratch',
+        );
     final onRem =
         onRemodel ??
-        () => _openCategoryPage(context, HomeownerBuildCategoryMode.renovation);
+        () => context.read<BuildBoardsCubit>().addBuildBoard(
+          'Remodel & Renovation',
+          'remodel',
+        );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1453,27 +1694,6 @@ class _QuestionPanel extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-
-  Future<void> _openCategoryPage(
-    BuildContext context,
-    HomeownerBuildCategoryMode mode,
-  ) async {
-    final selection = await AppRouter.push<HomeownerBuildCategorySelection>(
-      context,
-      AppRouter.homeOwnerBuildCategories,
-      arguments: {
-        'mode': mode == HomeownerBuildCategoryMode.renovation
-            ? 'renovation'
-            : 'build',
-      },
-    );
-    if (selection == null || !context.mounted) return;
-    context.read<BuildBoardsCubit>().addBuildBoard(
-      selection.category,
-      mode == HomeownerBuildCategoryMode.build ? 'scratch' : 'remodel',
-      category: selection.category,
     );
   }
 }
@@ -2069,7 +2289,7 @@ class _OptionButton3DState extends State<_OptionButton3D>
       onTapCancel: () => _pressCtrl.reverse(),
       child: AnimatedBuilder(
         animation: _pressCtrl,
-        builder: (_, __) {
+        builder: (_, _) {
           final press = _pressAnim.value;
           final yOffset = press * depthPx;
           return SizedBox(

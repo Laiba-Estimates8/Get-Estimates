@@ -275,7 +275,7 @@ class _HomeOwnerSpaceDesignerPageState
   }
 }
 
-class _RoomCard extends StatelessWidget {
+class _RoomCard extends StatefulWidget {
   const _RoomCard({
     required this.data,
     required this.item,
@@ -289,77 +289,152 @@ class _RoomCard extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  State<_RoomCard> createState() => _RoomCardState();
+}
+
+class _RoomCardState extends State<_RoomCard> {
+  bool _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
+    final data = widget.data;
+    final item = widget.item;
+    final selected = widget.selected;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final url = item.imageUrl;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(data.sr(8)),
-      child: Container(
-        width: double.infinity,
-        padding: EdgeInsets.symmetric(
-          horizontal: data.sx(18),
-          vertical: data.sy(18),
-        ),
-        decoration: BoxDecoration(
-          color: selected
-              ? null
-              : (isDark
-                    ? AppColors.darkSurface
-                    : HomeOwnerMintSheetColors.sheetCard),
-          gradient: selected ? AppColors.primaryGrGradient : null,
-          borderRadius: BorderRadius.circular(data.sr(8)),
-          border: Border.all(
-            color: HomeOwnerMintSheetColors.innerCardBorderOf(context),
-            width: 1,
+    final localAsset = _localRoomAsset(item.id);
+    return AnimatedScale(
+      scale: _pressed ? 0.975 : 1,
+      duration: const Duration(milliseconds: 120),
+      curve: Curves.easeOutCubic,
+      child: InkWell(
+        onTap: widget.onTap,
+        onHighlightChanged: (value) => setState(() => _pressed = value),
+        borderRadius: BorderRadius.circular(data.sr(12)),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          width: double.infinity,
+          padding: EdgeInsets.symmetric(
+            horizontal: data.sx(16),
+            vertical: data.sy(13),
           ),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x0D000000),
-              blurRadius: 2,
-              offset: Offset(0, 1),
+          decoration: BoxDecoration(
+            color: selected
+                ? null
+                : (isDark
+                      ? AppColors.darkSurface
+                      : HomeOwnerMintSheetColors.sheetCard),
+            gradient: selected ? AppColors.primaryGrGradient : null,
+            borderRadius: BorderRadius.circular(data.sr(12)),
+            border: Border.all(
+              color: HomeOwnerMintSheetColors.innerCardBorderOf(context),
+              width: 1,
             ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: data.sr(48).clamp(44.0, 48.0),
-              height: data.sr(48).clamp(44.0, 48.0),
-              decoration: BoxDecoration(
-                color: item.iconBg,
-                shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: selected
+                    ? AppColors.primaryGrEnd.withValues(alpha: 0.22)
+                    : const Color(0x12000000),
+                blurRadius: selected ? 16 : 8,
+                offset: const Offset(0, 5),
               ),
-              clipBehavior: Clip.antiAlias,
-              child: url != null && url.isNotEmpty
-                  ? FirestoreImage(
-                      uri: url,
-                      fit: BoxFit.cover,
-                      placeholder: Icon(
-                        item.icon,
-                        color: item.iconColor,
-                        size: data.sr(24).clamp(20.0, 24.0),
+            ],
+          ),
+          child: Row(
+            children: [
+              SizedBox(
+                width: data.sr(72).clamp(64.0, 74.0),
+                height: data.sr(72).clamp(64.0, 74.0),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Container(
+                      width: data.sr(54),
+                      height: data.sr(54),
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? Colors.white.withValues(alpha: 0.14)
+                            : item.iconColor.withValues(alpha: 0.08),
+                        shape: BoxShape.circle,
                       ),
-                    )
-                  : _buildRoomIconGlyph(data, item),
-            ),
-            SizedBox(width: data.sx(16)),
-            Expanded(
-              child: Text(
-                item.label,
-                style: TextStyle(
-                  fontSize: data.sp(16).clamp(14.0, 16.0),
-                  fontWeight: FontWeight.w600,
-                  color: selected
-                      ? Colors.white
-                      : (isDark ? AppColors.darkText : AppColors.text),
+                    ),
+                    url != null && url.isNotEmpty
+                        ? FirestoreImage(
+                            uri: url,
+                            fit: BoxFit.contain,
+                            placeholder: _localRoomIcon(data, item, localAsset),
+                          )
+                        : _localRoomIcon(data, item, localAsset),
+                  ],
                 ),
               ),
-            ),
-          ],
+              SizedBox(width: data.sx(14)),
+              Expanded(
+                child: Text(
+                  item.label,
+                  style: TextStyle(
+                    fontSize: data.sp(16).clamp(14.0, 16.0),
+                    fontWeight: FontWeight.w700,
+                    color: selected
+                        ? Colors.white
+                        : (isDark ? AppColors.darkText : AppColors.text),
+                  ),
+                ),
+              ),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                width: data.sr(32),
+                height: data.sr(32),
+                decoration: BoxDecoration(
+                  color: selected
+                      ? Colors.white.withValues(alpha: 0.18)
+                      : AppColors.primaryGrStart.withValues(alpha: 0.09),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.arrow_forward_rounded,
+                  size: data.sr(17),
+                  color: selected ? Colors.white : AppColors.primaryGrEnd,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
+  }
+
+  static Widget _localRoomIcon(
+    ResponsivePageData data,
+    _RoomItem item,
+    String asset,
+  ) {
+    return Image.asset(
+      asset,
+      width: data.sr(72).clamp(64.0, 74.0),
+      height: data.sr(72).clamp(64.0, 74.0),
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.high,
+      errorBuilder: (_, _, _) => _buildRoomIconGlyph(data, item),
+    );
+  }
+
+  static String _localRoomAsset(String id) {
+    const assets = <String, String>{
+      'kitchen': 'assets/images/space_room_kitchen_3d.png',
+      'living_room': 'assets/images/space_room_living_room_3d.png',
+      'bedroom': 'assets/images/space_room_bedroom_3d.png',
+      'home_office': 'assets/images/space_room_home_office_3d.png',
+      'bathroom': 'assets/images/space_room_bathroom_3d.png',
+      'dining_room': 'assets/images/space_room_dining_room_3d.png',
+      'study_room': 'assets/images/space_room_study_room_3d.png',
+      'restaurant': 'assets/images/space_room_restaurant_3d.png',
+      'gaming_room': 'assets/images/space_room_gaming_room_3d.png',
+      'office': 'assets/images/space_room_office_3d.png',
+      'attic': 'assets/images/space_room_toilet_3d.png',
+      'toilet': 'assets/images/space_room_attic_3d.png',
+    };
+    return assets[id] ?? 'assets/images/space_room_living_room_3d.png';
   }
 
   /// Firestore image URL wins; else minified SVG (base64); else Material icon.
