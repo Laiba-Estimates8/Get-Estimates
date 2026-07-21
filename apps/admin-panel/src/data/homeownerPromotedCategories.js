@@ -74,19 +74,22 @@ export function rowMatchesHomeownerPromotedCategory(row, promotedId) {
       ? "railings_grills"
       : categoryId;
   const parentTokens = normalizedRowTokens(row, ["categoryId", "category", "categoryLabel", "tags", "tag"]);
+  const promotedAliases = PROMOTED_CATEGORY_ALIASES[promoted.id] ?? [];
+  const directlyMatchesPromotedCategory = promotedAliases.some((alias) => parentTokens.has(alias));
+  const canonicalTag = `home_category:${promoted.id}`.toLowerCase();
+  const hasCanonicalTag = [...(row?.tags ?? []), row?.tag]
+    .filter(Boolean)
+    .some((tag) => String(tag).trim().toLowerCase() === canonicalTag);
   const parentMatches =
     normalizedCategoryId === promoted.categoryId ||
-    (CATEGORY_PARENT_ALIASES[promoted.categoryId] ?? []).some((alias) => parentTokens.has(alias));
+    (CATEGORY_PARENT_ALIASES[promoted.categoryId] ?? []).some((alias) => parentTokens.has(alias)) ||
+    directlyMatchesPromotedCategory ||
+    hasCanonicalTag;
   if (!parentMatches) return false;
   if (!promoted.subCategoryId) return true;
+  if (directlyMatchesPromotedCategory || hasCanonicalTag) return true;
 
   if (String(row?.subCategoryId ?? "").trim() === promoted.subCategoryId) return true;
-  const canonicalTag = `home_category:${promoted.id}`.toLowerCase();
-  if ([...(row?.tags ?? []), row?.tag]
-    .filter(Boolean)
-    .some((tag) => String(tag).trim().toLowerCase() === canonicalTag)) {
-    return true;
-  }
 
   const subCategoryTokens = normalizedRowTokens(row, [
     "subCategoryId",
@@ -95,7 +98,7 @@ export function rowMatchesHomeownerPromotedCategory(row, promotedId) {
     "tags",
     "tag",
   ]);
-  return (PROMOTED_CATEGORY_ALIASES[promoted.id] ?? []).some((alias) => subCategoryTokens.has(alias));
+  return promotedAliases.some((alias) => subCategoryTokens.has(alias));
 }
 
 export function homeownerPromotedCategoryForRow(row) {

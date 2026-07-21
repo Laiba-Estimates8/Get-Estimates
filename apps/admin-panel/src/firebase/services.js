@@ -41,7 +41,7 @@ import {
   DEFAULT_CEILING_ROOM_SUBCATEGORIES,
   DEFAULT_SPACE_DESIGNER_ROOM_SUBCATEGORIES,
 } from "../data/defaultSpaceCeilingRoomSubs.js";
-import { magCategoryCountSpecs, magCategoryLabelForRow } from "../utils/magDashboard.js";
+import { buildMagCategoryCoverage, magCategoryLabelForRow } from "../utils/magDashboard.js";
 import { homeownerPromotedCategoryForRow } from "../data/homeownerPromotedCategories.js";
 
 /** Enable with `VITE_DEBUG_UPLOAD=true` or in development builds (`import.meta.env.DEV`). */
@@ -4666,6 +4666,27 @@ function dashboardReadDocs(collectionName, maxItems, timestampKeys = ["createdAt
   })();
 }
 
+function dashboardReadAllDocs(collectionName, timestampKeys = ["createdAt", "updatedAt"]) {
+  return (async () => {
+    let snapshot;
+    try {
+      snapshot = await getDocs(
+        query(collection(db, collectionName), orderBy(timestampKeys[0], "desc")),
+      );
+    } catch {
+      snapshot = await getDocs(collection(db, collectionName));
+    }
+    return snapshot.docs.map((item) => {
+      const data = item.data() ?? {};
+      return {
+        id: item.id,
+        ...data,
+        createdAtMs: dashboardFirstTimestamp(data, timestampKeys),
+      };
+    });
+  })();
+}
+
 function dashboardBidAmount(row) {
   const direct = dashboardNumber(row, [
     "acceptedQuotationAmount",
@@ -4846,7 +4867,6 @@ export async function getMagDashboardMetrics() {
     dashboardMonthKey(dashboardMonthStart(now, index - 5)),
   );
 
-  const categorySpecs = magCategoryCountSpecs();
   const [
     totalProducts,
     galleryItems,
@@ -4856,32 +4876,18 @@ export async function getMagDashboardMetrics() {
     products,
     gallery,
     drafts,
-    categoryCounts,
   ] = await Promise.all([
     dashboardCount(collection(db, "products")),
     dashboardCount(collection(db, INSPIRATION_GALLERY_COLLECTION)),
     dashboardCount(collection(db, PRODUCT_DRAFTS_COLLECTION)),
     dashboardCount(query(collection(db, BLOG_POSTS_COLLECTION), where("status", "==", "published"))),
     dashboardCount(query(collection(db, INSPIRATION_GALLERY_COLLECTION), where("status", "==", "active"))),
-    dashboardReadDocs("products", 500, ["updatedAt", "createdAt"]),
+    dashboardReadAllDocs("products", ["updatedAt", "createdAt"]),
     dashboardReadDocs(INSPIRATION_GALLERY_COLLECTION, 300, ["updatedAt", "createdAt"]),
     dashboardReadDocs(PRODUCT_DRAFTS_COLLECTION, 200, ["updatedAt", "createdAt"]),
-    Promise.all(
-      categorySpecs.map((category) =>
-        dashboardCount(
-          query(collection(db, "products"), where(category.field, "==", category.value)),
-        ),
-      ),
-    ),
   ]);
 
-  const coverage = categorySpecs.map((category, index) => ({
-    id: category.id,
-    label: category.label,
-    value: categoryCounts[index] ?? 0,
-  }));
-  const assignedProducts = coverage.reduce((sum, item) => sum + item.value, 0);
-  const unassigned = Math.max(0, totalProducts - assignedProducts);
+  const { coverage, unassigned } = buildMagCategoryCoverage(products);
   const categoriesLive = coverage.filter((item) => item.value > 0).length;
   const draftStatus = { draft: 0, review: 0, other: 0 };
   drafts.forEach((row) => {
