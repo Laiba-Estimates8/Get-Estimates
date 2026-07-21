@@ -74,7 +74,8 @@ function shouldShowDraftSubcategoryOptions(category) {
     tokens.has("spacedesigner") ||
     tokens.has("space_designer") ||
     tokens.has("ceilings") ||
-    tokens.has("ceiling")
+    tokens.has("ceiling") ||
+    tokens.has("architecture")
   );
 }
 
