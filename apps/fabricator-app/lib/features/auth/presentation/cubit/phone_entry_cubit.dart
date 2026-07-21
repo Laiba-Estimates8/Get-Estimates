@@ -220,11 +220,11 @@ class PhoneEntryCubit extends Cubit<PhoneEntryState> {
       failure: (failure) {
         emit(
           state.copyWith(
-              status: PhoneEntryStatus.failure,
-              clearRequestedChannel: true,
-              message: failure.message,
-              clearNavigation: true,
-            ),
+            status: PhoneEntryStatus.failure,
+            clearRequestedChannel: true,
+            message: failure.message,
+            clearNavigation: true,
+          ),
         );
       },
     );

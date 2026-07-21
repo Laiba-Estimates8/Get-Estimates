@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:app/features/inspiration_gallery/data/datasources/inspiration_gallery_remote_data_source.dart';
 import 'package:app/features/inspiration_gallery/data/datasources/inspiration_gallery_local_datasource.dart';
 import 'package:app/features/inspiration_gallery/data/local_models/homeowner_inspiration_gallery_local_model.dart';
@@ -15,6 +17,8 @@ class InspirationGalleryCatalogRepositoryImpl
   static const Duration cacheStaleAfter = Duration(hours: 6);
 
   final InspirationGalleryLocalDatasource _localDatasource;
+  Future<void>? _refreshInFlight;
+  Future<void>? _completeRefreshInFlight;
 
   @override
   Stream<List<InspirationGalleryItem>> watchGalleryItems() {
@@ -49,9 +53,82 @@ class InspirationGalleryCatalogRepositoryImpl
 
   @override
   Future<void> refreshGalleryItems({bool forceRefresh = false}) async {
-    final sources = await fetchActiveInspirationSources(
-      forceRefresh: forceRefresh,
+    final existing = _refreshInFlight;
+    if (existing != null) {
+      await existing;
+      return;
+    }
+
+    final refresh = _refreshGalleryItems(forceRefresh: forceRefresh);
+    _refreshInFlight = refresh;
+    try {
+      await refresh;
+    } finally {
+      if (identical(_refreshInFlight, refresh)) {
+        _refreshInFlight = null;
+      }
+    }
+  }
+
+  Future<void> _refreshGalleryItems({required bool forceRefresh}) async {
+    if (forceRefresh) {
+      await _refreshCompleteCatalog(forceRefresh: true);
+      return;
+    }
+
+    final latestCachedAt = await _localDatasource.latestCachedAt();
+    if (latestCachedAt != null) {
+      final cacheAge = DateTime.now().difference(latestCachedAt);
+      if (cacheAge <= cacheStaleAfter) {
+        return;
+      }
+
+      // Keep the complete cached catalog visible until its replacement is
+      // ready. Replacing it with the small preview makes category products
+      // disappear and reappear while a gallery page is already open.
+      await _refreshCompleteCatalog(forceRefresh: false);
+      return;
+    }
+
+    final previewDocs = await fetchActiveInspirationGalleryPreviewDocuments();
+    await _replaceCachedSources((
+      galleryDocs: previewDocs,
+      productDocs: const <QueryDocumentSnapshot<Map<String, dynamic>>>[],
+    ));
+
+    unawaited(
+      _refreshCompleteCatalog(forceRefresh: false).catchError((_) {
+        // The preview remains usable when background completion is unavailable.
+      }),
     );
+  }
+
+  Future<void> _refreshCompleteCatalog({required bool forceRefresh}) async {
+    final existing = _completeRefreshInFlight;
+    if (existing != null) {
+      await existing;
+      return;
+    }
+
+    final refresh = () async {
+      final sources = await fetchActiveInspirationSources(
+        forceRefresh: forceRefresh,
+      );
+      await _replaceCachedSources(sources);
+    }();
+    _completeRefreshInFlight = refresh;
+    try {
+      await refresh;
+    } finally {
+      if (identical(_completeRefreshInFlight, refresh)) {
+        _completeRefreshInFlight = null;
+      }
+    }
+  }
+
+  Future<void> _replaceCachedSources(
+    ActiveInspirationFirestoreSources sources,
+  ) async {
     final cachedAt = DateTime.now();
     final models = <HomeownerInspirationGalleryLocalModel>[
       ...sources.galleryDocs.map(

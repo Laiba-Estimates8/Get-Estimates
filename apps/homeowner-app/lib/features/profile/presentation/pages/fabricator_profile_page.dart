@@ -113,7 +113,6 @@ class FabricatorProfilePage extends StatelessWidget {
                       'Architect & Designer',
                     ]);
                     final city = _firstNonEmpty([profile?.city]);
-                    final phone = _firstNonEmpty([profile?.phone]);
                     final about = _firstNonEmpty([profile?.about]).trim();
                     final avatarUrl = _firstNonEmpty([
                       profile?.avatarUrl,
@@ -161,7 +160,6 @@ class FabricatorProfilePage extends StatelessWidget {
                               productsValue: productsValue,
                               ratingValue: ratingValue,
                               city: city,
-                              phone: phone,
                               about: about,
                               vendorId: vendorId,
                               fallbackName: name,
@@ -193,7 +191,6 @@ class FabricatorProfilePage extends StatelessWidget {
     required int productsValue,
     required double ratingValue,
     required String city,
-    required String phone,
     required String about,
     required String vendorId,
     required String fallbackName,
@@ -208,7 +205,6 @@ class FabricatorProfilePage extends StatelessWidget {
     final productsText = productsValue > 0 ? '$productsValue' : '-----';
     final displayRating = ratingValue > 0 ? ratingValue.clamp(0.0, 5.0) : 4.5;
     final cityText = _displayLocation(city);
-    final phoneText = phone.trim().isNotEmpty ? phone.trim() : '-----';
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
@@ -336,12 +332,6 @@ class FabricatorProfilePage extends StatelessWidget {
                   data,
                   icon: Icons.location_on_outlined,
                   text: cityText,
-                ),
-                _detailRow(
-                  context,
-                  data,
-                  icon: Icons.phone_outlined,
-                  text: phoneText,
                   removeBottomPadding: true,
                 ),
               ],

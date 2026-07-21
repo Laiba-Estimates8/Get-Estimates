@@ -9,6 +9,7 @@ class InspirationProductDetails {
     this.fallbackImageUrl = '',
     this.galleryImageUrls = const <String>[],
     this.description = '',
+    this.descriptionHtml = '',
     this.displayTags = const <String>[],
     this.materialType = 'UPVC',
     this.isSafetyGrillsFlow = false,
@@ -33,6 +34,7 @@ class InspirationProductDetails {
   final String fallbackImageUrl;
   final List<String> galleryImageUrls;
   final String description;
+  final String descriptionHtml;
   final List<String> displayTags;
   final String materialType;
   final bool isSafetyGrillsFlow;

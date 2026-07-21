@@ -330,28 +330,11 @@ class _HomeOwnerAluminumPanelsSummaryPageState
       builder: (context, snap) {
         final doc = snap.data ?? MaterialPricingDoc.defaults();
         final draft = _activeDraft();
-        final handleIdx = _readIntField(draft, 'handleProfileIndex');
-        final glassType = (draft['glassType'] ?? '').toString().trim();
-        final glassColor = (draft['glassColor'] ?? '').toString().trim();
-        final panelColor = (draft['panelColor'] ?? '').toString().trim();
-
-        final glassPricingInput = <String, dynamic>{
-          'glass_type': glassType.isEmpty ? 'Non Tempered' : glassType,
-          'glass_color': glassColor.isEmpty ? 'Clear' : glassColor,
-        };
-
-        final panelRate = doc.rateFor('wardrobe_panels.aluminum');
-        final clearGlass = doc.clearGlassPkrSqft('aluminum', glassPricingInput);
-        final tint = doc.glassColorAddonPkrSqft(glassPricingInput);
-        final handleRate = doc.aluminumPanelHandleProfilePkrSqft(handleIdx);
-        final importedFinish = doc
-            .aluminumWardrobeImportedPanelFinishAddonPkrSqft(
-              handleIdx,
-              panelColor,
-            );
-        final ratePerSqFt =
-            panelRate + handleRate + clearGlass + tint + importedFinish;
-        final total = totalAreaSqFt * ratePerSqFt;
+        final total = doc.aluminumWardrobePanelsTotalPkr(
+          perPanelAreaSqFt: perPanelAreaSqFt,
+          panelCount: _panelCount,
+          panelDrafts: _panelDrafts,
+        );
 
         return _buildFigmaSummaryCard(
           data,
@@ -1049,7 +1032,7 @@ class _HomeOwnerAluminumPanelsSummaryPageState
       lengthText: _lengthText,
       heightText: _heightText,
       panelCount: _panelCount,
-      activeDraft: _activeDraft(),
+      panelDrafts: _panelDrafts,
     );
   }
 
@@ -1078,6 +1061,11 @@ class _HomeOwnerAluminumPanelsSummaryPageState
           'lengthText': _lengthText,
           'heightText': _heightText,
           'panelCount': _panelCount,
+          'panelDrafts': _panelDrafts,
+          'areaSqFt':
+              _parseDimension(_lengthText) *
+              _parseDimension(_heightText) *
+              _panelCount,
           'folderIconId': _folderIconId,
           ...homeOwnerMarketplacePreviewPayloadFields(_summaryPreviewUris()),
         },

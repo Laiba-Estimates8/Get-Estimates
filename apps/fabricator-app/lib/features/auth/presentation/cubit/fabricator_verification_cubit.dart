@@ -5,9 +5,9 @@ import 'package:app/features/auth/application/usecases/validate_verification_lic
 import 'package:app/features/auth/domain/entities/fabricator_verification_submission.dart';
 import 'package:app/features/auth/domain/usecases/clear_fabricator_verification_draft_usecase.dart';
 import 'package:app/features/auth/domain/usecases/submit_fabricator_verification_usecase.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:image_picker/image_picker.dart';
 
 enum FabricatorVerificationStatus { idle, submitting, success, failure }
 
@@ -17,31 +17,31 @@ class FabricatorVerificationState {
     required this.status,
     required this.licenseLabel,
     required this.isPickingLicense,
-    this.selectedLicense,
+    this.selectedLicenses = const <SelectedVerificationLicense>[],
     this.errorMessage,
   });
 
   const FabricatorVerificationState.initial()
     : this(
         status: FabricatorVerificationStatus.idle,
-        licenseLabel: 'JPG, PNG (Max 5MB)',
+        licenseLabel: 'PDF, JPG, PNG (Max 5MB each)',
         isPickingLicense: false,
       );
 
   final FabricatorVerificationStatus status;
   final String licenseLabel;
   final bool isPickingLicense;
-  final SelectedVerificationLicense? selectedLicense;
+  final List<SelectedVerificationLicense> selectedLicenses;
   final String? errorMessage;
 
   bool get isSubmitting => status == FabricatorVerificationStatus.submitting;
-  bool get hasSelectedLicense => selectedLicense != null;
+  bool get hasSelectedLicense => selectedLicenses.isNotEmpty;
 
   FabricatorVerificationState copyWith({
     FabricatorVerificationStatus? status,
     String? licenseLabel,
     bool? isPickingLicense,
-    SelectedVerificationLicense? selectedLicense,
+    List<SelectedVerificationLicense>? selectedLicenses,
     bool clearSelectedLicense = false,
     String? errorMessage,
     bool clearError = false,
@@ -50,9 +50,9 @@ class FabricatorVerificationState {
       status: status ?? this.status,
       licenseLabel: licenseLabel ?? this.licenseLabel,
       isPickingLicense: isPickingLicense ?? this.isPickingLicense,
-      selectedLicense: clearSelectedLicense
-          ? null
-          : selectedLicense ?? this.selectedLicense,
+      selectedLicenses: clearSelectedLicense
+          ? const <SelectedVerificationLicense>[]
+          : selectedLicenses ?? this.selectedLicenses,
       errorMessage: clearError ? null : errorMessage ?? this.errorMessage,
     );
   }
@@ -63,58 +63,75 @@ class FabricatorVerificationCubit extends Cubit<FabricatorVerificationState> {
     this._submitVerification,
     this._validateVerificationLicense, {
     required ClearFabricatorVerificationDraftUseCase clearDraft,
-    ImagePicker? imagePicker,
-  }) : _imagePicker = imagePicker ?? ImagePicker(),
+    Future<List<XFile>> Function()? pickFiles,
+  }) : _pickFiles = pickFiles ?? _pickRegistrationDocuments,
        _clearDraft = clearDraft,
        super(const FabricatorVerificationState.initial());
 
   final SubmitFabricatorVerificationUseCase _submitVerification;
   final ValidateVerificationLicenseUseCase _validateVerificationLicense;
-  final ImagePicker _imagePicker;
+  final Future<List<XFile>> Function() _pickFiles;
   final ClearFabricatorVerificationDraftUseCase _clearDraft;
 
   Future<void> pickCompanyLicense() async {
     if (state.isPickingLicense || state.isSubmitting) return;
     emit(state.copyWith(isPickingLicense: true, clearError: true));
     try {
-      final picked = await _imagePicker.pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 100,
-      );
-      if (picked == null) {
+      final picked = await _pickFiles();
+      if (picked.isEmpty) {
         emit(state.copyWith(isPickingLicense: false));
         return;
       }
-      final validation = _validateVerificationLicense(
-        filePath: picked.path,
-        fileName: picked.name,
-        byteLength: await picked.length(),
-      );
-      validation.when(
-        success: (license) {
+      final selected = <SelectedVerificationLicense>[...state.selectedLicenses];
+      for (final file in picked) {
+        final path = file.path;
+        if (path.trim().isEmpty) {
           emit(
             state.copyWith(
               isPickingLicense: false,
-              selectedLicense: license,
-              licenseLabel: license.fileName,
-              clearError: true,
+              errorMessage:
+                  'Could not read one selected file. Please try again.',
             ),
           );
-        },
-        failure: (failure) {
+          return;
+        }
+        final validation = _validateVerificationLicense(
+          filePath: path,
+          fileName: file.name,
+          byteLength: await file.length(),
+        );
+        if (validation is ResultFailure<SelectedVerificationLicense>) {
           emit(
             state.copyWith(
               isPickingLicense: false,
-              errorMessage: failure.message,
+              errorMessage: validation.error.message,
             ),
           );
-        },
+          return;
+        }
+        final document =
+            (validation as Success<SelectedVerificationLicense>).value;
+        final alreadySelected = selected.any(
+          (existing) => existing.filePath == document.filePath,
+        );
+        if (!alreadySelected) {
+          selected.add(document);
+        }
+      }
+      emit(
+        state.copyWith(
+          isPickingLicense: false,
+          selectedLicenses: List.unmodifiable(selected),
+          licenseLabel: _labelForSelectedDocuments(selected),
+          clearError: true,
+        ),
       );
     } catch (_) {
       emit(
         state.copyWith(
           isPickingLicense: false,
-          errorMessage: 'Could not pick company license. Please try again.',
+          errorMessage:
+              'Could not pick registration documents. Please try again.',
         ),
       );
     }
@@ -169,14 +186,40 @@ class FabricatorVerificationCubit extends Cubit<FabricatorVerificationState> {
     );
   }
 
-  void restoreSelectedLicense(SelectedVerificationLicense? license) {
+  void restoreSelectedLicenses(List<SelectedVerificationLicense> licenses) {
     emit(
       state.copyWith(
-        selectedLicense: license,
-        clearSelectedLicense: license == null,
-        licenseLabel: license?.fileName ?? 'JPG, PNG (Max 5MB)',
+        selectedLicenses: List.unmodifiable(licenses),
+        clearSelectedLicense: licenses.isEmpty,
+        licenseLabel: licenses.isEmpty
+            ? 'PDF, JPG, PNG (Max 5MB each)'
+            : _labelForSelectedDocuments(licenses),
         clearError: true,
       ),
     );
+  }
+
+  void removeSelectedLicense(String filePath) {
+    final next = state.selectedLicenses
+        .where((license) => license.filePath != filePath)
+        .toList(growable: false);
+    restoreSelectedLicenses(next);
+  }
+
+  static String _labelForSelectedDocuments(
+    List<SelectedVerificationLicense> documents,
+  ) {
+    if (documents.isEmpty) return 'PDF, JPG, PNG (Max 5MB each)';
+    if (documents.length == 1) return documents.first.fileName;
+    return '${documents.length} files selected';
+  }
+
+  static Future<List<XFile>> _pickRegistrationDocuments() {
+    const allowedDocuments = XTypeGroup(
+      label: 'Registration documents',
+      extensions: <String>['pdf', 'jpg', 'jpeg', 'png'],
+      mimeTypes: <String>['application/pdf', 'image/jpeg', 'image/png'],
+    );
+    return openFiles(acceptedTypeGroups: const <XTypeGroup>[allowedDocuments]);
   }
 }

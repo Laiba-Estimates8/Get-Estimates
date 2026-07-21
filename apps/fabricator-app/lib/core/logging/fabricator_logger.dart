@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:app/core/logging/log_metadata.dart';
 import 'package:app/core/logging/log_redactor.dart';
 import 'package:flutter/foundation.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:logger/logger.dart';
 
 class FabricatorLogger {
@@ -327,6 +328,13 @@ class FabricatorLogger {
     return LogRedactor.redactOtp(value ?? '');
   }
 
+  static String redactUid(String? value) {
+    final raw = (value ?? '').trim();
+    if (raw.isEmpty) return '';
+    final visible = raw.length < 5 ? 1 : 4;
+    return '***${raw.substring(raw.length - visible)}';
+  }
+
   static Map<String, String> redactHeaders(Map<String, String> headers) {
     return LogRedactor.redactHeaders(headers);
   }
@@ -357,13 +365,14 @@ class FabricatorLogger {
       'level': _levelName(level),
       'event': event,
       'metadata': LogRedactor.redactMap(metadata.toMap()),
-      if (error != null) 'error': LogRedactor.redactValue('error', '$error'),
-      if (stackTrace != null) 'stackTrace': '$stackTrace',
+      if (error != null) 'errorType': error.runtimeType.toString(),
+      if (error is FirebaseException) 'errorCode': error.code,
+      if (stackTrace != null) 'hasStackTrace': true,
     };
 
     final line = '[FabricatorLog] ${jsonEncode(payload)}';
     testListener?.call(line);
-    _logger.log(level, payload, error: error, stackTrace: stackTrace);
+    _logger.log(level, payload);
   }
 
   static LogMetadata _metadataFromFields(Map<String, Object?> fields) {
@@ -374,7 +383,8 @@ class FabricatorLogger {
     }
     final feature = _takeString(mutable, 'feature');
     final route = _takeString(mutable, 'route') ?? _takeString(mutable, 'path');
-    final uid = _takeString(mutable, 'uid');
+    final rawUid = _takeString(mutable, 'uid');
+    final uid = rawUid == null ? null : redactUid(rawUid);
     final durationMs = _takeInt(mutable, 'durationMs');
     final message = _takeString(mutable, 'message');
     final metadataValues = <String, Object?>{...safeFields(mutable)};

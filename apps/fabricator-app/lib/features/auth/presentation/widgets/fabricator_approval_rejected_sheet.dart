@@ -92,6 +92,7 @@ class FabricatorApprovalRejectedSheet extends StatelessWidget {
                   height: 1.35,
                 ),
               ),
+
               // email box can be used in future if we want to show the support email in a box, but for now we are just copying it to clipboard
               // const SizedBox(height: 14),
               // Container(
@@ -115,7 +116,6 @@ class FabricatorApprovalRejectedSheet extends StatelessWidget {
               //     ],
               //   ),
               // ),
-             
               const SizedBox(height: 18),
               DecoratedBox(
                 decoration: BoxDecoration(

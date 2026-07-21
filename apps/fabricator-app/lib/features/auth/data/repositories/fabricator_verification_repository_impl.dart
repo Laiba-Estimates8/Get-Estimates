@@ -27,6 +27,7 @@ class FabricatorVerificationRepositoryImpl
   final FirebaseStorage _storage;
   final FirebaseStorage _defaultStorage;
   static const bool _kEnableDebugStorageProbe = false;
+  static const int _maxRegistrationDocumentBytes = 5 * 1024 * 1024;
 
   static String resolvedStorageBucketLabel() {
     final bucket = Firebase.app().options.storageBucket;
@@ -56,7 +57,8 @@ class FabricatorVerificationRepositoryImpl
       return snapshot.data() ?? const <String, dynamic>{};
     } catch (error, stackTrace) {
       appDebugLog(
-        '[FabricatorVerification][Storage] Could not load users/$uid for runtime diagnostics: $error',
+        '[FabricatorVerification][Storage] Runtime user lookup failed: '
+        '${error.runtimeType}.',
       );
       appDebugStack(
         label:
@@ -79,30 +81,17 @@ class FabricatorVerificationRepositoryImpl
     Map<String, dynamic>? userData,
     Object? error,
   }) {
-    final app = Firebase.app();
-    final role = (userData?['role'] ?? '').toString();
-    final accountStatus = (userData?['accountStatus'] ?? '').toString();
-    final verificationStatus = (userData?['verificationStatus'] ?? '')
-        .toString();
+    final extension = fileName.contains('.')
+        ? fileName.substring(fileName.lastIndexOf('.') + 1).toLowerCase()
+        : 'unknown';
     appDebugLog(
       '[FabricatorVerification][Storage][$stage] '
-      'app=${app.name} '
-      'projectId=${app.options.projectId} '
-      'storageBucketOption=${app.options.storageBucket} '
-      'storageBucketResolved=${resolvedStorageBucketLabel()} '
-      'uid=${user.uid} '
-      'authPhone=${FabricatorLogger.redactPhone(user.phoneNumber)} '
-      'authEmail=${FabricatorLogger.redactEmail(user.email)} '
+      'uid=${FabricatorLogger.redactUid(user.uid)} '
       'storageAttempt=${_storageLabel(storage)} '
-      'userRole=$role '
-      'accountStatus=$accountStatus '
-      'verificationStatus=$verificationStatus '
-      'storagePath=$storagePath '
-      'fileName=$fileName '
+      'extension=$extension '
       'byteLength=$byteLength '
       'contentType=$contentType '
-      'usingExplicitInstance=${resolvedStorageBucketLabel() != 'default-instance'}'
-      '${error != null ? ' error=$error' : ''}',
+      'failed=${error != null}',
     );
   }
 
@@ -204,7 +193,7 @@ class FabricatorVerificationRepositoryImpl
     try {
       await probeRef.putData(probeBytes, probeMetadata);
       appDebugLog(
-        '[FabricatorVerification][Storage][probe-success] storagePath=$probePath byteLength=${probeBytes.length}',
+        '[FabricatorVerification][Storage][probe-success] byteLength=${probeBytes.length}',
       );
     } on FirebaseException catch (error, stackTrace) {
       _logStorageContext(
@@ -247,7 +236,7 @@ class FabricatorVerificationRepositoryImpl
         '[FabricatorVerification][Storage][probe-fallback] '
         'primaryAttempt=${_storageLabel(_storage)} '
         'fallbackAttempt=${_storageLabel(_defaultStorage)} '
-        'error=$error',
+        'errorType=${error.runtimeType}',
       );
       appDebugStack(
         label: '[FabricatorVerification][Storage] Probe primary-attempt stack',
@@ -267,7 +256,7 @@ class FabricatorVerificationRepositoryImpl
       appDebugLog(
         '[FabricatorVerification][Storage][probe-skipped] '
         'storageAttempt=${_storageLabel(_defaultStorage)} '
-        'error=$error',
+        'errorType=${error.runtimeType}',
       );
       appDebugStack(
         label: '[FabricatorVerification][Storage] Probe fallback-attempt stack',
@@ -277,7 +266,7 @@ class FabricatorVerificationRepositoryImpl
     }
   }
 
-  Future<Map<String, String>> _uploadWithStorageAttempt({
+  Future<Map<String, dynamic>> _uploadWithStorageAttempt({
     required FirebaseStorage storage,
     required User user,
     required Map<String, dynamic> userData,
@@ -328,7 +317,6 @@ class FabricatorVerificationRepositoryImpl
       rethrow;
     }
 
-    final url = await ref.getDownloadURL();
     _logStorageContext(
       user: user,
       stage: 'upload-success',
@@ -339,7 +327,13 @@ class FabricatorVerificationRepositoryImpl
       contentType: contentType,
       userData: userData,
     );
-    return {'url': url, 'storagePath': storagePath};
+    return {
+      'storagePath': storagePath,
+      'fileName': safeName,
+      'contentType': contentType,
+      'byteLength': bytes.length,
+      'uploadedAt': DateTime.now().toUtc().toIso8601String(),
+    };
   }
 
   Future<void> _refreshAuthTokenForStorage(
@@ -355,7 +349,7 @@ class FabricatorVerificationRepositoryImpl
     } on FirebaseAuthException catch (error, stackTrace) {
       appDebugLog(
         '[FabricatorVerification][Storage][auth-refresh-failure] '
-        'uid=${user.uid} forced=$force error=code=${error.code} message=${error.message}',
+        'uid=${FabricatorLogger.redactUid(user.uid)} forced=$force errorCode=${error.code}',
       );
       appDebugStack(
         label: '[FabricatorVerification][Storage] Auth refresh failure stack',
@@ -373,19 +367,18 @@ class FabricatorVerificationRepositoryImpl
   }) async {
     appDebugLog(
       '[FabricatorVerification][Firestore][write-start] '
-      'label=$label path=${reference.path} keys=${payload.keys.toList()}',
+      'label=$label keys=${payload.keys.toList()}',
     );
     try {
       await reference.set(payload, SetOptions(merge: true));
       appDebugLog(
         '[FabricatorVerification][Firestore][write-success] '
-        'label=$label path=${reference.path}',
+        'label=$label',
       );
     } on FirebaseException catch (error, stackTrace) {
       appDebugLog(
         '[FabricatorVerification][Firestore][write-failure] '
-        'label=$label path=${reference.path} '
-        'error=code=${error.code} message=${error.message}',
+        'label=$label errorCode=${error.code}',
       );
       appDebugStack(
         label: '[FabricatorVerification][Firestore] Write failure stack',
@@ -402,20 +395,19 @@ class FabricatorVerificationRepositoryImpl
   }) async {
     appDebugLog(
       '[FabricatorVerification][Firestore][prefetch-start] '
-      'label=$label path=${reference.path}',
+      'label=$label',
     );
     try {
       final snapshot = await reference.get();
       appDebugLog(
         '[FabricatorVerification][Firestore][prefetch-success] '
-        'label=$label path=${reference.path} exists=${snapshot.exists}',
+        'label=$label exists=${snapshot.exists}',
       );
       return snapshot.exists;
     } on FirebaseException catch (error, stackTrace) {
       appDebugLog(
         '[FabricatorVerification][Firestore][prefetch-failure] '
-        'label=$label path=${reference.path} '
-        'error=code=${error.code} message=${error.message}',
+        'label=$label errorCode=${error.code}',
       );
       appDebugStack(
         label: '[FabricatorVerification][Firestore] Prefetch failure stack',
@@ -426,16 +418,16 @@ class FabricatorVerificationRepositoryImpl
     }
   }
 
-  Future<Map<String, String>> _uploadLicense({
+  Future<Map<String, dynamic>> _uploadRegistrationDocument({
     required User user,
-    required FabricatorVerificationSubmission submission,
+    required SelectedRegistrationDocument document,
   }) async {
-    final file = File(submission.licenseFilePath);
+    final file = File(document.filePath);
     if (!await file.exists()) {
-      throw StateError('Selected license file could not be found.');
+      throw StateError('Selected registration document could not be found.');
     }
 
-    final safeName = submission.licenseFileName
+    final safeName = document.fileName
         .replaceAll(RegExp(r'[^\w.\-]+'), '_')
         .trim();
     final uid = user.uid;
@@ -460,11 +452,13 @@ class FabricatorVerificationRepositoryImpl
     final fallbackStorageRootPath = 'support/$uid/fabricator_verification';
     final fallbackStoragePath = '$fallbackStorageRootPath/$timestamp-$safeName';
     final Uint8List bytes = await file.readAsBytes();
-    final metadata = SettableMetadata(
-      contentType: safeName.toLowerCase().endsWith('.png')
-          ? 'image/png'
-          : 'image/jpeg',
-    );
+    if (bytes.length > _maxRegistrationDocumentBytes) {
+      throw StateError('Each registration document must be 5 MB or smaller.');
+    }
+    if (!_isAllowedRegistrationDocumentType(document.contentType)) {
+      throw StateError('Please select a PDF, JPG, or PNG file.');
+    }
+    final metadata = SettableMetadata(contentType: document.contentType);
 
     await _refreshAuthTokenForStorage(user);
     await _runStorageProbeWithFallback(
@@ -488,7 +482,7 @@ class FabricatorVerificationRepositoryImpl
         '[FabricatorVerification][Storage][upload-fallback] '
         'primaryAttempt=${_storageLabel(_storage)} '
         'fallbackAttempt=${_storageLabel(_defaultStorage)} '
-        'primaryError=code=${primaryError.code} message=${primaryError.message}',
+        'primaryErrorCode=${primaryError.code}',
       );
       appDebugStack(
         label: '[FabricatorVerification][Storage] Upload primary-attempt stack',
@@ -503,7 +497,7 @@ class FabricatorVerificationRepositoryImpl
     try {
       appDebugLog(
         '[FabricatorVerification][Storage][path-fallback] '
-        'from=$primaryStoragePath to=$fallbackStoragePath',
+        'usingFallback=true',
       );
       return await _uploadWithStorageAttempt(
         storage: _defaultStorage,
@@ -518,7 +512,7 @@ class FabricatorVerificationRepositoryImpl
       appDebugLog(
         '[FabricatorVerification][Storage][upload-fallback-no-metadata] '
         'storageAttempt=${_storageLabel(_defaultStorage)} '
-        'fallbackError=code=${fallbackError.code} message=${fallbackError.message}',
+        'fallbackErrorCode=${fallbackError.code}',
       );
       appDebugStack(
         label:
@@ -542,6 +536,46 @@ class FabricatorVerificationRepositoryImpl
     );
   }
 
+  Future<List<Map<String, dynamic>>> _uploadRegistrationDocuments({
+    required User user,
+    required FabricatorVerificationSubmission submission,
+  }) async {
+    final documents = submission.registrationDocuments.isNotEmpty
+        ? submission.registrationDocuments
+        : <SelectedRegistrationDocument>[
+            SelectedRegistrationDocument(
+              filePath: submission.licenseFilePath,
+              fileName: submission.licenseFileName,
+              byteLength: 0,
+              contentType: _contentTypeForFileName(submission.licenseFileName),
+            ),
+          ];
+    final uploaded = <Map<String, dynamic>>[];
+    for (final document in documents) {
+      uploaded.add(
+        await _uploadRegistrationDocument(user: user, document: document),
+      );
+    }
+    return uploaded;
+  }
+
+  String _contentTypeForFileName(String fileName) {
+    final lower = fileName.toLowerCase();
+    if (lower.endsWith('.pdf')) return 'application/pdf';
+    if (lower.endsWith('.png')) return 'image/png';
+    if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) {
+      return 'image/jpeg';
+    }
+    return 'application/octet-stream';
+  }
+
+  bool _isAllowedRegistrationDocumentType(String contentType) {
+    final normalized = contentType.trim().toLowerCase();
+    return normalized == 'application/pdf' ||
+        normalized == 'image/png' ||
+        normalized == 'image/jpeg';
+  }
+
   @override
   Future<void> submitVerification(
     FabricatorVerificationSubmission submission,
@@ -552,58 +586,27 @@ class FabricatorVerificationRepositoryImpl
     }
 
     final uid = user.uid;
-    final license = await _uploadLicense(user: user, submission: submission);
+    final registrationDocuments = await _uploadRegistrationDocuments(
+      user: user,
+      submission: submission,
+    );
+    final firstDocument = registrationDocuments.first;
     final now = FieldValue.serverTimestamp();
     final normalizedPhone = submission.contactPersonMobileNumber.trim();
     final workCategoryCode = submission.workCategoryCode.trim().toUpperCase();
-    final fabricatorReference = _firestore.collection('fabricators').doc(uid);
     final verificationReference = _firestore
         .collection('fabricators_verification')
         .doc(uid);
     final userReference = _firestore.collection('users').doc(uid);
     final existingSnapshots = await Future.wait([
       _readDocumentExistsIfAllowed(
-        label: 'fabricator_profile',
-        reference: fabricatorReference,
-      ),
-      _readDocumentExistsIfAllowed(
         label: 'fabricator_verification',
         reference: verificationReference,
       ),
     ]);
-    final fabricatorExists = existingSnapshots[0];
-    final verificationExists = existingSnapshots[1];
+    final verificationExists = existingSnapshots[0];
     final userSnapshot = await userReference.get();
     final existingUserData = userSnapshot.data() ?? const <String, dynamic>{};
-
-    final fabricatorPayload = <String, dynamic>{
-      'uid': uid,
-      'businessName': submission.companyName.trim(),
-      'companyName': submission.companyName.trim(),
-      'ownerName': submission.companyPersonName.trim(),
-      'companyPersonName': submission.companyPersonName.trim(),
-      'ntnNumber': submission.ntnNumber.trim(),
-      'workCategoryCode': workCategoryCode,
-      'contactPersonName': submission.contactPersonName.trim(),
-      'phone': normalizedPhone,
-      'contactPersonMobileNumber': normalizedPhone,
-      'businessAddress': submission.businessLocation.trim(),
-      'businessLocation': submission.businessLocation.trim(),
-      'legalDocumentUrls': [license['url']],
-      'legalDocuments': [
-        {
-          'url': license['url'],
-          'storagePath': license['storagePath'],
-          'fileName': submission.licenseFileName,
-        },
-      ],
-      'kycStatus': 'pending',
-      'updatedAt': now,
-      'source': 'fabricator_app',
-    };
-    if (fabricatorExists != true) {
-      fabricatorPayload['createdAt'] = now;
-    }
 
     final verificationPayload = <String, dynamic>{
       'uid': uid,
@@ -615,22 +618,17 @@ class FabricatorVerificationRepositoryImpl
       'contactPersonName': submission.contactPersonName.trim(),
       'contactPersonMobileNumber': normalizedPhone,
       'businessLocation': submission.businessLocation.trim(),
-      'licenseUrl': license['url'],
-      'licenseStoragePath': license['storagePath'],
-      'licenseFileName': submission.licenseFileName,
-      'status': 'pending',
+      'licenseStoragePath': firstDocument['storagePath'],
+      'licenseFileName': firstDocument['fileName'],
+      'registrationDocuments': registrationDocuments,
       'updatedAt': now,
       'source': 'fabricator_app',
     };
     if (verificationExists != true) {
+      verificationPayload['status'] = 'pending';
       verificationPayload['createdAt'] = now;
     }
 
-    await _setFirestoreDocWithLogging(
-      label: 'fabricator_profile',
-      reference: fabricatorReference,
-      payload: fabricatorPayload,
-    );
     await _setFirestoreDocWithLogging(
       label: 'fabricator_verification',
       reference: verificationReference,

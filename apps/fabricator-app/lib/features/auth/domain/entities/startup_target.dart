@@ -1,10 +1,17 @@
-class StartupTarget {
-  const StartupTarget({required this.route, this.arguments});
+enum StartupDestination { onboarding, homePreview, phoneEntry, otpVerification }
 
-  final String route;
+class StartupTarget {
+  const StartupTarget({
+    required this.destination,
+    this.arguments,
+    this.resumePendingIntent = false,
+  });
+
+  final StartupDestination destination;
   final Object? arguments;
+  final bool resumePendingIntent;
 
   bool get isPhoneAuthRestore =>
-      route == '/login-signup-5-otp-verification' ||
-      route == '/login-signup-4-phone-number';
+      destination == StartupDestination.otpVerification ||
+      destination == StartupDestination.phoneEntry;
 }

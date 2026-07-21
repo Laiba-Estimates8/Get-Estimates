@@ -189,18 +189,7 @@ class HomeownerDashboardSupport {
     Set<String> activeStoryOwnerIds,
   ) {
     final map = doc.data();
-    final status = _firstNonEmpty([
-      map['kycStatus'],
-      map['verificationStatus'],
-      map['status'],
-    ]).toLowerCase();
-    final verified =
-        _boolFromAny(map['verifiedFabricator']) ||
-        _boolFromAny(map['isVerified']) ||
-        _boolFromAny(map['verified']) ||
-        status == 'verified' ||
-        status == 'approved';
-    if (!verified) return null;
+    if (!isVerifiedFabricatorProfile(map)) return null;
     final name = _firstNonEmpty([
       map['fullName'],
       map['name'],
@@ -231,6 +220,22 @@ class HomeownerDashboardSupport {
           _boolFromAny(map['hasActiveStory']) ||
           _boolFromAny(map['activeStory']),
     );
+  }
+
+  static bool isVerifiedFabricatorProfile(Map<String, dynamic> map) {
+    if (map.containsKey('publicProfileEnabled')) {
+      return _boolFromAny(map['publicProfileEnabled']);
+    }
+    final status = _firstNonEmpty([
+      map['kycStatus'],
+      map['verificationStatus'],
+      map['status'],
+    ]).toLowerCase();
+    return _boolFromAny(map['verifiedFabricator']) ||
+        _boolFromAny(map['isVerified']) ||
+        _boolFromAny(map['verified']) ||
+        status == 'verified' ||
+        status == 'approved';
   }
 
   List<HomeownerSavedEstimateRecord> _mapLocalSavedEstimates(

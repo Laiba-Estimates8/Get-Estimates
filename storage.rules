@@ -48,98 +48,26 @@ service firebase.storage {
         : [];
     }
 
-    // Normalizes primary-role aliases like `super_admin` / `superadmin`.
-    function roleMatchesPrimaryAlias(r, normalizedRole) {
-      return normalizedRole == r ||
-        (
-          r in ['superadmin', 'super_admin'] &&
-          normalizedRole in ['superadmin', 'super_admin']
-        ) ||
-        (
-          r in ['social_reporter', 'socialreporter'] &&
-          normalizedRole in ['social_reporter', 'socialreporter']
-        );
-    }
-
-    // Legacy-case tolerant role comparison against `roles[]`.
-    function roleInListIgnoreCase(r, roles) {
-      return (
-          r in ['superadmin', 'super_admin'] &&
-          ('SuperAdmin' in roles || 'superadmin' in roles || 'super_admin' in roles)
-        ) ||
-        (r == 'cto' && ('CTO' in roles || 'cto' in roles)) ||
-        (r == 'operationsmanager' && ('OperationsManager' in roles || 'operationsmanager' in roles)) ||
-        (r == 'admin' && ('Admin' in roles || 'admin' in roles)) ||
-        (r == 'support' && ('Support' in roles || 'support' in roles)) ||
-        (
-          r in ['social_reporter', 'socialreporter'] &&
-          ('SocialReporter' in roles || 'social_reporter' in roles || 'socialreporter' in roles)
-        ) ||
-        (r == 'homeowner' && ('homeOwner' in roles || 'HomeOwner' in roles || 'homeowner' in roles)) ||
-        (r == 'fabricator' && ('Fabricator' in roles || 'fabricator' in roles)) ||
-        (r == 'user' && ('User' in roles || 'user' in roles)) ||
-        (r == 'mag' && ('MAG' in roles || 'mag' in roles || 'MagManager' in roles || 'magmanager' in roles)) ||
-        (r == 'magmanager' && ('MagManager' in roles || 'magmanager' in roles || 'MAG' in roles)) ||
-        (r == 'salesmanager' && ('SalesManager' in roles || 'salesmanager' in roles)) ||
-        (r == 'fse' && ('FSE' in roles || 'fse' in roles)) ||
-        (r == 'qc' && ('QC' in roles || 'qc' in roles)) ||
-        (r == 'vettingofficer' && ('VettingOfficer' in roles || 'vettingofficer' in roles)) ||
-        (r == 'cx' && ('CX' in roles || 'cx' in roles)) ||
-        (r == 'hr' && ('HR' in roles || 'hr' in roles)) ||
-        (r == 'financeaccounts' && ('FinanceAccounts' in roles || 'financeaccounts' in roles)) ||
-        (r == 'technologydevelopment' && ('TechnologyDevelopment' in roles || 'technologydevelopment' in roles));
-    }
-
-    // Shared raw-list helper used before higher-level role helpers kick in.
-    function roleListHasAnyIgnoreCase(roleList, roles) {
-      return roleList.hasAny(roles) ||
-        (
-          roleList.hasAny(['superadmin', 'super_admin']) &&
-          ('SuperAdmin' in roles || 'superadmin' in roles || 'super_admin' in roles)
-        ) ||
-        (roleList.hasAny(['cto']) && ('CTO' in roles || 'cto' in roles)) ||
-        (roleList.hasAny(['fse']) && ('FSE' in roles || 'fse' in roles)) ||
-        (roleList.hasAny(['mag', 'magmanager']) && ('MAG' in roles || 'mag' in roles || 'MagManager' in roles || 'magmanager' in roles)) ||
-        (roleList.hasAny(['hr']) && ('HR' in roles || 'hr' in roles)) ||
-        (roleList.hasAny(['salesmanager']) && ('SalesManager' in roles || 'salesmanager' in roles)) ||
-        (roleList.hasAny(['qc']) && ('QC' in roles || 'qc' in roles)) ||
-        (roleList.hasAny(['vettingofficer']) && ('VettingOfficer' in roles || 'vettingofficer' in roles)) ||
-        (roleList.hasAny(['cx']) && ('CX' in roles || 'cx' in roles)) ||
-        (roleList.hasAny(['financeaccounts']) && ('FinanceAccounts' in roles || 'financeaccounts' in roles)) ||
-        (roleList.hasAny(['technologydevelopment']) && ('TechnologyDevelopment' in roles || 'technologydevelopment' in roles)) ||
-        (roleList.hasAny(['operationsmanager']) && ('OperationsManager' in roles || 'operationsmanager' in roles)) ||
-        (roleList.hasAny(['admin']) && ('Admin' in roles || 'admin' in roles)) ||
-        (roleList.hasAny(['support']) && ('Support' in roles || 'support' in roles)) ||
-        (
-          roleList.hasAny(['social_reporter', 'socialreporter']) &&
-          ('SocialReporter' in roles || 'social_reporter' in roles || 'socialreporter' in roles)
-        ) ||
-        (
-          roleList.hasAny(['homeowner']) &&
-          ('homeOwner' in roles || 'HomeOwner' in roles || 'homeowner' in roles)
-        ) ||
-        (roleList.hasAny(['fabricator']) && ('Fabricator' in roles || 'fabricator' in roles)) ||
-        (roleList.hasAny(['user']) && ('User' in roles || 'user' in roles));
-    }
-
     // Direct single-role membership helper for storage paths.
     function hasRole(r) {
-      return roleMatchesPrimaryAlias(r, userRole()) ||
-        r in userRolesList() ||
-        roleInListIgnoreCase(r, userRolesList());
+      return userRole() == r || r in userRolesList() ||
+        (r in ['superadmin', 'super_admin'] &&
+          userRole() in ['superadmin', 'super_admin']);
     }
 
     // Multi-role membership helper for storage paths that accept several roles.
     function hasAnyRole(roleList) {
-      return roleListHasAnyIgnoreCase(roleList, [userRole()]) ||
-        userRolesList().hasAny(roleList) ||
-        roleListHasAnyIgnoreCase(roleList, userRolesList());
+      return userRole() in roleList || userRolesList().hasAny(roleList) ||
+        (roleList.hasAny(['superadmin', 'super_admin']) &&
+          userRole() in ['superadmin', 'super_admin']);
     }
 
     // Historical admin flag still appears in some user docs and remains part of
     // the storage-side elevated access decision.
     function isAdminFlag() {
-      return userExists() && userDoc().data.isAdmin == true;
+      return userExists() &&
+        'isAdmin' in userDoc().data &&
+        userDoc().data.isAdmin == true;
     }
 
     // Office storage superusers mirror the Firestore office super-admin behavior.
@@ -182,12 +110,13 @@ service firebase.storage {
         (
           'roles' in userDoc().data &&
           userDoc().data.roles is list &&
-          roleListHasAnyIgnoreCase([
+          userDoc().data.roles.hasAny([
             'social_reporter',
             'socialreporter',
             'social reporter',
-            'social-reporter'
-          ], userDoc().data.roles)
+            'social-reporter',
+            'SocialReporter'
+          ])
         )
       );
     }
@@ -246,6 +175,14 @@ service firebase.storage {
         request.resource.size <= 5 * 1024 * 1024;
     }
 
+    function isAllowedFabricatorRegistrationDocumentType() {
+      return request.resource != null &&
+        (
+          request.resource.contentType.matches('image/.*') ||
+          request.resource.contentType == 'application/pdf'
+        );
+    }
+
     // Owner-only license upload helper reused by the dedicated KYC path.
     function canWriteOwnFabricatorLicense(uid) {
       return isSignedIn() &&
@@ -278,10 +215,10 @@ service firebase.storage {
     // Fabricator license/KYC documents uploaded by the fabricator app or admin.
     match /fabricators/licenses/{uid}/{allPaths=**} {
       allow read: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
-      allow write: if isSignedIn() && (
-        canWriteOwnFabricatorLicense(uid) ||
-        isAdminOrSupport()
-      );
+      allow write: if isSignedIn() &&
+        (canWriteOwnFabricatorLicense(uid) || isAdminOrSupport()) &&
+        isAllowedFabricatorLicenseSize() &&
+        isAllowedFabricatorRegistrationDocumentType();
     }
 
     // Fabricator past-project media is owner-managed, unlike the broader
@@ -332,9 +269,19 @@ service firebase.storage {
       );
     }
 
-    match /fabricators/{allPaths=**} {
+    // Office-managed vendor documents use an explicit path so the broader
+    // Fabricator storage namespace remains denied by default.
+    match /fabricators/{uid}/docs/{allPaths=**} {
       allow read: if isSignedIn() && canManageFabricatorStorage();
-      allow write: if isSignedIn() && canManageFabricatorStorage();
+      allow create, update: if isSignedIn() &&
+        canManageFabricatorStorage() &&
+        request.resource != null &&
+        request.resource.size <= 5 * 1024 * 1024 &&
+        (
+          request.resource.contentType.matches('image/.*') ||
+          request.resource.contentType == 'application/pdf'
+        );
+      allow delete: if isSignedIn() && canManageFabricatorStorage();
     }
 
     // Social calendar feasibility PDFs (admin Social Media Tracking).
@@ -397,16 +344,15 @@ service firebase.storage {
         canManageFabricatorStorage() ||
         isOfficeStaffStorage()
       );
-      allow create, update: if isSignedIn() && (
+      allow create, update: if isSignedIn() &&
         (
-          request.auth.uid == uid &&
-          request.resource != null &&
-          request.resource.size <= 10 * 1024 * 1024 &&
-          request.resource.contentType.matches('image/.*')
-        ) ||
-        canManageFabricatorStorage() ||
-        isOfficeStaffStorage()
-      );
+          request.auth.uid == uid ||
+          canManageFabricatorStorage() ||
+          isOfficeStaffStorage()
+        ) &&
+        request.resource != null &&
+        request.resource.size <= 10 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*');
       allow delete: if isSignedIn() && (
         request.auth.uid == uid ||
         canManageFabricatorStorage() ||

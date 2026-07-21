@@ -17,7 +17,7 @@ Map<String, dynamic> defaultEmptyWindowEstimateRow() {
     'frame_color_index': 0,
     'glass_type': 'Non Tampered',
     'glass_color_index': 0,
-    'glass_thickness': '60mm',
+    'glass_thickness': '6mm',
     'gauge': '',
   };
   normalizeWindowEstimateGeorgianFields(m);

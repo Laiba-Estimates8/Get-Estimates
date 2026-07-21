@@ -1,0 +1,12 @@
+{
+  "name": "get-estimates-firebase-rules-tests",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "test": "firebase emulators:exec --config ../../../firebase.rules-test.json --project demo-get-estimates --only firestore,storage \"node security-rules.test.js\""
+  },
+  "dependencies": {
+    "@firebase/rules-unit-testing": "^5.0.1",
+    "firebase": "^12.15.0"
+  }
+}

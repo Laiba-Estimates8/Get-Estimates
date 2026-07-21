@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:app/core/di/injector.dart';
+import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/auth/application/models/selected_verification_license.dart';
@@ -42,8 +43,7 @@ class _FabricatorVerificationPageState
       TextEditingController();
   String? _selectedWorkCategory;
   Timer? _draftSaveDebounce;
-  String? _lastPersistedLicensePath;
-  String? _lastPersistedLicenseName;
+  String _lastPersistedDocumentsSignature = '';
 
   late final LoadAuthSignUpDraftUseCase _loadDraft =
       getIt<LoadAuthSignUpDraftUseCase>();
@@ -91,12 +91,20 @@ class _FabricatorVerificationPageState
   }
 
   Future<void> _restoreDraft() async {
+    final routeArgs = RouteArgs.fromContext(context);
+    final routePhoneNumber = RouteArgs.string(routeArgs, 'phoneNumber') ?? '';
+    final routeFullName = RouteArgs.string(routeArgs, 'fullName') ?? '';
+    final routeCity = RouteArgs.string(routeArgs, 'city') ?? '';
     final savedDraft = await _loadVerificationDraft();
     final signUpDraft = _loadDraft();
     final draft =
         savedDraft ??
         FabricatorVerificationDraft(
-          contactPersonMobileNumber: signUpDraft.phoneNumber,
+          contactPersonName: routeFullName.trim(),
+          contactPersonMobileNumber: routePhoneNumber.trim().isNotEmpty
+              ? routePhoneNumber.trim()
+              : signUpDraft.phoneNumber,
+          businessLocation: routeCity.trim(),
         );
     if (!mounted) return;
     _companyNameController.text = draft.companyName;
@@ -105,24 +113,27 @@ class _FabricatorVerificationPageState
     _selectedWorkCategory = draft.workCategoryCode.trim().isEmpty
         ? null
         : draft.workCategoryCode.trim();
-    _contactNameController.text = draft.contactPersonName;
-    _contactMobileController.text = draft.contactPersonMobileNumber;
-    _businessLocationController.text = draft.businessLocation;
-    if (draft.hasSelectedLicense &&
-        File(draft.licenseFilePath).existsSync()) {
-      _verificationCubit.restoreSelectedLicense(
-        SelectedVerificationLicense(
-          filePath: draft.licenseFilePath,
-          fileName: draft.licenseFileName,
-        ),
-      );
-      _lastPersistedLicensePath = draft.licenseFilePath;
-      _lastPersistedLicenseName = draft.licenseFileName;
-    } else {
-      _verificationCubit.restoreSelectedLicense(null);
-      _lastPersistedLicensePath = null;
-      _lastPersistedLicenseName = null;
-    }
+    _contactNameController.text = draft.contactPersonName.trim().isNotEmpty
+        ? draft.contactPersonName
+        : routeFullName.trim();
+    _contactMobileController.text = routePhoneNumber.trim().isNotEmpty
+        ? routePhoneNumber.trim()
+        : draft.contactPersonMobileNumber;
+    _businessLocationController.text = draft.businessLocation.trim().isNotEmpty
+        ? draft.businessLocation
+        : routeCity.trim();
+    final restoredDocuments = draft.registrationDocuments
+        .where((document) => File(document.filePath).existsSync())
+        .map(
+          (document) => SelectedVerificationLicense(
+            filePath: document.filePath,
+            fileName: document.fileName,
+            byteLength: document.byteLength,
+          ),
+        )
+        .toList(growable: false);
+    _verificationCubit.restoreSelectedLicenses(restoredDocuments);
+    _lastPersistedDocumentsSignature = _documentsSignature(restoredDocuments);
     setState(() {});
   }
 
@@ -135,7 +146,10 @@ class _FabricatorVerificationPageState
   }
 
   Future<void> _persistDraft() async {
-    final selectedLicense = _verificationCubit.state.selectedLicense;
+    final selectedLicenses = _verificationCubit.state.selectedLicenses;
+    final firstLicense = selectedLicenses.isEmpty
+        ? null
+        : selectedLicenses.first;
     final draft = FabricatorVerificationDraft(
       companyName: _companyNameController.text.trim(),
       companyPersonName: _companyPersonController.text.trim(),
@@ -144,8 +158,17 @@ class _FabricatorVerificationPageState
       contactPersonName: _contactNameController.text.trim(),
       contactPersonMobileNumber: _contactMobileController.text.trim(),
       businessLocation: _businessLocationController.text.trim(),
-      licenseFilePath: selectedLicense?.filePath ?? '',
-      licenseFileName: selectedLicense?.fileName ?? '',
+      licenseFilePath: firstLicense?.filePath ?? '',
+      licenseFileName: firstLicense?.fileName ?? '',
+      registrationDocuments: selectedLicenses
+          .map(
+            (license) => FabricatorVerificationDraftDocument(
+              filePath: license.filePath,
+              fileName: license.fileName,
+              byteLength: license.byteLength,
+            ),
+          )
+          .toList(growable: false),
     );
     if (draft.isEmpty) {
       await _clearVerificationDraft();
@@ -170,8 +193,9 @@ class _FabricatorVerificationPageState
       FabricatorVerificationStatus.submitting;
 
   Future<void> _submitVerification() async {
-    final selectedLicense = _verificationCubit.state.selectedLicense;
-    if (!_canSubmit || selectedLicense == null) return;
+    final selectedLicenses = _verificationCubit.state.selectedLicenses;
+    if (!_canSubmit || selectedLicenses.isEmpty) return;
+    final firstLicense = selectedLicenses.first;
 
     await _verificationCubit.submit(
       FabricatorVerificationSubmission(
@@ -182,10 +206,26 @@ class _FabricatorVerificationPageState
         contactPersonName: _contactNameController.text.trim(),
         contactPersonMobileNumber: _contactMobileController.text.trim(),
         businessLocation: _businessLocationController.text.trim(),
-        licenseFilePath: selectedLicense.filePath,
-        licenseFileName: selectedLicense.fileName,
+        licenseFilePath: firstLicense.filePath,
+        licenseFileName: firstLicense.fileName,
+        registrationDocuments: selectedLicenses
+            .map(
+              (license) => SelectedRegistrationDocument(
+                filePath: license.filePath,
+                fileName: license.fileName,
+                byteLength: license.byteLength,
+                contentType: license.contentType,
+              ),
+            )
+            .toList(growable: false),
       ),
     );
+  }
+
+  String _documentsSignature(List<SelectedVerificationLicense> documents) {
+    return documents
+        .map((document) => '${document.filePath}:${document.byteLength}')
+        .join('|');
   }
 
   @override
@@ -194,13 +234,11 @@ class _FabricatorVerificationPageState
       value: _verificationCubit,
       child: BlocConsumer<FabricatorVerificationCubit, FabricatorVerificationState>(
         listener: (context, state) async {
-          final selectedLicense = state.selectedLicense;
-          final nextLicensePath = selectedLicense?.filePath;
-          final nextLicenseName = selectedLicense?.fileName;
-          if (_lastPersistedLicensePath != nextLicensePath ||
-              _lastPersistedLicenseName != nextLicenseName) {
-            _lastPersistedLicensePath = nextLicensePath;
-            _lastPersistedLicenseName = nextLicenseName;
+          final nextDocumentsSignature = _documentsSignature(
+            state.selectedLicenses,
+          );
+          if (_lastPersistedDocumentsSignature != nextDocumentsSignature) {
+            _lastPersistedDocumentsSignature = nextDocumentsSignature;
             unawaited(_persistDraft());
           }
           if (state.status == FabricatorVerificationStatus.success) {
@@ -226,7 +264,9 @@ class _FabricatorVerificationPageState
           return ResponsivePage(
             designWidth: _designWidth,
             designHeight: _designHeight,
-            backgroundColor: AppColors.isDark(context) ? AppColors.darkBackground :const Color(0xFFF4F7F5) ,
+            backgroundColor: AppColors.isDark(context)
+                ? AppColors.darkBackground
+                : const Color(0xFFF4F7F5),
             statusBarForegroundColor: Colors.black,
             builder: (context, data) {
               final isDark = AppColors.isDark(context);
@@ -370,12 +410,12 @@ class _FabricatorVerificationPageState
                                   borderColor: borderColor,
                                   onChanged: isSubmitting
                                       ? null
-                                        : (value) {
-                                            setState(() {
-                                              _selectedWorkCategory = value;
-                                            });
-                                            _scheduleDraftSave();
-                                          },
+                                      : (value) {
+                                          setState(() {
+                                            _selectedWorkCategory = value;
+                                          });
+                                          _scheduleDraftSave();
+                                        },
                                 ),
                                 SizedBox(height: data.sy(14)),
                                 _VerificationField(
@@ -407,7 +447,7 @@ class _FabricatorVerificationPageState
                                 ),
                                 SizedBox(height: data.sy(14)),
                                 Text(
-                                  'Upload Company License *',
+                                  'Upload Company Registration documents *',
                                   style: TextStyle(
                                     color: titleColor,
                                     fontWeight: FontWeight.w600,
@@ -449,7 +489,7 @@ class _FabricatorVerificationPageState
                                                     ),
                                               )
                                             : Icon(
-                                                state.selectedLicense == null
+                                                state.selectedLicenses.isEmpty
                                                     ? Icons.file_upload_outlined
                                                     : Icons.task_alt_rounded,
                                                 color: AppColors.primaryGrStart,
@@ -457,9 +497,9 @@ class _FabricatorVerificationPageState
                                               ),
                                         SizedBox(height: data.sy(8)),
                                         Text(
-                                          state.selectedLicense == null
+                                          state.selectedLicenses.isEmpty
                                               ? 'Click to upload'
-                                              : 'License selected',
+                                              : 'Add more files',
                                           style: TextStyle(
                                             color: titleColor,
                                             fontWeight: FontWeight.w500,
@@ -473,7 +513,8 @@ class _FabricatorVerificationPageState
                                           state.licenseLabel,
                                           textAlign: TextAlign.center,
                                           style: TextStyle(
-                                            color: state.selectedLicense == null
+                                            color:
+                                                state.selectedLicenses.isEmpty
                                                 ? secondaryColor
                                                 : AppColors.primaryGrStart,
                                             fontWeight: FontWeight.w400,
@@ -486,6 +527,90 @@ class _FabricatorVerificationPageState
                                     ),
                                   ),
                                 ),
+                                if (state.selectedLicenses.isNotEmpty) ...[
+                                  SizedBox(height: data.sy(10)),
+                                  ...state.selectedLicenses.map(
+                                    (document) => Padding(
+                                      padding: EdgeInsets.only(
+                                        bottom: data.sy(8).clamp(6.0, 10.0),
+                                      ),
+                                      child: Container(
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: data.sx(12),
+                                          vertical: data.sy(10),
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: fieldFill,
+                                          borderRadius: BorderRadius.circular(
+                                            data.sr(12),
+                                          ),
+                                          border: Border.all(
+                                            color: borderColor,
+                                          ),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Icon(
+                                              document.extension == 'pdf'
+                                                  ? Icons.picture_as_pdf_rounded
+                                                  : Icons.image_rounded,
+                                              color: AppColors.primaryGrStart,
+                                              size: data.sr(20),
+                                            ),
+                                            SizedBox(width: data.sx(8)),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    document.fileName,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      color: titleColor,
+                                                      fontWeight:
+                                                          FontWeight.w500,
+                                                      fontSize: data
+                                                          .sp(12)
+                                                          .clamp(11.0, 12.0),
+                                                    ),
+                                                  ),
+                                                  SizedBox(height: data.sy(2)),
+                                                  Text(
+                                                    document.sizeLabel,
+                                                    style: TextStyle(
+                                                      color: secondaryColor,
+                                                      fontWeight:
+                                                          FontWeight.w400,
+                                                      fontSize: data
+                                                          .sp(10)
+                                                          .clamp(9.0, 10.0),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            TextButton(
+                                              onPressed:
+                                                  isSubmitting ||
+                                                      isPickingLicense
+                                                  ? null
+                                                  : () {
+                                                      _verificationCubit
+                                                          .removeSelectedLicense(
+                                                            document.filePath,
+                                                          );
+                                                    },
+                                              child: const Text('Remove'),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ],
                             ),
                           ),

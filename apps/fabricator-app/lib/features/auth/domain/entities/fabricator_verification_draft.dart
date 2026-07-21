@@ -9,6 +9,7 @@ class FabricatorVerificationDraft {
     this.businessLocation = '',
     this.licenseFilePath = '',
     this.licenseFileName = '',
+    this.registrationDocuments = const <FabricatorVerificationDraftDocument>[],
   });
 
   final String companyName;
@@ -20,9 +21,11 @@ class FabricatorVerificationDraft {
   final String businessLocation;
   final String licenseFilePath;
   final String licenseFileName;
+  final List<FabricatorVerificationDraftDocument> registrationDocuments;
 
   bool get hasSelectedLicense =>
-      licenseFilePath.trim().isNotEmpty && licenseFileName.trim().isNotEmpty;
+      registrationDocuments.isNotEmpty ||
+      (licenseFilePath.trim().isNotEmpty && licenseFileName.trim().isNotEmpty);
 
   bool get isEmpty =>
       companyName.trim().isEmpty &&
@@ -44,6 +47,7 @@ class FabricatorVerificationDraft {
     String? businessLocation,
     String? licenseFilePath,
     String? licenseFileName,
+    List<FabricatorVerificationDraftDocument>? registrationDocuments,
   }) {
     return FabricatorVerificationDraft(
       companyName: companyName ?? this.companyName,
@@ -56,6 +60,20 @@ class FabricatorVerificationDraft {
       businessLocation: businessLocation ?? this.businessLocation,
       licenseFilePath: licenseFilePath ?? this.licenseFilePath,
       licenseFileName: licenseFileName ?? this.licenseFileName,
+      registrationDocuments:
+          registrationDocuments ?? this.registrationDocuments,
     );
   }
+}
+
+class FabricatorVerificationDraftDocument {
+  const FabricatorVerificationDraftDocument({
+    required this.filePath,
+    required this.fileName,
+    required this.byteLength,
+  });
+
+  final String filePath;
+  final String fileName;
+  final int byteLength;
 }

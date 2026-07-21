@@ -362,10 +362,11 @@ class FabricatorBottomNav extends StatelessWidget {
                             active:
                                 !disableActiveState &&
                                 activeTab == FabricatorNavTab.profile,
-                            onTap: () {
+                            onTap: () async {
                               final traceId = _logShellNavTap(
                                 'profile',
                                 routeName: AppRouter.fabricatorProfile,
+                                outcome: 'authCheck',
                               );
                               final prev = ModalRoute.of(
                                 context,
@@ -376,6 +377,37 @@ class FabricatorBottomNav extends StatelessWidget {
                                       prev != AppRouter.fabricatorProfile)
                                   ? prev
                                   : AppRouter.fabricatorInterface;
+                              final result = await FabricatorAuthGate.requireAuth(
+                                context,
+                                intent: FabricatorAuthIntent(
+                                  routeName: AppRouter.fabricatorProfile,
+                                  routeArguments: ProfileRoutePayload(
+                                    popRoute: returnTo,
+                                    traceId: traceId,
+                                  ).toArgumentsMap(),
+                                ),
+                                title: 'Log in to view profile',
+                                message:
+                                    'Enter your phone number to open your fabricator profile.',
+                                allowVerificationRequired: true,
+                                allowApprovalPending: true,
+                                allowApprovalRejected: true,
+                              );
+                              if (!context.mounted ||
+                                  result !=
+                                      FabricatorAuthRequirementResult.granted) {
+                                FabricatorLogger.warning(
+                                  'ui_action_blocked',
+                                  <String, Object?>{
+                                    'traceId': traceId,
+                                    'action': 'shell_bottom_nav_tap',
+                                    'feature': 'shell',
+                                    'tab': 'profile',
+                                    'reason': 'authNotGranted',
+                                  },
+                                );
+                                return;
+                              }
                               context.goNamed(
                                 AppRouter.fabricatorProfile,
                                 extra: ProfileRoutePayload(

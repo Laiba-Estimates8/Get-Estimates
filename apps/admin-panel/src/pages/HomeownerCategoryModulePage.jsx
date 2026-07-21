@@ -25,12 +25,12 @@ import hingedWindowIconSvg from "../../../../apps/homeowner-app/assets/images/Hi
 import fixedWindowIconSvg from "../../../../apps/homeowner-app/assets/images/FixedWindowIcon.svg?raw";
 import kitchenWardrobeIconSvg from "../../../../apps/homeowner-app/assets/images/home_owner_kitchen_wardrobe_icon.svg?raw";
 import aluminumPanelIconSvg from "../../../../apps/homeowner-app/assets/images/home_owner_aluminium_panel_icon.svg?raw";
-import wardrobePanelsIconSvg from "../../../../apps/homeowner-app/assets/images/home_owner_wardrobes_panels_icon.svg?raw";
 import clothingWardrobeTintedIconSvg from "../../../../apps/homeowner-app/assets/images/home_owner_clothing_wardrobe_icon.svg?raw";
 import railingsIconSvg from "../../../../apps/homeowner-app/assets/images/home_owner_safety_grills_icon.svg?raw";
 import safetyGrillsTileIconSvg from "../../../../apps/homeowner-app/assets/images/home_owner_safety_grills_tile_icon.svg?raw";
 import architecturePlotIconSvg from "../../../../apps/homeowner-app/assets/images/home_owner_architecture_plot_icon.svg?raw";
 import { DEFAULT_SPACE_DESIGNER_ROOM_ICON_SVG } from "../data/spaceDesignerRoomIconsFromApp.js";
+import { homeownerPromotedCategory } from "../data/homeownerPromotedCategories.js";
 
 /** Aligns with homeowner app hub id (`railings_grills`). */
 const RAILINGS_GRILLS_MAIN_ID = "railings_grills";
@@ -92,7 +92,6 @@ const CEILINGS_ROOM_DEFAULTS = SPACE_DESIGNER_ROOMS;
 
 const WINDOW_MATERIALS = [
   { id: "aluminum", label: "Aluminum" },
-  { id: "upvc", label: "uPVC" },
 ];
 
 const WINDOW_GLAZING = [
@@ -112,6 +111,34 @@ const WINDOW_GLASS_TYPES = [
 const WINDOW_GLASS_THICKNESS_OPTS = ["2mm", "3mm", "4mm", "6mm", "8mm"];
 
 const WINDOW_GEORGIAN_BAR_OPTS = ["Yes", "No"];
+const WINDOW_GEORGIAN_BAR_DESIGNS = [
+  { id: "grid_2x2", label: "2 × 2", verticalLines: 1, horizontalLines: 1 },
+  { id: "grid_3x3", label: "3 × 3", verticalLines: 2, horizontalLines: 2 },
+  { id: "grid_2x3", label: "2 × 3", verticalLines: 1, horizontalLines: 2 },
+  { id: "grid_3x2", label: "3 × 2", verticalLines: 2, horizontalLines: 1 },
+];
+const WINDOW_MESH_OPTS = ["Yes", "No"];
+
+function GeorgianBarDesignIcon({ design }) {
+  return (
+    <span className="georgian-pattern" aria-hidden="true">
+      {Array.from({ length: design.verticalLines }, (_, index) => (
+        <span
+          className="georgian-pattern-line georgian-pattern-line-vertical"
+          key={`v-${index}`}
+          style={{ left: `${((index + 1) * 100) / (design.verticalLines + 1)}%` }}
+        />
+      ))}
+      {Array.from({ length: design.horizontalLines }, (_, index) => (
+        <span
+          className="georgian-pattern-line georgian-pattern-line-horizontal"
+          key={`h-${index}`}
+          style={{ top: `${((index + 1) * 100) / (design.horizontalLines + 1)}%` }}
+        />
+      ))}
+    </span>
+  );
+}
 
 /** Shown in Tags chips; `window_type:{id}` is appended on upload only (see combinedTags). */
 const WINDOW_TYPE_TAG_LABELS = {
@@ -194,14 +221,6 @@ function toggleKeyInList(list, key, setList) {
   }
 }
 
-function toggleLabelInList(list, label, setList) {
-  if (list.includes(label)) {
-    setList(list.filter((l) => l !== label));
-  } else {
-    setList([...list, label]);
-  }
-}
-
 function normalizeRouteId(value) {
   let v = String(value ?? "");
   try {
@@ -213,7 +232,7 @@ function normalizeRouteId(value) {
   v = v.replace(/[\u200B-\u200D\uFEFF]/g, "");
   v = v.trim().toLowerCase();
   // Normalize common separators to underscores to be resilient.
-  v = v.replace(/[\/\s-]+/g, "_");
+  v = v.replace(/[/\s-]+/g, "_");
   if (v === "safety_grills") return "railings_grills";
   return v;
 }
@@ -447,17 +466,23 @@ function normalizeInlineSvg(svgText) {
 
 function HomeownerCategoryModulePage() {
   const params = useParams();
-  const mainCategoryId = normalizeRouteId(params.categoryId);
-  const categoryMeta = CATEGORY_CONFIG[mainCategoryId] ?? null;
+  const routeCategoryId = normalizeRouteId(params.categoryId);
+  const promotedCategory = homeownerPromotedCategory(routeCategoryId);
+  const mainCategoryId = promotedCategory?.categoryId ?? routeCategoryId;
+  const fixedSubCategoryId = promotedCategory?.subCategoryId ?? "";
+  const categoryMeta = promotedCategory ?? CATEGORY_CONFIG[mainCategoryId] ?? null;
+  const storageCategoryMeta = CATEGORY_CONFIG[mainCategoryId] ?? null;
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [data, setData] = useState(null);
-  const [activeSubCategoryId, setActiveSubCategoryId] = useState("");
-  const [windowMaterials, setWindowMaterials] = useState(() => []);
-  const [windowGlazing, setWindowGlazing] = useState(() => []);
+  const [activeSubCategoryId, setActiveSubCategoryId] = useState(fixedSubCategoryId);
+  const [windowMaterials, setWindowMaterials] = useState(() => ["aluminum"]);
+  const [windowGlazing, setWindowGlazing] = useState(() => ["single"]);
   const [windowGeorgianBar, setWindowGeorgianBar] = useState("");
+  const [windowGeorgianBarDesign, setWindowGeorgianBarDesign] = useState("");
+  const [windowMesh, setWindowMesh] = useState("No");
   const [windowGlassTypes, setWindowGlassTypes] = useState(() => []);
   const [windowPanelCount, setWindowPanelCount] = useState(0);
   const [aluPanelCount, setAluPanelCount] = useState(0);
@@ -949,7 +974,7 @@ function HomeownerCategoryModulePage() {
 
   function toggleArchitectureLayoutSlotLock(id) {
     setArchitectureLayoutImageSlots((prev) =>
-      prev.map((s) => (s.id === id ? { ...s, locked: !Boolean(s.locked) } : s)),
+      prev.map((s) => (s.id === id ? { ...s, locked: !s.locked } : s)),
     );
   }
 
@@ -1062,10 +1087,12 @@ function HomeownerCategoryModulePage() {
 
     setMessage("");
     setError("");
-    setActiveSubCategoryId("");
-    setWindowMaterials([]);
-    setWindowGlazing([]);
+    setActiveSubCategoryId(fixedSubCategoryId);
+    setWindowMaterials(["aluminum"]);
+    setWindowGlazing(["single"]);
     setWindowGeorgianBar("");
+    setWindowGeorgianBarDesign("");
+    setWindowMesh("No");
     setWindowGlassTypes([]);
     setWindowPanelCount(0);
     setAluPanelCount(0);
@@ -1101,7 +1128,7 @@ function HomeownerCategoryModulePage() {
     if (editorRef.current) {
       editorRef.current.innerHTML = "";
     }
-  }, [mainCategoryId]);
+  }, [mainCategoryId, fixedSubCategoryId]);
 
   useEffect(() => {
     if (activeSubCategoryId !== "main_gate") {
@@ -1167,7 +1194,7 @@ function HomeownerCategoryModulePage() {
   const doorsGateButtons = useMemo(() => {
     if (mainCategoryId !== "doors_gate") return [];
     const byId = new Map(subCategories.map((s) => [s.id, s]));
-    return [
+    const buttons = [
       {
         id: "main_gate",
         label: byId.get("main_gate")?.label ?? "Main Gate",
@@ -1190,7 +1217,8 @@ function HomeownerCategoryModulePage() {
         flowLabel: byId.get("room_door")?.flowLabel ?? "Room Door",
       },
     ];
-  }, [mainCategoryId, subCategories]);
+    return fixedSubCategoryId ? buttons.filter((item) => item.id === fixedSubCategoryId) : buttons;
+  }, [mainCategoryId, subCategories, fixedSubCategoryId]);
 
   const windowsButtons = useMemo(() => {
     if (mainCategoryId !== "windows") return [];
@@ -1217,7 +1245,7 @@ function HomeownerCategoryModulePage() {
   const wardrobeButtons = useMemo(() => {
     if (mainCategoryId !== "wardrobe_panels") return [];
     const byId = new Map(subCategories.map((s) => [s.id, s]));
-    return [
+    const buttons = [
       {
         id: "kitchen_wardrobe",
         label: byId.get("kitchen_wardrobe")?.label ?? "Kitchen Wardrobe",
@@ -1234,13 +1262,14 @@ function HomeownerCategoryModulePage() {
         iconSvg: aluminumPanelIconSvg,
       },
     ];
-  }, [mainCategoryId, subCategories]);
+    return fixedSubCategoryId ? buttons.filter((item) => item.id === fixedSubCategoryId) : buttons;
+  }, [mainCategoryId, subCategories, fixedSubCategoryId]);
 
   /** Tiles for Railings & Grills: source from Firestore, fall back to defaults. */
   const safetyGrillsButtons = useMemo(() => {
     if (mainCategoryId !== RAILINGS_GRILLS_MAIN_ID) return [];
     const byId = new Map(subCategories.map((s) => [s.id, s]));
-    return [
+    const buttons = [
       {
         id: "railings",
         label: byId.get("railings")?.label ?? "Railings",
@@ -1252,7 +1281,8 @@ function HomeownerCategoryModulePage() {
         iconSvg: safetyGrillsTileIconSvg,
       },
     ];
-  }, [mainCategoryId, subCategories]);
+    return fixedSubCategoryId ? buttons.filter((item) => item.id === fixedSubCategoryId) : buttons;
+  }, [mainCategoryId, subCategories, fixedSubCategoryId]);
 
   /** Plot sizes for Architecture — matches homeowner [HomeOwnerExteriorPlotSizesPage] + `exterior_plot:*` tags. */
   const architectureButtons = useMemo(() => {
@@ -1677,7 +1707,16 @@ function HomeownerCategoryModulePage() {
         tags.push(
           `georgian_bar:${windowGeorgianBar.toLowerCase() === "yes" ? "yes" : "no"}`,
         );
+        if (windowGeorgianBar === "Yes" && windowGeorgianBarDesign) {
+          const design = WINDOW_GEORGIAN_BAR_DESIGNS.find(
+            (item) => item.id === windowGeorgianBarDesign,
+          );
+          if (design) tags.push(`Georgian Bar Design: ${design.label}`);
+          tags.push(`georgian_bar_design:${windowGeorgianBarDesign}`);
+        }
       }
+      tags.push(`Mesh: ${windowMesh}`);
+      tags.push(`window_mesh:${windowMesh.toLowerCase() === "yes" ? "yes" : "no"}`);
       WINDOW_GLASS_TYPES.filter((g) => windowGlassTypes.includes(g.id)).forEach((g) =>
         tags.push(g.label),
       );
@@ -1714,6 +1753,8 @@ function HomeownerCategoryModulePage() {
     windowMaterials,
     windowGlazing,
     windowGeorgianBar,
+    windowGeorgianBarDesign,
+    windowMesh,
     windowGlassTypes,
     windowPanelCount,
     aluPanelCount,
@@ -1723,6 +1764,7 @@ function HomeownerCategoryModulePage() {
 
   const combinedTags = useMemo(() => {
     const all = [...derivedTags, ...productExtraTags];
+    all.push(`home_category:${routeCategoryId}`);
     if (mainCategoryId === "windows" && activeSubCategory?.id) {
       all.push(`window_type:${activeSubCategory.id}`);
     }
@@ -1745,6 +1787,7 @@ function HomeownerCategoryModulePage() {
   }, [
     derivedTags,
     productExtraTags,
+    routeCategoryId,
     mainCategoryId,
     activeSubCategory?.id,
     activeSubCategoryId,
@@ -1884,7 +1927,6 @@ function HomeownerCategoryModulePage() {
   }
 
   function runEditorCommand(command, value = null) {
-    // eslint-disable-next-line deprecation/deprecation
     document.execCommand(command, false, value);
     editorRef.current?.focus();
   }
@@ -1928,6 +1970,10 @@ function HomeownerCategoryModulePage() {
       }
       if (windowGlazing.includes("double") && !windowGeorgianBar) {
         setError("Select Georgian bar (Yes or No) when Double Glaze is selected.");
+        return;
+      }
+      if (windowGeorgianBar === "Yes" && !windowGeorgianBarDesign) {
+        setError("Select one Georgian bar design.");
         return;
       }
       if (!windowGlassTypes.length) {
@@ -1983,8 +2029,8 @@ function HomeownerCategoryModulePage() {
 
     if (useRailsOrCeilingsMaterialField && productMaterialPrice.trim()) {
       const mp = Number(productMaterialPrice);
-      if (Number.isNaN(mp) || mp < 0) {
-        setError("Enter a valid material price (PKR / sqft), or leave it empty.");
+      if (Number.isNaN(mp) || mp <= 0) {
+        setError("Enter a material price greater than zero (PKR / sqft), or leave it empty.");
         return;
       }
       materialPricePerSqft = mp;
@@ -1995,8 +2041,8 @@ function HomeownerCategoryModulePage() {
         const t = String(mainGateMaterialPricesByPillar[o.id] ?? "").trim();
         if (!t) continue;
         const mpRow = Number(t);
-        if (Number.isNaN(mpRow) || mpRow < 0) {
-          setError(`Enter a valid PKR/sq ft for "${o.label}", or leave that row empty.`);
+        if (Number.isNaN(mpRow) || mpRow <= 0) {
+          setError(`Enter a PKR/sq ft rate greater than zero for "${o.label}", or leave that row empty.`);
           return;
         }
         by[o.id] = mpRow;
@@ -2067,7 +2113,7 @@ function HomeownerCategoryModulePage() {
         descriptionText: getEditorText(),
         primaryImageIndex: 0,
         categoryId: mainCategoryId,
-        categoryLabel: categoryMeta?.label ?? "",
+        categoryLabel: storageCategoryMeta?.label ?? categoryMeta?.label ?? "",
         subCategoryId:
           mainCategoryId === "space_designer" || mainCategoryId === "ceilings"
             ? activePickerRoom?.id ?? ""
@@ -2140,9 +2186,11 @@ function HomeownerCategoryModulePage() {
       setProductExtraTags([]);
       setProductExtraTagInput("");
       if (mainCategoryId === "windows") {
-        setWindowMaterials([]);
-        setWindowGlazing([]);
+        setWindowMaterials(["aluminum"]);
+        setWindowGlazing(["single"]);
         setWindowGeorgianBar("");
+        setWindowGeorgianBarDesign("");
+        setWindowMesh("No");
         setWindowGlassTypes([]);
         setWindowPanelCount(0);
       }
@@ -2613,8 +2661,13 @@ function HomeownerCategoryModulePage() {
     if (mainCategoryId !== "windows") return;
     if (!windowGlazing.includes("double")) {
       setWindowGeorgianBar("");
+      setWindowGeorgianBarDesign("");
     }
   }, [mainCategoryId, windowGlazing]);
+
+  useEffect(() => {
+    if (windowGeorgianBar !== "Yes") setWindowGeorgianBarDesign("");
+  }, [windowGeorgianBar]);
 
   if (!categoryMeta) {
     return (
@@ -2632,7 +2685,7 @@ function HomeownerCategoryModulePage() {
       <header className="section section-row">
         <div>
           <h2>{categoryMeta.label}</h2>
-          <p className="muted">Manage sub-categories for this homeowner category.</p>
+          <p className="muted">Manage products and tags for this homeowner category.</p>
         </div>
         <button className="btn btn-outline" type="button" onClick={load} disabled={loading}>
           Refresh
@@ -3543,8 +3596,8 @@ function HomeownerCategoryModulePage() {
                       <div className="uploader-field uploader-span-2 window-config-block">
                         <h4 className="window-config-title">Window options</h4>
                         <p className="muted small">
-                          Choices below are added as product tags for the homeowner app. Click to toggle;
-                          you can select all options in each group.
+                          These choices are added as product tags for the homeowner app. All windows
+                          use Aluminum framework and one glazing type.
                         </p>
 
                         <div className="window-config-group">
@@ -3554,10 +3607,9 @@ function HomeownerCategoryModulePage() {
                               <button
                                 key={m.id}
                                 type="button"
-                                className={
-                                  windowMaterials.includes(m.id) ? "multi-opt active" : "multi-opt"
-                                }
-                                onClick={() => toggleKeyInList(windowMaterials, m.id, setWindowMaterials)}
+                                className="multi-opt active"
+                                aria-pressed="true"
+                                disabled
                               >
                                 {m.label}
                               </button>
@@ -3575,7 +3627,8 @@ function HomeownerCategoryModulePage() {
                                 className={
                                   windowGlazing.includes(g.id) ? "multi-opt active" : "multi-opt"
                                 }
-                                onClick={() => toggleKeyInList(windowGlazing, g.id, setWindowGlazing)}
+                                onClick={() => setWindowGlazing([g.id])}
+                                aria-pressed={windowGlazing.includes(g.id)}
                               >
                                 {g.label}
                               </button>
@@ -3585,7 +3638,7 @@ function HomeownerCategoryModulePage() {
 
                         {windowGlazing.includes("double") ? (
                           <div className="window-config-group">
-                            <span className="uploader-label">Georgian bar design</span>
+                            <span className="uploader-label">Georgian bar</span>
                             <div className="multi-opt-grid" role="group" aria-label="Georgian bar">
                               {WINDOW_GEORGIAN_BAR_OPTS.map((opt) => (
                                 <button
@@ -3600,8 +3653,46 @@ function HomeownerCategoryModulePage() {
                                 </button>
                               ))}
                             </div>
+                            {windowGeorgianBar === "Yes" ? (
+                              <div className="georgian-design-grid" role="group" aria-label="Georgian bar design">
+                                {WINDOW_GEORGIAN_BAR_DESIGNS.map((design) => (
+                                  <button
+                                    key={design.id}
+                                    type="button"
+                                    className={
+                                      windowGeorgianBarDesign === design.id
+                                        ? "georgian-design-option active"
+                                        : "georgian-design-option"
+                                    }
+                                    onClick={() => setWindowGeorgianBarDesign(design.id)}
+                                    aria-label={`Georgian bar ${design.label}`}
+                                    aria-pressed={windowGeorgianBarDesign === design.id}
+                                    title={design.label}
+                                  >
+                                    <GeorgianBarDesignIcon design={design} />
+                                  </button>
+                                ))}
+                              </div>
+                            ) : null}
                           </div>
                         ) : null}
+
+                        <div className="window-config-group">
+                          <span className="uploader-label">Mosquito mesh</span>
+                          <div className="multi-opt-grid" role="group" aria-label="Mosquito mesh">
+                            {WINDOW_MESH_OPTS.map((opt) => (
+                              <button
+                                key={opt}
+                                type="button"
+                                className={windowMesh === opt ? "multi-opt active" : "multi-opt"}
+                                onClick={() => setWindowMesh(opt)}
+                                aria-pressed={windowMesh === opt}
+                              >
+                                {opt}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
 
                         <div className="window-config-group">
                           <span className="uploader-label">Glass type</span>
@@ -5196,5 +5287,3 @@ function HomeownerCategoryModulePage() {
 }
 
 export default HomeownerCategoryModulePage;
-
-

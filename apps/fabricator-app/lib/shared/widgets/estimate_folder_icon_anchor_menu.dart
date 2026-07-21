@@ -214,4 +214,3 @@ Future<void> showEstimateFolderIconAnchorMenu({
     },
   );
 }
-

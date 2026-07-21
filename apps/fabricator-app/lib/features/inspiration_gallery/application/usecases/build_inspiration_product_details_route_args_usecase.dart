@@ -41,6 +41,7 @@ class BuildInspirationProductDetailsRouteArgsUseCase {
       fallbackImageUrl: item.fallbackImageUrl,
       galleryImageUrls: item.galleryImageUrls,
       description: item.description,
+      descriptionHtml: item.descriptionHtml,
       displayTags: item.displayTags,
       windowEstimates: windowEstimates,
       materialType: materialType,

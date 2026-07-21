@@ -50,7 +50,8 @@ class FabricatorSafetyGrillsEstimatePage extends StatefulWidget {
 
 class _FabricatorSafetyGrillsEstimatePageState
     extends State<FabricatorSafetyGrillsEstimatePage> {
-  static const _fallbackPreviewImageAsset = 'assets/images/placeholder_image.png';
+  static const _fallbackPreviewImageAsset =
+      'assets/images/placeholder_image.png';
   static const _defaultPricePerSqft = 15.0;
 
   @override

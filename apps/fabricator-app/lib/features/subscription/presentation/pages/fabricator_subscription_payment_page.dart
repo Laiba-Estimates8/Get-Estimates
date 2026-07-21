@@ -2,8 +2,10 @@ import 'package:app/core/di/injector.dart';
 import 'package:app/core/logging/fabricator_logger.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/router/app_router.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/subscription/presentation/cubit/fabricator_subscription_cubit.dart';
 import 'package:app/shared/widgets/app_status_snackbar.dart';
+import 'package:app/shared/widgets/pending_sync_banner.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -63,7 +65,7 @@ class _FabricatorSubscriptionPaymentPageState
       'feature': 'subscription',
       'route': 'subscription_payment',
       'traceId': traceId,
-      'localImagePath': file.path,
+      'fileExtension': _fileExtension(file.path),
     });
     AppStatusSnackBar.show(
       context,
@@ -101,7 +103,7 @@ class _FabricatorSubscriptionPaymentPageState
       'route': 'subscription_payment',
       'traceId': traceId,
       'selectedPlanId': _selectedPlanId,
-      'localImagePath': _proofPath,
+      'fileExtension': _fileExtension(_proofPath),
     });
     AppStatusSnackBar.showLoading(
       context,
@@ -154,110 +156,120 @@ class _FabricatorSubscriptionPaymentPageState
     );
   }
 
+  static String _fileExtension(String path) {
+    final index = path.lastIndexOf('.');
+    return index < 0 ? 'unknown' : path.substring(index + 1).toLowerCase();
+  }
+
   @override
   Widget build(BuildContext context) {
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
-      backgroundColor: const Color(0xFFF0F5F3),
-      statusBarForegroundColor: Colors.black,
+      backgroundColor: AppColors.pageBackground(context),
+      statusBarForegroundColor: AppColors.textFor(context),
       builder: (context, data) {
         return BlocProvider(
           create: (_) => getIt<FabricatorSubscriptionCubit>()..start(),
-          child: BlocBuilder<
-            FabricatorSubscriptionCubit,
-            FabricatorSubscriptionState
-          >(
-            builder: (context, state) {
-              final viewData = state.viewData;
-              final fabricatorCatalog =
-                  (viewData?.catalog['fabricator'] as Map<String, dynamic>?) ??
-                  const <String, dynamic>{};
-              final plans = _normalizedPlans(
-                ((fabricatorCatalog['plans'] as Map?) ?? const {}).map<
-                  String,
-                  Map<String, dynamic>
-                >(
-                  (key, value) => MapEntry(
-                    key.toString(),
-                    Map<String, dynamic>.from(value as Map),
-                  ),
-                ),
-              );
-              final resolvedPlanId = plans.containsKey(_selectedPlanId)
-                  ? _selectedPlanId
-                  : (plans.isNotEmpty ? plans.keys.first : _selectedPlanId);
-              final selectedPlan =
-                  plans[resolvedPlanId] ??
-                  const <String, dynamic>{'label': 'Silver', 'pricePkr': 0};
-              final paymentConfig =
-                  viewData?.paymentConfig ?? const <String, dynamic>{};
-              final paymentRequests =
-                  viewData?.paymentRequests ?? const <Map<String, dynamic>>[];
-              final latestRequest = paymentRequests.isEmpty
-                  ? null
-                  : paymentRequests.first;
-              final accountName = viewData?.accountName.trim().isNotEmpty == true
-                  ? viewData!.accountName.trim()
-                  : 'Fabricator Account';
-
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (!mounted) return;
-                if (_selectedPlanId != resolvedPlanId && plans.isNotEmpty) {
-                  setState(() => _selectedPlanId = resolvedPlanId);
-                }
-                if (_payerNameController.text.trim().isEmpty &&
-                    accountName.isNotEmpty) {
-                  _payerNameController.text = accountName;
-                }
-              });
-
-              return SafeArea(
-                child: Stack(
-                  children: [
-                    SingleChildScrollView(
-                      padding: EdgeInsets.fromLTRB(
-                        data.sx(24),
-                        data.sy(24),
-                        data.sx(24),
-                        data.sy(110),
-                      ),
-                      child: Column(
-                        children: [
-                          _buildHeader(context, data),
-                          SizedBox(height: data.sy(24)),
-                          Text(
-                            'Submit your payment screenshot for the selected plan. Office will review it and activate your subscription automatically after approval.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: const Color(0xFF1F1F39),
-                              fontSize: data.sp(14).clamp(13.0, 14.0),
-                              height: 1.7,
-                            ),
+          child:
+              BlocBuilder<
+                FabricatorSubscriptionCubit,
+                FabricatorSubscriptionState
+              >(
+                builder: (context, state) {
+                  final viewData = state.viewData;
+                  final fabricatorCatalog =
+                      (viewData?.catalog['fabricator']
+                          as Map<String, dynamic>?) ??
+                      const <String, dynamic>{};
+                  final plans = _normalizedPlans(
+                    ((fabricatorCatalog['plans'] as Map?) ?? const {})
+                        .map<String, Map<String, dynamic>>(
+                          (key, value) => MapEntry(
+                            key.toString(),
+                            Map<String, dynamic>.from(value as Map),
                           ),
-                          SizedBox(height: data.sy(22)),
-                          _selectedPlanCard(data, selectedPlan),
-                          SizedBox(height: data.sy(24)),
-                          _paymentInstructionBlock(data, paymentConfig),
-                          SizedBox(height: data.sy(20)),
-                          _uploadSection(
-                            data,
-                            latestRequest: latestRequest,
+                        ),
+                  );
+                  final resolvedPlanId = plans.containsKey(_selectedPlanId)
+                      ? _selectedPlanId
+                      : (plans.isNotEmpty ? plans.keys.first : _selectedPlanId);
+                  final selectedPlan =
+                      plans[resolvedPlanId] ??
+                      const <String, dynamic>{'label': 'Silver', 'pricePkr': 0};
+                  final paymentConfig =
+                      viewData?.paymentConfig ?? const <String, dynamic>{};
+                  final paymentRequests =
+                      viewData?.paymentRequests ??
+                      const <Map<String, dynamic>>[];
+                  final latestRequest = paymentRequests.isEmpty
+                      ? null
+                      : paymentRequests.first;
+                  final accountName =
+                      viewData?.accountName.trim().isNotEmpty == true
+                      ? viewData!.accountName.trim()
+                      : 'Fabricator Account';
+
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (!mounted) return;
+                    if (_selectedPlanId != resolvedPlanId && plans.isNotEmpty) {
+                      setState(() => _selectedPlanId = resolvedPlanId);
+                    }
+                    if (_payerNameController.text.trim().isEmpty &&
+                        accountName.isNotEmpty) {
+                      _payerNameController.text = accountName;
+                    }
+                  });
+
+                  return SafeArea(
+                    child: Stack(
+                      children: [
+                        SingleChildScrollView(
+                          padding: EdgeInsets.fromLTRB(
+                            data.sx(24),
+                            data.sy(24),
+                            data.sx(24),
+                            data.sy(110),
                           ),
-                        ],
-                      ),
+                          child: Column(
+                            children: [
+                              _buildHeader(context, data),
+                              SizedBox(height: data.sy(24)),
+                              const PendingSyncBanner(
+                                operationType: 'subscription_payment',
+                              ),
+                              Text(
+                                'Submit your payment screenshot for the selected plan. Office will review it and activate your subscription automatically after approval.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: AppColors.textFor(context),
+                                  fontSize: data.sp(14).clamp(13.0, 14.0),
+                                  height: 1.7,
+                                ),
+                              ),
+                              SizedBox(height: data.sy(22)),
+                              _selectedPlanCard(data, selectedPlan),
+                              SizedBox(height: data.sy(24)),
+                              _paymentInstructionBlock(data, paymentConfig),
+                              SizedBox(height: data.sy(20)),
+                              _uploadSection(
+                                data,
+                                latestRequest: latestRequest,
+                              ),
+                            ],
+                          ),
+                        ),
+                        _buildBottomBar(
+                          data,
+                          selectedPlan,
+                          accountName,
+                          state.working,
+                        ),
+                      ],
                     ),
-                    _buildBottomBar(
-                      data,
-                      selectedPlan,
-                      accountName,
-                      state.working,
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
+                  );
+                },
+              ),
         );
       },
     );
@@ -277,17 +289,23 @@ class _FabricatorSubscriptionPaymentPageState
                   context.pop();
                   return;
                 }
-                context.goNamed(_popRoute ?? AppRouter.fabricatorSubscriptionPlans);
+                context.goNamed(
+                  _popRoute ?? AppRouter.fabricatorSubscriptionPlans,
+                );
               },
               borderRadius: BorderRadius.circular(data.sr(10)),
               child: Container(
                 width: data.sr(27),
                 height: data.sr(27),
                 decoration: BoxDecoration(
-                  border: Border.all(color: Colors.black),
+                  border: Border.all(color: AppColors.textFor(context)),
                   borderRadius: BorderRadius.circular(data.sr(10)),
                 ),
-                child: const Icon(Icons.arrow_back, size: 16),
+                child: Icon(
+                  Icons.arrow_back,
+                  size: 16,
+                  color: AppColors.textFor(context),
+                ),
               ),
             ),
           ),
@@ -299,7 +317,7 @@ class _FabricatorSubscriptionPaymentPageState
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: Colors.black,
+                color: AppColors.textFor(context),
                 fontSize: data.sp(22).clamp(20.0, 22.0),
                 fontWeight: FontWeight.w600,
                 height: 1.1,
@@ -496,8 +514,8 @@ class _FabricatorSubscriptionPaymentPageState
         width: double.infinity,
         padding: EdgeInsets.all(data.sx(12)),
         decoration: BoxDecoration(
-          color: Colors.white,
-          border: Border.all(color: const Color(0xFFECECF0)),
+          color: AppColors.surfaceFor(context),
+          border: Border.all(color: AppColors.borderFor(context)),
           borderRadius: BorderRadius.circular(data.sr(14)),
         ),
         child: Row(
@@ -509,7 +527,7 @@ class _FabricatorSubscriptionPaymentPageState
                   Text(
                     label,
                     style: TextStyle(
-                      color: const Color(0xFF667085),
+                      color: AppColors.mutedFor(context),
                       fontSize: data.sp(11).clamp(10.0, 11.0),
                       fontWeight: FontWeight.w600,
                     ),
@@ -518,7 +536,7 @@ class _FabricatorSubscriptionPaymentPageState
                   Text(
                     resolvedValue,
                     style: TextStyle(
-                      color: const Color(0xFF111827),
+                      color: AppColors.textFor(context),
                       fontSize: data.sp(13).clamp(12.0, 13.0),
                       fontWeight: FontWeight.w600,
                     ),
@@ -585,9 +603,9 @@ class _FabricatorSubscriptionPaymentPageState
           width: double.infinity,
           padding: EdgeInsets.all(data.sx(12)),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.surfaceFor(context),
             borderRadius: BorderRadius.circular(data.sr(14)),
-            border: Border.all(color: const Color(0xFFECECF0)),
+            border: Border.all(color: AppColors.borderFor(context)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -612,7 +630,7 @@ class _FabricatorSubscriptionPaymentPageState
                 Text(
                   _proofPath.split('\\').last,
                   style: TextStyle(
-                    color: const Color(0xFF5C6677),
+                    color: AppColors.mutedFor(context),
                     fontSize: data.sp(12).clamp(11.0, 12.0),
                   ),
                 ),
@@ -626,9 +644,9 @@ class _FabricatorSubscriptionPaymentPageState
             width: double.infinity,
             padding: EdgeInsets.all(data.sx(12)),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppColors.surfaceFor(context),
               borderRadius: BorderRadius.circular(data.sr(14)),
-              border: Border.all(color: const Color(0xFFECECF0)),
+              border: Border.all(color: AppColors.borderFor(context)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -636,7 +654,7 @@ class _FabricatorSubscriptionPaymentPageState
                 Text(
                   'Latest Review',
                   style: TextStyle(
-                    color: const Color(0xFF111827),
+                    color: AppColors.textFor(context),
                     fontSize: data.sp(14).clamp(13.0, 14.0),
                     fontWeight: FontWeight.w700,
                   ),
@@ -648,7 +666,10 @@ class _FabricatorSubscriptionPaymentPageState
                 ),
                 _infoRow('Plan', (latestRequest['planLabel'] ?? '').toString()),
                 _infoRow('Updated', _dateLabel(latestRequest['updatedAt'])),
-                if ((latestRequest['reviewNote'] ?? '').toString().trim().isNotEmpty)
+                if ((latestRequest['reviewNote'] ?? '')
+                    .toString()
+                    .trim()
+                    .isNotEmpty)
                   _infoRow(
                     'Review Note',
                     (latestRequest['reviewNote'] ?? '').toString(),
@@ -671,8 +692,8 @@ class _FabricatorSubscriptionPaymentPageState
             width: 90,
             child: Text(
               label,
-              style: const TextStyle(
-                color: Color(0xFF667085),
+              style: TextStyle(
+                color: AppColors.mutedFor(context),
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -680,8 +701,8 @@ class _FabricatorSubscriptionPaymentPageState
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(
-                color: Color(0xFF111827),
+              style: TextStyle(
+                color: AppColors.textFor(context),
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -709,10 +730,10 @@ class _FabricatorSubscriptionPaymentPageState
           data.sx(32),
           data.sy(14),
         ),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
-          boxShadow: [
+        decoration: BoxDecoration(
+          color: AppColors.surfaceFor(context),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+          boxShadow: const [
             BoxShadow(
               color: Color(0x266E6BE8),
               blurRadius: 15,
@@ -791,10 +812,7 @@ class _FabricatorSubscriptionPaymentPageState
   }
 
   String _basePlanId(String planId) {
-    return planId
-        .replaceAll('_monthly', '')
-        .replaceAll('_yearly', '')
-        .trim();
+    return planId.replaceAll('_monthly', '').replaceAll('_yearly', '').trim();
   }
 
   String _intervalForPlanData(Map<String, dynamic> plan, String planId) {

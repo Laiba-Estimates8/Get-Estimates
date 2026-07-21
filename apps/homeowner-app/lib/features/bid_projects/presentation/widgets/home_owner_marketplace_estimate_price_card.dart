@@ -219,6 +219,14 @@ class HomeOwnerMarketplaceEstimatePriceCard extends StatelessWidget {
           (pillar != null && pillar.isNotEmpty) ? pillar : '—',
         ),
       );
+      rows.add(SizedBox(height: data.sy(8)));
+      rows.add(
+        _priceRow(
+          data,
+          'Automatic Gate',
+          estimatePayload['automaticGate'] == true ? 'Yes' : 'No',
+        ),
+      );
     }
     return _innerBox(data, rows);
   }
@@ -707,8 +715,11 @@ class _HomeOwnerMarketplaceWindowsBidCardState
     final glazingLabel = WindowEstimateMaterialPricing.glazingLabel(est);
     final panels = '${WindowEstimateMaterialPricing.panelCount(est)}';
     final meshYes = WindowEstimateMaterialPricing.hasMesh(est);
+    final meshLabel = WindowEstimateMaterialPricing.meshLabel(est) ?? 'Mesh';
     final georgian = WindowEstimateMaterialPricing.georgianBarLabel(est);
-    final frameW = (est['frame_width'] ?? '—').toString().trim();
+    final georgianDesign = WindowEstimateMaterialPricing.georgianBarDesignLabel(
+      est,
+    );
     final glassTypeRaw = (est['glass_type'] ?? '—').toString().trim();
     final glassThick = (est['glass_thickness'] ?? '—').toString().trim();
     final windowTypeLabel = _marketplaceOpeningTypeLabel(est);
@@ -718,12 +729,7 @@ class _HomeOwnerMarketplaceWindowsBidCardState
       SizedBox(height: data.sy(8)),
       infoRow('Glazing Type', glazingLabel, 'Glass Color', glassColorLabel),
       SizedBox(height: data.sy(8)),
-      infoRow(
-        'Frame Width',
-        frameW.isEmpty ? '—' : frameW,
-        'Window Type',
-        windowTypeLabel,
-      ),
+      infoRow('Window Type', windowTypeLabel, 'Panels', panels),
       SizedBox(height: data.sy(8)),
       infoRow(
         'Glass Type',
@@ -734,13 +740,17 @@ class _HomeOwnerMarketplaceWindowsBidCardState
         glassThick.isEmpty ? '—' : glassThick,
       ),
       SizedBox(height: data.sy(8)),
-      infoRow('Mesh', meshYes ? 'Yes' : 'No', 'Panels', panels),
+      infoRow(meshLabel, meshYes ? 'Yes' : 'No', 'Georgian Bar', georgian),
       SizedBox(height: data.sy(8)),
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            child: _specItem(data, title: 'Georgian Bar', value: georgian),
+            child: _specItem(
+              data,
+              title: 'Georgian Bar Design',
+              value: georgianDesign,
+            ),
           ),
         ],
       ),

@@ -890,7 +890,6 @@ final class HomeOwnerEstimatePdfBuilder {
     required Map<String, dynamic> est,
     required String materialType,
   }) {
-    final frameW = (est['frame_width'] ?? '—').toString().trim();
     final glassTypeRaw = (est['glass_type'] ?? '—').toString().trim();
 
     return [
@@ -918,7 +917,6 @@ final class HomeOwnerEstimatePdfBuilder {
         label: 'Glass Color',
         value: WindowEstimateMaterialPricing.glassColorLabel(est),
       ),
-      (label: 'Frame Width', value: frameW.isEmpty ? '—' : frameW),
       (label: 'Window Type', value: _openingTypeLabel(est)),
       (
         label: 'Glass Type',
@@ -933,7 +931,7 @@ final class HomeOwnerEstimatePdfBuilder {
             : (est['glass_thickness'] ?? '—').toString().trim(),
       ),
       (
-        label: 'Mesh',
+        label: WindowEstimateMaterialPricing.meshLabel(est) ?? 'Mesh',
         value: WindowEstimateMaterialPricing.hasMesh(est) ? 'Yes' : 'No',
       ),
       (
@@ -943,6 +941,10 @@ final class HomeOwnerEstimatePdfBuilder {
       (
         label: 'Georgian Bar',
         value: WindowEstimateMaterialPricing.georgianBarLabel(est),
+      ),
+      (
+        label: 'Georgian Bar Design',
+        value: WindowEstimateMaterialPricing.georgianBarDesignLabel(est),
       ),
     ];
   }

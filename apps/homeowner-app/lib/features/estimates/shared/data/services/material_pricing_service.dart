@@ -22,15 +22,19 @@ class MaterialPricingDoc {
     required this.glassPricing,
     List<Map<String, dynamic>>? aluminumSectionPricesV2,
     List<Map<String, dynamic>>? aluminumColorAddonRowsV2,
+    List<Map<String, dynamic>>? georgianBarRateRowsV2,
     List<Map<String, dynamic>>? glassRateRowsV2,
     Map<String, dynamic>? aluminumRates,
     Map<String, dynamic>? aluminumColorAddons,
     Map<String, dynamic>? upvcPricing,
+    this.meshSlidingPkrSqft = 0,
     this.meshZigzagHingedPkrSqft = 0,
   }) : aluminumSectionPricesV2 =
            aluminumSectionPricesV2 ?? _defaultAluminumSectionPricesV2(),
        aluminumColorAddonRowsV2 =
            aluminumColorAddonRowsV2 ?? _defaultAluminumColorAddonRowsV2(),
+       georgianBarRateRowsV2 =
+           georgianBarRateRowsV2 ?? _defaultGeorgianBarRateRowsV2(),
        glassRateRowsV2 = glassRateRowsV2 ?? _defaultGlassRateRowsV2(),
        aluminumRates = aluminumRates ?? _defaultAluminumRates(),
        aluminumColorAddons =
@@ -46,6 +50,9 @@ class MaterialPricingDoc {
 
   /// V2 aluminum color add-on rows from the workbook.
   final List<Map<String, dynamic>> aluminumColorAddonRowsV2;
+
+  /// V2 Georgian bar design rows keyed by Aluminum brand and design id.
+  final List<Map<String, dynamic>> georgianBarRateRowsV2;
 
   /// V2 glass rows keyed by `glassCode`.
   final List<Map<String, dynamic>> glassRateRowsV2;
@@ -65,13 +72,22 @@ class MaterialPricingDoc {
   /// Windows · uPVC profile matrix PKR/sq ft (brand → single|double → profile → opening).
   final Map<String, dynamic> upvcPricing;
 
-  /// Zigzag fly mesh add-on PKR/sq ft (hinged/sliding selections with mesh).
+  /// Standard sliding-window mesh add-on PKR/sq ft.
+  final double meshSlidingPkrSqft;
+
+  /// Zigzag fly mesh add-on PKR/sq ft for hinged windows.
   final double meshZigzagHingedPkrSqft;
 
   /// Line ids for UPVC window **legacy** sq ft rates (admin “Material pricing” module).
   /// Used when [upvcPricing] matrix lookup returns 0 (unknown profile / old data).
   static const String lineWindowsUpvcSingle = 'windows.upvc.single';
   static const String lineWindowsUpvcDouble = 'windows.upvc.double';
+  static const String lineRailingsGrills = 'railings_grills.default';
+  static const String lineRailings = 'railings.default';
+  static const String lineSafetyGrills = 'safety_grills.default';
+  static const String lineMainGates = 'main_gates.default';
+  static const String lineCeilings = 'ceilings.default';
+  static const String lineWardrobePanelsAluminum = 'wardrobe_panels.aluminum';
 
   static List<MaterialPricingLine> _defaultLines() {
     return const [
@@ -86,8 +102,33 @@ class MaterialPricingDoc {
         pricePerSqft: 3200,
       ),
       MaterialPricingLine(
-        id: 'wardrobe_panels.aluminum',
-        label: 'Wardrobe & aluminum panels',
+        id: lineRailings,
+        label: 'Railings',
+        pricePerSqft: 2160,
+      ),
+      MaterialPricingLine(
+        id: lineSafetyGrills,
+        label: 'Safety Grills',
+        pricePerSqft: 2160,
+      ),
+      MaterialPricingLine(
+        id: lineRailingsGrills,
+        label: 'Railings & Grills (legacy fallback)',
+        pricePerSqft: 2160,
+      ),
+      MaterialPricingLine(
+        id: lineMainGates,
+        label: 'Main Gates',
+        pricePerSqft: 2160,
+      ),
+      MaterialPricingLine(
+        id: lineCeilings,
+        label: 'Ceilings',
+        pricePerSqft: 2160,
+      ),
+      MaterialPricingLine(
+        id: lineWardrobePanelsAluminum,
+        label: 'Wardrobe Panels · Aluminum base',
         pricePerSqft: 2160,
       ),
     ];
@@ -158,10 +199,10 @@ class MaterialPricingDoc {
   static Map<String, Map<String, double>>
   _defaultAluminumPanelHandleProfiles() {
     return {
-      'round_collar': {'local': 0.0, 'imported': 0.0},
-      'straight_collar': {'local': 0.0, 'imported': 0.0},
-      'straight_collar_lines': {'local': 0.0, 'imported': 0.0},
-      'straight_collar_grains': {'local': 0.0, 'imported': 0.0},
+      'round_collar': {'local': 600.0, 'imported': 650.0},
+      'straight_collar': {'local': 650.0, 'imported': 700.0},
+      'straight_collar_lines': {'local': 700.0, 'imported': 750.0},
+      'straight_collar_grains': {'local': 0.0, 'imported': 800.0},
     };
   }
 
@@ -523,6 +564,61 @@ class MaterialPricingDoc {
     return rows;
   }
 
+  static List<Map<String, dynamic>> _defaultGeorgianBarRateRowsV2() {
+    const brands = [
+      {'id': 'chawla', 'label': 'Chawla'},
+      {'id': 'prime', 'label': 'Prime'},
+      {'id': 'pak_alco', 'label': 'PAK - Alco'},
+      {'id': 'alcon', 'label': 'Alcon'},
+      {'id': 'metallife', 'label': 'Metallife'},
+      {'id': 'metallex', 'label': 'Metallex'},
+      {'id': 'premium', 'label': 'Premium'},
+      {'id': 'pak_altech', 'label': 'PAK - Altech'},
+    ];
+    const designs = [
+      {
+        'id': 'grid_2x2',
+        'label': '2 × 2',
+        'formulaRule': 'Height+Width',
+        'formulaType': 'HEIGHT_1_WIDTH_1',
+      },
+      {
+        'id': 'grid_3x3',
+        'label': '3 × 3',
+        'formulaRule': '2*Height+2*Width',
+        'formulaType': 'HEIGHT_2_WIDTH_2',
+      },
+      {
+        'id': 'grid_2x3',
+        'label': '2 × 3',
+        'formulaRule': 'Height+2*Width',
+        'formulaType': 'HEIGHT_1_WIDTH_2',
+      },
+      {
+        'id': 'grid_3x2',
+        'label': '3 × 2',
+        'formulaRule': '2*Height+Width',
+        'formulaType': 'HEIGHT_2_WIDTH_1',
+      },
+    ];
+    return [
+      for (final brand in brands)
+        for (final design in designs)
+          {
+            'brandId': brand['id'],
+            'brand': brand['label'],
+            'designId': design['id'],
+            'designLabel': design['label'],
+            'formulaRule': design['formulaRule'],
+            'formulaType': design['formulaType'],
+            'sourcePricePerRft': 0,
+            'pricePerRft': 0,
+            'active': true,
+            'notes': '',
+          },
+    ];
+  }
+
   static List<Map<String, dynamic>> _defaultGlassRateRowsV2() {
     final rows = <Map<String, dynamic>>[];
     const colors6 = [
@@ -767,18 +863,20 @@ class MaterialPricingDoc {
     final gp = _deepCopyDyn(_defaultGlassPricing()) as Map<String, dynamic>;
     return MaterialPricingDoc(
       pricingStructureVersion: 2,
-      baseInstallationFeePkr: 50,
+      baseInstallationFeePkr: 0,
       linesById: {for (final l in lines) l.id: l},
       aluminumPanelHandleProfiles: _defaultAluminumPanelHandleProfiles(),
       glassPricing: gp,
       aluminumSectionPricesV2: _defaultAluminumSectionPricesV2(),
       aluminumColorAddonRowsV2: _defaultAluminumColorAddonRowsV2(),
+      georgianBarRateRowsV2: _defaultGeorgianBarRateRowsV2(),
       glassRateRowsV2: _defaultGlassRateRowsV2(),
       aluminumRates:
           _deepCopyDyn(_defaultAluminumRates()) as Map<String, dynamic>,
       aluminumColorAddons:
           _deepCopyDyn(_defaultAluminumColorAddons()) as Map<String, dynamic>,
       upvcPricing: _deepCopyDyn(_defaultUpvcPricing()) as Map<String, dynamic>,
+      meshSlidingPkrSqft: 750,
       meshZigzagHingedPkrSqft: 750,
     );
   }
@@ -794,11 +892,13 @@ class MaterialPricingDoc {
 
     final map = Map<String, MaterialPricingLine>.from(def.linesById);
     final rawLines = data['lines'];
+    final explicitLineIds = <String>{};
     if (rawLines is List) {
       for (final item in rawLines) {
         if (item is! Map) continue;
         final id = (item['id'] ?? '').toString().trim();
         if (id.isEmpty) continue;
+        explicitLineIds.add(id);
         final existing = map[id];
         final labelRaw = (item['label'] ?? '').toString().trim();
         final label = labelRaw.isNotEmpty ? labelRaw : (existing?.label ?? id);
@@ -811,6 +911,20 @@ class MaterialPricingDoc {
         );
       }
     }
+    final legacyRailings =
+        map[lineRailingsGrills]?.pricePerSqft ??
+        map['safety_grills.default']?.pricePerSqft ??
+        0;
+    for (final id in [lineRailings, lineSafetyGrills]) {
+      if (!explicitLineIds.contains(id) && legacyRailings > 0) {
+        final fallback = map[id]!;
+        map[id] = MaterialPricingLine(
+          id: id,
+          label: fallback.label,
+          pricePerSqft: legacyRailings,
+        );
+      }
+    }
 
     final gp = _deepCopyDyn(_defaultGlassPricing()) as Map<String, dynamic>;
     final rawG = data['glassPricing'];
@@ -820,6 +934,7 @@ class MaterialPricingDoc {
 
     final sectionRows = _listOfMaps(data['aluminumSectionPricesV2']);
     final addonRows = _listOfMaps(data['aluminumColorAddonRowsV2']);
+    final georgianRows = _listOfMaps(data['georgianBarRateRowsV2']);
     final glassRows = _listOfMaps(data['glassRateRowsV2']);
 
     final handleProfiles =
@@ -875,6 +990,10 @@ class MaterialPricingDoc {
     final mesh = (meshRaw != null && meshRaw >= 0)
         ? meshRaw
         : def.meshZigzagHingedPkrSqft;
+    final slidingMeshRaw = (data['meshSlidingPkrSqft'] as num?)?.toDouble();
+    final slidingMesh = (slidingMeshRaw != null && slidingMeshRaw >= 0)
+        ? slidingMeshRaw
+        : mesh;
 
     final versionRaw = _intOr(data['pricingStructureVersion'], 2);
     final version = versionRaw < 2 ? 2 : versionRaw;
@@ -893,10 +1012,14 @@ class MaterialPricingDoc {
       aluminumColorAddonRowsV2: addonRows.isEmpty
           ? def.aluminumColorAddonRowsV2
           : addonRows,
+      georgianBarRateRowsV2: georgianRows.isEmpty
+          ? def.georgianBarRateRowsV2
+          : georgianRows,
       glassRateRowsV2: glassRows.isEmpty ? def.glassRateRowsV2 : glassRows,
       aluminumRates: ar,
       aluminumColorAddons: ac,
       upvcPricing: up,
+      meshSlidingPkrSqft: slidingMesh,
       meshZigzagHingedPkrSqft: mesh,
     );
   }
@@ -911,6 +1034,11 @@ class MaterialPricingDoc {
     }
     if (id == legacyHub) {
       return linesById[nextHub]?.pricePerSqft ?? 0;
+    }
+    if (id == lineRailings || id == lineSafetyGrills) {
+      return linesById[nextHub]?.pricePerSqft ??
+          linesById[legacyHub]?.pricePerSqft ??
+          0;
     }
     return 0;
   }
@@ -1123,6 +1251,44 @@ class MaterialPricingDoc {
       if (v is num) return v.toDouble();
     }
     return 0;
+  }
+
+  double aluminumWardrobePanelRatePkrSqft(Map<String, dynamic> panelDraft) {
+    final rawHandle = panelDraft['handleProfileIndex'];
+    final handleIndex = rawHandle is num
+        ? rawHandle.round()
+        : int.tryParse('${rawHandle ?? ''}');
+    final glassType = (panelDraft['glassType'] ?? '').toString().trim();
+    final glassColor = (panelDraft['glassColor'] ?? '').toString().trim();
+    final panelColor = (panelDraft['panelColor'] ?? '').toString().trim();
+    final glassInput = <String, dynamic>{
+      'glass_type': glassType.isEmpty ? 'Non Tempered' : glassType,
+      'glass_color': glassColor.isEmpty ? 'Clear' : glassColor,
+    };
+    return rateFor(lineWardrobePanelsAluminum) +
+        aluminumPanelHandleProfilePkrSqft(handleIndex) +
+        clearGlassPkrSqft('aluminum', glassInput) +
+        glassColorAddonPkrSqft(glassInput) +
+        aluminumWardrobeImportedPanelFinishAddonPkrSqft(
+          handleIndex,
+          panelColor,
+        );
+  }
+
+  double aluminumWardrobePanelsTotalPkr({
+    required double perPanelAreaSqFt,
+    required int panelCount,
+    required List<Map<String, dynamic>> panelDrafts,
+  }) {
+    if (perPanelAreaSqFt <= 0 || panelCount <= 0) return 0;
+    var total = 0.0;
+    for (var index = 0; index < panelCount; index++) {
+      final draft = index < panelDrafts.length
+          ? panelDrafts[index]
+          : const <String, dynamic>{};
+      total += perPanelAreaSqFt * aluminumWardrobePanelRatePkrSqft(draft);
+    }
+    return total;
   }
 
   static double rectAreaSqFtFromFeet(double lengthFt, double heightFt) {

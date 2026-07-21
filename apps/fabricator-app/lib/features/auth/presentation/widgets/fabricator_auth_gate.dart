@@ -34,6 +34,11 @@ class FabricatorAuthGate {
     bool allowApprovalPending = false,
     bool allowApprovalRejected = false,
   }) async {
+    if (intent != null) {
+      await LocalStorageService.instance.savePendingFabricatorAuthIntent(
+        intent,
+      );
+    }
     final accessState = await currentAccessState();
     switch (accessState) {
       case FabricatorAuthAccessState.approved:
@@ -42,7 +47,6 @@ class FabricatorAuthGate {
         if (allowVerificationRequired) {
           return FabricatorAuthRequirementResult.granted;
         }
-        await LocalStorageService.instance.clearPendingFabricatorAuthIntent();
         if (!context.mounted) {
           return FabricatorAuthRequirementResult.blocked;
         }
@@ -52,7 +56,6 @@ class FabricatorAuthGate {
         if (allowApprovalPending) {
           return FabricatorAuthRequirementResult.granted;
         }
-        await LocalStorageService.instance.clearPendingFabricatorAuthIntent();
         if (!context.mounted) {
           return FabricatorAuthRequirementResult.blocked;
         }
@@ -62,7 +65,6 @@ class FabricatorAuthGate {
         if (allowApprovalRejected) {
           return FabricatorAuthRequirementResult.granted;
         }
-        await LocalStorageService.instance.clearPendingFabricatorAuthIntent();
         if (!context.mounted) {
           return FabricatorAuthRequirementResult.blocked;
         }
@@ -73,9 +75,6 @@ class FabricatorAuthGate {
         break;
     }
 
-    if (intent != null) {
-      await LocalStorageService.instance.savePendingFabricatorAuthIntent(intent);
-    }
     if (!context.mounted) {
       return FabricatorAuthRequirementResult.dismissed;
     }
@@ -102,8 +101,8 @@ class FabricatorAuthGate {
     String defaultRoute = AppRouter.fabricatorInterface,
   }) async {
     final accessState = await currentAccessState();
-    final intent = LocalStorageService.instance.getPendingFabricatorAuthIntent();
-    await LocalStorageService.instance.clearPendingFabricatorAuthIntent();
+    final intent = LocalStorageService.instance
+        .getPendingFabricatorAuthIntent();
     if (!context.mounted) return;
 
     if (accessState == FabricatorAuthAccessState.approvalPending) {
@@ -127,6 +126,9 @@ class FabricatorAuthGate {
       );
       return;
     }
+
+    await LocalStorageService.instance.clearPendingFabricatorAuthIntent();
+    if (!context.mounted) return;
 
     if (intent == null || intent.routeName.isEmpty) {
       context.goNamed(defaultRoute);

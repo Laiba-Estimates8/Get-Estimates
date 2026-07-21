@@ -10,14 +10,6 @@ String _redactPhoneNumber(String phone) {
   return phone.replaceRange(3, phone.length - 2, '*' * (phone.length - 5));
 }
 
-String _redactEmail(String? email) {
-  if (email == null || email.isEmpty) return '[email redacted]';
-  if (!email.contains('@')) return '[invalid-email]';
-  final parts = email.split('@');
-  if (parts[0].length < 2) return '[email redacted]';
-  return '${parts[0][0]}***@${parts[1]}';
-}
-
 void logVerifyPhoneNumberRequest(String phase, String phoneNumber) {
   final trimmed = phoneNumber.trim();
   final redacted = _redactPhoneNumber(trimmed);
@@ -52,7 +44,7 @@ void logPhoneAuthAttemptContext({
     ..writeln('  firebaseProjectId: ${app?.options.projectId ?? '[unknown]'}')
     ..writeln('  firebaseAppId: ${app?.options.appId ?? '[unknown]'}')
     ..writeln('  currentUserPresent: ${user != null}')
-    ..writeln('  currentUserUid: ${user?.uid ?? 'null'}')
+    ..writeln('  currentUserIdPresent: ${user?.uid.isNotEmpty == true}')
     ..writeln('  currentUserProviders: ${providerIds.join(',')}')
     ..writeln('  forceResendingTokenPresent: ${forceResendingToken != null}');
   appDebugLog(buf.toString());
@@ -82,23 +74,14 @@ void logPhoneAuthException(
     ..writeln('[PhoneAuth][$phase] FirebaseAuthException')
     ..writeln('  plugin: ${e.plugin}')
     ..writeln('  code: ${e.code}')
-    ..writeln('  message: ${e.message}')
-    ..writeln('  email: ${_redactEmail(e.email)}')
-    ..writeln(
-      '  phoneNumber: ${e.phoneNumber != null ? _redactPhoneNumber(e.phoneNumber!) : 'null'}',
-    )
-    ..writeln('  tenantId: ${e.tenantId}')
-    ..writeln('  toString: $e');
+    ..writeln('  hasEmail: ${e.email?.isNotEmpty == true}')
+    ..writeln('  hasPhoneNumber: ${e.phoneNumber?.isNotEmpty == true}')
+    ..writeln('  hasTenantId: ${e.tenantId?.isNotEmpty == true}');
 
   appDebugLog(buf.toString());
 
   if (kDebugMode) {
-    developer.log(
-      buf.toString().trimRight(),
-      name: 'PhoneAuth',
-      error: e,
-      stackTrace: stackTrace ?? StackTrace.current,
-    );
+    developer.log(buf.toString().trimRight(), name: 'PhoneAuth');
   }
 
   appDebugStack(

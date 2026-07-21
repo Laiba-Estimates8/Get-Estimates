@@ -51,121 +51,129 @@ class _FabricatorSubscriptionPlansPageState
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
-      backgroundColor: const Color(0xFFF0F5F3),
-      statusBarForegroundColor: Colors.black,
+      backgroundColor: AppColors.pageBackground(context),
+      statusBarForegroundColor: AppColors.textFor(context),
       builder: (context, data) {
         return BlocProvider(
           create: (_) =>
               getIt<FabricatorSubscriptionCubit>()..start(ensureRecord: true),
-          child: BlocBuilder<
-            FabricatorSubscriptionCubit,
-            FabricatorSubscriptionState
-          >(
-            builder: (context, state) {
-              final viewData = state.viewData;
-              final subscription =
-                  viewData?.subscription ?? const <String, dynamic>{};
-              final fabricatorCatalog =
-                  (viewData?.catalog['fabricator'] as Map<String, dynamic>?) ??
-                  const <String, dynamic>{};
-              final plans = _normalizedPlans(
-                ((fabricatorCatalog['plans'] as Map?) ?? const {}).map<
-                  String,
-                  Map<String, dynamic>
-                >(
-                  (key, value) => MapEntry(
-                    key.toString(),
-                    Map<String, dynamic>.from(value as Map),
-                  ),
-                ),
-              );
-              final visiblePlans = _plansForInterval(plans, _selectedInterval);
-              final resolvedPlanId = visiblePlans.containsKey(_selectedPlanId)
-                  ? _selectedPlanId
-                  : (visiblePlans.isNotEmpty
-                        ? visiblePlans.keys.first
-                        : (plans.containsKey(_selectedPlanId)
-                              ? _selectedPlanId
-                              : (plans.isNotEmpty
-                                    ? plans.keys.first
-                                    : _selectedPlanId)));
-              final status = (subscription['status'] ?? '').toString().trim();
-              final statusColor = _statusColor(status);
-
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (!mounted) return;
-                final resolvedInterval = _intervalForPlanId(resolvedPlanId);
-                if ((_selectedPlanId != resolvedPlanId ||
-                        _selectedInterval != resolvedInterval) &&
-                    plans.isNotEmpty) {
-                  setState(() {
-                    _selectedPlanId = resolvedPlanId;
-                    _selectedInterval = resolvedInterval;
-                  });
-                }
-              });
-
-              return SafeArea(
-                child: Stack(
-                  children: [
-                    if (state.loading && viewData == null)
-                      const Center(child: CircularProgressIndicator())
-                    else
-                      SingleChildScrollView(
-                        padding: EdgeInsets.fromLTRB(
-                          data.sx(24),
-                          data.sy(24),
-                          data.sx(24),
-                          data.sy(110),
+          child:
+              BlocBuilder<
+                FabricatorSubscriptionCubit,
+                FabricatorSubscriptionState
+              >(
+                builder: (context, state) {
+                  final viewData = state.viewData;
+                  final subscription =
+                      viewData?.subscription ?? const <String, dynamic>{};
+                  final fabricatorCatalog =
+                      (viewData?.catalog['fabricator']
+                          as Map<String, dynamic>?) ??
+                      const <String, dynamic>{};
+                  final plans = _normalizedPlans(
+                    ((fabricatorCatalog['plans'] as Map?) ?? const {})
+                        .map<String, Map<String, dynamic>>(
+                          (key, value) => MapEntry(
+                            key.toString(),
+                            Map<String, dynamic>.from(value as Map),
+                          ),
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _buildHeader(context, data),
-                            SizedBox(height: data.sy(28)),
-                            _buildIntervalToggle(data),
-                            SizedBox(height: data.sy(18)),
-                            Center(
-                              child: Text(
-                                'Join our subscription service and\nenjoy seamless Estimates',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: const Color(0xFF1F1F39),
-                                  fontSize: data.sp(14).clamp(13.0, 14.0),
-                                  height: 1.7,
-                                ),
-                              ),
+                  );
+                  final visiblePlans = _plansForInterval(
+                    plans,
+                    _selectedInterval,
+                  );
+                  final resolvedPlanId =
+                      visiblePlans.containsKey(_selectedPlanId)
+                      ? _selectedPlanId
+                      : (visiblePlans.isNotEmpty
+                            ? visiblePlans.keys.first
+                            : (plans.containsKey(_selectedPlanId)
+                                  ? _selectedPlanId
+                                  : (plans.isNotEmpty
+                                        ? plans.keys.first
+                                        : _selectedPlanId)));
+                  final status = (subscription['status'] ?? '')
+                      .toString()
+                      .trim();
+                  final statusColor = _statusColor(status);
+
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (!mounted) return;
+                    final resolvedInterval = _intervalForPlanId(resolvedPlanId);
+                    if ((_selectedPlanId != resolvedPlanId ||
+                            _selectedInterval != resolvedInterval) &&
+                        plans.isNotEmpty) {
+                      setState(() {
+                        _selectedPlanId = resolvedPlanId;
+                        _selectedInterval = resolvedInterval;
+                      });
+                    }
+                  });
+
+                  return SafeArea(
+                    child: Stack(
+                      children: [
+                        if (state.loading && viewData == null)
+                          const Center(child: CircularProgressIndicator())
+                        else
+                          SingleChildScrollView(
+                            padding: EdgeInsets.fromLTRB(
+                              data.sx(24),
+                              data.sy(24),
+                              data.sx(24),
+                              data.sy(110),
                             ),
-                            SizedBox(height: data.sy(18)),
-                            ...visiblePlans.entries.map(
-                              (entry) => Padding(
-                                padding: EdgeInsets.only(bottom: data.sy(16)),
-                                child: _planTile(
-                                  data,
-                                  planId: entry.key,
-                                  plan: entry.value,
-                                  selected: _selectedPlanId == entry.key,
-                                  onTap: () => setState(
-                                    () => _selectedPlanId = entry.key,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _buildHeader(context, data),
+                                SizedBox(height: data.sy(28)),
+                                _buildIntervalToggle(data),
+                                SizedBox(height: data.sy(18)),
+                                Center(
+                                  child: Text(
+                                    'Join our subscription service and\nenjoy seamless Estimates',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: AppColors.textFor(context),
+                                      fontSize: data.sp(14).clamp(13.0, 14.0),
+                                      height: 1.7,
+                                    ),
                                   ),
                                 ),
-                              ),
+                                SizedBox(height: data.sy(18)),
+                                ...visiblePlans.entries.map(
+                                  (entry) => Padding(
+                                    padding: EdgeInsets.only(
+                                      bottom: data.sy(16),
+                                    ),
+                                    child: _planTile(
+                                      data,
+                                      planId: entry.key,
+                                      plan: entry.value,
+                                      selected: _selectedPlanId == entry.key,
+                                      onTap: () => setState(
+                                        () => _selectedPlanId = entry.key,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                _summaryCard(
+                                  data,
+                                  status: status,
+                                  statusColor: statusColor,
+                                  subscription: subscription,
+                                ),
+                              ],
                             ),
-                            _summaryCard(
-                              data,
-                              status: status,
-                              statusColor: statusColor,
-                              subscription: subscription,
-                            ),
-                          ],
-                        ),
-                      ),
-                    _buildBottomBar(data),
-                  ],
-                ),
-              );
-            },
-          ),
+                          ),
+                        _buildBottomBar(data),
+                      ],
+                    ),
+                  );
+                },
+              ),
         );
       },
     );
@@ -192,10 +200,14 @@ class _FabricatorSubscriptionPlansPageState
                 width: data.sr(27),
                 height: data.sr(27),
                 decoration: BoxDecoration(
-                  border: Border.all(color: Colors.black),
+                  border: Border.all(color: AppColors.textFor(context)),
                   borderRadius: BorderRadius.circular(data.sr(10)),
                 ),
-                child: const Icon(Icons.arrow_back, size: 16),
+                child: Icon(
+                  Icons.arrow_back,
+                  size: 16,
+                  color: AppColors.textFor(context),
+                ),
               ),
             ),
           ),
@@ -207,7 +219,7 @@ class _FabricatorSubscriptionPlansPageState
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: Colors.black,
+                color: AppColors.textFor(context),
                 fontSize: data.sp(22).clamp(20.0, 22.0),
                 fontWeight: FontWeight.w600,
                 height: 1.1,
@@ -225,7 +237,7 @@ class _FabricatorSubscriptionPlansPageState
       height: data.sy(46).clamp(44.0, 48.0),
       padding: EdgeInsets.all(data.sx(3)),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceFor(context),
         borderRadius: BorderRadius.circular(data.sr(14)),
       ),
       child: Row(
@@ -347,7 +359,9 @@ class _FabricatorSubscriptionPlansPageState
                       Text(
                         'PKR $formattedPrice/-${interval == 'yearly' ? ' / year' : ' / month'}',
                         style: TextStyle(
-                          color: selected ? Colors.white : const Color(0xFF000000),
+                          color: selected
+                              ? Colors.white
+                              : const Color(0xFF000000),
                           fontSize: data.sp(18).clamp(16.0, 18.0),
                           fontWeight: FontWeight.w400,
                           letterSpacing: 0.02,
@@ -406,7 +420,9 @@ class _FabricatorSubscriptionPlansPageState
                       width: data.sr(8),
                       height: data.sr(8),
                       decoration: BoxDecoration(
-                        color: selected ? Colors.white : AppColors.primaryGrStart,
+                        color: selected
+                            ? Colors.white
+                            : AppColors.primaryGrStart,
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -518,7 +534,7 @@ class _FabricatorSubscriptionPlansPageState
       width: double.infinity,
       padding: EdgeInsets.all(data.sx(16)),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceFor(context),
         borderRadius: BorderRadius.circular(data.sr(16)),
       ),
       child: Column(
@@ -530,7 +546,7 @@ class _FabricatorSubscriptionPlansPageState
                 child: Text(
                   'Current subscription',
                   style: TextStyle(
-                    color: const Color(0xFF111827),
+                    color: AppColors.textFor(context),
                     fontSize: data.sp(16).clamp(15.0, 16.0),
                     fontWeight: FontWeight.w700,
                   ),
@@ -560,7 +576,7 @@ class _FabricatorSubscriptionPlansPageState
           Text(
             _summaryText(subscription),
             style: TextStyle(
-              color: const Color(0xFF5C6677),
+              color: AppColors.mutedFor(context),
               fontSize: data.sp(13).clamp(12.0, 13.0),
               height: 1.5,
             ),
@@ -603,7 +619,7 @@ class _FabricatorSubscriptionPlansPageState
         vertical: data.sy(8),
       ),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FBFF),
+        color: AppColors.elevatedSurfaceFor(context),
         borderRadius: BorderRadius.circular(data.sr(14)),
       ),
       child: Column(
@@ -612,7 +628,7 @@ class _FabricatorSubscriptionPlansPageState
           Text(
             label,
             style: TextStyle(
-              color: const Color(0xFF667085),
+              color: AppColors.mutedFor(context),
               fontSize: data.sp(11).clamp(10.0, 11.0),
               fontWeight: FontWeight.w600,
             ),
@@ -621,7 +637,7 @@ class _FabricatorSubscriptionPlansPageState
           Text(
             value,
             style: TextStyle(
-              color: const Color(0xFF111827),
+              color: AppColors.textFor(context),
               fontSize: data.sp(13).clamp(12.0, 13.0),
               fontWeight: FontWeight.w700,
             ),
@@ -644,10 +660,10 @@ class _FabricatorSubscriptionPlansPageState
           data.sx(32),
           data.sy(14),
         ),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
-          boxShadow: [
+        decoration: BoxDecoration(
+          color: AppColors.surfaceFor(context),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+          boxShadow: const [
             BoxShadow(
               color: Color(0x266E6BE8),
               blurRadius: 15,
@@ -714,10 +730,7 @@ class _FabricatorSubscriptionPlansPageState
   }
 
   String _basePlanId(String planId) {
-    return planId
-        .replaceAll('_monthly', '')
-        .replaceAll('_yearly', '')
-        .trim();
+    return planId.replaceAll('_monthly', '').replaceAll('_yearly', '').trim();
   }
 
   double _resolvedYearlyDiscount(Map<String, dynamic> plan) {

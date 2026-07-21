@@ -7,30 +7,42 @@ void main() {
   group('ValidateVerificationLicenseUseCase', () {
     final useCase = ValidateVerificationLicenseUseCase();
 
-    test('accepts jpg and png licenses within size limit', () {
-      final result = useCase(
+    test('accepts pdf, jpg, and png documents within size limit', () {
+      final pdfResult = useCase(
+        filePath: 'registration.pdf',
+        fileName: 'registration.pdf',
+        byteLength: 1024,
+      );
+      final pngResult = useCase(
         filePath: 'license.png',
         fileName: 'license.png',
         byteLength: 1024,
       );
+      final jpgResult = useCase(
+        filePath: 'license.jpg',
+        fileName: 'license.jpg',
+        byteLength: 1024,
+      );
 
-      expect(result, isA<Success>());
+      expect(pdfResult, isA<Success>());
+      expect(pngResult, isA<Success>());
+      expect(jpgResult, isA<Success>());
     });
 
     test('rejects unsupported file extensions', () {
       final result = useCase(
-        filePath: 'license.pdf',
-        fileName: 'license.pdf',
+        filePath: 'license.docx',
+        fileName: 'license.docx',
         byteLength: 1024,
       );
 
       expect(result, isA<ResultFailure>());
       final failure = result as ResultFailure;
       expect(failure.error, isA<AuthFailure>());
-      expect(failure.error.message, 'Please select a JPG or PNG image.');
+      expect(failure.error.message, 'Please select a PDF, JPG, or PNG file.');
     });
 
-    test('rejects licenses larger than 5 MB', () {
+    test('rejects registration documents larger than 5 MB', () {
       final result = useCase(
         filePath: 'license.jpg',
         fileName: 'license.jpg',
@@ -39,7 +51,10 @@ void main() {
 
       expect(result, isA<ResultFailure>());
       final failure = result as ResultFailure;
-      expect(failure.error.message, 'Company license must be 5 MB or smaller.');
+      expect(
+        failure.error.message,
+        'Each registration document must be 5 MB or smaller.',
+      );
     });
   });
 }

@@ -4,7 +4,9 @@ import 'package:app/features/inspiration_gallery/domain/entities/inspiration_pro
 class BuildInspirationProductDetailsUseCase {
   const BuildInspirationProductDetailsUseCase();
 
-  InspirationProductDetails call(InspirationProductDetailsRoutePayload payload) {
+  InspirationProductDetails call(
+    InspirationProductDetailsRoutePayload payload,
+  ) {
     return InspirationProductDetails(
       designId: payload.designId,
       title: payload.title,
@@ -15,6 +17,7 @@ class BuildInspirationProductDetailsUseCase {
       fallbackImageUrl: payload.fallbackImageUrl,
       galleryImageUrls: payload.galleryImageUrls,
       description: payload.description,
+      descriptionHtml: payload.descriptionHtml,
       displayTags: payload.displayTags,
       materialType: payload.materialType,
       isSafetyGrillsFlow: payload.isSafetyGrillsFlow,

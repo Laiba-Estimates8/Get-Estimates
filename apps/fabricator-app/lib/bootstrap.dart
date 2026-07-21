@@ -1,10 +1,18 @@
+import 'dart:async';
+
 import 'package:app/app.dart';
 import 'package:app/core/di/injector.dart';
 import 'package:app/core/logging/fabricator_logger.dart';
 import 'package:app/core/services/error_monitoring_bootstrap.dart';
 import 'package:app/core/services/firebase_app_bootstrap.dart';
+import 'package:app/core/services/fabricator_notification_service.dart';
+import 'package:app/core/router/app_router.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_theme_controller.dart';
+import 'package:app/core/sync/fabricator_operation_outbox.dart';
+import 'package:app/features/bid_projects/domain/repositories/bid_projects_repository.dart';
+import 'package:app/features/past_projects/domain/repositories/fabricator_past_projects_repository.dart';
+import 'package:app/features/subscription/data/datasources/fabricator_subscription_remote_data_source.dart';
 import 'package:app/shared/presentation/bloc_observer/app_bloc_observer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -15,26 +23,41 @@ Future<void> bootstrap() async {
   WidgetsFlutterBinding.ensureInitialized();
   Bloc.observer = AppBlocObserver();
   await Hive.initFlutter();
+  await FabricatorOperationOutbox.instance.initialize();
 
-  try {
-    await FirebaseAppBootstrap.initialize();
-  } catch (error, stackTrace) {
-    FabricatorLogger.error(
-      'firebase_initialize_failed',
-      <String, Object?>{
-        'feature': 'bootstrap',
-        'route': 'bootstrap',
-        'errorType': error.runtimeType.toString(),
-      },
-      error: error,
-      stackTrace: stackTrace,
-    );
+  await FirebaseAppBootstrap.initialize();
+  if (FirebaseAppBootstrap.status == FirebaseBootstrapStatus.failed) {
+    FabricatorLogger.error('firebase_initialize_failed', <String, Object?>{
+      'feature': 'bootstrap',
+      'route': 'bootstrap',
+      'errorCode': FirebaseAppBootstrap.failureCode ?? 'unknown',
+    });
   }
 
   await configureDependencies();
+  if (FirebaseAppBootstrap.status == FirebaseBootstrapStatus.ready) {
+    getIt<FabricatorBidProjectsRepositoryContract>();
+    getIt<FabricatorPastProjectsRepository>();
+    getIt<FabricatorSubscriptionRemoteDataSource>();
+    unawaited(FabricatorOperationOutbox.instance.processDue());
+  }
   await ErrorMonitoringBootstrap.initialize(appName: 'GetEstimates-Fabricator');
   await LocalStorageService.instance.ensureInitialized();
   await AppThemeController.instance.ensureInitialized();
+
+  if (FirebaseAppBootstrap.status == FirebaseBootstrapStatus.ready) {
+    await FabricatorNotificationService.instance.initialize(
+      router: (payload) {
+        final route = (payload['route'] ?? payload['deepLink'] ?? '')
+            .toString()
+            .trim();
+        if (route.startsWith('/role/fabricator') ||
+            route.startsWith('/public/fabricator/')) {
+          AppRouter.router.go(route);
+        }
+      },
+    );
+  }
 
   runApp(
     ScreenUtilInit(

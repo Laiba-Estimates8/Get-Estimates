@@ -15,21 +15,28 @@ class ValidateVerificationLicenseUseCase {
         ? normalizedName.split('.').last.toLowerCase()
         : '';
     final isAllowed =
-        extension == 'jpg' || extension == 'jpeg' || extension == 'png';
+        extension == 'jpg' ||
+        extension == 'jpeg' ||
+        extension == 'png' ||
+        extension == 'pdf';
     if (!isAllowed) {
       return const ResultFailure<SelectedVerificationLicense>(
-        AuthFailure('Please select a JPG or PNG image.'),
+        AuthFailure('Please select a PDF, JPG, or PNG file.'),
       );
     }
 
     if (byteLength > maxLicenseBytes) {
       return const ResultFailure<SelectedVerificationLicense>(
-        AuthFailure('Company license must be 5 MB or smaller.'),
+        AuthFailure('Each registration document must be 5 MB or smaller.'),
       );
     }
 
     return Success(
-      SelectedVerificationLicense(filePath: filePath, fileName: normalizedName),
+      SelectedVerificationLicense(
+        filePath: filePath,
+        fileName: normalizedName,
+        byteLength: byteLength,
+      ),
     );
   }
 }

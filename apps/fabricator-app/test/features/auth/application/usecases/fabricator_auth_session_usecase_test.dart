@@ -1,19 +1,18 @@
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/features/auth/application/usecases/fabricator_auth_session_usecase.dart';
 import 'package:app/features/auth/domain/entities/fabricator_auth_access_state.dart';
+import 'package:app/features/auth/domain/entities/auth_session_user.dart';
 import 'package:app/features/auth/domain/repositories/auth_route_repository.dart';
 import 'package:app/features/auth/domain/repositories/auth_session_repository.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 class _MockLocalStorageService extends Mock implements LocalStorageService {}
 
-class _MockAuthSessionRepository extends Mock implements AuthSessionRepository {}
+class _MockAuthSessionRepository extends Mock
+    implements AuthSessionRepository {}
 
 class _MockAuthRouteRepository extends Mock implements AuthRouteRepository {}
-
-class _MockUser extends Mock implements User {}
 
 void main() {
   group('FabricatorAuthSessionUseCase', () {
@@ -23,9 +22,7 @@ void main() {
       final routeRepository = _MockAuthRouteRepository();
 
       when(() => localStorage.ensureInitialized()).thenAnswer((_) async {});
-      when(
-        () => localStorage.getPendingPhoneAuth(),
-      ).thenReturn(
+      when(() => localStorage.getPendingPhoneAuth()).thenReturn(
         const PendingPhoneAuthSession(
           phoneNumber: '+923001112233',
           flow: 'phone-signup',
@@ -70,12 +67,11 @@ void main() {
       final localStorage = _MockLocalStorageService();
       final sessionRepository = _MockAuthSessionRepository();
       final routeRepository = _MockAuthRouteRepository();
-      final user = _MockUser();
+      const user = AuthSessionUser(uid: 'fabricator-uid');
 
       when(() => localStorage.ensureInitialized()).thenAnswer((_) async {});
       when(() => localStorage.getPendingPhoneAuth()).thenReturn(null);
       when(() => sessionRepository.currentUser).thenReturn(user);
-      when(() => user.uid).thenReturn('fabricator-uid');
       when(
         () => routeRepository.accessStateForCurrentUser(uid: 'fabricator-uid'),
       ).thenAnswer((_) async => FabricatorAuthAccessState.approvalRejected);

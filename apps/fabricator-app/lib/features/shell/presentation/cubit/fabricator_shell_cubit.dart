@@ -63,7 +63,8 @@ class FabricatorShellCubit extends Cubit<FabricatorShellState> {
             'traceId': traceId,
             'feature': 'shell',
             'owner': runtimeType.toString(),
-            'status': snapshot.availability == FabricatorShellAvailability.available
+            'status':
+                snapshot.availability == FabricatorShellAvailability.available
                 ? 'ready'
                 : 'signedOut',
             'hasCurrentUserId': snapshot.currentUserId.isNotEmpty,

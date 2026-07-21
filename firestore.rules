@@ -10,6 +10,18 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function fabricatorPublicDirectoryReady() {
+      return exists(
+          /databases/$(database)/documents/app_config/fabricator_public_profile_rollout
+        ) &&
+        get(
+          /databases/$(database)/documents/app_config/fabricator_public_profile_rollout
+        ).data.keys().hasAll(['publicReadsEnabled']) &&
+        get(
+          /databases/$(database)/documents/app_config/fabricator_public_profile_rollout
+        ).data.publicReadsEnabled == true;
+    }
+
     // Primary Firebase Auth UID for Get Estimates admin (always allow admin-panel config writes).
     function isProjectAdminUid() {
       return isSignedIn() && request.auth.uid == 's2agUHKHhqgYRK8RVCRP60Axqvk2';
@@ -51,34 +63,20 @@ service cloud.firestore {
         : [];
     }
 
-    // Normalizes alias-style primary roles such as `super_admin` /
-    // `superadmin` so downstream helpers can compare one canonical role key.
-    function roleMatchesPrimaryAlias(r, normalizedRole) {
-      return normalizedRole == r ||
-        (
-          r in ['superadmin', 'super_admin'] &&
-          normalizedRole in ['superadmin', 'super_admin']
-        ) ||
-        (
-          r in ['social_reporter', 'socialreporter'] &&
-          normalizedRole in ['social_reporter', 'socialreporter']
-        );
-    }
-
     // Direct single-role check that respects both primary `role` and legacy
     // multi-role `roles[]` shapes.
     function hasRole(r) {
-      return roleMatchesPrimaryAlias(r, userRole()) ||
-        r in userRolesList() ||
-        roleInListIgnoreCase(r, userRolesList());
+      return userRole() == r || r in userRolesList() ||
+        (r in ['superadmin', 'super_admin'] &&
+          userRole() in ['superadmin', 'super_admin']);
     }
 
     // Shared multi-role membership helper for admin/office/fabricator feature
     // gates that accept any role from a supported set.
     function hasAnyRole(roleList) {
-      return roleListHasAnyIgnoreCase(roleList, [userRole()]) ||
-        userRolesList().hasAny(roleList) ||
-        roleListHasAnyIgnoreCase(roleList, userRolesList());
+      return userRole() in roleList || userRolesList().hasAny(roleList) ||
+        (roleList.hasAny(['superadmin', 'super_admin']) &&
+          userRole() in ['superadmin', 'super_admin']);
     }
 
     // Lightweight caller-role presence check for public profile surfaces.
@@ -86,69 +84,6 @@ service cloud.firestore {
     // per-role allowlist for homeowner/fabricator directory reads.
     function hasAssignedUserRole() {
       return userRole() != '' || userRolesList().size() > 0;
-    }
-
-    // Legacy `roles[]` values may be PascalCase (e.g. "FSE"); primary `role`
-    // is always normalized to lowercase on the client.
-    function roleInListIgnoreCase(r, roles) {
-      return (
-          r in ['superadmin', 'super_admin'] &&
-          ('SuperAdmin' in roles || 'superadmin' in roles || 'super_admin' in roles)
-        ) ||
-        (r == 'cto' && ('CTO' in roles || 'cto' in roles)) ||
-        (r == 'operationsmanager' && ('OperationsManager' in roles || 'operationsmanager' in roles)) ||
-        (r == 'admin' && ('Admin' in roles || 'admin' in roles)) ||
-        (r == 'support' && ('Support' in roles || 'support' in roles)) ||
-        (
-          r in ['social_reporter', 'socialreporter'] &&
-          ('SocialReporter' in roles || 'social_reporter' in roles || 'socialreporter' in roles)
-        ) ||
-        (r == 'homeowner' && ('homeOwner' in roles || 'HomeOwner' in roles || 'homeowner' in roles)) ||
-        (r == 'fabricator' && ('Fabricator' in roles || 'fabricator' in roles)) ||
-        (r == 'user' && ('User' in roles || 'user' in roles)) ||
-        (r == 'mag' && ('MAG' in roles || 'mag' in roles || 'MagManager' in roles || 'magmanager' in roles)) ||
-        (r == 'magmanager' && ('MagManager' in roles || 'magmanager' in roles || 'MAG' in roles)) ||
-        (r == 'salesmanager' && ('SalesManager' in roles || 'salesmanager' in roles)) ||
-        (r == 'fse' && ('FSE' in roles || 'fse' in roles)) ||
-        (r == 'qc' && ('QC' in roles || 'qc' in roles)) ||
-        (r == 'vettingofficer' && ('VettingOfficer' in roles || 'vettingofficer' in roles)) ||
-        (r == 'cx' && ('CX' in roles || 'cx' in roles)) ||
-        (r == 'hr' && ('HR' in roles || 'hr' in roles)) ||
-        (r == 'financeaccounts' && ('FinanceAccounts' in roles || 'financeaccounts' in roles)) ||
-        (r == 'technologydevelopment' && ('TechnologyDevelopment' in roles || 'technologydevelopment' in roles));
-    }
-
-    // Same as `hasAnyRole(...)`, but implemented at the raw list level so
-    // document-shape helpers can reuse it before they know the caller helper.
-    function roleListHasAnyIgnoreCase(roleList, roles) {
-      return roleList.hasAny(roles) ||
-        (
-          roleList.hasAny(['superadmin', 'super_admin']) &&
-          ('SuperAdmin' in roles || 'superadmin' in roles || 'super_admin' in roles)
-        ) ||
-        (roleList.hasAny(['cto']) && ('CTO' in roles || 'cto' in roles)) ||
-        (roleList.hasAny(['fse']) && ('FSE' in roles || 'fse' in roles)) ||
-        (roleList.hasAny(['mag', 'magmanager']) && ('MAG' in roles || 'mag' in roles || 'MagManager' in roles || 'magmanager' in roles)) ||
-        (roleList.hasAny(['hr']) && ('HR' in roles || 'hr' in roles)) ||
-        (roleList.hasAny(['salesmanager']) && ('SalesManager' in roles || 'salesmanager' in roles)) ||
-        (roleList.hasAny(['qc']) && ('QC' in roles || 'qc' in roles)) ||
-        (roleList.hasAny(['vettingofficer']) && ('VettingOfficer' in roles || 'vettingofficer' in roles)) ||
-        (roleList.hasAny(['cx']) && ('CX' in roles || 'cx' in roles)) ||
-        (roleList.hasAny(['financeaccounts']) && ('FinanceAccounts' in roles || 'financeaccounts' in roles)) ||
-        (roleList.hasAny(['technologydevelopment']) && ('TechnologyDevelopment' in roles || 'technologydevelopment' in roles)) ||
-        (roleList.hasAny(['operationsmanager']) && ('OperationsManager' in roles || 'operationsmanager' in roles)) ||
-        (roleList.hasAny(['admin']) && ('Admin' in roles || 'admin' in roles)) ||
-        (roleList.hasAny(['support']) && ('Support' in roles || 'support' in roles)) ||
-        (
-          roleList.hasAny(['social_reporter', 'socialreporter']) &&
-          ('SocialReporter' in roles || 'social_reporter' in roles || 'socialreporter' in roles)
-        ) ||
-        (
-          roleList.hasAny(['homeowner']) &&
-          ('homeOwner' in roles || 'HomeOwner' in roles || 'homeowner' in roles)
-        ) ||
-        (roleList.hasAny(['fabricator']) && ('Fabricator' in roles || 'fabricator' in roles)) ||
-        (roleList.hasAny(['user']) && ('User' in roles || 'user' in roles));
     }
 
     // Admin means shared support/admin authority, plus CTO as an operational
@@ -631,24 +566,26 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == docId;
     }
 
-    // Create shape for owner-managed `fabricators/{uid}` documents.
+    // Public-safe shape for owner-managed `fabricators/{uid}` documents.
     function fabricatorOwnerProfileCreateKeys() {
       return [
         'uid',
         'businessName',
         'companyName',
-        'ownerName',
-        'companyPersonName',
-        'ntnNumber',
+        'fullName',
+        'name',
         'workCategoryCode',
-        'contactPersonName',
-        'phone',
-        'contactPersonMobileNumber',
-        'businessAddress',
-        'businessLocation',
-        'legalDocumentUrls',
-        'legalDocuments',
-        'kycStatus',
+        'workCategoryLabel',
+        'city',
+        'about',
+        'photoUrl',
+        'profileImageUrl',
+        'photoStoragePath',
+        'slug',
+        'shareUrl',
+        'publicProfileEnabled',
+        'publicReviewsEnabled',
+        'publicReviewsDailyCap',
         'createdAt',
         'updatedAt',
         'source'
@@ -661,18 +598,20 @@ service cloud.firestore {
         'uid',
         'businessName',
         'companyName',
-        'ownerName',
-        'companyPersonName',
-        'ntnNumber',
+        'fullName',
+        'name',
         'workCategoryCode',
-        'contactPersonName',
-        'phone',
-        'contactPersonMobileNumber',
-        'businessAddress',
-        'businessLocation',
-        'legalDocumentUrls',
-        'legalDocuments',
-        'kycStatus',
+        'workCategoryLabel',
+        'city',
+        'about',
+        'photoUrl',
+        'profileImageUrl',
+        'photoStoragePath',
+        'slug',
+        'shareUrl',
+        'publicProfileEnabled',
+        'publicReviewsEnabled',
+        'publicReviewsDailyCap',
         'updatedAt',
         'source'
       ];
@@ -683,13 +622,6 @@ service cloud.firestore {
       return isOwnFabricatorDoc(docId) &&
         request.resource.data.uid == request.auth.uid &&
         request.resource.data.keys().hasOnly(fabricatorOwnerProfileCreateKeys()) &&
-        (
-          !('kycStatus' in request.resource.data) ||
-          (
-            request.resource.data.kycStatus is string &&
-            request.resource.data.kycStatus.lower() == 'pending'
-          )
-        ) &&
         (
           !('source' in request.resource.data) ||
           request.resource.data.source == 'fabricator_app'
@@ -702,13 +634,6 @@ service cloud.firestore {
         request.resource.data.uid == request.auth.uid &&
         request.resource.data.diff(resource.data).changedKeys().hasOnly(
           fabricatorOwnerProfileUpdateKeys()
-        ) &&
-        (
-          !('kycStatus' in request.resource.data) ||
-          (
-            request.resource.data.kycStatus is string &&
-            request.resource.data.kycStatus.lower() == 'pending'
-          )
         ) &&
         (
           !('source' in request.resource.data) ||
@@ -728,9 +653,9 @@ service cloud.firestore {
         'contactPersonName',
         'contactPersonMobileNumber',
         'businessLocation',
-        'licenseUrl',
         'licenseStoragePath',
         'licenseFileName',
+        'registrationDocuments',
         'status',
         'createdAt',
         'updatedAt',
@@ -750,9 +675,9 @@ service cloud.firestore {
         'contactPersonName',
         'contactPersonMobileNumber',
         'businessLocation',
-        'licenseUrl',
         'licenseStoragePath',
         'licenseFileName',
+        'registrationDocuments',
         'status',
         'updatedAt',
         'source'
@@ -1174,12 +1099,20 @@ service cloud.firestore {
           docId in ['subscription_catalog', 'fabricator_subscription_payment_config'] &&
           isSignedIn() &&
           (isAdminOrSupport() || hasRole('cto') || hasRole('superadmin'))
+        ) ||
+        (
+          docId == 'material_pricing' &&
+          isSignedIn() &&
+          (isAdminOrSupport() || hasRole('cto') || hasRole('superadmin'))
         );
       allow update, delete: if
-        isAdminOrSupport() ||
-        hasRole('cto') ||
-        hasRole('superadmin') ||
-        (docId == 'home_owner_categories' && isMagCatalogStaff());
+        docId != 'fabricator_public_profile_rollout' &&
+        (
+          isAdminOrSupport() ||
+          hasRole('cto') ||
+          hasRole('superadmin') ||
+          (docId == 'home_owner_categories' && isMagCatalogStaff())
+        );
     }
 
     // Shared category taxonomy rows consumed by admin uploads and estimate flows.
@@ -1427,117 +1360,15 @@ service cloud.firestore {
       // Public website profile reads are anonymous only when the owner has
       // explicitly mirrored this document as public. Signed-in app users keep
       // the broader directory read contract.
-      allow read: if resource.data.publicProfileEnabled == true;
+      allow read: if fabricatorPublicDirectoryReady() &&
+        resource.data.publicProfileEnabled == true;
       allow read: if isSignedIn() && (
         request.auth.uid == fabricatorId ||
         hasAssignedUserRole() ||
         isProjectAdminUid() ||
         isEmailSuperAdmin()
       );
-      allow create: if isSignedIn() &&
-        request.auth.uid == fabricatorId &&
-        request.resource.data.uid == request.auth.uid &&
-        request.resource.data.keys().hasOnly([
-          'uid',
-          'businessName',
-          'companyName',
-          'ownerName',
-          'companyPersonName',
-          'ntnNumber',
-          'workCategoryCode',
-          'contactPersonName',
-          'phone',
-          'contactPersonMobileNumber',
-          'businessAddress',
-          'businessLocation',
-          'legalDocumentUrls',
-          'legalDocuments',
-          'kycStatus',
-          'fullName',
-          'name',
-          'phoneNumber',
-          'phone',
-          'email',
-          'about',
-          'photoUrl',
-          'profileImageUrl',
-          'photoStoragePath',
-          'slug',
-          'shareUrl',
-          'publicProfileEnabled',
-          'publicReviewsEnabled',
-          'publicReviewsDailyCap',
-          'publicReviewsDailyReceived',
-          'publicReviewsDailyReceivedDate',
-          'publicReviewStats',
-          'homeownerReviewStats',
-          'accountDeletionRequestedAt',
-          'accountDeletionScheduledFor',
-          'accountStatus',
-          'createdAt',
-          'updatedAt',
-          'source'
-        ]) &&
-        (
-          !('source' in request.resource.data) ||
-          request.resource.data.source == 'fabricator_app'
-        );
-      allow create: if isSignedIn() && (
-        isAdminOrSupport() ||
-        hasAnyRole(['operationsmanager', 'admin', 'qc'])
-      );
-      allow update: if isSignedIn() &&
-        request.auth.uid == fabricatorId &&
-        request.resource.data.uid == request.auth.uid &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'uid',
-          'businessName',
-          'companyName',
-          'ownerName',
-          'companyPersonName',
-          'ntnNumber',
-          'workCategoryCode',
-          'contactPersonName',
-          'phone',
-          'contactPersonMobileNumber',
-          'businessAddress',
-          'businessLocation',
-          'legalDocumentUrls',
-          'legalDocuments',
-          'kycStatus',
-          'fullName',
-          'name',
-          'phoneNumber',
-          'phone',
-          'email',
-          'about',
-          'photoUrl',
-          'profileImageUrl',
-          'photoStoragePath',
-          'slug',
-          'shareUrl',
-          'publicProfileEnabled',
-          'publicReviewsEnabled',
-          'publicReviewsDailyCap',
-          'publicReviewsDailyReceived',
-          'publicReviewsDailyReceivedDate',
-          'publicReviewStats',
-          'homeownerReviewStats',
-          'accountDeletionRequestedAt',
-          'accountDeletionScheduledFor',
-          'accountStatus',
-          'createdAt',
-          'updatedAt',
-          'source'
-        ]) &&
-        (
-          !('source' in request.resource.data) ||
-          request.resource.data.source == 'fabricator_app'
-        );
-      allow update: if isSignedIn() && (
-        isAdminOrSupport() ||
-        hasAnyRole(['operationsmanager', 'admin', 'qc'])
-      );
+      allow create, update: if false;
       allow delete: if isSignedIn() && (
         request.auth.uid == fabricatorId ||
         isAdminOrSupport()
@@ -1722,20 +1553,15 @@ service cloud.firestore {
       allow get: if isSignedIn() && (
         request.auth.uid == fabricatorId ||
         isAdminOrSupport() ||
+        isOfficeStaff() ||
         hasAnyRole(['superadmin', 'cto'])
       );
       allow list: if isSignedIn() && (
         isAdminOrSupport() ||
+        isOfficeStaff() ||
         hasAnyRole(['superadmin', 'cto'])
       );
-      allow create: if isSignedIn() && (
-        (
-          request.auth.uid == fabricatorId &&
-          request.resource.data.ownerUid == request.auth.uid
-        ) ||
-        isAdminOrSupport() ||
-        hasAnyRole(['superadmin', 'cto'])
-      );
+      allow create: if false;
       allow update: if isSignedIn() && (
         (
           request.auth.uid == fabricatorId &&
@@ -1762,23 +1588,10 @@ service cloud.firestore {
           resource.data.ownerUid == request.auth.uid
         ) ||
         isAdminOrSupport() ||
+        isOfficeStaff() ||
         hasAnyRole(['superadmin', 'cto'])
       );
-      allow create: if isSignedIn() &&
-        request.resource.data.ownerUid is string &&
-        request.resource.data.ownerUid == request.auth.uid &&
-        request.resource.data.fabricatorId is string &&
-        request.resource.data.fabricatorId == request.auth.uid;
-      allow update: if isSignedIn() && (
-        (
-          resource.data.ownerUid is string &&
-          resource.data.ownerUid == request.auth.uid &&
-          request.resource.data.ownerUid == request.auth.uid &&
-          request.resource.data.fabricatorId == request.auth.uid
-        ) ||
-        isAdminOrSupport() ||
-        hasAnyRole(['superadmin', 'cto'])
-      );
+      allow create, update: if false;
       allow delete: if isSignedIn() && (
         isAdminOrSupport() ||
         hasAnyRole(['superadmin', 'cto'])
@@ -1861,6 +1674,7 @@ service cloud.firestore {
         request.auth.uid == verificationId &&
         request.resource.data.uid == request.auth.uid &&
         request.resource.data.fabricatorId == request.auth.uid &&
+        request.resource.data.status == 'pending' &&
         request.resource.data.keys().hasOnly([
           'uid',
           'fabricatorId',
@@ -1871,9 +1685,9 @@ service cloud.firestore {
           'contactPersonName',
           'contactPersonMobileNumber',
           'businessLocation',
-          'licenseUrl',
           'licenseStoragePath',
           'licenseFileName',
+          'registrationDocuments',
           'status',
           'createdAt',
           'updatedAt',
@@ -1891,6 +1705,7 @@ service cloud.firestore {
         request.auth.uid == verificationId &&
         request.resource.data.uid == request.auth.uid &&
         request.resource.data.fabricatorId == request.auth.uid &&
+        request.resource.data.status == resource.data.status &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'uid',
           'fabricatorId',
@@ -1901,9 +1716,9 @@ service cloud.firestore {
           'contactPersonName',
           'contactPersonMobileNumber',
           'businessLocation',
-          'licenseUrl',
           'licenseStoragePath',
           'licenseFileName',
+          'registrationDocuments',
           'status',
           'createdAt',
           'updatedAt',

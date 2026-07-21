@@ -38,6 +38,9 @@ void main() {
   test('redacts identity fields recursively', () {
     final redacted = LogRedactor.redactMap(<String, Object?>{
       'cnic': '35202-1234567-1',
+      'ntnNumber': '1234567-8',
+      'payerName': 'Private Person',
+      'localImagePath': '/private/payment-proof.jpg',
       'payload': <String, Object?>{'licenseNumber': 'LIC-123456'},
       'items': <Object?>[
         <String, Object?>{'kycStatusPayload': 'raw-kyc-data'},
@@ -45,6 +48,9 @@ void main() {
     });
 
     expect(redacted['cnic'], 'REDACTED_IDENTITY');
+    expect(redacted['ntnNumber'], 'REDACTED_IDENTITY');
+    expect(redacted['payerName'], 'REDACTED_IDENTITY');
+    expect(redacted['localImagePath'], 'REDACTED_PATH');
     expect(
       (redacted['payload'] as Map<String, Object?>)['licenseNumber'],
       'REDACTED_IDENTITY',

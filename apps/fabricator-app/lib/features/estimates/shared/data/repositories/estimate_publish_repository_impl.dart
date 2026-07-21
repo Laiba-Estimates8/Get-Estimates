@@ -25,7 +25,10 @@ class EstimatePublishRepositoryImpl implements EstimatePublishRepository {
   }
 
   @override
-  Future<void> saveEstimate(EstimateDraft draft, {required double total}) async {
+  Future<void> saveEstimate(
+    EstimateDraft draft, {
+    required double total,
+  }) async {
     try {
       await _remoteDataSource.saveEstimate(draft, total: total);
     } catch (error, stackTrace) {
