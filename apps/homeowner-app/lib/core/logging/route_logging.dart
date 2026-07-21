@@ -1,5 +1,6 @@
 import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 class HomeownerRouteLogState {
@@ -64,8 +65,10 @@ class HomeownerRouteLoggingCoordinator {
 
   static HomeownerRouteLoggingCoordinator? _instance;
 
-  static HomeownerRouteLoggingCoordinator get instance => _instance ??=
-      HomeownerRouteLoggingCoordinator._(auth: FirebaseAuth.instance);
+  static HomeownerRouteLoggingCoordinator get instance =>
+      _instance ??= HomeownerRouteLoggingCoordinator._(
+        auth: Firebase.apps.isEmpty ? null : FirebaseAuth.instance,
+      );
 
   static String? get debugCurrentRoutePath => _instance?._currentRoute;
 

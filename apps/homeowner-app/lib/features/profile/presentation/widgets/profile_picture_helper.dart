@@ -30,7 +30,8 @@ class TactileCard extends StatefulWidget {
   State<TactileCard> createState() => _TactileCardState();
 }
 
-class _TactileCardState extends State<TactileCard> with SingleTickerProviderStateMixin {
+class _TactileCardState extends State<TactileCard>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final Animation<double> _scaleAnimation;
 
@@ -41,12 +42,10 @@ class _TactileCardState extends State<TactileCard> with SingleTickerProviderStat
       vsync: this,
       duration: const Duration(milliseconds: 120),
     );
-    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.965).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: Curves.easeOutCubic,
-      ),
-    );
+    _scaleAnimation = Tween<double>(
+      begin: 1.0,
+      end: 0.965,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
   }
 
   @override
@@ -77,7 +76,9 @@ class _TactileCardState extends State<TactileCard> with SingleTickerProviderStat
   Widget build(BuildContext context) {
     final defaultRadius = BorderRadius.circular(20);
     return MouseRegion(
-      cursor: widget.onTap != null ? SystemMouseCursors.click : SystemMouseCursors.basic,
+      cursor: widget.onTap != null
+          ? SystemMouseCursors.click
+          : SystemMouseCursors.basic,
       child: GestureDetector(
         onTapDown: _handleTapDown,
         onTapUp: _handleTapUp,
@@ -160,7 +161,8 @@ class FullscreenPhotoViewer extends StatefulWidget {
 }
 
 class _FullscreenPhotoViewerState extends State<FullscreenPhotoViewer> {
-  final TransformationController _transformationController = TransformationController();
+  final TransformationController _transformationController =
+      TransformationController();
   TapDownDetails? _doubleTapDetails;
   double _dragOffset = 0.0;
 
@@ -170,15 +172,17 @@ class _FullscreenPhotoViewerState extends State<FullscreenPhotoViewer> {
     } else {
       final position = _doubleTapDetails!.localPosition;
       _transformationController.value = Matrix4.identity()
-        ..translate(-position.dx * 1.5, -position.dy * 1.5)
-        ..scale(2.5);
+        ..translateByDouble(-position.dx * 1.5, -position.dy * 1.5, 0, 1)
+        ..scaleByDouble(2.5, 2.5, 1, 1);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.black.withValues(alpha: (0.95 - (_dragOffset.abs() / 1500)).clamp(0.4, 0.95)),
+      backgroundColor: Colors.black.withValues(
+        alpha: (0.95 - (_dragOffset.abs() / 1500)).clamp(0.4, 0.95),
+      ),
       body: Stack(
         children: [
           // Drag-to-dismiss and double-tap zoom area
@@ -189,7 +193,8 @@ class _FullscreenPhotoViewerState extends State<FullscreenPhotoViewer> {
               });
             },
             onVerticalDragEnd: (details) {
-              if (_dragOffset.abs() > 100 || (details.primaryVelocity ?? 0) > 800) {
+              if (_dragOffset.abs() > 100 ||
+                  (details.primaryVelocity ?? 0) > 800) {
                 Navigator.of(context).pop();
               } else {
                 setState(() {
@@ -216,7 +221,8 @@ class _FullscreenPhotoViewerState extends State<FullscreenPhotoViewer> {
                               if (loadingProgress == null) return child;
                               return widget.placeholder;
                             },
-                            errorBuilder: (context, error, stackTrace) => widget.placeholder,
+                            errorBuilder: (context, error, stackTrace) =>
+                                widget.placeholder,
                           )
                         : widget.placeholder,
                   ),
@@ -374,7 +380,10 @@ class ProfilePictureActionsDialog extends StatelessWidget {
               // Menu action cards
               TactileCard(
                 color: isDark ? const Color(0xFF2C2C2C) : Colors.white,
-                padding: EdgeInsets.symmetric(horizontal: responsive.sx(16), vertical: responsive.sy(12)),
+                padding: EdgeInsets.symmetric(
+                  horizontal: responsive.sx(16),
+                  vertical: responsive.sy(12),
+                ),
                 onTap: () {
                   Navigator.of(context).pop();
                   FullscreenPhotoViewer.show(
@@ -389,7 +398,9 @@ class ProfilePictureActionsDialog extends StatelessWidget {
                     _buildIconContainer(
                       responsive: responsive,
                       icon: Icons.visibility_outlined,
-                      color: isDark ? Colors.tealAccent.shade700 : AppColors.primaryGrStart,
+                      color: isDark
+                          ? Colors.tealAccent.shade700
+                          : AppColors.primaryGrStart,
                     ),
                     SizedBox(width: responsive.sx(16)),
                     Text(
@@ -407,7 +418,10 @@ class ProfilePictureActionsDialog extends StatelessWidget {
 
               TactileCard(
                 color: isDark ? const Color(0xFF2C2C2C) : Colors.white,
-                padding: EdgeInsets.symmetric(horizontal: responsive.sx(16), vertical: responsive.sy(12)),
+                padding: EdgeInsets.symmetric(
+                  horizontal: responsive.sx(16),
+                  vertical: responsive.sy(12),
+                ),
                 onTap: () {
                   Navigator.of(context).pop();
                   onSelectSource(ImageSource.gallery);
@@ -435,7 +449,10 @@ class ProfilePictureActionsDialog extends StatelessWidget {
 
               TactileCard(
                 color: isDark ? const Color(0xFF2C2C2C) : Colors.white,
-                padding: EdgeInsets.symmetric(horizontal: responsive.sx(16), vertical: responsive.sy(12)),
+                padding: EdgeInsets.symmetric(
+                  horizontal: responsive.sx(16),
+                  vertical: responsive.sy(12),
+                ),
                 onTap: () {
                   Navigator.of(context).pop();
                   onSelectSource(ImageSource.camera);
@@ -463,7 +480,10 @@ class ProfilePictureActionsDialog extends StatelessWidget {
                 SizedBox(height: responsive.sy(12)),
                 TactileCard(
                   color: isDark ? const Color(0xFF2C2C2C) : Colors.white,
-                  padding: EdgeInsets.symmetric(horizontal: responsive.sx(16), vertical: responsive.sy(12)),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: responsive.sx(16),
+                    vertical: responsive.sy(12),
+                  ),
                   onTap: () {
                     Navigator.of(context).pop();
                     onRemove!();
