@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  buildMagCatalogRows,
   buildMagCategoryCoverage,
+  isMagCatalogRowActive,
   magCategoryCountSpecs,
   magCategoryLabelForRow,
 } from "./magDashboard.js";
@@ -74,4 +76,38 @@ test("magCategoryCountSpecs covers all promoted categories with their stored sel
     specs.find((item) => item.id === "windows"),
     { id: "windows", label: "Windows", field: "categoryId", value: "windows" },
   );
+});
+
+test("buildMagCatalogRows uses gallery as catalog source and de-duplicates mirrored products", () => {
+  const result = buildMagCatalogRows(
+    [
+      { id: "product-1", title: "Mirrored", categoryId: "windows", createdAtMs: 10 },
+      { id: "product-2", title: "Product only", categoryId: "ceilings", createdAtMs: 20 },
+    ],
+    [
+      { id: "gallery-1", productId: "product-1", title: "Mirrored", categoryId: "windows", createdAtMs: 30 },
+      { id: "gallery-duplicate", productId: "product-1", title: "Older mirror", categoryId: "windows", createdAtMs: 25 },
+      { id: "gallery-2", title: "Legacy gallery product", category: "Main Gates", createdAtMs: 40 },
+    ],
+  );
+
+  assert.deepEqual(result.map((row) => row.title), [
+    "Legacy gallery product",
+    "Mirrored",
+    "Product only",
+  ]);
+  assert.equal(result.filter((row) => row.title === "Mirrored").length, 1);
+});
+
+test("buildMagCatalogRows excludes non-live catalog statuses", () => {
+  const result = buildMagCatalogRows([], [
+    { id: "active", status: "active" },
+    { id: "published", status: "published" },
+    { id: "legacy-without-status" },
+    { id: "draft", status: "draft" },
+    { id: "archived", status: "archived" },
+  ]);
+
+  assert.deepEqual(result.map((row) => row.id), ["active", "published", "legacy-without-status"]);
+  assert.equal(isMagCatalogRowActive({ status: "inactive" }), false);
 });

@@ -170,20 +170,25 @@ class _HomeownerBuildBoardsPageState extends State<HomeownerBuildBoardsPage>
     setState(() => _overlayOpen = !_overlayOpen);
   }
 
-  void _closeOverlay() {
+  void _closeOverlay({bool immediately = false}) {
     if (_overlayOpen) {
-      _overlayController.reverse();
+      if (immediately) {
+        _overlayController.stop();
+        _overlayController.value = 0;
+      } else {
+        _overlayController.reverse();
+      }
       setState(() => _overlayOpen = false);
     }
   }
 
   void _createScratchFolder(BuildContext ctx) {
-    _closeOverlay();
+    _closeOverlay(immediately: true);
     ctx.read<BuildBoardsCubit>().addBuildBoard('Build from Scratch', 'scratch');
   }
 
   void _createRemodelFolder(BuildContext ctx) {
-    _closeOverlay();
+    _closeOverlay(immediately: true);
     ctx.read<BuildBoardsCubit>().addBuildBoard(
       'Remodel & Renovation',
       'remodel',
@@ -274,6 +279,10 @@ class _HomeownerBuildBoardsPageState extends State<HomeownerBuildBoardsPage>
                                             isDark: isDark,
                                             overlayOpen: _overlayOpen,
                                             onAddPressed: _toggleOverlay,
+                                            onBuildScratch: () =>
+                                                _createScratchFolder(context),
+                                            onRemodel: () =>
+                                                _createRemodelFolder(context),
                                           )
                                         : _ActiveState(
                                             data: data,
@@ -350,12 +359,16 @@ class _EmptyState extends StatefulWidget {
   final bool isDark;
   final bool overlayOpen;
   final VoidCallback onAddPressed;
+  final VoidCallback onBuildScratch;
+  final VoidCallback onRemodel;
 
   const _EmptyState({
     required this.data,
     required this.isDark,
     required this.overlayOpen,
     required this.onAddPressed,
+    required this.onBuildScratch,
+    required this.onRemodel,
   });
 
   @override
@@ -406,24 +419,31 @@ class _EmptyStateState extends State<_EmptyState>
     return Stack(
       children: [
         // ── Question panel ──────────────────────────────────────────
-        AnimatedBuilder(
-          animation: _moveCtrl,
-          builder: (_, child) {
-            return Opacity(
-              opacity: _moveAnim.value.clamp(0.0, 1.0),
-              child: Transform.translate(
-                offset: Offset(0, 40 * (1 - _moveAnim.value)),
-                child: child,
-              ),
-            );
-          },
-          child: Positioned.fill(
+        Positioned.fill(
+          child: AnimatedBuilder(
+            animation: _moveCtrl,
+            builder: (_, child) {
+              return Opacity(
+                opacity: _moveAnim.value.clamp(0.0, 1.0),
+                child: Transform.translate(
+                  offset: Offset(0, 40 * (1 - _moveAnim.value)),
+                  child: child,
+                ),
+              );
+            },
             child: Padding(
               padding: EdgeInsets.symmetric(horizontal: data.sx(28)),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [_QuestionPanel(data: data, isDark: isDark)],
+                children: [
+                  _QuestionPanel(
+                    data: data,
+                    isDark: isDark,
+                    onBuildScratch: widget.onBuildScratch,
+                    onRemodel: widget.onRemodel,
+                  ),
+                ],
               ),
             ),
           ),
@@ -819,7 +839,7 @@ class _HorizontalBoardCardState extends State<_HorizontalBoardCard>
         builder: (_, child) =>
             Transform.scale(scale: _scaleAnim.value, child: child),
         child: Container(
-          height: data.sr(92),
+          height: data.sr(94),
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF252525) : Colors.white,
             borderRadius: BorderRadius.circular(data.sr(18)),
