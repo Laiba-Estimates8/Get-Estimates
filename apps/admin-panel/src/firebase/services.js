@@ -41,7 +41,12 @@ import {
   DEFAULT_CEILING_ROOM_SUBCATEGORIES,
   DEFAULT_SPACE_DESIGNER_ROOM_SUBCATEGORIES,
 } from "../data/defaultSpaceCeilingRoomSubs.js";
-import { buildMagCategoryCoverage, magCategoryLabelForRow } from "../utils/magDashboard.js";
+import {
+  buildMagCatalogRows,
+  buildMagCategoryCoverage,
+  isMagCatalogRowActive,
+  magCategoryLabelForRow,
+} from "../utils/magDashboard.js";
 import { homeownerPromotedCategoryForRow } from "../data/homeownerPromotedCategories.js";
 
 /** Enable with `VITE_DEBUG_UPLOAD=true` or in development builds (`import.meta.env.DEV`). */
@@ -4817,22 +4822,20 @@ function dashboardReadDocs(collectionName, maxItems, timestampKeys = ["createdAt
 
 function dashboardReadAllDocs(collectionName, timestampKeys = ["createdAt", "updatedAt"]) {
   return (async () => {
-    let snapshot;
-    try {
-      snapshot = await getDocs(
-        query(collection(db, collectionName), orderBy(timestampKeys[0], "desc")),
-      );
-    } catch {
-      snapshot = await getDocs(collection(db, collectionName));
-    }
-    return snapshot.docs.map((item) => {
-      const data = item.data() ?? {};
-      return {
-        id: item.id,
-        ...data,
-        createdAtMs: dashboardFirstTimestamp(data, timestampKeys),
-      };
-    });
+    // Firestore orderBy omits documents that do not contain the ordered field.
+    // Catalog imports span several schemas, so read the complete collection and
+    // sort locally to keep legacy rows in dashboard totals.
+    const snapshot = await getDocs(collection(db, collectionName));
+    return snapshot.docs
+      .map((item) => {
+        const data = item.data() ?? {};
+        return {
+          id: item.id,
+          ...data,
+          createdAtMs: dashboardFirstTimestamp(data, timestampKeys),
+        };
+      })
+      .sort((a, b) => b.createdAtMs - a.createdAtMs);
   })();
 }
 
@@ -5016,27 +5019,19 @@ export async function getMagDashboardMetrics() {
     dashboardMonthKey(dashboardMonthStart(now, index - 5)),
   );
 
-  const [
-    totalProducts,
-    galleryItems,
-    draftItems,
-    publishedBlogs,
-    activeGalleryItems,
-    products,
-    gallery,
-    drafts,
-  ] = await Promise.all([
-    dashboardCount(collection(db, "products")),
-    dashboardCount(collection(db, INSPIRATION_GALLERY_COLLECTION)),
-    dashboardCount(collection(db, PRODUCT_DRAFTS_COLLECTION)),
-    dashboardCount(query(collection(db, BLOG_POSTS_COLLECTION), where("status", "==", "published"))),
-    dashboardCount(query(collection(db, INSPIRATION_GALLERY_COLLECTION), where("status", "==", "active"))),
+  const [products, gallery, drafts, publishedBlogs] = await Promise.all([
     dashboardReadAllDocs("products", ["updatedAt", "createdAt"]),
-    dashboardReadDocs(INSPIRATION_GALLERY_COLLECTION, 300, ["updatedAt", "createdAt"]),
-    dashboardReadDocs(PRODUCT_DRAFTS_COLLECTION, 200, ["updatedAt", "createdAt"]),
+    dashboardReadAllDocs(INSPIRATION_GALLERY_COLLECTION, ["updatedAt", "createdAt"]),
+    dashboardReadAllDocs(PRODUCT_DRAFTS_COLLECTION, ["updatedAt", "createdAt"]),
+    dashboardCount(query(collection(db, BLOG_POSTS_COLLECTION), where("status", "==", "published"))),
   ]);
 
-  const { coverage, unassigned } = buildMagCategoryCoverage(products);
+  const catalogRows = buildMagCatalogRows(products, gallery);
+  const totalProducts = catalogRows.length;
+  const galleryItems = gallery.length;
+  const draftItems = drafts.length;
+  const activeGalleryItems = gallery.filter(isMagCatalogRowActive).length;
+  const { coverage, unassigned } = buildMagCategoryCoverage(catalogRows);
   const categoriesLive = coverage.filter((item) => item.value > 0).length;
   const draftStatus = { draft: 0, review: 0, other: 0 };
   drafts.forEach((row) => {
@@ -5064,8 +5059,8 @@ export async function getMagDashboardMetrics() {
     },
     series: {
       labels: monthKeys.map(dashboardLabelDate),
-      productMonthCounts: dashboardCountByMonth(products, monthKeys),
-      galleryMonthCounts: dashboardCountByMonth(gallery, monthKeys),
+      productMonthCounts: dashboardCountByMonth(catalogRows, monthKeys),
+      galleryMonthCounts: dashboardCountByMonth(gallery.filter(isMagCatalogRowActive), monthKeys),
     },
     contentStatus: [
       { label: "Active gallery", value: activeGalleryItems },
@@ -5073,8 +5068,8 @@ export async function getMagDashboardMetrics() {
       { label: "Published blogs", value: publishedBlogs },
     ],
     categoryCoverage: coverage,
-    recentProducts: products.slice(0, 8).map((row) => ({
-      id: row.id,
+    recentProducts: catalogRows.slice(0, 8).map((row) => ({
+      id: `${row.sourceCollection}:${row.sourceDocId || row.id}`,
       title: String(row.title ?? row.name ?? "Untitled Product").trim() || "Untitled Product",
       category: magCategoryLabelForRow(row),
       status: String(row.status ?? "active").trim() || "active",
