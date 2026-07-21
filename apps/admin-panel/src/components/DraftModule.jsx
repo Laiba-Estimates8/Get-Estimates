@@ -67,6 +67,17 @@ function draftCategoryTokens(...values) {
   return tokens;
 }
 
+function shouldShowDraftSubcategoryOptions(category) {
+  const tokens = draftCategoryTokens(category?.id, category?.label);
+  return !(
+    tokens.has("space designer") ||
+    tokens.has("spacedesigner") ||
+    tokens.has("space_designer") ||
+    tokens.has("ceilings") ||
+    tokens.has("ceiling")
+  );
+}
+
 function DraftQueueStat({ label, value, tone = "default" }) {
   const toneClass =
     tone === "accent"
@@ -329,6 +340,32 @@ export default function DraftModule() {
       return matchesCategory && matchesSearch;
     });
   }, [items, selectedCategory, searchQuery, taxonomy]);
+
+  const categoryFilterOptions = useMemo(() => {
+    const options = [];
+    const seenValues = new Set();
+    const seenLabels = new Set();
+
+    const addOption = (id, label) => {
+      const value = String(id ?? "").trim();
+      const text = String(label ?? "").trim();
+      const labelKey = normalizeDraftFilterText(text);
+      if (!value || !text || seenValues.has(value) || seenLabels.has(labelKey)) return;
+      seenValues.add(value);
+      seenLabels.add(labelKey);
+      options.push({ id: value, label: text });
+    };
+
+    for (const category of taxonomy?.mainCategories || []) {
+      addOption(category?.id, category?.label);
+      if (!shouldShowDraftSubcategoryOptions(category)) continue;
+      for (const subCategory of taxonomy?.subCategoriesByMain?.[category?.id] || []) {
+        addOption(subCategory?.id, subCategory?.label);
+      }
+    }
+
+    return options;
+  }, [taxonomy]);
 
   const selectedDrafts = useMemo(() => {
     const chosen = Object.entries(selectedIds)
@@ -713,7 +750,7 @@ export default function DraftModule() {
             className="w-full px-4 py-2.5 rounded-xl border border-[var(--admin-border)] bg-[var(--admin-bg-glass-strong)] text-[var(--admin-text)] text-sm focus:border-[var(--admin-accent)] outline-none transition"
           >
             <option value="all">All Categories</option>
-            {taxonomy?.mainCategories?.map((cat) => (
+            {categoryFilterOptions.map((cat) => (
               <option key={cat.id} value={cat.id}>
                 {cat.label}
               </option>

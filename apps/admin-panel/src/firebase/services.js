@@ -684,13 +684,31 @@ function mapCategoryConfig(config) {
   tagsByMainCategory.architecture = [...architectureTags];
 
   const mainOut = (() => {
-    if (mainCategories.some((m) => m.id === "architecture")) return mainCategories;
-    const idx = mainCategories.findIndex((m) => m.id === "ceilings");
-    const row = { id: "architecture", label: "Architecture" };
-    if (idx >= 0) {
-      return [...mainCategories.slice(0, idx), row, ...mainCategories.slice(idx)];
-    }
-    return [...mainCategories, row];
+    const list = mainCategories.filter((m) => String(m?.id ?? "").trim());
+    const has = (id) => list.some((m) => m.id === id);
+    const insertBefore = (row, beforeId) => {
+      if (has(row.id)) return;
+      const idx = list.findIndex((m) => m.id === beforeId);
+      if (idx >= 0) {
+        list.splice(idx, 0, row);
+      } else {
+        list.push(row);
+      }
+    };
+    const appendAfter = (row, afterId) => {
+      if (has(row.id)) return;
+      const idx = list.findIndex((m) => m.id === afterId);
+      if (idx >= 0) {
+        list.splice(idx + 1, 0, row);
+      } else {
+        list.push(row);
+      }
+    };
+
+    insertBefore({ id: "space_designer", label: "Space Designer" }, "ceilings");
+    appendAfter({ id: "ceilings", label: "Ceilings" }, "space_designer");
+    appendAfter({ id: "architecture", label: "Architecture" }, "ceilings");
+    return list;
   })();
 
   return {
