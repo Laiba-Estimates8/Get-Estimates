@@ -42,6 +42,7 @@ import {
   DEFAULT_SPACE_DESIGNER_ROOM_SUBCATEGORIES,
 } from "../data/defaultSpaceCeilingRoomSubs.js";
 import { magCategoryCountSpecs, magCategoryLabelForRow } from "../utils/magDashboard.js";
+import { homeownerPromotedCategoryForRow } from "../data/homeownerPromotedCategories.js";
 
 /** Enable with `VITE_DEBUG_UPLOAD=true` or in development builds (`import.meta.env.DEV`). */
 const UPLOAD_DEBUG_ENABLED =
@@ -3050,7 +3051,12 @@ export async function publishProductDraft(itemId, options = {}) {
   const approverMeta = currentAdminActorMeta();
   const description = String(draftData.descriptionText ?? draftData.description ?? "").trim();
   const descriptionHtml = normalizeDescriptionHtml(draftData.descriptionHtml, description);
-  const tags = Array.isArray(draftData.tags) ? draftData.tags : draftData.tag ? [draftData.tag] : [];
+  const promotedCategory = homeownerPromotedCategoryForRow(draftData);
+  const canonicalCategoryTag = promotedCategory ? `home_category:${promotedCategory.id}` : "";
+  const tags = [...new Set([
+    ...(Array.isArray(draftData.tags) ? draftData.tags : draftData.tag ? [draftData.tag] : []),
+    canonicalCategoryTag,
+  ].map((tag) => String(tag ?? "").trim()).filter(Boolean))];
   const imageUrls = orderedDraftImageUrlsFromDoc(draftData);
   const primaryImageUrl = imageUrls[0] || "";
   const isArchitectureDraft =
@@ -3072,6 +3078,15 @@ export async function publishProductDraft(itemId, options = {}) {
     ...(Array.isArray(publishImages) ? { images: publishImages } : {}),
     tag: draftData.tag || tags[0] || "",
     tags,
+    ...(promotedCategory
+      ? {
+          categoryId: promotedCategory.categoryId,
+          subCategoryId: promotedCategory.subCategoryId,
+          ...(promotedCategory.subCategoryId
+            ? { subCategory: promotedCategory.label, subCategoryLabel: promotedCategory.label }
+            : {}),
+        }
+      : {}),
     description,
     descriptionText: description,
     descriptionHtml,

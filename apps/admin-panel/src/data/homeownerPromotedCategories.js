@@ -27,6 +27,43 @@ export function homeownerPromotedCategoryForStorage(categoryId, subCategoryId = 
   ) ?? null;
 }
 
+function normalizedCategoryToken(value) {
+  return String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/&/g, "and")
+    .replace(/[^a-z0-9]+/g, "");
+}
+
+const CATEGORY_PARENT_ALIASES = {
+  doors_gate: ["doorsgate", "doorsandgate"],
+  windows: ["window", "windows"],
+  railings_grills: ["railingsgrills", "railingsandgrills", "safetygrills"],
+  wardrobe_panels: ["wardrobepanels", "wardrobespanels", "wardrobeandpanels", "wardrobesandpanels"],
+  space_designer: ["spacedesigner"],
+  ceilings: ["ceiling", "ceilings"],
+  architecture: ["architecture"],
+};
+
+const PROMOTED_CATEGORY_ALIASES = {
+  main_gate: ["maingate", "maingates"],
+  entrance_door: ["entrancedoor", "entrancedoors"],
+  room_door: ["roomdoor", "roomdoors"],
+  railings: ["railing", "railings"],
+  safety_grills: ["safetygrill", "safetygrills"],
+  kitchen_wardrobe: ["kitchenwardrobe", "kitchenwardrobes", "kitchencabinet", "kitchencabinets"],
+  clothing_wardrobe: ["clothingwardrobe", "clothingwardrobes"],
+  aluminum_panel: ["aluminumpanel", "aluminumpanels", "aluminiumpanel", "aluminiumpanels", "wardrobepanel", "wardrobepanels"],
+};
+
+function normalizedRowTokens(row, fields) {
+  const values = fields.flatMap((field) => {
+    const value = row?.[field];
+    return Array.isArray(value) ? value : [value];
+  });
+  return new Set(values.map(normalizedCategoryToken).filter(Boolean));
+}
+
 export function rowMatchesHomeownerPromotedCategory(row, promotedId) {
   const promoted = homeownerPromotedCategory(promotedId);
   if (!promoted) return false;
@@ -36,12 +73,33 @@ export function rowMatchesHomeownerPromotedCategory(row, promotedId) {
     promoted.categoryId === "railings_grills" && categoryId === "safety_grills"
       ? "railings_grills"
       : categoryId;
-  if (normalizedCategoryId !== promoted.categoryId) return false;
+  const parentTokens = normalizedRowTokens(row, ["categoryId", "category", "categoryLabel", "tags", "tag"]);
+  const parentMatches =
+    normalizedCategoryId === promoted.categoryId ||
+    (CATEGORY_PARENT_ALIASES[promoted.categoryId] ?? []).some((alias) => parentTokens.has(alias));
+  if (!parentMatches) return false;
   if (!promoted.subCategoryId) return true;
 
   if (String(row?.subCategoryId ?? "").trim() === promoted.subCategoryId) return true;
   const canonicalTag = `home_category:${promoted.id}`.toLowerCase();
-  return [...(row?.tags ?? []), row?.tag]
+  if ([...(row?.tags ?? []), row?.tag]
     .filter(Boolean)
-    .some((tag) => String(tag).trim().toLowerCase() === canonicalTag);
+    .some((tag) => String(tag).trim().toLowerCase() === canonicalTag)) {
+    return true;
+  }
+
+  const subCategoryTokens = normalizedRowTokens(row, [
+    "subCategoryId",
+    "subCategory",
+    "subCategoryLabel",
+    "tags",
+    "tag",
+  ]);
+  return (PROMOTED_CATEGORY_ALIASES[promoted.id] ?? []).some((alias) => subCategoryTokens.has(alias));
+}
+
+export function homeownerPromotedCategoryForRow(row) {
+  return HOMEOWNER_PROMOTED_CATEGORIES.find((category) =>
+    rowMatchesHomeownerPromotedCategory(row, category.id),
+  ) ?? null;
 }
