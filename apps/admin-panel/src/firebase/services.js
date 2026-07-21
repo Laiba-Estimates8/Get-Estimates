@@ -41,6 +41,7 @@ import {
   DEFAULT_CEILING_ROOM_SUBCATEGORIES,
   DEFAULT_SPACE_DESIGNER_ROOM_SUBCATEGORIES,
 } from "../data/defaultSpaceCeilingRoomSubs.js";
+import { magCategoryCountSpecs, magCategoryLabelForRow } from "../utils/magDashboard.js";
 
 /** Enable with `VITE_DEBUG_UPLOAD=true` or in development builds (`import.meta.env.DEV`). */
 const UPLOAD_DEBUG_ENABLED =
@@ -4815,6 +4816,99 @@ export async function getAdminDashboardMetrics() {
       amount: dashboardBidAmount(row),
       status: String(row.status ?? "Live"),
       createdAtMs: row.createdAtMs,
+    })),
+  };
+}
+
+async function dashboardCount(ref) {
+  const snapshot = await getCountFromServer(ref);
+  return snapshot.data().count ?? 0;
+}
+
+export async function getMagDashboardMetrics() {
+  const now = new Date();
+  const monthKeys = Array.from({ length: 6 }, (_, index) =>
+    dashboardMonthKey(dashboardMonthStart(now, index - 5)),
+  );
+
+  const categorySpecs = magCategoryCountSpecs();
+  const [
+    totalProducts,
+    galleryItems,
+    draftItems,
+    publishedBlogs,
+    activeGalleryItems,
+    products,
+    gallery,
+    drafts,
+    categoryCounts,
+  ] = await Promise.all([
+    dashboardCount(collection(db, "products")),
+    dashboardCount(collection(db, INSPIRATION_GALLERY_COLLECTION)),
+    dashboardCount(collection(db, PRODUCT_DRAFTS_COLLECTION)),
+    dashboardCount(query(collection(db, BLOG_POSTS_COLLECTION), where("status", "==", "published"))),
+    dashboardCount(query(collection(db, INSPIRATION_GALLERY_COLLECTION), where("status", "==", "active"))),
+    dashboardReadDocs("products", 500, ["updatedAt", "createdAt"]),
+    dashboardReadDocs(INSPIRATION_GALLERY_COLLECTION, 300, ["updatedAt", "createdAt"]),
+    dashboardReadDocs(PRODUCT_DRAFTS_COLLECTION, 200, ["updatedAt", "createdAt"]),
+    Promise.all(
+      categorySpecs.map((category) =>
+        dashboardCount(
+          query(collection(db, "products"), where(category.field, "==", category.value)),
+        ),
+      ),
+    ),
+  ]);
+
+  const coverage = categorySpecs.map((category, index) => ({
+    id: category.id,
+    label: category.label,
+    value: categoryCounts[index] ?? 0,
+  }));
+  const assignedProducts = coverage.reduce((sum, item) => sum + item.value, 0);
+  const unassigned = Math.max(0, totalProducts - assignedProducts);
+  const categoriesLive = coverage.filter((item) => item.value > 0).length;
+  const draftStatus = { draft: 0, review: 0, other: 0 };
+  drafts.forEach((row) => {
+    const status = dashboardStatusKey(row.status);
+    if (["pending", "pending_review", "review", "in_review"].includes(status)) draftStatus.review += 1;
+    else if (status === "draft") draftStatus.draft += 1;
+    else draftStatus.other += 1;
+  });
+
+  return {
+    generatedAtIso: now.toISOString(),
+    cards: {
+      totalProducts: { value: totalProducts, caption: "products available for catalog management" },
+      galleryItems: { value: galleryItems, caption: `${activeGalleryItems} currently active` },
+      draftItems: { value: draftItems, caption: `${draftStatus.review} awaiting review` },
+      publishedBlogs: { value: publishedBlogs, caption: "published website articles" },
+    },
+    totals: {
+      categoriesLive,
+      categoryCount: coverage.length,
+      unassigned,
+      activeGalleryItems,
+      draftItems,
+      publishedBlogs,
+    },
+    series: {
+      labels: monthKeys.map(dashboardLabelDate),
+      productMonthCounts: dashboardCountByMonth(products, monthKeys),
+      galleryMonthCounts: dashboardCountByMonth(gallery, monthKeys),
+    },
+    contentStatus: [
+      { label: "Active gallery", value: activeGalleryItems },
+      { label: "Draft queue", value: draftItems },
+      { label: "Published blogs", value: publishedBlogs },
+    ],
+    categoryCoverage: coverage,
+    recentProducts: products.slice(0, 8).map((row) => ({
+      id: row.id,
+      title: String(row.title ?? row.name ?? "Untitled Product").trim() || "Untitled Product",
+      category: magCategoryLabelForRow(row),
+      status: String(row.status ?? "active").trim() || "active",
+      updatedAtMs: row.createdAtMs,
     })),
   };
 }
