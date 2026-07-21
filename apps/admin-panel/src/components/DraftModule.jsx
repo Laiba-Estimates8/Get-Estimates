@@ -27,6 +27,46 @@ function firstDraftTextValue(...values) {
   return "";
 }
 
+function normalizeDraftFilterText(value) {
+  return String(value ?? "").trim().toLowerCase();
+}
+
+function draftCategoryTokens(...values) {
+  const tokens = new Set();
+  for (const value of values) {
+    const raw = normalizeDraftFilterText(value);
+    if (!raw) continue;
+    const spaced = raw
+      .replace(/&/g, " and ")
+      .replace(/[_-]+/g, " ")
+      .replace(/[^a-z0-9]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    const compact = spaced.replace(/\s+/g, "");
+    const snake = spaced.replace(/\s+/g, "_");
+    for (const token of [raw, spaced, compact, snake]) {
+      if (token) tokens.add(token);
+    }
+    const words = spaced.split(" ").filter(Boolean);
+    if (words.length) {
+      const last = words[words.length - 1];
+      if (last.length > 3 && last.endsWith("s")) {
+        const singular = [...words.slice(0, -1), last.slice(0, -1)].join(" ");
+        tokens.add(singular);
+        tokens.add(singular.replace(/\s+/g, ""));
+        tokens.add(singular.replace(/\s+/g, "_"));
+      }
+    }
+    const withoutAnd = spaced.replace(/\band\b/g, " ").replace(/\s+/g, " ").trim();
+    if (withoutAnd && withoutAnd !== spaced) {
+      tokens.add(withoutAnd);
+      tokens.add(withoutAnd.replace(/\s+/g, ""));
+      tokens.add(withoutAnd.replace(/\s+/g, "_"));
+    }
+  }
+  return tokens;
+}
+
 function DraftQueueStat({ label, value, tone = "default" }) {
   const toneClass =
     tone === "accent"
@@ -241,9 +281,30 @@ export default function DraftModule() {
 
   // Filter drafts based on search query and category selector
   const filteredDrafts = useMemo(() => {
+    const selectedMainCategory = taxonomy?.mainCategories?.find((cat) => cat.id === selectedCategory);
+    const selectedSubCategories = Object.values(taxonomy?.subCategoriesByMain || {})
+      .flat()
+      .filter((cat) => cat?.id === selectedCategory || cat?.label === selectedMainCategory?.label);
+    const selectedCategoryTokens = draftCategoryTokens(
+      selectedCategory,
+      selectedMainCategory?.id,
+      selectedMainCategory?.label,
+      ...selectedSubCategories.flatMap((cat) => [cat?.id, cat?.label]),
+    );
     return items.filter((item) => {
+      const itemCategoryTokens = draftCategoryTokens(
+        item.categoryId,
+        item.category,
+        item.categoryLabel,
+        item.subCategoryId,
+        item.subCategory,
+        item.subCategoryLabel,
+        item.tag,
+        ...(Array.isArray(item.tags) ? item.tags : []),
+      );
       const matchesCategory =
-        selectedCategory === "all" || item.categoryId === selectedCategory;
+        selectedCategory === "all" ||
+        [...selectedCategoryTokens].some((selected) => itemCategoryTokens.has(selected));
 
       const q = searchQuery.toLowerCase().trim();
       const searchable = [
@@ -267,7 +328,7 @@ export default function DraftModule() {
 
       return matchesCategory && matchesSearch;
     });
-  }, [items, selectedCategory, searchQuery]);
+  }, [items, selectedCategory, searchQuery, taxonomy]);
 
   const selectedDrafts = useMemo(() => {
     const chosen = Object.entries(selectedIds)
