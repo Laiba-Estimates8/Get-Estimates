@@ -1,69 +1,45 @@
 #!/bin/bash
-set -e
+set -euo pipefail
 
 echo "🚀 Deploying Dashboard to Vercel..."
 echo ""
 
-cd apps/dashboard
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
-required_vars=(
-  "DASHBOARD_ADMIN_USERNAME"
-  "DASHBOARD_ADMIN_PASSWORD"
-  "DASHBOARD_SESSION_SECRET"
-  "MONITORING_DASHBOARD_API_KEY"
-  "MONITORING_BACKEND_URL"
-)
-
-missing_vars=()
-for var_name in "${required_vars[@]}"; do
-  if [ -z "${!var_name}" ]; then
-    missing_vars+=("${var_name}")
-  fi
-done
-
-if [ ${#missing_vars[@]} -gt 0 ]; then
-  echo "❌ Missing required dashboard env vars:"
-  printf ' - %s\n' "${missing_vars[@]}"
-  echo ""
-  echo "Provide these values in your shell or Vercel project env before deploy."
-  exit 1
-fi
-
-# Step 1: Install dependencies
-echo "📦 Installing dependencies..."
-npm install
-
-# Step 2: Build Next.js
-echo "🔨 Building Next.js..."
-npm run build
-
-# Step 3: Deploy to Vercel
-echo "📤 Deploying to Vercel..."
+cd "${REPO_ROOT}"
 
 # Check if Vercel CLI is installed
-if ! command -v vercel &> /dev/null; then
-    echo "📥 Installing Vercel CLI..."
-    npm install -g vercel
+if command -v vercel &> /dev/null; then
+  VERCEL_CMD=(vercel)
+else
+  VERCEL_CMD=(npx vercel@latest)
 fi
 
-# Deploy to production using the current Vercel CLI session or VERCEL_TOKEN if set
-if [ -n "${VERCEL_TOKEN}" ]; then
-  vercel deploy --prod \
-    --token "${VERCEL_TOKEN}" \
-    --name monitoring-dashboard \
-    --confirm
-else
-  vercel deploy --prod \
-    --name monitoring-dashboard \
-    --confirm
+VERCEL_PROJECT_ARGS=(--project dashboard)
+VERCEL_AUTH_ARGS=()
+if [ -n "${VERCEL_TOKEN:-}" ]; then
+  VERCEL_PROJECT_ARGS+=(--token "${VERCEL_TOKEN}")
+  VERCEL_AUTH_ARGS+=(--token "${VERCEL_TOKEN}")
 fi
+
+echo "🔎 Checking Vercel project settings..."
+"${VERCEL_CMD[@]}" project inspect dashboard "${VERCEL_AUTH_ARGS[@]}" | sed -n '1,24p'
+
+echo ""
+echo "🔨 Building dashboard with Vercel project settings..."
+"${VERCEL_CMD[@]}" build "${VERCEL_PROJECT_ARGS[@]}" --prod --yes
+
+echo ""
+echo "📤 Deploying prebuilt dashboard output to Vercel..."
+"${VERCEL_CMD[@]}" deploy "${VERCEL_PROJECT_ARGS[@]}" --prebuilt --prod --yes
 
 echo ""
 echo "✅ Dashboard deployment complete!"
 echo ""
-echo "Dashboard URL: https://monitoring-bridge.vercel.app"
+echo "Dashboard URL: https://metrics.getestimates.pk"
 echo ""
 echo "Next steps:"
-echo "1. Integrate Mobile SDK into homeowner/fabricator apps"
+echo "1. Confirm the Vercel project Root Directory remains security-monitoring-bridge/apps/dashboard"
 echo "2. Monitor errors in production dashboard"
 echo ""
