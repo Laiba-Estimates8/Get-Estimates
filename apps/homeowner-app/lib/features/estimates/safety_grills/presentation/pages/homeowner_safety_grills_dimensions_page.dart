@@ -245,6 +245,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
   }
 
   Future<void> _restoreDraft(Map<String, dynamic> args) async {
+    if (_isBoardEstimateRoute(args)) return;
     final hasExplicitPrefill =
         RouteArgs.string(args, 'prefillEstimateName')?.trim().isNotEmpty ==
             true ||
@@ -285,6 +286,9 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
 
   Future<void> _saveDraft() {
     final args = RouteArgs.fromContext(context);
+    if (_isBoardEstimateRoute(args)) {
+      return Future<void>.value();
+    }
     return HomeownerEstimateFeatureAccess.saveDraft(
       draftId: _draftFlowType(args),
       flowType: _draftFlowType(args),
@@ -305,6 +309,12 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
   static double _parseFeetNumeric(String raw) {
     final normalized = raw.replaceAll(RegExp(r'[^0-9.]'), '');
     return double.tryParse(normalized) ?? 0;
+  }
+
+  bool _isBoardEstimateRoute(Map<String, dynamic> args) {
+    final boardEstimateId = RouteArgs.string(args, 'boardEstimateId');
+    return RouteArgs.boolValue(args, 'boardEstimateMode') == true ||
+        (boardEstimateId?.startsWith('board-estimate-') ?? false);
   }
 
   /// Width/length and height must be greater than 0; main gate needs pillar.
@@ -333,7 +343,9 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
         context,
       ),
       statusBarForegroundColor: isDark ? Colors.white : Colors.black,
-      resizeToAvoidBottomInset: true,
+      // This route positions its floating wizard footer from viewInsets. Keeping
+      // Scaffold resizing enabled would apply the keyboard height twice.
+      resizeToAvoidBottomInset: false,
       builder: (context, data) {
         _pageData = data;
         final contentWidth = homeOwnerConstrainedContentWidth(
@@ -478,8 +490,8 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
             controller: _lengthController,
             feetController: _lengthFeetController,
             inchesController: _lengthInchesController,
-            useFeetInchesEntry: !isMainGateFlow,
-            hintText: 'Feet & inches',
+            useFeetInchesEntry: false,
+            hintText: '0ft',
             onFeetInchesChanged: () =>
                 _updateMainDimensionFromSplit(isLength: true),
           ),
@@ -490,8 +502,8 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
             controller: _heightController,
             feetController: _heightFeetController,
             inchesController: _heightInchesController,
-            useFeetInchesEntry: !isMainGateFlow,
-            hintText: 'Feet & inches',
+            useFeetInchesEntry: false,
+            hintText: '0ft',
             onFeetInchesChanged: () =>
                 _updateMainDimensionFromSplit(isLength: false),
           ),
@@ -686,10 +698,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
               Expanded(
                 child: TextField(
                   controller: _estimateNameController,
-                  scrollPadding: EdgeInsets.only(
-                    bottom:
-                        MediaQuery.viewInsetsOf(context).bottom + data.sy(24),
-                  ),
+                  scrollPadding: _keyboardAwareFieldScrollPadding(data),
                   decoration: InputDecoration(
                     hintText: 'Enter name..',
                     hintStyle: TextStyle(
@@ -1028,9 +1037,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
             child: TextField(
               controller: controller,
               focusNode: focusNode,
-              scrollPadding: EdgeInsets.only(
-                bottom: MediaQuery.viewInsetsOf(context).bottom + data.sy(24),
-              ),
+              scrollPadding: _keyboardAwareFieldScrollPadding(data),
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
@@ -1084,6 +1091,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                   height: data.sy(49).clamp(46.0, 50.0),
                   child: TextField(
                     controller: feetController,
+                    scrollPadding: _keyboardAwareFieldScrollPadding(data),
                     keyboardType: TextInputType.number,
                     inputFormatters: <TextInputFormatter>[
                       FilteringTextInputFormatter.digitsOnly,
@@ -1116,6 +1124,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                   height: data.sy(49).clamp(46.0, 50.0),
                   child: TextField(
                     controller: inchesController,
+                    scrollPadding: _keyboardAwareFieldScrollPadding(data),
                     keyboardType: TextInputType.number,
                     inputFormatters: <TextInputFormatter>[
                       FilteringTextInputFormatter.digitsOnly,
@@ -1153,6 +1162,15 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
             ],
           ),
       ],
+    );
+  }
+
+  EdgeInsets _keyboardAwareFieldScrollPadding(ResponsivePageData data) {
+    return EdgeInsets.only(
+      bottom:
+          data.keyboardBottomInset +
+          data.homeOwnerShellNavOverlayHeight(context) +
+          data.sy(24),
     );
   }
 
@@ -1227,6 +1245,9 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                     'ceilingRoomId',
                   )!.trim(),
                 if (isDoorFlow) 'flowKind': flowKind,
+                if (_isBoardEstimateRoute(args)) 'boardEstimateMode': true,
+                if (RouteArgs.string(args, 'boardEstimateId') != null)
+                  'boardEstimateId': RouteArgs.string(args, 'boardEstimateId'),
                 'folderIconId': _selectedFolderIconId,
                 if (isMainGate) 'automaticGate': _automaticGate,
                 if (productId != null && productId.isNotEmpty)
@@ -1237,7 +1258,11 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                     args['materialPricePerSqft'] != null)
                   'materialPricePerSqft': args['materialPricePerSqft'],
               };
-              if (existingDesignId != null && existingDesignId.isNotEmpty) {
+              final boardEstimateId = RouteArgs.string(args, 'boardEstimateId');
+              if (boardEstimateId != null && boardEstimateId.isNotEmpty) {
+                nextArgs['estimateDesignId'] = boardEstimateId;
+              } else if (existingDesignId != null &&
+                  existingDesignId.isNotEmpty) {
                 nextArgs['estimateDesignId'] = existingDesignId;
               } else {
                 nextArgs['estimateSessionId'] =

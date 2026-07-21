@@ -68,6 +68,15 @@ class SavedEstimatesRepositoryImpl implements SavedEstimatesRepository {
       return false;
     }
 
+    if (existing.detailPayload['boardEstimateMode'] == true ||
+        existing.localId.startsWith('board-estimate-')) {
+      await _localDatasource.deleteSavedEstimate(
+        scope: scope,
+        localId: designId,
+      );
+      return true;
+    }
+
     if (scope.isGuest ||
         existing.remoteId == null ||
         existing.remoteId!.isEmpty) {
@@ -124,6 +133,11 @@ class SavedEstimatesRepositoryImpl implements SavedEstimatesRepository {
       final detailPayload = Map<String, dynamic>.from(doc.data);
       final localId = doc.designId;
       final existing = byLocalId[localId];
+      if (existing != null &&
+          (existing.detailPayload['boardEstimateMode'] == true ||
+              existing.localId.startsWith('board-estimate-'))) {
+        detailPayload['boardEstimateMode'] = true;
+      }
       final remoteId = doc.id;
       remoteIds.add(remoteId);
 
@@ -246,7 +260,13 @@ class SavedEstimatesRepositoryImpl implements SavedEstimatesRepository {
     if (nextFolderIconId != null && nextFolderIconId.isNotEmpty) {
       payload['folderIconId'] ??= nextFolderIconId;
     }
-    final syncStatus = scope.isUser
+    final boardEstimateMode =
+        payload['boardEstimateMode'] == true ||
+        designId.startsWith('board-estimate-');
+    if (boardEstimateMode) {
+      payload['boardEstimateMode'] = true;
+    }
+    final syncStatus = scope.isUser && !boardEstimateMode
         ? (existing == null || existing.remoteId == null
               ? EntitySyncStatus.pendingCreate
               : EntitySyncStatus.pendingUpdate)
@@ -262,13 +282,15 @@ class SavedEstimatesRepositoryImpl implements SavedEstimatesRepository {
       syncStatus: syncStatus,
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
-      syncedAt: scope.isUser ? existing?.syncedAt : now,
+      syncedAt: scope.isUser && !boardEstimateMode ? existing?.syncedAt : now,
     );
     await _localDatasource.upsertSavedEstimate(model);
     if (triggerGlow) {
       _store.triggerGlow();
     }
-    if (scope.isUser) {
+    if (boardEstimateMode) {
+      await _cancelSyncTasksForEstimate(ownerScope: scope, localId: designId);
+    } else if (scope.isUser) {
       await _replaceSyncTasksForEstimate(
         ownerScope: scope,
         localId: designId,
@@ -384,6 +406,24 @@ class SavedEstimatesRepositoryImpl implements SavedEstimatesRepository {
             ),
           );
     });
+  }
+
+  Future<void> _cancelSyncTasksForEstimate({
+    required HomeownerOwnerScope ownerScope,
+    required String localId,
+  }) {
+    return (_database.delete(_database.syncTaskRecords)..where(
+          (row) =>
+              row.ownerScopeType.equals(ownerScope.scopeTypeValue) &
+              row.ownerScopeId.equals(ownerScope.id) &
+              row.entityType.equals(_savedEstimateEntityType) &
+              row.entityLocalId.equals(localId) &
+              row.status.isNotIn(<String>[
+                SyncTaskStatus.completed.name,
+                SyncTaskStatus.cancelled.name,
+              ]),
+        ))
+        .go();
   }
 
   String? _extractFolderIconId(Map<String, dynamic> payload) {

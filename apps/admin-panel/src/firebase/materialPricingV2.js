@@ -6,7 +6,6 @@ export const SIMPLE_CATEGORY_PRICING_LINES = Object.freeze([
   { id: "railings_grills.default", label: "Railings & Grills (legacy fallback)", pricePerSqft: 2160 },
   { id: "main_gates.default", label: "Main Gates", pricePerSqft: 2160 },
   { id: "ceilings.default", label: "Ceilings", pricePerSqft: 2160 },
-  { id: "wardrobe_panels.aluminum", label: "Wardrobe Panels · Aluminum base", pricePerSqft: 2160 },
 ]);
 
 /** Keeps required pricing lines present while preserving saved admin values and custom rows. */

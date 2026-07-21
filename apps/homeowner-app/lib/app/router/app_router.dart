@@ -10,6 +10,7 @@ import 'package:app/features/auth/presentation/pages/login_signup_page_five_otp_
 import 'package:app/features/auth/presentation/pages/login_signup_page_six_sign_in.dart';
 import 'package:app/features/build_boards/presentation/pages/homeowner_build_boards_page.dart';
 import 'package:app/features/build_boards/presentation/pages/homeowner_build_categories_page.dart';
+import 'package:app/features/build_boards/domain/entities/build_board.dart';
 import 'package:app/features/fabricator_hub/presentation/pages/fabricator_interface_page.dart';
 import 'package:app/features/estimates/main_gate/presentation/pages/homeowner_lets_calculate_page.dart';
 import 'package:app/features/estimates/main_gate/presentation/pages/homeowner_lets_calculate_doors_gate_page.dart';
@@ -114,6 +115,8 @@ class AppRouter {
   static const homeOwnerBuildBoards = '/role/home-owner/build-boards';
   static const homeOwnerBuildCategories =
       '/role/home-owner/build-boards/categories';
+  static const homeOwnerBuildCategoryFolder =
+      '/role/home-owner/build-boards/category-folder';
   static const homeOwnerWindowEstimate =
       '/role/home-owner/page-2-window-estimate';
   static const homeOwnerWindowEstimateDetails =
@@ -415,7 +418,12 @@ class AppRouter {
       case homeOwnerExteriorPlotSizes:
         return const HomeOwnerExteriorPlotSizesPage();
       case homeOwnerCeilings:
-        return const HomeOwnerCeilingsPage();
+        final args = RouteArgs.fromObject(arguments);
+        return HomeOwnerCeilingsPage(
+          boardEstimateMode:
+              RouteArgs.boolValue(args, 'boardEstimateMode') ?? false,
+          boardEstimateId: RouteArgs.string(args, 'boardEstimateId'),
+        );
       case homeOwnerSafetyGrills:
         return const HomeOwnerSafetyGrillsPage();
       case homeOwnerSafetyGrillsDimensions:
@@ -449,9 +457,15 @@ class AppRouter {
             args,
             'savedEstimateFirestoreDocId',
           ),
+          boardEstimateMode:
+              RouteArgs.boolValue(args, 'boardEstimateMode') ?? false,
         );
       case homeOwnerMainGateEstimate:
         final args = RouteArgs.fromObject(arguments);
+        final estimateDesignId = RouteArgs.string(args, 'estimateDesignId');
+        final boardEstimateMode =
+            RouteArgs.boolValue(args, 'boardEstimateMode') == true ||
+            (estimateDesignId?.startsWith('board-estimate-') ?? false);
         return HomeOwnerMainGateEstimatePage(
           estimateName: RouteArgs.string(args, 'estimateName') ?? 'Main Gate',
           lengthText: RouteArgs.string(args, 'length') ?? '0',
@@ -470,7 +484,7 @@ class AppRouter {
           inspirationDesignId: RouteArgs.string(args, 'inspirationDesignId'),
           productDescription: RouteArgs.string(args, 'productDescription'),
           estimateSessionId: RouteArgs.intValue(args, 'estimateSessionId'),
-          estimateDesignId: RouteArgs.string(args, 'estimateDesignId'),
+          estimateDesignId: estimateDesignId,
           folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(args),
           viewingSavedEstimate:
               RouteArgs.boolValue(args, 'viewingSavedEstimate') ?? false,
@@ -478,6 +492,7 @@ class AppRouter {
             args,
             'savedEstimateFirestoreDocId',
           ),
+          boardEstimateMode: boardEstimateMode,
         );
       case homeOwnerCeilingsEstimate:
         final args = RouteArgs.fromObject(arguments);
@@ -505,6 +520,8 @@ class AppRouter {
             args,
             'savedEstimateFirestoreDocId',
           ),
+          boardEstimateMode:
+              RouteArgs.boolValue(args, 'boardEstimateMode') ?? false,
         );
       case homeOwnerInspirationGallery:
         return const HomeOwnerInspirationGalleryPage();
@@ -531,7 +548,12 @@ class AppRouter {
             : HomeownerBuildCategoryMode.build;
         return HomeownerBuildCategoriesPage(
           mode: mode,
-          initialCategory: RouteArgs.string(args, 'initialCategory'),
+          parentBoardTitle: RouteArgs.string(args, 'parentBoardTitle'),
+          initialFolders: (args['initialFolders'] as List<dynamic>? ?? const [])
+              .whereType<BuildBoardFolder>()
+              .toList(growable: false),
+          onFoldersChanged:
+              args['onFoldersChanged'] as ValueChanged<List<BuildBoardFolder>>?,
         );
       case homeOwnerWindowEstimate:
         return const HomeOwnerWindowEstimatePage();
@@ -559,6 +581,8 @@ class AppRouter {
             args,
             'savedEstimateFirestoreDocId',
           ),
+          boardEstimateMode:
+              RouteArgs.boolValue(args, 'boardEstimateMode') ?? false,
         );
       case homeOwnerEstimatePreview:
         final args = RouteArgs.fromObject(arguments);

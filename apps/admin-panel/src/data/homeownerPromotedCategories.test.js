@@ -33,12 +33,184 @@ test("legacy wardrobe panel labels match Wardrobe Panels without leaking into Cl
   assert.equal(rowMatchesHomeownerPromotedCategory(row, "clothing_wardrobe"), false);
 });
 
+test("Kitchen Wardrobe labels override a stale Wardrobe Panels subcategory ID", () => {
+  const row = {
+    categoryId: "wardrobe_panels",
+    category: "Wardrobe & Panels",
+    subCategoryId: "aluminum_panel",
+    subCategory: "Kitchen Wardrobe",
+    title: "The Modular Kitchen",
+    tags: ["Wardrobes and Panels", "Kitchen Cabinets", "Kitchen Wardrobes"],
+  };
+
+  assert.equal(rowMatchesHomeownerPromotedCategory(row, "kitchen_wardrobe"), true);
+  assert.equal(rowMatchesHomeownerPromotedCategory(row, "aluminum_panel"), false);
+});
+
 test("canonical promoted category tags continue to match", () => {
   const row = {
     categoryId: "wardrobe_panels",
     tags: ["home_category:clothing_wardrobe"],
   };
   assert.equal(rowMatchesHomeownerPromotedCategory(row, "clothing_wardrobe"), true);
+});
+
+test("explicit Main Gate metadata is not overridden by an Entrance Door search tag", () => {
+  const row = {
+    categoryId: "doors_gate",
+    category: "Doors & Gate",
+    subCategoryId: "main_gate",
+    subCategory: "Main Gate",
+    tags: ["Main Gate", "Entrance Door", "Steel Gate"],
+  };
+
+  assert.equal(rowMatchesHomeownerPromotedCategory(row, "main_gate"), true);
+  assert.equal(rowMatchesHomeownerPromotedCategory(row, "entrance_door"), false);
+});
+
+test("products from another explicit parent category cannot leak through descriptive tags", () => {
+  const row = {
+    categoryId: "architecture",
+    category: "Architecture",
+    subCategoryId: "5_marla",
+    subCategory: "5 Marla",
+    tags: ["Entrance Door", "Front Facade"],
+  };
+
+  assert.equal(rowMatchesHomeownerPromotedCategory(row, "entrance_door"), false);
+  assert.equal(rowMatchesHomeownerPromotedCategory(row, "architecture"), true);
+});
+
+test("Architecture products cannot leak into Windows through a Windows search tag", () => {
+  const row = {
+    categoryId: "architecture",
+    category: "Architecture",
+    subCategoryId: "10_marla",
+    subCategory: "10 Marla",
+    title: "Mediterranean Ivory Villa",
+    tags: ["Architecture", "Windows", "Villa Design", "Residential Elevation"],
+  };
+
+  assert.equal(rowMatchesHomeownerPromotedCategory(row, "windows"), false);
+  assert.equal(rowMatchesHomeownerPromotedCategory(row, "architecture"), true);
+});
+
+test("Space Designer identity overrides stale Architecture metadata", () => {
+  const row = {
+    categoryId: "architecture",
+    category: "",
+    title: "Aqua Palace Restaurant",
+    description: "A premium example of Space Designer restaurant architecture with high ceilings and large windows.",
+    tags: ["Space Designer", "Restaurants", "Architecture", "Modern Interior"],
+  };
+
+  assert.equal(rowMatchesHomeownerPromotedCategory(row, "space_designer"), true);
+  assert.equal(rowMatchesHomeownerPromotedCategory(row, "architecture"), false);
+});
+
+test("visible Space Designer category excludes products from Architecture", () => {
+  const row = {
+    categoryId: "architecture",
+    category: "Space Designer",
+    subCategory: "Living Room",
+    title: "Modern Rustic Double-Height Living Room",
+    tags: ["Space Designer", "Architecture"],
+  };
+
+  assert.equal(rowMatchesHomeownerPromotedCategory(row, "space_designer"), true);
+  assert.equal(rowMatchesHomeownerPromotedCategory(row, "architecture"), false);
+});
+
+test("descriptive architecture wording cannot classify a Main Gate as Architecture", () => {
+  const row = {
+    categoryId: "doors_gate",
+    category: "Doors & Gate",
+    subCategoryId: "main_gate",
+    subCategory: "Main Gate",
+    title: "Classic Black Arched Estate Gate",
+    description: "A premium gate with architectural scrollwork.",
+    tags: ["Main Gate", "Architecture"],
+  };
+
+  assert.equal(rowMatchesHomeownerPromotedCategory(row, "main_gate"), true);
+  assert.equal(rowMatchesHomeownerPromotedCategory(row, "architecture"), false);
+});
+
+test("Railing identity overrides stale Architecture metadata", () => {
+  const row = {
+    categoryId: "architecture",
+    category: "",
+    title: "Panorama Frame Glass Balcony Railing",
+    description: "A premium addition to the Railings & Grills collection.",
+    tags: ["Railings & Grills", "Railings", "Glass Railing", "Architecture"],
+  };
+
+  assert.equal(rowMatchesHomeownerPromotedCategory(row, "railings"), true);
+  assert.equal(rowMatchesHomeownerPromotedCategory(row, "architecture"), false);
+});
+
+test("explicit Architecture design identity overrides a stale Railing parent ID", () => {
+  const row = {
+    categoryId: "railings_grills",
+    category: "",
+    subCategoryId: "railings",
+    subCategory: "",
+    title: "Serenova Estate",
+    description: "A prime example of contemporary Architecture design for a luxury residence.",
+    tags: ["Architecture", "Railings"],
+  };
+
+  assert.equal(rowMatchesHomeownerPromotedCategory(row, "architecture"), true);
+  assert.equal(rowMatchesHomeownerPromotedCategory(row, "railings"), false);
+});
+
+test("ordinary tags remain a fallback for legacy rows without subcategory metadata", () => {
+  const row = {
+    categoryId: "doors_gate",
+    category: "Doors & Gate",
+    tags: ["Entrance Door"],
+  };
+
+  assert.equal(rowMatchesHomeownerPromotedCategory(row, "entrance_door"), true);
+  assert.equal(rowMatchesHomeownerPromotedCategory(row, "main_gate"), false);
+});
+
+test("legacy Entrance Door products do not leak into Main Gates through conflicting tags", () => {
+  const row = {
+    categoryId: "doors_gate",
+    category: "Doors & Gate",
+    title: "Modern Heritage Entrance Door",
+    description: "A premium entrance door for luxury homes.",
+    tags: ["Doors & Gate", "Entrance Door", "Main Gate", "Luxury Interior"],
+  };
+
+  assert.equal(rowMatchesHomeownerPromotedCategory(row, "entrance_door"), true);
+  assert.equal(rowMatchesHomeownerPromotedCategory(row, "main_gate"), false);
+});
+
+test("legacy Main Gate descriptions resolve conflicting door tags to Main Gates", () => {
+  const row = {
+    categoryId: "doors_gate",
+    category: "Doors & Gate",
+    title: "Royal Arc Gate",
+    description: "This premium Main Gate provides a grand entrance.",
+    tags: ["Doors & Gate", "Main Gate", "Entrance Door"],
+  };
+
+  assert.equal(rowMatchesHomeownerPromotedCategory(row, "main_gate"), true);
+  assert.equal(rowMatchesHomeownerPromotedCategory(row, "entrance_door"), false);
+});
+
+test("conflicting legacy tags without product identity do not match two categories", () => {
+  const row = {
+    categoryId: "doors_gate",
+    category: "Doors & Gate",
+    title: "Heritage Collection",
+    tags: ["Main Gate", "Entrance Door"],
+  };
+
+  assert.equal(rowMatchesHomeownerPromotedCategory(row, "main_gate"), false);
+  assert.equal(rowMatchesHomeownerPromotedCategory(row, "entrance_door"), false);
 });
 
 test("promoted edit categories retain their Firebase parent and fixed subcategory", () => {

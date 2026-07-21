@@ -13,7 +13,9 @@ String savedEstimateDetailRoute(Map<String, dynamic> doc) {
   if (type.contains('entrance door') || type.contains('room door')) {
     return AppRouter.homeOwnerSafetyGrillsEstimate;
   }
-  if (type.contains('safety') || type.contains('grills')) {
+  if (type.contains('safety') ||
+      type.contains('grill') ||
+      type.contains('railing')) {
     return AppRouter.homeOwnerSafetyGrillsEstimate;
   }
   if (type.contains('aluminum') ||
@@ -32,6 +34,7 @@ Map<String, dynamic> savedEstimateOpenArguments(
   return {
     ...savedEstimateDetailArguments(doc),
     'viewingSavedEstimate': true,
+    if (doc['boardEstimateMode'] == true) 'boardEstimateMode': true,
     if (firestoreDocId != null && firestoreDocId.trim().isNotEmpty)
       'savedEstimateFirestoreDocId': firestoreDocId.trim(),
   };
@@ -124,7 +127,9 @@ Map<String, dynamic> savedEstimateDetailArguments(Map<String, dynamic> doc) {
         'materialPricePerSqft': doc['materialPricePerSqft'],
     };
   }
-  if (type.contains('safety') || type.contains('grills')) {
+  if (type.contains('safety') ||
+      type.contains('grill') ||
+      type.contains('railing')) {
     final preview = (doc['previewImageAsset'] ?? '').toString().trim();
     final pid = (doc['productId'] ?? '').toString().trim();
     return {
@@ -159,6 +164,10 @@ Map<String, dynamic> savedEstimateDetailArguments(Map<String, dynamic> doc) {
       'height': doc['heightText'] ?? '0',
       'panelCount': doc['panelCount'] ?? 1,
       'panelDrafts': doc['panelDrafts'] ?? [],
+      if ((doc['productId'] ?? '').toString().trim().isNotEmpty)
+        'productId': doc['productId'].toString().trim(),
+      if (doc['materialPricePerSqft'] != null)
+        'materialPricePerSqft': doc['materialPricePerSqft'],
       'folderIconId': EstimateFolderIcons.resolvedIdFromFirestoreMap(
         Map<String, dynamic>.from(doc),
       ),

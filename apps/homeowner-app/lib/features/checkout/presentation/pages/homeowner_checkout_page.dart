@@ -10,6 +10,7 @@ import 'package:app/features/checkout/domain/entities/checkout_payment_card.dart
 import 'package:app/features/checkout/domain/support/architecture_payment_terms.dart';
 import 'package:app/features/checkout/presentation/support/homeowner_checkout_feature_access.dart';
 import 'package:app/shared/widgets/home_owner_mint_sheet_layout.dart';
+import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:flutter/material.dart';
@@ -420,39 +421,14 @@ class _HomeOwnerCheckoutPageState extends State<HomeOwnerCheckoutPage> {
   }
 
   Future<void> _confirmRemove(CartItem item) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) {
-        return AlertDialog(
-          backgroundColor: Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-          ),
-          title: const Text('Remove item?'),
-          content: Text('Remove "${item.title}" from your cart?'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text(
-                'Cancel',
-                style: TextStyle(color: AppColors.mutedText),
-              ),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text(
-                'Remove',
-                style: TextStyle(
-                  color: Color(0xFFE6452F),
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        );
-      },
+    final confirmed = await AppMessagePopup.confirm(
+      context,
+      title: 'Remove item?',
+      message: 'Remove "${item.title}" from your cart?',
+      confirmLabel: 'Remove',
+      isDestructive: true,
     );
-    if (confirmed ?? false) {
+    if (confirmed) {
       _store.remove(item.id);
     }
   }

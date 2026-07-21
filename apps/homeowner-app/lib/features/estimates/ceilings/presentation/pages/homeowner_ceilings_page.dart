@@ -16,7 +16,14 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 /// Ceilings → room type → Inspiration Gallery → product → dimensions → estimate.
 class HomeOwnerCeilingsPage extends StatefulWidget {
-  const HomeOwnerCeilingsPage({super.key});
+  const HomeOwnerCeilingsPage({
+    super.key,
+    this.boardEstimateMode = false,
+    this.boardEstimateId,
+  });
+
+  final bool boardEstimateMode;
+  final String? boardEstimateId;
 
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
@@ -319,6 +326,10 @@ class _HomeOwnerCeilingsPageState extends State<HomeOwnerCeilingsPage> {
                               'flowKind': 'ceilings',
                               'flowLabel': item.label,
                               'ceilingRoomId': item.id,
+                              if (widget.boardEstimateMode)
+                                'boardEstimateMode': true,
+                              if (widget.boardEstimateId != null)
+                                'boardEstimateId': widget.boardEstimateId,
                             },
                           );
                         },

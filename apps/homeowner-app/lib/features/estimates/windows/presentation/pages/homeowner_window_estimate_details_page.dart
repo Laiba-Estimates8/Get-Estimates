@@ -182,6 +182,8 @@ class _HomeOwnerWindowEstimateDetailsPageState
   /// and signals the summary to push **Window type** → gallery → summary again.
   bool _dimsBridgeToType = false;
   bool _galleryFirstToSummary = false;
+  bool _boardEstimateMode = false;
+  String? _boardEstimateId;
   bool _showGalleryFirstAesthetics = false;
   String _galleryFirstDesignId = '';
   String _galleryFirstTitle = '';
@@ -380,6 +382,9 @@ class _HomeOwnerWindowEstimateDetailsPageState
           RouteArgs.boolValue(args, 'dimsBridgeToType') ?? false;
       _galleryFirstToSummary =
           RouteArgs.boolValue(args, 'galleryFirstToSummary') ?? false;
+      _boardEstimateMode =
+          RouteArgs.boolValue(args, 'boardEstimateMode') ?? false;
+      _boardEstimateId = RouteArgs.string(args, 'boardEstimateId');
       final fromMap = RouteArgs.intValue(args, 'windowCount');
       if (fromMap != null) requestedCount = fromMap;
       final fromSelected = RouteArgs.intValue(args, 'selectedWindowIndex');
@@ -575,7 +580,9 @@ class _HomeOwnerWindowEstimateDetailsPageState
   }
 
   Future<void> _saveFlowDraft() async {
-    if (!_didInitializeFromArgs || _isSavingRouteDraft) return;
+    if (_boardEstimateMode || !_didInitializeFromArgs || _isSavingRouteDraft) {
+      return;
+    }
     _isSavingRouteDraft = true;
     final payload = <String, dynamic>{
       'materialType': _selectedMaterial,
@@ -984,7 +991,7 @@ class _HomeOwnerWindowEstimateDetailsPageState
             fieldKey: 'Width',
             feetController: _widthFeetController,
             inchesController: _widthInchesController,
-            useFeetInchesEntry: true,
+            useFeetInchesEntry: false,
             onFeetInchesChanged: () =>
                 _updateMainDimensionFromSplit(isWidth: true),
           ),
@@ -1002,7 +1009,7 @@ class _HomeOwnerWindowEstimateDetailsPageState
             fieldKey: 'Height',
             feetController: _heightFeetController,
             inchesController: _heightInchesController,
-            useFeetInchesEntry: true,
+            useFeetInchesEntry: false,
             onFeetInchesChanged: () =>
                 _updateMainDimensionFromSplit(isWidth: false),
           ),
@@ -1489,7 +1496,7 @@ class _HomeOwnerWindowEstimateDetailsPageState
                   context,
                   AppRouter.homeOwnerWindowEstimateSummary,
                   arguments: {
-                    'designId': _galleryFirstDesignId,
+                    'designId': _boardEstimateId ?? _galleryFirstDesignId,
                     'title': _galleryFirstTitle.isNotEmpty
                         ? _galleryFirstTitle
                         : 'Window Design',
@@ -1504,6 +1511,7 @@ class _HomeOwnerWindowEstimateDetailsPageState
                     'materialType': _selectedMaterial,
                     'selectedWindowIndex': _selectedWindowIndex,
                     'folderIconId': _flowFolderIconId,
+                    if (_boardEstimateMode) 'boardEstimateMode': true,
                   },
                 );
                 return;
@@ -1534,6 +1542,9 @@ class _HomeOwnerWindowEstimateDetailsPageState
                   if (_flowEstimateName.isNotEmpty)
                     'estimateName': _flowEstimateName,
                   'folderIconId': _flowFolderIconId,
+                  if (_boardEstimateMode) 'boardEstimateMode': true,
+                  if (_boardEstimateId != null)
+                    'boardEstimateId': _boardEstimateId,
                 },
               );
             },

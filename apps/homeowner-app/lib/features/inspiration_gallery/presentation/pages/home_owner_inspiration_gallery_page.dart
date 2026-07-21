@@ -134,6 +134,9 @@ class _HomeOwnerInspirationGalleryPageState
   int _routeWindowPanelCount = 0;
   bool _routeWindowEstimatesPresent = false;
   String _routeExitRouteName = '';
+  bool _boardDesignMode = false;
+  final Set<String> _boardSavedDesignIds = <String>{};
+  ValueChanged<Map<String, dynamic>>? _onBoardDesignToggle;
   bool _routeArgsRead = false;
   InspirationProduct? _pendingRouteInspirationProduct;
   String? _pendingHomeSearchCategoryId;
@@ -183,6 +186,12 @@ class _HomeOwnerInspirationGalleryPageState
     final we = args['windowEstimates'];
     _routeWindowEstimatesPresent = we is List && we.isNotEmpty;
     _routeExitRouteName = RouteArgs.string(args, 'galleryExitRoute') ?? '';
+    _boardDesignMode = RouteArgs.boolValue(args, 'boardDesignMode') ?? false;
+    _boardSavedDesignIds.addAll(
+      RouteArgs.stringList(args, 'boardSavedDesignIds') ?? const <String>[],
+    );
+    _onBoardDesignToggle =
+        args['onBoardDesignToggle'] as ValueChanged<Map<String, dynamic>>?;
     _initPresetFiltersFromRoute();
     _ensureGallerySubscription();
     _loadGalleryItems();
@@ -1569,6 +1578,9 @@ class _HomeOwnerInspirationGalleryPageState
     final homeownerEstimateName = RouteArgs.string(args, 'estimateName');
     final homeownerFolderIconId =
         EstimateFolderIcons.resolvedIdFromArgumentsMap(args);
+    final boardEstimateMode =
+        RouteArgs.boolValue(args, 'boardEstimateMode') ?? false;
+    final boardEstimateId = RouteArgs.string(args, 'boardEstimateId');
     final selectedWindowIndexForGallery =
         RouteArgs.intValue(args, 'selectedWindowIndex') ?? 0;
     final isAluminumPanelFlow = flowKind == 'aluminumPanel';
@@ -1627,6 +1639,13 @@ class _HomeOwnerInspirationGalleryPageState
             homeownerEstimateName.trim().isNotEmpty)
           'homeownerEstimateName': homeownerEstimateName.trim(),
         'folderIconId': homeownerFolderIconId,
+        if (boardEstimateMode) 'boardEstimateMode': true,
+        'boardEstimateId': ?boardEstimateId,
+        if (_boardDesignMode) ...{
+          'boardDesignMode': true,
+          'boardDesignInitiallySaved': _boardSavedDesignIds.contains(item.id),
+          'onBoardDesignToggle': _toggleBoardDesignFromDetails,
+        },
         'selectedWindowIndex': selectedWindowIndexForGallery,
         if (isAluminumPanelFlow) ...{
           'panelCount': RouteArgs.intValue(args, 'panelCount') ?? 1,
@@ -1641,6 +1660,10 @@ class _HomeOwnerInspirationGalleryPageState
   }
 
   void _onToggleLike(_GalleryItemData item) {
+    if (_boardDesignMode) {
+      _toggleBoardDesignFromDetails(_boardDesignPayload(item));
+      return;
+    }
     setState(() {
       HomeownerInspirationFeatureAccess.toggleWishlist(
         designId: item.id,
@@ -1649,6 +1672,49 @@ class _HomeOwnerInspirationGalleryPageState
         productId: item.productId.trim().isEmpty ? null : item.productId.trim(),
       );
     });
+  }
+
+  void _toggleBoardDesignFromDetails(Map<String, dynamic> payload) {
+    final designId = payload['designId']?.toString() ?? '';
+    if (designId.isEmpty) return;
+    setState(() {
+      if (!_boardSavedDesignIds.add(designId)) {
+        _boardSavedDesignIds.remove(designId);
+      }
+    });
+    _onBoardDesignToggle?.call(payload);
+  }
+
+  Map<String, dynamic> _boardDesignPayload(_GalleryItemData item) {
+    final args = RouteArgs.fromContext(context);
+    final flowKind = RouteArgs.string(args, 'flowKind');
+    final flowLabel = RouteArgs.string(args, 'flowLabel');
+    final railingsGrillsLine = RouteArgs.string(args, 'railingsGrillsLine');
+    final routeArguments = <String, dynamic>{
+      'designId': item.id,
+      'productId': item.productId,
+      'title': item.title,
+      'previewImageUrl': item.imageUrl,
+      'fallbackImageUrl': item.fallbackImageUrl,
+      'galleryImageUrls': item.galleryImageUrls,
+      'architectureImageKinds': item.architectureImageKinds,
+      'architectureLayoutLocked': item.architectureLayoutLocked,
+      'description': item.description,
+      'descriptionHtml': item.descriptionHtml,
+      'displayTags': item.displayTags,
+      'technicalTags': item.allTags,
+      'flowKind': ?flowKind,
+      'flowLabel': ?flowLabel,
+      'railingsGrillsLine': ?railingsGrillsLine,
+      'hideProductActions': false,
+    };
+    return <String, dynamic>{
+      'designId': item.id,
+      'title': item.title,
+      'previewImageUrl': (item.imageUrl ?? '').trim(),
+      if (item.productId.trim().isNotEmpty) 'productId': item.productId.trim(),
+      'routeArguments': routeArguments,
+    };
   }
 
   @override
@@ -2105,8 +2171,12 @@ class _HomeOwnerInspirationGalleryPageState
                                             data: data,
                                             item: item,
                                             tileWidth: tileWidth,
-                                            isLiked: DesignWishlist.instance
-                                                .isSaved(item.id),
+                                            isLiked: _boardDesignMode
+                                                ? _boardSavedDesignIds.contains(
+                                                    item.id,
+                                                  )
+                                                : DesignWishlist.instance
+                                                      .isSaved(item.id),
                                             onTap: () =>
                                                 _onTapGalleryItem(item),
                                             onToggleLike: () =>

@@ -202,12 +202,13 @@ Future<void> _navigateHomeQuickTab(
     case 'aluminum_panel':
       await AppRouter.push(
         context,
-        AppRouter.homeOwnerAluminumPanels,
+        AppRouter.homeOwnerInspirationGallery,
         arguments: const {
           'flowKind': 'aluminumPanel',
           'flowLabel': 'Wardrobe Panels',
           'wardrobeSubCategoryId': 'aluminum_panel',
           'materialType': 'Aluminum',
+          'galleryFirstToMeasurements': true,
         },
       );
       return;
@@ -4858,15 +4859,15 @@ class _HeaderIcons extends StatelessWidget {
             ),
             if (hasUnread)
               Positioned(
-                right: -data.sr(2),
-                top: -data.sr(2),
+                right: data.sr(2),
+                top: data.sr(2),
                 child: Container(
                   width: data.sr(7).clamp(5.0, 9.0),
                   height: data.sr(7).clamp(5.0, 9.0),
                   decoration: BoxDecoration(
                     color: _applyScrollAlpha(Colors.red, alpha),
                     shape: BoxShape.circle,
-                    border: Border.all(color: surfaceColor, width: 1.5),
+                    border: Border.all(color: surfaceColor, width: 1.25),
                   ),
                 ),
               ),

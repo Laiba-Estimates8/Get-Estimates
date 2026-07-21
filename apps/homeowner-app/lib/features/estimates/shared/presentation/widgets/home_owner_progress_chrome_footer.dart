@@ -32,6 +32,9 @@ class HomeOwnerProgressChromeFooter extends StatelessWidget {
   final bool useViewPaddingBottomInset;
 
   double _resolveBottomInset(BuildContext context) {
+    // The keyboard already provides a safe lower boundary. Keeping the system
+    // gesture inset here would leave the floating bar visibly detached from it.
+    if (data.keyboardBottomInset > 0.5) return 0;
     if (useViewPaddingBottomInset) {
       final viewBottom = MediaQuery.viewPaddingOf(context).bottom;
       final paddingBottom = MediaQuery.paddingOf(context).bottom;

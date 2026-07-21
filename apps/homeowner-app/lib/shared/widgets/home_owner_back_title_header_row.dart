@@ -115,7 +115,9 @@ class _HomeOwnerBackTitleHeaderRowState
 
   @override
   void dispose() {
-    _overlayController.hide();
+    // The portal can detach before this state is disposed while the controller
+    // still reports isShowing. Calling hide in that gap asserts because the
+    // overlay no longer has a z-order entry; unmounting removes it safely.
     super.dispose();
   }
 

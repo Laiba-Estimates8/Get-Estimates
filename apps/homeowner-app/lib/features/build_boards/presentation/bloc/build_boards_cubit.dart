@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:app/features/build_boards/domain/entities/build_board.dart';
@@ -6,13 +7,14 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class BuildBoardsCubit extends Cubit<BuildBoardsState> {
-  BuildBoardsCubit({this._preferences})
+  BuildBoardsCubit({this._preferences, this._reconcileBoardEstimates})
     : super(const BuildBoardsState(isLoading: true)) {
     loadBoards();
   }
 
   static const _storageKey = 'homeowner.build_boards.v1';
   SharedPreferences? _preferences;
+  final Future<void> Function(Set<String> designIds)? _reconcileBoardEstimates;
 
   Future<void> loadBoards() async {
     try {
@@ -31,6 +33,7 @@ class BuildBoardsCubit extends Cubit<BuildBoardsState> {
           .where((board) => board.id.isNotEmpty)
           .toList(growable: false);
       emit(state.copyWith(boards: boards, isLoading: false, clearError: true));
+      _reconcileLinkedEstimateIds(boards);
     } catch (_) {
       emit(
         state.copyWith(
@@ -60,6 +63,18 @@ class BuildBoardsCubit extends Cubit<BuildBoardsState> {
     final snapshot = List<BuildBoard>.unmodifiable(boards);
     emit(state.copyWith(boards: snapshot, isAdding: false, clearError: true));
     _save(snapshot);
+    _reconcileLinkedEstimateIds(snapshot);
+  }
+
+  void _reconcileLinkedEstimateIds(List<BuildBoard> boards) {
+    final reconcile = _reconcileBoardEstimates;
+    if (reconcile == null) return;
+    final linkedIds = <String>{
+      for (final board in boards)
+        for (final folder in board.folders) ...folder.savedEstimateDesignIds,
+    };
+    if (linkedIds.isEmpty) return;
+    unawaited(reconcile(linkedIds));
   }
 
   void addBuildBoard(String title, String type, {String? category}) {
@@ -74,8 +89,8 @@ class BuildBoardsCubit extends Cubit<BuildBoardsState> {
                 ? 'Build from Scratch · $category'
                 : 'Custom project built from standard specifications')
           : (category != null
-                ? 'Remodel & Renovation · $category'
-                : 'Renovation or remodel project based on existing structure'),
+                ? 'Renovation & Designs · $category'
+                : 'Get inspirations for redesigning'),
       imageAsset: type == 'scratch'
           ? 'assets/images/home_owner_build_boards_icon.png'
           : null,
@@ -95,12 +110,23 @@ class BuildBoardsCubit extends Cubit<BuildBoardsState> {
     _commit(updated);
   }
 
+  void updateBoardFolders(String id, List<BuildBoardFolder> folders) {
+    final updated = state.boards.map((board) {
+      return board.id == id
+          ? board.copyWith(
+              folders: List<BuildBoardFolder>.unmodifiable(folders),
+            )
+          : board;
+    }).toList();
+    _commit(updated);
+  }
+
   void updateBoardCategory(String id, String category) {
     final updated = state.boards.map((board) {
       if (board.id != id) return board;
       final track = board.type == 'scratch'
           ? 'Build from Scratch'
-          : 'Remodel & Renovation';
+          : 'Renovation & Designs';
       return board.copyWith(
         title: category,
         category: category,
@@ -114,10 +140,23 @@ class BuildBoardsCubit extends Cubit<BuildBoardsState> {
     final index = state.boards.indexWhere((b) => b.id == id);
     if (index < 0) return;
     final original = state.boards[index];
+    final duplicateId = DateTime.now().microsecondsSinceEpoch.toString();
     final duplicate = original.copyWith(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      id: duplicateId,
       title: 'Copy of ${original.title}',
       createdAt: DateTime.now(),
+      folders: [
+        for (
+          var folderIndex = 0;
+          folderIndex < original.folders.length;
+          folderIndex++
+        )
+          original.folders[folderIndex].copyWith(
+            id: '$duplicateId-folder-$folderIndex',
+            savedEstimateDesignIds: const [],
+            savedDesigns: const [],
+          ),
+      ],
     );
     final updated = [...state.boards];
     updated.insert(index + 1, duplicate);

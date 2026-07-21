@@ -44,6 +44,7 @@ class HomeOwnerSafetyGrillsEstimatePage extends StatefulWidget {
     this.folderIconId = EstimateFolderIcons.defaultId,
     this.viewingSavedEstimate = false,
     this.savedEstimateFirestoreDocId,
+    this.boardEstimateMode = false,
   });
 
   static const _designWidth = 375.0;
@@ -72,6 +73,7 @@ class HomeOwnerSafetyGrillsEstimatePage extends StatefulWidget {
   final String folderIconId;
   final bool viewingSavedEstimate;
   final String? savedEstimateFirestoreDocId;
+  final bool boardEstimateMode;
 
   @override
   State<HomeOwnerSafetyGrillsEstimatePage> createState() =>
@@ -83,6 +85,10 @@ class _HomeOwnerSafetyGrillsEstimatePageState
   static const _fallbackPreviewImageAsset =
       'assets/images/placeholder_image.png';
   static const _defaultPricePerSqft = 15.0;
+  bool _boardEstimateSaved = false;
+
+  bool get _showSavedActions =>
+      widget.viewingSavedEstimate || _boardEstimateSaved;
   String get _adminPricingLineId {
     final label = (widget.flowLabel ?? '').trim().toLowerCase();
     return label.contains('railing')
@@ -98,6 +104,7 @@ class _HomeOwnerSafetyGrillsEstimatePageState
 
   double _ratePerSqft = 0;
   bool _rateReady = false;
+  bool _rateUnavailable = false;
   MaterialEstimateRateSource _rateSource =
       MaterialEstimateRateSource.codeFallback;
   MaterialEstimatePricingSubscription? _pricingSub;
@@ -133,11 +140,20 @@ class _HomeOwnerSafetyGrillsEstimatePageState
       productId: widget.productId,
       adminPricingLineId: _adminPricingLineId,
       codeFallbackPerSqft: _defaultPricePerSqft,
+      requireProductPrice: true,
+      onProductPriceUnavailable: () {
+        if (!mounted) return;
+        setState(() {
+          _rateReady = false;
+          _rateUnavailable = true;
+        });
+      },
       onChanged: (rate, source) {
         if (!mounted) return;
         setState(() {
           _ratePerSqft = rate;
           _rateReady = true;
+          _rateUnavailable = false;
           _rateSource = source;
         });
       },
@@ -166,7 +182,9 @@ class _HomeOwnerSafetyGrillsEstimatePageState
     if (_rateReady) return true;
     AppMessagePopup.show(
       context,
-      message: 'Resolving material price… please try again in a moment.',
+      message: _rateUnavailable
+          ? 'This product does not have an estimate price yet.'
+          : 'Resolving material price… please try again in a moment.',
     );
     return false;
   }
@@ -192,7 +210,9 @@ class _HomeOwnerSafetyGrillsEstimatePageState
                 homeOwnerTabletInset(data),
                 data.sy(59),
                 homeOwnerTabletInset(data),
-                data.homeOwnerShellNavOverlayHeight(context),
+                widget.boardEstimateMode
+                    ? data.sy(24)
+                    : data.homeOwnerShellNavOverlayHeight(context),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -207,25 +227,27 @@ class _HomeOwnerSafetyGrillsEstimatePageState
                     total: total,
                     ratePerSqft: ratePerSqft,
                     rateReady: _rateReady,
+                    rateUnavailable: _rateUnavailable,
                   ),
                   SizedBox(height: data.sy(16)),
                   _buildBottomActions(data),
                 ],
               ),
             ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: HomeOwnerBottomNav(
-                data: data,
-                activeTab: HomeOwnerNavTab.home,
-                disableActiveState: true,
-                useViewPaddingBottomInset: true,
-                onTabSelected: (i) =>
-                    HomeOwnerBottomNav.navigateToDashboardTab(context, i),
+            if (!widget.boardEstimateMode)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: HomeOwnerBottomNav(
+                  data: data,
+                  activeTab: HomeOwnerNavTab.home,
+                  disableActiveState: true,
+                  useViewPaddingBottomInset: true,
+                  onTabSelected: (i) =>
+                      HomeOwnerBottomNav.navigateToDashboardTab(context, i),
+                ),
               ),
-            ),
           ],
         );
       },
@@ -260,6 +282,7 @@ class _HomeOwnerSafetyGrillsEstimatePageState
     required double total,
     required double ratePerSqft,
     required bool rateReady,
+    required bool rateUnavailable,
   }) {
     return Container(
       width: double.infinity,
@@ -350,7 +373,16 @@ class _HomeOwnerSafetyGrillsEstimatePageState
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                  if (!rateReady)
+                  if (rateUnavailable)
+                    Text(
+                      'Price unavailable',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: data.sp(16).clamp(14.0, 16.0),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    )
+                  else if (!rateReady)
                     SizedBox(
                       width: data.sr(28),
                       height: data.sr(28),
@@ -424,7 +456,7 @@ class _HomeOwnerSafetyGrillsEstimatePageState
   }
 
   Widget _buildBottomActions(ResponsivePageData data) {
-    if (widget.viewingSavedEstimate) {
+    if (_showSavedActions) {
       final pillR = data.sr(18).clamp(16.0, 22.0);
       final actionH = data.sy(50).clamp(46.0, 54.0);
       return Column(
@@ -479,13 +511,41 @@ class _HomeOwnerSafetyGrillsEstimatePageState
               ),
             ],
           ),
+          if (!widget.boardEstimateMode) ...[
+            SizedBox(height: data.sy(12)),
+            HomeOwnerMarketplaceCtaButton(
+              data: data,
+              posted: _marketplacePosted,
+              onPost: _postInMarketplace,
+              borderRadius: pillR,
+              height: data.sy(50).clamp(46.0, 54.0),
+            ),
+          ],
+        ],
+      );
+    }
+
+    if (widget.boardEstimateMode) {
+      return Column(
+        children: [
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: _saveEstimate,
+              icon: const Icon(Icons.bookmark_add_outlined),
+              label: const Text('Save in your board'),
+            ),
+          ),
           SizedBox(height: data.sy(12)),
-          HomeOwnerMarketplaceCtaButton(
-            data: data,
-            posted: _marketplacePosted,
-            onPost: _postInMarketplace,
-            borderRadius: pillR,
-            height: data.sy(50).clamp(46.0, 54.0),
+          SizedBox(
+            width: double.infinity,
+            child: _outlineActionButton(
+              data,
+              icon: Icons.download_rounded,
+              svgAsset: 'assets/images/material-symbols_download.svg',
+              label: 'Download & Share',
+              onTap: _downloadAndShare,
+            ),
           ),
         ],
       );
@@ -608,34 +668,30 @@ class _HomeOwnerSafetyGrillsEstimatePageState
         'prefillHeight': widget.heightText,
         'existingEstimateDesignId': _designId,
         'prefillFolderIconId': widget.folderIconId,
+        if (widget.boardEstimateMode) 'boardEstimateMode': true,
       },
     );
   }
 
   Future<void> _confirmDeleteSavedEstimate() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete estimate?'),
-        content: const Text(
-          'This removes the estimate from My Estimates on this device and from the cloud if you are signed in.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+    final ok = await AppMessagePopup.confirm(
+      context,
+      title: 'Delete estimate?',
+      message: widget.boardEstimateMode
+          ? 'This permanently removes the estimate from this Build Board.'
+          : 'This removes the estimate from My Estimates on this device and from the cloud if you are signed in.',
+      confirmLabel: 'Delete',
+      isDestructive: true,
     );
-    if (ok != true || !mounted) return;
+    if (!ok || !mounted) return;
 
     final docId = widget.savedEstimateFirestoreDocId?.trim();
     try {
+      if (widget.boardEstimateMode) {
+        await HomeownerEstimateFeatureAccess.deleteEstimate(_designId);
+        if (mounted) Navigator.of(context).pop();
+        return;
+      }
       await const SavedEstimateCloudService().deleteEstimate(
         designId: _designId,
         savedEstimateFirestoreDocId: docId,
@@ -789,6 +845,7 @@ class _HomeOwnerSafetyGrillsEstimatePageState
       'heightText': widget.heightText,
       'total': total,
       'materialPricePerSqft': ratePerSqft,
+      if (widget.boardEstimateMode) 'boardEstimateMode': true,
     };
     final pImg = widget.previewImageAsset?.trim();
     if (pImg != null && pImg.isNotEmpty) {
@@ -831,7 +888,11 @@ class _HomeOwnerSafetyGrillsEstimatePageState
           : null,
       materialPricePerSqft: _ratePerSqft,
       detailPayload: payload,
+      triggerGlow: !widget.boardEstimateMode,
     );
+    if (widget.boardEstimateMode) {
+      return true;
+    }
     final result = await const SavedEstimateCloudService().saveEstimate(
       designId: _designId,
       title: title,
@@ -877,6 +938,7 @@ class _HomeOwnerSafetyGrillsEstimatePageState
           'estimateDesignId': widget.estimateDesignId,
         'folderIconId': widget.folderIconId,
         if (widget.viewingSavedEstimate) 'viewingSavedEstimate': true,
+        if (widget.boardEstimateMode) 'boardEstimateMode': true,
         if (widget.savedEstimateFirestoreDocId != null)
           'savedEstimateFirestoreDocId': widget.savedEstimateFirestoreDocId,
       },
@@ -885,6 +947,13 @@ class _HomeOwnerSafetyGrillsEstimatePageState
 
   Future<void> _saveEstimate() async {
     if (!_ensureRateReadyForActions()) return;
+    if (widget.boardEstimateMode) {
+      await _saveEstimateToFirebaseAndLocal();
+      if (!mounted) return;
+      setState(() => _boardEstimateSaved = true);
+      await AppSuccessFeedback.show(context, 'Estimate saved in your board.');
+      return;
+    }
     if (!HomeownerAuthGate.isAuthenticated) {
       await HomeownerAuthGate.requireAuth(
         context,
