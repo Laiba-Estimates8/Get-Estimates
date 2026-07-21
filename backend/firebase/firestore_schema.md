@@ -22,6 +22,7 @@ This document describes the current shared Firestore contract exposed by the roo
 | --- | --- | --- | --- | --- | --- | --- |
 | `users/{uid}` | Identity, profile, role lookup | homeowner, fabricator, admin-panel, office_suite, website | stable | direct | no dedicated composite index | Firebase Auth `uid`; role and roles array drive shared authorization |
 | `app_config/{docId}` | Shared runtime configuration | admin-panel, office_suite, website, apps with remote config reads | stable | direct | no | Admin-managed config document ids |
+| `app_config/material_pricing` | Shared estimate pricing for Windows and area-based estimate categories | homeowner, admin-panel | stable | direct | no | Admin-managed singleton; public client reads |
 | `categories/{categoryId}` | Shared product/category taxonomy | homeowner, fabricator, admin-panel | stable | direct | no | Shared category id |
 | `products/{productId}` | Product catalog | homeowner, fabricator, admin-panel | stable | direct | no | Shared product id |
 | `product_drafts/{draftId}` | Admin-side product drafting | admin-panel | transitional | direct | no | Draft id; elevated roles only |
@@ -29,7 +30,12 @@ This document describes the current shared Firestore contract exposed by the roo
 Important fields:
 
 - `users`: `role`, `roles`, app-facing profile fields, admin flags
-- `app_config`: app-level config fragments
+- `app_config`: app-level config fragments. `material_pricing` includes
+  `meshSlidingPkrSqft` and `meshZigzagHingedPkrSqft` as PKR-per-square-foot
+  rates for Sliding Mesh and Open Hinged Zigzag Fly Mesh respectively, plus
+  `lines[]` entries for `main_gates.default`, `railings.default`,
+  `safety_grills.default`, `railings_grills.default` (legacy fallback),
+  `ceilings.default`, and `wardrobe_panels.aluminum`.
 - `categories` and `products`: catalog metadata consumed by estimate and gallery flows
 
 ## Public Intake And Marketing
@@ -79,7 +85,7 @@ Required indexes:
 Important fields:
 
 - `bids`: `customerId`, `vendorId`, `status`, `createdAt`
-- `bid_projects`: `homeownerId`, `designId`, `homeownerCity`, `homeownerCityNormalized`, category and project context
+- `bid_projects`: `homeownerId`, `designId`, `homeownerCity`, `homeownerCityNormalized`, category and project context; `estimatePayload` carries immutable posted dimensions, selections, pricing source/rate, and `budgetPkr`
 - `responses`: `vendorId`, bid amount/state, timestamps
 - `messages`: `senderId`, `text`, `messageType`, optional image payload metadata
 

@@ -24,6 +24,7 @@ class FabricatorVerificationRecordModel {
     required this.contactPersonName,
     required this.contactPersonMobileNumber,
     required this.legalDocumentUrls,
+    required this.registrationDocuments,
     required this.source,
   });
 
@@ -47,6 +48,7 @@ class FabricatorVerificationRecordModel {
   final String contactPersonName;
   final String contactPersonMobileNumber;
   final List<String> legalDocumentUrls;
+  final List<FabricatorRegistrationDocument> registrationDocuments;
   final String source;
 
   FabricatorVerificationRecord toEntity() {
@@ -71,6 +73,7 @@ class FabricatorVerificationRecordModel {
       contactPersonName: contactPersonName,
       contactPersonMobileNumber: contactPersonMobileNumber,
       legalDocumentUrls: legalDocumentUrls,
+      registrationDocuments: registrationDocuments,
       source: source,
     );
   }
@@ -166,6 +169,21 @@ class FabricatorVerificationRecordModel {
             .where((item) => item.trim().isNotEmpty)
             .toList() ??
         const <String>[];
+    final registrationDocuments =
+        ((verificationData['registrationDocuments'] as List<dynamic>?) ??
+                const <dynamic>[])
+            .whereType<Map>()
+            .map((raw) {
+              final data = Map<String, dynamic>.from(raw);
+              return FabricatorRegistrationDocument(
+                storagePath: firstString([data['storagePath']]),
+                fileName: firstString([data['fileName'], data['filename']]),
+                mimeType: firstString([data['mimeType'], data['contentType']]),
+                sizeBytes: (data['sizeBytes'] as num?)?.toInt() ?? 0,
+              );
+            })
+            .where((document) => document.storagePath.isNotEmpty)
+            .toList(growable: false);
 
     final licenseUrl = firstString([
       verificationData['licenseUrl'],
@@ -237,6 +255,7 @@ class FabricatorVerificationRecordModel {
         fabricatorData['contactPersonMobileNumber'],
       ]),
       legalDocumentUrls: legalDocumentUrls,
+      registrationDocuments: registrationDocuments,
       source: source,
     );
   }

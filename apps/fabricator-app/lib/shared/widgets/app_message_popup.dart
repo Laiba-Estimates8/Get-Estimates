@@ -76,6 +76,14 @@ class _MessagePopupDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textColor = _popupText(context);
+    final isLoginRequired = _isLoginRequiredMessage(message);
+    final displayMessage = isLoginRequired ? 'Login to continue' : message;
+    final statusIcon = isLoginRequired
+        ? Icons.login_rounded
+        : Icons.error_outline_rounded;
+    final statusIconColor = isLoginRequired
+        ? AppColors.primaryGrStart
+        : Colors.red.shade700;
     return Material(
       type: MaterialType.transparency,
       child: Stack(
@@ -121,12 +129,8 @@ class _MessagePopupDialog extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (isError) ...[
-                        Icon(
-                          Icons.error_outline_rounded,
-                          size: 40,
-                          color: Colors.red.shade700,
-                        ),
+                      if (isError || isLoginRequired) ...[
+                        Icon(statusIcon, size: 40, color: statusIconColor),
                         const SizedBox(height: 12),
                       ],
                       if (title != null && title!.isNotEmpty) ...[
@@ -148,7 +152,7 @@ class _MessagePopupDialog extends StatelessWidget {
                         ),
                         child: SingleChildScrollView(
                           child: Text(
-                            message,
+                            displayMessage,
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: textColor,
@@ -185,6 +189,14 @@ class _MessagePopupDialog extends StatelessWidget {
       ),
     );
   }
+}
+
+bool _isLoginRequiredMessage(String message) {
+  final normalized = message.trim().toLowerCase();
+  return normalized == 'sign in again to continue.' ||
+      normalized == 'sign in again to continue' ||
+      normalized == 'please sign in first.' ||
+      normalized == 'please sign in first';
 }
 
 class _ConfirmPopupDialog extends StatelessWidget {

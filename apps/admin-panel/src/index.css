@@ -1030,6 +1030,48 @@
     @apply border-[var(--admin-accent)] bg-[rgba(63,127,98,0.12)] text-[var(--admin-accent-strong)];
   }
 
+  .georgian-design-grid {
+    @apply flex flex-wrap gap-2 pt-1;
+  }
+
+  .georgian-design-option {
+    @apply flex h-14 w-14 items-center justify-center rounded-lg border border-[var(--admin-border)] bg-white transition hover:border-[rgba(63,127,98,0.45)] hover:bg-[rgba(63,127,98,0.06)];
+  }
+
+  .georgian-design-option.active {
+    @apply border-[var(--admin-accent)] bg-[rgba(63,127,98,0.12)];
+  }
+
+  .georgian-pattern {
+    @apply relative block h-7 w-6 rounded-[3px] border border-[var(--admin-text-muted)];
+  }
+
+  .georgian-design-option.active .georgian-pattern,
+  .draft-georgian-option.active .georgian-pattern {
+    @apply border-[var(--admin-accent-strong)];
+  }
+
+  .georgian-pattern-line {
+    @apply absolute block bg-[var(--admin-text-muted)];
+  }
+
+  .georgian-design-option.active .georgian-pattern-line,
+  .draft-georgian-option.active .georgian-pattern-line {
+    @apply bg-[var(--admin-accent-strong)];
+  }
+
+  .draft-georgian-option.active {
+    @apply border-[var(--admin-accent)] bg-[rgba(63,127,98,0.12)];
+  }
+
+  .georgian-pattern-line-vertical {
+    @apply bottom-0 top-0 w-px -translate-x-1/2;
+  }
+
+  .georgian-pattern-line-horizontal {
+    @apply left-0 right-0 h-px -translate-y-1/2;
+  }
+
   .panel-stepper {
     @apply inline-flex items-center gap-2;
   }

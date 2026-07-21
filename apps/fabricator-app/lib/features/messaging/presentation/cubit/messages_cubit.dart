@@ -42,7 +42,8 @@ class MessagesState {
 }
 
 class MessagesCubit extends Cubit<MessagesState> {
-  MessagesCubit(this._watchMessagesInbox) : super(const MessagesState.initial());
+  MessagesCubit(this._watchMessagesInbox)
+    : super(const MessagesState.initial());
 
   final WatchMessagesInboxUseCase _watchMessagesInbox;
 

@@ -7,9 +7,7 @@ class WatchFabricatorReviewBundleUseCase {
 
   final FabricatorProfileReviewsRepository _repository;
 
-  Stream<Result<FabricatorReviewBundle>> call({
-    required String fabricatorId,
-  }) {
+  Stream<Result<FabricatorReviewBundle>> call({required String fabricatorId}) {
     return _repository.watchReviewBundle(fabricatorId: fabricatorId);
   }
 }

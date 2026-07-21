@@ -10,6 +10,7 @@ class FabricatorProfileLocalModel {
     required this.workCategoryCode,
     required this.workCategoryLabel,
     required this.hasPasswordProvider,
+    required this.isVerified,
     required this.city,
     required this.profileImageUrl,
     required this.publicProfileSlug,
@@ -31,6 +32,7 @@ class FabricatorProfileLocalModel {
   final String workCategoryCode;
   final String workCategoryLabel;
   final bool hasPasswordProvider;
+  final bool isVerified;
   final String city;
   final String profileImageUrl;
   final String publicProfileSlug;
@@ -53,6 +55,7 @@ class FabricatorProfileLocalModel {
       'workCategoryCode': workCategoryCode,
       'workCategoryLabel': workCategoryLabel,
       'hasPasswordProvider': hasPasswordProvider,
+      'isVerified': isVerified,
       'city': city,
       'profileImageUrl': profileImageUrl,
       'publicProfileSlug': publicProfileSlug,
@@ -86,6 +89,7 @@ class FabricatorProfileLocalModel {
       workCategoryCode: decoded['workCategoryCode']?.toString() ?? '',
       workCategoryLabel: decoded['workCategoryLabel']?.toString() ?? '',
       hasPasswordProvider: decoded['hasPasswordProvider'] == true,
+      isVerified: decoded['isVerified'] == true,
       city: decoded['city']?.toString() ?? '',
       profileImageUrl: decoded['profileImageUrl']?.toString() ?? '',
       publicProfileSlug: decoded['publicProfileSlug']?.toString() ?? '',

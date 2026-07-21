@@ -563,3 +563,57 @@ Why:
 - yearly Fabricator subscription plans now need to be selectable in-app instead of remaining a placeholder toggle
 - Office Suite needs one shared place to manage yearly discounts without hand-editing raw Firestore data
 - subscription approvals and mirrored status need to distinguish monthly and yearly paid access correctly
+
+## 2026-07-20 - Window Mesh Pricing Split
+
+- `schema_version`: `2026.07.20.1`
+- `firestore_rules_version`: `2026.07.14.1`
+- `firestore_indexes_version`: `2026.07.03.1`
+- `storage_policy_version`: `2026.07.14.1`
+
+What changed:
+
+- added `meshSlidingPkrSqft` to `app_config/material_pricing`
+- retained `meshZigzagHingedPkrSqft` for Open Hinged Zigzag Fly Mesh
+- documented the legacy fallback that uses the Hinged rate when an older pricing document has no Sliding rate
+
+Why:
+
+- Sliding Mesh and Open Hinged Zigzag Fly Mesh are distinct estimate choices and require independently managed rates
+- Homeowner and Admin marketplace budget calculations must resolve the same rate from the same shared pricing document
+- Fixed Windows must never receive a mesh charge
+
+## 2026-07-20 - Promoted Category Pricing Contracts
+
+- `schema_version`: `2026.07.20.2`
+- `firestore_rules_version`: `2026.07.14.1`
+- `firestore_indexes_version`: `2026.07.03.1`
+- `storage_policy_version`: `2026.07.14.1`
+
+What changed:
+
+- added centrally managed `lines[]` rate IDs for independent Railings, Safety Grills, and Ceilings estimates
+- retained `railings_grills.default` as a migration fallback for older pricing documents
+- documented area, unit-rate, pricing-source, and category-specific selections in `bid_projects.estimatePayload`
+- documented per-panel Wardrobe Panel specifications in marketplace payloads
+
+Why:
+
+- every implemented Homeowner estimate needs the same Admin-owned pricing source in online and offline/default paths
+- promoted Railings and Safety Grills categories require independent rates
+- Fabricators need the dimensions and product selections that produced the homeowner budget
+## 2026-07-20 - Material Pricing Initialization Policy
+
+- `schema_version`: `2026.07.20.3`
+- `firestore_rules_version`: `2026.07.20.1`
+- `firestore_indexes_version`: `2026.07.03.1`
+- `storage_policy_version`: `2026.07.14.1`
+
+What changed:
+
+- allowed authorized Admin, Support, CTO, and Superadmin users to create `app_config/material_pricing` when initializing a fresh environment
+- retained the existing public-read and role-restricted update behavior
+
+Why:
+
+- a new environment must be able to persist the complete Material Pricing V2 document without requiring a manually seeded record

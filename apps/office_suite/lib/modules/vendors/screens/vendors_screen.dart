@@ -1,5 +1,8 @@
+import 'dart:typed_data';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
@@ -11,7 +14,6 @@ import 'package:office_suite/features/fabricator_verification/presentation/cubit
 import 'package:office_suite/features/fabricator_verification/presentation/cubit/fabricator_verification_list_cubit.dart';
 import 'package:office_suite/features/fabricator_verification/presentation/cubit/fabricator_verification_list_state.dart';
 import 'package:office_suite/models/vendor_model.dart';
-import 'package:office_suite/services/storage_service.dart';
 import 'package:office_suite/services/vendors_service.dart';
 import 'package:office_suite/theme/app_theme.dart';
 import 'package:office_suite/theme/breakpoints.dart';
@@ -778,7 +780,8 @@ class _ProfileTab extends StatelessWidget {
             _ProfileRow(
               icon: Icons.category_outlined,
               label: 'Work Category',
-              value: '${record.displayWorkCategory} (${record.workCategoryCode})',
+              value:
+                  '${record.displayWorkCategory} (${record.workCategoryCode})',
             ),
           const Divider(height: 24),
           _ProfileRow(
@@ -856,6 +859,13 @@ class _DocumentsTab extends StatefulWidget {
 
 class _DocumentsTabState extends State<_DocumentsTab> {
   bool _uploading = false;
+  late final List<FabricatorRegistrationDocument> _registrationDocuments;
+
+  @override
+  void initState() {
+    super.initState();
+    _registrationDocuments = [...widget.record.registrationDocuments];
+  }
 
   Future<void> _pickAndUpload() async {
     final traceId = OfficeSuiteLogger.ensureTraceId('vendors');
@@ -895,8 +905,15 @@ class _DocumentsTabState extends State<_DocumentsTab> {
       if (bytes == null) {
         throw Exception('Could not read file bytes.');
       }
+      if (bytes.isEmpty || bytes.length > 5 * 1024 * 1024) {
+        throw Exception('Registration documents must be 5 MB or smaller.');
+      }
 
       final extension = _fileExtension(file.name);
+      final mimeType = _guessMime(file.name);
+      final storagePath =
+          'fabricators/${widget.fabricator.id}/docs/'
+          '${DateTime.now().millisecondsSinceEpoch}_document.$extension';
       OfficeSuiteLogger.info('firestore_write_start', <String, Object?>{
         'feature': 'vendors',
         'route': '/vendors',
@@ -910,17 +927,40 @@ class _DocumentsTabState extends State<_DocumentsTab> {
         'selectedFileSizeBytes': bytes.length,
         'traceId': traceId,
       });
-      final url = await StorageService().uploadFile(
-        path:
-            'fabricators/${widget.fabricator.id}/docs/${DateTime.now().millisecondsSinceEpoch}_${file.name}',
-        bytes: bytes,
-        mimeType: _guessMime(file.name),
+      await FirebaseStorage.instance
+          .ref(storagePath)
+          .putData(
+            bytes,
+            SettableMetadata(
+              contentType: mimeType,
+              customMetadata: <String, String>{
+                'ownerUid': widget.fabricator.id,
+                'feature': 'fabricator_verification',
+              },
+            ),
+          );
+      final document = FabricatorRegistrationDocument(
+        storagePath: storagePath,
+        fileName: file.name,
+        mimeType: mimeType,
+        sizeBytes: bytes.length,
       );
-
-      final newUrls = [...widget.fabricator.legalDocumentUrls, url];
-      await widget.service.updateVendor(widget.fabricator.id, {
-        'legalDocumentUrls': newUrls,
-      });
+      await FirebaseFirestore.instance
+          .collection('fabricators_verification')
+          .doc(widget.fabricator.id)
+          .set(<String, Object?>{
+            'registrationDocuments': FieldValue.arrayUnion([
+              <String, Object?>{
+                'storagePath': storagePath,
+                'fileName': file.name,
+                'mimeType': mimeType,
+                'sizeBytes': bytes.length,
+                'uploadedAt': Timestamp.now(),
+                'uploadedBy': 'office_suite',
+              },
+            ]),
+            'updatedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
       OfficeSuiteLogger.info('firestore_write_success', <String, Object?>{
         'feature': 'vendors',
         'route': '/vendors',
@@ -929,12 +969,14 @@ class _DocumentsTabState extends State<_DocumentsTab> {
         'collection': 'vendors',
         'operation': 'append_legal_document',
         'documentGroup': 'legal_documents',
-        'documentCountAfter': newUrls.length,
+        'documentCountAfter': _registrationDocuments.length + 1,
         'selectedFileExtension': extension,
         'selectedFileSizeBytes': bytes.length,
         'traceId': traceId,
       });
-      widget.onUpdated(widget.fabricator.copyWith(legalDocumentUrls: newUrls));
+      if (mounted) {
+        setState(() => _registrationDocuments.add(document));
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -997,7 +1039,7 @@ class _DocumentsTabState extends State<_DocumentsTab> {
 
   @override
   Widget build(BuildContext context) {
-    final docs = widget.fabricator.legalDocumentUrls;
+    final legacyUrls = widget.fabricator.legalDocumentUrls;
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -1045,12 +1087,26 @@ class _DocumentsTabState extends State<_DocumentsTab> {
                   'No submitted license file was found on the verification record.',
             ),
           const SizedBox(height: 12),
-          if (docs.isEmpty)
+          if (_registrationDocuments.isEmpty && legacyUrls.isEmpty)
             const _EmptyDocsCard(
               message: 'No additional legal documents uploaded yet.',
             )
-          else
-            ...docs.map(
+          else ...[
+            ..._registrationDocuments.map(
+              (document) => Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _DocCard(
+                  title: document.fileName.isEmpty
+                      ? 'Business Document'
+                      : document.fileName,
+                  documentUrl: '',
+                  documentPath: document.storagePath,
+                  fabricatorName: _fabricatorDisplayName(widget.record),
+                  icon: Icons.description_outlined,
+                ),
+              ),
+            ),
+            ...legacyUrls.map(
               (url) => Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: _DocCard(
@@ -1061,6 +1117,7 @@ class _DocumentsTabState extends State<_DocumentsTab> {
                 ),
               ),
             ),
+          ],
         ],
       ),
     );
@@ -1459,6 +1516,17 @@ class _DocCard extends StatefulWidget {
 
 class _DocCardState extends State<_DocCard> {
   bool _expanded = false;
+  Future<Uint8List?>? _authenticatedBytes;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.documentPath.isNotEmpty && _canPreviewInline) {
+      _authenticatedBytes = FirebaseStorage.instance
+          .ref(widget.documentPath)
+          .getData(5 * 1024 * 1024);
+    }
+  }
 
   String get _documentKind => widget.title.toLowerCase().contains('license')
       ? 'license'
@@ -1525,28 +1593,9 @@ class _DocCardState extends State<_DocCard> {
                     maxScale: 4,
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(16),
-                      child: Image.network(
-                        widget.documentUrl,
+                      child: _buildImagePreview(
                         fit: BoxFit.contain,
-                        errorBuilder: (context, error, stackTrace) {
-                          OfficeSuiteLogger.error(
-                            'debug_log',
-                            <String, Object?>{
-                              'scope': 'vendors',
-                              'feature': 'vendors',
-                              'route': '/vendors',
-                              ..._documentLogFields,
-                              'message': 'preview_dialog_image_load_failed',
-                            },
-                            error: error,
-                            stackTrace: stackTrace,
-                          );
-                          return _DocPreviewUnavailable(
-                            title: 'Preview unavailable',
-                            message:
-                                'This document could not be loaded as an image.',
-                          );
-                        },
+                        failureMessage: 'preview_dialog_image_load_failed',
                       ),
                     ),
                   ),
@@ -1570,7 +1619,55 @@ class _DocCardState extends State<_DocCard> {
     return widget.fabricatorName;
   }
 
-  bool get _canPreviewInline => _isImageDocument(widget.documentUrl);
+  bool get _canPreviewInline => _isImageDocument(
+    widget.documentPath.isNotEmpty ? widget.documentPath : widget.documentUrl,
+  );
+
+  Widget _buildImagePreview({
+    required BoxFit fit,
+    required String failureMessage,
+  }) {
+    Widget failure(Object? error, StackTrace? stackTrace) {
+      OfficeSuiteLogger.error(
+        'debug_log',
+        <String, Object?>{
+          'scope': 'vendors',
+          'feature': 'vendors',
+          'route': '/vendors',
+          ..._documentLogFields,
+          'message': failureMessage,
+        },
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return const _DocPreviewUnavailable(
+        title: 'Preview unavailable',
+        message: 'This image could not be loaded right now.',
+      );
+    }
+
+    final bytesFuture = _authenticatedBytes;
+    if (bytesFuture != null) {
+      return FutureBuilder<Uint8List?>(
+        future: bytesFuture,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return failure(snapshot.error, snapshot.stackTrace);
+          }
+          final bytes = snapshot.data;
+          if (bytes != null && bytes.isNotEmpty) {
+            return Image.memory(bytes, fit: fit);
+          }
+          return const Center(child: CircularProgressIndicator());
+        },
+      );
+    }
+    return Image.network(
+      widget.documentUrl,
+      fit: fit,
+      errorBuilder: (context, error, stackTrace) => failure(error, stackTrace),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1682,29 +1779,10 @@ class _DocCardState extends State<_DocCard> {
                               onTap: () => _showPreviewDialog(context),
                               child: AspectRatio(
                                 aspectRatio: 16 / 10,
-                                child: Image.network(
-                                  widget.documentUrl,
+                                child: _buildImagePreview(
                                   fit: BoxFit.cover,
-                                  errorBuilder: (context, error, stackTrace) {
-                                    OfficeSuiteLogger.error(
-                                      'debug_log',
-                                      <String, Object?>{
-                                        'scope': 'vendors',
-                                        'feature': 'vendors',
-                                        'route': '/vendors',
-                                        ..._documentLogFields,
-                                        'message':
-                                            'inline_document_preview_load_failed',
-                                      },
-                                      error: error,
-                                      stackTrace: stackTrace,
-                                    );
-                                    return const _DocPreviewUnavailable(
-                                      title: 'Preview unavailable',
-                                      message:
-                                          'This image could not be loaded right now.',
-                                    );
-                                  },
+                                  failureMessage:
+                                      'inline_document_preview_load_failed',
                                 ),
                               ),
                             ),

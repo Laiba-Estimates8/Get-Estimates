@@ -34,8 +34,33 @@ class MaterialPricingDoc {
         pricePerSqft: 3200,
       ),
       MaterialPricingLine(
+        id: 'railings.default',
+        label: 'Railings',
+        pricePerSqft: 2160,
+      ),
+      MaterialPricingLine(
+        id: 'safety_grills.default',
+        label: 'Safety Grills',
+        pricePerSqft: 2160,
+      ),
+      MaterialPricingLine(
+        id: 'railings_grills.default',
+        label: 'Railings & Grills (legacy fallback)',
+        pricePerSqft: 2160,
+      ),
+      MaterialPricingLine(
+        id: 'main_gates.default',
+        label: 'Main Gates',
+        pricePerSqft: 2160,
+      ),
+      MaterialPricingLine(
+        id: 'ceilings.default',
+        label: 'Ceilings',
+        pricePerSqft: 2160,
+      ),
+      MaterialPricingLine(
         id: 'wardrobe_panels.aluminum',
-        label: 'Wardrobe & aluminum panels',
+        label: 'Wardrobe Panels · Aluminum base',
         pricePerSqft: 2160,
       ),
     ];
@@ -45,7 +70,7 @@ class MaterialPricingDoc {
     final lines = _defaultLines();
     return MaterialPricingDoc(
       pricingStructureVersion: 2,
-      baseInstallationFeePkr: 50,
+      baseInstallationFeePkr: 0,
       linesById: {for (final line in lines) line.id: line},
     );
   }
@@ -67,11 +92,13 @@ class MaterialPricingDoc {
 
     final linesById = Map<String, MaterialPricingLine>.from(defaults.linesById);
     final rawLines = data['lines'];
+    final explicitLineIds = <String>{};
     if (rawLines is List) {
       for (final item in rawLines) {
         if (item is! Map) continue;
         final id = (item['id'] ?? '').toString().trim();
         if (id.isEmpty) continue;
+        explicitLineIds.add(id);
         final existing = linesById[id];
         final labelRaw = (item['label'] ?? '').toString().trim();
         final label = labelRaw.isNotEmpty ? labelRaw : (existing?.label ?? id);
@@ -83,6 +110,20 @@ class MaterialPricingDoc {
           id: id,
           label: label,
           pricePerSqft: price,
+        );
+      }
+    }
+    final legacyRailings =
+        linesById['railings_grills.default']?.pricePerSqft ??
+        linesById['safety_grills.default']?.pricePerSqft ??
+        0;
+    for (final id in ['railings.default', 'safety_grills.default']) {
+      if (!explicitLineIds.contains(id) && legacyRailings > 0) {
+        final fallback = linesById[id]!;
+        linesById[id] = MaterialPricingLine(
+          id: id,
+          label: fallback.label,
+          pricePerSqft: legacyRailings,
         );
       }
     }
@@ -107,6 +148,11 @@ class MaterialPricingDoc {
     }
     if (id == legacyHub) {
       return linesById[nextHub]?.pricePerSqft ?? 0;
+    }
+    if (id == 'railings.default' || id == 'safety_grills.default') {
+      return linesById[nextHub]?.pricePerSqft ??
+          linesById[legacyHub]?.pricePerSqft ??
+          0;
     }
     return 0;
   }

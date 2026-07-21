@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 class FabricatorApprovalPendingSheet extends StatelessWidget {
-  const FabricatorApprovalPendingSheet({super.key, this.showReviewAction = false});
+  const FabricatorApprovalPendingSheet({
+    super.key,
+    this.showReviewAction = false,
+  });
 
   final bool showReviewAction;
 

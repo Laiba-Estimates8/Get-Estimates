@@ -14,7 +14,14 @@
     "migrate-bid-taxonomy-dry-run": "npm run build && node tools/migrate-bid-project-taxonomy.js --dry-run --remote",
     "migrate-bid-taxonomy-delete-legacy-callable": "firebase functions:delete backfillBidProjectTaxonomy --region us-central1 --force",
     "office-delete-users-dry-run": "node tools/delete-office-suite-users.js --dry-run",
-    "office-delete-users-execute": "node tools/delete-office-suite-users.js --execute"
+    "office-delete-users-execute": "node tools/delete-office-suite-users.js --execute",
+    "migrate-fabricator-privacy-dry-run": "node tools/migrate-fabricator-public-profile-privacy.js --dry-run",
+    "migrate-fabricator-privacy-execute": "node tools/migrate-fabricator-public-profile-privacy.js --execute",
+    "migrate-fabricator-privacy-enable-public-reads": "node tools/migrate-fabricator-public-profile-privacy.js --enable-public-reads",
+    "migrate-fabricator-payments-dry-run": "node tools/migrate-fabricator-payment-requests.js --dry-run",
+    "migrate-fabricator-payments-execute": "node tools/migrate-fabricator-payment-requests.js --execute",
+    "migrate-user-roles-dry-run": "node tools/migrate-user-role-normalization.js --dry-run",
+    "migrate-user-roles-execute": "node tools/migrate-user-role-normalization.js --execute"
   },
   "engines": {
     "node": "20"

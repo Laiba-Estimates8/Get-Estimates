@@ -8,6 +8,7 @@ class InspirationGalleryItem {
     required this.allTags,
     required this.displayTags,
     required this.description,
+    this.descriptionHtml = '',
     required this.category,
     required this.categoryId,
     required this.subCategory,
@@ -25,6 +26,7 @@ class InspirationGalleryItem {
   final List<String> allTags;
   final List<String> displayTags;
   final String description;
+  final String descriptionHtml;
   final String category;
   final String categoryId;
   final String subCategory;
@@ -42,6 +44,7 @@ class InspirationGalleryItem {
     List<String>? allTags,
     List<String>? displayTags,
     String? description,
+    String? descriptionHtml,
     String? category,
     String? categoryId,
     String? subCategory,
@@ -59,6 +62,7 @@ class InspirationGalleryItem {
       allTags: allTags ?? this.allTags,
       displayTags: displayTags ?? this.displayTags,
       description: description ?? this.description,
+      descriptionHtml: descriptionHtml ?? this.descriptionHtml,
       category: category ?? this.category,
       categoryId: categoryId ?? this.categoryId,
       subCategory: subCategory ?? this.subCategory,

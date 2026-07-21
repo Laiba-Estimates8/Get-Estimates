@@ -1,6 +1,8 @@
 import 'dart:io';
 
+import 'package:app/core/fabricator/fabricator_account_state.dart';
 import 'package:app/core/logging/fabricator_logger.dart';
+import 'package:app/core/services/fabricator_notification_service.dart';
 import 'package:app/features/auth/data/mappers/synthetic_auth_email.dart';
 import 'package:app/features/profile/data/models/fabricator_profile_remote_model.dart';
 import 'package:app/features/profile/domain/entities/update_fabricator_profile_input.dart';
@@ -181,13 +183,6 @@ class ProfileRemoteDataSource {
       fabricatorData: fabricatorData,
       verificationData: verificationData,
     );
-    if (currentUser != null && currentUser.uid == targetUserId) {
-      await _syncPublicProfileFromCurrentState(
-        uid: targetUserId,
-        profile: profile,
-        userData: userSnapshot.data(),
-      );
-    }
     return profile;
   }
 
@@ -205,6 +200,7 @@ class ProfileRemoteDataSource {
     final slugQuery = await _firestore
         .collection('fabricators')
         .where('slug', isEqualTo: normalizedSlug)
+        .where('publicProfileEnabled', isEqualTo: true)
         .limit(1)
         .get();
     final snapshot = slugQuery.docs.isNotEmpty
@@ -337,12 +333,6 @@ class ProfileRemoteDataSource {
         fabricatorData: fabricatorData,
         verificationData: verificationData,
       );
-      await _syncPublicProfileFromCurrentState(
-        uid: currentUserId,
-        profile: profile,
-        userData: snapshot.data(),
-      );
-
       yield profile;
     }
   }
@@ -440,7 +430,7 @@ class ProfileRemoteDataSource {
       'documentPath': 'users/{uid}',
       'uid': activeUser.uid,
       'traceId': traceId,
-      'phone': phoneNumber,
+      'phonePresent': phoneNumber.isNotEmpty,
     });
     final usersPayload = <String, Object?>{
       'fullName': fullName,
@@ -455,17 +445,6 @@ class ProfileRemoteDataSource {
         .collection('users')
         .doc(activeUser.uid)
         .set(usersPayload, SetOptions(merge: true));
-    await _upsertPublicFabricatorProfile(
-      uid: activeUser.uid,
-      fields: <String, Object?>{
-        'fullName': fullName,
-        'name': fullName,
-        'phoneNumber': phoneNumber,
-        'phone': phoneNumber,
-        'email': email,
-        'about': about,
-      },
-    );
     FabricatorLogger.info('firestore_write_success', {
       'feature': 'profile',
       'route': 'edit_profile',
@@ -522,10 +501,6 @@ class ProfileRemoteDataSource {
         .collection('users')
         .doc(user.uid)
         .set(profilePhotoPayload, SetOptions(merge: true));
-    await _upsertPublicFabricatorProfile(
-      uid: user.uid,
-      fields: profilePhotoPayload,
-    );
   }
 
   Future<void> removeCurrentProfilePhoto() async {
@@ -557,141 +532,6 @@ class ProfileRemoteDataSource {
         .collection('users')
         .doc(user.uid)
         .set(removeProfilePhotoPayload, SetOptions(merge: true));
-    await _upsertPublicFabricatorProfile(
-      uid: user.uid,
-      fields: removeProfilePhotoPayload,
-    );
-  }
-
-  Future<void> _upsertPublicFabricatorProfile({
-    required String uid,
-    required Map<String, Object?> fields,
-  }) async {
-    final traceId = FabricatorLogger.traceId('public-profile-mirror');
-    final stopwatch = Stopwatch()..start();
-    FabricatorLogger.info('firestore_write_start', {
-      'feature': 'profile',
-      'route': 'edit_profile',
-      'collection': 'fabricators',
-      'documentPath': 'fabricators/{uid}',
-      'uid': uid,
-      'traceId': traceId,
-      'mirroredKeys': fields.keys.toList(),
-    });
-    try {
-      final normalizedFields = Map<String, Object?>.from(fields);
-      final name = _firstNonEmpty(
-        normalizedFields['fullName'],
-        normalizedFields['name'],
-      );
-      final existingSnapshot = await _firestore
-          .collection('fabricators')
-          .doc(uid)
-          .get();
-      final existingData = existingSnapshot.data();
-      final slug = _resolvePublicSlug(
-        uid: uid,
-        explicitSlug: existingData?['slug'],
-        fullName: name,
-      );
-      final payload = <String, Object?>{
-        'uid': uid,
-        'source': 'fabricator_app',
-        'slug': slug,
-        'shareUrl': '$_publicProfileBaseUrl/$slug',
-        'publicProfileEnabled': true,
-        ...normalizedFields,
-      };
-      FabricatorLogger.info('firestore_write_prepare', {
-        'feature': 'profile',
-        'route': 'edit_profile',
-        'collection': 'fabricators',
-        'documentPath': 'fabricators/{uid}',
-        'uid': uid,
-        'traceId': traceId,
-        'resolvedSlug': slug,
-        'resolvedKeys': payload.keys.toList(),
-        'existingKeys': existingData?.keys.toList() ?? const <String>[],
-      });
-      await _firestore
-          .collection('fabricators')
-          .doc(uid)
-          .set(payload, SetOptions(merge: true));
-      FabricatorLogger.info('firestore_write_success', {
-        'feature': 'profile',
-        'route': 'edit_profile',
-        'collection': 'fabricators',
-        'documentPath': 'fabricators/{uid}',
-        'uid': uid,
-        'traceId': traceId,
-        'durationMs': stopwatch.elapsedMilliseconds,
-        'mirroredKeys': fields.keys.toList(),
-      });
-    } on FirebaseException catch (error) {
-      FabricatorLogger.error('firestore_write_error', {
-        'feature': 'profile',
-        'route': 'edit_profile',
-        'collection': 'fabricators',
-        'documentPath': 'fabricators/{uid}',
-        'uid': uid,
-        'traceId': traceId,
-        'durationMs': stopwatch.elapsedMilliseconds,
-        'errorCode': error.code,
-        'mirroredKeys': fields.keys.toList(),
-      });
-      rethrow;
-    }
-  }
-
-  Future<void> _syncPublicProfileFromCurrentState({
-    required String uid,
-    required FabricatorProfileRemoteModel profile,
-    required Map<String, dynamic>? userData,
-  }) async {
-    final publicFields = <String, Object?>{
-      'fullName': profile.fullName,
-      'name': profile.fullName,
-      'phoneNumber': profile.phoneNumber,
-      'phone': profile.phoneNumber,
-      'email': profile.email,
-      'about': profile.about,
-      'city': profile.city,
-      'businessLocation': profile.city,
-      'businessAddress': profile.city,
-      'photoUrl': profile.profileImageUrl,
-      'profileImageUrl': profile.profileImageUrl,
-      'slug': _resolvePublicSlug(
-        uid: uid,
-        explicitSlug: profile.publicProfileSlug,
-        fullName: profile.fullName,
-      ),
-      'shareUrl':
-          '$_publicProfileBaseUrl/${_resolvePublicSlug(uid: uid, explicitSlug: profile.publicProfileSlug, fullName: profile.fullName)}',
-      'publicReviewsEnabled': profile.publicReviewsEnabled,
-      'publicReviewsDailyCap': profile.publicReviewsDailyCap,
-      if ((userData?['photoStoragePath'] ?? '').toString().trim().isNotEmpty)
-        'photoStoragePath': userData!['photoStoragePath'],
-      'updatedAt': FieldValue.serverTimestamp(),
-    };
-
-    final sanitized = <String, Object?>{};
-    for (final entry in publicFields.entries) {
-      final value = entry.value;
-      if (value is String) {
-        final trimmed = value.trim();
-        if (trimmed.isNotEmpty) {
-          sanitized[entry.key] = trimmed;
-        }
-      } else if (value != null) {
-        sanitized[entry.key] = value;
-      }
-    }
-
-    if (sanitized.isEmpty) {
-      return;
-    }
-
-    await _upsertPublicFabricatorProfile(uid: uid, fields: sanitized);
   }
 
   Future<Map<String, String>> _uploadProfilePhoto({
@@ -774,6 +614,7 @@ class ProfileRemoteDataSource {
       fields: {'endpoint': 'FirebaseAuth.signOut'},
     );
     try {
+      await FabricatorNotificationService.instance.removeCurrentDeviceToken();
       await _auth.signOut();
       FabricatorLogger.repositoryWriteSuccess(
         feature: 'profile',
@@ -813,21 +654,22 @@ class ProfileRemoteDataSource {
     FabricatorLogger.info('firestore_write_start', {
       'feature': 'profile',
       'route': 'profile',
-      'collection': 'fabricators',
-      'documentPath': 'fabricators/{uid}',
+      'collection': 'users',
+      'documentPath': 'users/{uid}',
       'uid': user.uid,
       'traceId': traceId,
     });
-    await _firestore.collection('fabricators').doc(user.uid).set({
+    await _firestore.collection('users').doc(user.uid).set({
       'accountDeletionRequestedAt': FieldValue.serverTimestamp(),
       'accountDeletionScheduledFor': Timestamp.fromDate(scheduledFor),
       'accountStatus': 'pending_deletion',
+      'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
     FabricatorLogger.info('firestore_write_success', {
       'feature': 'profile',
       'route': 'profile',
-      'collection': 'fabricators',
-      'documentPath': 'fabricators/{uid}',
+      'collection': 'users',
+      'documentPath': 'users/{uid}',
       'uid': user.uid,
       'durationMs': stopwatch.elapsedMilliseconds,
       'traceId': traceId,
@@ -922,6 +764,11 @@ class ProfileRemoteDataSource {
       hasPasswordProvider: authUser == null
           ? false
           : _hasPasswordProvider(authUser),
+      isVerified: isFabricatorApprovedUserRecords(
+        userData: userData,
+        fabricatorData: fabricatorData,
+        verificationData: verificationData,
+      ),
       publicProfileSlug: slug,
       publicShareUrl: _firstNonEmpty(
         fabricatorData?['shareUrl'],

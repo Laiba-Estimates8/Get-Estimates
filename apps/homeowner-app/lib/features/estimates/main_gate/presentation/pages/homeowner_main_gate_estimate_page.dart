@@ -28,6 +28,7 @@ class HomeOwnerMainGateEstimatePage extends StatefulWidget {
     this.lengthText = '0',
     this.heightText = '0',
     this.pillarOption = 'Without MS Pillar',
+    this.automaticGate = false,
     this.previewImageAsset,
     this.previewImageAssets,
     this.flowLabel,
@@ -49,6 +50,7 @@ class HomeOwnerMainGateEstimatePage extends StatefulWidget {
   final String lengthText;
   final String heightText;
   final String pillarOption;
+  final bool automaticGate;
   final String? previewImageAsset;
   final List<String>? previewImageAssets;
   final String? flowLabel;
@@ -141,7 +143,9 @@ class _HomeOwnerMainGateEstimatePageState
     }
     _pricingSub = MaterialEstimatePricingSubscription(
       productId: widget.productId,
-      productPillarLabelForMaterialMap: widget.pillarOption,
+      productPillarLabelForMaterialMap: widget.automaticGate
+          ? 'Automatic'
+          : widget.pillarOption,
       adminPricingLineId: _adminPricingLineId,
       codeFallbackPerSqft: _defaultPricePerSqft,
       onChanged: (rate, source) {
@@ -339,6 +343,12 @@ class _HomeOwnerMainGateEstimatePageState
                 ),
                 SizedBox(height: data.sy(8)),
                 _priceRow(data, 'Pillar Option', widget.pillarOption),
+                SizedBox(height: data.sy(8)),
+                _priceRow(
+                  data,
+                  'Automatic Gate',
+                  widget.automaticGate ? 'Yes' : 'No',
+                ),
               ],
             ),
           ),
@@ -632,6 +642,7 @@ class _HomeOwnerMainGateEstimatePageState
         'prefillLength': widget.lengthText,
         'prefillHeight': widget.heightText,
         'prefillPillarOption': widget.pillarOption,
+        'prefillAutomaticGate': widget.automaticGate,
         'existingEstimateDesignId': _designId,
         'prefillFolderIconId': widget.folderIconId,
       },
@@ -821,6 +832,7 @@ class _HomeOwnerMainGateEstimatePageState
       'lengthText': widget.lengthText,
       'heightText': widget.heightText,
       'pillarOption': widget.pillarOption,
+      'automaticGate': widget.automaticGate,
       'total': total,
       'materialPricePerSqft': ratePerSqft,
     };
@@ -926,6 +938,7 @@ class _HomeOwnerMainGateEstimatePageState
         value: '${widget.lengthText} × ${widget.heightText}',
       ),
       (label: 'Pillar Option', value: widget.pillarOption),
+      (label: 'Automatic Gate', value: widget.automaticGate ? 'Yes' : 'No'),
       (label: 'Type', value: flowLabel),
     ];
 
@@ -976,6 +989,10 @@ class _HomeOwnerMainGateEstimatePageState
           'lengthText': widget.lengthText,
           'heightText': widget.heightText,
           'pillarOption': widget.pillarOption,
+          'automaticGate': widget.automaticGate,
+          'areaSqFt': areaSqft,
+          'ratePerSqFt': ratePerSqft,
+          'pricingSource': _rateSource.name,
           'folderIconId': widget.folderIconId,
           if (_usedProductOrGalleryRate()) 'usedGalleryMaterialRate': true,
           ...homeOwnerMarketplacePreviewPayloadFields(

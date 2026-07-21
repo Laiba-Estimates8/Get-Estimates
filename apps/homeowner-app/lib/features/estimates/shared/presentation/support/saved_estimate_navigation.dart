@@ -55,6 +55,7 @@ Map<String, dynamic> savedEstimateDetailArguments(Map<String, dynamic> doc) {
       'height': doc['heightText'] ?? '0',
       'flowLabel': doc['type'],
       'pillarOption': doc['pillarOption'] ?? 'Without MS Pillar',
+      'automaticGate': doc['automaticGate'] == true,
       if (doc['designId'] != null) 'estimateDesignId': doc['designId'],
       'folderIconId': EstimateFolderIcons.resolvedIdFromFirestoreMap(
         Map<String, dynamic>.from(doc),
@@ -172,7 +173,7 @@ Map<String, dynamic> savedEstimateDetailArguments(Map<String, dynamic> doc) {
   return {
     'designId': doc['designId'] ?? 'window-design',
     'title': doc['title'] ?? 'Window Estimate',
-    'materialType': doc['materialType'] ?? 'UPVC',
+    'materialType': doc['materialType'] ?? 'Aluminum',
     'windowEstimates': doc['windowEstimates'] ?? [],
     'folderIconId': EstimateFolderIcons.resolvedIdFromFirestoreMap(
       Map<String, dynamic>.from(doc),

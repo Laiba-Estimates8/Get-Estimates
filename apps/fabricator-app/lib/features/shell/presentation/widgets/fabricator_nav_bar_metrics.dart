@@ -5,11 +5,10 @@ const double kFabricatorNavBarContentHeightMax = 86;
 const double kFabricatorNavIconSizeMin = 22;
 const double kFabricatorNavIconSizeMax = 28;
 
-double fabricatorNavBarContentHeight(
-  double Function(double) sy,
-) {
-  return sy(kFabricatorNavBarContentDesignPx)
-      .clamp(kFabricatorNavBarContentHeightMin, kFabricatorNavBarContentHeightMax);
+double fabricatorNavBarContentHeight(double Function(double) sy) {
+  return sy(
+    kFabricatorNavBarContentDesignPx,
+  ).clamp(kFabricatorNavBarContentHeightMin, kFabricatorNavBarContentHeightMax);
 }
 
 double fabricatorNavIconSide(double Function(double) sr) {

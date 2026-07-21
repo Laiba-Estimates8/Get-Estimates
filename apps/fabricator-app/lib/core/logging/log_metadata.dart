@@ -34,9 +34,7 @@ class LogMetadata {
   }
 
   Map<String, Object?> toMap() {
-    final result = <String, Object?>{
-      ...values,
-    };
+    final result = <String, Object?>{...values};
     if (feature != null && feature!.isNotEmpty) {
       result['feature'] = feature;
     }

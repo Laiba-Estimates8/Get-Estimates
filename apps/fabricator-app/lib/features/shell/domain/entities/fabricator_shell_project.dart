@@ -35,7 +35,8 @@ class FabricatorShellProject {
   final String vendorId;
   final FabricatorShellProjectSource source;
 
-  bool get isSavedProject => source == FabricatorShellProjectSource.savedProject;
+  bool get isSavedProject =>
+      source == FabricatorShellProjectSource.savedProject;
 }
 
 class FabricatorShellProjectsSnapshot {

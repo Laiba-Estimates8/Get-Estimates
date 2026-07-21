@@ -8,6 +8,7 @@ import 'package:app/features/estimates/shared/domain/support/aluminum_company_op
 import 'package:app/features/estimates/shared/presentation/support/estimate_draft_support.dart';
 import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_feature_access.dart';
 import 'package:app/features/estimates/shared/domain/support/upvc_material_origin_options.dart';
+import 'package:app/features/estimates/windows/domain/support/window_mesh_option.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/features/estimates/shared/presentation/widgets/home_owner_progress_chrome_footer.dart';
@@ -33,6 +34,12 @@ String _normalizeWindowGlassType(String raw) {
   return 'Non Tampered';
 }
 
+bool _boolFromJson(dynamic raw) {
+  if (raw is bool) return raw;
+  final value = raw?.toString().trim().toLowerCase() ?? '';
+  return value == 'true' || value == 'yes' || value == '1';
+}
+
 /// **Dims** step of the window estimate flow (per tab): precedes **Window style** →
 /// **Inspiration gallery** → **Summary**.
 class HomeOwnerWindowEstimateDetailsPage extends StatefulWidget {
@@ -55,6 +62,7 @@ class _HomeOwnerWindowEstimateDetailsPageState
   int? _selectedGlazingIndex;
   bool _isGeorgianBarEnabled = true;
   int? _selectedGeorgianBarDesignIndex;
+  bool _hasMesh = false;
   int _selectedFrameColorIndex = -1;
   int _selectedGlassColorIndex = -1;
 
@@ -70,7 +78,6 @@ class _HomeOwnerWindowEstimateDetailsPageState
 
   String _selectedMaterialOrigin = '';
   String _selectedCompany = '';
-  String _selectedFrameWidth = '';
   String _selectedGlassType = '';
   String _selectedGlassThickness = '';
   String _selectedGauge = '';
@@ -87,8 +94,6 @@ class _HomeOwnerWindowEstimateDetailsPageState
         : _upvcCompanyOptions;
   }
 
-  static const _aluminumFrameWidthsSingle = ['95mm', '100mm'];
-  static const _aluminumFrameWidthsDouble = ['100mm'];
   static const _aluminumGlassThicknessesSingle = ['6mm', '8mm'];
   static const _aluminumGlassThicknessesDouble = ['6mm + 6mm + 8mm Spacer'];
 
@@ -110,16 +115,6 @@ class _HomeOwnerWindowEstimateDetailsPageState
     'Blue',
     'Grey',
   ];
-
-  List<String> get _effectiveFrameWidths {
-    if (_selectedMaterial == 'Aluminum') {
-      final g = _selectedGlazingIndex;
-      if (g == null) return const <String>[];
-      return g == 0 ? _aluminumFrameWidthsSingle : _aluminumFrameWidthsDouble;
-    }
-    // UPVC and others all use standard widths for this page.
-    return _frameWidths;
-  }
 
   List<String> get _effectiveGlassThicknesses {
     if (_selectedMaterial == 'Aluminum') {
@@ -174,7 +169,7 @@ class _HomeOwnerWindowEstimateDetailsPageState
   }
 
   bool _isHydratingDraft = false;
-  String _selectedMaterial = 'UPVC';
+  String _selectedMaterial = 'Aluminum';
   late List<_WindowEstimateDraft> _windowDrafts;
   Set<String> _highlightMissing = <String>{};
   bool _isSavingRouteDraft = false;
@@ -187,6 +182,7 @@ class _HomeOwnerWindowEstimateDetailsPageState
   /// and signals the summary to push **Window type** → gallery → summary again.
   bool _dimsBridgeToType = false;
   bool _galleryFirstToSummary = false;
+  bool _showGalleryFirstAesthetics = false;
   String _galleryFirstDesignId = '';
   String _galleryFirstTitle = '';
   String? _galleryFirstPreviewImageAsset;
@@ -255,7 +251,6 @@ class _HomeOwnerWindowEstimateDetailsPageState
     }
 
     if (g != null) {
-      if (d.frameWidth.trim().isEmpty) missing.add('Frame Width');
       if (d.glassType.trim().isEmpty) missing.add('Glass Type');
       if (d.glassThickness.trim().isEmpty) missing.add('Glass Thickness');
       if (d.frameColorIndex < 0) missing.add('Frame Color');
@@ -321,7 +316,16 @@ class _HomeOwnerWindowEstimateDetailsPageState
     return true;
   }
 
-  static const _frameWidths = ['60mm', '70mm', '80mm'];
+  bool _allWindowDimensionsComplete() {
+    if (!_didInitializeFromArgs) return false;
+    _persistActiveDraftFromInputs();
+    return _windowDrafts.every(
+      (draft) =>
+          _parsePositiveNumber(draft.width) != null &&
+          _parsePositiveNumber(draft.height) != null,
+    );
+  }
+
   static const _glassTypes = _kWindowGlassTypes;
   static const _glassThicknesses = ['60mm', '50mm', '40mm'];
 
@@ -389,7 +393,9 @@ class _HomeOwnerWindowEstimateDetailsPageState
       }
       final fromMaterial = RouteArgs.string(args, 'materialType');
       if (fromMaterial != null && fromMaterial.trim().isNotEmpty) {
-        _selectedMaterial = fromMaterial.trim();
+        _selectedMaterial = _galleryFirstToSummary
+            ? 'Aluminum'
+            : fromMaterial.trim();
       }
       companyFromRoute = RouteArgs.string(args, 'company');
       materialOriginFromRoute = RouteArgs.string(args, 'materialOrigin');
@@ -535,11 +541,11 @@ class _HomeOwnerWindowEstimateDetailsPageState
     _selectedGlazingIndex = draft.glazingIndex;
     _isGeorgianBarEnabled = draft.isGeorgianBarEnabled;
     _selectedGeorgianBarDesignIndex = draft.georgianBarDesignIndex;
+    _hasMesh = draft.windowTypeId == 'fixed_window' ? false : draft.hasMesh;
     _selectedFrameColorIndex = draft.frameColorIndex;
     _selectedGlassColorIndex = draft.glassColorIndex;
     _selectedCompany = draft.company;
     _selectedMaterialOrigin = normalizeUpvcMaterialOrigin(draft.materialOrigin);
-    _selectedFrameWidth = draft.frameWidth;
     _selectedGlassType = _normalizeWindowGlassType(draft.glassType);
     _selectedGlassThickness = draft.glassThickness;
     _selectedGauge = _selectedMaterial == 'Aluminum' ? draft.gauge : '2.5mm';
@@ -557,11 +563,11 @@ class _HomeOwnerWindowEstimateDetailsPageState
       ..glazingIndex = _selectedGlazingIndex
       ..isGeorgianBarEnabled = _isGeorgianBarEnabled
       ..georgianBarDesignIndex = _selectedGeorgianBarDesignIndex
+      ..hasMesh = _hasMesh
       ..company = _selectedCompany
       ..materialOrigin = _selectedMaterialOrigin
       ..frameColorIndex = _selectedFrameColorIndex
       ..glassColorIndex = _selectedGlassColorIndex
-      ..frameWidth = _selectedFrameWidth
       ..glassType = _selectedGlassType
       ..glassThickness = _selectedGlassThickness
       ..gauge = _selectedGauge;
@@ -629,10 +635,6 @@ class _HomeOwnerWindowEstimateDetailsPageState
       _selectedCompany = '';
     }
 
-    if (_selectedFrameWidth.isNotEmpty &&
-        !_effectiveFrameWidths.contains(_selectedFrameWidth)) {
-      _selectedFrameWidth = '';
-    }
     if (_selectedGlassThickness.isNotEmpty &&
         !_effectiveGlassThicknesses.contains(_selectedGlassThickness)) {
       _selectedGlassThickness = '';
@@ -753,11 +755,15 @@ class _HomeOwnerWindowEstimateDetailsPageState
                     SizedBox(height: data.sy(24)),
                     _buildWindowTabs(data),
                     SizedBox(height: data.sy(16)),
-                    _buildWindowNameAndDimensionsCard(data),
-                    SizedBox(height: data.sy(16)),
-                    _buildGlazingCard(data),
-                    SizedBox(height: data.sy(16)),
-                    _buildAestheticsCard(data),
+                    if (!_galleryFirstToSummary || !_showGalleryFirstAesthetics)
+                      _buildWindowNameAndDimensionsCard(data),
+                    if (!_galleryFirstToSummary) SizedBox(height: data.sy(16)),
+                    if (!_galleryFirstToSummary ||
+                        _showGalleryFirstAesthetics) ...[
+                      _buildGlazingCard(data),
+                      SizedBox(height: data.sy(16)),
+                      _buildAestheticsCard(data),
+                    ],
                   ],
                 ),
               ),
@@ -777,8 +783,16 @@ class _HomeOwnerWindowEstimateDetailsPageState
   Widget _buildTopBar(ResponsivePageData data) {
     return HomeOwnerBackTitleHeaderRow(
       data: data,
-      title: 'Window Estimate',
+      title: _galleryFirstToSummary
+          ? (_showGalleryFirstAesthetics
+                ? 'Window Aesthetics'
+                : 'Window Dimensions')
+          : 'Window Estimate',
       onBack: () {
+        if (_galleryFirstToSummary && _showGalleryFirstAesthetics) {
+          setState(() => _showGalleryFirstAesthetics = false);
+          return;
+        }
         if (_popToTypeWithEstimates) {
           _popToCallerWithEstimates();
         } else if (_dimsBridgeToType) {
@@ -802,8 +816,10 @@ class _HomeOwnerWindowEstimateDetailsPageState
           selected: _selectedWindowIndex == index,
         ),
       ],
-      SizedBox(width: data.sx(12)),
-      _buildAddWindowTab(data),
+      if (!_galleryFirstToSummary) ...[
+        SizedBox(width: data.sx(12)),
+        _buildAddWindowTab(data),
+      ],
     ];
 
     return Center(
@@ -1140,21 +1156,21 @@ class _HomeOwnerWindowEstimateDetailsPageState
           ],
           if (isAluminumSelected && _selectedGlazingIndex != null) ...[
             SizedBox(height: data.sy(16)),
-            _label(data, 'Guage Size'),
+            _label(data, 'Aluminum Company'),
             SizedBox(height: data.sy(10)),
             _selectField(
               data,
-              _selectedGauge,
-              _aluminumGaugeOptionsForSelectedGlaze,
+              _selectedCompany,
+              kAluminumCompanyOptions,
               (value) {
                 if (value == null) return;
-                _updateActiveDraft(() => _selectedGauge = value);
+                _updateActiveDraft(() => _selectedCompany = value);
               },
-              hint: 'Select gauge size',
+              hint: 'Select aluminum company',
             ),
-            if (_isMissing('Gauge Size')) ...[
+            if (_isMissing('Company')) ...[
               SizedBox(height: data.sy(6)),
-              _inlineError(data, 'Gauge size is required'),
+              _inlineError(data, 'Aluminum company is required'),
             ],
           ],
         ],
@@ -1163,6 +1179,9 @@ class _HomeOwnerWindowEstimateDetailsPageState
   }
 
   Widget _buildAestheticsCard(ResponsivePageData data) {
+    final meshLabel = WindowMeshOption.labelForType(
+      _windowDrafts[_selectedWindowIndex].windowTypeId,
+    );
     return _SectionCard(
       data: data,
       child: Column(
@@ -1182,23 +1201,37 @@ class _HomeOwnerWindowEstimateDetailsPageState
               ),
             )
           else ...[
-            _label(data, 'Frame Width'),
+            _label(data, 'Gauge Size'),
             SizedBox(height: data.sy(8)),
             _selectField(
               data,
-              _selectedFrameWidth,
-              _effectiveFrameWidths,
+              _selectedGauge,
+              _aluminumGaugeOptionsForSelectedGlaze,
               (value) {
                 if (value == null) return;
-                _updateActiveDraft(() => _selectedFrameWidth = value);
+                _updateActiveDraft(() => _selectedGauge = value);
               },
-              hint: 'Select frame width',
+              hint: 'Select gauge size',
             ),
-            if (_isMissing('Frame Width')) ...[
+            if (_isMissing('Gauge Size')) ...[
               SizedBox(height: data.sy(6)),
-              _inlineError(data, 'Frame width is required'),
+              _inlineError(data, 'Gauge size is required'),
             ],
             SizedBox(height: data.sy(16)),
+            if (meshLabel != null) ...[
+              Row(
+                children: [
+                  Expanded(child: _label(data, meshLabel)),
+                  _YesNoToggle(
+                    data: data,
+                    value: _hasMesh,
+                    onChanged: (value) =>
+                        _updateActiveDraft(() => _hasMesh = value),
+                  ),
+                ],
+              ),
+              SizedBox(height: data.sy(16)),
+            ],
             _label(data, 'Frame Color'),
             SizedBox(height: data.sy(8)),
             _colorSwatches(data, _selectedFrameColorIndex, (index) {
@@ -1368,7 +1401,11 @@ class _HomeOwnerWindowEstimateDetailsPageState
 
   Widget _buildFooter(ResponsivePageData data) {
     _persistActiveDraftFromInputs();
-    final canProceed = (_popToTypeWithEstimates || _dimsBridgeToType)
+    final isGalleryFirstDimensions =
+        _galleryFirstToSummary && !_showGalleryFirstAesthetics;
+    final canProceed = isGalleryFirstDimensions
+        ? _allWindowDimensionsComplete()
+        : (_popToTypeWithEstimates || _dimsBridgeToType)
         ? _missingForDraftPartialPop(
             _windowDrafts[_selectedWindowIndex],
           ).isEmpty
@@ -1377,15 +1414,51 @@ class _HomeOwnerWindowEstimateDetailsPageState
       data: data,
       child: Row(
         children: [
-          HomeOwnerWizardProgressStepper(data: data, currentStep: 1),
+          HomeOwnerWizardProgressStepper(
+            data: data,
+            currentStep: _galleryFirstToSummary && _showGalleryFirstAesthetics
+                ? 2
+                : 1,
+          ),
           const Spacer(),
           HomeOwnerWizardNextButton(
             data: data,
-            label: _popToTypeWithEstimates ? 'Done' : 'Next',
+            label: _popToTypeWithEstimates
+                ? 'Done'
+                : (_galleryFirstToSummary && _showGalleryFirstAesthetics)
+                ? 'View Summary'
+                : 'Next',
             enabled: canProceed,
             allowTapWhenVisuallyDisabled: true,
             onPressed: () {
               _persistActiveDraftFromInputs();
+              if (isGalleryFirstDimensions) {
+                if (!_allWindowDimensionsComplete()) {
+                  final firstBad = _windowDrafts.indexWhere(
+                    (draft) =>
+                        _parsePositiveNumber(draft.width) == null ||
+                        _parsePositiveNumber(draft.height) == null,
+                  );
+                  if (firstBad >= 0) {
+                    final draft = _windowDrafts[firstBad];
+                    setState(() {
+                      _selectedWindowIndex = firstBad;
+                      _loadDraftToInputs(draft);
+                      _highlightMissing = {
+                        if (_parsePositiveNumber(draft.width) == null) 'Width',
+                        if (_parsePositiveNumber(draft.height) == null)
+                          'Height',
+                      };
+                    });
+                  }
+                  return;
+                }
+                setState(() {
+                  _showGalleryFirstAesthetics = true;
+                  _highlightMissing.clear();
+                });
+                return;
+              }
               if (_dimsBridgeToType) {
                 final missing = _missingForDraftPartialPop(
                   _windowDrafts[_selectedWindowIndex],
@@ -1790,8 +1863,12 @@ class _HomeOwnerWindowEstimateDetailsPageState
                 svgAsset,
                 width: data.sr(28),
                 height: data.sr(28),
-                colorFilter: const ColorFilter.mode(
-                  Colors.white,
+                colorFilter: ColorFilter.mode(
+                  Theme.of(context).brightness == Brightness.dark
+                      ? AppColors.darkText
+                      : (selected
+                            ? const Color(0xFF4C8F70)
+                            : const Color(0xFF4A5565)),
                   BlendMode.srcIn,
                 ),
                 placeholderBuilder: (_) =>
@@ -1826,11 +1903,13 @@ class _HomeOwnerWindowEstimateDetailsPageState
 class _WindowEstimateDraft {
   _WindowEstimateDraft({
     required this.windowName,
+    required this.windowTypeId,
     required this.width,
     required this.height,
     required this.glazingIndex,
     required this.isGeorgianBarEnabled,
     required this.georgianBarDesignIndex,
+    required this.hasMesh,
     required this.materialOrigin,
     required this.company,
     required this.frameWidth,
@@ -1844,11 +1923,13 @@ class _WindowEstimateDraft {
   factory _WindowEstimateDraft.defaults(int index) {
     return _WindowEstimateDraft(
       windowName: '',
+      windowTypeId: '',
       width: '',
       height: '',
       glazingIndex: null,
       isGeorgianBarEnabled: false,
       georgianBarDesignIndex: null,
+      hasMesh: false,
       materialOrigin: '',
       company: '',
       frameWidth: '',
@@ -1880,11 +1961,14 @@ class _WindowEstimateDraft {
     }
     return _WindowEstimateDraft(
       windowName: (json['window_name'] ?? defaults.windowName).toString(),
+      windowTypeId: (json['window_type_id'] ?? defaults.windowTypeId)
+          .toString(),
       width: (json['width'] ?? defaults.width).toString(),
       height: (json['height'] ?? defaults.height).toString(),
       glazingIndex: glazingIndex,
       isGeorgianBarEnabled: isGeorgianBar,
       georgianBarDesignIndex: georgianDesign,
+      hasMesh: _boolFromJson(json['has_mesh'] ?? json['mesh']),
       company: (json['company'] ?? defaults.company).toString(),
       frameWidth: (json['frame_width'] ?? defaults.frameWidth).toString(),
       materialOrigin: normalizeUpvcMaterialOrigin(
@@ -1904,11 +1988,13 @@ class _WindowEstimateDraft {
   }
 
   String windowName;
+  String windowTypeId;
   String width;
   String height;
   int? glazingIndex;
   bool isGeorgianBarEnabled;
   int? georgianBarDesignIndex;
+  bool hasMesh;
   String materialOrigin;
   String company;
   String frameWidth;
@@ -1922,6 +2008,7 @@ class _WindowEstimateDraft {
     final isDouble = glazingIndex == 1;
     return {
       'window_name': windowName,
+      'window_type_id': windowTypeId,
       'width': width,
       'height': height,
       'glazing_index': glazingIndex ?? -1,
@@ -1929,6 +2016,7 @@ class _WindowEstimateDraft {
       'georgian_bar_design_index': (isDouble && isGeorgianBarEnabled)
           ? georgianBarDesignIndex
           : null,
+      'has_mesh': windowTypeId == 'fixed_window' ? false : hasMesh,
       'company': company,
       'material_origin': materialOrigin,
       'frame_width': frameWidth,

@@ -1,14 +1,14 @@
 import 'package:app/features/auth/domain/entities/phone_verification_completion.dart';
+import 'package:app/features/auth/domain/entities/auth_session_user.dart';
 import 'package:app/features/auth/application/models/hybrid_otp_request_result.dart';
 import 'package:app/features/auth/application/models/hybrid_otp_verification_result.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 
 abstract class AuthSessionRepository {
-  Stream<User?> get authStateChanges;
+  Stream<AuthSessionUser?> get authStateChanges;
 
-  User? get currentUser;
+  AuthSessionUser? get currentUser;
 
-  Future<UserCredential> signInWithPhonePassword({
+  Future<void> signInWithPhonePassword({
     required String tenDigitLocalPhone,
     required String password,
   });
@@ -16,14 +16,14 @@ abstract class AuthSessionRepository {
   Future<void> verifyPhoneNumber({
     required String phoneNumber,
     Duration timeout,
-    required PhoneVerificationCompleted verificationCompleted,
-    required PhoneVerificationFailed verificationFailed,
-    required PhoneCodeSent codeSent,
-    required PhoneCodeAutoRetrievalTimeout codeAutoRetrievalTimeout,
+    required AuthPhoneVerificationCompleted verificationCompleted,
+    required AuthPhoneVerificationFailed verificationFailed,
+    required AuthPhoneCodeSent codeSent,
+    required AuthPhoneCodeAutoRetrievalTimeout codeAutoRetrievalTimeout,
     int? forceResendingToken,
   });
 
-  PhoneAuthCredential createPhoneCredential({
+  AuthPhoneCredential createPhoneCredential({
     required String verificationId,
     required String smsCode,
   });
@@ -45,10 +45,10 @@ abstract class AuthSessionRepository {
     String? city,
   });
 
-  Future<UserCredential> signInWithCustomToken(String token);
+  Future<void> signInWithCustomToken(String token);
 
   Future<PhoneVerificationCompletion> completePhoneVerification({
-    required PhoneAuthCredential credential,
+    required AuthPhoneCredential credential,
     required String phoneNumber,
     String? fullNameFromSignup,
     String? cityFromSignup,

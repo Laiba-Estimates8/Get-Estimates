@@ -28,7 +28,9 @@ bool _isActiveForGallery(Map<String, dynamic> data) {
 
 const Duration _galleryDocsCacheTtl = Duration(minutes: 10);
 const Duration _firestoreGalleryFetchTimeout = Duration(seconds: 30);
+const Duration _firestoreGalleryPreviewFetchTimeout = Duration(seconds: 8);
 const int _fallbackBroadReadLimit = 2000;
+const int _initialGalleryPreviewLimit = 60;
 
 List<QueryDocumentSnapshot<Map<String, dynamic>>>? _cachedGalleryDocs;
 DateTime? _cachedGalleryDocsAt;
@@ -178,6 +180,49 @@ _fetchActiveInspirationGalleryDocuments() async {
   }
 }
 
+/// Small, uncached first page used to render the Homeowner gallery immediately.
+/// The repository replaces it with the complete catalog in the background.
+Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
+fetchActiveInspirationGalleryPreviewDocuments({
+  int maxItems = _initialGalleryPreviewLimit,
+}) async {
+  final limitCount = maxItems.clamp(1, _fallbackBroadReadLimit);
+  final col = FirebaseFirestore.instance.collection('inspiration_gallery');
+  try {
+    final snapshot = await col
+        .where('status', isEqualTo: 'active')
+        .limit(limitCount)
+        .get()
+        .timeout(
+          _firestoreGalleryPreviewFetchTimeout,
+          onTimeout: () => throw TimeoutException(
+            'Firestore gallery preview fetch timed out',
+          ),
+        );
+    final docs = snapshot.docs.toList()..sort(_cmpUpdatedAtNewestFirst);
+    return docs;
+  } catch (error) {
+    if (error is FirebaseException &&
+        (error.code == 'permission-denied' ||
+            error.code == 'unauthenticated')) {
+      rethrow;
+    }
+    final snapshot = await col
+        .limit(limitCount)
+        .get()
+        .timeout(
+          _firestoreGalleryPreviewFetchTimeout,
+          onTimeout: () => throw TimeoutException(
+            'Firestore gallery preview fallback timed out',
+          ),
+        );
+    return snapshot.docs
+        .where((doc) => _isActiveForGallery(doc.data()))
+        .toList()
+      ..sort(_cmpUpdatedAtNewestFirst);
+  }
+}
+
 Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
 fetchActiveInspirationProductDocuments({bool forceRefresh = false}) async {
   if (!forceRefresh &&
@@ -317,18 +362,27 @@ typedef ActiveInspirationFirestoreSources = ({
 
 Future<ActiveInspirationFirestoreSources> fetchActiveInspirationSources({
   bool forceRefresh = false,
+  bool includeProducts = true,
 }) async {
   if (forceRefresh) {
     invalidateActiveInspirationGalleryDocumentCache();
   }
 
-  final galleryDocs = await fetchActiveInspirationGalleryDocuments(
-    forceRefresh: forceRefresh,
-  );
-  final productDocs = await fetchActiveInspirationProductDocuments(
-    forceRefresh: forceRefresh,
-  );
-  return (galleryDocs: galleryDocs, productDocs: productDocs);
+  if (!includeProducts) {
+    final galleryDocs = await fetchActiveInspirationGalleryDocuments(
+      forceRefresh: forceRefresh,
+    );
+    return (
+      galleryDocs: galleryDocs,
+      productDocs: const <QueryDocumentSnapshot<Map<String, dynamic>>>[],
+    );
+  }
+
+  final results = await Future.wait([
+    fetchActiveInspirationGalleryDocuments(forceRefresh: forceRefresh),
+    fetchActiveInspirationProductDocuments(forceRefresh: forceRefresh),
+  ]);
+  return (galleryDocs: results[0], productDocs: results[1]);
 }
 
 /// Mixes gallery rows so the feed interleaves different categories instead of

@@ -49,6 +49,18 @@ class LogRedactor {
     'license',
     'licenseNumber',
     'kyc',
+    'ntn',
+    'payerName',
+  };
+
+  static const privatePathKeys = <String>{
+    'localPath',
+    'localImagePath',
+    'storagePath',
+    'proofStoragePath',
+    'documentUrl',
+    'downloadUrl',
+    'licenseUrl',
   };
 
   static Map<String, Object?> redactMap(Map<String, Object?> values) {
@@ -85,6 +97,9 @@ class LogRedactor {
     }
     if (_matchesKey(normalizedKey, identityKeys)) {
       return 'REDACTED_IDENTITY';
+    }
+    if (_matchesKey(normalizedKey, privatePathKeys)) {
+      return 'REDACTED_PATH';
     }
     if (value is Map) {
       return redactMap(

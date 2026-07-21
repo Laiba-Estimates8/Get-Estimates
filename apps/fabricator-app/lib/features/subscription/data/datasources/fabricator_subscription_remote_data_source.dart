@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:app/core/logging/fabricator_logger.dart';
+import 'package:app/core/sync/fabricator_operation_outbox.dart';
+import 'package:app/core/sync/pending_fabricator_operation.dart';
 import 'package:app/features/subscription/domain/entities/fabricator_subscription_view_data.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
@@ -14,7 +16,12 @@ class FabricatorSubscriptionRemoteDataSource {
     this._firestore,
     this._storage,
     this._functions,
-  );
+  ) {
+    FabricatorOperationOutbox.instance.registerHandler(
+      'subscription_payment',
+      _executePaymentOperation,
+    );
+  }
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
@@ -195,8 +202,6 @@ class FabricatorSubscriptionRemoteDataSource {
     required String localImagePath,
   }) async {
     final uid = currentUserId;
-    final traceId = FabricatorLogger.traceId('subscription-payment');
-    final stopwatch = Stopwatch()..start();
     if (uid.isEmpty) {
       throw StateError('Sign in again to continue.');
     }
@@ -207,18 +212,56 @@ class FabricatorSubscriptionRemoteDataSource {
     if (localImagePath.trim().isEmpty) {
       throw StateError('Upload a payment screenshot first.');
     }
-    final subscriptionSnap = await _firestore
-        .collection('fabricator_subscriptions')
-        .doc(uid)
-        .get();
-    final subscriptionData =
-        subscriptionSnap.data() ?? const <String, dynamic>{};
-    final cycleKey = _cycleKeyFor(subscriptionData);
-    final requestId = '${uid}_$cycleKey';
+    final outbox = FabricatorOperationOutbox.instance;
+    final operationId = outbox.newOperationId('payment', uid);
+    final stagedAssets = await outbox.stageAssets(
+      operationId: operationId,
+      sourcePaths: [localImagePath],
+    );
+    if (stagedAssets.isEmpty) {
+      throw StateError('Payment proof could not be staged for upload.');
+    }
+    final operation = PendingFabricatorOperation(
+      id: operationId,
+      type: 'subscription_payment',
+      payload: <String, dynamic>{
+        'uid': uid,
+        'planId': planId,
+        'payerName': trimmedPayerName,
+      },
+      stagedAssetPaths: stagedAssets,
+      attempts: 0,
+      nextRetryAt: DateTime.now(),
+      state: PendingFabricatorOperationState.pending,
+    );
+    await outbox.enqueue(operation);
+    await outbox.runNow(operation);
+  }
+
+  Future<void> _executePaymentOperation(
+    PendingFabricatorOperation operation,
+  ) async {
+    final traceId = FabricatorLogger.traceId('subscription-payment');
+    final stopwatch = Stopwatch()..start();
+    final uid = (operation.payload['uid'] ?? '').toString();
+    final planId = (operation.payload['planId'] ?? '').toString();
+    final trimmedPayerName = (operation.payload['payerName'] ?? '').toString();
+    if (uid.isEmpty ||
+        uid != currentUserId ||
+        operation.stagedAssetPaths.isEmpty) {
+      throw StateError('Payment operation account is unavailable.');
+    }
+    final localImagePath = operation.stagedAssetPaths.first;
+    final proofFile = File(localImagePath);
+    final proofSize = await proofFile.length();
+    if (proofSize <= 0 || proofSize > 10 * 1024 * 1024) {
+      throw StateError('Payment proof must be no larger than 10 MB.');
+    }
+    final operationId = operation.id;
     final extension = _normalizedImageExtension(localImagePath);
     final fileName = 'payment_proof$extension';
     final storagePath =
-        'fabricators/subscriptions/payment_proofs/$uid/$requestId/$fileName';
+        'fabricators/subscriptions/payment_proofs/$uid/$operationId/$fileName';
     final ref = _storage.ref().child(storagePath);
 
     FabricatorLogger.info('repository_write_start', <String, Object?>{
@@ -228,72 +271,32 @@ class FabricatorSubscriptionRemoteDataSource {
       'uid': uid,
       'traceId': traceId,
       'planId': planId,
-      'requestId': requestId,
-      'storagePath': storagePath,
+      'operationId': operationId,
+      'fileExtension': extension,
+      'fileSizeBytes': proofSize,
     });
 
     try {
       await ref.putFile(
-        File(localImagePath),
+        proofFile,
         SettableMetadata(
           contentType: _contentTypeForExtension(extension),
           customMetadata: <String, String>{
             'ownerUid': uid,
-            'requestId': requestId,
+            'clientOperationId': operationId,
             'planId': planId,
             'feature': 'fabricator_subscription_payment',
           },
         ),
       );
-      final proofUrl = await ref.getDownloadURL();
-      final existingRequest = await _firestore
-          .collection('fabricator_subscription_payment_requests')
-          .doc(requestId)
-          .get();
-      final existingData = existingRequest.data() ?? const <String, dynamic>{};
-      final resubmissionCount =
-          (existingData['resubmissionCount'] as num?)?.toInt() ?? 0;
-
-      await _firestore
-          .collection('fabricator_subscription_payment_requests')
-          .doc(requestId)
-          .set(<String, Object?>{
-            'requestId': requestId,
-            'fabricatorId': uid,
-            'ownerUid': uid,
-            'subscriptionCycleKey': cycleKey,
+      await _functions
+          .httpsCallable('submitFabricatorSubscriptionPaymentRequest')
+          .call<Map<String, dynamic>>(<String, dynamic>{
             'planId': planId,
-            'planLabel': planLabel,
-            'planInterval': _normalizedPlanInterval(planInterval),
-            'billingCycleMonths': _billingCycleMonthsForInterval(planInterval),
-            'amountPkr': amountPkr,
-            'status': 'submitted',
-            'paymentMethod': 'manual_transfer',
-            'paymentProofImagePath': storagePath,
-            'paymentProofImageUrl': proofUrl,
-            'paymentScreenshotFileName': fileName,
             'payerName': trimmedPayerName,
-            'payerNameSource': 'prefilled_from_account_name',
-            'payerNameInstruction':
-                'Payer name must match account name or payment may be rejected.',
-            'resubmissionCount': existingRequest.exists
-                ? resubmissionCount + 1
-                : 0,
-            'latestResubmittedAt': existingRequest.exists
-                ? FieldValue.serverTimestamp()
-                : null,
-            'submittedAt': FieldValue.serverTimestamp(),
-            'reviewedAt': null,
-            'reviewedByUid': null,
-            'reviewedByRole': null,
-            'reviewDecision': null,
-            'reviewNote': null,
-            'linkedSubscriptionId': uid,
-            'createdAt': existingRequest.exists
-                ? (existingData['createdAt'] ?? FieldValue.serverTimestamp())
-                : FieldValue.serverTimestamp(),
-            'updatedAt': FieldValue.serverTimestamp(),
-          }, SetOptions(merge: true));
+            'proofStoragePath': storagePath,
+            'clientOperationId': operationId,
+          });
 
       FabricatorLogger.info('repository_write_success', <String, Object?>{
         'operation': 'submitPaymentProof',
@@ -301,7 +304,7 @@ class FabricatorSubscriptionRemoteDataSource {
         'route': 'subscription_payment',
         'uid': uid,
         'traceId': traceId,
-        'requestId': requestId,
+        'operationId': operationId,
         'durationMs': stopwatch.elapsedMilliseconds,
       });
     } on FirebaseException catch (error) {
@@ -314,7 +317,7 @@ class FabricatorSubscriptionRemoteDataSource {
         'errorType': 'FirebaseException',
         'errorCode': error.code,
         'durationMs': stopwatch.elapsedMilliseconds,
-      }, error: error.message ?? error.toString());
+      });
       rethrow;
     } catch (error) {
       FabricatorLogger.error('repository_write_error', <String, Object?>{
@@ -325,7 +328,7 @@ class FabricatorSubscriptionRemoteDataSource {
         'traceId': traceId,
         'errorType': error.runtimeType.toString(),
         'durationMs': stopwatch.elapsedMilliseconds,
-      }, error: error.toString());
+      });
       rethrow;
     }
   }
@@ -343,17 +346,6 @@ class FabricatorSubscriptionRemoteDataSource {
           'cancelRequestedAt': enabled ? FieldValue.serverTimestamp() : null,
           'updatedAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
-  }
-
-  static String _cycleKeyFor(Map<String, dynamic> subscriptionData) {
-    final now = DateTime.now();
-    final planInterval = (subscriptionData['planInterval'] ?? 'monthly')
-        .toString()
-        .trim();
-    final periodEnd = _dateTimeFromAny(subscriptionData['currentPeriodEndAt']);
-    final trialEnd = _dateTimeFromAny(subscriptionData['trialEndsAt']);
-    final anchor = periodEnd ?? trialEnd ?? now;
-    return '${anchor.year}-${anchor.month.toString().padLeft(2, '0')}_$planInterval';
   }
 
   static int _compareDatesDesc(dynamic left, dynamic right) {
@@ -446,13 +438,5 @@ class FabricatorSubscriptionRemoteDataSource {
       default:
         return 'image/jpeg';
     }
-  }
-
-  static String _normalizedPlanInterval(String value) {
-    return value.trim().toLowerCase() == 'yearly' ? 'yearly' : 'monthly';
-  }
-
-  static int _billingCycleMonthsForInterval(String value) {
-    return _normalizedPlanInterval(value) == 'yearly' ? 12 : 1;
   }
 }

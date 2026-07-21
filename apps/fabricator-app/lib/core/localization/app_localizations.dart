@@ -5,7 +5,7 @@ class AppLocalizations {
 
   final Locale locale;
 
-  static const supportedLocales = <Locale>[Locale('en'), Locale('ur')];
+  static const supportedLocales = <Locale>[Locale('en')];
 
   static const _localizedValues = <String, Map<String, String>>{
     'en': {
@@ -20,19 +20,6 @@ class AppLocalizations {
       'pageThreeTitle': 'One Platform, Infinite\nConnections',
       'pageThreeDescription':
           'Bridging the gap between design and delivery. A single marketplace where architects, builders, and fabricators collaborate to bring your vision to life at the right price.',
-    },
-    'ur': {
-      'appTitle': 'گیٹ ایسٹی میٹس',
-      'skip': 'اسکیپ',
-      'next': 'اگلا',
-      'goBack': 'واپس جائیں',
-      'getStarted': 'شروع کریں!',
-      'pageTwoTitle': 'اسمارٹ ڈیزائنز، فوری\nقیمتیں',
-      'pageTwoDescription':
-          'اپنے گھر کے لیے بہترین انتخاب تلاش کرنے کے لیے ہماری انسپائریشن گیلری دیکھیں۔ مختلف اسٹائلز کا موازنہ کریں اور فوری طور پر شفاف لاگت کے اندازے حاصل کریں۔',
-      'pageThreeTitle': 'ایک پلیٹ فارم، لامحدود\nرابطے',
-      'pageThreeDescription':
-          'ڈیزائن اور ڈیلیوری کے درمیان فاصلے کو ختم کریں۔ ایک ایسا مارکیٹ پلیس جہاں آرکیٹیکٹس، بلڈرز اور فیبریکیٹرز مل کر آپ کے وژن کو مناسب قیمت پر حقیقت میں بدلتے ہیں۔',
     },
   };
 

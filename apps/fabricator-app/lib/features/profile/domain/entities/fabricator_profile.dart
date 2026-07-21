@@ -8,6 +8,7 @@ class FabricatorProfile {
     required this.workCategoryCode,
     required this.workCategoryLabel,
     required this.hasPasswordProvider,
+    this.isVerified = false,
     this.city = '',
     this.profileImageUrl = '',
     this.publicProfileSlug = '',
@@ -29,6 +30,7 @@ class FabricatorProfile {
   final String workCategoryCode;
   final String workCategoryLabel;
   final bool hasPasswordProvider;
+  final bool isVerified;
   final String city;
   final String profileImageUrl;
   final String publicProfileSlug;
@@ -82,16 +84,17 @@ class FabricatorProfile {
 
   bool get hasPublicProfileSlug => publicProfileSlug.trim().isNotEmpty;
 
-  String get resolvedPublicProfileSlug =>
-      publicProfileSlug.trim().isEmpty ? userId.trim() : publicProfileSlug.trim();
+  String get resolvedPublicProfileSlug => publicProfileSlug.trim().isEmpty
+      ? userId.trim()
+      : publicProfileSlug.trim();
 
-  String get resolvedPublicShareUrl =>
-      publicShareUrl.trim().isNotEmpty
-          ? publicShareUrl.trim()
-          : 'https://getestimates.pk/profile/fabricator/$resolvedPublicProfileSlug';
+  String get resolvedPublicShareUrl => publicShareUrl.trim().isNotEmpty
+      ? publicShareUrl.trim()
+      : 'https://getestimates.pk/profile/fabricator/$resolvedPublicProfileSlug';
 
-  double get primaryRatingAverage =>
-      homeownerReviewCount > 0 ? homeownerReviewAverageRating : publicReviewAverageRating;
+  double get primaryRatingAverage => homeownerReviewCount > 0
+      ? homeownerReviewAverageRating
+      : publicReviewAverageRating;
 
   int get primaryRatingCount =>
       homeownerReviewCount > 0 ? homeownerReviewCount : publicReviewCount;
@@ -107,42 +110,4 @@ class FabricatorProfile {
     }
     return value.isEmpty ? 'U' : value;
   }
-
-  bool get hasFullName => fullName.trim().isNotEmpty;
-
-  bool get hasPhoneNumber => phoneNumber.trim().isNotEmpty;
-
-  bool get hasEmail => email.trim().isNotEmpty;
-
-  bool get hasAbout => about.trim().isNotEmpty;
-
-  int get profileCompletionTotalFields => 6;
-
-  int get profileCompletionCompletedFields {
-    var completed = 0;
-    if (hasFullName) {
-      completed += 1;
-    }
-    if (hasPhoneNumber) {
-      completed += 1;
-    }
-    if (hasEmail) {
-      completed += 1;
-    }
-    if (hasAbout) {
-      completed += 1;
-    }
-    if (hasWorkCategory) {
-      completed += 1;
-    }
-    if (hasCity) {
-      completed += 1;
-    }
-    return completed;
-  }
-
-  double get profileCompletionRatio =>
-      profileCompletionCompletedFields / profileCompletionTotalFields;
-
-  int get profileCompletionPercentage => (profileCompletionRatio * 100).round();
 }

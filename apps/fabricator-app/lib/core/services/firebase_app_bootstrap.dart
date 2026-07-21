@@ -8,6 +8,20 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 
+enum FirebaseBootstrapStatus {
+  notStarted,
+  initializing,
+  ready,
+  unsupported,
+  failed,
+}
+
+class FirebaseBootstrapException implements Exception {
+  const FirebaseBootstrapException(this.code);
+
+  final String code;
+}
+
 class FirebaseAppBootstrap {
   FirebaseAppBootstrap._();
 
@@ -16,61 +30,89 @@ class FirebaseAppBootstrap {
     defaultValue: false,
   );
 
-  static final Completer<void> _firebaseReadyCompleter = Completer<void>();
+  static Completer<void> _firebaseReadyCompleter = Completer<void>();
+  static FirebaseBootstrapStatus _status = FirebaseBootstrapStatus.notStarted;
+  static String? _failureCode;
 
   static bool get isSupportedPlatform =>
       defaultTargetPlatform == TargetPlatform.android ||
       defaultTargetPlatform == TargetPlatform.iOS;
 
   static Future<void> get firebaseReady => _firebaseReadyCompleter.future;
+  static FirebaseBootstrapStatus get status => _status;
+  static String? get failureCode => _failureCode;
 
   static Future<void> initialize() async {
+    if (_status == FirebaseBootstrapStatus.initializing) {
+      return firebaseReady;
+    }
+    if (_status == FirebaseBootstrapStatus.ready ||
+        _status == FirebaseBootstrapStatus.unsupported) {
+      return;
+    }
+    _status = FirebaseBootstrapStatus.initializing;
+    _failureCode = null;
     if (!isSupportedPlatform) {
+      _status = FirebaseBootstrapStatus.unsupported;
       if (!_firebaseReadyCompleter.isCompleted) {
         _firebaseReadyCompleter.complete();
       }
       return;
     }
 
-    if (Firebase.apps.isEmpty) {
-      await Firebase.initializeApp(
-        options: DefaultFirebaseOptions.currentPlatform,
-      );
+    try {
+      if (Firebase.apps.isEmpty) {
+        await Firebase.initializeApp(
+          options: DefaultFirebaseOptions.currentPlatform,
+        );
 
-      if (!kDebugMode) {
-        FlutterError.onError =
-            FirebaseCrashlytics.instance.recordFlutterFatalError;
+        if (!kDebugMode) {
+          FlutterError.onError =
+              FirebaseCrashlytics.instance.recordFlutterFatalError;
+        }
+
+        try {
+          await FabricatorCategoryRemoteDataSource().ensureSeeded();
+        } catch (_) {
+          // Category seeding is optional and must not block startup.
+        }
       }
 
-      try {
-        await FabricatorCategoryRemoteDataSource().ensureSeeded();
-      } catch (_) {
-        // Non-blocking: app startup should continue even if seeding is denied.
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+        final usePhoneAuthDebugBypass = kDebugMode && _kPhoneAuthDebugBypass;
+        try {
+          await FirebaseAuth.instance.setSettings(
+            appVerificationDisabledForTesting: usePhoneAuthDebugBypass,
+            forceRecaptchaFlow: kDebugMode && !usePhoneAuthDebugBypass,
+          );
+          appDebugLog(
+            '[FirebaseAppBootstrap] FirebaseAuth settings applied: '
+            'appVerificationDisabledForTesting=$usePhoneAuthDebugBypass '
+            'forceRecaptchaFlow=${kDebugMode && !usePhoneAuthDebugBypass} '
+            'platform=${defaultTargetPlatform.name}',
+          );
+        } catch (_) {
+          appDebugLog('[FirebaseAppBootstrap] FirebaseAuth settings failed.');
+        }
+      }
+
+      _status = FirebaseBootstrapStatus.ready;
+    } catch (error) {
+      _status = FirebaseBootstrapStatus.failed;
+      _failureCode = error is FirebaseException
+          ? error.code
+          : error.runtimeType.toString();
+    } finally {
+      if (!_firebaseReadyCompleter.isCompleted) {
+        _firebaseReadyCompleter.complete();
       }
     }
+  }
 
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      final usePhoneAuthDebugBypass = kDebugMode && _kPhoneAuthDebugBypass;
-      try {
-        await FirebaseAuth.instance.setSettings(
-          appVerificationDisabledForTesting: usePhoneAuthDebugBypass,
-          forceRecaptchaFlow: kDebugMode && !usePhoneAuthDebugBypass,
-        );
-        appDebugLog(
-          '[FirebaseAppBootstrap] FirebaseAuth settings applied: '
-          'appVerificationDisabledForTesting=$usePhoneAuthDebugBypass '
-          'forceRecaptchaFlow=${kDebugMode && !usePhoneAuthDebugBypass} '
-          'platform=${defaultTargetPlatform.name}',
-        );
-      } catch (error) {
-        appDebugLog(
-          '[FirebaseAppBootstrap] FirebaseAuth.setSettings failed: $error',
-        );
-      }
-    }
-
-    if (!_firebaseReadyCompleter.isCompleted) {
-      _firebaseReadyCompleter.complete();
-    }
+  static Future<void> retry() async {
+    if (_status != FirebaseBootstrapStatus.failed) return initialize();
+    _firebaseReadyCompleter = Completer<void>();
+    _status = FirebaseBootstrapStatus.notStarted;
+    await initialize();
   }
 }

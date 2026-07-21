@@ -342,6 +342,3 @@ class _ProgressStepper extends StatelessWidget {
     );
   }
 }
-
-
-

@@ -98,19 +98,11 @@ class FabricatorSubscriptionCubit extends Cubit<FabricatorSubscriptionState> {
     final result = await _ensureRecord();
     result.when(
       success: (_) {
-        emit(
-          state.copyWith(
-            hasAttemptedBootstrap: true,
-            clearError: true,
-          ),
-        );
+        emit(state.copyWith(hasAttemptedBootstrap: true, clearError: true));
       },
       failure: (failure) {
         emit(
-          state.copyWith(
-            hasAttemptedBootstrap: true,
-            error: failure.message,
-          ),
+          state.copyWith(hasAttemptedBootstrap: true, error: failure.message),
         );
       },
     );

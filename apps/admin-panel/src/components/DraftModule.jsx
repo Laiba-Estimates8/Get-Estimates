@@ -9,7 +9,20 @@ import {
   uploadProductDraftImage,
 } from "../firebase/services";
 import ProductPreviewDescription from "./ProductPreviewDescription.jsx";
+import {
+  HOMEOWNER_PROMOTED_CATEGORIES,
+  rowMatchesHomeownerPromotedCategory,
+} from "../data/homeownerPromotedCategories.js";
 import { toFriendlyError } from "../utils/format";
+import {
+  WINDOW_DRAFT_GEORGIAN_DESIGNS,
+  WINDOW_DRAFT_GLAZING_OPTIONS,
+  WINDOW_DRAFT_SUBCATEGORIES,
+  buildWindowDraftTags,
+  isWindowsDraft,
+  parseWindowDraftOptions,
+  validateWindowDraftOptions,
+} from "../utils/windowDraftMetadata";
 
 function moveDraftImageOrder(list, fromIndex, toIndex) {
   if (fromIndex === toIndex) return list;
@@ -76,6 +89,27 @@ function shouldShowDraftSubcategoryOptions(category) {
     tokens.has("ceilings") ||
     tokens.has("ceiling") ||
     tokens.has("architecture")
+  );
+}
+
+function DraftGeorgianBarIcon({ design }) {
+  return (
+    <span className="georgian-pattern" aria-hidden="true">
+      {Array.from({ length: design.verticalLines }, (_, index) => (
+        <span
+          className="georgian-pattern-line georgian-pattern-line-vertical"
+          key={`v-${index}`}
+          style={{ left: `${((index + 1) * 100) / (design.verticalLines + 1)}%` }}
+        />
+      ))}
+      {Array.from({ length: design.horizontalLines }, (_, index) => (
+        <span
+          className="georgian-pattern-line georgian-pattern-line-horizontal"
+          key={`h-${index}`}
+          style={{ top: `${((index + 1) * 100) / (design.horizontalLines + 1)}%` }}
+        />
+      ))}
+    </span>
   );
 }
 
@@ -246,6 +280,7 @@ export default function DraftModule() {
   const [editImageOrder, setEditImageOrder] = useState([]);
   const [editReplaceFile, setEditReplaceFile] = useState(null);
   const [editReplacePreviewUrl, setEditReplacePreviewUrl] = useState("");
+  const [editValidationError, setEditValidationError] = useState("");
 
   // Form state for editing
   const [editForm, setEditForm] = useState({
@@ -254,6 +289,10 @@ export default function DraftModule() {
     categoryId: "",
     subCategoryId: "",
     tagsText: "",
+    windowGlazingAvailability: "",
+    windowGeorgianBar: "",
+    windowGeorgianBarDesign: "",
+    windowPanelCount: null,
   });
 
   // Fetch all drafts and taxonomy on mount
@@ -314,9 +353,14 @@ export default function DraftModule() {
         item.tag,
         ...(Array.isArray(item.tags) ? item.tags : []),
       );
+      const selectedIsPromoted = HOMEOWNER_PROMOTED_CATEGORIES.some(
+        (category) => category.id === selectedCategory,
+      );
       const matchesCategory =
         selectedCategory === "all" ||
-        [...selectedCategoryTokens].some((selected) => itemCategoryTokens.has(selected));
+        (selectedIsPromoted
+          ? rowMatchesHomeownerPromotedCategory(item, selectedCategory)
+          : [...selectedCategoryTokens].some((selected) => itemCategoryTokens.has(selected)));
 
       const q = searchQuery.toLowerCase().trim();
       const searchable = [
@@ -357,8 +401,11 @@ export default function DraftModule() {
       options.push({ id: value, label: text });
     };
 
+    for (const category of HOMEOWNER_PROMOTED_CATEGORIES) {
+      addOption(category.id, category.label);
+    }
+
     for (const category of taxonomy?.mainCategories || []) {
-      addOption(category?.id, category?.label);
       if (!shouldShowDraftSubcategoryOptions(category)) continue;
       for (const subCategory of taxonomy?.subCategoriesByMain?.[category?.id] || []) {
         addOption(subCategory?.id, subCategory?.label);
@@ -451,21 +498,30 @@ export default function DraftModule() {
     const list = Array.isArray(item.galleryImageUrls) ? item.galleryImageUrls : [];
     const fallback = typeof item.imageUrl === "string" ? item.imageUrl.trim() : "";
     const images = [...new Set([...list, fallback].map((url) => String(url ?? "").trim()).filter(Boolean))];
+    const tags = [...(Array.isArray(item.tags) ? item.tags : []), item.tag].filter(Boolean);
+    const windowOptions = parseWindowDraftOptions(tags);
+    const categoryId = isWindowsDraft(item) ? "windows" : item.categoryId || "";
     setEditItem(item);
     setEditImageOrder(images);
     setEditReplaceFile(null);
     setEditReplacePreviewUrl("");
+    setEditValidationError("");
     setEditForm({
       title: item.title || "",
       description: item.descriptionText || item.description || "",
-      categoryId: item.categoryId || "",
+      categoryId,
       subCategoryId: item.subCategoryId || "",
-      tagsText: (item.tags || []).join(", "),
+      tagsText: tags.join(", "),
+      windowGlazingAvailability: windowOptions.glazingAvailability,
+      windowGeorgianBar: windowOptions.georgianBar,
+      windowGeorgianBarDesign: windowOptions.georgianBarDesign,
+      windowPanelCount: windowOptions.panelCount,
     });
   };
 
   const closeEdit = () => {
     setEditItem(null);
+    setEditValidationError("");
     setEditReplaceFile(null);
     setEditReplacePreviewUrl((prev) => {
       if (prev.startsWith("blob:")) URL.revokeObjectURL(prev);
@@ -485,22 +541,60 @@ export default function DraftModule() {
       // Reset subcategory if category changes
       if (field === "categoryId") {
         next.subCategoryId = "";
+        next.windowGlazingAvailability = "";
+        next.windowGeorgianBar = "";
+        next.windowGeorgianBarDesign = "";
+        next.windowPanelCount = null;
+      }
+      if (field === "subCategoryId" && value === "fixed_window") {
+        next.windowPanelCount = null;
+      }
+      if (field === "windowGlazingAvailability" && value === "single") {
+        next.windowGeorgianBar = "";
+        next.windowGeorgianBarDesign = "";
+      }
+      if (field === "windowGeorgianBar" && value !== "yes") {
+        next.windowGeorgianBarDesign = "";
       }
       return next;
     });
+    setEditValidationError("");
   };
 
   const handleSave = async (publishImmediate = false) => {
     if (!editItem) return;
+    const editingWindows = editForm.categoryId === "windows";
+    const windowValidation = editingWindows
+      ? validateWindowDraftOptions({
+          subCategoryId: editForm.subCategoryId,
+          glazingAvailability: editForm.windowGlazingAvailability,
+          georgianBar: editForm.windowGeorgianBar,
+          georgianBarDesign: editForm.windowGeorgianBarDesign,
+          panelCount: editForm.windowPanelCount,
+        })
+      : [];
+    if (publishImmediate && windowValidation.length) {
+      setEditValidationError(`Complete before publishing: ${windowValidation.join(", ")}.`);
+      return;
+    }
     setSaving(true);
     setError("");
     setSuccessMsg("");
 
     try {
-      const parsedTags = editForm.tagsText
+      let parsedTags = editForm.tagsText
         .split(/[,;\n]/)
         .map((t) => t.trim())
         .filter(Boolean);
+      if (editingWindows) {
+        parsedTags = buildWindowDraftTags(parsedTags, {
+          subCategoryId: editForm.subCategoryId,
+          glazingAvailability: editForm.windowGlazingAvailability,
+          georgianBar: editForm.windowGeorgianBar,
+          georgianBarDesign: editForm.windowGeorgianBarDesign,
+          panelCount: editForm.windowPanelCount,
+        });
+      }
 
       const categoryId = String(editForm.categoryId ?? "").trim();
       const subCategoryId = String(editForm.subCategoryId ?? "").trim();
@@ -578,6 +672,11 @@ export default function DraftModule() {
   };
 
   const handlePublishDirect = async (item) => {
+    if (isWindowsDraft(item)) {
+      handleEditClick(item);
+      setEditValidationError("Review and complete the required Window options before publishing.");
+      return;
+    }
     if (!window.confirm(`Are you sure you want to publish "${item.title || "Untitled"}" to the live gallery?`)) {
       return;
     }
@@ -595,6 +694,12 @@ export default function DraftModule() {
   const handleBulkPublish = async () => {
     const rows = selectedDrafts;
     if (!rows.length) return;
+    const windowDraft = rows.find(isWindowsDraft);
+    if (windowDraft) {
+      handleEditClick(windowDraft);
+      setEditValidationError("Windows drafts must be reviewed and published individually after completing all required options.");
+      return;
+    }
     if (!window.confirm("Approve and publish " + rows.length + " selected draft" + (rows.length === 1 ? "" : "s") + " to the live gallery?")) {
       return;
     }
@@ -641,8 +746,25 @@ export default function DraftModule() {
   // Get active subcategories based on category form selection
   const activeSubCategories = useMemo(() => {
     if (!editForm.categoryId || !taxonomy) return [];
-    return taxonomy.subCategoriesByMain?.[editForm.categoryId] || [];
+    const configured = taxonomy.subCategoriesByMain?.[editForm.categoryId] || [];
+    if (editForm.categoryId !== "windows") return configured;
+    const byId = new Map(configured.map((item) => [item.id, item]));
+    return WINDOW_DRAFT_SUBCATEGORIES.map((fallback) => ({
+      ...fallback,
+      ...(byId.get(fallback.id) || {}),
+    }));
   }, [editForm.categoryId, taxonomy]);
+
+  const windowPublishMissing = useMemo(() => {
+    if (editForm.categoryId !== "windows") return [];
+    return validateWindowDraftOptions({
+      subCategoryId: editForm.subCategoryId,
+      glazingAvailability: editForm.windowGlazingAvailability,
+      georgianBar: editForm.windowGeorgianBar,
+      georgianBarDesign: editForm.windowGeorgianBarDesign,
+      panelCount: editForm.windowPanelCount,
+    });
+  }, [editForm]);
 
   const previewImages = useMemo(() => {
     if (!previewItem) return [];
@@ -1157,7 +1279,7 @@ export default function DraftModule() {
 
                 <div className="space-y-1.5">
                   <label className="block text-xs font-bold text-[var(--admin-text-muted)] uppercase tracking-wider">
-                    Subcategory
+                    Subcategory {editForm.categoryId === "windows" ? <span className="text-red-600">*</span> : null}
                   </label>
                   <select
                     value={editForm.subCategoryId}
@@ -1174,6 +1296,149 @@ export default function DraftModule() {
                   </select>
                 </div>
               </div>
+
+              {editForm.categoryId === "windows" ? (
+                <section className="space-y-5 rounded-2xl border border-[rgba(79,150,114,0.28)] bg-[rgba(79,150,114,0.06)] p-4">
+                  <div>
+                    <h3 className="m-0 text-sm font-bold text-[var(--admin-text)]">Window classification</h3>
+                    <p className="m-0 mt-1 text-xs text-[var(--admin-text-muted)]">
+                      These required choices create the product tags used by the Homeowner estimate flow.
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <span className="block text-xs font-bold uppercase tracking-wider text-[var(--admin-text-muted)]">
+                      Glazing type <span className="text-red-600">*</span>
+                    </span>
+                    <div className="grid grid-cols-3 gap-2" role="group" aria-label="Glazing type">
+                      {WINDOW_DRAFT_GLAZING_OPTIONS.map((option) => {
+                        const selected = editForm.windowGlazingAvailability === option.id;
+                        return (
+                          <button
+                            key={option.id}
+                            type="button"
+                            className={[
+                              "min-h-11 rounded-xl border px-3 py-2 text-sm font-semibold transition",
+                              selected
+                                ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-white"
+                                : "border-[var(--admin-border)] bg-white text-[var(--admin-text)] hover:border-[var(--admin-accent)]",
+                            ].join(" ")}
+                            onClick={() => handleFormChange("windowGlazingAvailability", option.id)}
+                            aria-pressed={selected}
+                          >
+                            {option.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {["double", "both"].includes(editForm.windowGlazingAvailability) ? (
+                    <div className="space-y-3">
+                      <div className="space-y-2">
+                        <span className="block text-xs font-bold uppercase tracking-wider text-[var(--admin-text-muted)]">
+                          Georgian bar <span className="text-red-600">*</span>
+                        </span>
+                        <div className="grid grid-cols-2 gap-2" role="group" aria-label="Georgian bar">
+                          {[{ id: "yes", label: "Yes" }, { id: "no", label: "No" }].map((option) => {
+                            const selected = editForm.windowGeorgianBar === option.id;
+                            return (
+                              <button
+                                key={option.id}
+                                type="button"
+                                className={[
+                                  "min-h-11 rounded-xl border px-3 py-2 text-sm font-semibold transition",
+                                  selected
+                                    ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-white"
+                                    : "border-[var(--admin-border)] bg-white text-[var(--admin-text)] hover:border-[var(--admin-accent)]",
+                                ].join(" ")}
+                                onClick={() => handleFormChange("windowGeorgianBar", option.id)}
+                                aria-pressed={selected}
+                              >
+                                {option.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {editForm.windowGeorgianBar === "yes" ? (
+                        <div className="space-y-2">
+                          <span className="block text-xs font-bold uppercase tracking-wider text-[var(--admin-text-muted)]">
+                            Georgian bar style <span className="text-red-600">*</span>
+                          </span>
+                          <div className="grid grid-cols-4 gap-2" role="group" aria-label="Georgian bar style">
+                            {WINDOW_DRAFT_GEORGIAN_DESIGNS.map((design) => {
+                              const selected = editForm.windowGeorgianBarDesign === design.id;
+                              return (
+                                <button
+                                  key={design.id}
+                                  type="button"
+                                  className={[
+                                    "draft-georgian-option flex aspect-square w-full items-center justify-center rounded-xl border border-[var(--admin-border)] bg-white transition hover:border-[var(--admin-accent)]",
+                                    selected ? "active" : "",
+                                  ].filter(Boolean).join(" ")}
+                                  onClick={() => handleFormChange("windowGeorgianBarDesign", design.id)}
+                                  aria-label={`Georgian bar ${design.label}`}
+                                  aria-pressed={selected}
+                                  title={design.label}
+                                >
+                                  <DraftGeorgianBarIcon design={design} />
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  {editForm.subCategoryId && editForm.subCategoryId !== "fixed_window" ? (
+                    <div className="space-y-2">
+                      <span className="block text-xs font-bold uppercase tracking-wider text-[var(--admin-text-muted)]">
+                        Number of panels <span className="text-red-600">*</span>
+                      </span>
+                      <div className="grid grid-cols-3 gap-2" role="group" aria-label="Number of panels">
+                        {[2, 3, 4].map((count) => {
+                          const selected = editForm.windowPanelCount === count;
+                          return (
+                            <button
+                              key={count}
+                              type="button"
+                              className={[
+                                "min-h-11 rounded-xl border px-3 py-2 text-sm font-bold transition",
+                                selected
+                                  ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-white"
+                                  : "border-[var(--admin-border)] bg-white text-[var(--admin-text)] hover:border-[var(--admin-accent)]",
+                              ].join(" ")}
+                              onClick={() => handleFormChange("windowPanelCount", count)}
+                              aria-pressed={selected}
+                            >
+                              {count}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {windowPublishMissing.length ? (
+                    <p className="m-0 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+                      Required before publishing: {windowPublishMissing.join(", ")}.
+                    </p>
+                  ) : (
+                    <p className="m-0 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
+                      Window classification is ready to publish.
+                    </p>
+                  )}
+                </section>
+              ) : null}
+
+              {editValidationError ? (
+                <p className="m-0 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
+                  {editValidationError}
+                </p>
+              ) : null}
 
               {/* Description Field */}
               <div className="space-y-1.5">
@@ -1286,7 +1551,7 @@ export default function DraftModule() {
                 type="button"
                 onClick={() => handleSave(true)}
                 className="btn btn-accent px-6 py-2.5 font-bold transition order-1 text-center"
-                disabled={saving}
+                disabled={saving || (editForm.categoryId === "windows" && windowPublishMissing.length > 0)}
               >
                 {saving ? "Publishing..." : "Approve & Publish Live"}
               </button>
@@ -1297,10 +1562,3 @@ export default function DraftModule() {
     </div>
   );
 }
-
-
-
-
-
-
-

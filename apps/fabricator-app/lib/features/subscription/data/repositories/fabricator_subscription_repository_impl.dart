@@ -30,21 +30,31 @@ class FabricatorSubscriptionRepositoryImpl
       yield Success<FabricatorSubscriptionViewData>(cached);
     }
 
-    yield* _remote.watchViewData().asyncMap((viewData) async {
-      final fresh = viewData.copyWith(isLocalCache: false);
-      await _local.save(fresh);
-      return Success<FabricatorSubscriptionViewData>(fresh);
-    }).handleError((_) {}).asyncExpand((result) async* {
-      yield result;
-    }).transform(_errorMapper());
+    yield* _remote
+        .watchViewData()
+        .asyncMap((viewData) async {
+          final fresh = viewData.copyWith(isLocalCache: false);
+          await _local.save(fresh);
+          return Success<FabricatorSubscriptionViewData>(fresh);
+        })
+        .handleError((_) {})
+        .asyncExpand((result) async* {
+          yield result;
+        })
+        .transform(_errorMapper());
   }
 
-  StreamTransformer<Success<FabricatorSubscriptionViewData>,
-      Result<FabricatorSubscriptionViewData>> _errorMapper() {
+  StreamTransformer<
+    Success<FabricatorSubscriptionViewData>,
+    Result<FabricatorSubscriptionViewData>
+  >
+  _errorMapper() {
     return StreamTransformer.fromHandlers(
       handleData: (data, sink) => sink.add(data),
       handleError: (error, stackTrace, sink) {
-        sink.add(ResultFailure<FabricatorSubscriptionViewData>(_mapFailure(error)));
+        sink.add(
+          ResultFailure<FabricatorSubscriptionViewData>(_mapFailure(error)),
+        );
       },
     );
   }

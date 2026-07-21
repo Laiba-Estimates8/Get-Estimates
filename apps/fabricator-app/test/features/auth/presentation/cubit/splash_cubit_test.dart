@@ -1,4 +1,3 @@
-import 'package:app/core/router/app_router.dart';
 import 'package:app/features/auth/domain/entities/startup_target.dart';
 import 'package:app/features/auth/domain/usecases/resolve_startup_target_usecase.dart';
 import 'package:app/features/auth/presentation/cubit/splash_cubit.dart';
@@ -13,7 +12,8 @@ void main() {
     test('shows intro for normal startup targets', () async {
       final resolveStartupTarget = _MockResolveStartupTargetUseCase();
       when(() => resolveStartupTarget()).thenAnswer(
-        (_) async => const StartupTarget(route: AppRouter.onboardingTwo),
+        (_) async =>
+            const StartupTarget(destination: StartupDestination.onboarding),
       );
 
       final cubit = SplashCubit(resolveStartupTarget);
@@ -21,28 +21,23 @@ void main() {
 
       expect(cubit.state.status, SplashStatus.ready);
       expect(cubit.state.showIntro, isTrue);
-      expect(cubit.state.target.route, AppRouter.onboardingTwo);
+      expect(cubit.state.target.destination, StartupDestination.onboarding);
       await cubit.close();
     });
 
-    test('skips intro for phone auth restore targets', () async {
+    test('shows intro for home preview startup target', () async {
       final resolveStartupTarget = _MockResolveStartupTargetUseCase();
       when(() => resolveStartupTarget()).thenAnswer(
-        (_) async => const StartupTarget(
-          route: AppRouter.loginSignupFiveOtpVerification,
-          arguments: <String, dynamic>{'verificationId': 'id'},
-        ),
+        (_) async =>
+            const StartupTarget(destination: StartupDestination.homePreview),
       );
 
       final cubit = SplashCubit(resolveStartupTarget);
       await cubit.initialize();
 
       expect(cubit.state.status, SplashStatus.ready);
-      expect(cubit.state.showIntro, isFalse);
-      expect(
-        cubit.state.target.route,
-        AppRouter.loginSignupFiveOtpVerification,
-      );
+      expect(cubit.state.showIntro, isTrue);
+      expect(cubit.state.target.destination, StartupDestination.homePreview);
       await cubit.close();
     });
   });

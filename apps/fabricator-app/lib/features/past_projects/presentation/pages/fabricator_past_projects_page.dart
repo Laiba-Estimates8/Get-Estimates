@@ -1,11 +1,13 @@
 import 'package:app/core/di/injector.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/router/route_payloads.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/past_projects/domain/entities/fabricator_past_project.dart';
 import 'package:app/features/past_projects/presentation/cubit/fabricator_past_projects_cubit.dart';
 import 'package:app/features/past_projects/presentation/widgets/past_project_cover_image.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_back_title_header_row.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
+import 'package:app/shared/widgets/pending_sync_banner.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -24,11 +26,11 @@ class FabricatorPastProjectsPage extends StatelessWidget {
       child: ResponsivePage(
         designWidth: _designWidth,
         designHeight: _designHeight,
-        backgroundColor: const Color(0xFFF4F7F5),
-        statusBarForegroundColor: Colors.black,
+        backgroundColor: AppColors.pageBackground(context),
+        statusBarForegroundColor: AppColors.textFor(context),
         builder: (context, data) {
           return Scaffold(
-            backgroundColor: const Color(0xFFF4F7F5),
+            backgroundColor: AppColors.pageBackground(context),
             body: SafeArea(
               child: Padding(
                 padding: EdgeInsets.fromLTRB(
@@ -42,7 +44,7 @@ class FabricatorPastProjectsPage extends StatelessWidget {
                     FabricatorBackTitleHeaderRow(
                       data: data,
                       title: 'Past Projects',
-                      foregroundColor: Colors.black,
+                      foregroundColor: AppColors.textFor(context),
                       onBack: () {
                         if (context.canPop()) {
                           context.pop();
@@ -50,20 +52,21 @@ class FabricatorPastProjectsPage extends StatelessWidget {
                       },
                     ),
                     SizedBox(height: data.sy(16)),
+                    const PendingSyncBanner(
+                      operationType: 'past_project_publish',
+                    ),
                     Container(
                       width: double.infinity,
                       padding: EdgeInsets.all(data.sx(14)),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: AppColors.surfaceFor(context),
                         borderRadius: BorderRadius.circular(data.sr(18)),
-                        border: Border.all(
-                          color: const Color.fromRGBO(17, 21, 29, 0.08),
-                        ),
+                        border: Border.all(color: AppColors.borderFor(context)),
                       ),
                       child: Text(
                         'Drag projects to arrange the order shown on your profile.',
                         style: GoogleFonts.poppins(
-                          color: const Color(0xFF5C6677),
+                          color: AppColors.mutedFor(context),
                           fontSize: data.sp(12).clamp(11.0, 12.0),
                           height: 1.4,
                         ),
@@ -90,7 +93,7 @@ class FabricatorPastProjectsPage extends StatelessWidget {
                                   child: Text(
                                     'No past projects yet.',
                                     style: GoogleFonts.poppins(
-                                      color: const Color(0xFF5C6677),
+                                      color: AppColors.mutedFor(context),
                                       fontSize: data.sp(14).clamp(12.0, 14.0),
                                     ),
                                   ),
@@ -146,7 +149,7 @@ class FabricatorPastProjectsPage extends StatelessWidget {
                                       index: index,
                                       child: Icon(
                                         Icons.drag_indicator_rounded,
-                                        color: const Color(0xFF7A8391),
+                                        color: AppColors.mutedFor(context),
                                         size: data.sr(24),
                                       ),
                                     ),
@@ -203,9 +206,9 @@ class _PastProjectManageCard extends StatelessWidget {
       margin: EdgeInsets.only(bottom: data.sy(14)),
       padding: EdgeInsets.all(data.sx(12)),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceFor(context),
         borderRadius: BorderRadius.circular(data.sr(18)),
-        border: Border.all(color: const Color.fromRGBO(17, 21, 29, 0.08)),
+        border: Border.all(color: AppColors.borderFor(context)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -215,7 +218,7 @@ class _PastProjectManageCard extends StatelessWidget {
             height: data.sy(92).clamp(88.0, 98.0),
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: const Color(0xFFF0F4F1),
+                color: AppColors.elevatedSurfaceFor(context),
                 borderRadius: BorderRadius.circular(data.sr(14)),
               ),
               child: PastProjectCoverImage(
@@ -234,7 +237,7 @@ class _PastProjectManageCard extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.poppins(
-                    color: const Color(0xFF11151D),
+                    color: AppColors.textFor(context),
                     fontSize: data.sp(14).clamp(13.0, 15.0),
                     fontWeight: FontWeight.w600,
                     height: 1.3,
@@ -246,7 +249,7 @@ class _PastProjectManageCard extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.poppins(
-                    color: const Color(0xFF5C6677),
+                    color: AppColors.mutedFor(context),
                     fontSize: data.sp(12).clamp(11.0, 12.0),
                     height: 1.35,
                   ),
@@ -257,19 +260,28 @@ class _PastProjectManageCard extends StatelessWidget {
                   runSpacing: data.sy(6),
                   children: [
                     if (project.startedOn.trim().isNotEmpty)
-                      _pill('Started ${project.startedOn}'),
+                      _pill(context, 'Started ${project.startedOn}'),
                     if (project.completedOn.trim().isNotEmpty)
-                      _pill('Completed ${project.completedOn}'),
-                    _pill('Estimated ${project.priceLabel}'),
-                    _pill('${project.imageCount} images'),
+                      _pill(context, 'Completed ${project.completedOn}'),
+                    _pill(context, 'Estimated ${project.priceLabel}'),
+                    _pill(context, '${project.imageCount} images'),
                   ],
                 ),
                 SizedBox(height: data.sy(10)),
                 Row(
                   children: [
-                    _actionButton(label: 'View', onTap: onView, filled: true),
+                    _actionButton(
+                      context: context,
+                      label: 'View',
+                      onTap: onView,
+                      filled: true,
+                    ),
                     SizedBox(width: data.sx(8)),
-                    _actionButton(label: 'Edit', onTap: onEdit),
+                    _actionButton(
+                      context: context,
+                      label: 'Edit',
+                      onTap: onEdit,
+                    ),
                     const Spacer(),
                     dragHandle,
                   ],
@@ -282,17 +294,17 @@ class _PastProjectManageCard extends StatelessWidget {
     );
   }
 
-  Widget _pill(String text) {
+  Widget _pill(BuildContext context, String text) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-        color: const Color(0xFFF4F7F5),
+        color: AppColors.elevatedSurfaceFor(context),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         text,
         style: GoogleFonts.poppins(
-          color: const Color(0xFF5C6677),
+          color: AppColors.mutedFor(context),
           fontSize: 10.5,
           fontWeight: FontWeight.w500,
         ),
@@ -301,6 +313,7 @@ class _PastProjectManageCard extends StatelessWidget {
   }
 
   Widget _actionButton({
+    required BuildContext context,
     required String label,
     required VoidCallback onTap,
     bool filled = false,
@@ -313,18 +326,20 @@ class _PastProjectManageCard extends StatelessWidget {
         child: Ink(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
-            color: filled ? const Color(0xFF4C8F70) : Colors.white,
+            color: filled
+                ? const Color(0xFF4C8F70)
+                : AppColors.surfaceFor(context),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
               color: filled
                   ? const Color(0xFF4C8F70)
-                  : const Color.fromRGBO(17, 21, 29, 0.12),
+                  : AppColors.borderFor(context),
             ),
           ),
           child: Text(
             label,
             style: GoogleFonts.poppins(
-              color: filled ? Colors.white : const Color(0xFF11151D),
+              color: filled ? Colors.white : AppColors.textFor(context),
               fontSize: 11.5,
               fontWeight: FontWeight.w600,
             ),

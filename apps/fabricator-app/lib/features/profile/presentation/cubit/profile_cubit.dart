@@ -53,11 +53,8 @@ class ProfileState {
 }
 
 class ProfileCubit extends Cubit<ProfileState> {
-  ProfileCubit(
-    this._watchProfile,
-    this._signOut,
-    this._requestAccountDeletion,
-  ) : super(const ProfileState.initial());
+  ProfileCubit(this._watchProfile, this._signOut, this._requestAccountDeletion)
+    : super(const ProfileState.initial());
 
   final WatchProfileUseCase _watchProfile;
   final SignOutUseCase _signOut;
@@ -130,11 +127,7 @@ class ProfileCubit extends Cubit<ProfileState> {
             return;
           }
           emit(
-            state.copyWith(
-              loading: false,
-              profile: profile,
-              clearError: true,
-            ),
+            state.copyWith(loading: false, profile: profile, clearError: true),
           );
         },
         failure: (failure) {

@@ -4,14 +4,17 @@ import {
   BRAND_ROWS,
   defaultAluminumColorAddonRowsV2,
   defaultAluminumSectionPricesV2,
+  defaultGeorgianBarRateRowsV2,
   defaultGlassRateRowsV2,
   findMatchingAluminumSectionRows,
   FORMULA_TYPES,
+  mergeMaterialPricingLines,
   OPERATIONS,
   SINGLE_GAUGES,
   DOUBLE_GAUGES,
 } from "../firebase/materialPricingV2.js";
 import { toFriendlyError } from "../utils/format";
+import { adjustNonNegativePrice } from "../utils/priceAdjustment.js";
 
 const ALL = "All";
 const ALUMINUM_GLZ = ["Single Glaze", "Double Glaze"];
@@ -23,6 +26,13 @@ const PRICING_TABS = [
   { id: "mesh", label: "Mesh" },
   { id: "glass", label: "Glass" },
   { id: "wardrobe", label: "Wardrobe Panels" },
+];
+
+const WARDROBE_HANDLE_ROWS = [
+  { id: "round_collar", label: "Round Collar", origin: "local" },
+  { id: "straight_collar", label: "Straight Collar", origin: "local" },
+  { id: "straight_collar_lines", label: "Straight Collar with Lines", origin: "local" },
+  { id: "straight_collar_grains", label: "Straight Collar with Grains", origin: "imported" },
 ];
 
 function clampNonNegNumber(v) {
@@ -80,6 +90,68 @@ function PricingTabButton({ active, children, ...props }) {
   );
 }
 
+function PriceAdjustmentControls({ scopeLabel, rowCount, disabled, onApply }) {
+  const [direction, setDirection] = useState("increase");
+  const [mode, setMode] = useState("percentage");
+  const [amount, setAmount] = useState("");
+  const [validationError, setValidationError] = useState("");
+
+  function applyAdjustment() {
+    const parsedAmount = Number(String(amount).trim());
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      setValidationError("Enter a value greater than zero.");
+      return;
+    }
+    onApply({ direction, mode, amount: parsedAmount });
+    setAmount("");
+    setValidationError("");
+  }
+
+  return (
+    <div className="grid gap-3 border-y border-[var(--admin-border-soft)] bg-[var(--admin-bg-deep)]/55 px-4 py-4 md:grid-cols-[minmax(140px,0.8fr)_minmax(160px,1fr)_minmax(150px,1fr)_auto] md:items-end">
+      <label className="grid gap-1">
+        <span className="text-sm font-medium text-[var(--admin-text-muted)]">Adjustment</span>
+        <select value={direction} onChange={(e) => setDirection(e.target.value)} disabled={disabled}>
+          <option value="increase">Increase (+)</option>
+          <option value="decrease">Decrease (-)</option>
+        </select>
+      </label>
+      <label className="grid gap-1">
+        <span className="text-sm font-medium text-[var(--admin-text-muted)]">Adjustment type</span>
+        <select value={mode} onChange={(e) => setMode(e.target.value)} disabled={disabled}>
+          <option value="percentage">Percentage (%)</option>
+          <option value="fixed">Fixed amount (PKR)</option>
+        </select>
+      </label>
+      <label className="grid gap-1">
+        <span className="text-sm font-medium text-[var(--admin-text-muted)]">
+          {mode === "percentage" ? "Percentage" : "Amount (PKR)"}
+        </span>
+        <input
+          className="input"
+          type="number"
+          min="0"
+          step="any"
+          inputMode="decimal"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+          placeholder={mode === "percentage" ? "e.g. 5" : "e.g. 100"}
+          disabled={disabled}
+        />
+        {validationError ? <span className="text-xs font-medium text-red-600">{validationError}</span> : null}
+      </label>
+      <button
+        type="button"
+        className="btn btn-outline min-h-[42px] whitespace-nowrap"
+        onClick={applyAdjustment}
+        disabled={disabled || rowCount === 0}
+      >
+        Apply to {scopeLabel} ({rowCount})
+      </button>
+    </div>
+  );
+}
+
 function PricingsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -93,6 +165,7 @@ function PricingsPage() {
   const [aluminumGauge, setAluminumGauge] = useState("0.9mm");
   const [aluminumOperation, setAluminumOperation] = useState("Sliding");
   const [addonBrandId, setAddonBrandId] = useState("chawla");
+  const [georgianBrandId, setGeorgianBrandId] = useState("chawla");
   const [glassGlazingFilter, setGlassGlazingFilter] = useState(ALL);
   const [glassTemperedFilter, setGlassTemperedFilter] = useState(ALL);
 
@@ -109,8 +182,7 @@ function PricingsPage() {
         if (!alive) return;
         setError(toFriendlyError(e, "Failed to load pricing."));
       } finally {
-        if (!alive) return;
-        setLoading(false);
+        if (alive) setLoading(false);
       }
     })();
     return () => {
@@ -120,6 +192,7 @@ function PricingsPage() {
 
   const aluminumSectionPricesV2 = pricing?.aluminumSectionPricesV2 ?? defaultAluminumSectionPricesV2();
   const aluminumColorAddonRowsV2 = pricing?.aluminumColorAddonRowsV2 ?? defaultAluminumColorAddonRowsV2();
+  const georgianBarRateRowsV2 = pricing?.georgianBarRateRowsV2 ?? defaultGeorgianBarRateRowsV2();
   const glassRateRowsV2 = pricing?.glassRateRowsV2 ?? defaultGlassRateRowsV2();
 
   const activeAluminumRows = useMemo(() => {
@@ -150,9 +223,20 @@ function PricingsPage() {
       });
   }, [glassRateRowsV2, glassGlazingFilter, glassTemperedFilter]);
 
+  const activeGeorgianRows = useMemo(() => {
+    return georgianBarRateRowsV2
+      .map((row, index) => ({ ...row, __index: index }))
+      .filter((row) => String(row.brandId ?? "") === georgianBrandId);
+  }, [georgianBarRateRowsV2, georgianBrandId]);
+
   const sectionBrand = useMemo(
     () => BRAND_ROWS.find((brand) => brand.id === aluminumBrandId) ?? BRAND_ROWS[0],
     [aluminumBrandId],
+  );
+
+  const sectionBrandRowCount = useMemo(
+    () => aluminumSectionPricesV2.filter((row) => String(row.brandId ?? "") === aluminumBrandId).length,
+    [aluminumSectionPricesV2, aluminumBrandId],
   );
 
   const addonBrand = useMemo(
@@ -188,6 +272,35 @@ function PricingsPage() {
     });
   }
 
+  function updateScalar(key, value) {
+    setPricing((prev) => (prev ? { ...prev, [key]: clampNonNegNumber(value) } : prev));
+  }
+
+  function updatePricingLine(lineId, value) {
+    setPricing((prev) => {
+      if (!prev) return prev;
+      const lines = mergeMaterialPricingLines(prev.lines);
+      return {
+        ...prev,
+        lines: lines.map((line) =>
+          line.id === lineId ? { ...line, pricePerSqft: clampNonNegNumber(value) } : line,
+        ),
+      };
+    });
+  }
+
+  function updateWardrobeHandleRate(profileId, origin, value) {
+    setPricing((prev) => {
+      if (!prev) return prev;
+      const profiles = { ...(prev.aluminumPanelHandleProfiles ?? {}) };
+      profiles[profileId] = {
+        ...(profiles[profileId] ?? {}),
+        [origin]: clampNonNegNumber(value),
+      };
+      return { ...prev, aluminumPanelHandleProfiles: profiles };
+    });
+  }
+
   function updateSelectedAluminumRow(row, patch) {
     updateArrayRow("aluminumSectionPricesV2", row.__index, patch);
   }
@@ -198,6 +311,42 @@ function PricingsPage() {
 
   function updateSelectedGlassRow(row, patch) {
     updateArrayRow("glassRateRowsV2", row.__index, patch);
+  }
+
+  function updateSelectedGeorgianRow(row, patch) {
+    updateArrayRow("georgianBarRateRowsV2", row.__index, patch);
+  }
+
+  function applyRowsAdjustment({ listKey, defaultRows, matches, priceField, fallbackField, scopeLabel }, adjustment) {
+    setPricing((prev) => {
+      if (!prev) return prev;
+      const rows = Array.isArray(prev[listKey]) ? prev[listKey] : defaultRows();
+      return {
+        ...prev,
+        [listKey]: rows.map((row, index) => {
+          if (!matches(row, index)) return row;
+          const currentPrice = row[priceField] ?? row[fallbackField] ?? 0;
+          return {
+            ...row,
+            [priceField]: adjustNonNegativePrice(
+              currentPrice,
+              adjustment.direction,
+              adjustment.mode,
+              adjustment.amount,
+            ),
+          };
+        }),
+      };
+    });
+
+    const directionLabel = adjustment.direction === "decrease" ? "Decreased" : "Increased";
+    const amountLabel = adjustment.mode === "percentage"
+      ? `${adjustment.amount}%`
+      : `PKR ${adjustment.amount.toLocaleString()}`;
+    setError("");
+    setMessage(
+      `${directionLabel} ${scopeLabel} prices by ${amountLabel}. Review the values, then select Save Changes.`,
+    );
   }
 
   async function onSave() {
@@ -298,6 +447,25 @@ function PricingsPage() {
                     </label>
                   </div>
 
+                  <PriceAdjustmentControls
+                    scopeLabel={sectionBrand.label}
+                    rowCount={sectionBrandRowCount}
+                    disabled={saving}
+                    onApply={(adjustment) =>
+                      applyRowsAdjustment(
+                        {
+                          listKey: "aluminumSectionPricesV2",
+                          defaultRows: defaultAluminumSectionPricesV2,
+                          matches: (row) => String(row.brandId ?? "") === aluminumBrandId,
+                          priceField: "pricePerRft",
+                          fallbackField: "sourcePricePerRft",
+                          scopeLabel: sectionBrand.label,
+                        },
+                        adjustment,
+                      )
+                    }
+                  />
+
                   <div className="pricing-v2-table-shell">
                     <table className="table">
                       <thead>
@@ -370,6 +538,25 @@ function PricingsPage() {
                     </label>
                   </div>
 
+                  <PriceAdjustmentControls
+                    scopeLabel={addonBrand.label}
+                    rowCount={activeAddonRows.length}
+                    disabled={saving}
+                    onApply={(adjustment) =>
+                      applyRowsAdjustment(
+                        {
+                          listKey: "aluminumColorAddonRowsV2",
+                          defaultRows: defaultAluminumColorAddonRowsV2,
+                          matches: (row) => String(row.brandId ?? "") === addonBrandId,
+                          priceField: "priceValue",
+                          fallbackField: "sourcePriceValue",
+                          scopeLabel: `${addonBrand.label} color add-on`,
+                        },
+                        adjustment,
+                      )
+                    }
+                  />
+
                   <div className="pricing-v2-table-shell">
                     <table className="table">
                       <thead>
@@ -415,6 +602,89 @@ function PricingsPage() {
                     </table>
                   </div>
                 </section>
+
+                <section className="pricing-v2-section card flex flex-col gap-4">
+                  <SectionTitle
+                    title="Georgian Bar Designs"
+                    subtitle="Each design is priced per running foot using its locked vertical and horizontal bar formula."
+                    badge={`${activeGeorgianRows.length} designs`}
+                  />
+
+                  <div className="pricing-v2-controls grid gap-3 md:grid-cols-4">
+                    <label className="grid gap-1">
+                      <span className="text-sm font-medium text-[var(--admin-text-muted)]">Brand</span>
+                      <select value={georgianBrandId} onChange={(e) => setGeorgianBrandId(e.target.value)} disabled={saving}>
+                        {BRAND_ROWS.map((brand) => (
+                          <option key={brand.id} value={brand.id}>{brand.label}</option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+
+                  <PriceAdjustmentControls
+                    scopeLabel={BRAND_ROWS.find((brand) => brand.id === georgianBrandId)?.label ?? "brand"}
+                    rowCount={activeGeorgianRows.length}
+                    disabled={saving}
+                    onApply={(adjustment) =>
+                      applyRowsAdjustment(
+                        {
+                          listKey: "georgianBarRateRowsV2",
+                          defaultRows: defaultGeorgianBarRateRowsV2,
+                          matches: (row) => String(row.brandId ?? "") === georgianBrandId,
+                          priceField: "pricePerRft",
+                          fallbackField: "sourcePricePerRft",
+                          scopeLabel: `${BRAND_ROWS.find((brand) => brand.id === georgianBrandId)?.label ?? "brand"} Georgian design`,
+                        },
+                        adjustment,
+                      )
+                    }
+                  />
+
+                  <div className="pricing-v2-table-shell">
+                    <table className="table">
+                      <thead>
+                        <tr>
+                          <th>Brand</th>
+                          <th>Design</th>
+                          <th>Formula</th>
+                          <th>Price/RFT</th>
+                          <th>Active</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {activeGeorgianRows.map((row) => (
+                          <tr key={`${row.brandId}-${row.designId}-${row.__index}`}>
+                            <td>{row.brand}</td>
+                            <td>{row.designLabel}</td>
+                            <td>
+                              <div className="grid gap-1">
+                                <span className="font-medium">{row.formulaRule}</span>
+                                <span className="text-xs text-[var(--admin-text-muted)]">Locked</span>
+                              </div>
+                            </td>
+                            <td style={{ minWidth: 140 }}>
+                              <input
+                                className="input"
+                                type="number"
+                                inputMode="decimal"
+                                value={String(row.pricePerRft ?? row.sourcePricePerRft ?? 0)}
+                                onChange={(e) => updateSelectedGeorgianRow(row, { pricePerRft: clampNonNegNumber(e.target.value) })}
+                                disabled={saving}
+                              />
+                            </td>
+                            <td>
+                              <RowCheckbox
+                                checked={Boolean(row.active)}
+                                onChange={(e) => updateSelectedGeorgianRow(row, { active: e.target.checked })}
+                                disabled={saving}
+                              />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
               </div>
             ) : null}
 
@@ -436,12 +706,36 @@ function PricingsPage() {
               <section className="pricing-v2-section card flex flex-col gap-4">
                 <SectionTitle
                   title="Mesh Pricing"
-                  subtitle="Mesh is reserved for the next pricing structure and will be wired to its own rows once seeded."
-                  badge="Coming next"
+                  subtitle="Sliding windows use standard mesh; Open Hinged windows use Zigzag Fly Mesh. Rates are applied per square foot."
+                  badge="2 active rates"
                 />
-                <div className="grid gap-3 rounded-2xl border border-dashed border-[var(--admin-border)] bg-[rgba(255,255,255,0.65)] p-5 text-sm text-[var(--admin-text-muted)]">
-                  <p className="m-0">The tab is in place so the admin flow stays consistent.</p>
-                  <p className="m-0">We can connect mesh brand, gauge, and panel rules later without changing the page structure again.</p>
+                <div className="grid gap-4 md:grid-cols-2">
+                  <label className="grid gap-2 rounded-2xl border border-[var(--admin-border)] bg-[rgba(255,255,255,0.65)] p-5">
+                    <span className="font-semibold text-[var(--admin-text)]">Sliding Window Mesh</span>
+                    <span className="text-sm text-[var(--admin-text-muted)]">Price per square foot (PKR)</span>
+                    <input
+                      className="input"
+                      type="number"
+                      min="0"
+                      inputMode="decimal"
+                      value={String(pricing.meshSlidingPkrSqft ?? pricing.meshZigzagHingedPkrSqft ?? 750)}
+                      onChange={(e) => updateScalar("meshSlidingPkrSqft", e.target.value)}
+                      disabled={saving}
+                    />
+                  </label>
+                  <label className="grid gap-2 rounded-2xl border border-[var(--admin-border)] bg-[rgba(255,255,255,0.65)] p-5">
+                    <span className="font-semibold text-[var(--admin-text)]">Open Hinged Zigzag Fly Mesh</span>
+                    <span className="text-sm text-[var(--admin-text-muted)]">Price per square foot (PKR)</span>
+                    <input
+                      className="input"
+                      type="number"
+                      min="0"
+                      inputMode="decimal"
+                      value={String(pricing.meshZigzagHingedPkrSqft ?? 750)}
+                      onChange={(e) => updateScalar("meshZigzagHingedPkrSqft", e.target.value)}
+                      disabled={saving}
+                    />
+                  </label>
                 </div>
               </section>
             ) : null}
@@ -469,6 +763,26 @@ function PricingsPage() {
                     </select>
                   </label>
                 </div>
+
+                <PriceAdjustmentControls
+                  scopeLabel="filtered glass rows"
+                  rowCount={activeGlassRows.length}
+                  disabled={saving}
+                  onApply={(adjustment) => {
+                    const visibleIndexes = new Set(activeGlassRows.map((row) => row.__index));
+                    applyRowsAdjustment(
+                      {
+                        listKey: "glassRateRowsV2",
+                        defaultRows: defaultGlassRateRowsV2,
+                        matches: (_row, index) => visibleIndexes.has(index),
+                        priceField: "pricePerSft",
+                        fallbackField: "sourcePricePerSft",
+                        scopeLabel: "filtered glass",
+                      },
+                      adjustment,
+                    );
+                  }}
+                />
 
                 <div className="pricing-v2-table-shell">
                   <table className="table">
@@ -525,15 +839,42 @@ function PricingsPage() {
               <section className="pricing-v2-section card flex flex-col gap-4">
                 <SectionTitle
                   title="Wardrobe Panels"
-                  subtitle="This tab is reserved for the next pricing structure. No V2 pricing rows are wired here yet."
-                  badge="Coming next"
+                  subtitle="The Homeowner estimate adds the panel base, selected handle profile, glass, tint, and imported finish rates."
+                  badge="Live estimate inputs"
                 />
-                <div className="grid gap-3 rounded-2xl border border-dashed border-[var(--admin-border)] bg-[rgba(255,255,255,0.65)] p-5 text-sm text-[var(--admin-text-muted)]">
-                  <p className="m-0">We can wire wardrobe panel pricing into this same tab layout when the source rows are ready.</p>
-                  <p className="m-0">For now, this view is intentionally read-only and informational.</p>
+                <div className="grid gap-4 md:grid-cols-2">
+                  <label className="grid gap-2 rounded-2xl border border-[var(--admin-border)] bg-[rgba(255,255,255,0.65)] p-5">
+                    <span className="font-semibold text-[var(--admin-text)]">Aluminum Panel Base</span>
+                    <span className="text-sm text-[var(--admin-text-muted)]">Price per square foot (PKR)</span>
+                    <input
+                      className="input"
+                      type="number"
+                      min="0"
+                      inputMode="decimal"
+                      value={String(mergeMaterialPricingLines(pricing.lines).find((line) => line.id === "wardrobe_panels.aluminum")?.pricePerSqft ?? 0)}
+                      onChange={(e) => updatePricingLine("wardrobe_panels.aluminum", e.target.value)}
+                      disabled={saving}
+                    />
+                  </label>
+                  {WARDROBE_HANDLE_ROWS.map((row) => (
+                    <label key={row.id} className="grid gap-2 rounded-2xl border border-[var(--admin-border)] bg-[rgba(255,255,255,0.65)] p-5">
+                      <span className="font-semibold text-[var(--admin-text)]">{row.label}</span>
+                      <span className="text-sm text-[var(--admin-text-muted)]">{row.origin === "imported" ? "Imported" : "Local"} add-on per square foot (PKR)</span>
+                      <input
+                        className="input"
+                        type="number"
+                        min="0"
+                        inputMode="decimal"
+                        value={String(pricing.aluminumPanelHandleProfiles?.[row.id]?.[row.origin] ?? 0)}
+                        onChange={(e) => updateWardrobeHandleRate(row.id, row.origin, e.target.value)}
+                        disabled={saving}
+                      />
+                    </label>
+                  ))}
                 </div>
               </section>
             ) : null}
+
           </section>
 
           <section className="pricing-v2-section card flex flex-col gap-3">

@@ -29,4 +29,3 @@ Future<void> openFabricatorBidVendorChat(
     ),
   );
 }
-
