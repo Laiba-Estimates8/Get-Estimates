@@ -4,6 +4,8 @@ This folder tracks day-wise changes for `apps/admin-panel`.
 
 ## Latest Entries
 
+
+- [2026-07-21](./2026-07-21.md) - Cleaned up the Drafts category filter Architecture options.
 - [2026-07-20](./2026-07-20.md) - Fixed Drafts and Inspiration Gallery image fetching across backend image fields.
 - [2026-07-17](./2026-07-17.md) - Fixed Drafts edit saves and hero photo replacement persistence.
 - [2026-07-15](./2026-07-15.md) - Backfilled gallery `descriptionHtml` from plain descriptions during admin reads and writes.
