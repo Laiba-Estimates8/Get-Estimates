@@ -11,6 +11,9 @@ import {
 import ProductPreviewDescription from "./ProductPreviewDescription.jsx";
 import {
   HOMEOWNER_PROMOTED_CATEGORIES,
+  homeownerPromotedCategory,
+  homeownerPromotedCategoryForRow,
+  homeownerPromotedCategoryForStorage,
   rowMatchesHomeownerPromotedCategory,
 } from "../data/homeownerPromotedCategories.js";
 import { toFriendlyError } from "../utils/format";
@@ -286,6 +289,7 @@ export default function DraftModule() {
   const [editForm, setEditForm] = useState({
     title: "",
     description: "",
+    promotedCategoryId: "",
     categoryId: "",
     subCategoryId: "",
     tagsText: "",
@@ -500,7 +504,11 @@ export default function DraftModule() {
     const images = [...new Set([...list, fallback].map((url) => String(url ?? "").trim()).filter(Boolean))];
     const tags = [...(Array.isArray(item.tags) ? item.tags : []), item.tag].filter(Boolean);
     const windowOptions = parseWindowDraftOptions(tags);
-    const categoryId = isWindowsDraft(item) ? "windows" : item.categoryId || "";
+    const storedCategoryId = isWindowsDraft(item) ? "windows" : item.categoryId || "";
+    const promotedCategory =
+      homeownerPromotedCategoryForRow(item) ||
+      homeownerPromotedCategoryForStorage(storedCategoryId, item.subCategoryId || "");
+    const categoryId = promotedCategory?.categoryId || storedCategoryId;
     setEditItem(item);
     setEditImageOrder(images);
     setEditReplaceFile(null);
@@ -509,8 +517,9 @@ export default function DraftModule() {
     setEditForm({
       title: item.title || "",
       description: item.descriptionText || item.description || "",
+      promotedCategoryId: promotedCategory?.id || "",
       categoryId,
-      subCategoryId: item.subCategoryId || "",
+      subCategoryId: promotedCategory?.subCategoryId || item.subCategoryId || "",
       tagsText: tags.join(", "),
       windowGlazingAvailability: windowOptions.glazingAvailability,
       windowGeorgianBar: windowOptions.georgianBar,
@@ -537,15 +546,20 @@ export default function DraftModule() {
 
   const handleFormChange = (field, value) => {
     setEditForm((prev) => {
-      const next = { ...prev, [field]: value };
-      // Reset subcategory if category changes
-      if (field === "categoryId") {
-        next.subCategoryId = "";
-        next.windowGlazingAvailability = "";
-        next.windowGeorgianBar = "";
-        next.windowGeorgianBarDesign = "";
-        next.windowPanelCount = null;
+      if (field === "promotedCategoryId") {
+        const promotedCategory = homeownerPromotedCategory(value);
+        return {
+          ...prev,
+          promotedCategoryId: value,
+          categoryId: promotedCategory?.categoryId || "",
+          subCategoryId: promotedCategory?.subCategoryId || "",
+          windowGlazingAvailability: "",
+          windowGeorgianBar: "",
+          windowGeorgianBarDesign: "",
+          windowPanelCount: null,
+        };
       }
+      const next = { ...prev, [field]: value };
       if (field === "subCategoryId" && value === "fixed_window") {
         next.windowPanelCount = null;
       }
@@ -586,6 +600,7 @@ export default function DraftModule() {
         .split(/[,;\n]/)
         .map((t) => t.trim())
         .filter(Boolean);
+      const promotedCategory = homeownerPromotedCategory(editForm.promotedCategoryId);
       if (editingWindows) {
         parsedTags = buildWindowDraftTags(parsedTags, {
           subCategoryId: editForm.subCategoryId,
@@ -594,6 +609,11 @@ export default function DraftModule() {
           georgianBarDesign: editForm.windowGeorgianBarDesign,
           panelCount: editForm.windowPanelCount,
         });
+      } else if (promotedCategory) {
+        parsedTags = parsedTags.filter(
+          (tag) => !String(tag ?? "").trim().toLowerCase().startsWith("home_category:"),
+        );
+        parsedTags.push(`home_category:${promotedCategory.id}`);
       }
 
       const categoryId = String(editForm.categoryId ?? "").trim();
@@ -746,6 +766,8 @@ export default function DraftModule() {
   // Get active subcategories based on category form selection
   const activeSubCategories = useMemo(() => {
     if (!editForm.categoryId || !taxonomy) return [];
+    const promotedCategory = homeownerPromotedCategory(editForm.promotedCategoryId);
+    if (promotedCategory?.subCategoryId) return [];
     const configured = taxonomy.subCategoriesByMain?.[editForm.categoryId] || [];
     if (editForm.categoryId !== "windows") return configured;
     const byId = new Map(configured.map((item) => [item.id, item]));
@@ -753,7 +775,12 @@ export default function DraftModule() {
       ...fallback,
       ...(byId.get(fallback.id) || {}),
     }));
-  }, [editForm.categoryId, taxonomy]);
+  }, [editForm.categoryId, editForm.promotedCategoryId, taxonomy]);
+
+  const selectedPromotedCategory = useMemo(
+    () => homeownerPromotedCategory(editForm.promotedCategoryId),
+    [editForm.promotedCategoryId],
+  );
 
   const windowPublishMissing = useMemo(() => {
     if (editForm.categoryId !== "windows") return [];
@@ -1264,12 +1291,12 @@ export default function DraftModule() {
                     Category
                   </label>
                   <select
-                    value={editForm.categoryId}
-                    onChange={(e) => handleFormChange("categoryId", e.target.value)}
+                    value={editForm.promotedCategoryId}
+                    onChange={(e) => handleFormChange("promotedCategoryId", e.target.value)}
                     className="w-full px-4 py-3 rounded-xl border border-[var(--admin-border)] bg-[var(--admin-bg-glass-strong)] text-[var(--admin-text)] focus:border-[var(--admin-accent)] outline-none transition"
                   >
                     <option value="">Select Category</option>
-                    {taxonomy?.mainCategories?.map((cat) => (
+                    {HOMEOWNER_PROMOTED_CATEGORIES.map((cat) => (
                       <option key={cat.id} value={cat.id}>
                         {cat.label}
                       </option>
@@ -1285,9 +1312,13 @@ export default function DraftModule() {
                     value={editForm.subCategoryId}
                     onChange={(e) => handleFormChange("subCategoryId", e.target.value)}
                     className="w-full px-4 py-3 rounded-xl border border-[var(--admin-border)] bg-[var(--admin-bg-glass-strong)] text-[var(--admin-text)] focus:border-[var(--admin-accent)] outline-none transition"
-                    disabled={!editForm.categoryId}
+                    disabled={!editForm.promotedCategoryId || Boolean(selectedPromotedCategory?.subCategoryId)}
                   >
-                    <option value="">Select Subcategory</option>
+                    <option value={selectedPromotedCategory?.subCategoryId || ""}>
+                      {selectedPromotedCategory?.subCategoryId
+                        ? "Included in main category"
+                        : "Select Subcategory"}
+                    </option>
                     {activeSubCategories.map((sub) => (
                       <option key={sub.id} value={sub.id}>
                         {sub.label}
