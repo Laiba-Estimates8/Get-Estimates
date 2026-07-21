@@ -145,19 +145,6 @@ function normalizeOwnerValue(value) {
   return String(value ?? "").trim().toLowerCase();
 }
 
-function galleryRowOwnedByUser(row, userProfile) {
-  const email = normalizeOwnerValue(userProfile?.email);
-  const uid = normalizeOwnerValue(userProfile?.uid);
-  if (!email && !uid) return false;
-  const ownerUid = normalizeOwnerValue(row?.createdByUid);
-  const ownerEmail = normalizeOwnerValue(row?.createdByEmail);
-  const ownerRaw = normalizeOwnerValue(row?.createdBy);
-  return (
-    (uid && (ownerUid === uid || ownerRaw === uid)) ||
-    (email && (ownerEmail === email || ownerRaw === email))
-  );
-}
-
 function galleryRowHasExplicitOwner(row) {
   return Boolean(
     normalizeOwnerValue(row?.createdByUid) ||
@@ -788,9 +775,6 @@ function InspirationGalleryManagePage() {
   const INITIAL_VISIBLE_GALLERY_ITEMS = 24;
   const GALLERY_ITEMS_PER_BATCH = 24;
   const { userProfile } = useOutletContext() ?? {};
-  const userRole = String(userProfile?.role ?? "");
-  const userUid = String(userProfile?.uid ?? "");
-  const userEmail = String(userProfile?.email ?? "");
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -849,20 +833,12 @@ function InspirationGalleryManagePage() {
     setLoadingMore(false);
     setError("");
     try {
-      const applyRoleScope = (list) =>
-        isMagScopedRole(userRole)
-          ? list.filter(
-              (item) =>
-                galleryRowOwnedByUser(item, { uid: userUid, email: userEmail }) ||
-                !galleryRowHasExplicitOwner(item),
-            )
-          : list;
       const galleryCountPromise = countInspirationGalleryItems();
       const initialList = await listInspirationGalleryItems(INITIAL_GALLERY_FETCH_ITEMS, {
         includeProducts: false,
         hydrateLinkedProducts: false,
       });
-      setItems(applyRoleScope(initialList));
+      setItems(initialList);
       setLoading(false);
 
       const galleryCount = await galleryCountPromise;
@@ -873,7 +849,7 @@ function InspirationGalleryManagePage() {
             includeProducts: false,
             hydrateLinkedProducts: true,
           });
-          setItems(applyRoleScope(completeList));
+          setItems(completeList);
         } catch {
           // Keep the usable first page visible if background hydration fails.
         } finally {
@@ -885,7 +861,7 @@ function InspirationGalleryManagePage() {
     } finally {
       setLoading(false);
     }
-  }, [userRole, userUid, userEmail]);
+  }, []);
 
   const loadPricingItems = useCallback(async () => {
     setPricingItemsLoading(true);
