@@ -708,12 +708,13 @@ function moveGalleryThumbOrder(list, fromIndex, toIndex) {
   return next;
 }
 
-/** @param {{ urls: string[]; disabled?: boolean; onReorder: (next: string[]) => void; showArchitectureLocks?: boolean; lockByUrl?: Record<string, boolean>; onToggleLayoutLock?: (url: string) => void }} props */
+/** @param {{ urls: string[]; disabled?: boolean; onReorder: (next: string[]) => void; onDelete?: (index: number) => void; onSetMain?: (index: number) => void; showArchitectureLocks?: boolean; lockByUrl?: Record<string, boolean>; onToggleLayoutLock?: (url: string) => void }} props */
 function GalleryEditDraggableThumbnails({
   urls,
   disabled,
   onReorder,
   onDelete,
+  onSetMain,
   showArchitectureLocks,
   lockByUrl,
   onToggleLayoutLock,
@@ -829,8 +830,8 @@ function GalleryEditDraggableThumbnails({
             dropIndex === i && dragIndex >= 0 ? "ring-2 ring-[var(--admin-accent)] ring-offset-2" : ""
           }`}
         >
-          <span className="pointer-events-none absolute left-1 top-1 z-10 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white">
-            {i + 1}
+          <span className="pointer-events-none absolute left-1 top-1 z-10 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white">
+            {i === 0 ? "Main" : i + 1}
           </span>
           <img
             src={u}
@@ -840,20 +841,38 @@ function GalleryEditDraggableThumbnails({
             loading="lazy"
             decoding="async"
           />
-          {typeof onDelete === "function" ? (
+          {typeof onDelete === "function" && urls.length > 1 ? (
             <button
               type="button"
-              className="absolute right-1 top-1 z-20 flex h-5 w-5 items-center justify-center rounded bg-red-500/80 text-[10px] font-bold text-white opacity-0 transition-opacity hover:bg-red-600 group-hover:opacity-100"
-              title="Delete this image"
-              aria-label="Delete image"
+              className="absolute right-1 top-1 z-20 flex h-6 w-6 items-center justify-center rounded-md bg-red-600 text-xs font-bold text-white shadow-sm transition hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              title="Remove this image"
+              aria-label={`Remove image ${i + 1}`}
               disabled={disabled}
+              onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
                 onDelete(i);
               }}
             >
-              ✕
+              ×
+            </button>
+          ) : null}
+          {i > 0 && typeof onSetMain === "function" ? (
+            <button
+              type="button"
+              className="absolute bottom-1 left-1 z-20 inline-flex h-6 items-center gap-1 rounded-md bg-black/75 px-2 text-[10px] font-semibold text-white shadow-sm transition hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              title="Set as main thumbnail"
+              aria-label={`Set image ${i + 1} as main thumbnail`}
+              disabled={disabled}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onSetMain(i);
+              }}
+            >
+              ★ Main
             </button>
           ) : null}
           {showArchitectureLocks && i > 0 && typeof onToggleLayoutLock === "function" ? (
@@ -1390,7 +1409,7 @@ function InspirationGalleryManagePage() {
           : [];
     setEditGalleryImageOrder(initialOrder);
     editGalleryOrderBaselineRef.current = [...initialOrder];
-    setReplacePreviewUrl(initialOrder[0] || "");
+    setReplacePreviewUrl("");
     setMessage("");
     setError("");
 
@@ -1524,7 +1543,6 @@ function InspirationGalleryManagePage() {
 
       const baseline = editGalleryOrderBaselineRef.current ?? [];
       const galleryOrderDirty =
-        editGalleryImageOrder.length > 0 &&
         JSON.stringify(editGalleryImageOrder) !== JSON.stringify(baseline);
 
       const archLocksBaselineSnap = editArchLockBaselineRef.current ?? {};
@@ -1570,6 +1588,7 @@ function InspirationGalleryManagePage() {
       if (galleryOrderDirty && editGalleryImageOrder.length && editItem.sourceCollection !== "products") {
         patch.imageUrls = [...editGalleryImageOrder];
         patch.imageUrl = String(editGalleryImageOrder[0] ?? "");
+        patch.thumbnailUrl = String(editGalleryImageOrder[0] ?? "");
         patch.imageCode = "";
       }
 
@@ -1631,6 +1650,8 @@ function InspirationGalleryManagePage() {
           {
             sourceCollection: editItem.sourceCollection,
             sourceDocId: editItem.sourceDocId,
+            productId: linkedProductId,
+            previousImageUrl: String(editGalleryImageOrder[0] ?? ""),
           },
         );
       }
@@ -2482,10 +2503,10 @@ function InspirationGalleryManagePage() {
                     </div>
                   </fieldset>
                   <section className="rounded-xl border border-dashed border-[var(--admin-border)] bg-white/95 p-4">
-                    <p className={`${igEditLabelClass} mb-3`}>Replace image (optional)</p>
+                    <p className={`${igEditLabelClass} mb-3`}>Manage images</p>
                     {editGalleryImageOrder.length > 1 ? (
                       <p className="muted m-0 mb-3 text-xs leading-relaxed">
-                        Drag numbered thumbnails to reorder. The first is the hero.{" "}
+                        Drag to reorder, use ★ Main to choose the thumbnail, or × to remove an image.{" "}
                         {editItem.productId
                           ? "Order syncs to the linked product document and this gallery row."
                           : "Saved on this gallery row."}{" "}
@@ -2493,7 +2514,7 @@ function InspirationGalleryManagePage() {
                       </p>
                     ) : editGalleryImageOrder.length === 1 ? (
                       <p className="muted m-0 mb-3 text-xs leading-relaxed">
-                        Hero / replace below. Upload more slots from Homeowner Modules to reorder photos here.
+                        The remaining image is the main thumbnail. You can replace it below.
                       </p>
                     ) : null}
                     {showArchitectureLockControlsInEdit ? (
@@ -2506,6 +2527,9 @@ function InspirationGalleryManagePage() {
                         urls={editGalleryImageOrder}
                         disabled={saving}
                         onReorder={(next) => setEditGalleryImageOrder(next)}
+                        onSetMain={(index) =>
+                          setEditGalleryImageOrder((prev) => moveGalleryThumbOrder(prev, index, 0))
+                        }
                         onDelete={(index) => {
                           setEditGalleryImageOrder((prev) => prev.filter((_, i) => i !== index));
                           setEditArchLockByUrl((prev) => {
@@ -2531,13 +2555,16 @@ function InspirationGalleryManagePage() {
                         className="inline-flex min-h-[100px] min-w-[120px] cursor-pointer flex-col items-center justify-center rounded-[10px] border border-[var(--admin-border)] bg-white px-4 py-5 text-center text-sm text-[var(--admin-text-muted)] shadow-[inset_0_1px_1px_rgba(22,34,42,0.04)] transition hover:border-[rgba(63,127,98,0.45)] hover:bg-[rgba(63,127,98,0.06)] hover:text-[var(--admin-text)]"
                       >
                         <span className="text-2xl leading-none text-[var(--admin-accent)]">＋</span>
-                        <span className="mt-1.5 font-medium">Add photo</span>
+                        <span className="mt-1.5 font-medium">Replace main</span>
                       </label>
                       <input
                         id="ig-replace-image"
                         className="sr-only"
                         type="file"
                         accept="image/*"
+                        onClick={(e) => {
+                          e.currentTarget.value = "";
+                        }}
                         onChange={(e) => {
                           const file = e.target.files?.[0] ?? null;
                           setEditForm((f) => ({ ...f, replaceFile: file }));
@@ -2550,13 +2577,30 @@ function InspirationGalleryManagePage() {
                           }
                         }}
                       />
-                      {replacePreviewUrl ? (
-                        <img
-                          src={replacePreviewUrl}
-                          alt=""
-                          className="h-28 w-28 rounded-[10px] border border-[var(--admin-border)] bg-white object-contain shadow-sm"
-                          style={{ filter: "none", opacity: 1, mixBlendMode: "normal" }}
-                        />
+                      {replacePreviewUrl && editForm.replaceFile ? (
+                        <div className="relative h-28 w-28 overflow-hidden rounded-[10px] border border-[var(--admin-border)] bg-white shadow-sm">
+                          <img
+                            src={replacePreviewUrl}
+                            alt="Selected replacement"
+                            className="h-full w-full bg-white object-contain"
+                            style={{ filter: "none", opacity: 1, mixBlendMode: "normal" }}
+                          />
+                          <button
+                            type="button"
+                            className="absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded-md bg-red-600 text-sm font-bold text-white shadow-sm transition hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                            title="Remove selected upload"
+                            aria-label="Remove selected upload"
+                            onClick={() => {
+                              setEditForm((prev) => ({ ...prev, replaceFile: null }));
+                              setReplacePreviewUrl((prev) => {
+                                if (prev.startsWith("blob:")) URL.revokeObjectURL(prev);
+                                return "";
+                              });
+                            }}
+                          >
+                            ×
+                          </button>
+                        </div>
                       ) : null}
                     </div>
                     <p className="muted small mb-0 mt-3">
@@ -2587,6 +2631,9 @@ function InspirationGalleryManagePage() {
                       urls={editGalleryImageOrder}
                       disabled={saving}
                       onReorder={(next) => setEditGalleryImageOrder(next)}
+                      onSetMain={(index) =>
+                        setEditGalleryImageOrder((prev) => moveGalleryThumbOrder(prev, index, 0))
+                      }
                       onDelete={(index) => {
                         setEditGalleryImageOrder((prev) => prev.filter((_, i) => i !== index));
                         setEditArchLockByUrl((prev) => {

@@ -3185,6 +3185,7 @@ export async function updateInspirationGalleryItem(itemId, fields, options = {})
     "imageUrl",
     "imageCode",
     "imageUrls",
+    "thumbnailUrl",
     "storagePath",
     "architectureImageKinds",
     "architectureLayoutLocked",
@@ -3223,6 +3224,7 @@ function productImageSlidesFromDocData(data) {
       const rawUrl = String(row.url ?? row.imageCode ?? "").trim();
       const rawCode = String(row.imageCode ?? "").trim();
       return {
+        ...row,
         imageCode: rawCode,
         url: rawUrl || rawCode,
         storagePath: String(row.storagePath ?? "").trim(),
@@ -3404,8 +3406,8 @@ export async function getArchitectureLayoutLockMap(productId, orderedUrls) {
 }
 
 /**
- * Reorder `products/{productId}` gallery fields to follow `orderedDisplayRefs` (admin grid / lightbox order).
- * Refs that do not match any slide are skipped; remaining slides keep their relative order after matched ones.
+ * Save `products/{productId}` gallery fields to exactly match `orderedDisplayRefs`.
+ * Refs that do not match an existing slide are skipped, which allows edits to remove saved images.
  *
  * @param {string} productId
  * @param {string[]} orderedDisplayRefs
@@ -3416,29 +3418,92 @@ export async function reorderProductGalleryImages(productId, orderedDisplayRefs)
   const refs = Array.isArray(orderedDisplayRefs)
     ? orderedDisplayRefs.map((r) => String(r ?? "").trim()).filter(Boolean)
     : [];
-  if (refs.length <= 1) return;
+  if (!refs.length) throw new Error("A product must keep at least one image.");
 
   const snap = await getDoc(doc(db, "products", id));
   if (!snap.exists()) throw new Error("Product not found.");
   const data = snap.data() ?? {};
   const pool = productImageSlidesFromDocData(data);
-  if (pool.length <= 1) return;
+  if (!pool.length) return;
 
-  const newSlides = orderProductSlidesByDisplayRefs(pool, refs);
-  if (newSlides.length === 0) return;
+  const newSlides = [];
+  const working = [...pool];
+  for (const displayRef of refs) {
+    const index = working.findIndex((slide) => productSlideMatchesRef(slide, displayRef));
+    if (index < 0) continue;
+    newSlides.push(working[index]);
+    working.splice(index, 1);
+  }
+  if (!newSlides.length) throw new Error("None of the selected images exist on this product.");
 
   const imageUrls = newSlides.map((s) => String(s.url || s.imageCode || "").trim()).filter(Boolean);
   const imageCodes = imageUrls;
   const primaryUrl = imageUrls[0] || "";
 
-  await updateDoc(doc(db, "products", id), {
+  const productPatch = {
     images: newSlides,
     imageCodes,
     imageUrls,
+    imageUrl: primaryUrl,
     primaryImageUrl: primaryUrl,
     primaryImageCode: "",
+    thumbnailUrl: primaryUrl,
     updatedAt: serverTimestamp(),
+  };
+
+  const architectureGallery =
+    String(data.categoryId ?? "").trim() === "architecture" ||
+    Array.isArray(data.architectureImageKinds);
+  if (architectureGallery) {
+    productPatch.architectureImageKinds = newSlides.map((_, index) =>
+      index === 0 ? "front_elevation" : "layout_plan",
+    );
+    productPatch.architectureLayoutLocked = newSlides.map((slide, index) =>
+      index === 0 ? false : coerceArchLockBool(slide.lockedUntilPurchase),
+    );
+  }
+
+  const mirrorSnapshot = await getDocs(
+    query(collection(db, INSPIRATION_GALLERY_COLLECTION), where("productId", "==", id)),
+  );
+  const retainedStoragePaths = new Set(
+    newSlides.map((slide) => String(slide.storagePath ?? "").trim()).filter(Boolean),
+  );
+  const removedStoragePaths = working
+    .map((slide) => String(slide.storagePath ?? "").trim())
+    .filter(
+      (path) =>
+        path &&
+        !retainedStoragePaths.has(path) &&
+        (path.startsWith("products/") || path.startsWith("inspiration_gallery/")),
+    );
+  const batch = writeBatch(db);
+  batch.update(doc(db, "products", id), productPatch);
+  mirrorSnapshot.docs.forEach((mirrorDoc) => {
+    const mirrorPatch = {
+      imageCode: "",
+      imageUrl: primaryUrl,
+      thumbnailUrl: primaryUrl,
+      imageUrls,
+      storagePath: String(newSlides[0]?.storagePath ?? ""),
+      updatedAt: serverTimestamp(),
+    };
+    if (architectureGallery) {
+      mirrorPatch.architectureImageKinds = productPatch.architectureImageKinds;
+      mirrorPatch.architectureLayoutLocked = productPatch.architectureLayoutLocked;
+    }
+    batch.update(mirrorDoc.ref, mirrorPatch);
   });
+  await batch.commit();
+  await Promise.all(
+    removedStoragePaths.map(async (path) => {
+      try {
+        await deleteObject(ref(storage, path));
+      } catch {
+        // Database removal succeeded; ignore missing or already-removed Storage objects.
+      }
+    }),
+  );
 }
 
 /**
@@ -3462,13 +3527,97 @@ export async function replaceInspirationGalleryImage(itemId, file, previousStora
     timeoutMs: 120000,
     contentType: imageFile.type || file.type || "image/jpeg",
   });
-  await updateDoc(doc(db, INSPIRATION_GALLERY_COLLECTION, sourceDocId), {
+
+  const galleryRef = doc(db, INSPIRATION_GALLERY_COLLECTION, sourceDocId);
+  const gallerySnapshot = await getDoc(galleryRef);
+  const galleryData = gallerySnapshot.exists() ? gallerySnapshot.data() ?? {} : {};
+  const previousImageUrl = String(options.previousImageUrl ?? "").trim();
+  const galleryUrls = inspirationGalleryDocImageRefs(galleryData);
+  const galleryReplaceIndex = Math.max(
+    0,
+    galleryUrls.findIndex((imageRef) => imageRef === previousImageUrl),
+  );
+  if (galleryUrls.length) galleryUrls[galleryReplaceIndex] = url;
+  else galleryUrls.push(url);
+
+  const galleryPatch = {
     imageCode: "",
     imageUrl: url,
+    thumbnailUrl: url,
+    imageUrls: galleryUrls,
     storagePath,
     updatedAt: serverTimestamp(),
-  });
-  const prev = String(previousStoragePath ?? "").trim();
+  };
+
+  const productId = String(options.productId ?? galleryData.productId ?? "").trim();
+  let replacedStoragePath = "";
+  if (productId) {
+    const productRef = doc(db, "products", productId);
+    const productSnapshot = await getDoc(productRef);
+    if (productSnapshot.exists()) {
+      const slides = productImageSlidesFromDocData(productSnapshot.data() ?? {});
+      let replaceIndex = slides.findIndex((slide) =>
+        productSlideMatchesRef(slide, previousImageUrl),
+      );
+      if (replaceIndex < 0) replaceIndex = 0;
+      const replacementSlide = {
+        ...(slides[replaceIndex] ?? {}),
+        imageCode: "",
+        url,
+        storagePath,
+        name: file.name,
+        type: imageFile.type || file.type || "image/jpeg",
+        size: imageFile.size || file.size || 0,
+        external: false,
+        originalUrl: "",
+      };
+      if (slides.length) {
+        replacedStoragePath = String(slides[replaceIndex]?.storagePath ?? "").trim();
+        slides[replaceIndex] = replacementSlide;
+      } else {
+        slides.push(replacementSlide);
+      }
+
+      const productUrls = slides
+        .map((slide) => String(slide.url || slide.imageCode || "").trim())
+        .filter(Boolean);
+      const primaryUrl = productUrls[0] || url;
+      const mirrorSnapshot = await getDocs(
+        query(collection(db, INSPIRATION_GALLERY_COLLECTION), where("productId", "==", productId)),
+      );
+      const batch = writeBatch(db);
+      batch.update(productRef, {
+        images: slides,
+        imageCodes: productUrls,
+        imageUrls: productUrls,
+        imageUrl: primaryUrl,
+        primaryImageCode: "",
+        primaryImageUrl: primaryUrl,
+        thumbnailUrl: primaryUrl,
+        updatedAt: serverTimestamp(),
+      });
+      mirrorSnapshot.docs.forEach((mirrorDoc) => {
+        batch.update(mirrorDoc.ref, {
+          imageCode: "",
+          imageUrl: primaryUrl,
+          thumbnailUrl: primaryUrl,
+          imageUrls: productUrls,
+          storagePath: String(slides[0]?.storagePath ?? ""),
+          updatedAt: serverTimestamp(),
+        });
+      });
+      if (!mirrorSnapshot.docs.some((mirrorDoc) => mirrorDoc.id === sourceDocId)) {
+        batch.update(galleryRef, galleryPatch);
+      }
+      await batch.commit();
+    } else {
+      await updateDoc(galleryRef, galleryPatch);
+    }
+  } else {
+    await updateDoc(galleryRef, galleryPatch);
+  }
+
+  const prev = replacedStoragePath || String(previousStoragePath ?? "").trim();
   if (prev.startsWith("inspiration_gallery/") || prev.startsWith("products/")) {
     try {
       await deleteObject(ref(storage, prev));
