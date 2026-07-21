@@ -563,6 +563,8 @@ function GalleryImageViewer({ lightbox, setLightbox }) {
   const currentUrl = lightbox.urls[lightbox.index] || "";
   const zoom = Number(lightbox.zoom) || 1;
   const hasMultiple = lightbox.urls.length > 1;
+  const stageRef = useRef(null);
+  const zoomCenterRef = useRef(null);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -571,6 +573,20 @@ function GalleryImageViewer({ lightbox, setLightbox }) {
       document.body.style.overflow = previousOverflow;
     };
   }, []);
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    const center = zoomCenterRef.current;
+    if (!stage || !center) return;
+
+    const animationFrame = window.requestAnimationFrame(() => {
+      stage.scrollLeft = center.x * stage.scrollWidth - stage.clientWidth / 2;
+      stage.scrollTop = center.y * stage.scrollHeight - stage.clientHeight / 2;
+      zoomCenterRef.current = null;
+    });
+
+    return () => window.cancelAnimationFrame(animationFrame);
+  }, [zoom]);
 
   function changeSlide(delta) {
     setLightbox((current) =>
@@ -585,6 +601,13 @@ function GalleryImageViewer({ lightbox, setLightbox }) {
   }
 
   function changeZoom(delta) {
+    const stage = stageRef.current;
+    if (stage) {
+      zoomCenterRef.current = {
+        x: (stage.scrollLeft + stage.clientWidth / 2) / Math.max(stage.scrollWidth, 1),
+        y: (stage.scrollTop + stage.clientHeight / 2) / Math.max(stage.scrollHeight, 1),
+      };
+    }
     setLightbox((current) =>
       current
         ? { ...current, zoom: clampLightboxZoom((Number(current.zoom) || 1) + delta) }
@@ -616,6 +639,7 @@ function GalleryImageViewer({ lightbox, setLightbox }) {
       </header>
 
       <main
+        ref={stageRef}
         className="ig-viewer-stage"
         onWheel={(event) => {
           if (!event.ctrlKey && !event.metaKey) return;
@@ -639,8 +663,10 @@ function GalleryImageViewer({ lightbox, setLightbox }) {
             draggable={false}
             className="ig-viewer-image"
             style={{
-              maxWidth: `${Math.min(1, zoom) * 100}%`,
-              maxHeight: `${Math.min(1, zoom) * 100}%`,
+              width: `${Math.min(1, zoom) * 100}%`,
+              height: `${Math.min(1, zoom) * 100}%`,
+              maxWidth: "none",
+              maxHeight: "none",
             }}
           />
         </div>
