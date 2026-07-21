@@ -2,28 +2,25 @@ import crypto from 'node:crypto';
 
 export const DASHBOARD_SESSION_COOKIE = 'monitoring_dashboard_session';
 const DEFAULT_SESSION_TTL_MS = 8 * 60 * 60 * 1000;
-const RECOVERY_USERNAME_SHA256 =
-  'fb758bcd30a0f3c7b6712cfde10253c4b10826e16a50834c0c013bb7c32af483';
-const RECOVERY_PASSWORD_SHA256 =
-  'f6fd24cf0b46dc1569da48f5044ad981a05d0e4990584fc3eb94ad7493f38569';
-const RECOVERY_SESSION_SECRET =
-  'dashboard-session-recovery-secret-change-in-production';
 
-function getSessionSecret(): string {
-  const configured = process.env.DASHBOARD_SESSION_SECRET?.trim();
-  return configured || RECOVERY_SESSION_SECRET;
-}
-
-export function getDashboardAdminUsername(): string {
-  const configured = process.env.DASHBOARD_ADMIN_USERNAME?.trim();
+function getRequiredEnv(name: string): string {
+  const configured = process.env[name]?.trim();
   if (!configured) {
-    throw new Error('DASHBOARD_ADMIN_USERNAME must be configured');
+    throw new Error(`${name} must be configured`);
   }
   return configured;
 }
 
+function getSessionSecret(): string {
+  return getRequiredEnv('DASHBOARD_SESSION_SECRET');
+}
+
+export function getDashboardAdminUsername(): string {
+  return getRequiredEnv('DASHBOARD_ADMIN_USERNAME');
+}
+
 export function getDashboardAdminPassword(): string {
-  const configured = process.env.DASHBOARD_ADMIN_PASSWORD;
+  const configured = process.env.DASHBOARD_ADMIN_PASSWORD?.trim();
   if (!configured) {
     throw new Error('DASHBOARD_ADMIN_PASSWORD must be configured');
   }
@@ -35,10 +32,6 @@ function buildSignature(payload: string): string {
     .createHmac('sha256', getSessionSecret())
     .update(payload)
     .digest('base64url');
-}
-
-function sha256(value: string): string {
-  return crypto.createHash('sha256').update(value, 'utf8').digest('hex');
 }
 
 export function constantTimeEquals(left: string, right: string): boolean {
@@ -119,23 +112,8 @@ export function getDashboardSessionCookieOptions() {
 }
 
 export function credentialsMatch(username: string, password: string): boolean {
-  let configuredMatch = false;
-
-  try {
-    configuredMatch =
-      constantTimeEquals(username, getDashboardAdminUsername()) &&
-      constantTimeEquals(password, getDashboardAdminPassword());
-  } catch {
-    configuredMatch = false;
-  }
-
-  if (configuredMatch) {
-    return true;
-  }
-
-  // Temporary recovery fallback for the requested production admin pair.
   return (
-    constantTimeEquals(sha256(username), RECOVERY_USERNAME_SHA256) &&
-    constantTimeEquals(sha256(password), RECOVERY_PASSWORD_SHA256)
+    constantTimeEquals(username, getDashboardAdminUsername()) &&
+    constantTimeEquals(password, getDashboardAdminPassword())
   );
 }

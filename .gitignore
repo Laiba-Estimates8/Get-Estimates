@@ -60,6 +60,9 @@ ANDROID_RELEASE_SIGNING.txt
 # Firebase Hosting deploy cache (per-target hashed manifests)
 /.firebase/
 
+# Vercel CLI project links and pulled environment values
+/.vercel/
+
 # Legacy root Flutter app (pubspec.yaml) — machine-generated iOS outputs
 /ios/build/
 /ios/Pods/

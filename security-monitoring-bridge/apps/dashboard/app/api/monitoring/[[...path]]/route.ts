@@ -8,24 +8,38 @@ import {
   verifyDashboardSessionValue,
 } from '../../../../lib/auth';
 
-const DEFAULT_BACKEND_URL = 'http://localhost:8080';
-const RECOVERY_MONITORING_DASHBOARD_API_KEY =
-  'dashboard-recovery-key-2026-06-27-rotate-immediately-f47c1e9b1a6241d89b9a';
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+const DEFAULT_LOCAL_BACKEND_URL = 'http://localhost:8080';
+const PROXY_TIMEOUT_MS = 10_000;
+
+function getRequiredEnv(name: string): string {
+  const configured = process.env[name]?.trim();
+  if (!configured) {
+    throw new Error(`${name} must be configured`);
+  }
+  return configured;
+}
 
 function getBackendBaseUrl(): string {
-  return process.env.MONITORING_BACKEND_URL || process.env.NEXT_PUBLIC_API_URL || DEFAULT_BACKEND_URL;
+  const configured =
+    process.env.MONITORING_BACKEND_URL?.trim() ||
+    process.env.NEXT_PUBLIC_API_URL?.trim();
+
+  if (configured) {
+    return configured;
+  }
+
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('MONITORING_BACKEND_URL must be configured');
+  }
+
+  return DEFAULT_LOCAL_BACKEND_URL;
 }
 
 function getDashboardApiKey(): string {
-  const configured = process.env.MONITORING_DASHBOARD_API_KEY?.trim();
-  return configured || RECOVERY_MONITORING_DASHBOARD_API_KEY;
-}
-
-function getDashboardApiKeyCandidates(): string[] {
-  const configured = process.env.MONITORING_DASHBOARD_API_KEY?.trim();
-  return configured && configured !== RECOVERY_MONITORING_DASHBOARD_API_KEY
-    ? [configured, RECOVERY_MONITORING_DASHBOARD_API_KEY]
-    : [RECOVERY_MONITORING_DASHBOARD_API_KEY];
+  return getRequiredEnv('MONITORING_DASHBOARD_API_KEY');
 }
 
 function buildBackendUrl(pathSegments: string[] | undefined, search: string): string {
@@ -53,8 +67,25 @@ async function handleAuthRoute(
   const action = pathSegments[1] || '';
 
   if (request.method === 'GET' && action === 'session') {
-    const sessionCookie = (await cookies()).get(DASHBOARD_SESSION_COOKIE)?.value;
-    const session = verifyDashboardSessionValue(sessionCookie);
+    let session: ReturnType<typeof verifyDashboardSessionValue>;
+
+    try {
+      const sessionCookie = (await cookies()).get(DASHBOARD_SESSION_COOKIE)?.value;
+      session = verifyDashboardSessionValue(sessionCookie);
+    } catch (error) {
+      const message =
+        error instanceof Error && error.message.includes('must be configured')
+          ? 'Dashboard authentication is not configured.'
+          : 'Unable to check dashboard session right now.';
+
+      return NextResponse.json(
+        {
+          authenticated: false,
+          message,
+        },
+        { status: 500 },
+      );
+    }
 
     if (!session.valid) {
       return NextResponse.json(
@@ -95,7 +126,9 @@ async function handleAuthRoute(
       const username = body.username?.trim() || '';
       const password = body.password || '';
 
-      if (!credentialsMatch(username, password)) {
+      const isValid = credentialsMatch(username, password);
+
+      if (!isValid) {
         return NextResponse.json(
           {
             authenticated: false,
@@ -116,11 +149,15 @@ async function handleAuthRoute(
       );
 
       return response;
-    } catch {
+    } catch (error) {
+      const message =
+        error instanceof Error && error.message.includes('must be configured')
+          ? 'Dashboard authentication is not configured.'
+          : 'Unable to sign in right now.';
       return NextResponse.json(
         {
           authenticated: false,
-          message: 'Unable to sign in right now.',
+          message,
         },
         { status: 500 },
       );
@@ -169,49 +206,59 @@ async function proxyRequest(
     baseInit.body = bodyText;
   }
 
-  let response: Response | null = null;
-  for (const apiKey of getDashboardApiKeyCandidates()) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), PROXY_TIMEOUT_MS);
+
+  try {
     const headers = new Headers();
-    headers.set('Authorization', `Bearer ${apiKey}`);
+    headers.set('Authorization', `Bearer ${getDashboardApiKey()}`);
     headers.set('Accept', request.headers.get('accept') || 'application/json');
 
     if (contentType) {
       headers.set('Content-Type', contentType);
     }
 
-    response = await fetch(targetUrl, {
+    const response = await fetch(targetUrl, {
       ...baseInit,
       headers,
+      signal: controller.signal,
     });
+    const body = await response.arrayBuffer();
 
-    if (response.status !== 401) {
-      break;
+    const responseHeaders = new Headers();
+    const contentTypeResponse = response.headers.get('content-type');
+    if (contentTypeResponse) {
+      responseHeaders.set('Content-Type', contentTypeResponse);
     }
-  }
 
-  if (!response) {
+    return new Response(body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers: responseHeaders,
+    });
+  } catch (error) {
+    const isConfigurationError =
+      error instanceof Error && error.message.includes('must be configured');
+    const isTimeout =
+      error instanceof Error &&
+      (error.name === 'AbortError' || error.message.includes('aborted'));
+
     return NextResponse.json(
       {
-        error: 'Internal Server Error',
-        message: 'Dashboard proxy request could not be completed.',
+        error: isConfigurationError
+          ? 'Dashboard Proxy Misconfigured'
+          : 'Monitoring Backend Unavailable',
+        message: isConfigurationError
+          ? error.message
+          : isTimeout
+            ? 'Monitoring backend did not respond before the dashboard proxy timeout.'
+            : 'Dashboard proxy could not reach the monitoring backend.',
       },
-      { status: 500 },
+      { status: isConfigurationError ? 500 : 502 },
     );
+  } finally {
+    clearTimeout(timeout);
   }
-
-  const body = await response.arrayBuffer();
-
-  const responseHeaders = new Headers();
-  const contentTypeResponse = response.headers.get('content-type');
-  if (contentTypeResponse) {
-    responseHeaders.set('Content-Type', contentTypeResponse);
-  }
-
-  return new Response(body, {
-    status: response.status,
-    statusText: response.statusText,
-    headers: responseHeaders,
-  });
 }
 
 export async function GET(

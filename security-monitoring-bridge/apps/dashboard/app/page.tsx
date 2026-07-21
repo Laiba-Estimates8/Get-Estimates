@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import {
   Area,
@@ -670,6 +670,7 @@ export default function Dashboard() {
     username: '',
     password: '',
   });
+  const dashboardFetchInFlight = useRef(false);
 
   useEffect(() => {
     const checkSession = async () => {
@@ -735,6 +736,12 @@ export default function Dashboard() {
   };
 
   const fetchDashboardData = async () => {
+    if (dashboardFetchInFlight.current) {
+      return;
+    }
+
+    dashboardFetchInFlight.current = true;
+
     try {
       setDashboardError(null);
       const baseUrl = getBaseUrl();
@@ -815,11 +822,11 @@ export default function Dashboard() {
       }
     } catch (error) {
       console.error('Failed to fetch dashboard data:', error);
-      resetDashboardState();
       setDashboardError(
-        'Dashboard data is unavailable right now. Showing cached empty state.',
+        'Dashboard data is unavailable right now. Keeping the last loaded view visible.',
       );
     } finally {
+      dashboardFetchInFlight.current = false;
       setLoading(false);
     }
   };
