@@ -1224,6 +1224,108 @@
     @apply flex min-h-0 flex-col gap-4 overflow-auto bg-white p-5 lg:p-6;
   }
 
+  /* Inspiration Gallery full-screen image viewer */
+  .ig-viewer {
+    @apply fixed inset-0 z-[220] flex min-h-0 flex-col bg-[#090b0e] text-white;
+  }
+
+  .ig-viewer-toolbar {
+    @apply z-20 flex min-h-14 shrink-0 items-center justify-between gap-4 border-b border-white/10 bg-black/75 px-3 py-2 shadow-lg backdrop-blur-md sm:px-5;
+  }
+
+  .ig-viewer-heading {
+    @apply flex min-w-0 items-center gap-3;
+  }
+
+  .ig-viewer-heading strong {
+    @apply max-w-[min(42vw,520px)] truncate text-sm font-semibold;
+  }
+
+  .ig-viewer-heading span {
+    @apply shrink-0 text-xs font-medium text-white/60;
+  }
+
+  .ig-viewer-actions {
+    @apply flex shrink-0 items-center gap-1;
+  }
+
+  .ig-viewer-actions button,
+  .ig-viewer-actions a {
+    @apply inline-flex h-9 min-w-9 items-center justify-center rounded-md border border-white/15 bg-white/10 px-2 text-sm font-semibold text-white no-underline transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:cursor-not-allowed disabled:opacity-35;
+  }
+
+  .ig-viewer-actions .ig-viewer-close {
+    @apply ml-1 text-xl font-normal;
+  }
+
+  .ig-viewer-zoom-value {
+    @apply min-w-14 text-center text-xs font-semibold tabular-nums text-white/80;
+  }
+
+  .ig-viewer-stage {
+    @apply relative min-h-0 flex-1 overflow-auto overscroll-contain bg-[radial-gradient(circle_at_center,#20252b_0%,#0d1014_72%)];
+  }
+
+  .ig-viewer-canvas {
+    @apply flex min-h-full min-w-full items-center justify-center p-4 sm:p-8;
+  }
+
+  .ig-viewer-image {
+    @apply block h-auto w-auto select-none object-contain shadow-2xl;
+    object-position: center;
+  }
+
+  .ig-viewer-arrow {
+    @apply fixed top-1/2 z-30 flex h-14 w-12 -translate-y-1/2 items-center justify-center rounded-md border border-white/15 bg-black/55 text-4xl font-light leading-none text-white shadow-xl backdrop-blur-sm transition hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 sm:h-16 sm:w-14;
+  }
+
+  .ig-viewer-arrow-left {
+    @apply left-2 sm:left-5;
+  }
+
+  .ig-viewer-arrow-right {
+    @apply right-2 sm:right-5;
+  }
+
+  .ig-viewer-filmstrip {
+    @apply z-20 flex h-24 shrink-0 items-center gap-2 overflow-x-auto border-t border-white/10 bg-black/80 px-3 py-2 sm:h-28 sm:px-5;
+  }
+
+  .ig-viewer-thumb {
+    @apply relative h-full w-20 shrink-0 overflow-hidden rounded-md border border-white/15 bg-black/60 p-0 opacity-65 transition hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 sm:w-24;
+  }
+
+  .ig-viewer-thumb-active {
+    @apply border-[var(--admin-accent)] opacity-100 ring-2 ring-[var(--admin-accent)];
+  }
+
+  .ig-viewer-thumb img {
+    @apply h-full w-full object-contain;
+  }
+
+  .ig-viewer-thumb span {
+    @apply absolute bottom-1 right-1 flex h-5 min-w-5 items-center justify-center rounded bg-black/70 px-1 text-[10px] font-bold tabular-nums text-white;
+  }
+
+  @media (max-width: 640px) {
+    .ig-viewer-toolbar {
+      @apply flex-wrap;
+    }
+
+    .ig-viewer-heading {
+      @apply order-2 w-full justify-center;
+    }
+
+    .ig-viewer-actions {
+      @apply ml-auto;
+    }
+
+    .ig-viewer-actions a[download],
+    .ig-viewer-zoom-value {
+      @apply hidden;
+    }
+  }
+
   .img-modal-preview-kicker {
     @apply m-0 text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--admin-text-muted)];
   }
