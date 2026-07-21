@@ -17,6 +17,29 @@ class BuildBoard {
     this.category,
   });
 
+  factory BuildBoard.fromJson(Map<String, dynamic> json) {
+    final createdAt = DateTime.tryParse(json['createdAt']?.toString() ?? '');
+    return BuildBoard(
+      id: json['id']?.toString() ?? '',
+      title: json['title']?.toString() ?? 'Untitled board',
+      type: json['type'] == 'remodel' ? 'remodel' : 'scratch',
+      createdAt: createdAt ?? DateTime.now(),
+      description: json['description']?.toString(),
+      imageAsset: json['imageAsset']?.toString(),
+      category: json['category']?.toString(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'id': id,
+    'title': title,
+    'type': type,
+    'createdAt': createdAt.toIso8601String(),
+    'description': description,
+    'imageAsset': imageAsset,
+    'category': category,
+  };
+
   BuildBoard copyWith({
     String? id,
     String? title,

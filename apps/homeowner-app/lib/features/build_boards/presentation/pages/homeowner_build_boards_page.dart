@@ -251,6 +251,15 @@ class _HomeownerBuildBoardsPageState extends State<HomeownerBuildBoardsPage>
                         clipBehavior: Clip.antiAlias,
                         child: BlocBuilder<BuildBoardsCubit, BuildBoardsState>(
                           builder: (context, state) {
+                            if (state.isLoading) {
+                              return Center(
+                                child: CircularProgressIndicator(
+                                  color: isDark
+                                      ? const Color(0xFF79C9A1)
+                                      : const Color(0xFF2E7D63),
+                                ),
+                              );
+                            }
                             return Stack(
                               children: [
                                 // ── Main content ──────────────────────────
@@ -552,19 +561,33 @@ class _ActiveState extends StatelessWidget {
                   color: isDark ? Colors.white : const Color(0xFF16222A),
                 ),
               ),
-              TextButton.icon(
-                onPressed: () => context.read<BuildBoardsCubit>().reset(),
-                icon: Icon(
-                  Icons.refresh_rounded,
-                  size: data.sr(15),
-                  color: Colors.redAccent,
+              Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: data.sx(10),
+                  vertical: data.sy(6),
                 ),
-                label: Text(
-                  'Reset',
-                  style: TextStyle(
-                    fontSize: data.sp(12),
-                    color: Colors.redAccent,
-                  ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF2E7D63).withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(data.sr(30)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.auto_awesome_rounded,
+                      size: data.sr(13),
+                      color: const Color(0xFF2E7D63),
+                    ),
+                    SizedBox(width: data.sx(5)),
+                    Text(
+                      '${boards.length} active',
+                      style: TextStyle(
+                        fontSize: data.sp(11),
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF2E7D63),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -600,12 +623,20 @@ class _ActiveState extends StatelessWidget {
 
         // Reorderable card list
         Expanded(
-          child: ListView.builder(
+          child: ReorderableListView.builder(
             padding: EdgeInsets.fromLTRB(
               data.sx(20),
               data.sy(4),
               data.sx(20),
               data.sy(20),
+            ),
+            buildDefaultDragHandles: false,
+            onReorderItem: context.read<BuildBoardsCubit>().reorderBoards,
+            proxyDecorator: (child, index, animation) => Material(
+              color: Colors.transparent,
+              elevation: 8,
+              borderRadius: BorderRadius.circular(data.sr(18)),
+              child: child,
             ),
             itemCount: boards.length,
             itemBuilder: (context, index) {
@@ -617,6 +648,7 @@ class _ActiveState extends StatelessWidget {
                   data: data,
                   isDark: isDark,
                   board: board,
+                  index: index,
                   onOpen: () => _openBoard(context, board),
                 ),
               );
@@ -636,12 +668,14 @@ class _HorizontalBoardCard extends StatefulWidget {
   final ResponsivePageData data;
   final bool isDark;
   final BuildBoard board;
+  final int index;
   final VoidCallback onOpen;
 
   const _HorizontalBoardCard({
     required this.data,
     required this.isDark,
     required this.board,
+    required this.index,
     required this.onOpen,
   });
 
@@ -977,16 +1011,46 @@ class _HorizontalBoardCardState extends State<_HorizontalBoardCard>
 
               // ── Action buttons: duplicate + delete ───────────────────
               Padding(
-                padding: EdgeInsets.only(right: data.sx(10)),
-                child: _IconActionButton(
-                  data: data,
-                  isDark: isDark,
-                  icon: Icons.delete_outline_rounded,
-                  iconColor: Colors.redAccent,
-                  bgColor: Colors.redAccent,
-                  onTap: () => context
-                      .read<BuildBoardsCubit>()
-                      .deleteBuildBoard(board.id),
+                padding: EdgeInsets.only(right: data.sx(8)),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    ReorderableDragStartListener(
+                      index: widget.index,
+                      child: Icon(
+                        Icons.drag_indicator_rounded,
+                        size: data.sr(20),
+                        color: isDark
+                            ? const Color(0xFF7A8F87)
+                            : const Color(0xFF8EA098),
+                      ),
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _IconActionButton(
+                          data: data,
+                          isDark: isDark,
+                          icon: Icons.copy_rounded,
+                          iconColor: trackColor,
+                          bgColor: trackColor,
+                          onTap: () => context
+                              .read<BuildBoardsCubit>()
+                              .duplicateBoard(board.id),
+                        ),
+                        _IconActionButton(
+                          data: data,
+                          isDark: isDark,
+                          icon: Icons.delete_outline_rounded,
+                          iconColor: Colors.redAccent,
+                          bgColor: Colors.redAccent,
+                          onTap: () => context
+                              .read<BuildBoardsCubit>()
+                              .deleteBuildBoard(board.id),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
             ],
