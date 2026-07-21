@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  homeownerPromotedCategoryForStorage,
   homeownerPromotedCategoryForRow,
   rowMatchesHomeownerPromotedCategory,
 } from "./homeownerPromotedCategories.js";
@@ -38,4 +39,15 @@ test("canonical promoted category tags continue to match", () => {
     tags: ["home_category:clothing_wardrobe"],
   };
   assert.equal(rowMatchesHomeownerPromotedCategory(row, "clothing_wardrobe"), true);
+});
+
+test("promoted edit categories retain their Firebase parent and fixed subcategory", () => {
+  const clothing = homeownerPromotedCategoryForStorage("wardrobe_panels", "clothing_wardrobe");
+  assert.equal(clothing?.id, "clothing_wardrobe");
+  assert.equal(clothing?.categoryId, "wardrobe_panels");
+  assert.equal(clothing?.subCategoryId, "clothing_wardrobe");
+
+  const windows = homeownerPromotedCategoryForStorage("windows", "sliding_window");
+  assert.equal(windows?.id, "windows");
+  assert.equal(windows?.subCategoryId, "");
 });
