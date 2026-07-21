@@ -487,10 +487,15 @@ function AdminLayout({ user, userProfile }) {
     if (userHasAnyRole(userProfile, ["mag", "magmanager"])) {
       const magAllowedRoutes = [
         "/",
-        "/homeowner/doors_gate",
+        "/homeowner/main_gate",
+        "/homeowner/entrance_door",
+        "/homeowner/room_door",
         "/homeowner/windows",
-        "/homeowner/railings_grills",
-        "/homeowner/wardrobe_panels",
+        "/homeowner/railings",
+        "/homeowner/safety_grills",
+        "/homeowner/kitchen_wardrobe",
+        "/homeowner/clothing_wardrobe",
+        "/homeowner/aluminum_panel",
         "/homeowner/space_designer",
         "/homeowner/ceilings",
         "/homeowner/architecture",
