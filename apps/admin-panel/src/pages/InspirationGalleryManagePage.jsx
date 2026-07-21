@@ -535,32 +535,6 @@ const igEditFieldClass =
 
 const igEditLabelClass = "text-sm font-medium text-[var(--admin-text)]";
 
-/** Center icon for image preview overlay (glass / focus metaphor). */
-function PreviewLensIcon() {
-  return (
-    <svg
-      className="h-9 w-9 text-white/95"
-      viewBox="0 0 24 24"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
-    >
-      <path
-        d="M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z"
-        stroke="currentColor"
-        strokeWidth="1.75"
-      />
-      <path
-        d="M16.5 16.5 21 21"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-      />
-      <circle cx="10.5" cy="10.5" r="3" stroke="currentColor" strokeWidth="1.5" />
-    </svg>
-  );
-}
-
 /**
  * Stable key per slide — remount `<img>` on each index/url so the decoder does not
  * keep drawing the previous bitmap while a new heavy `src` (e.g. long data: URLs)
@@ -575,6 +549,129 @@ function inspirationLightboxSlideKey(urls, index) {
     h = (Math.imul(31, h) + probe.charCodeAt(i)) | 0;
   }
   return `${index}:${s.length}:${h}`;
+}
+
+const LIGHTBOX_MIN_ZOOM = 0.5;
+const LIGHTBOX_MAX_ZOOM = 4;
+const LIGHTBOX_ZOOM_STEP = 0.25;
+
+function clampLightboxZoom(value) {
+  return Math.min(LIGHTBOX_MAX_ZOOM, Math.max(LIGHTBOX_MIN_ZOOM, value));
+}
+
+function GalleryImageViewer({ lightbox, setLightbox }) {
+  const currentUrl = lightbox.urls[lightbox.index] || "";
+  const zoom = Number(lightbox.zoom) || 1;
+  const hasMultiple = lightbox.urls.length > 1;
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, []);
+
+  function changeSlide(delta) {
+    setLightbox((current) =>
+      current
+        ? {
+            ...current,
+            index: (current.index + delta + current.urls.length) % current.urls.length,
+            zoom: 1,
+          }
+        : current,
+    );
+  }
+
+  function changeZoom(delta) {
+    setLightbox((current) =>
+      current
+        ? { ...current, zoom: clampLightboxZoom((Number(current.zoom) || 1) + delta) }
+        : current,
+    );
+  }
+
+  return (
+    <div
+      className="ig-viewer"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Product image viewer"
+    >
+      <header className="ig-viewer-toolbar">
+        <div className="ig-viewer-heading">
+          <strong>{lightbox.title || "Product image"}</strong>
+          <span className="tabular-nums">{lightbox.index + 1} of {lightbox.urls.length}</span>
+        </div>
+        <div className="ig-viewer-actions" aria-label="Image controls">
+          <button type="button" title="Zoom out (-)" aria-label="Zoom out" onClick={() => changeZoom(-LIGHTBOX_ZOOM_STEP)} disabled={zoom <= LIGHTBOX_MIN_ZOOM}>−</button>
+          <span className="ig-viewer-zoom-value">{Math.round(zoom * 100)}%</span>
+          <button type="button" title="Zoom in (+)" aria-label="Zoom in" onClick={() => changeZoom(LIGHTBOX_ZOOM_STEP)} disabled={zoom >= LIGHTBOX_MAX_ZOOM}>+</button>
+          <button type="button" title="Fit image (0)" aria-label="Reset zoom to fit image" onClick={() => setLightbox((current) => current ? { ...current, zoom: 1 } : current)}>Fit</button>
+          <a href={currentUrl} target="_blank" rel="noreferrer" title="Open original image" aria-label="Open original image">↗</a>
+          <a href={currentUrl} download target="_blank" rel="noreferrer" title="Download image" aria-label="Download image">↓</a>
+          <button type="button" className="ig-viewer-close" title="Close (Esc)" aria-label="Close image viewer" onClick={() => setLightbox(null)}>×</button>
+        </div>
+      </header>
+
+      <main
+        className="ig-viewer-stage"
+        onWheel={(event) => {
+          if (!event.ctrlKey && !event.metaKey) return;
+          event.preventDefault();
+          changeZoom(event.deltaY < 0 ? LIGHTBOX_ZOOM_STEP : -LIGHTBOX_ZOOM_STEP);
+        }}
+      >
+        <div
+          className="ig-viewer-canvas"
+          style={{
+            width: `${Math.max(1, zoom) * 100}%`,
+            height: `${Math.max(1, zoom) * 100}%`,
+          }}
+        >
+          <img
+            key={inspirationLightboxSlideKey(lightbox.urls, lightbox.index)}
+            src={currentUrl}
+            alt={lightbox.title || "Product image"}
+            loading="eager"
+            decoding="async"
+            draggable={false}
+            className="ig-viewer-image"
+            style={{
+              maxWidth: `${Math.min(1, zoom) * 100}%`,
+              maxHeight: `${Math.min(1, zoom) * 100}%`,
+            }}
+          />
+        </div>
+
+        {hasMultiple ? (
+          <>
+            <button type="button" className="ig-viewer-arrow ig-viewer-arrow-left" title="Previous image (Left arrow)" aria-label="Previous image" onClick={() => changeSlide(-1)}>‹</button>
+            <button type="button" className="ig-viewer-arrow ig-viewer-arrow-right" title="Next image (Right arrow)" aria-label="Next image" onClick={() => changeSlide(1)}>›</button>
+          </>
+        ) : null}
+      </main>
+
+      {hasMultiple ? (
+        <footer className="ig-viewer-filmstrip" aria-label="Product images">
+          {lightbox.urls.map((url, index) => (
+            <button
+              type="button"
+              key={inspirationLightboxSlideKey(lightbox.urls, index)}
+              className={index === lightbox.index ? "ig-viewer-thumb ig-viewer-thumb-active" : "ig-viewer-thumb"}
+              onClick={() => setLightbox((current) => current ? { ...current, index, zoom: 1 } : current)}
+              aria-label={`Show image ${index + 1}`}
+              aria-current={index === lightbox.index ? "true" : undefined}
+            >
+              <img src={url} alt="" loading="lazy" decoding="async" />
+              <span>{index + 1}</span>
+            </button>
+          ))}
+        </footer>
+      ) : null}
+    </div>
+  );
 }
 
 function moveGalleryThumbOrder(list, fromIndex, toIndex) {
@@ -926,14 +1023,26 @@ function InspirationGalleryManagePage() {
       if (e.key === "ArrowLeft" && lightbox.urls.length > 1) {
         e.preventDefault();
         setLightbox((lb) =>
-          lb ? { ...lb, index: (lb.index + lb.urls.length - 1) % lb.urls.length } : lb,
+          lb ? { ...lb, index: (lb.index + lb.urls.length - 1) % lb.urls.length, zoom: 1 } : lb,
         );
       }
       if (e.key === "ArrowRight" && lightbox.urls.length > 1) {
         e.preventDefault();
         setLightbox((lb) =>
-          lb ? { ...lb, index: (lb.index + 1) % lb.urls.length } : lb,
+          lb ? { ...lb, index: (lb.index + 1) % lb.urls.length, zoom: 1 } : lb,
         );
+      }
+      if (e.key === "+" || e.key === "=") {
+        e.preventDefault();
+        setLightbox((lb) => lb ? { ...lb, zoom: clampLightboxZoom((Number(lb.zoom) || 1) + LIGHTBOX_ZOOM_STEP) } : lb);
+      }
+      if (e.key === "-") {
+        e.preventDefault();
+        setLightbox((lb) => lb ? { ...lb, zoom: clampLightboxZoom((Number(lb.zoom) || 1) - LIGHTBOX_ZOOM_STEP) } : lb);
+      }
+      if (e.key === "0") {
+        e.preventDefault();
+        setLightbox((lb) => lb ? { ...lb, zoom: 1 } : lb);
       }
     }
     window.addEventListener("keydown", onKeyDown);
@@ -1997,7 +2106,7 @@ function InspirationGalleryManagePage() {
                           ? [row.imageUrl]
                           : [];
                     if (urls.length) {
-                      setLightbox({ urls, index: 0, title: row.title ?? "", tags: row.tags ?? [], tag: row.tag ?? "", category: row.category ?? "", subCategory: row.subCategory ?? "" });
+                      setLightbox({ urls, index: 0, zoom: 1, title: row.title ?? "" });
                     }
                   }}
                   disabled={!(row.galleryImageUrls?.length > 0) && !row.imageUrl}
@@ -2575,113 +2684,7 @@ function InspirationGalleryManagePage() {
         </div>
       ) : null}
 
-      {lightbox ? (
-        <div
-          className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-black/90 p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Image preview"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setLightbox(null);
-          }}
-        >
-          <button
-            type="button"
-            className="absolute right-4 top-4 z-10 rounded-full border border-white/20 bg-black/70 px-3 py-1.5 text-sm font-medium text-white shadow-lg transition hover:bg-black/80 active:scale-95"
-            onClick={() => setLightbox(null)}
-          >
-            Close
-          </button>
-          <div className="flex max-h-[min(88vh,900px)] w-full max-w-5xl flex-col items-center justify-center gap-6">
-            <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-black/40 shadow-xl ring-2 ring-white/25">
-              <PreviewLensIcon />
-            </div>
-            {lightbox.urls[lightbox.index] ? (
-              <div
-                className="max-h-[min(72vh,820px)] max-w-full overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-white/20"
-                style={{
-                  backgroundColor: "#ffffff",
-                  filter: "none",
-                  opacity: 1,
-                  mixBlendMode: "normal",
-                  isolation: "isolate",
-                }}
-              >
-                <img
-                  key={inspirationLightboxSlideKey(lightbox.urls, lightbox.index)}
-                  src={lightbox.urls[lightbox.index]}
-                  alt={lightbox.title || ""}
-                  loading="eager"
-                  decoding="async"
-                  className="block max-h-[min(72vh,820px)] w-auto max-w-full object-contain"
-                  style={{
-                    backgroundColor: "#ffffff",
-                    filter: "none",
-                    opacity: 1,
-                    mixBlendMode: "normal",
-                    colorScheme: "light",
-                  }}
-                />
-              </div>
-            ) : null}
-            {lightbox.urls.length > 1 ? (
-              <>
-                <p className="tabular-nums text-xs font-semibold uppercase tracking-wide text-white/85">
-                  {lightbox.index + 1} / {lightbox.urls.length}
-                </p>
-                <div className="flex flex-wrap items-center justify-center gap-4">
-                  <button
-                    type="button"
-                    className="rounded-full border border-white/25 bg-white/10 px-6 py-2 text-sm font-medium text-white transition hover:bg-white/20 disabled:opacity-35"
-                    onClick={() =>
-                      setLightbox((lb) =>
-                        lb
-                          ? {
-                              ...lb,
-                              index: (lb.index + lb.urls.length - 1) % lb.urls.length,
-                            }
-                          : lb,
-                      )
-                    }
-                  >
-                    Prev
-                  </button>
-                  <button
-                    type="button"
-                    className="rounded-full border border-white/25 bg-white/10 px-6 py-2 text-sm font-medium text-white transition hover:bg-white/20 disabled:opacity-35"
-                    onClick={() =>
-                      setLightbox((lb) =>
-                        lb ? { ...lb, index: (lb.index + 1) % lb.urls.length } : lb,
-                      )
-                    }
-                  >
-                    Next
-                  </button>
-                </div>
-              </>
-            ) : null}
-            {lightbox.title ? (
-              <p className="max-w-2xl text-center text-sm font-medium text-white/90 drop-shadow-md">{lightbox.title}</p>
-            ) : null}
-            {((lightbox.tags ?? []).length ? lightbox.tags : [lightbox.tag, lightbox.subCategory, lightbox.category, "General"]).filter(Boolean).length > 0 ? (
-              <div className="flex max-w-3xl flex-wrap justify-center gap-2">
-                {([...(lightbox.tags ?? []), lightbox.tag, lightbox.subCategory, lightbox.category, "General"])
-                  .filter(Boolean)
-                  .slice(0, 6)
-                  .map((t) => (
-                    <span
-                      key={`${lightbox.index}-${t}`}
-                      className="rounded-full border border-white/20 bg-black/55 px-3 py-1 text-xs font-medium text-white/90"
-                    >
-                      {t}
-                    </span>
-                  ))}
-              </div>
-            ) : null}
-
-          </div>
-        </div>
-      ) : null}
+      {lightbox ? <GalleryImageViewer lightbox={lightbox} setLightbox={setLightbox} /> : null}
     </>
   );
 }
