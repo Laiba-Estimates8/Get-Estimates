@@ -41,6 +41,7 @@ class HomeOwnerWindowEstimateSummaryPage extends StatefulWidget {
     this.initialSelectedWindowIndex,
     this.viewingSavedEstimate = false,
     this.savedEstimateFirestoreDocId,
+    this.boardEstimateMode = false,
   });
 
   final String designId;
@@ -60,6 +61,7 @@ class HomeOwnerWindowEstimateSummaryPage extends StatefulWidget {
 
   /// Firestore `saved_estimates` document id when opened from the cloud list.
   final String? savedEstimateFirestoreDocId;
+  final bool boardEstimateMode;
 
   @override
   State<HomeOwnerWindowEstimateSummaryPage> createState() =>
@@ -68,6 +70,10 @@ class HomeOwnerWindowEstimateSummaryPage extends StatefulWidget {
 
 class _HomeOwnerWindowEstimateSummaryPageState
     extends State<HomeOwnerWindowEstimateSummaryPage> {
+  bool _boardEstimateSaved = false;
+
+  bool get _showSavedActions =>
+      widget.viewingSavedEstimate || _boardEstimateSaved;
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
 
@@ -180,7 +186,9 @@ class _HomeOwnerWindowEstimateSummaryPageState
                   homeOwnerTabletInset(data),
                   data.sy(59),
                   homeOwnerTabletInset(data),
-                  data.homeOwnerShellNavOverlayHeight(context),
+                  widget.boardEstimateMode
+                      ? data.sy(24)
+                      : data.homeOwnerShellNavOverlayHeight(context),
                 ),
                 child: Column(
                   children: [
@@ -197,21 +205,22 @@ class _HomeOwnerWindowEstimateSummaryPageState
                 ),
               ),
             ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: HomeOwnerBottomNav(
-                data: data,
-                activeTab: widget.managementMode
-                    ? HomeOwnerNavTab.saved
-                    : HomeOwnerNavTab.home,
-                disableActiveState: !widget.managementMode,
-                useViewPaddingBottomInset: true,
-                onTabSelected: (i) =>
-                    HomeOwnerBottomNav.navigateToDashboardTab(context, i),
+            if (!widget.boardEstimateMode)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: HomeOwnerBottomNav(
+                  data: data,
+                  activeTab: widget.managementMode
+                      ? HomeOwnerNavTab.saved
+                      : HomeOwnerNavTab.home,
+                  disableActiveState: !widget.managementMode,
+                  useViewPaddingBottomInset: true,
+                  onTabSelected: (i) =>
+                      HomeOwnerBottomNav.navigateToDashboardTab(context, i),
+                ),
               ),
-            ),
           ],
         );
       },
@@ -480,6 +489,8 @@ class _HomeOwnerWindowEstimateSummaryPageState
       'dimsBridgeToType': true,
       'estimateName': widget.title,
       'folderIconId': widget.folderIconId,
+      if (widget.boardEstimateMode) 'boardEstimateMode': true,
+      if (widget.boardEstimateMode) 'boardEstimateId': widget.designId,
     };
     final row = estimates[safeIndex];
     final c = (row['company'] ?? '').toString().trim();
@@ -530,6 +541,8 @@ class _HomeOwnerWindowEstimateSummaryPageState
       'estimateName': widget.title,
       'selectedWindowIndex': idx,
       'folderIconId': widget.folderIconId,
+      if (widget.boardEstimateMode) 'boardEstimateMode': true,
+      if (widget.boardEstimateMode) 'boardEstimateId': widget.designId,
     };
     final row = estimates[idx];
     final c = (row['company'] ?? '').toString().trim();
@@ -1148,7 +1161,7 @@ class _HomeOwnerWindowEstimateSummaryPageState
   }
 
   Widget _buildBottomActions(ResponsivePageData data) {
-    if (widget.viewingSavedEstimate) {
+    if (_showSavedActions) {
       final pillR = data.sr(18).clamp(16.0, 22.0);
       final actionH = data.sy(50).clamp(46.0, 54.0);
       return Column(
@@ -1203,14 +1216,16 @@ class _HomeOwnerWindowEstimateSummaryPageState
               ),
             ],
           ),
-          SizedBox(height: data.sy(12)),
-          HomeOwnerMarketplaceCtaButton(
-            data: data,
-            posted: _marketplacePosted,
-            onPost: _postInMarketplace,
-            borderRadius: pillR,
-            height: data.sy(50).clamp(46.0, 54.0),
-          ),
+          if (!widget.boardEstimateMode) ...[
+            SizedBox(height: data.sy(12)),
+            HomeOwnerMarketplaceCtaButton(
+              data: data,
+              posted: _marketplacePosted,
+              onPost: _postInMarketplace,
+              borderRadius: pillR,
+              height: data.sy(50).clamp(46.0, 54.0),
+            ),
+          ],
         ],
       );
     }
@@ -1284,6 +1299,32 @@ class _HomeOwnerWindowEstimateSummaryPageState
                   ],
                 ),
               ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (widget.boardEstimateMode) {
+      return Column(
+        children: [
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: _saveEstimate,
+              icon: const Icon(Icons.bookmark_add_outlined),
+              label: const Text('Save in your board'),
+            ),
+          ),
+          SizedBox(height: data.sy(12)),
+          SizedBox(
+            width: double.infinity,
+            child: _outlineActionButton(
+              data,
+              icon: Icons.download_rounded,
+              svgAsset: 'assets/images/material-symbols_download.svg',
+              label: 'Download & Share',
+              onTap: _downloadAndShare,
             ),
           ),
         ],
@@ -1425,28 +1466,33 @@ class _HomeOwnerWindowEstimateSummaryPageState
       'designId': widget.designId,
       'materialType': widget.materialType,
       'windowEstimates': _windowEstimatesData,
+      if (widget.boardEstimateMode) 'boardEstimateMode': true,
     };
     await HomeownerEstimateFeatureAccess.saveEstimate(
       designId: widget.designId,
       title: widget.title,
       folderIconId: widget.folderIconId,
       detailPayload: payload,
-      triggerGlow: triggerGlow,
+      triggerGlow: !widget.boardEstimateMode && triggerGlow,
     );
-    await const SavedEstimateCloudService().saveEstimate(
-      designId: widget.designId,
-      title: widget.title,
-      folderIconId: widget.folderIconId,
-      screenName: 'HomeOwnerWindowEstimateSummaryPage',
-      errorContext: {
-        'windowCount': _windowNames.length,
-        'materialType': widget.materialType,
-      },
-      payload: payload,
-    );
-    await HomeownerEstimateFeatureAccess.deleteDraft(
-      EstimateDraftFlowTypes.windows,
-    );
+    if (!widget.boardEstimateMode) {
+      await const SavedEstimateCloudService().saveEstimate(
+        designId: widget.designId,
+        title: widget.title,
+        folderIconId: widget.folderIconId,
+        screenName: 'HomeOwnerWindowEstimateSummaryPage',
+        errorContext: {
+          'windowCount': _windowNames.length,
+          'materialType': widget.materialType,
+        },
+        payload: payload,
+      );
+    }
+    if (!widget.boardEstimateMode) {
+      await HomeownerEstimateFeatureAccess.deleteDraft(
+        EstimateDraftFlowTypes.windows,
+      );
+    }
   }
 
   HomeownerAuthIntent _currentAuthIntent({String? message}) {
@@ -1474,6 +1520,13 @@ class _HomeOwnerWindowEstimateSummaryPageState
   }
 
   Future<void> _saveEstimate() async {
+    if (widget.boardEstimateMode) {
+      await _saveToFirebaseAndLocal();
+      if (!mounted) return;
+      setState(() => _boardEstimateSaved = true);
+      await AppSuccessFeedback.show(context, 'Estimate saved in your board.');
+      return;
+    }
     if (!HomeownerAuthGate.isAuthenticated) {
       await HomeownerAuthGate.requireAuth(
         context,
@@ -1671,34 +1724,31 @@ class _HomeOwnerWindowEstimateSummaryPageState
             ? List.generate(_windowNames.length, (_) => _emptyWindowEstimate())
             : _windowEstimatesData,
         'selectedWindowIndex': _selectedWindowIndex,
+        if (widget.boardEstimateMode) 'boardEstimateMode': true,
+        if (widget.boardEstimateMode) 'boardEstimateId': widget.designId,
       },
     );
   }
 
   Future<void> _confirmDeleteSavedEstimate() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete estimate?'),
-        content: const Text(
-          'This removes the estimate from My Estimates on this device and from the cloud if you are signed in.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+    final ok = await AppMessagePopup.confirm(
+      context,
+      title: 'Delete estimate?',
+      message: widget.boardEstimateMode
+          ? 'This permanently removes the estimate from this Build Board.'
+          : 'This removes the estimate from My Estimates on this device and from the cloud if you are signed in.',
+      confirmLabel: 'Delete',
+      isDestructive: true,
     );
-    if (ok != true || !mounted) return;
+    if (!ok || !mounted) return;
 
     final docId = widget.savedEstimateFirestoreDocId?.trim();
     try {
+      if (widget.boardEstimateMode) {
+        await HomeownerEstimateFeatureAccess.deleteEstimate(widget.designId);
+        if (mounted) Navigator.of(context).pop();
+        return;
+      }
       await const SavedEstimateCloudService().deleteEstimate(
         designId: widget.designId,
         savedEstimateFirestoreDocId: docId,

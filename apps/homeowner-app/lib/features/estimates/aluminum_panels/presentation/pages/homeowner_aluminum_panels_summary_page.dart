@@ -1,5 +1,6 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/features/estimates/shared/data/services/homeowner_estimate_pdf_builder.dart';
+import 'package:app/features/estimates/aluminum_panels/domain/wardrobe_panel_product_estimate.dart';
 import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_pdf_share.dart';
 import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/shared/widgets/embedded_svg_picture.dart';
@@ -8,7 +9,6 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/estimates/shared/data/services/saved_estimate_cloud_service.dart';
 import 'package:app/features/estimates/shared/presentation/support/estimate_draft_support.dart';
 import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_feature_access.dart';
-import 'package:app/features/estimates/shared/data/services/material_pricing_service.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
@@ -82,6 +82,8 @@ class _HomeOwnerAluminumPanelsSummaryPageState
   List<Map<String, dynamic>> _panelDrafts = [];
   bool _marketplacePosted = false;
   String _folderIconId = EstimateFolderIcons.defaultId;
+  String? _productId;
+  double? _materialPricePerSqft;
 
   @override
   void initState() {
@@ -105,6 +107,8 @@ class _HomeOwnerAluminumPanelsSummaryPageState
       ModalRoute.of(context)?.settings.arguments,
     );
     _folderIconId = EstimateFolderIcons.resolvedIdFromArgumentsMap(args);
+    _productId = RouteArgs.string(args, 'productId');
+    _materialPricePerSqft = RouteArgs.doubleValue(args, 'materialPricePerSqft');
     final count = RouteArgs.intValue(args, 'panelCount') ?? 1;
     final idx = RouteArgs.intValue(args, 'selectedPanelIndex') ?? 0;
     _panelCount = count < 1 ? 1 : count;
@@ -317,34 +321,24 @@ class _HomeOwnerAluminumPanelsSummaryPageState
   }
 
   Widget _buildFigmaSummaryCardLive(ResponsivePageData data) {
-    final lengthFt = _parseDimension(_lengthText);
-    final heightFt = _parseDimension(_heightText);
-    final perPanelAreaSqFt = MaterialPricingDoc.rectAreaSqFtFromFeet(
-      lengthFt,
-      heightFt,
-    );
-    final totalAreaSqFt = perPanelAreaSqFt * _panelCount;
-
-    return StreamBuilder<MaterialPricingDoc>(
-      stream: MaterialPricingService.watch(),
-      builder: (context, snap) {
-        final doc = snap.data ?? MaterialPricingDoc.defaults();
-        final draft = _activeDraft();
-        final total = doc.aluminumWardrobePanelsTotalPkr(
-          perPanelAreaSqFt: perPanelAreaSqFt,
-          panelCount: _panelCount,
-          panelDrafts: _panelDrafts,
-        );
-
-        return _buildFigmaSummaryCard(
-          data,
-          areaSqFt: totalAreaSqFt,
-          total: total,
-          draft: draft,
-        );
-      },
+    return _buildFigmaSummaryCard(
+      data,
+      areaSqFt: _estimatedAreaSqFt,
+      total: _estimatedTotalPkr,
+      draft: _activeDraft(),
     );
   }
+
+  double get _estimatedAreaSqFt => WardrobePanelProductEstimate.areaSqFt(
+    widthFt: _parseDimension(_lengthText),
+    heightFt: _parseDimension(_heightText),
+  );
+
+  double get _estimatedTotalPkr => WardrobePanelProductEstimate.totalPkr(
+    widthFt: _parseDimension(_lengthText),
+    heightFt: _parseDimension(_heightText),
+    pricePerSqft: _materialPricePerSqft ?? 0,
+  );
 
   Widget _buildFigmaSummaryCard(
     ResponsivePageData data, {
@@ -747,8 +741,16 @@ class _HomeOwnerAluminumPanelsSummaryPageState
   void _editSavedEstimate() {
     AppRouter.push(
       context,
-      AppRouter.homeOwnerAluminumPanelsDetails,
+      AppRouter.homeOwnerAluminumPanels,
       arguments: <String, dynamic>{
+        'galleryFirstToSummary': true,
+        'designId': widget.designId,
+        if (_productId?.trim().isNotEmpty == true)
+          'productId': _productId!.trim(),
+        'title': widget.title,
+        'flowLabel': widget.flowLabel,
+        if (_materialPricePerSqft != null)
+          'materialPricePerSqft': _materialPricePerSqft,
         'panelCount': _panelCount,
         'panelDrafts': _panelDrafts,
         'length': _lengthText,
@@ -767,26 +769,15 @@ class _HomeOwnerAluminumPanelsSummaryPageState
   }
 
   Future<void> _confirmDeleteSavedEstimate() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete estimate?'),
-        content: const Text(
+    final ok = await AppMessagePopup.confirm(
+      context,
+      title: 'Delete estimate?',
+      message:
           'This removes the estimate from My Estimates on this device and from the cloud if you are signed in.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+      confirmLabel: 'Delete',
+      isDestructive: true,
     );
-    if (ok != true || !mounted) return;
+    if (!ok || !mounted) return;
 
     final docId = widget.savedEstimateFirestoreDocId?.trim();
     try {
@@ -933,10 +924,17 @@ class _HomeOwnerAluminumPanelsSummaryPageState
       'heightText': _heightText,
       'panelCount': _panelCount,
       'panelDrafts': _panelDrafts,
+      if (_productId?.trim().isNotEmpty == true)
+        'productId': _productId!.trim(),
+      if (_materialPricePerSqft != null)
+        'materialPricePerSqft': _materialPricePerSqft,
       if ((widget.previewImageUrl ?? '').trim().isNotEmpty)
         'previewImageUrl': widget.previewImageUrl!.trim(),
       if ((widget.previewImageAsset ?? '').trim().isNotEmpty)
         'previewImageAsset': widget.previewImageAsset!.trim(),
+      if (widget.previewImageAssets != null &&
+          widget.previewImageAssets!.isNotEmpty)
+        'previewImageAssets': widget.previewImageAssets,
     };
     await HomeownerEstimateFeatureAccess.saveEstimate(
       designId: widget.designId,
@@ -977,15 +975,8 @@ class _HomeOwnerAluminumPanelsSummaryPageState
         final glassType = (draft['glassType'] ?? '').toString().trim();
         final glassColor = (draft['glassColor'] ?? '').toString().trim();
         final panelColor = (draft['panelColor'] ?? '').toString().trim();
-        final lengthFt = _parseDimension(_lengthText);
-        final heightFt = _parseDimension(_heightText);
-        final perPanelAreaSqFt = MaterialPricingDoc.rectAreaSqFtFromFeet(
-          lengthFt,
-          heightFt,
-        );
-        final totalAreaSqFt = perPanelAreaSqFt * _panelCount;
-        final totalPkr = (await _aluminumPanelsMarketplaceBudgetPkr())
-            .toDouble();
+        final totalAreaSqFt = _estimatedAreaSqFt;
+        final totalPkr = _estimatedTotalPkr;
         final imageUris = homeOwnerCoalesceSummaryImageUris(
           previewImageAssets: widget.previewImageAssets,
           single:
@@ -1026,14 +1017,9 @@ class _HomeOwnerAluminumPanelsSummaryPageState
     );
   }
 
-  /// Matches [_buildFigmaSummaryCardLive] total (admin material pricing).
+  /// Matches [_buildFigmaSummaryCardLive] using the selected product's rate.
   Future<int> _aluminumPanelsMarketplaceBudgetPkr() async {
-    return const SavedEstimateCloudService().aluminumPanelsMarketplaceBudgetPkr(
-      lengthText: _lengthText,
-      heightText: _heightText,
-      panelCount: _panelCount,
-      panelDrafts: _panelDrafts,
-    );
+    return _estimatedTotalPkr.round();
   }
 
   Future<void> _postInMarketplace() async {
@@ -1062,10 +1048,11 @@ class _HomeOwnerAluminumPanelsSummaryPageState
           'heightText': _heightText,
           'panelCount': _panelCount,
           'panelDrafts': _panelDrafts,
-          'areaSqFt':
-              _parseDimension(_lengthText) *
-              _parseDimension(_heightText) *
-              _panelCount,
+          'areaSqFt': _estimatedAreaSqFt,
+          if (_productId?.trim().isNotEmpty == true)
+            'productId': _productId!.trim(),
+          if (_materialPricePerSqft != null)
+            'materialPricePerSqft': _materialPricePerSqft,
           'folderIconId': _folderIconId,
           ...homeOwnerMarketplacePreviewPayloadFields(_summaryPreviewUris()),
         },

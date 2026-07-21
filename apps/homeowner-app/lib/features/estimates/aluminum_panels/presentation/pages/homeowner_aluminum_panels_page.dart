@@ -44,6 +44,17 @@ class _HomeOwnerAluminumPanelsPageState
   final GlobalKey _folderIconButtonKey = GlobalKey();
   bool _didRestoreDraft = false;
   List<Map<String, dynamic>> _restoredPanelDrafts = const [];
+  bool _galleryFirstToSummary = false;
+  String _designId = 'aluminum-panel-design';
+  String? _productId;
+  String _selectedTitle = 'Wardrobe Panel Design';
+  String? _previewImageAsset;
+  String? _previewImageUrl;
+  List<String>? _previewImageAssets;
+  String _flowLabel = 'Wardrobe Panels';
+  double? _materialPricePerSqft;
+  bool _boardEstimateMode = false;
+  String? _boardEstimateId;
 
   void _increasePanelCount() {
     setState(() {
@@ -160,6 +171,20 @@ class _HomeOwnerAluminumPanelsPageState
     super.didChangeDependencies();
     if (_didRestoreDraft) return;
     _didRestoreDraft = true;
+    final args = RouteArgs.fromContext(context);
+    _galleryFirstToSummary =
+        RouteArgs.boolValue(args, 'galleryFirstToSummary') ?? false;
+    _designId = RouteArgs.string(args, 'designId') ?? _designId;
+    _productId = RouteArgs.string(args, 'productId');
+    _selectedTitle = RouteArgs.string(args, 'title') ?? _selectedTitle;
+    _previewImageAsset = RouteArgs.string(args, 'previewImageAsset');
+    _previewImageUrl = RouteArgs.string(args, 'previewImageUrl');
+    _previewImageAssets = RouteArgs.stringList(args, 'previewImageAssets');
+    _flowLabel = RouteArgs.string(args, 'flowLabel') ?? _flowLabel;
+    _materialPricePerSqft = RouteArgs.doubleValue(args, 'materialPricePerSqft');
+    _boardEstimateMode =
+        RouteArgs.boolValue(args, 'boardEstimateMode') ?? false;
+    _boardEstimateId = RouteArgs.string(args, 'boardEstimateId');
     _restoreDraft();
   }
 
@@ -367,10 +392,10 @@ class _HomeOwnerAluminumPanelsPageState
             data: data,
             label: 'Width',
             controller: _lengthController,
-            hintText: 'e.g. 6ft',
+            hintText: '0ft',
             feetController: _lengthFeetController,
             inchesController: _lengthInchesController,
-            useFeetInchesEntry: true,
+            useFeetInchesEntry: false,
             onFeetInchesChanged: () =>
                 _updateMainDimensionFromSplit(isLength: true),
           ),
@@ -379,10 +404,10 @@ class _HomeOwnerAluminumPanelsPageState
             data: data,
             label: 'Height',
             controller: _heightController,
-            hintText: 'e.g. 7ft',
+            hintText: '0ft',
             feetController: _heightFeetController,
             inchesController: _heightInchesController,
-            useFeetInchesEntry: true,
+            useFeetInchesEntry: false,
             onFeetInchesChanged: () =>
                 _updateMainDimensionFromSplit(isLength: false),
           ),
@@ -694,10 +719,8 @@ class _HomeOwnerAluminumPanelsPageState
           HomeOwnerWizardNextButton(
             data: data,
             enabled: canProceed,
-            onPressed: () => AppRouter.push(
-              context,
-              AppRouter.homeOwnerAluminumPanelsDetails,
-              arguments: <String, dynamic>{
+            onPressed: () {
+              final sharedArgs = <String, dynamic>{
                 'panelCount': _panelCount,
                 'selectedPanelIndex': 0,
                 if (_restoredPanelDrafts.isNotEmpty)
@@ -706,8 +729,37 @@ class _HomeOwnerAluminumPanelsPageState
                 'height': _heightController.text.trim(),
                 'estimateName': _estimateNameController.text.trim(),
                 'folderIconId': _selectedFolderIconId,
-              },
-            ),
+              };
+              if (_galleryFirstToSummary) {
+                AppRouter.push(
+                  context,
+                  AppRouter.homeOwnerAluminumPanelsSummary,
+                  arguments: <String, dynamic>{
+                    ...sharedArgs,
+                    'designId': _designId,
+                    if (_productId?.trim().isNotEmpty == true)
+                      'productId': _productId!.trim(),
+                    'title': _selectedTitle,
+                    'previewImageAsset': _previewImageAsset,
+                    'previewImageUrl': _previewImageUrl,
+                    if (_previewImageAssets != null)
+                      'previewImageAssets': _previewImageAssets,
+                    'flowLabel': _flowLabel,
+                    if (_materialPricePerSqft != null)
+                      'materialPricePerSqft': _materialPricePerSqft,
+                    if (_boardEstimateMode) 'boardEstimateMode': true,
+                    if (_boardEstimateId != null)
+                      'boardEstimateId': _boardEstimateId,
+                  },
+                );
+                return;
+              }
+              AppRouter.push(
+                context,
+                AppRouter.homeOwnerAluminumPanelsDetails,
+                arguments: sharedArgs,
+              );
+            },
           ),
         ],
       ),
@@ -716,8 +768,35 @@ class _HomeOwnerAluminumPanelsPageState
 
   Future<void> _restoreDraft() async {
     final args = RouteArgs.fromContext(context);
-    if (RouteArgs.string(args, 'existingEstimateDesignId')?.trim().isNotEmpty ==
-        true) {
+    final existingEstimateDesignId = RouteArgs.string(
+      args,
+      'existingEstimateDesignId',
+    );
+    if (existingEstimateDesignId?.trim().isNotEmpty == true) {
+      final restoredDrafts = <Map<String, dynamic>>[];
+      final rawDrafts = args['panelDrafts'];
+      if (rawDrafts is List) {
+        for (final row in rawDrafts) {
+          if (row is Map) {
+            restoredDrafts.add(Map<String, dynamic>.from(row));
+          }
+        }
+      }
+      setState(() {
+        final panelCount = RouteArgs.intValue(args, 'panelCount');
+        if (panelCount != null && panelCount > 0) {
+          _panelCount = panelCount;
+        }
+        _lengthController.text = RouteArgs.string(args, 'length') ?? '';
+        _heightController.text = RouteArgs.string(args, 'height') ?? '';
+        _estimateNameController.text =
+            RouteArgs.string(args, 'estimateName') ?? _selectedTitle;
+        _selectedFolderIconId =
+            RouteArgs.string(args, 'prefillFolderIconId') ??
+            _selectedFolderIconId;
+        _restoredPanelDrafts = restoredDrafts;
+      });
+      _syncSplitControllersFromMainValues();
       return;
     }
     final draft = await loadCurrentScopeEstimateDraft(

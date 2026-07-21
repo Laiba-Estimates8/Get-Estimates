@@ -41,6 +41,7 @@ class HomeOwnerMainGateEstimatePage extends StatefulWidget {
     this.folderIconId = EstimateFolderIcons.defaultId,
     this.viewingSavedEstimate = false,
     this.savedEstimateFirestoreDocId,
+    this.boardEstimateMode = false,
   });
 
   static const _designWidth = 375.0;
@@ -82,6 +83,7 @@ class HomeOwnerMainGateEstimatePage extends StatefulWidget {
 
   /// Firestore `saved_estimates` document id when opened from the cloud list.
   final String? savedEstimateFirestoreDocId;
+  final bool boardEstimateMode;
 
   @override
   State<HomeOwnerMainGateEstimatePage> createState() =>
@@ -93,6 +95,9 @@ class _HomeOwnerMainGateEstimatePageState
   static const _fallbackPreviewImageAsset =
       'assets/images/placeholder_image.png';
   static const _defaultPricePerSqft = 15.0;
+  bool _isSavingBoardEstimate = false;
+
+  bool get _showSavedActions => widget.viewingSavedEstimate;
   static const _adminPricingLineId = 'main_gates.default';
 
   /// Saved-estimate actions (Edit): white, light border, black label — design reference.
@@ -106,6 +111,7 @@ class _HomeOwnerMainGateEstimatePageState
 
   double _ratePerSqft = 0;
   bool _rateReady = false;
+  bool _rateUnavailable = false;
   MaterialEstimateRateSource _rateSource =
       MaterialEstimateRateSource.codeFallback;
   MaterialEstimatePricingSubscription? _pricingSub;
@@ -148,11 +154,20 @@ class _HomeOwnerMainGateEstimatePageState
           : widget.pillarOption,
       adminPricingLineId: _adminPricingLineId,
       codeFallbackPerSqft: _defaultPricePerSqft,
+      requireProductPrice: true,
+      onProductPriceUnavailable: () {
+        if (!mounted) return;
+        setState(() {
+          _rateReady = false;
+          _rateUnavailable = true;
+        });
+      },
       onChanged: (rate, source) {
         if (!mounted) return;
         setState(() {
           _ratePerSqft = rate;
           _rateReady = true;
+          _rateUnavailable = false;
           _rateSource = source;
         });
       },
@@ -181,7 +196,9 @@ class _HomeOwnerMainGateEstimatePageState
     if (_rateReady) return true;
     AppMessagePopup.show(
       context,
-      message: 'Resolving material price… please try again in a moment.',
+      message: _rateUnavailable
+          ? 'This product does not have a price for the selected gate option.'
+          : 'Resolving material price… please try again in a moment.',
     );
     return false;
   }
@@ -210,7 +227,9 @@ class _HomeOwnerMainGateEstimatePageState
                 homeOwnerTabletInset(data),
                 data.sy(59),
                 homeOwnerTabletInset(data),
-                data.homeOwnerShellNavOverlayHeight(context),
+                widget.boardEstimateMode
+                    ? data.sy(24)
+                    : data.homeOwnerShellNavOverlayHeight(context),
               ),
               child: Column(
                 children: [
@@ -224,25 +243,27 @@ class _HomeOwnerMainGateEstimatePageState
                     total: total,
                     ratePerSqft: ratePerSqft,
                     rateReady: _rateReady,
+                    rateUnavailable: _rateUnavailable,
                   ),
                   SizedBox(height: data.sy(16)),
                   _buildBottomActions(data),
                 ],
               ),
             ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: HomeOwnerBottomNav(
-                data: data,
-                activeTab: HomeOwnerNavTab.home,
-                disableActiveState: true,
-                useViewPaddingBottomInset: true,
-                onTabSelected: (i) =>
-                    HomeOwnerBottomNav.navigateToDashboardTab(context, i),
+            if (!widget.boardEstimateMode)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: HomeOwnerBottomNav(
+                  data: data,
+                  activeTab: HomeOwnerNavTab.home,
+                  disableActiveState: true,
+                  useViewPaddingBottomInset: true,
+                  onTabSelected: (i) =>
+                      HomeOwnerBottomNav.navigateToDashboardTab(context, i),
+                ),
               ),
-            ),
           ],
         );
       },
@@ -279,6 +300,7 @@ class _HomeOwnerMainGateEstimatePageState
     required double total,
     required double ratePerSqft,
     required bool rateReady,
+    required bool rateUnavailable,
   }) {
     return Container(
       width: double.infinity,
@@ -377,7 +399,16 @@ class _HomeOwnerMainGateEstimatePageState
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                  if (!rateReady)
+                  if (rateUnavailable)
+                    Text(
+                      'Price unavailable',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: data.sp(16).clamp(14.0, 16.0),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    )
+                  else if (!rateReady)
                     SizedBox(
                       width: data.sr(28),
                       height: data.sr(28),
@@ -459,7 +490,7 @@ class _HomeOwnerMainGateEstimatePageState
     final outlineForeground = isDark
         ? AppColors.darkText
         : const Color(0xFF4C8F70);
-    if (widget.viewingSavedEstimate) {
+    if (_showSavedActions) {
       final pillR = data.sr(18).clamp(16.0, 22.0);
       final actionH = data.sy(50).clamp(46.0, 54.0);
       return Column(
@@ -514,13 +545,51 @@ class _HomeOwnerMainGateEstimatePageState
               ),
             ],
           ),
+          if (!widget.boardEstimateMode) ...[
+            SizedBox(height: data.sy(12)),
+            HomeOwnerMarketplaceCtaButton(
+              data: data,
+              posted: _marketplacePosted,
+              onPost: _postInMarketplace,
+              borderRadius: pillR,
+              height: data.sy(50).clamp(46.0, 54.0),
+            ),
+          ],
+        ],
+      );
+    }
+
+    if (widget.boardEstimateMode) {
+      return Column(
+        children: [
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: _isSavingBoardEstimate ? null : _saveEstimate,
+              icon: _isSavingBoardEstimate
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.bookmark_add_outlined),
+              label: Text(
+                _isSavingBoardEstimate ? 'Saving...' : 'Save in your board',
+              ),
+            ),
+          ),
           SizedBox(height: data.sy(12)),
-          HomeOwnerMarketplaceCtaButton(
-            data: data,
-            posted: _marketplacePosted,
-            onPost: _postInMarketplace,
-            borderRadius: pillR,
-            height: data.sy(50).clamp(46.0, 54.0),
+          SizedBox(
+            width: double.infinity,
+            child: _outlineActionButton(
+              data,
+              backgroundColor: outlineSurface,
+              borderColor: outlineBorder,
+              foregroundColor: outlineForeground,
+              icon: Icons.download_rounded,
+              svgAsset: 'assets/images/material-symbols_download.svg',
+              label: 'Download & Share',
+              onTap: _downloadAndShare,
+            ),
           ),
         ],
       );
@@ -645,34 +714,31 @@ class _HomeOwnerMainGateEstimatePageState
         'prefillAutomaticGate': widget.automaticGate,
         'existingEstimateDesignId': _designId,
         'prefillFolderIconId': widget.folderIconId,
+        if (widget.boardEstimateMode) 'boardEstimateMode': true,
+        if (widget.boardEstimateMode) 'boardEstimateId': _designId,
       },
     );
   }
 
   Future<void> _confirmDeleteSavedEstimate() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete estimate?'),
-        content: const Text(
-          'This removes the estimate from My Estimates on this device and from the cloud if you are signed in.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+    final ok = await AppMessagePopup.confirm(
+      context,
+      title: 'Delete estimate?',
+      message: widget.boardEstimateMode
+          ? 'This permanently removes the estimate from this Build Board.'
+          : 'This removes the estimate from My Estimates on this device and from the cloud if you are signed in.',
+      confirmLabel: 'Delete',
+      isDestructive: true,
     );
-    if (ok != true || !mounted) return;
+    if (!ok || !mounted) return;
 
     final docId = widget.savedEstimateFirestoreDocId?.trim();
     try {
+      if (widget.boardEstimateMode) {
+        await HomeownerEstimateFeatureAccess.deleteEstimate(_designId);
+        if (mounted) Navigator.of(context).pop();
+        return;
+      }
       await const SavedEstimateCloudService().deleteEstimate(
         designId: _designId,
         savedEstimateFirestoreDocId: docId,
@@ -833,6 +899,7 @@ class _HomeOwnerMainGateEstimatePageState
       'heightText': widget.heightText,
       'pillarOption': widget.pillarOption,
       'automaticGate': widget.automaticGate,
+      if (widget.boardEstimateMode) 'boardEstimateMode': true,
       'total': total,
       'materialPricePerSqft': ratePerSqft,
     };
@@ -878,7 +945,11 @@ class _HomeOwnerMainGateEstimatePageState
           : null,
       materialPricePerSqft: _ratePerSqft,
       detailPayload: payload,
+      triggerGlow: !widget.boardEstimateMode,
     );
+    if (widget.boardEstimateMode) {
+      return true;
+    }
     final result = await const SavedEstimateCloudService().saveEstimate(
       designId: _designId,
       title: title,
@@ -894,8 +965,28 @@ class _HomeOwnerMainGateEstimatePageState
 
   Future<void> _saveEstimate() async {
     if (!_ensureRateReadyForActions()) return;
+    if (widget.boardEstimateMode && _isSavingBoardEstimate) return;
+    if (widget.boardEstimateMode) {
+      setState(() => _isSavingBoardEstimate = true);
+    }
     final cloudOk = await _saveEstimateToFirebaseAndLocal();
     if (!mounted) return;
+    if (widget.boardEstimateMode) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Estimate saved in your board.'),
+            duration: Duration(milliseconds: 1200),
+          ),
+        );
+      Navigator.of(context).popUntil(
+        (route) =>
+            route.settings.name == AppRouter.homeOwnerBuildCategoryFolder ||
+            route.isFirst,
+      );
+      return;
+    }
     if (!const SavedEstimateCloudService().isSignedIn) {
       await AppMessagePopup.show(
         context,

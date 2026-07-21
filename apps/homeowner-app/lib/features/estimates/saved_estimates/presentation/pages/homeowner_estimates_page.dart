@@ -503,6 +503,7 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                 final entries =
                                     snap.data ?? const <SavedEstimate>[];
                                 final filtered = entries
+                                    .where((entry) => !entry.isBuildBoardOnly)
                                     .where(
                                       (e) => e.title.toLowerCase().contains(
                                         normalizedQuery,
@@ -600,6 +601,7 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                               final rawDocs =
                                   snap.data ?? const <SavedEstimate>[];
                               final filtered = rawDocs
+                                  .where((entry) => !entry.isBuildBoardOnly)
                                   .where(
                                     (doc) => doc.title.toLowerCase().contains(
                                       normalizedQuery,

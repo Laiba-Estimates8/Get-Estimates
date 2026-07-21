@@ -99,12 +99,13 @@ class _HomeOwnerWardrobePanelsPageState
     } else if (i == 2) {
       await AppRouter.push(
         context,
-        AppRouter.homeOwnerAluminumPanels,
+        AppRouter.homeOwnerInspirationGallery,
         arguments: const {
           'flowKind': 'aluminumPanel',
           'flowLabel': 'Wardrobe Panels',
           'wardrobeSubCategoryId': 'aluminum_panel',
           'materialType': 'Aluminum',
+          'galleryFirstToMeasurements': true,
         },
       );
     }

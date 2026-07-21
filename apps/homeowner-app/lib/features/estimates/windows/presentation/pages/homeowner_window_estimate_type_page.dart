@@ -64,6 +64,8 @@ class _HomeOwnerWindowEstimateTypePageState
   String _folderIconFromFlowId = EstimateFolderIcons.defaultId;
   List<String> _windowNames = const ['Window 1', 'Window 2', 'Window 3'];
   List<Map<String, dynamic>> _windowEstimatesForFlow = const [];
+  bool _boardEstimateMode = false;
+  String? _boardEstimateId;
   int _selectedWindowIndex = 0;
   final List<_WindowTypeDraft> _perWindowDrafts = [];
   bool _isSavingRouteDraft = false;
@@ -103,6 +105,9 @@ class _HomeOwnerWindowEstimateTypePageState
       }
     }
     final args = RouteArgs.fromContext(context);
+    _boardEstimateMode =
+        RouteArgs.boolValue(args, 'boardEstimateMode') ?? false;
+    _boardEstimateId = RouteArgs.string(args, 'boardEstimateId');
     final fromMaterial = RouteArgs.string(args, 'materialType');
     if (fromMaterial != null && fromMaterial.trim().isNotEmpty) {
       _materialType = fromMaterial.trim();
@@ -443,6 +448,8 @@ class _HomeOwnerWindowEstimateTypePageState
       if (_estimateNameFromFlow.isNotEmpty)
         'estimateName': _estimateNameFromFlow,
       'folderIconId': _folderIconFromFlowId,
+      if (_boardEstimateMode) 'boardEstimateMode': true,
+      if (_boardEstimateId != null) 'boardEstimateId': _boardEstimateId,
     };
     final row = merged[safeIndex];
     final c = (row['company'] ?? '').toString().trim();
@@ -558,7 +565,7 @@ class _HomeOwnerWindowEstimateTypePageState
   }
 
   Future<void> _saveFlowDraft() async {
-    if (!_didInit || _isSavingRouteDraft) return;
+    if (_boardEstimateMode || !_didInit || _isSavingRouteDraft) return;
     _isSavingRouteDraft = true;
     try {
       await HomeownerEstimateFeatureAccess.saveDraft(
@@ -573,6 +580,8 @@ class _HomeOwnerWindowEstimateTypePageState
           if (_estimateNameFromFlow.isNotEmpty)
             'estimateName': _estimateNameFromFlow,
           'folderIconId': _folderIconFromFlowId,
+          if (_boardEstimateMode) 'boardEstimateMode': true,
+          if (_boardEstimateId != null) 'boardEstimateId': _boardEstimateId,
         },
       );
     } finally {
@@ -799,6 +808,9 @@ class _HomeOwnerWindowEstimateTypePageState
                 if (_estimateNameFromFlow.isNotEmpty)
                   'estimateName': _estimateNameFromFlow,
                 'folderIconId': _folderIconFromFlowId,
+                if (_boardEstimateMode) 'boardEstimateMode': true,
+                if (_boardEstimateId != null)
+                  'boardEstimateId': _boardEstimateId,
               },
             ),
           ),

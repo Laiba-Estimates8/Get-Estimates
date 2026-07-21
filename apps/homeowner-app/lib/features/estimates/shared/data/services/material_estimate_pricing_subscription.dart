@@ -37,6 +37,8 @@ class MaterialEstimatePricingSubscription {
     required this.codeFallbackPerSqft,
     required this.onChanged,
     this.productPillarLabelForMaterialMap,
+    this.requireProductPrice = false,
+    this.onProductPriceUnavailable,
   });
 
   final String? productId;
@@ -45,6 +47,8 @@ class MaterialEstimatePricingSubscription {
   final String? productPillarLabelForMaterialMap;
   final String adminPricingLineId;
   final double codeFallbackPerSqft;
+  final bool requireProductPrice;
+  final void Function()? onProductPriceUnavailable;
   final void Function(double ratePerSqft, MaterialEstimateRateSource source)
   onChanged;
 
@@ -60,7 +64,11 @@ class MaterialEstimatePricingSubscription {
           .snapshots()
           .listen(_onProductSnapshot, onError: (_) => _ensureAdminStream());
     } else {
-      _ensureAdminStream();
+      if (requireProductPrice) {
+        onProductPriceUnavailable?.call();
+      } else {
+        _ensureAdminStream();
+      }
     }
   }
 
@@ -68,6 +76,8 @@ class MaterialEstimatePricingSubscription {
     final fromProduct = _parseMaterialPrice(
       snap.data(),
       pillarLabel: productPillarLabelForMaterialMap,
+      allowLegacyPillarFallback:
+          !requireProductPrice || productPillarLabelForMaterialMap == null,
     );
     if (fromProduct != null && fromProduct > 0) {
       _adminSub?.cancel();
@@ -75,7 +85,13 @@ class MaterialEstimatePricingSubscription {
       onChanged(fromProduct, MaterialEstimateRateSource.productFirestore);
       return;
     }
-    _ensureAdminStream();
+    if (requireProductPrice) {
+      _adminSub?.cancel();
+      _adminSub = null;
+      onProductPriceUnavailable?.call();
+    } else {
+      _ensureAdminStream();
+    }
   }
 
   void _ensureAdminStream() {
@@ -105,6 +121,7 @@ class MaterialEstimatePricingSubscription {
   static double? _parseMaterialPrice(
     Map<String, dynamic>? data, {
     String? pillarLabel,
+    bool allowLegacyPillarFallback = true,
   }) {
     if (data == null) return null;
     final fsKey = materialPricePillarFirestoreKey(pillarLabel);
@@ -115,6 +132,7 @@ class MaterialEstimatePricingSubscription {
         final fromCol = _numFromFirestore(row);
         if (fromCol != null) return fromCol;
       }
+      if (!allowLegacyPillarFallback) return null;
     }
     final fromLegacy = _numFromFirestore(data['materialPricePerSqft']);
     if (fromLegacy != null) return fromLegacy;

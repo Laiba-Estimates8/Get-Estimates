@@ -361,7 +361,6 @@ const PRODUCT_MATERIAL_PRICING_EXCLUDED_PROMOTED_IDS = new Set([
   "windows",
   "kitchen_wardrobe",
   "clothing_wardrobe",
-  "aluminum_panel",
   "space_designer",
   "architecture",
 ]);

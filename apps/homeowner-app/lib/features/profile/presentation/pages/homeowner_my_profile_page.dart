@@ -318,7 +318,9 @@ class _TopProfileSection extends StatelessWidget {
                       ),
                       const SizedBox(height: 16),
                       Text(
-                        profile.name.trim().isEmpty ? 'Homeowner' : profile.name,
+                        profile.name.trim().isEmpty
+                            ? 'Homeowner'
+                            : profile.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -404,7 +406,11 @@ class _TopProfileSection extends StatelessWidget {
                 child: StreamBuilder<List<SavedEstimate>>(
                   stream: estimateCountStream,
                   builder: (context, snapshot) {
-                    final count = snapshot.data?.length ?? 0;
+                    final count =
+                        snapshot.data
+                            ?.where((estimate) => !estimate.isBuildBoardOnly)
+                            .length ??
+                        0;
                     return _StatCard(
                       data: data,
                       value: count.toString(),
@@ -752,11 +758,7 @@ class _HeroContactRow extends StatelessWidget {
       ),
       child: Column(
         children: [
-          _HeroContactItem(
-            data: data,
-            icon: Icons.phone_outlined,
-            text: phone,
-          ),
+          _HeroContactItem(data: data, icon: Icons.phone_outlined, text: phone),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 10),
             child: Divider(

@@ -8,7 +8,6 @@ import {
   defaultGlassRateRowsV2,
   findMatchingAluminumSectionRows,
   FORMULA_TYPES,
-  mergeMaterialPricingLines,
   OPERATIONS,
   SINGLE_GAUGES,
   DOUBLE_GAUGES,
@@ -25,14 +24,6 @@ const PRICING_TABS = [
   { id: "upvc", label: "uPVC" },
   { id: "mesh", label: "Mesh" },
   { id: "glass", label: "Glass" },
-  { id: "wardrobe", label: "Wardrobe Panels" },
-];
-
-const WARDROBE_HANDLE_ROWS = [
-  { id: "round_collar", label: "Round Collar", origin: "local" },
-  { id: "straight_collar", label: "Straight Collar", origin: "local" },
-  { id: "straight_collar_lines", label: "Straight Collar with Lines", origin: "local" },
-  { id: "straight_collar_grains", label: "Straight Collar with Grains", origin: "imported" },
 ];
 
 function clampNonNegNumber(v) {
@@ -274,31 +265,6 @@ function PricingsPage() {
 
   function updateScalar(key, value) {
     setPricing((prev) => (prev ? { ...prev, [key]: clampNonNegNumber(value) } : prev));
-  }
-
-  function updatePricingLine(lineId, value) {
-    setPricing((prev) => {
-      if (!prev) return prev;
-      const lines = mergeMaterialPricingLines(prev.lines);
-      return {
-        ...prev,
-        lines: lines.map((line) =>
-          line.id === lineId ? { ...line, pricePerSqft: clampNonNegNumber(value) } : line,
-        ),
-      };
-    });
-  }
-
-  function updateWardrobeHandleRate(profileId, origin, value) {
-    setPricing((prev) => {
-      if (!prev) return prev;
-      const profiles = { ...(prev.aluminumPanelHandleProfiles ?? {}) };
-      profiles[profileId] = {
-        ...(profiles[profileId] ?? {}),
-        [origin]: clampNonNegNumber(value),
-      };
-      return { ...prev, aluminumPanelHandleProfiles: profiles };
-    });
   }
 
   function updateSelectedAluminumRow(row, patch) {
@@ -835,45 +801,6 @@ function PricingsPage() {
               </section>
             ) : null}
 
-            {activeTab === "wardrobe" ? (
-              <section className="pricing-v2-section card flex flex-col gap-4">
-                <SectionTitle
-                  title="Wardrobe Panels"
-                  subtitle="The Homeowner estimate adds the panel base, selected handle profile, glass, tint, and imported finish rates."
-                  badge="Live estimate inputs"
-                />
-                <div className="grid gap-4 md:grid-cols-2">
-                  <label className="grid gap-2 rounded-2xl border border-[var(--admin-border)] bg-[rgba(255,255,255,0.65)] p-5">
-                    <span className="font-semibold text-[var(--admin-text)]">Aluminum Panel Base</span>
-                    <span className="text-sm text-[var(--admin-text-muted)]">Price per square foot (PKR)</span>
-                    <input
-                      className="input"
-                      type="number"
-                      min="0"
-                      inputMode="decimal"
-                      value={String(mergeMaterialPricingLines(pricing.lines).find((line) => line.id === "wardrobe_panels.aluminum")?.pricePerSqft ?? 0)}
-                      onChange={(e) => updatePricingLine("wardrobe_panels.aluminum", e.target.value)}
-                      disabled={saving}
-                    />
-                  </label>
-                  {WARDROBE_HANDLE_ROWS.map((row) => (
-                    <label key={row.id} className="grid gap-2 rounded-2xl border border-[var(--admin-border)] bg-[rgba(255,255,255,0.65)] p-5">
-                      <span className="font-semibold text-[var(--admin-text)]">{row.label}</span>
-                      <span className="text-sm text-[var(--admin-text-muted)]">{row.origin === "imported" ? "Imported" : "Local"} add-on per square foot (PKR)</span>
-                      <input
-                        className="input"
-                        type="number"
-                        min="0"
-                        inputMode="decimal"
-                        value={String(pricing.aluminumPanelHandleProfiles?.[row.id]?.[row.origin] ?? 0)}
-                        onChange={(e) => updateWardrobeHandleRate(row.id, row.origin, e.target.value)}
-                        disabled={saving}
-                      />
-                    </label>
-                  ))}
-                </div>
-              </section>
-            ) : null}
 
           </section>
 

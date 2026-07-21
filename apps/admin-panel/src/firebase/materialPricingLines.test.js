@@ -14,6 +14,13 @@ test("required estimate categories always have compatibility rates", () => {
   );
 });
 
+test("wardrobe panels are priced per product outside Material V2", () => {
+  assert.equal(
+    SIMPLE_CATEGORY_PRICING_LINES.some((row) => row.id === "wardrobe_panels.aluminum"),
+    false,
+  );
+});
+
 test("legacy railings rate seeds promoted Railings and Safety Grills lines", () => {
   const merged = mergeMaterialPricingLines([
     {

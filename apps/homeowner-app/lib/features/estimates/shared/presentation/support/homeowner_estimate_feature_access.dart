@@ -99,6 +99,30 @@ class HomeownerEstimateFeatureAccess {
   static Future<void> deleteDraft(String draftId) =>
       _registeredRepository.deleteDraft(draftId);
 
+  static Future<void> markEstimatesAsBuildBoardOnly(
+    Iterable<String> designIds,
+  ) async {
+    final linkedIds = designIds.where((id) => id.trim().isNotEmpty).toSet();
+    if (linkedIds.isEmpty) return;
+    final estimates = await watchCurrentScopeEstimates().first;
+    for (final estimate in estimates) {
+      if (!linkedIds.contains(estimate.designId) || estimate.isBuildBoardOnly) {
+        continue;
+      }
+      await saveEstimate(
+        designId: estimate.designId,
+        title: estimate.title,
+        folderIconId: estimate.folderIconId,
+        flowLabel: estimate.flowLabel,
+        detailPayload: <String, dynamic>{
+          ...estimate.detailPayload,
+          'boardEstimateMode': true,
+        },
+        triggerGlow: false,
+      );
+    }
+  }
+
   static SavedEstimatesRepositoryImpl get _registeredRepository {
     if (_syncHandlerRegistered) {
       return _savedEstimatesRepository;

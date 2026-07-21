@@ -242,6 +242,7 @@ class HomeownerDashboardSupport {
     List<SavedEstimate> estimates,
   ) {
     return estimates
+        .where((estimate) => !estimate.isBuildBoardOnly)
         .map(
           (estimate) => HomeownerSavedEstimateRecord(
             firestoreDocId:

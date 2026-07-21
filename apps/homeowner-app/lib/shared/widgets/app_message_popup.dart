@@ -53,6 +53,30 @@ abstract final class AppMessagePopup {
     return result == true;
   }
 
+  /// App-styled single-field prompt used for short rename and title actions.
+  static Future<String?> prompt(
+    BuildContext context, {
+    required String title,
+    required String fieldLabel,
+    String initialValue = '',
+    String confirmLabel = 'Save',
+    String cancelLabel = 'Cancel',
+  }) {
+    return showDialog<String>(
+      context: context,
+      useRootNavigator: true,
+      barrierDismissible: true,
+      barrierColor: Colors.transparent,
+      builder: (ctx) => _TextInputPopupDialog(
+        title: title,
+        fieldLabel: fieldLabel,
+        initialValue: initialValue,
+        confirmLabel: confirmLabel,
+        cancelLabel: cancelLabel,
+      ),
+    );
+  }
+
   /// Same copy as [show], but slides up from the bottom (modal bottom sheet).
   static Future<void> showFromBottom(
     BuildContext context, {
@@ -402,6 +426,206 @@ class _ConfirmPopupDialog extends StatelessWidget {
                                 ),
                               ),
                               child: Text(confirmLabel),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TextInputPopupDialog extends StatefulWidget {
+  const _TextInputPopupDialog({
+    required this.title,
+    required this.fieldLabel,
+    required this.initialValue,
+    required this.confirmLabel,
+    required this.cancelLabel,
+  });
+
+  final String title;
+  final String fieldLabel;
+  final String initialValue;
+  final String confirmLabel;
+  final String cancelLabel;
+
+  @override
+  State<_TextInputPopupDialog> createState() => _TextInputPopupDialogState();
+}
+
+class _TextInputPopupDialogState extends State<_TextInputPopupDialog> {
+  late final TextEditingController _controller;
+  late bool _canSubmit;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialValue);
+    _canSubmit = widget.initialValue.trim().isNotEmpty;
+    _controller.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: _controller.text.length,
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final value = _controller.text.trim();
+    if (value.isNotEmpty) Navigator.of(context).maybePop(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textColor = _popupText(context);
+    final mutedColor = _popupIsDark(context)
+        ? Colors.white.withValues(alpha: 0.68)
+        : AppColors.mutedText;
+    final fieldColor = _popupIsDark(context)
+        ? const Color(0xFF494949)
+        : const Color(0xFFF2F7F5);
+
+    return Material(
+      type: MaterialType.transparency,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => Navigator.of(context).maybePop(),
+              child: ClipRect(
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                  child: ColoredBox(
+                    color: Colors.black.withValues(alpha: 0.32),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          AnimatedPadding(
+            duration: const Duration(milliseconds: 140),
+            curve: Curves.easeOut,
+            padding: EdgeInsets.fromLTRB(
+              28,
+              24,
+              28,
+              24 + MediaQuery.viewInsetsOf(context).bottom,
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 340),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: _popupBackground(context),
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x40000000),
+                      blurRadius: 32,
+                      offset: Offset(0, 12),
+                    ),
+                  ],
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 22, 22, 16),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        widget.title,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: textColor,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                          height: 1.25,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      TextField(
+                        controller: _controller,
+                        autofocus: true,
+                        textInputAction: TextInputAction.done,
+                        cursorColor: AppColors.primaryGrStart,
+                        style: TextStyle(color: textColor),
+                        decoration: InputDecoration(
+                          labelText: widget.fieldLabel,
+                          labelStyle: TextStyle(color: mutedColor),
+                          prefixIcon: const Icon(
+                            Icons.drive_file_rename_outline_rounded,
+                            color: AppColors.primaryGrStart,
+                          ),
+                          filled: true,
+                          fillColor: fieldColor,
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(
+                              color: _popupBorder(context),
+                            ),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(
+                              color: AppColors.primaryGrStart,
+                              width: 1.5,
+                            ),
+                          ),
+                        ),
+                        onChanged: (value) {
+                          final canSubmit = value.trim().isNotEmpty;
+                          if (canSubmit != _canSubmit) {
+                            setState(() => _canSubmit = canSubmit);
+                          }
+                        },
+                        onSubmitted: (_) => _submit(),
+                      ),
+                      const SizedBox(height: 18),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: () => Navigator.of(context).maybePop(),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: textColor,
+                                side: BorderSide(color: _popupBorder(context)),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              child: Text(widget.cancelLabel),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: FilledButton(
+                              onPressed: _canSubmit ? _submit : null,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: AppColors.primaryGrStart,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              child: Text(widget.confirmLabel),
                             ),
                           ),
                         ],

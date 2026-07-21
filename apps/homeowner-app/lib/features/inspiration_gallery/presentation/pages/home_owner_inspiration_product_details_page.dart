@@ -18,6 +18,7 @@ import 'package:app/shared/widgets/summary/home_owner_full_screen_image_gallery.
 import 'package:app/shared/widgets/summary/home_owner_summary_image_tile.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
+import 'package:app/shared/widgets/app_message_popup.dart';
 
 import 'dart:async' show unawaited;
 import 'dart:ui' show ImageFilter;
@@ -79,6 +80,11 @@ class _InspirationProductDetailsViewModel {
     this.hideActionButtons = false,
     this.forceGalleryBackRoute = false,
     this.galleryFirstToMeasurements = false,
+    this.boardEstimateMode = false,
+    this.boardEstimateId,
+    this.boardDesignMode = false,
+    this.boardDesignInitiallySaved = false,
+    this.onBoardDesignToggle,
 
     this.inspirationGalleryBackArguments = const <String, dynamic>{},
     this.homeownerEstimateName,
@@ -134,6 +140,11 @@ class _InspirationProductDetailsViewModel {
   final bool hideActionButtons;
   final bool forceGalleryBackRoute;
   final bool galleryFirstToMeasurements;
+  final bool boardEstimateMode;
+  final String? boardEstimateId;
+  final bool boardDesignMode;
+  final bool boardDesignInitiallySaved;
+  final ValueChanged<Map<String, dynamic>>? onBoardDesignToggle;
   final Map<String, dynamic> inspirationGalleryBackArguments;
   final String? homeownerEstimateName;
   final String folderIconId;
@@ -233,6 +244,14 @@ class _InspirationProductDetailsViewModel {
           RouteArgs.boolValue(args, 'forceGalleryBackRoute') ?? false,
       galleryFirstToMeasurements:
           RouteArgs.boolValue(args, 'galleryFirstToMeasurements') ?? false,
+      boardEstimateMode:
+          RouteArgs.boolValue(args, 'boardEstimateMode') ?? false,
+      boardEstimateId: RouteArgs.string(args, 'boardEstimateId'),
+      boardDesignMode: RouteArgs.boolValue(args, 'boardDesignMode') ?? false,
+      boardDesignInitiallySaved:
+          RouteArgs.boolValue(args, 'boardDesignInitiallySaved') ?? false,
+      onBoardDesignToggle:
+          args['onBoardDesignToggle'] as ValueChanged<Map<String, dynamic>>?,
       inspirationGalleryBackArguments: galleryBackArgs,
       homeownerEstimateName: RouteArgs.string(args, 'homeownerEstimateName'),
       folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(args),
@@ -270,6 +289,7 @@ class _HomeOwnerInspirationProductDetailsPageState
   _InspirationProductDetailsViewModel get w => _vm!;
 
   double? _materialPricePerSqft;
+  bool _boardDesignSaved = false;
 
   /// Listed PKR price on `products/{id}` from admin upload (`price`), when present.
   int? _productListedPricePkr;
@@ -549,6 +569,7 @@ class _HomeOwnerInspirationProductDetailsPageState
     if (!mounted) return;
     setState(() {
       _vm = _InspirationProductDetailsViewModel.parse(widget.routeArguments);
+      _boardDesignSaved = _vm!.boardDesignInitiallySaved;
       _productGallerySlides = const [];
       _productListedPricePkr = null;
     });
@@ -921,7 +942,7 @@ class _HomeOwnerInspirationProductDetailsPageState
           final showPayRemainingActionSection =
               w.hideActionButtons && _architectureTerm2RemainingLabel != null;
 
-          final showActionSection = !w.hideActionButtons;
+          final showActionSection = w.boardDesignMode || !w.hideActionButtons;
           final showBottomActionBar =
               showActionSection || showPayRemainingActionSection;
 
@@ -1308,6 +1329,10 @@ class _HomeOwnerInspirationProductDetailsPageState
               ),
               InkWell(
                 onTap: () {
+                  if (w.boardDesignMode) {
+                    _toggleBoardDesign();
+                    return;
+                  }
                   setState(() {
                     HomeownerInspirationFeatureAccess.toggleWishlist(
                       designId: w.designId,
@@ -1320,10 +1345,15 @@ class _HomeOwnerInspirationProductDetailsPageState
                   });
                 },
                 child: Icon(
-                  DesignWishlist.instance.isSaved(w.designId)
+                  (w.boardDesignMode
+                          ? _boardDesignSaved
+                          : DesignWishlist.instance.isSaved(w.designId))
                       ? Icons.favorite
                       : Icons.favorite_border_rounded,
-                  color: DesignWishlist.instance.isSaved(w.designId)
+                  color:
+                      (w.boardDesignMode
+                          ? _boardDesignSaved
+                          : DesignWishlist.instance.isSaved(w.designId))
                       ? const Color(0xFFE74C5B)
                       : (isDark
                             ? AppColors.darkMutedText
@@ -1807,15 +1837,60 @@ class _HomeOwnerInspirationProductDetailsPageState
     );
   }
 
-  String _stickyPrimaryCtaLabel() =>
-      _isArchitecturePlotInspirationFlow ? 'Add to Cart' : 'Select Design';
+  String _stickyPrimaryCtaLabel() {
+    if (w.boardDesignMode) {
+      return _boardDesignSaved ? 'Saved in your board' : 'Save in your board';
+    }
+    return _isArchitecturePlotInspirationFlow ? 'Add to Cart' : 'Select Design';
+  }
 
   void _onStickyPrimaryCta(BuildContext context) {
+    if (w.boardDesignMode) {
+      if (!_boardDesignSaved) _toggleBoardDesign();
+      return;
+    }
     if (_isArchitecturePlotInspirationFlow) {
       _handleAddArchitectureToCart(context);
       return;
     }
     _handleSelectDesignTap(context);
+  }
+
+  Map<String, dynamic> _boardDesignPayload() => <String, dynamic>{
+    'designId': w.designId,
+    'title': w.title,
+    'previewImageUrl': (w.previewImageUrl ?? '').trim(),
+    if (w.productId?.trim().isNotEmpty == true)
+      'productId': w.productId!.trim(),
+    'routeArguments': <String, dynamic>{
+      'designId': w.designId,
+      'title': w.title,
+      if (w.productId?.trim().isNotEmpty == true)
+        'productId': w.productId!.trim(),
+      'previewImageAsset': w.previewImageAsset,
+      'previewImageUrl': w.previewImageUrl,
+      'previewImageAssets': w.previewImageAssets,
+      'fallbackImageUrl': w.fallbackImageUrl,
+      'galleryImageUrls': w.galleryImageUrls,
+      'architectureImageKinds': w.architectureImageKinds,
+      'architectureLayoutLocked': w.architectureLayoutLocked,
+      'description': w.description,
+      'descriptionHtml': w.descriptionHtml,
+      'displayTags': w.displayTags,
+      'technicalTags': w.technicalTags,
+      'flowKind': w.flowKind,
+      'flowLabel': w.flowLabel,
+      'railingsGrillsLine': w.railingsGrillsLine,
+      'ceilingRoomId': w.ceilingRoomId,
+      'hideProductActions': false,
+    },
+  };
+
+  void _toggleBoardDesign() {
+    final callback = w.onBoardDesignToggle;
+    if (callback == null) return;
+    callback(_boardDesignPayload());
+    setState(() => _boardDesignSaved = !_boardDesignSaved);
   }
 
   int _architectureCartUnitPricePkr() {
@@ -2023,6 +2098,8 @@ class _HomeOwnerInspirationProductDetailsPageState
             'productId': w.productId!.trim(),
           if (_materialPricePerSqft != null)
             'materialPricePerSqft': _materialPricePerSqft,
+          if (w.boardEstimateMode) 'boardEstimateMode': true,
+          if (w.boardEstimateId != null) 'boardEstimateId': w.boardEstimateId,
         },
       );
       return;
@@ -2059,11 +2136,50 @@ class _HomeOwnerInspirationProductDetailsPageState
             'materialPricePerSqft': _materialPricePerSqft,
           if (w.isMainGateFlow && _pillarUiLabelFromProduct != null)
             'prefillPillarOption': _pillarUiLabelFromProduct,
+          if (w.boardEstimateMode) 'boardEstimateMode': true,
+          if (w.boardEstimateId != null) 'boardEstimateId': w.boardEstimateId,
         },
       );
       return;
     }
     if (w.flowKind == 'aluminumPanel') {
+      if (w.galleryFirstToMeasurements) {
+        final productRate = _materialPricePerSqft;
+        if (productRate == null || productRate <= 0) {
+          unawaited(
+            AppMessagePopup.show(
+              context,
+              message:
+                  'This wardrobe panel does not have an estimate price yet.',
+            ),
+          );
+          return;
+        }
+        AppRouter.push(
+          context,
+          AppRouter.homeOwnerAluminumPanels,
+          arguments: <String, dynamic>{
+            'galleryFirstToSummary': true,
+            'designId': w.designId,
+            if (w.productId?.trim().isNotEmpty == true)
+              'productId': w.productId!.trim(),
+            'title': w.title,
+            'previewImageAsset': w.previewImageAsset,
+            'previewImageUrl': w.previewImageUrl,
+            if (w.galleryImageUrls.isNotEmpty)
+              'previewImageAssets': w.galleryImageUrls
+            else if (w.previewImageAssets != null &&
+                w.previewImageAssets!.isNotEmpty)
+              'previewImageAssets': w.previewImageAssets,
+            'flowLabel': w.flowLabel ?? 'Wardrobe Panels',
+            'materialPricePerSqft': productRate,
+            'folderIconId': w.folderIconId,
+            if (w.boardEstimateMode) 'boardEstimateMode': true,
+            if (w.boardEstimateId != null) 'boardEstimateId': w.boardEstimateId,
+          },
+        );
+        return;
+      }
       AppRouter.push(
         context,
         AppRouter.homeOwnerAluminumPanelsSummary,
@@ -2080,6 +2196,8 @@ class _HomeOwnerInspirationProductDetailsPageState
           'panelCount': w.aluminumPanelCount ?? 1,
           'selectedPanelIndex': w.aluminumSelectedPanelIndex ?? 0,
           'folderIconId': w.folderIconId,
+          if (w.boardEstimateMode) 'boardEstimateMode': true,
+          if (w.boardEstimateId != null) 'boardEstimateId': w.boardEstimateId,
           'panelDrafts': [
             for (final m in w.aluminumPanelDrafts) Map<String, dynamic>.from(m),
           ],
@@ -2108,6 +2226,8 @@ class _HomeOwnerInspirationProductDetailsPageState
           if (w.previewImageAssets != null && w.previewImageAssets!.isNotEmpty)
             'previewImageAssets': w.previewImageAssets,
           'folderIconId': w.folderIconId,
+          if (w.boardEstimateMode) 'boardEstimateMode': true,
+          if (w.boardEstimateId != null) 'boardEstimateId': w.boardEstimateId,
         },
       );
       return;
@@ -2129,6 +2249,8 @@ class _HomeOwnerInspirationProductDetailsPageState
         'materialType': w.materialType,
         'selectedWindowIndex': w.selectedWindowIndexForGallery,
         'folderIconId': w.folderIconId,
+        if (w.boardEstimateMode) 'boardEstimateMode': true,
+        if (w.boardEstimateId != null) 'boardEstimateId': w.boardEstimateId,
       },
     );
   }
@@ -2169,7 +2291,7 @@ class _HomeOwnerInspirationProductDetailsPageState
 
   Widget _estimatesHeadlineText(ResponsivePageData data) {
     return Text(
-      'Get Estimates',
+      w.boardDesignMode ? 'Save Design' : 'Get Estimates',
       maxLines: 1,
       softWrap: false,
       style: TextStyle(
@@ -2268,8 +2390,7 @@ class _HomeOwnerInspirationProductDetailsPageState
             ),
           ),
         ),
-        if (bottomInset > 0.5)
-          SizedBox(width: double.infinity, height: bottomInset),
+        if (bottomInset > 0.5) SizedBox(width: width, height: bottomInset),
       ],
     );
   }

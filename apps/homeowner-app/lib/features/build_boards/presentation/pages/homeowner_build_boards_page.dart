@@ -8,7 +8,8 @@ import 'package:app/shared/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/features/build_boards/domain/entities/build_board.dart';
 import 'package:app/features/build_boards/presentation/bloc/build_boards_cubit.dart';
 import 'package:app/features/build_boards/presentation/bloc/build_boards_state.dart';
-import 'package:app/features/build_boards/presentation/pages/homeowner_build_categories_page.dart';
+import 'package:app/features/build_boards/presentation/widgets/build_board_action_ui.dart';
+import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_feature_access.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -133,7 +134,7 @@ class _HomeownerBuildBoardsPageState extends State<HomeownerBuildBoardsPage>
     super.initState();
     _overlayController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 420),
+      duration: const Duration(milliseconds: 100),
     );
 
     _overlayFade = CurvedAnimation(
@@ -163,34 +164,31 @@ class _HomeownerBuildBoardsPageState extends State<HomeownerBuildBoardsPage>
 
   void _toggleOverlay() {
     if (_overlayOpen) {
-      _overlayController.reverse();
+      _overlayController.stop();
+      _overlayController.value = 0;
     } else {
       _overlayController.forward();
     }
     setState(() => _overlayOpen = !_overlayOpen);
   }
 
-  void _closeOverlay({bool immediately = false}) {
+  void _closeOverlay() {
     if (_overlayOpen) {
-      if (immediately) {
-        _overlayController.stop();
-        _overlayController.value = 0;
-      } else {
-        _overlayController.reverse();
-      }
+      _overlayController.stop();
+      _overlayController.value = 0;
       setState(() => _overlayOpen = false);
     }
   }
 
   void _createScratchFolder(BuildContext ctx) {
-    _closeOverlay(immediately: true);
+    _closeOverlay();
     ctx.read<BuildBoardsCubit>().addBuildBoard('Build from Scratch', 'scratch');
   }
 
   void _createRemodelFolder(BuildContext ctx) {
-    _closeOverlay(immediately: true);
+    _closeOverlay();
     ctx.read<BuildBoardsCubit>().addBuildBoard(
-      'Remodel & Renovation',
+      'Renovation & Designs',
       'remodel',
     );
   }
@@ -201,7 +199,10 @@ class _HomeownerBuildBoardsPageState extends State<HomeownerBuildBoardsPage>
     final canPop = Navigator.of(context).canPop();
 
     return BlocProvider(
-      create: (_) => BuildBoardsCubit(),
+      create: (_) => BuildBoardsCubit(
+        reconcileBoardEstimates:
+            HomeownerEstimateFeatureAccess.markEstimatesAsBuildBoardOnly,
+      ),
       child: PopScope(
         canPop: canPop,
         onPopInvokedWithResult: (didPop, result) {
@@ -385,11 +386,12 @@ class _EmptyStateState extends State<_EmptyState>
     super.initState();
     _moveCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 480),
+      duration: const Duration(milliseconds: 100),
     );
     _moveAnim = CurvedAnimation(
       parent: _moveCtrl,
-      curve: Curves.easeInOutCubic,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
     );
   }
 
@@ -406,7 +408,8 @@ class _EmptyStateState extends State<_EmptyState>
       if (widget.overlayOpen) {
         _moveCtrl.forward();
       } else {
-        _moveCtrl.reverse();
+        _moveCtrl.stop();
+        _moveCtrl.value = 0;
       }
     }
   }
@@ -440,6 +443,7 @@ class _EmptyStateState extends State<_EmptyState>
                   _QuestionPanel(
                     data: data,
                     isDark: isDark,
+                    animateHeading: widget.overlayOpen,
                     onBuildScratch: widget.onBuildScratch,
                     onRemodel: widget.onRemodel,
                   ),
@@ -527,7 +531,7 @@ class _CenteredHero extends StatelessWidget {
 }
 
 // ===========================================================================
-// Active State — reorderable board list + header row
+// Active State — board list + header row
 // ===========================================================================
 
 class _ActiveState extends StatelessWidget {
@@ -542,18 +546,18 @@ class _ActiveState extends StatelessWidget {
   });
 
   Future<void> _openBoard(BuildContext context, BuildBoard board) async {
-    final selection = await AppRouter.push<HomeownerBuildCategorySelection>(
+    final cubit = context.read<BuildBoardsCubit>();
+    await AppRouter.push<void>(
       context,
       AppRouter.homeOwnerBuildCategories,
       arguments: {
         'mode': board.type == 'scratch' ? 'build' : 'renovation',
-        'initialCategory': board.category,
+        'parentBoardTitle': board.title,
+        'initialFolders': board.folders,
+        'onFoldersChanged': (List<BuildBoardFolder> folders) {
+          cubit.updateBoardFolders(board.id, folders);
+        },
       },
-    );
-    if (selection == null || !context.mounted) return;
-    context.read<BuildBoardsCubit>().updateBoardCategory(
-      board.id,
-      selection.category,
     );
   }
 
@@ -614,49 +618,14 @@ class _ActiveState extends StatelessWidget {
           ),
         ),
 
-        // Drag-hint pill
-        Padding(
-          padding: EdgeInsets.only(left: data.sx(20), bottom: data.sy(6)),
-          child: Row(
-            children: [
-              Icon(
-                Icons.drag_indicator_rounded,
-                size: data.sr(12),
-                color: isDark
-                    ? const Color(0xFF5A6B63)
-                    : const Color(0xFFAABBB4),
-              ),
-              SizedBox(width: data.sx(4)),
-              Text(
-                'Hold and drag to reorder',
-                style: TextStyle(
-                  fontSize: data.sp(10),
-                  color: isDark
-                      ? const Color(0xFF5A6B63)
-                      : const Color(0xFFAABBB4),
-                  letterSpacing: 0.1,
-                ),
-              ),
-            ],
-          ),
-        ),
-
-        // Reorderable card list
+        // Board card list
         Expanded(
-          child: ReorderableListView.builder(
+          child: ListView.builder(
             padding: EdgeInsets.fromLTRB(
               data.sx(20),
-              data.sy(4),
+              data.sy(10),
               data.sx(20),
               data.sy(20),
-            ),
-            buildDefaultDragHandles: false,
-            onReorderItem: context.read<BuildBoardsCubit>().reorderBoards,
-            proxyDecorator: (child, index, animation) => Material(
-              color: Colors.transparent,
-              elevation: 8,
-              borderRadius: BorderRadius.circular(data.sr(18)),
-              child: child,
             ),
             itemCount: boards.length,
             itemBuilder: (context, index) {
@@ -668,7 +637,6 @@ class _ActiveState extends StatelessWidget {
                   data: data,
                   isDark: isDark,
                   board: board,
-                  index: index,
                   onOpen: () => _openBoard(context, board),
                 ),
               );
@@ -681,21 +649,19 @@ class _ActiveState extends StatelessWidget {
 }
 
 // ===========================================================================
-// Horizontal Board Card — with rename, duplicate, drag, delete
+// Horizontal Board Card
 // ===========================================================================
 
 class _HorizontalBoardCard extends StatefulWidget {
   final ResponsivePageData data;
   final bool isDark;
   final BuildBoard board;
-  final int index;
   final VoidCallback onOpen;
 
   const _HorizontalBoardCard({
     required this.data,
     required this.isDark,
     required this.board,
-    required this.index,
     required this.onOpen,
   });
 
@@ -729,66 +695,33 @@ class _HorizontalBoardCardState extends State<_HorizontalBoardCard>
     super.dispose();
   }
 
-  Future<void> _renameBoard() async {
-    var draftName = widget.board.title;
-    final board = widget.board;
-    final isScratch = board.type == 'scratch';
-    final categoryData = board.category != null
-        ? _kBuildCategories.firstWhere(
-            (c) => c.name == board.category,
-            orElse: () => _kBuildCategories.first,
-          )
-        : null;
-    final accentColor =
-        categoryData?.gradient.first ??
-        (isScratch ? const Color(0xFF4F9672) : const Color(0xFF2A8FBF));
-    final imageAsset = _categoryImageAsset(board.category);
-
-    final renamed = await showGeneralDialog<String>(
+  Future<void> _confirmDeleteBoard() async {
+    final shouldDelete = await showBuildBoardDeleteDialog(
       context: context,
-      barrierDismissible: true,
-      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-      barrierColor: Colors.black.withValues(alpha: 0.30),
-      transitionDuration: const Duration(milliseconds: 320),
-      pageBuilder: (dialogContext, _, _) => _GlassBoardRenameDialog(
-        initialName: draftName,
-        imageAsset: imageAsset,
-        accentColor: accentColor,
-        fallbackIcon:
-            categoryData?.icon ??
-            (isScratch
-                ? Icons.foundation_rounded
-                : Icons.home_repair_service_rounded),
-        onChanged: (value) => draftName = value,
-        onCancel: () => Navigator.of(dialogContext).pop(),
-        onSave: () => Navigator.of(dialogContext).pop(draftName),
-      ),
-      transitionBuilder: (_, animation, _, child) {
-        final curved = CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOutBack,
-          reverseCurve: Curves.easeInCubic,
-        );
-        return FadeTransition(
-          opacity: animation,
-          child: ScaleTransition(
-            scale: Tween<double>(begin: 0.86, end: 1).animate(curved),
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0, 0.08),
-                end: Offset.zero,
-              ).animate(curved),
-              child: child,
-            ),
-          ),
-        );
-      },
+      title: 'Delete board?',
+      message:
+          '“${widget.board.title}” will be permanently removed. This action cannot be undone.',
     );
-    if (!mounted || renamed == null || renamed.trim().isEmpty) return;
-    context.read<BuildBoardsCubit>().renameBoard(
-      widget.board.id,
-      renamed.trim(),
+    if (shouldDelete != true || !mounted) return;
+    final linkedEstimateIds = widget.board.folders
+        .expand((folder) => folder.savedEstimateDesignIds)
+        .toSet();
+    for (final designId in linkedEstimateIds) {
+      await HomeownerEstimateFeatureAccess.deleteEstimate(designId);
+    }
+    if (!mounted) return;
+    context.read<BuildBoardsCubit>().deleteBuildBoard(widget.board.id);
+  }
+
+  Future<void> _editBoardName() async {
+    final updatedName = await showBuildBoardNameDialog(
+      context: context,
+      title: 'Edit board name',
+      fieldLabel: 'Board name',
+      initialValue: widget.board.title,
     );
+    if (updatedName == null || !mounted) return;
+    context.read<BuildBoardsCubit>().renameBoard(widget.board.id, updatedName);
   }
 
   @override
@@ -935,43 +868,18 @@ class _HorizontalBoardCardState extends State<_HorizontalBoardCard>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      // ── Inline rename field or title ─────────────
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              board.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: data.sp(13),
-                                fontWeight: FontWeight.w700,
-                                color: isDark
-                                    ? Colors.white
-                                    : const Color(0xFF16222A),
-                                letterSpacing: -0.1,
-                              ),
-                            ),
-                          ),
-                          Tooltip(
-                            message: 'Rename board',
-                            child: InkResponse(
-                              onTap: _renameBoard,
-                              radius: data.sr(18),
-                              child: SizedBox(
-                                width: data.sr(30),
-                                height: data.sr(30),
-                                child: Icon(
-                                  Icons.edit_rounded,
-                                  size: data.sr(15),
-                                  color: isDark
-                                      ? const Color(0xFF7A8F87)
-                                      : const Color(0xFF82938B),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
+                      Text(
+                        board.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: data.sp(13),
+                          fontWeight: FontWeight.w700,
+                          color: isDark
+                              ? Colors.white
+                              : const Color(0xFF16222A),
+                          letterSpacing: -0.1,
+                        ),
                       ),
 
                       SizedBox(height: data.sy(4)),
@@ -1029,46 +937,52 @@ class _HorizontalBoardCardState extends State<_HorizontalBoardCard>
                 ),
               ),
 
-              // ── Action buttons: duplicate + delete ───────────────────
+              // ── Board options ────────────────────────────────────────
               Padding(
                 padding: EdgeInsets.only(right: data.sx(8)),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    ReorderableDragStartListener(
-                      index: widget.index,
-                      child: Icon(
-                        Icons.drag_indicator_rounded,
-                        size: data.sr(20),
-                        color: isDark
-                            ? const Color(0xFF7A8F87)
-                            : const Color(0xFF8EA098),
+                child: PopupMenuButton<_BoardCardAction>(
+                  tooltip: 'Board options',
+                  color: HomeOwnerMintSheetColors.sheetCardOf(context),
+                  surfaceTintColor: Colors.transparent,
+                  elevation: 6,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(data.sr(8)),
+                    side: BorderSide(
+                      color: HomeOwnerMintSheetColors.innerCardBorderOf(
+                        context,
                       ),
                     ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _IconActionButton(
-                          data: data,
-                          isDark: isDark,
-                          icon: Icons.copy_rounded,
-                          iconColor: trackColor,
-                          bgColor: trackColor,
-                          onTap: () => context
-                              .read<BuildBoardsCubit>()
-                              .duplicateBoard(board.id),
-                        ),
-                        _IconActionButton(
-                          data: data,
-                          isDark: isDark,
-                          icon: Icons.delete_outline_rounded,
-                          iconColor: Colors.redAccent,
-                          bgColor: Colors.redAccent,
-                          onTap: () => context
-                              .read<BuildBoardsCubit>()
-                              .deleteBuildBoard(board.id),
-                        ),
-                      ],
+                  ),
+                  icon: Icon(
+                    Icons.more_vert_rounded,
+                    size: data.sr(22),
+                    color: isDark
+                        ? const Color(0xFFB7C8BF)
+                        : const Color(0xFF6F8179),
+                  ),
+                  onSelected: (action) {
+                    switch (action) {
+                      case _BoardCardAction.editName:
+                        _editBoardName();
+                      case _BoardCardAction.delete:
+                        _confirmDeleteBoard();
+                    }
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(
+                      value: _BoardCardAction.editName,
+                      child: BuildBoardPopupMenuRow(
+                        icon: Icons.edit_outlined,
+                        label: 'Edit name',
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: _BoardCardAction.delete,
+                      child: BuildBoardPopupMenuRow(
+                        icon: Icons.delete_outline_rounded,
+                        label: 'Delete board',
+                        isDestructive: true,
+                      ),
                     ),
                   ],
                 ),
@@ -1081,348 +995,7 @@ class _HorizontalBoardCardState extends State<_HorizontalBoardCard>
   }
 }
 
-// ===========================================================================
-// Reusable small icon action button
-// ===========================================================================
-
-class _IconActionButton extends StatefulWidget {
-  final ResponsivePageData data;
-  final bool isDark;
-  final IconData icon;
-  final Color iconColor;
-  final Color bgColor;
-  final VoidCallback onTap;
-
-  const _IconActionButton({
-    required this.data,
-    required this.isDark,
-    required this.icon,
-    required this.iconColor,
-    required this.bgColor,
-    required this.onTap,
-  });
-
-  @override
-  State<_IconActionButton> createState() => _IconActionButtonState();
-}
-
-class _GlassBoardRenameDialog extends StatelessWidget {
-  const _GlassBoardRenameDialog({
-    required this.initialName,
-    required this.imageAsset,
-    required this.accentColor,
-    required this.fallbackIcon,
-    required this.onChanged,
-    required this.onCancel,
-    required this.onSave,
-  });
-
-  final String initialName;
-  final String? imageAsset;
-  final Color accentColor;
-  final IconData fallbackIcon;
-  final ValueChanged<String> onChanged;
-  final VoidCallback onCancel;
-  final VoidCallback onSave;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Dialog(
-      elevation: 0,
-      backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 26),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(28),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: isDark
-                    ? [const Color(0xEE25302B), const Color(0xE619211E)]
-                    : [
-                        Colors.white.withValues(alpha: 0.92),
-                        const Color(0xFFE8F6EF).withValues(alpha: 0.84),
-                      ],
-              ),
-              borderRadius: BorderRadius.circular(28),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: isDark ? 0.16 : 0.74),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: accentColor.withValues(alpha: 0.22),
-                  blurRadius: 34,
-                  offset: const Offset(0, 16),
-                ),
-              ],
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(
-                  height: 96,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Container(
-                        width: 90,
-                        height: 90,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: RadialGradient(
-                            colors: [
-                              accentColor.withValues(alpha: 0.25),
-                              accentColor.withValues(alpha: 0.05),
-                            ],
-                          ),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.52),
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: accentColor.withValues(alpha: 0.26),
-                              blurRadius: 26,
-                            ),
-                          ],
-                        ),
-                        child: imageAsset == null
-                            ? Icon(fallbackIcon, size: 36, color: accentColor)
-                            : Image.asset(
-                                imageAsset!,
-                                fit: BoxFit.contain,
-                                filterQuality: FilterQuality.high,
-                                errorBuilder: (_, _, _) => Icon(
-                                  fallbackIcon,
-                                  size: 36,
-                                  color: accentColor,
-                                ),
-                              ),
-                      ),
-                      Positioned(
-                        right: 0,
-                        top: 0,
-                        child: Material(
-                          color: isDark
-                              ? Colors.white.withValues(alpha: 0.08)
-                              : Colors.white.withValues(alpha: 0.72),
-                          shape: const CircleBorder(),
-                          child: InkWell(
-                            onTap: onCancel,
-                            customBorder: const CircleBorder(),
-                            child: const SizedBox(
-                              width: 36,
-                              height: 36,
-                              child: Icon(Icons.close_rounded, size: 19),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Center(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: accentColor.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(30),
-                    ),
-                    child: Text(
-                      'EDIT BOARD',
-                      style: TextStyle(
-                        color: accentColor,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.2,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                const Text(
-                  'Rename your folder',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -0.3,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  'Keep your build board easy to find.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: isDark
-                        ? AppColors.darkMutedText
-                        : AppColors.mutedText,
-                    fontSize: 12.5,
-                  ),
-                ),
-                const SizedBox(height: 20),
-                TextFormField(
-                  initialValue: initialName,
-                  autofocus: true,
-                  textInputAction: TextInputAction.done,
-                  onChanged: onChanged,
-                  decoration: InputDecoration(
-                    labelText: 'Board name',
-                    prefixIcon: Icon(
-                      Icons.drive_file_rename_outline_rounded,
-                      color: accentColor,
-                    ),
-                    filled: true,
-                    fillColor: isDark
-                        ? Colors.black.withValues(alpha: 0.18)
-                        : Colors.white.withValues(alpha: 0.66),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(15),
-                      borderSide: BorderSide(
-                        color: accentColor.withValues(alpha: 0.28),
-                      ),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(15),
-                      borderSide: BorderSide(
-                        color: accentColor.withValues(alpha: 0.22),
-                      ),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(15),
-                      borderSide: BorderSide(color: accentColor, width: 1.6),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    Expanded(
-                      child: SizedBox(
-                        height: 48,
-                        child: OutlinedButton(
-                          onPressed: onCancel,
-                          style: OutlinedButton.styleFrom(
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                          child: const Text('Cancel'),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: SizedBox(
-                        height: 48,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: AppColors.primaryGrGradient,
-                            borderRadius: BorderRadius.circular(14),
-                            boxShadow: [
-                              BoxShadow(
-                                color: accentColor.withValues(alpha: 0.30),
-                                blurRadius: 16,
-                                offset: const Offset(0, 7),
-                              ),
-                            ],
-                          ),
-                          child: TextButton.icon(
-                            onPressed: onSave,
-                            icon: const Icon(
-                              Icons.check_rounded,
-                              color: Colors.white,
-                            ),
-                            label: const Text(
-                              'Save name',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _IconActionButtonState extends State<_IconActionButton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl;
-  late final Animation<double> _scaleAnim;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 100),
-    );
-    _scaleAnim = Tween<double>(
-      begin: 1.0,
-      end: 0.82,
-    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final data = widget.data;
-    return GestureDetector(
-      onTapDown: (_) => _ctrl.forward(),
-      onTapUp: (_) async {
-        await _ctrl.reverse();
-        widget.onTap();
-      },
-      onTapCancel: () => _ctrl.reverse(),
-      child: AnimatedBuilder(
-        animation: _ctrl,
-        builder: (_, child) =>
-            Transform.scale(scale: _scaleAnim.value, child: child),
-        child: Container(
-          width: data.sr(28),
-          height: data.sr(28),
-          decoration: BoxDecoration(
-            color: widget.bgColor.withValues(alpha: 0.10),
-            borderRadius: BorderRadius.circular(data.sr(8)),
-            border: Border.all(
-              color: widget.bgColor.withValues(alpha: 0.18),
-              width: 1.0,
-            ),
-          ),
-          child: Icon(
-            widget.icon,
-            size: data.sr(14),
-            color: widget.iconColor.withValues(alpha: 0.85),
-          ),
-        ),
-      ),
-    );
-  }
-}
+enum _BoardCardAction { editName, delete }
 
 // ===========================================================================
 // 3-D Floating Action Button
@@ -1473,7 +1046,7 @@ class _Fab3DState extends State<_Fab3D> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final data = widget.data;
-    final size = widget.heroSize ?? data.sr(56);
+    final size = widget.heroSize ?? data.sr(48);
     const depthPx = 4.0;
 
     return AnimatedOpacity(
@@ -1667,12 +1240,14 @@ class _GlassOverlay extends StatelessWidget {
 class _QuestionPanel extends StatelessWidget {
   final ResponsivePageData data;
   final bool isDark;
+  final bool animateHeading;
   final VoidCallback? onBuildScratch;
   final VoidCallback? onRemodel;
 
   const _QuestionPanel({
     required this.data,
     required this.isDark,
+    this.animateHeading = true,
     this.onBuildScratch,
     this.onRemodel,
   });
@@ -1693,7 +1268,7 @@ class _QuestionPanel extends StatelessWidget {
     final onRem =
         onRemodel ??
         () => context.read<BuildBoardsCubit>().addBuildBoard(
-          'Remodel & Renovation',
+          'Renovation & Designs',
           'remodel',
         );
 
@@ -1718,14 +1293,13 @@ class _QuestionPanel extends StatelessWidget {
             ),
             SizedBox(width: data.sx(14)),
             Expanded(
-              child: Text(
-                'What are you Planning?',
+              child: _TypewriterHeading(
+                play: animateHeading,
                 style: TextStyle(
-                  fontSize: data.sp(20),
-                  fontWeight: FontWeight.w800,
+                  fontSize: data.sp(26),
+                  fontWeight: FontWeight.w900,
                   color: textColor,
-                  height: 1.25,
-                  letterSpacing: -0.3,
+                  height: 1.15,
                 ),
               ),
             ),
@@ -1768,13 +1342,88 @@ class _QuestionPanel extends StatelessWidget {
                   data: data,
                   isDark: isDark,
                   imageAsset: 'assets/images/homeowner_renovation_3d.png',
-                  title: 'Remodel & Renovation',
-                  subtitle: 'Upgrade existing spaces',
+                  title: 'Renovation & Designs',
+                  subtitle: 'Get inspirations for redesigning',
                   accent: const Color(0xFF1E6F9F),
                   onTap: onRem,
                 ),
               ),
             ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TypewriterHeading extends StatefulWidget {
+  static const text = 'What are you Planning?';
+
+  final bool play;
+  final TextStyle style;
+
+  const _TypewriterHeading({required this.play, required this.style});
+
+  @override
+  State<_TypewriterHeading> createState() => _TypewriterHeadingState();
+}
+
+class _TypewriterHeadingState extends State<_TypewriterHeading>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+      value: 0,
+    );
+    if (widget.play) _controller.forward();
+  }
+
+  @override
+  void didUpdateWidget(covariant _TypewriterHeading oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.play && !oldWidget.play) {
+      _controller.forward(from: 0);
+    } else if (!widget.play && oldWidget.play) {
+      _controller.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return Text(_TypewriterHeading.text, style: widget.style);
+    }
+
+    return Stack(
+      alignment: Alignment.centerLeft,
+      children: [
+        Text(
+          _TypewriterHeading.text,
+          style: widget.style.copyWith(color: Colors.transparent),
+          semanticsLabel: _TypewriterHeading.text,
+        ),
+        ExcludeSemantics(
+          child: AnimatedBuilder(
+            animation: _controller,
+            builder: (context, _) {
+              final characterCount =
+                  (_TypewriterHeading.text.length * _controller.value).floor();
+              return Text(
+                _TypewriterHeading.text.substring(0, characterCount),
+                style: widget.style,
+              );
+            },
           ),
         ),
       ],

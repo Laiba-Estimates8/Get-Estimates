@@ -23,6 +23,10 @@ class SavedEstimate {
   final DateTime createdAt;
   final DateTime updatedAt;
 
+  bool get isBuildBoardOnly =>
+      detailPayload['boardEstimateMode'] == true ||
+      designId.startsWith('board-estimate-');
+
   String get dateText {
     const months = <String>[
       'Jan',
