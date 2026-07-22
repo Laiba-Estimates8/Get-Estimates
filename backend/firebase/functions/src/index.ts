@@ -49,6 +49,11 @@ import {
   notifyOnStoryReaction,
   notifyOnStoryReply,
 } from "./stories";
+import {cleanupScheduledAccountDeletions} from "./account_deletion";
+import {
+  reviewHomeownerPurchaseOrder,
+  submitHomeownerPurchaseOrder,
+} from "./homeowner_purchase_orders";
 
 export {
   enrichBidProjectTaxonomyOnWrite,
@@ -80,6 +85,9 @@ export {
   verifyHybridOtp,
   cleanupDeletedStoryMedia,
   cleanupExpiredStories,
+  cleanupScheduledAccountDeletions,
+  reviewHomeownerPurchaseOrder,
+  submitHomeownerPurchaseOrder,
 };
 
 const groqApiKey = defineSecret("GROQ_API_KEY");

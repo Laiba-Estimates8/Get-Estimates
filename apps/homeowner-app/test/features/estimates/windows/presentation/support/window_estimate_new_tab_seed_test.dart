@@ -6,6 +6,6 @@ void main() {
     final row = defaultEmptyWindowEstimateRow();
 
     expect(row['glass_thickness'], '6mm');
-    expect(row['frame_width'], '60mm');
+    expect(row.containsKey('frame_width'), isFalse);
   });
 }

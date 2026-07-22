@@ -228,21 +228,27 @@ function useWindowEstimatePreviewRows(scope, raw) {
     const s = String(scope ?? "").trim();
     const ep = raw?.estimatePayload;
     if (s !== "windows" || !ep || typeof ep !== "object") {
-      setRows([]);
-      setLoading(false);
+      Promise.resolve().then(() => {
+        setRows([]);
+        setLoading(false);
+      });
       return;
     }
     const names = Array.isArray(ep.windowNames) ? ep.windowNames : [];
     const we = Array.isArray(ep.windowEstimates) ? ep.windowEstimates : [];
     const n = Math.max(names.length, we.length);
     if (n === 0) {
-      setRows([]);
-      setLoading(false);
+      Promise.resolve().then(() => {
+        setRows([]);
+        setLoading(false);
+      });
       return;
     }
 
     let cancelled = false;
-    setLoading(true);
+    Promise.resolve().then(() => {
+      if (!cancelled) setLoading(true);
+    });
 
     (async () => {
       const out = [];

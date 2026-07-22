@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import {
   addHomeownerSubCategoryOption,
@@ -991,9 +991,9 @@ function HomeownerCategoryModulePage() {
     }
   }
 
-  function subCategoryGridDocId(subId) {
+  const subCategoryGridDocId = useCallback((subId) => {
     return [mainCategoryId, String(subId ?? "").trim()].filter(Boolean).join("__");
-  }
+  }, [mainCategoryId]);
 
   async function handleCategoryUpload(event, categoryId) {
     const id = String(categoryId ?? "").trim();
@@ -1310,7 +1310,7 @@ function HomeownerCategoryModulePage() {
       if (docId) out.push(docId);
     });
     return [...new Set(out)];
-  }, [subCategories, mainCategoryId]);
+  }, [subCategories, subCategoryGridDocId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1687,6 +1687,8 @@ function HomeownerCategoryModulePage() {
       window.removeEventListener("pointerup", finishRoomPictureDrag);
       window.removeEventListener("pointercancel", finishRoomPictureDrag);
     };
+  // Pointer completion uses the current category lists captured by this effect.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roomPictureDrag, ceilingsButtons, spaceDesignerButtons]);
 
   const derivedTags = useMemo(() => {
@@ -2234,14 +2236,14 @@ function HomeownerCategoryModulePage() {
     setPreviewZoom(1);
   }
 
-  function showNext() {
+  const showNext = useCallback(() => {
     setPreviewIndex((current) => {
       if (current === -1) return current;
       if (current >= previewThumbList.length - 1) return current;
       return current + 1;
     });
     setPreviewZoom(1);
-  }
+  }, [previewThumbList.length]);
 
   function replacePreviewThumbImage(slotId, file) {
     if (mainCategoryId === "architecture") {
@@ -2405,6 +2407,8 @@ function HomeownerCategoryModulePage() {
       window.removeEventListener("pointerup", finishPreviewPointerDrag);
       window.removeEventListener("pointercancel", finishPreviewPointerDrag);
     };
+  // Pointer completion reads the latest drag state from refs.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [previewPointerDragId]);
 
   function renderProductImagePreviewModal() {
@@ -2655,7 +2659,7 @@ function HomeownerCategoryModulePage() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [previewIndex, previewThumbList.length]);
+  }, [previewIndex, previewThumbList.length, showNext]);
 
   useEffect(() => {
     if (mainCategoryId !== "windows") return;

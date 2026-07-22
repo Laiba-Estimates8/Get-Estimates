@@ -222,7 +222,7 @@ function MessagesPage() {
     return () => {
       unsub();
     };
-  }, [activeThread?.bidProjectId, activeThread?.vendorId, activeThread?.threadKey]);
+  }, [activeThread]);
 
   function backToList() {
     setNarrowDetail(false);

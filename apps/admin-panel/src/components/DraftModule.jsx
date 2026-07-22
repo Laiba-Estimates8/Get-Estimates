@@ -190,6 +190,8 @@ function DraftEditImageThumbnails({ urls, disabled, onReorder }) {
       window.removeEventListener("pointerup", finishPointerDrag);
       window.removeEventListener("pointercancel", finishPointerDrag);
     };
+  // Pointer completion reads the latest drag data from refs and current URLs.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dragIndex, urls]);
 
   if (!urls.length) return null;

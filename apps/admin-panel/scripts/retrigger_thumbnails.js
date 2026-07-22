@@ -82,7 +82,7 @@ function hasApplicationDefaultCredentials() {
     );
   try {
     return fs.existsSync(adcPath);
-  } catch (_) {
+  } catch {
     return false;
   }
 }

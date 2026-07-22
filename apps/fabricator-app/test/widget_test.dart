@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:app/core/di/injector.dart';
+import 'package:app/core/di/modules/past_projects_dependencies.dart';
+import 'package:app/core/di/modules/subscription_dependencies.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/localization/app_localizations.dart';
 import 'package:app/core/result/result.dart';
@@ -20,6 +22,10 @@ import 'package:app/features/profile/presentation/cubit/edit_profile_cubit.dart'
 import 'package:app/features/profile/presentation/cubit/profile_cubit.dart';
 import 'package:app/features/profile/presentation/pages/fabricator_edit_profile_page.dart';
 import 'package:app/features/profile/presentation/pages/fabricator_profile_settings_page.dart';
+import 'package:app/features/past_projects/domain/entities/fabricator_past_project.dart';
+import 'package:app/features/past_projects/domain/repositories/fabricator_past_projects_repository.dart';
+import 'package:app/features/subscription/domain/entities/fabricator_subscription_view_data.dart';
+import 'package:app/features/subscription/domain/repositories/fabricator_subscription_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -85,6 +91,55 @@ class _FakeProfileRepository implements ProfileRepository {
   }
 }
 
+class _FakePastProjectsRepository implements FabricatorPastProjectsRepository {
+  @override
+  Future<FabricatorPastProject?> loadProjectById(String projectId) async =>
+      null;
+
+  @override
+  Future<void> reorderProjects(List<String> orderedIds) async {}
+
+  @override
+  Future<void> saveProject(FabricatorPastProject project) async {}
+
+  @override
+  Stream<List<FabricatorPastProject>> watchProjects() =>
+      Stream.value(const <FabricatorPastProject>[]);
+}
+
+class _FakeSubscriptionRepository implements FabricatorSubscriptionRepository {
+  static const _viewData = FabricatorSubscriptionViewData(
+    uid: 'user-1',
+    subscription: null,
+    catalog: <String, dynamic>{},
+    paymentConfig: <String, dynamic>{},
+    paymentRequests: <Map<String, dynamic>>[],
+    accountName: 'Ali Fabricator',
+  );
+
+  @override
+  Future<Result<void>> ensureSubscriptionRecord() async =>
+      const Success<void>(null);
+
+  @override
+  Future<Result<void>> submitPaymentProof({
+    required String planId,
+    required String planLabel,
+    required String planInterval,
+    required int amountPkr,
+    required String payerName,
+    required String localImagePath,
+  }) async => const Success<void>(null);
+
+  @override
+  Future<Result<void>> updateCancelAtPeriodEnd(bool enabled) async =>
+      const Success<void>(null);
+
+  @override
+  Stream<Result<FabricatorSubscriptionViewData>> watchViewData() =>
+      Stream.value(const Success(_viewData));
+}
+
 Widget _buildTestApp() {
   final router = GoRouter(
     initialLocation: AppRouter.fabricatorProfile,
@@ -131,6 +186,14 @@ void main() {
     ).thenAnswer((_) async => FabricatorAuthAccessState.approved);
     getIt.registerSingleton<FabricatorAuthSessionUseCase>(authSession);
     getIt.registerLazySingleton<ProfileRepository>(() => repository);
+    getIt.registerLazySingleton<FabricatorPastProjectsRepository>(
+      _FakePastProjectsRepository.new,
+    );
+    getIt.registerLazySingleton<FabricatorSubscriptionRepository>(
+      _FakeSubscriptionRepository.new,
+    );
+    registerPastProjectsDependencies(getIt);
+    registerSubscriptionDependencies(getIt);
     getIt.registerLazySingleton<LoadProfileUseCase>(
       () => LoadProfileUseCase(repository),
     );

@@ -15,18 +15,18 @@ import { useMemo, useState } from "react";
 import { adminSignOut, isDemoAdminUser } from "../firebase/auth";
 import brandLogo from "../../../../apps/homeowner-app/assets/images/home_owner_logo.png";
 import collapsedLogo from "../../../../apps/homeowner-app/assets/images/ls_page_3_logo.png";
-import mainGateIconPng from "../../../../apps/homeowner-app/assets/icons_260715/main_gate.png";
-import entranceDoorIconPng from "../../../../apps/homeowner-app/assets/icons_260715/entrance_door.png";
-import roomDoorIconPng from "../../../../apps/homeowner-app/assets/icons_260715/room_door.png";
-import windowsIconPng from "../../../../apps/homeowner-app/assets/images/home_owner_windows_icon@3x.png";
-import railingsIconPng from "../../../../apps/homeowner-app/assets/icons_260715/railings.png";
-import safetyGrillsIconPng from "../../../../apps/homeowner-app/assets/icons_260715/grills.png";
-import kitchenCabinetsIconPng from "../../../../apps/homeowner-app/assets/icons_260715/kitchen_wardrobe.png";
-import clothingWardrobeIconPng from "../../../../apps/homeowner-app/assets/icons_260715/clothing_wardrobe.png";
-import wardrobePanelsIconPng from "../../../../apps/homeowner-app/assets/icons_260715/aluminium_panel.png";
-import spaceDesignerIconPng from "../../../../apps/homeowner-app/assets/images/home_owner_space_designer_icon@3x.png";
-import ceilingsIconPng from "../../../../apps/homeowner-app/assets/images/home_owner_ceilings_icon@3x.png";
-import architectureIconPng from "../../../../apps/homeowner-app/assets/images/home_owner_architecture_icon@3x.png";
+import mainGateIconPng from "../assets/category-nav/main_gate.png";
+import entranceDoorIconPng from "../assets/category-nav/entrance_door.png";
+import roomDoorIconPng from "../assets/category-nav/room_door.png";
+import windowsIconPng from "../assets/category-nav/windows.png";
+import railingsIconPng from "../assets/category-nav/railings.png";
+import safetyGrillsIconPng from "../assets/category-nav/grills.png";
+import kitchenCabinetsIconPng from "../assets/category-nav/kitchen_cabinets.png";
+import clothingWardrobeIconPng from "../assets/category-nav/clothing_wardrobe.png";
+import wardrobePanelsIconPng from "../assets/category-nav/wardrobe_panels.png";
+import spaceDesignerIconPng from "../assets/category-nav/space_designer.png";
+import ceilingsIconPng from "../assets/category-nav/ceilings.png";
+import architectureIconPng from "../assets/category-nav/architecture.png";
 import homeownerVettingIconSvg from "../../../../apps/homeowner-app/assets/images/home_owner_floating_icon.svg?raw";
 import homeownerChatIconSvg from "../../../../apps/homeowner-app/assets/images/ChatIcon.svg?raw";
 
@@ -437,6 +437,7 @@ const mainNav = [
   { to: "/drafts", label: "Drafts", iconType: "drafts" },
   { to: "/blog-posts", label: "Blog Posts", iconType: "blog" },
   { to: "/pricing-v2", label: "Prices of Material V2", iconType: "currency" },
+  { to: "/homeowner-payments", label: "Homeowner Payments", iconType: "currency" },
   { to: "/bid-eye", label: "Bid Eye", iconType: "gavel" },
   { to: "/messages", label: "Messages", iconType: "bidMessages" },
   { to: "/vetting-request", label: "Vetting Request", iconSvg: homeownerVettingIconSvg },
@@ -483,6 +484,20 @@ function AdminLayout({ user, userProfile }) {
     }
     const isProjectOwner = user?.uid === PROJECT_OWNER_UID;
     let filtered = mainNav.filter((item) => (item.to === "/users" ? isProjectOwner : true));
+    const canReviewHomeownerPayments =
+      isProjectOwner ||
+      userProfile?.isAdmin === true ||
+      userHasAnyRole(userProfile, [
+        "superadmin",
+        "super_admin",
+        "cto",
+        "operationsmanager",
+        "admin",
+        "financeaccounts",
+      ]);
+    filtered = filtered.filter(
+      (item) => item.to !== "/homeowner-payments" || canReviewHomeownerPayments,
+    );
 
     if (userHasAnyRole(userProfile, ["mag", "magmanager"])) {
       const magAllowedRoutes = [

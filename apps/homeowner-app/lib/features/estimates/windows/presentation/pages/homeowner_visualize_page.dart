@@ -2,7 +2,6 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/features/estimates/shared/domain/support/aluminum_company_options.dart';
 import 'package:app/features/estimates/shared/presentation/support/estimate_draft_support.dart';
 import 'package:app/shared/widgets/estimate_folder_icons.dart';
-import 'package:app/features/estimates/shared/domain/support/upvc_material_origin_options.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/estimates/shared/presentation/widgets/estimate_folder_icon_anchor_menu.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
@@ -30,14 +29,9 @@ class _HomeOwnerWindowEstimatePageState
   static const _previewImageAsset = 'assets/images/window_estimate_preview.png';
   static const _aluminumPreviewImageAsset =
       'assets/images/frame_12_aluminum_preview.png';
-  static const _upvcPreviewImageAsset = 'assets/images/frame_upvc_preview.png';
-  static const _aluminumImageAsset =
-      'assets/images/window_estimate_aluminum.png';
-  static const _upvcImageAsset = 'assets/images/window_estimate_upvc.png';
 
-  String? _selectedMaterial = 'Aluminum';
+  static const _selectedMaterial = 'Aluminum';
   int _windowCount = 1;
-  String? _selectedOrigin;
   String? _selectedCompany;
   String _selectedFolderIconId = EstimateFolderIcons.defaultId;
   final GlobalKey _folderIconButtonKey = GlobalKey();
@@ -57,16 +51,6 @@ class _HomeOwnerWindowEstimatePageState
   }
 
   @override
-  void reassemble() {
-    super.reassemble();
-    if (_selectedMaterial == 'UPVC' &&
-        _selectedOrigin != null &&
-        _selectedOrigin!.isNotEmpty) {
-      _selectedOrigin = normalizeUpvcMaterialOrigin(_selectedOrigin!);
-    }
-  }
-
-  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (!_didRestoreDraft) {
@@ -78,9 +62,6 @@ class _HomeOwnerWindowEstimatePageState
     // Preload local image assets used in this screen.
     precacheImage(const AssetImage(_previewImageAsset), context);
     precacheImage(const AssetImage(_aluminumPreviewImageAsset), context);
-    precacheImage(const AssetImage(_upvcPreviewImageAsset), context);
-    precacheImage(const AssetImage(_aluminumImageAsset), context);
-    precacheImage(const AssetImage(_upvcImageAsset), context);
   }
 
   @override
@@ -106,10 +87,6 @@ class _HomeOwnerWindowEstimatePageState
       }
     }
     setState(() {
-      final material = (payload['materialType'] ?? '').toString().trim();
-      if (material == 'Aluminum' || material == 'UPVC') {
-        _selectedMaterial = material;
-      }
       final windowCount = int.tryParse('${payload['windowCount'] ?? ''}');
       if (windowCount != null && windowCount > 0) {
         _windowCount = windowCount;
@@ -126,22 +103,12 @@ class _HomeOwnerWindowEstimatePageState
       if (company.isNotEmpty) {
         _selectedCompany = company;
       }
-      final origin = (payload['materialOrigin'] ?? '').toString().trim();
-      if (origin.isNotEmpty) {
-        _selectedOrigin = normalizeUpvcMaterialOrigin(origin);
-      }
       _restoredWindowEstimates = restoredRows;
     });
   }
 
   bool _canProceedToDetails() {
-    if (_selectedMaterial == null) return false;
-    if (_selectedMaterial == 'Aluminum' &&
-        (_selectedCompany == null || _selectedCompany!.trim().isEmpty)) {
-      return false;
-    }
-    if (_selectedMaterial == 'UPVC' &&
-        (_selectedOrigin == null || _selectedOrigin!.trim().isEmpty)) {
+    if (_selectedCompany == null || _selectedCompany!.trim().isEmpty) {
       return false;
     }
     if (_windowCount < 1) return false;
@@ -207,13 +174,6 @@ class _HomeOwnerWindowEstimatePageState
 
   Widget _buildMainCard(ResponsivePageData data) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final hasMaterial = _selectedMaterial != null;
-    final isAluminumSelected = _selectedMaterial == 'Aluminum';
-    final previewAsset = !hasMaterial
-        ? _previewImageAsset
-        : isAluminumSelected
-        ? _aluminumPreviewImageAsset
-        : _upvcPreviewImageAsset;
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -233,7 +193,7 @@ class _HomeOwnerWindowEstimatePageState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Choose Material Type',
+            'Choose Aluminum Company',
             style: TextStyle(
               color: isDark ? AppColors.darkText : const Color(0xFF4A5565),
               fontSize: data.sp(16).clamp(14.0, 16.0),
@@ -263,7 +223,7 @@ class _HomeOwnerWindowEstimatePageState
                     SizedBox(width: data.sx(10)),
                     Expanded(
                       child: Text(
-                        hasMaterial ? _selectedMaterial! : 'Material type',
+                        _selectedMaterial,
                         style: TextStyle(
                           color: isDark
                               ? AppColors.darkText
@@ -277,9 +237,7 @@ class _HomeOwnerWindowEstimatePageState
                 ),
                 SizedBox(height: data.sy(6)),
                 Text(
-                  hasMaterial
-                      ? 'You Choose $_selectedMaterial Type'
-                      : 'Select Aluminum or UPVC below',
+                  'Aluminum framework',
                   style: TextStyle(
                     color: isDark
                         ? AppColors.darkText
@@ -290,11 +248,7 @@ class _HomeOwnerWindowEstimatePageState
                 ),
                 SizedBox(height: data.sy(2)),
                 Text(
-                  !hasMaterial
-                      ? 'Choose a material to see benefits and a sample preview.'
-                      : isAluminumSelected
-                      ? 'Aluminum window frames offer exceptional durability, slim modern aesthetics, and cost-effective performance for any home.'
-                      : 'uPVC window frames provide superior thermal insulation, excellent soundproofing, and zero maintenance for any home.',
+                  'Aluminum window frames offer exceptional durability, slim modern aesthetics, and cost-effective performance for any home.',
                   style: TextStyle(
                     color: isDark
                         ? AppColors.darkMutedText
@@ -310,7 +264,7 @@ class _HomeOwnerWindowEstimatePageState
                     height: data.sy(105).clamp(92.0, 112.0),
                     width: double.infinity,
                     child: Image.asset(
-                      previewAsset,
+                      _aluminumPreviewImageAsset,
                       fit: BoxFit.cover,
                       errorBuilder: (context, error, stackTrace) =>
                           Container(color: const Color(0xFFC8D0CB)),
@@ -321,129 +275,82 @@ class _HomeOwnerWindowEstimatePageState
             ),
           ),
           SizedBox(height: data.sy(16)),
-          Row(
-            children: [
-              Expanded(
-                child: _MaterialCard(
-                  data: data,
-                  title: 'Aluminum',
-                  imageAsset: _aluminumImageAsset,
-                  selected: _selectedMaterial == 'Aluminum',
-                  onTap: () => setState(() {
-                    _selectedMaterial = 'Aluminum';
-                    _selectedCompany = null;
-                  }),
-                ),
-              ),
-              SizedBox(width: data.sx(16)),
-              Expanded(
-                child: _MaterialCard(
-                  data: data,
-                  title: 'UPVC',
-                  imageAsset: _upvcImageAsset,
-                  selected: _selectedMaterial == 'UPVC',
-                  onTap: () => setState(() {
-                    _selectedMaterial = 'UPVC';
-                    _selectedOrigin = null;
-                  }),
-                ),
-              ),
-            ],
+          Text(
+            'Company',
+            style: TextStyle(
+              color: isDark ? AppColors.darkText : const Color(0xFF1F1F39),
+              fontSize: data.sp(12).clamp(11.0, 12.0),
+              fontWeight: FontWeight.w600,
+            ),
           ),
-          if (hasMaterial) ...[
-            SizedBox(height: data.sy(16)),
-            Text(
-              isAluminumSelected ? 'Company' : 'Select Material Origin',
+          SizedBox(height: data.sy(4)),
+          DropdownButtonFormField<String>(
+            key: ValueKey<String>(_selectedCompany ?? 'company'),
+            initialValue: _selectedCompany,
+            isDense: true,
+            menuMaxHeight: data.sy(240).clamp(180.0, 260.0),
+            borderRadius: BorderRadius.circular(data.sr(12)),
+            dropdownColor: isDark ? AppColors.darkSurface : Colors.white,
+            hint: Text(
+              'Select company',
               style: TextStyle(
-                color: isDark ? AppColors.darkText : const Color(0xFF1F1F39),
-                fontSize: data.sp(12).clamp(11.0, 12.0),
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            SizedBox(height: data.sy(4)),
-            DropdownButtonFormField<String>(
-              key: ValueKey<String>(
-                '${isAluminumSelected}_${isAluminumSelected ? _selectedCompany : _selectedOrigin}',
-              ),
-              initialValue: isAluminumSelected
-                  ? _selectedCompany
-                  : _selectedOrigin,
-              isDense: true,
-              menuMaxHeight: data.sy(240).clamp(180.0, 260.0),
-              borderRadius: BorderRadius.circular(data.sr(12)),
-              dropdownColor: isDark ? AppColors.darkSurface : Colors.white,
-              hint: Text(
-                isAluminumSelected
-                    ? 'Select company'
-                    : 'Select material origin',
-                style: TextStyle(
-                  color: isDark
-                      ? AppColors.darkMutedText
-                      : const Color(0xFF9CA3AF),
-                  fontSize: data.sp(14).clamp(13.0, 14.0),
-                ),
-              ),
-              icon: Icon(
-                Icons.keyboard_arrow_down_rounded,
-                color: isDark ? Colors.white : const Color(0xFF0A0A0A),
-                size: data.sr(18),
-              ),
-              style: TextStyle(
-                color: isDark ? AppColors.darkText : const Color(0xFF646464),
+                color: isDark
+                    ? AppColors.darkMutedText
+                    : const Color(0xFF9CA3AF),
                 fontSize: data.sp(14).clamp(13.0, 14.0),
-                fontWeight: FontWeight.w400,
               ),
-              decoration: InputDecoration(
-                isDense: true,
-                contentPadding: EdgeInsets.only(
-                  top: data.sy(10),
-                  bottom: data.sy(8),
-                ),
-                border: UnderlineInputBorder(
-                  borderSide: BorderSide(
-                    color: isDark
-                        ? AppColors.darkBorder
-                        : const Color(0xFFD7D7D7),
-                  ),
-                ),
-                enabledBorder: UnderlineInputBorder(
-                  borderSide: BorderSide(
-                    color: isDark
-                        ? AppColors.darkBorder
-                        : const Color(0xFFD7D7D7),
-                  ),
-                ),
-                focusedBorder: UnderlineInputBorder(
-                  borderSide: BorderSide(
-                    color: isDark
-                        ? AppColors.darkBorder
-                        : const Color(0xFFD7D7D7),
-                  ),
-                ),
-              ),
-              items:
-                  (isAluminumSelected
-                          ? kAluminumCompanyOptions
-                          : kUpvcMaterialOriginOptions)
-                      .map(
-                        (entry) => DropdownMenuItem<String>(
-                          value: entry,
-                          child: Text(entry),
-                        ),
-                      )
-                      .toList(),
-              onChanged: (value) {
-                if (value == null) return;
-                setState(() {
-                  if (isAluminumSelected) {
-                    _selectedCompany = value;
-                  } else {
-                    _selectedOrigin = normalizeUpvcMaterialOrigin(value);
-                  }
-                });
-              },
             ),
-          ],
+            icon: Icon(
+              Icons.keyboard_arrow_down_rounded,
+              color: isDark ? Colors.white : const Color(0xFF0A0A0A),
+              size: data.sr(18),
+            ),
+            style: TextStyle(
+              color: isDark ? AppColors.darkText : const Color(0xFF646464),
+              fontSize: data.sp(14).clamp(13.0, 14.0),
+              fontWeight: FontWeight.w400,
+            ),
+            decoration: InputDecoration(
+              isDense: true,
+              contentPadding: EdgeInsets.only(
+                top: data.sy(10),
+                bottom: data.sy(8),
+              ),
+              border: UnderlineInputBorder(
+                borderSide: BorderSide(
+                  color: isDark
+                      ? AppColors.darkBorder
+                      : const Color(0xFFD7D7D7),
+                ),
+              ),
+              enabledBorder: UnderlineInputBorder(
+                borderSide: BorderSide(
+                  color: isDark
+                      ? AppColors.darkBorder
+                      : const Color(0xFFD7D7D7),
+                ),
+              ),
+              focusedBorder: UnderlineInputBorder(
+                borderSide: BorderSide(
+                  color: isDark
+                      ? AppColors.darkBorder
+                      : const Color(0xFFD7D7D7),
+                ),
+              ),
+            ),
+            items: kAluminumCompanyOptions
+                .map(
+                  (entry) => DropdownMenuItem<String>(
+                    value: entry,
+                    child: Text(entry),
+                  ),
+                )
+                .toList(),
+            onChanged: (value) {
+              if (value == null) return;
+              setState(() => _selectedCompany = value);
+            },
+          ),
           SizedBox(height: data.sy(16)),
           Text(
             'Number of windows',
@@ -577,17 +484,15 @@ class _HomeOwnerWindowEstimatePageState
             data: data,
             enabled: canProceed,
             onPressed: () {
-              final mat = _selectedMaterial!;
               AppRouter.push(
                 context,
                 AppRouter.homeOwnerWindowEstimateDetails,
                 arguments: {
                   'windowCount': _windowCount,
-                  'materialType': mat,
+                  'materialType': _selectedMaterial,
                   if (_restoredWindowEstimates.isNotEmpty)
                     'windowEstimates': _restoredWindowEstimates,
-                  if (mat == 'Aluminum') 'company': _selectedCompany!,
-                  if (mat == 'UPVC') 'materialOrigin': _selectedOrigin!,
+                  'company': _selectedCompany!,
                   'estimateName': _estimateNameController.text.trim(),
                   'folderIconId': _selectedFolderIconId,
                 },
@@ -631,72 +536,6 @@ class _HomeOwnerWindowEstimatePageState
             size: data.sr(24),
             color: AppColors.primaryGrStart,
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _MaterialCard extends StatelessWidget {
-  const _MaterialCard({
-    required this.data,
-    required this.title,
-    required this.imageAsset,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final ResponsivePageData data;
-  final String title;
-  final String imageAsset;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(data.sr(14)),
-      child: Container(
-        height: data.sy(88).clamp(82.0, 90.0),
-        padding: EdgeInsets.symmetric(vertical: data.sy(8)),
-        decoration: BoxDecoration(
-          color: selected
-              ? (isDark
-                    ? AppColors.darkSurfaceElevated
-                    : const Color(0xFFF0F5F3))
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(data.sr(14)),
-          border: Border.all(
-            color: selected
-                ? const Color(0xFF4C8F70)
-                : (isDark ? AppColors.darkBorder : const Color(0xFFD7D7D7)),
-            width: selected ? 2 : 1,
-          ),
-        ),
-        child: Column(
-          children: [
-            Text(
-              title,
-              style: TextStyle(
-                color: isDark ? AppColors.darkText : const Color(0xFF646464),
-                fontSize: data.sp(14).clamp(13.0, 14.0),
-                fontWeight: FontWeight.w400,
-              ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: data.sx(10)),
-                child: Image.asset(
-                  imageAsset,
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) =>
-                      const Icon(Icons.window_outlined, size: 34),
-                ),
-              ),
-            ),
-          ],
         ),
       ),
     );

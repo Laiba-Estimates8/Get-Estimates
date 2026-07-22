@@ -28,7 +28,6 @@ import 'package:app/features/estimates/safety_grills/presentation/pages/homeowne
 import 'package:app/features/estimates/safety_grills/presentation/pages/homeowner_safety_grills_estimate_page.dart';
 import 'package:app/features/estimates/main_gate/presentation/pages/homeowner_main_gate_estimate_page.dart';
 import 'package:app/features/estimates/ceilings/presentation/pages/homeowner_ceilings_estimate_page.dart';
-import 'package:app/features/shell/presentation/pages/home_owner_home_browse_placeholder_page.dart';
 import 'package:app/features/inspiration_gallery/presentation/pages/home_owner_inspiration_gallery_page.dart';
 import 'package:app/features/inspiration_gallery/presentation/pages/home_owner_inspiration_product_details_page.dart';
 import 'package:app/features/estimates/windows/presentation/pages/homeowner_visualize_page.dart';
@@ -53,6 +52,7 @@ import 'package:app/features/bid_projects/presentation/pages/homeowner_project_b
 import 'package:app/features/bid_projects/presentation/pages/homeowner_bid_vendor_chat_page.dart';
 import 'package:app/features/profile/presentation/pages/fabricator_profile_page.dart';
 import 'package:app/features/profile/presentation/pages/fabricator_past_project_details_page.dart';
+import 'package:app/features/profile/presentation/pages/homeowner_verified_fabricators_page.dart';
 import 'package:app/features/shell/presentation/widgets/homeowner_protected_route_gate.dart';
 import 'package:app/shared/widgets/estimate_folder_icons.dart';
 import 'package:app/app/router/home_owner_saved_tab.dart';
@@ -110,8 +110,6 @@ class AppRouter {
       '/role/home-owner/page-2-inspiration-gallery';
   static const homeOwnerInspirationProductDetails =
       '/role/home-owner/page-2-inspiration-product-details';
-  static const homeOwnerHomeBrowsePlaceholder =
-      '/role/home-owner/browse-placeholder';
   static const homeOwnerBuildBoards = '/role/home-owner/build-boards';
   static const homeOwnerBuildCategories =
       '/role/home-owner/build-boards/categories';
@@ -148,6 +146,8 @@ class AppRouter {
       '/role/home-owner/projects/bids/vendor-chat';
   static const homeOwnerFabricatorProfile =
       '/role/home-owner/fabricators/profile';
+  static const homeOwnerVerifiedFabricators =
+      '/role/home-owner/fabricators/verified';
   static const homeOwnerFabricatorPastProjectDetails =
       '/role/home-owner/fabricators/past-project';
   static const homeOwnerFabricatorPublicChat =
@@ -529,11 +529,6 @@ class AppRouter {
         return HomeOwnerInspirationProductDetailsPage(
           routeArguments: RouteArgs.fromObject(arguments),
         );
-      case homeOwnerHomeBrowsePlaceholder:
-        final args = RouteArgs.fromObject(arguments);
-        return HomeOwnerHomeBrowsePlaceholderPage(
-          title: RouteArgs.string(args, 'title') ?? 'Browse',
-        );
       case homeOwnerBuildBoards:
         return _protectedHomeownerRoute(
           routeName: homeOwnerBuildBoards,
@@ -695,6 +690,8 @@ class AppRouter {
           arguments: arguments,
           child: const FabricatorProfilePage(),
         );
+      case homeOwnerVerifiedFabricators:
+        return const HomeownerVerifiedFabricatorsPage();
       case homeOwnerFabricatorPastProjectDetails:
         return _protectedHomeownerRoute(
           routeName: homeOwnerFabricatorPastProjectDetails,

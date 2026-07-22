@@ -1,6 +1,7 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/build_boards/domain/entities/build_board.dart';
+import 'package:app/features/build_boards/domain/build_board_category_contract.dart';
 import 'package:app/features/build_boards/presentation/widgets/build_board_action_ui.dart';
 import 'package:app/features/estimates/shared/data/services/material_pricing_service.dart';
 import 'package:app/features/estimates/shared/data/services/window_estimate_material_pricing.dart';
@@ -149,23 +150,11 @@ class _HomeownerBuildCategoriesPageState
   }
 
   List<_BuildCategoryItem> get _availableCategories {
-    const buildCategories = <String>{
-      'Architecture',
-      'Main Gate',
-      'Entrance Door',
-      'Room Door',
-      'Window',
-      'Railing',
-      'Safety Grills',
-      'Ceilings',
-      'Estimation',
-    };
+    final allowed = widget.mode == HomeownerBuildCategoryMode.renovation
+        ? BuildBoardCategoryContract.renovationCategories
+        : BuildBoardCategoryContract.buildCategories;
     return HomeownerBuildCategoriesPage._allCategories
-        .where(
-          (category) => widget.mode == HomeownerBuildCategoryMode.renovation
-              ? category.label != 'Estimation'
-              : buildCategories.contains(category.label),
-        )
+        .where((category) => allowed.contains(category.label))
         .toList(growable: false);
   }
 
@@ -568,8 +557,7 @@ class _BuildCategoryFolderPageState extends State<_BuildCategoryFolderPage> {
 
   bool get _supportsEstimateCreation =>
       !_isRenovation &&
-      category.label != 'Architecture' &&
-      category.label != 'Estimation';
+      BuildBoardCategoryContract.supportsEstimateCreation(category.label);
 
   bool _matchesCategory(SavedEstimate estimate) {
     final searchable =
@@ -740,7 +728,7 @@ class _BuildCategoryFolderPageState extends State<_BuildCategoryFolderPage> {
         'flowLabel': flowLabel,
         'boardEstimateMode': true,
         'boardEstimateId': boardEstimateId,
-        'materialType': category.label == 'Window' ? 'Aluminum' : 'UPVC',
+        if (category.label == 'Window') 'materialType': 'Aluminum',
         ...extraArguments,
       },
     );

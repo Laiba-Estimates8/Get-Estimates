@@ -22,6 +22,9 @@ const ROOT = path.resolve(__dirname, "../../..");
 const OWNER = "fabricator-owner";
 const OTHER = "other-user";
 const OFFICE = "office-reviewer";
+const HOMEOWNER = "homeowner-owner";
+const MAG = "mag-catalog-user";
+const ADMIN = "admin-user";
 
 async function main() {
   const testEnv = await initializeTestEnvironment({
@@ -42,6 +45,20 @@ async function main() {
         role: "financeaccounts",
         roles: ["financeaccounts"],
       });
+      await setDoc(doc(db, "users", HOMEOWNER), {
+        role: "homeowner",
+        roles: ["homeowner"],
+      });
+      await setDoc(doc(db, "users", MAG), {
+        role: "mag",
+        roles: ["mag"],
+        adminPanelRole: "mag",
+      });
+      await setDoc(doc(db, "users", ADMIN), {
+        role: "admin",
+        roles: ["admin"],
+        adminPanel: true,
+      });
       await setDoc(doc(db, "fabricators", OWNER), {
         uid: OWNER,
         businessName: "Safe Metal Works",
@@ -52,6 +69,16 @@ async function main() {
       await setDoc(doc(db, "app_config", "fabricator_public_profile_rollout"), {
         publicReadsEnabled: false,
         migrationVersion: 1,
+      });
+      await setDoc(doc(db, "app_config", "home_owner_categories"), {
+        version: 11,
+      });
+      await setDoc(doc(db, "app_config", "material_pricing"), {
+        version: 2,
+      });
+      await setDoc(doc(db, "inspiration_gallery", "public-design"), {
+        title: "Public design",
+        status: "active",
       });
       await setDoc(doc(db, "fabricators_verification", OWNER), {
         uid: OWNER,
@@ -69,12 +96,93 @@ async function main() {
         status: "submitted",
         revision: 1,
       });
+      await setDoc(doc(db, "homeowner_purchase_orders", "homeowner-order"), {
+        ownerUid: HOMEOWNER,
+        status: "submitted",
+        revision: 1,
+      });
     });
 
     const guestDb = testEnv.unauthenticatedContext().firestore();
     const ownerDb = testEnv.authenticatedContext(OWNER).firestore();
     const otherDb = testEnv.authenticatedContext(OTHER).firestore();
     const officeDb = testEnv.authenticatedContext(OFFICE).firestore();
+    const homeownerDb = testEnv.authenticatedContext(HOMEOWNER).firestore();
+    const magDb = testEnv.authenticatedContext(MAG).firestore();
+    const adminDb = testEnv.authenticatedContext(ADMIN).firestore();
+
+    // Anonymous clients may browse public catalog content but cannot touch
+    // private identity or estimate data.
+    await assertSucceeds(getDoc(doc(guestDb, "inspiration_gallery", "public-design")));
+    await assertFails(getDoc(doc(guestDb, "users", HOMEOWNER)));
+    await assertFails(setDoc(doc(guestDb, "saved_estimates", "guest-estimate"), {
+      userId: HOMEOWNER,
+    }));
+
+    // Homeowners can manage only their own account, estimates, and projects.
+    await assertSucceeds(getDoc(doc(homeownerDb, "users", HOMEOWNER)));
+    await assertFails(getDoc(doc(homeownerDb, "users", OWNER)));
+    await assertSucceeds(setDoc(doc(homeownerDb, "saved_estimates", "homeowner-estimate"), {
+      userId: HOMEOWNER,
+      title: "My estimate",
+    }));
+    await assertFails(setDoc(doc(homeownerDb, "saved_estimates", "cross-owner-estimate"), {
+      userId: OTHER,
+      title: "Not mine",
+    }));
+    await assertSucceeds(setDoc(doc(homeownerDb, "bid_projects", "homeowner-project"), {
+      homeownerId: HOMEOWNER,
+      title: "Main gate",
+    }));
+    await assertFails(setDoc(doc(homeownerDb, "inspiration_gallery", "homeowner-curation"), {
+      title: "Not allowed",
+    }));
+    await assertSucceeds(getDoc(doc(homeownerDb, "homeowner_purchase_orders", "homeowner-order")));
+    await assertFails(setDoc(doc(homeownerDb, "homeowner_purchase_orders", "client-created"), {
+      ownerUid: HOMEOWNER,
+      status: "approved",
+    }));
+    await assertFails(getDoc(doc(otherDb, "homeowner_purchase_orders", "homeowner-order")));
+    await assertSucceeds(getDoc(doc(officeDb, "homeowner_purchase_orders", "homeowner-order")));
+
+    // MA&G can curate every shared homeowner category surface, but cannot
+    // change estimate pricing or private account data.
+    await assertSucceeds(setDoc(doc(magDb, "inspiration_gallery", "mag-design"), {
+      title: "MA&G design",
+    }));
+    await assertSucceeds(setDoc(doc(magDb, "products", "mag-product"), {
+      title: "MA&G product",
+    }));
+    await assertSucceeds(setDoc(doc(magDb, "product_drafts", "mag-draft"), {
+      title: "MA&G draft",
+    }));
+    await assertSucceeds(setDoc(doc(magDb, "categories", "main_gate"), {
+      label: "Main Gates",
+    }));
+    await assertSucceeds(updateDoc(doc(magDb, "app_config", "home_owner_categories"), {
+      version: 12,
+    }));
+    await assertFails(updateDoc(doc(magDb, "app_config", "material_pricing"), {
+      version: 3,
+    }));
+    await assertFails(getDoc(doc(magDb, "saved_estimates", "homeowner-estimate")));
+
+    // General office roles do not inherit catalog curation. Elevated admins do.
+    await assertFails(setDoc(doc(officeDb, "products", "office-product"), {
+      title: "Not allowed",
+    }));
+    await assertSucceeds(setDoc(doc(adminDb, "products", "admin-product"), {
+      title: "Admin product",
+    }));
+    await assertSucceeds(updateDoc(doc(adminDb, "app_config", "material_pricing"), {
+      version: 3,
+    }));
+
+    // Fabricators retain their own private verification access and cannot
+    // curate the homeowner catalog.
+    await assertFails(setDoc(doc(ownerDb, "categories", "fabricator-category"), {
+      label: "Not allowed",
+    }));
 
     await assertFails(getDoc(doc(guestDb, "fabricators", OWNER)));
     await assertFails(updateDoc(
@@ -134,6 +242,34 @@ async function main() {
       ref(otherStorage, `fabricators/licenses/${OWNER}/cross-user.pdf`),
       validBytes,
       {contentType: "application/pdf"},
+    ));
+
+    const homeownerStorage = testEnv.authenticatedContext(HOMEOWNER).storage();
+    const operationId = "hop_secureoperation123456";
+    const proofPath = `homeowners/purchase_orders/payment_proofs/${HOMEOWNER}/${operationId}/proof.jpg`;
+    await assertSucceeds(uploadBytes(
+      ref(homeownerStorage, proofPath),
+      validBytes,
+      {
+        contentType: "image/jpeg",
+        customMetadata: {ownerUid: HOMEOWNER, clientOperationId: operationId},
+      },
+    ));
+    await assertFails(uploadBytes(
+      ref(homeownerStorage, `homeowners/purchase_orders/payment_proofs/${OTHER}/${operationId}/proof.jpg`),
+      validBytes,
+      {
+        contentType: "image/jpeg",
+        customMetadata: {ownerUid: OTHER, clientOperationId: operationId},
+      },
+    ));
+    await assertFails(uploadBytes(
+      ref(homeownerStorage, `homeowners/purchase_orders/payment_proofs/${HOMEOWNER}/${operationId}/forged.jpg`),
+      validBytes,
+      {
+        contentType: "image/jpeg",
+        customMetadata: {ownerUid: HOMEOWNER, clientOperationId: "wrong-operation"},
+      },
     ));
 
     console.log("Fabricator Firestore and Storage security rules passed.");

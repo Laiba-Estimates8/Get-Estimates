@@ -32,8 +32,9 @@ migrate_working_dir/
 .pub/
 /build/
 /coverage/
-# .env
-# .env.*
+# Local environment files may contain production credentials.
+.env
+.env.*
 !.env.example
 *.jks
 *.keystore
@@ -84,6 +85,8 @@ ANDROID_RELEASE_SIGNING.txt
 /apps/dashboard/.next/
 /apps/website/.env
 /apps/admin-panel/.env
+/backend/firebase/functions/.env*
+!/backend/firebase/functions/.env.example
 /apps/homeowner-app/.dart_tool/
 /apps/homeowner-app/build/
 /apps/homeowner-app/android/key.properties

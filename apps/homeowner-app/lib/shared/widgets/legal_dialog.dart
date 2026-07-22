@@ -13,7 +13,7 @@ By creating an account or using any part of the App, you confirm that you are at
 
 2. ABOUT THE APP
 
-Estimates is a home improvement estimation platform that connects home owners with fabricators across Pakistan. It enables users to generate detailed estimates for services including aluminum and UPVC windows, railings and grills, main gates, wardrobes, aluminum panels, and other fabrication work.
+Estimates is a home improvement estimation platform that connects home owners with fabricators across Pakistan. It enables users to generate detailed estimates for services including aluminum windows, railings and grills, main gates, wardrobes, aluminum panels, and other fabrication work.
 
 3. USER ACCOUNTS
 
