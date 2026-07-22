@@ -154,6 +154,7 @@ class _ProfileTabState extends State<_ProfileTab> {
   final _phone = TextEditingController();
   final _cnic = TextEditingController();
   final _address = TextEditingController();
+  final _dob = TextEditingController();
   final _salary = TextEditingController();
   bool _editMode = false;
   bool _saving = false;
@@ -166,6 +167,7 @@ class _ProfileTabState extends State<_ProfileTab> {
     _phone.dispose();
     _cnic.dispose();
     _address.dispose();
+    _dob.dispose();
     _salary.dispose();
     super.dispose();
   }
@@ -180,6 +182,8 @@ class _ProfileTabState extends State<_ProfileTab> {
     _phone.text = (d['phone'] as String?) ?? '';
     _cnic.text = (d['cnic'] as String?) ?? '';
     _address.text = (d['address'] as String?) ?? '';
+    final dob = _asDate(d['dateOfBirth']) ?? _asDate(d['dob']) ?? _asDate(d['birthday']);
+    _dob.text = dob == null ? '' : DateFormat('yyyy-MM-dd').format(dob);
     final salary =
         (d['baseSalary'] as num?)?.toDouble() ?? widget.baseSalary ?? 0;
     _salary.text = salary.toStringAsFixed(0);
@@ -229,6 +233,19 @@ class _ProfileTabState extends State<_ProfileTab> {
         'cnic': _cnic.text.trim(),
         'address': _address.text.trim(),
       };
+      final dob = _dob.text.trim();
+      if (dob.isNotEmpty) {
+        final parsed = DateTime.tryParse(dob);
+        if (parsed != null) {
+          payload['dateOfBirth'] = parsed;
+          payload['dob'] = parsed;
+          payload['birthday'] = parsed;
+        }
+      } else {
+        payload['dateOfBirth'] = FieldValue.delete();
+        payload['dob'] = FieldValue.delete();
+        payload['birthday'] = FieldValue.delete();
+      }
       if (widget.canEditSalary) {
         payload['baseSalary'] = double.tryParse(_salary.text.trim()) ?? 0.0;
       }
@@ -359,6 +376,29 @@ class _ProfileTabState extends State<_ProfileTab> {
                             icon: Icons.home_outlined,
                             maxLines: 2,
                           ),
+                          const SizedBox(height: 10),
+                          _EditInput(
+                            ctrl: _dob,
+                            label: 'Date of Birth',
+                            icon: Icons.cake_outlined,
+                            hintText: 'YYYY-MM-DD',
+                            onTap: () async {
+                              FocusScope.of(context).unfocus();
+                              final current = DateTime.tryParse(_dob.text.trim()) ?? DateTime.now();
+                              final picked = await showDatePicker(
+                                context: context,
+                                initialDate: current,
+                                firstDate: DateTime(1950),
+                                lastDate: DateTime.now(),
+                              );
+                              if (picked != null) {
+                                setState(() {
+                                  _dob.text = DateFormat('yyyy-MM-dd').format(picked);
+                                });
+                              }
+                            },
+                            readOnly: true,
+                          ),
                         ],
                       )
                     : Column(
@@ -386,6 +426,18 @@ class _ProfileTabState extends State<_ProfileTab> {
                             icon: Icons.home_outlined,
                             label: 'Address',
                             value: _textOrDash(d['address']),
+                          ),
+                          const SizedBox(height: 8),
+                          _InfoRow(
+                            icon: Icons.cake_outlined,
+                            label: 'Date of Birth',
+                            value: _textOrDash(
+                              _formatDob(
+                                _asDate(d['dateOfBirth']) ??
+                                    _asDate(d['dob']) ??
+                                    _asDate(d['birthday']),
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -1089,6 +1141,9 @@ class _EditInput extends StatelessWidget {
     required this.icon,
     this.keyboard,
     this.maxLines = 1,
+    this.hintText,
+    this.onTap,
+    this.readOnly = false,
   });
 
   final TextEditingController ctrl;
@@ -1096,6 +1151,9 @@ class _EditInput extends StatelessWidget {
   final IconData icon;
   final TextInputType? keyboard;
   final int maxLines;
+  final String? hintText;
+  final VoidCallback? onTap;
+  final bool readOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -1103,12 +1161,20 @@ class _EditInput extends StatelessWidget {
       controller: ctrl,
       keyboardType: keyboard,
       maxLines: maxLines,
+      readOnly: readOnly,
+      onTap: onTap,
       decoration: InputDecoration(
         labelText: label,
+        hintText: hintText,
         prefixIcon: Icon(icon, size: 18),
       ),
     );
   }
+}
+
+String _formatDob(DateTime? date) {
+  if (date == null) return 'â€”';
+  return DateFormat('dd MMM yyyy').format(date);
 }
 
 class _InfoRow extends StatelessWidget {

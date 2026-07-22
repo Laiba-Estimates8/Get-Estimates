@@ -40,6 +40,7 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
+  final _dateOfBirthController = TextEditingController();
   final _passwordController = TextEditingController(
     text: kDefaultEmployeePassword,
   );
@@ -69,6 +70,7 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
     _nameController.dispose();
     _emailController.dispose();
     _phoneController.dispose();
+    _dateOfBirthController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     _salaryController.dispose();
@@ -147,6 +149,7 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
         password: _passwordController.text,
         email: email,
         phone: phone,
+        dateOfBirth: DateTime.tryParse(_dateOfBirthController.text.trim()),
         baseSalary: double.tryParse(_salaryController.text.trim()) ?? 0,
       );
 
@@ -306,6 +309,52 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
                           if (digits.isEmpty) return null;
                           if (digits.length < 9 || digits.length > 12) {
                             return 'Enter a valid Pakistani phone number';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Date of birth — stored on the shared employee profile.
+                      TextFormField(
+                        controller: _dateOfBirthController,
+                        readOnly: true,
+                        decoration: InputDecoration(
+                          labelText: 'Date of Birth',
+                          hintText: 'Select employee date of birth',
+                          prefixIcon: const Icon(Icons.cake_outlined),
+                          suffixIcon: const Icon(Icons.calendar_month_outlined),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          filled: true,
+                          fillColor: Colors.grey[50],
+                        ),
+                        onTap: () async {
+                          final now = DateTime.now();
+                          final current =
+                              DateTime.tryParse(_dateOfBirthController.text) ??
+                              DateTime(now.year - 18, now.month, now.day);
+                          final picked = await showDatePicker(
+                            context: context,
+                            initialDate: current,
+                            firstDate: DateTime(1940),
+                            lastDate: DateTime(now.year, now.month, now.day),
+                          );
+                          if (picked != null) {
+                            _dateOfBirthController.text =
+                                '${picked.year.toString().padLeft(4, '0')}-'
+                                '${picked.month.toString().padLeft(2, '0')}-'
+                                '${picked.day.toString().padLeft(2, '0')}';
+                          }
+                        },
+                        validator: (value) {
+                          final text = (value ?? '').trim();
+                          if (text.isEmpty) return 'Date of birth is required';
+                          final parsed = DateTime.tryParse(text);
+                          if (parsed == null ||
+                              parsed.isAfter(DateTime.now())) {
+                            return 'Select a valid date of birth';
                           }
                           return null;
                         },
