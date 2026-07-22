@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -9,7 +9,7 @@
   <body>
     <main class="app-shell">
       <section class="hero">
-        <div class="brand-mark">✓</div>
+        <button id="brandMark" class="brand-mark" type="button" aria-label="Office Suite">OS</button>
         <div class="brand-copy">
           <h1>Office Suite</h1>
           <p>Attendance, break, fine tracking, and monthly reports</p>
@@ -17,47 +17,82 @@
         <button id="signOutBtn" class="link-btn hidden" type="button">Sign out</button>
       </section>
 
-      <section id="loginView" class="panel">
-        <div class="panel-head">
+      <section id="loginView" class="panel login-panel">
+        <div class="panel-head login-head">
           <div>
+            <div class="login-kicker">Welcome back</div>
             <h2>Sign in</h2>
-            <p>Use your office email, employee ID, or local work ID to unlock attendance controls.</p>
+            <p>Sign in with your work email from HR</p>
           </div>
           <span class="session-badge">30-day session</span>
         </div>
-        <div class="field-grid">
+        <div class="field-grid login-grid">
           <label class="field">
-            <span>Email</span>
-            <input id="emailInput" type="email" placeholder="name@getestimates.pk" />
+            <span>Work Email</span>
+            <div class="email-field">
+              <span class="email-icon" aria-hidden="true">👤</span>
+              <input id="emailInput" type="text" placeholder="laibaakram" autocomplete="username" />
+              <span class="email-suffix">@getestimates.pk</span>
+            </div>
           </label>
           <label class="field">
             <span>Password</span>
-            <input id="passwordInput" type="password" placeholder="••••••••" />
+            <input id="passwordInput" type="password" placeholder="••••••••" autocomplete="current-password" />
           </label>
         </div>
         <button id="loginBtn" class="primary-btn" type="button">Sign in</button>
         <p class="micro-copy">
           Session stays valid for 30 days. If it expires, you will be asked to log in again.
         </p>
-        <p id="loginMessage" class="message"></p>
+        <p id="loginMessage" class="message" role="status" aria-live="polite"></p>
       </section>
 
       <section id="appView" class="hidden">
         <nav class="tabs">
           <button class="tab active" data-tab="attendance" type="button">Attendance</button>
+          <button class="tab" data-tab="profile" type="button">Profile</button>
           <button class="tab" data-tab="break" type="button">Break</button>
           <button class="tab" data-tab="report" type="button">Report</button>
           <button class="tab" data-tab="fine" type="button">Fine Tracking</button>
         </nav>
 
         <section id="sessionBanner" class="banner"></section>
+        <p id="appMessage" class="message app-message" role="status" aria-live="polite"></p>
 
         <section id="attendanceTab" class="tab-panel"></section>
+        <section id="profileTab" class="tab-panel hidden"></section>
         <section id="breakTab" class="tab-panel hidden"></section>
         <section id="reportTab" class="tab-panel hidden"></section>
         <section id="fineTab" class="tab-panel hidden"></section>
       </section>
     </main>
+    <div id="birthdayModal" class="modal-overlay hidden" aria-hidden="true">
+      <div class="modal-card birthday-modal">
+        <button id="birthdayModalClose" class="modal-close" type="button" aria-label="Close birthday popup">&times;</button>
+        <div class="birthday-modal-hero">
+          <div class="birthday-modal-icon" aria-hidden="true">&#127874;</div>
+          <div>
+            <div id="birthdayModalKicker" class="birthday-modal-kicker">Birthday countdown</div>
+            <h2 id="birthdayModalTitle">Happy Birthday!</h2>
+            <p id="birthdayModalSubtitle">Wishing you a wonderful day filled with success and joy.</p>
+          </div>
+        </div>
+        <div class="birthday-modal-grid">
+          <div class="birthday-modal-stat">
+            <span class="stat-label">Countdown</span>
+            <strong id="birthdayModalCountdown">0d</strong>
+          </div>
+          <div class="birthday-modal-stat">
+            <span class="stat-label">Status</span>
+            <strong id="birthdayModalStatus">Birthday today</strong>
+          </div>
+        </div>
+        <div class="birthday-modal-note">
+          We're sending this greeting for the current birthday window so it stays visible and friendly.
+        </div>
+      </div>
+    </div>
     <script type="module" src="popup.js"></script>
   </body>
 </html>
+

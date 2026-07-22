@@ -269,6 +269,7 @@ class UserManagementService {
     List<String> roles = const <String>[],
     String email = '',
     String phone = '',
+    DateTime? dateOfBirth,
     double baseSalary = 0,
   }) async {
     final normalizedEmail = email.trim().toLowerCase();
@@ -342,6 +343,11 @@ class UserManagementService {
         'employeeId': employeeId,
         'email': loginEmail,
         'phone': phone,
+        if (dateOfBirth != null) ...{
+          'dateOfBirth': dateOfBirth,
+          'dob': dateOfBirth,
+          'birthday': dateOfBirth,
+        },
         'baseSalary': baseSalary,
         'isActive': true,
         'updatedAt': FieldValue.serverTimestamp(),
