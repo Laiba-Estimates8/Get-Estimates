@@ -27,6 +27,17 @@ export function homeownerPromotedCategoryForStorage(categoryId, subCategoryId = 
   ) ?? null;
 }
 
+export function withCanonicalHomeownerCategoryTag(tags, promotedId) {
+  const promoted = homeownerPromotedCategory(promotedId);
+  const values = Array.isArray(tags) ? tags : tags ? [tags] : [];
+  const normalized = values
+    .map((tag) => String(tag ?? "").trim())
+    .filter(Boolean)
+    .filter((tag) => !tag.toLowerCase().startsWith("home_category:"));
+  if (promoted) normalized.push(`home_category:${promoted.id}`);
+  return [...new Set(normalized)];
+}
+
 function normalizedCategoryToken(value) {
   return String(value ?? "")
     .trim()
@@ -200,12 +211,6 @@ export function rowMatchesHomeownerPromotedCategory(row, promotedId) {
     .map((tag) => String(tag).trim().toLowerCase())
     .filter((tag) => tag.startsWith("home_category:"));
 
-  // Canonical homeowner tags are written by the current admin publishing flow and are the
-  // strongest category signal. They must also classify legacy gallery rows that have no parent
-  // fields yet. When canonical tags exist, do not let descriptive/search tags leak the product
-  // into a sibling category.
-  if (canonicalTags.length > 0) return canonicalTags.includes(canonicalTag);
-
   const topLevelLabelMatches = topLevelPromotedIdsInTokens(parentLabelTokens);
   const childSubCategoryLabelMatches = childPromotedIdsInTokens(subCategoryLabelTokens);
   if (childSubCategoryLabelMatches.length > 0) {
@@ -214,6 +219,26 @@ export function rowMatchesHomeownerPromotedCategory(row, promotedId) {
 
   if (!promoted.subCategoryId && topLevelLabelMatches.length > 0) {
     return topLevelLabelMatches.length === 1 && topLevelLabelMatches[0] === promoted.id;
+  }
+
+  // Current publishing writes exactly one canonical route tag. Older rows may contain more than
+  // one after their category was changed. In that case, explicit structured storage metadata is
+  // authoritative; otherwise reject the ambiguous route instead of leaking into two modules.
+  const canonicalPromotedIds = [...new Set(
+    canonicalTags
+      .map((tag) => tag.slice("home_category:".length))
+      .filter((id) => homeownerPromotedCategory(id)),
+  )];
+  if (canonicalPromotedIds.length === 1) {
+    return canonicalTag === `home_category:${canonicalPromotedIds[0]}`;
+  }
+  if (canonicalPromotedIds.length > 1) {
+    const storedCategory = homeownerPromotedCategoryForStorage(
+      normalizedCategoryId,
+      String(row?.subCategoryId ?? "").trim(),
+    );
+    if (storedCategory) return storedCategory.id === promoted.id;
+    return false;
   }
 
   const childTitleMatches = childPromotedIdsInText(row, ["title", "name"]);

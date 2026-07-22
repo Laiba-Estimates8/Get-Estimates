@@ -26,6 +26,7 @@ import {
   homeownerPromotedCategory,
   homeownerPromotedCategoryForStorage,
   rowMatchesHomeownerPromotedCategory,
+  withCanonicalHomeownerCategoryTag,
 } from "../data/homeownerPromotedCategories.js";
 
 const INITIAL_GALLERY_FETCH_ITEMS = 120;
@@ -1476,12 +1477,10 @@ function InspirationGalleryManagePage() {
         editForm.mainCategoryId,
         editForm.subCategoryId,
       );
-      const tags = [
-        ...new Set([
-          ...parseTagsInput(editForm.tagsText),
-          ...(promoted ? [`home_category:${promoted.id}`] : []),
-        ]),
-      ];
+      const tags = withCanonicalHomeownerCategoryTag(
+        parseTagsInput(editForm.tagsText),
+        promoted?.id,
+      );
       const targetApps = [];
       if (editForm.targetHomeowner) targetApps.push("homeowner");
       if (editForm.targetFabricator) targetApps.push("fabricator");

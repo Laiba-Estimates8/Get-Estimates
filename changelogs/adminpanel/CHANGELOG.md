@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/admin-panel`.
 
 ## Latest Entries
 
+- [2026-07-22](./2026-07-22.md) - Corrected Wardrobe Panels routing and normalized canonical Homeowner category tags across admin save flows.
 - [2026-07-21](./2026-07-21.md) - Aligned Drafts with all 12 Homeowner categories and removed Architecture plot sizes from the filter.
 - [2026-07-20](./2026-07-20.md) - Fixed Drafts and Inspiration Gallery image fetching across backend image fields.
 - [2026-07-17](./2026-07-17.md) - Fixed Drafts edit saves and hero photo replacement persistence.

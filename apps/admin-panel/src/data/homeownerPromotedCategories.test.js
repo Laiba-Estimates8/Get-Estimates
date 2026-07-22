@@ -4,6 +4,7 @@ import {
   homeownerPromotedCategoryForStorage,
   homeownerPromotedCategoryForRow,
   rowMatchesHomeownerPromotedCategory,
+  withCanonicalHomeownerCategoryTag,
 } from "./homeownerPromotedCategories.js";
 
 const importedClothingWardrobeDraft = {
@@ -53,6 +54,35 @@ test("canonical promoted category tags continue to match", () => {
     tags: ["home_category:clothing_wardrobe"],
   };
   assert.equal(rowMatchesHomeownerPromotedCategory(row, "clothing_wardrobe"), true);
+});
+
+test("structured Wardrobe Panels metadata resolves conflicting canonical route tags", () => {
+  const row = {
+    categoryId: "wardrobe_panels",
+    category: "Wardrobe & Panels",
+    subCategoryId: "aluminum_panel",
+    subCategory: "Aluminum Panel",
+    tags: [
+      "Clothing Wardrobes",
+      "Wardrobe Panels",
+      "home_category:clothing_wardrobe",
+      "home_category:aluminum_panel",
+    ],
+  };
+
+  assert.equal(rowMatchesHomeownerPromotedCategory(row, "aluminum_panel"), true);
+  assert.equal(rowMatchesHomeownerPromotedCategory(row, "clothing_wardrobe"), false);
+  assert.equal(homeownerPromotedCategoryForRow(row)?.id, "aluminum_panel");
+});
+
+test("canonical tag normalization removes stale homeowner routes", () => {
+  assert.deepEqual(
+    withCanonicalHomeownerCategoryTag(
+      ["Wardrobe Panels", "home_category:clothing_wardrobe", "home_category:aluminum_panel"],
+      "aluminum_panel",
+    ),
+    ["Wardrobe Panels", "home_category:aluminum_panel"],
+  );
 });
 
 test("explicit Main Gate metadata is not overridden by an Entrance Door search tag", () => {

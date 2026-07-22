@@ -30,7 +30,10 @@ import railingsIconSvg from "../../../../apps/homeowner-app/assets/images/home_o
 import safetyGrillsTileIconSvg from "../../../../apps/homeowner-app/assets/images/home_owner_safety_grills_tile_icon.svg?raw";
 import architecturePlotIconSvg from "../../../../apps/homeowner-app/assets/images/home_owner_architecture_plot_icon.svg?raw";
 import { DEFAULT_SPACE_DESIGNER_ROOM_ICON_SVG } from "../data/spaceDesignerRoomIconsFromApp.js";
-import { homeownerPromotedCategory } from "../data/homeownerPromotedCategories.js";
+import {
+  homeownerPromotedCategory,
+  withCanonicalHomeownerCategoryTag,
+} from "../data/homeownerPromotedCategories.js";
 
 /** Aligns with homeowner app hub id (`railings_grills`). */
 const RAILINGS_GRILLS_MAIN_ID = "railings_grills";
@@ -1766,7 +1769,6 @@ function HomeownerCategoryModulePage() {
 
   const combinedTags = useMemo(() => {
     const all = [...derivedTags, ...productExtraTags];
-    all.push(`home_category:${routeCategoryId}`);
     if (mainCategoryId === "windows" && activeSubCategory?.id) {
       all.push(`window_type:${activeSubCategory.id}`);
     }
@@ -1785,7 +1787,7 @@ function HomeownerCategoryModulePage() {
     if (mainCategoryId === "architecture" && activeSubCategoryId) {
       all.push(`exterior_plot:${activeSubCategoryId}`);
     }
-    return [...new Set(all.map((t) => String(t ?? "").trim()).filter(Boolean))];
+    return withCanonicalHomeownerCategoryTag(all, routeCategoryId);
   }, [
     derivedTags,
     productExtraTags,
