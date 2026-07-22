@@ -200,6 +200,12 @@ export function rowMatchesHomeownerPromotedCategory(row, promotedId) {
     .map((tag) => String(tag).trim().toLowerCase())
     .filter((tag) => tag.startsWith("home_category:"));
 
+  // Canonical homeowner tags are written by the current admin publishing flow and are the
+  // strongest category signal. They must also classify legacy gallery rows that have no parent
+  // fields yet. When canonical tags exist, do not let descriptive/search tags leak the product
+  // into a sibling category.
+  if (canonicalTags.length > 0) return canonicalTags.includes(canonicalTag);
+
   const topLevelLabelMatches = topLevelPromotedIdsInTokens(parentLabelTokens);
   const childSubCategoryLabelMatches = childPromotedIdsInTokens(subCategoryLabelTokens);
   if (childSubCategoryLabelMatches.length > 0) {
@@ -228,7 +234,6 @@ export function rowMatchesHomeownerPromotedCategory(row, promotedId) {
     directlyMatchesPromotedSubcategory;
   if (!parentMatches) return false;
   if (!promoted.subCategoryId) {
-    if (canonicalTags.length > 0) return canonicalTags.includes(canonicalTag);
     const topLevelTagMatches = topLevelPromotedIdsInTokens(fallbackTagTokens);
     if (topLevelTagMatches.length > 0) {
       return topLevelTagMatches.length === 1 && topLevelTagMatches[0] === promoted.id;
@@ -246,8 +251,6 @@ export function rowMatchesHomeownerPromotedCategory(row, promotedId) {
 
   if (String(row?.subCategoryId ?? "").trim() === promoted.subCategoryId) return true;
   if (subCategoryTokens.size > 0) return false;
-
-  if (canonicalTags.length > 0) return canonicalTags.includes(canonicalTag);
 
   const titleMatches = promotedIdsInText(row, ["title", "name"], siblings);
   if (titleMatches.length === 1) return titleMatches[0] === promoted.id;

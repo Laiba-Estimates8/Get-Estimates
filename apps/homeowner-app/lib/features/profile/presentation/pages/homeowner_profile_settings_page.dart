@@ -5,6 +5,7 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_theme_controller.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/features/auth/presentation/navigation/homeowner_auth_gate.dart';
+import 'package:app/features/auth/presentation/widgets/homeowner_guest_phone_auth_sheet.dart';
 import 'package:app/features/profile/data/repositories/homeowner_profile_repository.dart';
 import 'package:app/features/profile/domain/entities/homeowner_profile_data.dart';
 import 'package:app/features/profile/presentation/cubit/homeowner_profile_cubit.dart';
@@ -172,16 +173,28 @@ class _HomeownerProfileView extends StatelessWidget {
 
   HomeownerProfileData _resolvedProfile(HomeownerProfileData? profile) {
     if (isGuestProfile) {
-      return const HomeownerProfileData(
-        name: 'Guest123',
-        phoneNumber: 'Not signed in',
-      );
+      return const HomeownerProfileData(name: 'Home Owner', phoneNumber: '');
     }
     return profile ??
         const HomeownerProfileData(
           name: 'User',
           phoneNumber: '+00 000 0000000',
         );
+  }
+
+  Future<void> _openLogin(BuildContext context) async {
+    _logAction('profile_login_pressed', AppRouter.homeOwnerProfile);
+    await showModalBottomSheet<HomeownerGuestAuthSheetResult>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => HomeownerGuestPhoneAuthSheet(
+        hostContext: context,
+        title: 'Log in to continue',
+        message: 'Enter your phone number to continue with OTP.',
+      ),
+    );
   }
 
   @override
@@ -265,6 +278,10 @@ class _HomeownerProfileView extends StatelessWidget {
                               children: [
                                 InkWell(
                                   onTap: () {
+                                    if (isGuestProfile) {
+                                      _openLogin(context);
+                                      return;
+                                    }
                                     _logAction(
                                       'profile_open_my_profile',
                                       AppRouter.homeOwnerMyProfile,
@@ -315,7 +332,7 @@ class _HomeownerProfileView extends StatelessWidget {
                                         ),
                                         child: Text(
                                           isGuestProfile
-                                              ? 'Guest'
+                                              ? 'Not signed in'
                                               : 'Home Owner',
                                           style: TextStyle(
                                             color: Colors.white,
@@ -352,76 +369,49 @@ class _HomeownerProfileView extends StatelessWidget {
                               ],
                             ),
                             SizedBox(height: data.sy(16)),
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.phone_outlined,
-                                  color: isDark
-                                      ? AppColors.darkText
-                                      : Colors.black,
-                                  size: data.sr(16),
-                                ),
-                                SizedBox(width: data.sx(12)),
-                                Text(
-                                  profile.phoneNumber,
-                                  style: TextStyle(
-                                    color: isDark
-                                        ? AppColors.darkText
-                                        : Colors.black,
-                                    fontSize: data.sp(14).clamp(12.0, 14.0),
+                            if (isGuestProfile)
+                              SizedBox(
+                                width: double.infinity,
+                                child: FilledButton(
+                                  onPressed: () => _openLogin(context),
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: AppColors.primaryGrStart,
+                                    foregroundColor: Colors.white,
+                                    minimumSize: Size.fromHeight(data.sy(44)),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(
+                                        data.sr(12),
+                                      ),
+                                    ),
                                   ),
+                                  child: const Text('Log in'),
                                 ),
-                              ],
-                            ),
-                            if (isGuestProfile) ...[
-                              SizedBox(height: data.sy(12)),
+                              )
+                            else
                               Row(
                                 children: [
                                   Icon(
-                                    Icons.email_outlined,
+                                    Icons.phone_outlined,
                                     color: isDark
                                         ? AppColors.darkText
                                         : Colors.black,
                                     size: data.sr(16),
                                   ),
                                   SizedBox(width: data.sx(12)),
-                                  Text(
-                                    'guest123@example.com',
-                                    style: TextStyle(
-                                      color: isDark
-                                          ? AppColors.darkText
-                                          : Colors.black,
-                                      fontSize: data.sp(14).clamp(12.0, 14.0),
+                                  Expanded(
+                                    child: Text(
+                                      profile.phoneNumber,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: isDark
+                                            ? AppColors.darkText
+                                            : Colors.black,
+                                        fontSize: data.sp(14).clamp(12.0, 14.0),
+                                      ),
                                     ),
                                   ),
                                 ],
                               ),
-                              SizedBox(height: data.sy(18)),
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: Text(
-                                  'About',
-                                  style: TextStyle(
-                                    color: isDark
-                                        ? AppColors.darkText
-                                        : Colors.black,
-                                    fontSize: data.sp(16).clamp(14.0, 16.0),
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                              SizedBox(height: data.sy(8)),
-                              Text(
-                                'Browse the homeowner experience, open the estimates saved on this device, and sign in when you want to sync projects, chat, or manage your account.',
-                                style: TextStyle(
-                                  color: isDark
-                                      ? AppColors.darkText
-                                      : Colors.black,
-                                  fontSize: data.sp(14).clamp(12.0, 14.0),
-                                  height: 1.45,
-                                ),
-                              ),
-                            ],
                           ],
                         ),
                       ),

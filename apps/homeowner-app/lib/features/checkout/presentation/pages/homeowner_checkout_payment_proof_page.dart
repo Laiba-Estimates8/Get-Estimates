@@ -3,9 +3,10 @@ import 'dart:io' show File;
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/checkout/data/services/checkout_payment_proof_error_reporter.dart';
+import 'package:app/features/checkout/data/services/homeowner_purchase_order_service.dart';
+import 'package:app/features/checkout/data/stores/cart_store.dart';
 import 'package:app/features/checkout/domain/entities/checkout_cart_item.dart';
 import 'package:app/features/checkout/domain/support/architecture_payment_terms.dart';
-import 'package:app/features/checkout/presentation/support/homeowner_checkout_feature_access.dart';
 import 'package:app/shared/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:flutter/material.dart';
@@ -13,7 +14,7 @@ import 'package:image_picker/image_picker.dart';
 
 /// After placing a bank-transfer order, collect a screenshot of the transaction.
 ///
-/// For now submission is UI-only (no upload). Cart is not cleared here.
+/// Submission uploads an owner-scoped proof and creates a pending server order.
 class HomeOwnerCheckoutPaymentProofPage extends StatefulWidget {
   const HomeOwnerCheckoutPaymentProofPage({
     super.key,
@@ -107,6 +108,8 @@ class HomeOwnerCheckoutPaymentProofPage extends StatefulWidget {
 class _HomeOwnerCheckoutPaymentProofPageState
     extends State<HomeOwnerCheckoutPaymentProofPage> {
   final ImagePicker _picker = ImagePicker();
+  final HomeownerPurchaseOrderService _purchaseOrderService =
+      const HomeownerPurchaseOrderService();
   String? _imagePath;
   bool _picking = false;
   bool _submitting = false;
@@ -133,9 +136,6 @@ class _HomeOwnerCheckoutPaymentProofPageState
     if (_imagePath == null || _submitting) return;
     setState(() => _submitting = true);
     try {
-      // Simulated upload until Storage + order attachment API is available.
-      await Future<void>.delayed(const Duration(milliseconds: 500));
-      if (!mounted) return;
       final checkoutLines = widget.cartItems.isNotEmpty
           ? widget.cartItems
           : widget.cartProductIds
@@ -149,18 +149,24 @@ class _HomeOwnerCheckoutPaymentProofPageState
                   ),
                 )
                 .toList(growable: false);
-      await HomeownerCheckoutFeatureAccess.completeCheckoutOrder(
-        checkoutLines,
-        architectureTermPaid: ArchitecturePaymentTerm.fromIndex(
-          widget.architecturePaymentTermIndex,
-        ),
+      final architectureTerm = ArchitecturePaymentTerm.fromIndex(
+        widget.architecturePaymentTermIndex,
       );
+      if (architectureTerm == null) {
+        throw StateError('A payment milestone is required.');
+      }
+      await _purchaseOrderService.submitBankTransferProof(
+        proofFile: File(_imagePath!),
+        items: checkoutLines,
+        architectureTerm: architectureTerm,
+      );
+      CartStore.instance.clear();
       if (!mounted) return;
       setState(() => _submitting = false);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Receipt received. We will verify your payment and confirm your order.',
+            'Receipt received. Your design will unlock after payment approval.',
           ),
           duration: Duration(seconds: 3),
         ),

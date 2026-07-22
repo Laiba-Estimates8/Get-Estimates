@@ -11,6 +11,7 @@ import 'package:app/features/estimates/shared/data/services/saved_estimate_cloud
 import 'package:app/features/estimates/shared/data/stores/saved_estimates_store.dart';
 import 'package:app/features/estimates/shared/domain/entities/estimate_draft.dart';
 import 'package:app/features/estimates/shared/domain/entities/saved_estimate.dart';
+import 'package:app/features/estimates/shared/domain/policies/saved_estimate_persistence_policy.dart';
 import 'package:app/features/estimates/shared/domain/repositories/saved_estimates_repository.dart';
 import 'package:app/shared/models/entity_sync_status.dart';
 import 'package:app/shared/models/homeowner_owner_scope.dart';
@@ -260,13 +261,19 @@ class SavedEstimatesRepositoryImpl implements SavedEstimatesRepository {
     if (nextFolderIconId != null && nextFolderIconId.isNotEmpty) {
       payload['folderIconId'] ??= nextFolderIconId;
     }
-    final boardEstimateMode =
-        payload['boardEstimateMode'] == true ||
-        designId.startsWith('board-estimate-');
+    final boardEstimateMode = SavedEstimatePersistencePolicy.isBoardOnly(
+      designId: designId,
+      detailPayload: payload,
+    );
     if (boardEstimateMode) {
       payload['boardEstimateMode'] = true;
     }
-    final syncStatus = scope.isUser && !boardEstimateMode
+    final shouldSyncToCloud = SavedEstimatePersistencePolicy.shouldSyncToCloud(
+      isSignedInUser: scope.isUser,
+      designId: designId,
+      detailPayload: payload,
+    );
+    final syncStatus = shouldSyncToCloud
         ? (existing == null || existing.remoteId == null
               ? EntitySyncStatus.pendingCreate
               : EntitySyncStatus.pendingUpdate)
@@ -282,7 +289,7 @@ class SavedEstimatesRepositoryImpl implements SavedEstimatesRepository {
       syncStatus: syncStatus,
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
-      syncedAt: scope.isUser && !boardEstimateMode ? existing?.syncedAt : now,
+      syncedAt: shouldSyncToCloud ? existing?.syncedAt : now,
     );
     await _localDatasource.upsertSavedEstimate(model);
     if (triggerGlow) {
@@ -290,7 +297,7 @@ class SavedEstimatesRepositoryImpl implements SavedEstimatesRepository {
     }
     if (boardEstimateMode) {
       await _cancelSyncTasksForEstimate(ownerScope: scope, localId: designId);
-    } else if (scope.isUser) {
+    } else if (shouldSyncToCloud) {
       await _replaceSyncTasksForEstimate(
         ownerScope: scope,
         localId: designId,

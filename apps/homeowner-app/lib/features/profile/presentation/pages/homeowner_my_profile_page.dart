@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:app/app/router/app_router.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/features/checkout/data/stores/user_purchased_assets_store.dart';
+import 'package:app/features/checkout/data/services/homeowner_purchase_order_service.dart';
 import 'package:app/features/estimates/shared/domain/entities/saved_estimate.dart';
 import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_feature_access.dart';
 import 'package:app/features/inspiration_gallery/data/stores/design_wishlist_store.dart';
@@ -34,9 +35,12 @@ class HomeownerMyProfilePage extends StatefulWidget {
 }
 
 class _HomeownerMyProfilePageState extends State<HomeownerMyProfilePage> {
+  late final Stream<List<HomeownerPurchaseOrderStatus>> _purchaseOrders;
+
   @override
   void initState() {
     super.initState();
+    _purchaseOrders = const HomeownerPurchaseOrderService().watchMyOrders();
     PurchasedAssetsStore.instance.ensureFirebaseSyncStarted();
     DesignWishlist.instance.savedDesignsListenable.addListener(_refreshAuxData);
     PurchasedAssetsStore.instance.assetsListenable.addListener(_refreshAuxData);
@@ -168,6 +172,7 @@ class _HomeownerMyProfilePageState extends State<HomeownerMyProfilePage> {
                                   _TransactionHistorySection(
                                     data: data,
                                     transactions: purchasedAssetTransactions,
+                                    pendingOrders: _purchaseOrders,
                                   ),
                                 ],
                               ),
@@ -469,10 +474,12 @@ class _TransactionHistorySection extends StatelessWidget {
   const _TransactionHistorySection({
     required this.data,
     required this.transactions,
+    required this.pendingOrders,
   });
 
   final ResponsivePageData data;
   final List<PurchasedAssetMeta> transactions;
+  final Stream<List<HomeownerPurchaseOrderStatus>> pendingOrders;
 
   static final NumberFormat _pkrFormatter = NumberFormat('#,##0');
   static final DateFormat _dateFormatter = DateFormat('dd MMM yyyy');
@@ -525,54 +532,88 @@ class _TransactionHistorySection extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          if (transactions.isEmpty)
-            TactileCard(
-              onTap: null,
-              color: isDark
-                  ? AppColors.darkSurface.withValues(alpha: 0.7)
-                  : Colors.white.withValues(alpha: 0.9),
-              border: Border.all(
-                color: isDark
-                    ? AppColors.darkBorder.withValues(alpha: 0.5)
-                    : const Color(0xFFE5ECE8),
-                width: 1,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(
-                  'No asset purchases yet',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
+          StreamBuilder<List<HomeownerPurchaseOrderStatus>>(
+            stream: pendingOrders,
+            builder: (context, snapshot) {
+              final orders = snapshot.data ?? const [];
+              final visibleOrders = orders
+                  .where((order) => order.status != 'approved')
+                  .toList(growable: false);
+              if (visibleOrders.isEmpty && transactions.isEmpty) {
+                return TactileCard(
+                  onTap: null,
+                  color: isDark
+                      ? AppColors.darkSurface.withValues(alpha: 0.7)
+                      : Colors.white.withValues(alpha: 0.9),
+                  border: Border.all(
                     color: isDark
-                        ? AppColors.darkMutedText
-                        : const Color(0xFF8C95A3),
-                    fontSize: data.sp(13.5).clamp(12.0, 13.5),
-                    fontWeight: FontWeight.w600,
+                        ? AppColors.darkBorder.withValues(alpha: 0.5)
+                        : const Color(0xFFE5ECE8),
+                    width: 1,
                   ),
-                ),
-              ),
-            )
-          else
-            ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: transactions.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 12),
-              itemBuilder: (context, index) {
-                final asset = transactions[index];
-                return _TransactionHistoryCard(
-                  data: data,
-                  title: asset.title,
-                  subtitle: asset.subtitle.trim().isEmpty
-                      ? asset.productId
-                      : asset.subtitle,
-                  amount: _amountLabel(asset),
-                  date: _dateLabel(asset),
-                  status: _statusLabel(asset),
-                  isPartial: asset.hasOutstandingArchitectureTerm2,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Text(
+                      snapshot.connectionState == ConnectionState.waiting
+                          ? 'Loading transactions…'
+                          : 'No asset purchases yet',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: isDark
+                            ? AppColors.darkMutedText
+                            : const Color(0xFF8C95A3),
+                        fontSize: data.sp(13.5).clamp(12.0, 13.5),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
                 );
-              },
-            ),
+              }
+              return Column(
+                children: [
+                  for (final order in visibleOrders) ...[
+                    _TransactionHistoryCard(
+                      data: data,
+                      title: order.title,
+                      subtitle:
+                          'Architecture · Term ${order.architectureTermIndex}',
+                      amount: order.totalDuePkr <= 0
+                          ? 'PKR --'
+                          : 'PKR ${_pkrFormatter.format(order.totalDuePkr)}',
+                      date: order.submittedAt == null
+                          ? 'Submitted'
+                          : _dateFormatter.format(order.submittedAt!),
+                      status: order.status == 'rejected'
+                          ? 'Needs attention'
+                          : 'Under review',
+                      isPartial: true,
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  ListView.separated(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: transactions.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
+                    itemBuilder: (context, index) {
+                      final asset = transactions[index];
+                      return _TransactionHistoryCard(
+                        data: data,
+                        title: asset.title,
+                        subtitle: asset.subtitle.trim().isEmpty
+                            ? asset.productId
+                            : asset.subtitle,
+                        amount: _amountLabel(asset),
+                        date: _dateLabel(asset),
+                        status: _statusLabel(asset),
+                        isPartial: asset.hasOutstandingArchitectureTerm2,
+                      );
+                    },
+                  ),
+                ],
+              );
+            },
+          ),
         ],
       ),
     );

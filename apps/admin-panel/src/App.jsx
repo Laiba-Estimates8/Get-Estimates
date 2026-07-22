@@ -1,28 +1,30 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { doc, getDoc } from "firebase/firestore";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { watchAuth } from "./firebase/auth";
 import { db } from "./firebase/config";
 import AdminLayout from "./components/AdminLayout";
 import ProtectedRoute from "./components/ProtectedRoute";
-import DashboardPage from "./pages/DashboardPage";
-import InspirationGalleryManagePage from "./pages/InspirationGalleryManagePage";
-import HomeownerCategoryModulePage from "./pages/HomeownerCategoryModulePage";
 import LoginPage from "./pages/LoginPage";
-import PricingsPage from "./pages/PricingsPage";
-import BidsPage from "./pages/BidsPage";
-import MessagesPage from "./pages/MessagesPage";
-import VettingRequestPage from "./pages/VettingRequestPage";
-import ContactRequestPage from "./pages/ContactRequestPage";
-import SocialMediaTrackingPage from "./pages/SocialMediaTrackingPage";
-import QrCodeTrackingPage from "./pages/QrCodeTrackingPage";
-import SupportPage from "./pages/SupportPage";
-import FabricatorPage from "./pages/FabricatorPage";
-import RegisteredUsersPage from "./pages/RegisteredUsersPage";
-import UsersPage from "./pages/UsersPage";
-import BlogPostsPage from "./pages/BlogPostsPage";
-import CategoryImageMigrationPage from "./pages/CategoryImageMigrationPage";
-import DraftModule from "./components/DraftModule";
+
+const DashboardPage = lazy(() => import("./pages/DashboardPage"));
+const InspirationGalleryManagePage = lazy(() => import("./pages/InspirationGalleryManagePage"));
+const HomeownerCategoryModulePage = lazy(() => import("./pages/HomeownerCategoryModulePage"));
+const PricingsPage = lazy(() => import("./pages/PricingsPage"));
+const BidsPage = lazy(() => import("./pages/BidsPage"));
+const MessagesPage = lazy(() => import("./pages/MessagesPage"));
+const VettingRequestPage = lazy(() => import("./pages/VettingRequestPage"));
+const ContactRequestPage = lazy(() => import("./pages/ContactRequestPage"));
+const SocialMediaTrackingPage = lazy(() => import("./pages/SocialMediaTrackingPage"));
+const QrCodeTrackingPage = lazy(() => import("./pages/QrCodeTrackingPage"));
+const SupportPage = lazy(() => import("./pages/SupportPage"));
+const FabricatorPage = lazy(() => import("./pages/FabricatorPage"));
+const RegisteredUsersPage = lazy(() => import("./pages/RegisteredUsersPage"));
+const UsersPage = lazy(() => import("./pages/UsersPage"));
+const BlogPostsPage = lazy(() => import("./pages/BlogPostsPage"));
+const CategoryImageMigrationPage = lazy(() => import("./pages/CategoryImageMigrationPage"));
+const DraftModule = lazy(() => import("./components/DraftModule"));
+const HomeownerPurchaseOrdersPage = lazy(() => import("./pages/HomeownerPurchaseOrdersPage"));
 
 const PROJECT_OWNER_UID = "s2agUHKHhqgYRK8RVCRP60Axqvk2";
 
@@ -59,6 +61,24 @@ function FullAdminRoute({ user, userProfile, children }) {
     return <Navigate to="/social-media-tracking" replace />;
   }
   return <Navigate to="/login" replace />;
+}
+
+function PaymentReviewRoute({ user, userProfile, children }) {
+  if (
+    user?.uid === PROJECT_OWNER_UID ||
+    userProfile?.isAdmin === true ||
+    userHasAnyRole(userProfile, [
+      "superadmin",
+      "super_admin",
+      "cto",
+      "operationsmanager",
+      "admin",
+      "financeaccounts",
+    ])
+  ) {
+    return children;
+  }
+  return <Navigate to="/" replace />;
 }
 
 function App() {
@@ -135,7 +155,18 @@ function App() {
   }
 
   return (
-    <Routes>
+    <Suspense
+      fallback={
+        <main className="flex min-h-screen items-center justify-center bg-[var(--admin-bg-deep)]">
+          <div
+            className="h-10 w-10 animate-spin rounded-full border-2 border-[var(--admin-border)] border-t-[var(--admin-accent)]"
+            role="status"
+            aria-label="Loading page"
+          />
+        </main>
+      }
+    >
+      <Routes>
       <Route
         path="/login"
         element={user ? <Navigate to="/" replace /> : <LoginPage />}
@@ -181,6 +212,14 @@ function App() {
             <FullAdminRoute user={user} userProfile={userProfile}>
               <PricingsPage />
             </FullAdminRoute>
+          }
+        />
+        <Route
+          path="homeowner-payments"
+          element={
+            <PaymentReviewRoute user={user} userProfile={userProfile}>
+              <HomeownerPurchaseOrdersPage />
+            </PaymentReviewRoute>
           }
         />
         <Route
@@ -300,7 +339,8 @@ function App() {
       </Route>
 
       <Route path="*" element={<Navigate to={user ? "/" : "/login"} replace />} />
-    </Routes>
+      </Routes>
+    </Suspense>
   );
 }
 

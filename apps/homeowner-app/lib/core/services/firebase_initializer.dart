@@ -154,15 +154,17 @@ class FirebaseInitializer {
             : const AndroidPlayIntegrityProvider(),
         providerApple: kDebugMode
             ? const AppleDebugProvider()
-            : const AppleDeviceCheckProvider(),
+            : const AppleAppAttestWithDeviceCheckFallbackProvider(),
       );
       appDebugLog(
         '[FirebaseInitializer] FirebaseAppCheck activated: '
         'androidProvider=${kDebugMode ? 'debug' : 'playIntegrity'} '
-        'appleProvider=${kDebugMode ? 'debug' : 'deviceCheck'}',
+        'appleProvider=${kDebugMode ? 'debug' : 'appAttestWithDeviceCheckFallback'}',
       );
     } catch (e, st) {
-      appDebugLog('[FirebaseInitializer] FirebaseAppCheck activation failed: $e');
+      appDebugLog(
+        '[FirebaseInitializer] FirebaseAppCheck activation failed: $e',
+      );
       appDebugStack(stackTrace: st);
       await _reportMonitoringError(
         'FirebaseAppCheck activation failed',
@@ -265,11 +267,9 @@ class FirebaseInitializer {
       );
     }
 
-    // NotificationService initialization (which requests notification
-    // permissions) is intentionally deferred until after the native splash is
-    // handed off to Flutter so the permission prompt doesn't appear before
-    // the splash. See SplashPage where NotificationService is initialized
-    // and runtime permissions are requested.
+    // NotificationService initializes after the native splash without showing
+    // a permission prompt. Permission is requested contextually when an
+    // authenticated user opens Notifications.
 
     // Keep debug workflow smooth; report fatal errors in profile/release.
     // Network/image load failures are common and must not count as app crashes.

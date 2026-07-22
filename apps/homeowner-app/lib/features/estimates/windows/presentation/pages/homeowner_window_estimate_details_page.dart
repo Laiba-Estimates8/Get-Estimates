@@ -371,7 +371,6 @@ class _HomeOwnerWindowEstimateDetailsPageState
     int selectedIndex = 0;
     List<Map<String, dynamic>>? incomingEstimates;
     String? companyFromRoute;
-    String? materialOriginFromRoute;
     if (rawArgs is int) {
       requestedCount = rawArgs;
     } else {
@@ -396,14 +395,10 @@ class _HomeOwnerWindowEstimateDetailsPageState
             .map((item) => Map<String, dynamic>.from(item))
             .toList();
       }
-      final fromMaterial = RouteArgs.string(args, 'materialType');
-      if (fromMaterial != null && fromMaterial.trim().isNotEmpty) {
-        _selectedMaterial = _galleryFirstToSummary
-            ? 'Aluminum'
-            : fromMaterial.trim();
-      }
+      // The production Windows flow is Aluminum-only. Keep accepting legacy
+      // rows below for read compatibility, but never create a new uPVC route.
+      _selectedMaterial = 'Aluminum';
       companyFromRoute = RouteArgs.string(args, 'company');
-      materialOriginFromRoute = RouteArgs.string(args, 'materialOrigin');
       final en = RouteArgs.string(args, 'estimateName');
       if (en != null && en.trim().isNotEmpty) {
         _flowEstimateName = en.trim();
@@ -446,31 +441,6 @@ class _HomeOwnerWindowEstimateDetailsPageState
       _selectedCompany = resolved;
       for (final d in _windowDrafts) {
         d.company = resolved;
-      }
-    }
-    // UPVC material origin is chosen on the prior screen.
-    if (incomingEstimates == null &&
-        _selectedMaterial == 'UPVC' &&
-        materialOriginFromRoute != null &&
-        materialOriginFromRoute.trim().isNotEmpty) {
-      final resolved = normalizeUpvcMaterialOrigin(
-        materialOriginFromRoute.trim(),
-      );
-      _selectedMaterialOrigin = resolved;
-      for (final d in _windowDrafts) {
-        d.materialOrigin = resolved;
-      }
-    }
-    if (incomingEstimates == null && _selectedMaterial == 'UPVC') {
-      final anyOrigin = _windowDrafts.any(
-        (d) => d.materialOrigin.trim().isNotEmpty,
-      );
-      if (!anyOrigin) {
-        final fallback = kUpvcMaterialOriginOptions.first;
-        _selectedMaterialOrigin = fallback;
-        for (final d in _windowDrafts) {
-          d.materialOrigin = fallback;
-        }
       }
     }
     if (incomingEstimates == null && _selectedMaterial == 'Aluminum') {
@@ -1923,7 +1893,6 @@ class _WindowEstimateDraft {
     required this.hasMesh,
     required this.materialOrigin,
     required this.company,
-    required this.frameWidth,
     required this.frameColorIndex,
     required this.glassType,
     required this.glassColorIndex,
@@ -1943,7 +1912,6 @@ class _WindowEstimateDraft {
       hasMesh: false,
       materialOrigin: '',
       company: '',
-      frameWidth: '',
       frameColorIndex: -1,
       glassType: '',
       glassColorIndex: -1,
@@ -1981,7 +1949,6 @@ class _WindowEstimateDraft {
       georgianBarDesignIndex: georgianDesign,
       hasMesh: _boolFromJson(json['has_mesh'] ?? json['mesh']),
       company: (json['company'] ?? defaults.company).toString(),
-      frameWidth: (json['frame_width'] ?? defaults.frameWidth).toString(),
       materialOrigin: normalizeUpvcMaterialOrigin(
         (json['material_origin'] ?? '').toString(),
       ),
@@ -2008,7 +1975,6 @@ class _WindowEstimateDraft {
   bool hasMesh;
   String materialOrigin;
   String company;
-  String frameWidth;
   int frameColorIndex;
   String glassType;
   int glassColorIndex;
@@ -2030,7 +1996,6 @@ class _WindowEstimateDraft {
       'has_mesh': windowTypeId == 'fixed_window' ? false : hasMesh,
       'company': company,
       'material_origin': materialOrigin,
-      'frame_width': frameWidth,
       'frame_color_index': frameColorIndex,
       'glass_type': glassType,
       'glass_color_index': glassColorIndex,

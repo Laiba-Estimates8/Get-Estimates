@@ -218,7 +218,7 @@ Future<void> _navigateHomeQuickTab(
     case 'ceilings':
       await AppRouter.push(context, AppRouter.homeOwnerCeilings);
       return;
-    case 'home_third_architecture':
+    case 'architecture':
       await AppRouter.push(context, AppRouter.homeOwnerExteriorPlotSizes);
       return;
     case 'home_third_furnishing':
@@ -675,7 +675,7 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
 
   /// For the profile chip; does not run on the scroll path (parent reads once per frame).
   String _resolvedHeaderProfileName() {
-    if (_uid == null) return 'User';
+    if (_uid == null) return 'Home Owner';
     final fromDoc = _userDocDisplayName;
     if (fromDoc != null && fromDoc.isNotEmpty) return fromDoc;
     final dn =
@@ -4162,20 +4162,40 @@ class _VerifiedFabricatorsSectionState
             padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
             child: SizedBox(
               height: titleH,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'Verified Fabricators',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? AppColors.darkText
-                        : const Color(0xFF111827),
-                    fontSize: data.sp(18).clamp(16.0, 19.0),
-                    fontWeight: FontWeight.w700,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Verified Fabricators',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? AppColors.darkText
+                            : const Color(0xFF111827),
+                        fontSize: data.sp(18).clamp(16.0, 19.0),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
-                ),
+                  IconButton(
+                    onPressed: () => AppRouter.push(
+                      context,
+                      AppRouter.homeOwnerVerifiedFabricators,
+                    ),
+                    padding: EdgeInsets.zero,
+                    constraints: BoxConstraints.tightFor(
+                      width: titleH,
+                      height: titleH,
+                    ),
+                    tooltip: 'View all verified fabricators',
+                    icon: Icon(
+                      Icons.arrow_forward_rounded,
+                      size: data.sr(20).clamp(18.0, 22.0),
+                      color: AppColors.primaryGrStart,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
