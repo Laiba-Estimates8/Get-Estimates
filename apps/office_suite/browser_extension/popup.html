@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Office Suite Attendance</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <section class="hero">
+        <div class="brand-mark">✓</div>
+        <div class="brand-copy">
+          <h1>Office Suite</h1>
+          <p>Attendance, break, fine tracking, and monthly reports</p>
+        </div>
+        <button id="signOutBtn" class="link-btn hidden" type="button">Sign out</button>
+      </section>
+
+      <section id="loginView" class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Sign in</h2>
+            <p>Use your office email, employee ID, or local work ID to unlock attendance controls.</p>
+          </div>
+          <span class="session-badge">30-day session</span>
+        </div>
+        <div class="field-grid">
+          <label class="field">
+            <span>Email</span>
+            <input id="emailInput" type="email" placeholder="name@getestimates.pk" />
+          </label>
+          <label class="field">
+            <span>Password</span>
+            <input id="passwordInput" type="password" placeholder="••••••••" />
+          </label>
+        </div>
+        <button id="loginBtn" class="primary-btn" type="button">Sign in</button>
+        <p class="micro-copy">
+          Session stays valid for 30 days. If it expires, you will be asked to log in again.
+        </p>
+        <p id="loginMessage" class="message"></p>
+      </section>
+
+      <section id="appView" class="hidden">
+        <nav class="tabs">
+          <button class="tab active" data-tab="attendance" type="button">Attendance</button>
+          <button class="tab" data-tab="break" type="button">Break</button>
+          <button class="tab" data-tab="report" type="button">Report</button>
+          <button class="tab" data-tab="fine" type="button">Fine Tracking</button>
+        </nav>
+
+        <section id="sessionBanner" class="banner"></section>
+
+        <section id="attendanceTab" class="tab-panel"></section>
+        <section id="breakTab" class="tab-panel hidden"></section>
+        <section id="reportTab" class="tab-panel hidden"></section>
+        <section id="fineTab" class="tab-panel hidden"></section>
+      </section>
+    </main>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

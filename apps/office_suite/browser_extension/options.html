@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Office Suite Attendance Options</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="popup">
+      <section class="header">
+        <div class="logo">✓</div>
+        <div>
+          <h1>Office Suite Options</h1>
+          <p>Configure the extension base URL and app shortcut.</p>
+        </div>
+      </section>
+
+      <section class="panel">
+        <label for="baseUrl">Office Suite URL</label>
+        <input id="baseUrl" type="url" placeholder="https://office.getestimates.pk" />
+        <p class="hint">This URL opens when the app or attendance shortcut is used.</p>
+      </section>
+
+      <section class="actions">
+        <button id="save" class="primary">Save</button>
+        <button id="test" class="secondary">Test Attendance</button>
+      </section>
+
+      <section class="panel status">
+        <span class="title">Status</span>
+        <strong id="statusValue">Ready</strong>
+      </section>
+    </main>
+    <script src="options.js"></script>
+  </body>
+</html>

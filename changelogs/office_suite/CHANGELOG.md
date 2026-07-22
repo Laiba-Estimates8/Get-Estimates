@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/office_suite`.
 
 ## Latest Entries
 
+- [2026-07-22](./2026-07-22.md) - Restored the browser extension scaffold and rebuilt it into a full attendance workspace with login, break, report, and fine tracking.
 - [2026-07-20](./2026-07-20.md) - Moved Fabricator KYC and subscription payment review onto private, server-authorized workflows.
 - [2026-07-10](./2026-07-10.md) - Aligned office vendor and QC views with the single shared `FWC-*` work-category contract.
 - [2026-07-08](./2026-07-08.md) - Added the Office Suite logging prompt pack, completed logger verification, and turned chat support conversations into full-page workspaces.
@@ -13,7 +14,6 @@ This folder tracks day-wise changes for `apps/office_suite`.
 - [2026-07-02](./2026-07-02.md) - Fixed the attendance day rollover so yesterday's open shift no longer blocks today's check-in and check-out flow.
 - [2026-07-01](./2026-07-01.md) - Aligned Office Suite local Firebase files with the shared root Firestore and Storage rules plus production project metadata.
 - [2026-06-30](./2026-06-30.md) - Rewired fabricator approval and expanded shared Firestore multi-role compatibility for office staff using the production Firebase role model.
-- [2027-06-30](./2027-06-30.md) - Introduced app-specific changelog tracking and aligned future work to the shared Flutter architecture rules.
 
 ## Rules
 
