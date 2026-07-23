@@ -147,7 +147,7 @@ void main() async {
   
   await ErrorMonitoringService().init(
     apiUrl: 'https://monitoring-backend-xxxxxxxxxxxxx.run.app',  // Your backend URL
-    apiKey: 'monitoring-sdk-default-key-change-in-production',
+    apiKey: '<MONITORING_SDK_API_KEY>',
     appName: 'GetEstimates-Homeowner',
     appVersion: '1.0.0',
   );
@@ -212,7 +212,7 @@ curl http://localhost:8080/health
 ```bash
 curl -X POST http://localhost:8080/api/v1/errors/report \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer monitoring-sdk-default-key-change-in-production" \
+  -H "Authorization: Bearer <MONITORING_SDK_API_KEY>" \
   -d '{
     "message": "Test error from local",
     "severity": "high",

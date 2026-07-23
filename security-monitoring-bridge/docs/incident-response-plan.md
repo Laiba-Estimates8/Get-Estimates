@@ -17,7 +17,7 @@
 
 ## 2. Incident Detection Sources
 
-- **Monitoring Dashboard:** https://dashboard-eight-rho-74.vercel.app
+- **Monitoring Dashboard:** https://monitoring.getestimates.pk
 - **Backend Health:** https://monitoring-backend-75jmi7fe7q-uc.a.run.app/health
 - **Firebase Console:** Firestore error collection
 - **CloudFlare:** DDoS / WAF alerts

@@ -99,6 +99,23 @@ void main() {
       );
     });
 
+    test('reads the hinged-window fly mesh tag', () {
+      expect(
+        WindowProductTagDefaults.hasMesh(
+          technicalTags: const ['window_fly_mesh:yes'],
+          displayTags: const ['Zigzag Fly Mesh: Yes'],
+        ),
+        isTrue,
+      );
+      expect(
+        WindowProductTagDefaults.hasMesh(
+          technicalTags: const ['window_fly_mesh:no'],
+          displayTags: const [],
+        ),
+        isFalse,
+      );
+    });
+
     test('reads panel count and defaults fixed windows to one panel', () {
       expect(
         WindowProductTagDefaults.panelCount(const [

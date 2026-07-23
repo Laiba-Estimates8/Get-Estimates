@@ -108,8 +108,18 @@ class WindowProductTagDefaults {
       ...displayTags,
     ].map((tag) => tag.toLowerCase().trim());
     for (final tag in tags) {
-      if (tag == 'window_mesh:yes' || tag == 'mesh: yes') return true;
-      if (tag == 'window_mesh:no' || tag == 'mesh: no') return false;
+      if (tag == 'window_mesh:yes' ||
+          tag == 'window_fly_mesh:yes' ||
+          tag == 'mesh: yes' ||
+          tag == 'zigzag fly mesh: yes') {
+        return true;
+      }
+      if (tag == 'window_mesh:no' ||
+          tag == 'window_fly_mesh:no' ||
+          tag == 'mesh: no' ||
+          tag == 'zigzag fly mesh: no') {
+        return false;
+      }
     }
     return false;
   }

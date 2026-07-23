@@ -23,10 +23,11 @@ import {
 import { formatDate, toFriendlyError } from "../utils/format";
 import {
   HOMEOWNER_PROMOTED_CATEGORIES,
+  homeownerCanonicalStorageFields,
   homeownerPromotedCategory,
   homeownerPromotedCategoryForStorage,
   rowMatchesHomeownerPromotedCategory,
-  withCanonicalHomeownerCategoryTag,
+  withHomeownerCategoryContractTags,
 } from "../data/homeownerPromotedCategories.js";
 
 const INITIAL_GALLERY_FETCH_ITEMS = 120;
@@ -411,6 +412,8 @@ function promotedCategoryForGalleryRow(row) {
         promoted.label,
         promoted.subCategoryId,
         `home_category_${promoted.id}`,
+        promoted.canonicalTagId ? `home_category_${promoted.canonicalTagId}` : "",
+        ...(promoted.legacyCanonicalTagIds ?? []).map((id) => `home_category_${id}`),
       ]
         .map(normalizedCategoryToken)
         .filter(Boolean);
@@ -1477,10 +1480,18 @@ function InspirationGalleryManagePage() {
         editForm.mainCategoryId,
         editForm.subCategoryId,
       );
-      const tags = withCanonicalHomeownerCategoryTag(
-        parseTagsInput(editForm.tagsText),
+      const canonicalStorage = homeownerCanonicalStorageFields(
         promoted?.id,
+        {
+          subCategoryId: editForm.subCategoryId,
+          subCategoryLabel: sub?.label ?? editItem.subCategory ?? "",
+        },
       );
+      const tags = withHomeownerCategoryContractTags(parseTagsInput(editForm.tagsText), {
+        promotedId: promoted?.id,
+        categoryId: editForm.mainCategoryId,
+        subCategoryId: editForm.subCategoryId,
+      });
       const targetApps = [];
       if (editForm.targetHomeowner) targetApps.push("homeowner");
       if (editForm.targetFabricator) targetApps.push("fabricator");
@@ -1568,10 +1579,30 @@ function InspirationGalleryManagePage() {
         description: nextDescription,
         descriptionText: nextDescription,
         descriptionHtml: nextDescriptionHtml || (nextDescription === originalDescription ? editItem.descriptionHtml || "" : ""),
-        categoryId: editForm.mainCategoryId,
-        category: main?.label ?? editItem.category ?? "General",
-        subCategoryId: editForm.subCategoryId,
-        subCategory: sub?.label ?? editItem.subCategory ?? "",
+        categoryId:
+          canonicalStorage?.categoryId ?? editForm.mainCategoryId,
+        category:
+          canonicalStorage?.category ??
+          main?.label ??
+          editItem.category ??
+          "General",
+        categoryLabel:
+          canonicalStorage?.categoryLabel ??
+          main?.label ??
+          editItem.categoryLabel ??
+          "General",
+        subCategoryId:
+          canonicalStorage?.subCategoryId ?? editForm.subCategoryId,
+        subCategory:
+          canonicalStorage?.subCategory ??
+          sub?.label ??
+          editItem.subCategory ??
+          "",
+        subCategoryLabel:
+          canonicalStorage?.subCategoryLabel ??
+          sub?.label ??
+          editItem.subCategoryLabel ??
+          "",
         tags,
         tag: tags[0] ?? editItem.tag ?? "General",
         status: editForm.status,

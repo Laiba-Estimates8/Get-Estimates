@@ -39,6 +39,10 @@ const MANAGED_PREFIXES = [
   "georgian bar design:",
   "window_panels:",
   "panels:",
+  "window_mesh:",
+  "window_fly_mesh:",
+  "mesh:",
+  "zigzag fly mesh:",
 ];
 
 function normalizedTags(tags) {
@@ -79,12 +83,24 @@ export function parseWindowDraftOptions(tags) {
     ? designId
     : "";
   const panelRaw = Number.parseInt(canonicalTagValue(values, "window_panels:"), 10);
+  const namespacedMesh =
+    canonicalTagValue(values, "window_fly_mesh:") ||
+    canonicalTagValue(values, "window_mesh:");
+  const visibleMesh =
+    canonicalTagValue(values, "zigzag fly mesh:") ||
+    canonicalTagValue(values, "mesh:");
+  const meshAvailability = ["yes", "no"].includes(namespacedMesh)
+    ? namespacedMesh
+    : ["yes", "no"].includes(visibleMesh)
+      ? visibleMesh
+      : "";
 
   return {
     glazingAvailability,
     georgianBar,
     georgianBarDesign,
     panelCount: Number.isInteger(panelRaw) && panelRaw >= 2 && panelRaw <= 4 ? panelRaw : null,
+    meshAvailability,
   };
 }
 
@@ -116,6 +132,9 @@ export function validateWindowDraftOptions(options) {
     if (!Number.isInteger(panelCount) || panelCount < 2 || panelCount > 4) {
       missing.push("Number of panels");
     }
+    if (!["yes", "no"].includes(String(options?.meshAvailability ?? "").trim())) {
+      missing.push(subCategoryId === "open_hinged_window" ? "Zigzag fly mesh" : "Mesh");
+    }
   }
   return missing;
 }
@@ -134,7 +153,6 @@ export function buildWindowDraftTags(existingTags, options) {
     ...base,
     "Windows",
     "Aluminum",
-    "home_category:windows",
     subcategory?.label,
     subcategory ? `window_type:${subcategory.id}` : "",
     glazing?.label,
@@ -159,6 +177,14 @@ export function buildWindowDraftTags(existingTags, options) {
   if (subcategory && subcategory.id !== "fixed_window") {
     next.push(`Panels: ${options.panelCount}`);
     next.push(`window_panels:${options.panelCount}`);
+    const meshYes = options.meshAvailability === "yes";
+    if (subcategory.id === "open_hinged_window") {
+      next.push(`Zigzag Fly Mesh: ${meshYes ? "Yes" : "No"}`);
+      next.push(`window_fly_mesh:${meshYes ? "yes" : "no"}`);
+    } else {
+      next.push(`Mesh: ${meshYes ? "Yes" : "No"}`);
+      next.push(`window_mesh:${meshYes ? "yes" : "no"}`);
+    }
   }
 
   const seen = new Set();

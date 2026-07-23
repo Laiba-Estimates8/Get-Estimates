@@ -15,6 +15,7 @@ test("Windows publishing requires every structured choice", () => {
       georgianBar: "",
       georgianBarDesign: "",
       panelCount: null,
+      meshAvailability: "",
     }),
     ["Subcategory", "Glazing type"],
   );
@@ -26,8 +27,9 @@ test("Windows publishing requires every structured choice", () => {
       georgianBar: "yes",
       georgianBarDesign: "",
       panelCount: null,
+      meshAvailability: "",
     }),
-    ["Georgian bar style", "Number of panels"],
+    ["Georgian bar style", "Number of panels", "Mesh"],
   );
 });
 
@@ -38,6 +40,7 @@ test("Fixed windows do not require or retain panel metadata", () => {
     georgianBar: "",
     georgianBarDesign: "",
     panelCount: null,
+    meshAvailability: "",
   };
   assert.deepEqual(validateWindowDraftOptions(options), []);
 
@@ -45,6 +48,9 @@ test("Fixed windows do not require or retain panel metadata", () => {
   assert.equal(tags.includes("Panels: 4"), false);
   assert.equal(tags.includes("window_panels:4"), false);
   assert.equal(tags.includes("window_type:fixed_window"), true);
+  assert.equal(tags.some((tag) => tag.startsWith("window_mesh:")), false);
+  assert.equal(tags.some((tag) => tag.startsWith("window_fly_mesh:")), false);
+  assert.equal(tags.some((tag) => tag.startsWith("home_category:")), false);
   assert.equal(tags.includes("Custom"), true);
 });
 
@@ -55,6 +61,7 @@ test("Both glazing and Georgian style produce stable homeowner tags", () => {
     georgianBar: "yes",
     georgianBarDesign: "grid_3x2",
     panelCount: 3,
+    meshAvailability: "yes",
   });
 
   assert.equal(tags.includes("window_glazing:both"), true);
@@ -62,11 +69,28 @@ test("Both glazing and Georgian style produce stable homeowner tags", () => {
   assert.equal(tags.includes("Double Glaze"), true);
   assert.equal(tags.includes("georgian_bar_design:grid_3x2"), true);
   assert.equal(tags.includes("window_panels:3"), true);
+  assert.equal(tags.includes("window_fly_mesh:yes"), true);
+  assert.equal(tags.includes("window_mesh:yes"), false);
 
   assert.deepEqual(parseWindowDraftOptions(tags), {
     glazingAvailability: "both",
     georgianBar: "yes",
     georgianBarDesign: "grid_3x2",
     panelCount: 3,
+    meshAvailability: "yes",
   });
+});
+
+test("Sliding windows use the standard mesh tag", () => {
+  const tags = buildWindowDraftTags([], {
+    subCategoryId: "sliding_window",
+    glazingAvailability: "single",
+    georgianBar: "",
+    georgianBarDesign: "",
+    panelCount: 2,
+    meshAvailability: "no",
+  });
+
+  assert.equal(tags.includes("window_mesh:no"), true);
+  assert.equal(tags.includes("window_fly_mesh:no"), false);
 });

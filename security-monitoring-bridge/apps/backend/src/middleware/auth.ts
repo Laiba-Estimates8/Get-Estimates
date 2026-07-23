@@ -24,11 +24,17 @@ declare global {
 
 const DEFAULT_MONITORING_SDK_API_KEY = 'monitoring-sdk-default-key-change-in-production';
 const DEFAULT_MONITORING_DASHBOARD_API_KEY = 'monitoring-dashboard-default-key-change-in-production';
-const RECOVERY_MONITORING_DASHBOARD_API_KEY =
-  'dashboard-recovery-key-2026-06-27-rotate-immediately-f47c1e9b1a6241d89b9a';
+
+function getRequiredSecret(name: string): string {
+  const configured = process.env[name]?.trim();
+  if (!configured) {
+    throw new Error(`${name} must be configured securely`);
+  }
+  return configured;
+}
 
 function getMonitoringSdkApiKey(): string {
-  const configured = process.env.MONITORING_SDK_API_KEY;
+  const configured = getRequiredSecret('MONITORING_SDK_API_KEY');
   if (!configured || configured === DEFAULT_MONITORING_SDK_API_KEY) {
     throw new Error('MONITORING_SDK_API_KEY must be configured securely');
   }
@@ -36,18 +42,15 @@ function getMonitoringSdkApiKey(): string {
 }
 
 function getMonitoringDashboardApiKey(): string {
-  const configured = process.env.MONITORING_DASHBOARD_API_KEY;
+  const configured = getRequiredSecret('MONITORING_DASHBOARD_API_KEY');
   if (!configured || configured === DEFAULT_MONITORING_DASHBOARD_API_KEY) {
-    return RECOVERY_MONITORING_DASHBOARD_API_KEY;
+    throw new Error('MONITORING_DASHBOARD_API_KEY must be configured securely');
   }
   return configured;
 }
 
 function isValidDashboardToken(token: string): boolean {
-  return (
-    safeTokenEquals(token, getMonitoringDashboardApiKey()) ||
-    safeTokenEquals(token, RECOVERY_MONITORING_DASHBOARD_API_KEY)
-  );
+  return safeTokenEquals(token, getMonitoringDashboardApiKey());
 }
 
 function getRequestPath(req: Request): string {
@@ -94,11 +97,14 @@ function verifyMonitoringSdkSignature(req: Request, apiKey: string): boolean {
     .createHmac('sha256', apiKey)
     .update(message)
     .digest('hex');
+  const signatureBuffer = Buffer.from(signature, 'utf8');
+  const expectedSignatureBuffer = Buffer.from(expectedSignature, 'utf8');
 
-  return crypto.timingSafeEqual(
-    Buffer.from(signature, 'utf8'),
-    Buffer.from(expectedSignature, 'utf8')
-  );
+  if (signatureBuffer.length !== expectedSignatureBuffer.length) {
+    return false;
+  }
+
+  return crypto.timingSafeEqual(signatureBuffer, expectedSignatureBuffer);
 }
 
 /**

@@ -4,7 +4,8 @@ This folder tracks day-wise changes for `apps/homeowner-app`.
 
 ## Latest Entries
 
-- [2026-07-22](./2026-07-22.md) - Exported smaller architecture-specific Android release packages and cleared profile viewer analysis warnings.
+- [2026-07-23](./2026-07-23.md) - Aligned Inspiration Gallery routing with canonical category and Window filter tags.
+- [2026-07-22](./2026-07-22.md) - Exported verified Android release packages and a signed App Store IPA for Homeowner version `1.5.1`.
 - [2026-07-21](./2026-07-21.md) - Restored approved public Fabricators in the Homeowner dashboard row.
 - [2026-07-20](./2026-07-20.md) - Refreshed My Profile, added Build and Renovation journeys, and aligned public Fabricator profiles with the private-contact policy.
 - [2026-07-18](./2026-07-18.md) - Implemented the Homeowner Build Boards page layout and workflow, featuring centered and bottom-right "+" buttons and a step-by-step questionnaire design wizard.
