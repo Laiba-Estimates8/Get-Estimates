@@ -427,6 +427,17 @@ async function upsertCanonicalUserDoc(
     updatedAt: admin.firestore.FieldValue.serverTimestamp(),
   };
 
+  // Logging in during the recovery window cancels a pending account deletion.
+  if (trimOrEmpty(existing["accountStatus"]).toLowerCase() === "pending_deletion") {
+    payload.accountStatus = "active";
+    payload.accountDeletionRequestedAt = admin.firestore.FieldValue.delete();
+    payload.accountDeletionScheduledFor = admin.firestore.FieldValue.delete();
+    payload.accountDeletionProcessingAt = admin.firestore.FieldValue.delete();
+    payload.accountDeletionLastError = admin.firestore.FieldValue.delete();
+    payload.accountDeletionLastErrorAt = admin.firestore.FieldValue.delete();
+    payload.accountDeletionCancelledAt = admin.firestore.FieldValue.serverTimestamp();
+  }
+
   if (!trimOrEmpty(existing["role"])) {
     payload.role = canonicalRequestedRoleValue(params.requestedRole);
   }

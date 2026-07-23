@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/services/notification_service.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/features/notifications/data/repositories/homeowner_notifications_repository.dart';
@@ -36,75 +39,80 @@ class HomeownerNotificationPage extends StatelessWidget {
         }
         return cubit;
       },
-      child: ResponsivePage(
-        designWidth: _designWidth,
-        designHeight: _designHeight,
-        backgroundColor: Colors.transparent,
-        statusBarBackgroundColor: isDark
-            ? AppColors.darkBackground
-            : AppColors.background,
-        statusBarForegroundColor: isDark ? Colors.white : Colors.black,
-        resizeToAvoidBottomInset: false,
-        builder: (context, data) {
-          return HomeOwnerFullBleedRouteBody(
-            backdrop: isDark ? AppColors.darkBackground : AppColors.background,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    homeOwnerTabletInset(data),
-                    data.sy(59),
-                    homeOwnerTabletInset(data),
-                    0,
-                  ),
-                  child: Column(
-                    children: [
-                      BlocBuilder<
-                        HomeownerNotificationsCubit,
-                        HomeownerNotificationsState
-                      >(
-                        builder: (context, state) {
-                          return _TopBar(
-                            data: data,
-                            unreadCount: state.unreadItems.length,
-                            markingRead: state.markingRead,
-                            onMarkAllRead: () => context
-                                .read<HomeownerNotificationsCubit>()
-                                .markAllRead(),
-                          );
-                        },
-                      ),
-                      SizedBox(height: data.sy(20)),
-                      Expanded(
-                        child: _NotificationsBody(userId: userId, data: data),
-                      ),
-                    ],
-                  ),
-                ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: HomeOwnerBottomNav(
-                      data: data,
-                      activeTab: HomeOwnerNavTab.home,
-                      disableActiveState: true,
-                      useViewPaddingBottomInset: true,
-                      onTabSelected: (index) =>
-                          HomeOwnerBottomNav.navigateToDashboardTab(
-                            context,
-                            index,
-                          ),
+      child: _NotificationPermissionGate(
+        requestPermission: userId != null && userId.isNotEmpty,
+        child: ResponsivePage(
+          designWidth: _designWidth,
+          designHeight: _designHeight,
+          backgroundColor: Colors.transparent,
+          statusBarBackgroundColor: isDark
+              ? AppColors.darkBackground
+              : AppColors.background,
+          statusBarForegroundColor: isDark ? Colors.white : Colors.black,
+          resizeToAvoidBottomInset: false,
+          builder: (context, data) {
+            return HomeOwnerFullBleedRouteBody(
+              backdrop: isDark
+                  ? AppColors.darkBackground
+                  : AppColors.background,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      homeOwnerTabletInset(data),
+                      data.sy(59),
+                      homeOwnerTabletInset(data),
+                      0,
+                    ),
+                    child: Column(
+                      children: [
+                        BlocBuilder<
+                          HomeownerNotificationsCubit,
+                          HomeownerNotificationsState
+                        >(
+                          builder: (context, state) {
+                            return _TopBar(
+                              data: data,
+                              unreadCount: state.unreadItems.length,
+                              markingRead: state.markingRead,
+                              onMarkAllRead: () => context
+                                  .read<HomeownerNotificationsCubit>()
+                                  .markAllRead(),
+                            );
+                          },
+                        ),
+                        SizedBox(height: data.sy(20)),
+                        Expanded(
+                          child: _NotificationsBody(userId: userId, data: data),
+                        ),
+                      ],
                     ),
                   ),
-                ),
-              ],
-            ),
-          );
-        },
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: HomeOwnerBottomNav(
+                        data: data,
+                        activeTab: HomeOwnerNavTab.home,
+                        disableActiveState: true,
+                        useViewPaddingBottomInset: true,
+                        onTabSelected: (index) =>
+                            HomeOwnerBottomNav.navigateToDashboardTab(
+                              context,
+                              index,
+                            ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -187,6 +195,36 @@ class HomeownerNotificationPage extends StatelessWidget {
       flipSvg: false,
     );
   }
+}
+
+class _NotificationPermissionGate extends StatefulWidget {
+  const _NotificationPermissionGate({
+    required this.requestPermission,
+    required this.child,
+  });
+
+  final bool requestPermission;
+  final Widget child;
+
+  @override
+  State<_NotificationPermissionGate> createState() =>
+      _NotificationPermissionGateState();
+}
+
+class _NotificationPermissionGateState
+    extends State<_NotificationPermissionGate> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.requestPermission) {
+      unawaited(
+        NotificationService.instance.initialize(requestPermissions: true),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class _NotificationsBody extends StatelessWidget {

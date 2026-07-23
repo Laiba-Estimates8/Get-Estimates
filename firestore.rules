@@ -104,6 +104,16 @@ service cloud.firestore {
       return isProjectAdminUid() || isAdmin() || isSupport();
     }
 
+    function canReviewHomeownerPayments() {
+      return isProjectAdminUid() || isAdmin() || hasAnyRole([
+        'superadmin',
+        'super_admin',
+        'cto',
+        'operationsmanager',
+        'financeaccounts'
+      ]);
+    }
+
     // Admin-panel access is driven by several historical user-doc markers, so
     // this helper keeps those legacy shapes centralized instead of repeated.
     function isAdminPanelUserProfile() {
@@ -2227,6 +2237,22 @@ service cloud.firestore {
         isAdminOrSupport() ||
         isOfficeStaff()
       );
+    }
+
+    // Homeowner Architecture purchases are created and reviewed only through
+    // trusted callable functions. Clients may read their own order status;
+    // finance/operations reviewers may read the shared review queue.
+    match /homeowner_purchase_orders/{orderId} {
+      allow get, list: if isSignedIn() && (
+        resource.data.ownerUid == request.auth.uid ||
+        canReviewHomeownerPayments()
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /homeowner_purchase_order_events/{eventId} {
+      allow read: if canReviewHomeownerPayments();
+      allow create, update, delete: if false;
     }
 
     match /vetting_forms/{docId} {

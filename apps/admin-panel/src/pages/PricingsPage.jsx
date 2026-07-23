@@ -21,7 +21,6 @@ const GLASS_GLZ = ["Single Glaze", "Double Glaze"];
 const TEMPERED_FILTERS = ["All", "Tempered", "Non-Tempered"];
 const PRICING_TABS = [
   { id: "aluminum", label: "Aluminum" },
-  { id: "upvc", label: "uPVC" },
   { id: "mesh", label: "Mesh" },
   { id: "glass", label: "Glass" },
 ];
@@ -652,20 +651,6 @@ function PricingsPage() {
                   </div>
                 </section>
               </div>
-            ) : null}
-
-            {activeTab === "upvc" ? (
-              <section className="pricing-v2-section card flex flex-col gap-4">
-                <SectionTitle
-                  title="uPVC Pricing"
-                  subtitle="uPVC remains on the legacy calculation path and does not use Pricing V2 rows."
-                  badge="Legacy path"
-                />
-                <div className="grid gap-3 rounded-2xl border border-dashed border-[var(--admin-border)] bg-[rgba(255,255,255,0.65)] p-5 text-sm text-[var(--admin-text-muted)]">
-                  <p className="m-0">No V2 edit fields are exposed here.</p>
-                  <p className="m-0">The existing uPVC pricing logic continues to run unchanged in backend and app calculations.</p>
-                </div>
-              </section>
             ) : null}
 
             {activeTab === "mesh" ? (

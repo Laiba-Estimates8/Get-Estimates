@@ -4,7 +4,6 @@
 // opts into theme-driven transitions. See app_router.dart.
 import 'package:app/app/app.dart';
 import 'package:app/features/checkout/data/stores/cart_store.dart';
-import 'package:app/features/checkout/data/stores/saved_payment_card_store.dart';
 import 'package:app/features/checkout/data/stores/user_purchased_assets_store.dart';
 import 'package:app/core/persistence/homeowner_offline_bootstrap.dart';
 import 'package:app/shared/widgets/embedded_svg_warmup.dart';
@@ -285,7 +284,6 @@ Future<void> _startBackgroundInitialization() async {
       await FirebaseInitializer.initialize();
       DesignWishlist.instance.ensureFirebaseSyncStarted();
       PurchasedAssetsStore.instance.ensureFirebaseSyncStarted();
-      SavedPaymentCardStore.instance.ensureFirebaseSyncStarted();
       HomeownerLogger.info('startup_background_init_success', {
         'feature': 'startup',
         'route': 'main',

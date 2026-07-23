@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "test": "node --test src/data/*.test.js src/firebase/*.test.js src/utils/*.test.js",
     "gen:space-room-icons": "node scripts/gen-space-room-icons.mjs",
     "lint": "eslint .",
     "preview": "vite preview"

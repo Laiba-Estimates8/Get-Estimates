@@ -160,6 +160,16 @@ service firebase.storage {
         hasAnyRole(['operationsmanager', 'admin', 'qc']);
     }
 
+    function canReviewHomeownerPayments() {
+      return isProjectAdminUid() || isAdmin() || hasAnyRole([
+        'superadmin',
+        'super_admin',
+        'cto',
+        'operationsmanager',
+        'financeaccounts'
+      ]);
+    }
+
     // Daily task attachments are owner-accessible with super-admin fallback.
     function canAccessDailyTaskStorage(uid) {
       return isSignedIn() && (
@@ -357,6 +367,25 @@ service firebase.storage {
         request.auth.uid == uid ||
         canManageFabricatorStorage() ||
         isOfficeStaffStorage()
+      );
+    }
+
+    match /homeowners/purchase_orders/payment_proofs/{uid}/{requestId}/{fileName} {
+      allow read: if isSignedIn() && (
+        request.auth.uid == uid ||
+        canReviewHomeownerPayments()
+      );
+      allow create: if isSignedIn() &&
+        request.auth.uid == uid &&
+        request.resource != null &&
+        request.resource.size <= 10 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*') &&
+        request.resource.metadata.ownerUid == uid &&
+        request.resource.metadata.clientOperationId == requestId;
+      allow update: if false;
+      allow delete: if isSignedIn() && (
+        request.auth.uid == uid ||
+        canReviewHomeownerPayments()
       );
     }
 

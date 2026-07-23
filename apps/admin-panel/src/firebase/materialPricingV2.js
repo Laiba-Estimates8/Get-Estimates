@@ -232,7 +232,6 @@ export function evaluateFormulaString(formulaRule, widthFt, heightFt) {
     .replaceAll("Height", String(Number(heightFt) || 0));
   if (!/^[0-9+\-*/().]+$/.test(expr)) return 0;
   try {
-    // eslint-disable-next-line no-new-func
     const value = Function(`"use strict"; return (${expr});`)();
     return Number.isFinite(value) ? value : 0;
   } catch {

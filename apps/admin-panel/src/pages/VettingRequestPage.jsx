@@ -25,7 +25,7 @@ function humanizeKey(key) {
   const s = String(key ?? "").trim();
   if (!s) return "—";
   return s
-    .replace(/[_\-]+/g, " ")
+    .replace(/[_-]+/g, " ")
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
     .replace(/\s+/g, " ")
     .replace(/\b\w/g, (m) => m.toUpperCase());

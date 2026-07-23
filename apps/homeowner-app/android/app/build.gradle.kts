@@ -22,6 +22,17 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(keystorePropertiesFile.inputStream())
 }
 
+// Fail closed for the artifact uploaded to Google Play. Local release APKs may keep using the
+// debug key for emulator/device profiling, but store release bundles require android/key.properties.
+val isStoreBundleTask = gradle.startParameter.taskNames.any {
+    it.contains("bundleRelease", ignoreCase = true)
+}
+if (isStoreBundleTask && !keystorePropertiesFile.exists()) {
+    throw GradleException(
+        "Store release bundle requires android/key.properties and the private upload keystore.",
+    )
+}
+
 android {
     namespace = "app.getestimates.hw"
     compileSdk = flutter.compileSdkVersion
