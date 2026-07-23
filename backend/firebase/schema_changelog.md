@@ -12,6 +12,22 @@ Record a new entry whenever one or more of these change:
 - Storage policy
 - hosting-backed backend contract that changes app/backend behavior
 
+## 2026-07-23 - Office Attendance Late-Arrival Fine Fields
+
+- `schema_version`: `2026.07.23.1`
+- Firestore rules, indexes, and Storage policy unchanged
+
+What changed:
+
+- documented `lateArrivalMinutes`, `lateArrivalFineAmount`, and `lateArrivalFineReason` on `attendance/{docId}`
+- documented typed `late_arrival` events within the existing `fineHistory` array
+- defined the browser-extension rule as PKR 450 for a check-in after 9:15 AM
+
+Why:
+
+- employees and payroll reviewers need a durable explanation and amount for late-arrival fines
+- late-arrival and break fines must remain independently auditable while still supporting a combined UI total
+
 ## 2026-07-15 - Shared Homeowner And Fabricator Stories
 
 - `schema_version`: `2026.07.15.1`

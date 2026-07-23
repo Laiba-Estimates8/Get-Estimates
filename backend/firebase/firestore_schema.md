@@ -227,6 +227,19 @@ Required indexes:
 | `office_timing/{docId}` | Office timing config | office_suite | stable | direct | no | Timing doc id |
 | `bug_reports/{docId}` | Bug intake | office_suite, admin-panel | stable | direct | no | Bug id |
 
+### Attendance fine fields
+
+`attendance/{docId}` may include these late-arrival fields in addition to the existing check-in, check-out, location, status, and break-fine fields:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `lateArrivalMinutes` | number | Whole minutes after the 9:15 AM arrival threshold |
+| `lateArrivalFineAmount` | number | Fixed late-arrival fine amount; currently PKR 450 when late |
+| `lateArrivalFineReason` | string | Human-readable reason recorded with the fine |
+| `fineHistory` | array | Fine events, including `late_arrival` and `break` entries |
+
+Check-ins at or before 9:15 AM store a zero late-arrival amount. Browser-extension check-ins after 9:15 AM store PKR 450 once on the newly created daily attendance record. Break fines remain separate fields so consumers can calculate a combined total without losing the fine source.
+
 Required indexes:
 
 - `chat_threads(participants array-contains, threadKey)`

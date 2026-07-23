@@ -4,19 +4,83 @@
   appId: '1:420021739984:web:6a521701d16e887a1a99d5',
 };
 
-import {
-  officeAuthErrorMessage,
-  officeLoginEmailCandidates,
-  officeRolesFromUserDoc,
-  validateOfficeUserDoc,
-} from './office_login_contract.mjs';
+const OFFICE_LOGIN_DOMAINS = ['getestimates.pk', 'getstimates.pk', 'getestimate.pk'];
+const OFFICE_STAFF_ROLES = new Set([
+  'superadmin', 'cto', 'operationsmanager', 'admin', 'mag', 'magmanager',
+  'salesmanager', 'fse', 'qc', 'vettingofficer', 'cx', 'hr',
+  'financeaccounts', 'technologydevelopment',
+]);
+
+function canonicalOfficeRole(role) {
+  return String(role || '').trim().toLowerCase().replaceAll(' ', '');
+}
+
+function officeLoginEmailCandidates(input) {
+  const value = String(input || '').trim().toLowerCase();
+  if (!value) return [];
+  if (value.includes('@')) {
+    const parts = value.split('@');
+    if (parts.length !== 2 || !parts[0] || !parts[1]) return [];
+    const [local, domain] = parts;
+    const emails = [value];
+    if (OFFICE_LOGIN_DOMAINS.includes(domain)) {
+      for (const candidateDomain of OFFICE_LOGIN_DOMAINS) {
+        const email = `${local}@${candidateDomain}`;
+        if (!emails.includes(email)) emails.push(email);
+      }
+    }
+    return emails;
+  }
+  if (/^[A-Za-z]{2,}\d+$/.test(value)) return [`${value}@crm.pk`];
+  return OFFICE_LOGIN_DOMAINS.map((domain) => `${value}@${domain}`);
+}
+
+function officeRolesFromUserDoc(userDoc) {
+  const roles = [];
+  const add = (value) => {
+    const role = canonicalOfficeRole(value);
+    if (role && !roles.includes(role)) roles.push(role);
+  };
+  if (Array.isArray(userDoc?.roles)) userDoc.roles.forEach(add);
+  add(userDoc?.role);
+  return roles;
+}
+
+function validateOfficeUserDoc(userDoc) {
+  if (!userDoc) throw new Error('Office Suite profile not found. Ask HR to confirm your account.');
+  if (userDoc.isActive === false) {
+    throw new Error('This account has been deactivated. Contact your admin.');
+  }
+  if (!officeRolesFromUserDoc(userDoc).some((role) => OFFICE_STAFF_ROLES.has(role))) {
+    throw new Error('This account does not have access to Office Suite.');
+  }
+  return userDoc;
+}
+
+function officeAuthErrorMessage(code) {
+  switch (String(code || '').toUpperCase()) {
+    case 'EMAIL_NOT_FOUND':
+      return 'No account for this work email. Ask HR to confirm you were added to Office Suite.';
+    case 'USER_DISABLED':
+      return 'This account has been deactivated. Contact your admin.';
+    case 'TOO_MANY_ATTEMPTS_TRY_LATER':
+      return 'Too many failed attempts. Wait about 15 minutes, then try again.';
+    default:
+      return 'Invalid work email or password.';
+  }
+}
 
 const SESSION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+const SHIFT_DURATION_MS = 9 * 60 * 60 * 1000;
 const SESSION_KEY = 'officeSuiteSession';
 const SETTINGS_KEY = 'officeSuiteExtensionSettings';
 const BIRTHDAY_ALERT_KEY = 'officeSuiteBirthdayAlerts';
+const BIRTHDAY_MODAL_SEEN_KEY = 'officeSuiteBirthdayModalSeen';
 const APP_UPDATE_CACHE_KEY = 'officeSuiteUpdateCache';
-const EXTENSION_VERSION = '2.0.15';
+const EXTENSION_VERSION = '2.0.40';
+const LATE_ARRIVAL_HOUR = 9;
+const LATE_ARRIVAL_MINUTE = 15;
+const LATE_ARRIVAL_FINE_PKR = 450;
 const APP_UPDATE_DOC = 'browser_extension_release';
 const STORAGE_BUCKET = 'get-estimates-pk.firebasestorage.app';
 const NOTIFICATION_ICON =
@@ -59,6 +123,9 @@ const birthdayModalTitle = document.getElementById('birthdayModalTitle');
 const birthdayModalSubtitle = document.getElementById('birthdayModalSubtitle');
 const birthdayModalCountdown = document.getElementById('birthdayModalCountdown');
 const birthdayModalStatus = document.getElementById('birthdayModalStatus');
+const birthdayModalWish = document.getElementById('birthdayModalWish');
+const birthdayParticles = document.getElementById('birthdayParticles');
+const birthdaySoundBtn = document.getElementById('birthdaySoundBtn');
 const tabs = [...document.querySelectorAll('.tab')];
 const tabPanels = {
   attendance: document.getElementById('attendanceTab'),
@@ -79,6 +146,7 @@ const state = {
   selectedDayKey: null,
   reportDocs: [],
   updateInfo: null,
+  teamBirthdaysTomorrow: [],
   profileEditMode: false,
   profileSaving: false,
   profilePhotoLoading: false,
@@ -87,6 +155,32 @@ const state = {
 };
 
 let uiTickTimer = null;
+let statusMessageTimer = null;
+let birthdayAudioContext = null;
+let birthdaySoundLoopTimer = null;
+let birthdayIsToday = false;
+
+function prepareCharacterAnimations() {
+  const animatedText = [...document.querySelectorAll('[data-char-animate]')];
+  let characterIndex = 0;
+  for (const element of animatedText) {
+    const text = element.textContent || '';
+    element.setAttribute('aria-label', text);
+    element.textContent = '';
+    for (const character of text) {
+      const span = document.createElement('span');
+      span.className = character === ' ' ? 'animated-character character-space' : 'animated-character';
+      span.setAttribute('aria-hidden', 'true');
+      span.textContent = character === ' ' ? '\u00a0' : character;
+      span.style.setProperty('--character-index', characterIndex);
+      element.appendChild(span);
+      characterIndex += 1;
+    }
+    characterIndex += 3;
+  }
+}
+
+prepareCharacterAnimations();
 
 const fmt = new Intl.DateTimeFormat('en-PK', {
   dateStyle: 'medium',
@@ -157,10 +251,85 @@ function closeBirthdayModal() {
   if (!birthdayModal) return;
   birthdayModal.classList.add('hidden');
   birthdayModal.setAttribute('aria-hidden', 'true');
+  if (birthdaySoundLoopTimer) {
+    window.clearTimeout(birthdaySoundLoopTimer);
+    birthdaySoundLoopTimer = null;
+  }
+  if (birthdayAudioContext) {
+    birthdayAudioContext.close().catch(() => {});
+    birthdayAudioContext = null;
+  }
+  birthdaySoundBtn?.classList.remove('playing');
+}
+
+function buildBirthdayParticles() {
+  if (!birthdayParticles || birthdayParticles.childElementCount > 0) return;
+  const colors = ['#25ad68', '#f7b84b', '#ff7b8b', '#69aef8', '#a978ed'];
+  for (let index = 0; index < 22; index += 1) {
+    const particle = document.createElement('span');
+    particle.className = index % 5 === 0 ? 'birthday-particle star' : 'birthday-particle';
+    particle.style.setProperty('--particle-x', `${(index * 37) % 100}%`);
+    particle.style.setProperty('--particle-delay', `${(index % 9) * -0.42}s`);
+    particle.style.setProperty('--particle-duration', `${4.8 + (index % 6) * 0.45}s`);
+    particle.style.setProperty('--particle-color', colors[index % colors.length]);
+    birthdayParticles.appendChild(particle);
+  }
+}
+
+function scheduleTone(context, frequency, startAt, duration, volume = 0.055) {
+  const oscillator = context.createOscillator();
+  const gain = context.createGain();
+  oscillator.type = 'sine';
+  oscillator.frequency.setValueAtTime(frequency, startAt);
+  gain.gain.setValueAtTime(0.0001, startAt);
+  gain.gain.exponentialRampToValueAtTime(volume, startAt + 0.025);
+  gain.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
+  oscillator.connect(gain);
+  gain.connect(context.destination);
+  oscillator.start(startAt);
+  oscillator.stop(startAt + duration + 0.03);
+}
+
+async function playBirthdaySound() {
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) return;
+  if (birthdaySoundLoopTimer) {
+    window.clearTimeout(birthdaySoundLoopTimer);
+    birthdaySoundLoopTimer = null;
+  }
+  if (birthdayAudioContext) {
+    await birthdayAudioContext.close().catch(() => {});
+  }
+  const context = new AudioContextClass();
+  birthdayAudioContext = context;
+  await context.resume();
+  birthdaySoundBtn?.classList.add('playing');
+
+  const happyBirthdayNotes = [
+    [392, .18], [392, .18], [440, .38], [392, .38], [523.25, .38], [493.88, .72],
+    [392, .18], [392, .18], [440, .38], [392, .38], [587.33, .38], [523.25, .72],
+    [392, .18], [392, .18], [783.99, .38], [659.25, .38], [523.25, .38], [493.88, .38], [440, .72],
+    [698.46, .18], [698.46, .18], [659.25, .38], [523.25, .38], [587.33, .38], [523.25, .8],
+  ];
+  const scheduleLoop = () => {
+    if (context !== birthdayAudioContext || birthdayModal?.classList.contains('hidden')) return;
+    const start = context.currentTime + 0.06;
+    let cursor = start;
+    for (const [frequency, duration] of happyBirthdayNotes) {
+      scheduleTone(context, frequency, cursor, duration);
+      cursor += duration + 0.045;
+    }
+    const loopDelay = Math.max(1200, (cursor - start + 0.35) * 1000);
+    birthdaySoundLoopTimer = window.setTimeout(scheduleLoop, loopDelay);
+  };
+  scheduleLoop();
 }
 
 function openBirthdayModal(info, fullName) {
   if (!birthdayModal || !info) return;
+  birthdayIsToday = Boolean(info.isBirthdayToday);
+  buildBirthdayParticles();
+  birthdayModal.classList.toggle('birthday-today', birthdayIsToday);
   if (birthdayModalKicker) {
     birthdayModalKicker.textContent = info.isBirthdayToday
       ? 'Celebration time'
@@ -173,8 +342,18 @@ function openBirthdayModal(info, fullName) {
   }
   if (birthdayModalSubtitle) {
     birthdayModalSubtitle.textContent = info.isBirthdayToday
-      ? `Wishing ${fullName} a bright, joyful, and successful day.`
-      : `${fullName}'s birthday is coming soon. We're counting down to the celebration.`;
+      ? `Dear ${fullName}, may your day be wrapped in smiles, sweet surprises, and lots of love!`
+      : `${fullName}'s special day is almost here. Get the cake, caps, and happy claps ready!`;
+  }
+  if (birthdayModalWish) {
+    const todayWishes = [
+      `Keep shining, ${fullName}! May every candle bring a happy little dream to life. ✨`,
+      `Cake, giggles, warm hugs, and a year full of lovely wins for you, ${fullName}! 🎂`,
+      `May your smile sparkle brighter than the candles today, ${fullName}! 🌟`,
+    ];
+    birthdayModalWish.textContent = info.isBirthdayToday
+      ? todayWishes[new Date().getDate() % todayWishes.length]
+      : `A cute celebration is waiting for ${fullName} — only ${info.daysUntil} day${info.daysUntil === 1 ? '' : 's'} to go! 🎁`;
   }
   if (birthdayModalCountdown) {
     birthdayModalCountdown.textContent = info.isBirthdayToday ? 'Today' : `${info.daysUntil}d`;
@@ -186,6 +365,9 @@ function openBirthdayModal(info, fullName) {
   }
   birthdayModal.classList.remove('hidden');
   birthdayModal.setAttribute('aria-hidden', 'false');
+  playBirthdaySound().catch(() => {
+    birthdaySoundBtn?.classList.remove('playing');
+  });
 }
 
 function getDisplayedCheckInTime(record) {
@@ -321,12 +503,31 @@ function openTab(name) {
 }
 
 function setLoginMessage(text, isSuccess = false) {
+  if (statusMessageTimer) {
+    window.clearTimeout(statusMessageTimer);
+    statusMessageTimer = null;
+  }
   loginMessage.textContent = text || '';
   loginMessage.classList.toggle('success', Boolean(isSuccess));
   if (appMessage) {
     appMessage.textContent = text || '';
     appMessage.classList.toggle('success', Boolean(isSuccess));
   }
+  if (text && isSuccess) {
+    statusMessageTimer = window.setTimeout(() => {
+      if (loginMessage.textContent === text) loginMessage.textContent = '';
+      if (appMessage?.textContent === text) appMessage.textContent = '';
+      loginMessage.classList.remove('success');
+      appMessage?.classList.remove('success');
+      statusMessageTimer = null;
+    }, 30_000);
+  }
+}
+
+function setAppMessage(text, isSuccess = false) {
+  if (!appMessage) return;
+  appMessage.textContent = text || '';
+  appMessage.classList.toggle('success', Boolean(isSuccess));
 }
 
 function setBanner(text) {
@@ -526,8 +727,41 @@ async function loadUserDoc(session) {
       { method: 'GET' },
     );
     return decodeFields(payload.fields || {});
-  } catch (_) {
-    return null;
+  } catch (uidError) {
+    const email = String(session?.email || '').trim().toLowerCase();
+    if (!email) return null;
+    try {
+      const payload = await authFetch(`${FIRESTORE_BASE}:runQuery`, {
+        method: 'POST',
+        body: JSON.stringify({
+          structuredQuery: {
+            from: [{ collectionId: 'users' }],
+            where: {
+              fieldFilter: {
+                field: { fieldPath: 'email' },
+                op: 'EQUAL',
+                value: stringValue(email),
+              },
+            },
+            limit: 1,
+          },
+        }),
+      });
+      const matchedProfile = payload.map(firestoreDocFromRunQuery).find(Boolean);
+      if (!matchedProfile) return null;
+      const { id: legacyProfileId, ...profileFields } = matchedProfile;
+      const reconciledProfile = {
+        ...profileFields,
+        email,
+        linkedProfileUid: legacyProfileId,
+        updatedAt: new Date(),
+      };
+      await patchUserDoc(session.uid, reconciledProfile);
+      return reconciledProfile;
+    } catch (emailLookupError) {
+      console.warn('Office Suite email profile lookup failed:', emailLookupError);
+      return null;
+    }
   }
 }
 
@@ -687,7 +921,7 @@ function birthdayWindowInfo(birthday, today = new Date()) {
   return {
     nextBirthday,
     daysUntil,
-    isReminderWindow: daysUntil === 5,
+    isReminderWindow: daysUntil >= 1 && daysUntil <= 5,
     isBirthdayToday: daysUntil === 0,
   };
 }
@@ -829,10 +1063,10 @@ async function maybeNotifyBirthday() {
   if (cache[cacheKey]) return;
 
   const fullName = clampText(state.userDoc?.fullName || state.session.email, 'Employee');
-  const title = info.isBirthdayToday ? 'Happy Birthday!' : 'Birthday reminder';
+  const title = info.isBirthdayToday ? '🎂 Happy Birthday! 🎉' : '🥳 Birthday countdown';
   const message = info.isBirthdayToday
-    ? `Today is ${fullName}'s birthday.`
-    : `${fullName}'s birthday is in 5 days.`;
+    ? `Happy Birthday, ${fullName}! May your day be full of cake, smiles, love, and beautiful surprises. 🎈👏`
+    : `${fullName}'s birthday is in ${info.daysUntil} days! Get the cake and party poppers ready. 🎂🎊`;
 
   if (chrome.notifications?.create) {
     try {
@@ -852,6 +1086,70 @@ async function maybeNotifyBirthday() {
     ...cache,
     [cacheKey]: true,
   });
+}
+
+async function loadTeamBirthdaysTomorrow() {
+  try {
+    const payload = await authFetch(`${FIRESTORE_BASE}:runQuery`, {
+      method: 'POST',
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId: 'users' }],
+          limit: 500,
+        },
+      }),
+    });
+    const seen = new Set();
+    return payload
+      .map(firestoreDocFromRunQuery)
+      .filter(Boolean)
+      .filter((profile) => profile.isActive !== false)
+      .filter((profile) => officeRolesFromUserDoc(profile).some((role) => OFFICE_STAFF_ROLES.has(role)))
+      .filter((profile) => {
+        const birthday = getBirthdayFromUserDoc(profile);
+        return birthday && birthdayWindowInfo(birthday)?.daysUntil === 1;
+      })
+      .map((profile) => ({
+        id: profile.id,
+        key: clampText(profile.email || profile.employeeId || profile.fullName || profile.name, '').toLowerCase(),
+        name: clampText(
+          profile.fullName || profile.name || displayNameFromEmail(profile.email),
+          'Team member',
+        ),
+      }))
+      .filter((profile) => {
+        const key = profile.key || profile.name.toLowerCase();
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+  } catch (error) {
+    console.warn('Unable to load tomorrow birthday reminders:', error);
+    return [];
+  }
+}
+
+async function maybeNotifyTeamBirthdays() {
+  if (!state.session || state.teamBirthdaysTomorrow.length === 0) return;
+  const names = state.teamBirthdaysTomorrow.map((profile) => profile.name);
+  const cache = await getBirthdayAlertCache();
+  const cacheKey = `team-tomorrow:${state.session.uid}:${dayKey(new Date())}:${names.join('|')}`;
+  if (cache[cacheKey]) return;
+  const message = names.length === 1
+    ? `Tomorrow is ${names[0]}'s birthday! Get ready with cake, wishes, and happy claps. 🎂👏`
+    : `Tomorrow we celebrate ${names.join(', ')}! Bring cute wishes and party cheer. 🎉🥳`;
+  if (chrome.notifications?.create) {
+    try {
+      await chrome.notifications.create(cacheKey, {
+        type: 'basic',
+        iconUrl: NOTIFICATION_ICON,
+        title: '🎁 Birthday tomorrow!',
+        message,
+        priority: 2,
+      });
+    } catch (_) {}
+  }
+  await setBirthdayAlertCache({ ...cache, [cacheKey]: true });
 }
 
 async function maybeNotifyUpdate() {
@@ -986,6 +1284,10 @@ function docIdToData(doc) {
     breakFineAmount: Number(doc.breakFineAmount || 0),
     breakFineMinutes: Number(doc.breakFineMinutes || 0),
     breakFineReason: doc.breakFineReason || '',
+    lateArrivalFineAmount: Number(doc.lateArrivalFineAmount || 0),
+    lateArrivalMinutes: Number(doc.lateArrivalMinutes || 0),
+    lateArrivalFineReason: doc.lateArrivalFineReason || '',
+    fineHistory: Array.isArray(doc.fineHistory) ? doc.fineHistory : [],
   };
 }
 
@@ -1000,6 +1302,37 @@ function getOpenRecord(docs) {
   const open = docs.filter((doc) => !doc.checkOut);
   open.sort((a, b) => new Date(b.checkIn) - new Date(a.checkIn));
   return open[0] || null;
+}
+
+function isSameCalendarDay(a, b) {
+  return a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate();
+}
+
+function endOfDay(date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59);
+}
+
+function shiftExpired(checkIn, now = new Date()) {
+  return now.getTime() - checkIn.getTime() >= SHIFT_DURATION_MS;
+}
+
+function isFseUser() {
+  return officeRolesFromUserDoc(state.userDoc).includes('fse');
+}
+
+async function closeAttendanceRecord(record, checkOut) {
+  const patched = await patchAttendanceDoc(record.id, {
+    checkOut,
+    status: 'Present',
+  });
+  const normalized = patched ? docIdToData(patched) : { ...record, checkOut, status: 'Present' };
+  state.attendanceDocs = state.attendanceDocs.map((doc) =>
+    doc.id === normalized.id ? normalized : doc,
+  );
+  if (state.currentRecord?.id === normalized.id) state.currentRecord = normalized;
+  return normalized;
 }
 
 function getActiveAttendanceRecord() {
@@ -1017,6 +1350,32 @@ function getActiveAttendanceRecord() {
 
 function minutesBetween(a, b) {
   return Math.max(0, Math.ceil((b.getTime() - a.getTime()) / 60000));
+}
+
+function calculateLateArrivalFine(checkInAt) {
+  const threshold = new Date(checkInAt);
+  threshold.setHours(LATE_ARRIVAL_HOUR, LATE_ARRIVAL_MINUTE, 0, 0);
+  if (checkInAt <= threshold) {
+    return { lateMinutes: 0, amount: 0, reason: 'Checked in by 9:15 AM.' };
+  }
+  const lateMinutes = minutesBetween(threshold, checkInAt);
+  return {
+    lateMinutes,
+    amount: LATE_ARRIVAL_FINE_PKR,
+    reason: `Late arrival after 9:15 AM by ${lateMinutes} minute(s).`,
+  };
+}
+
+function totalFineAmount(record) {
+  return Number(record?.breakFineAmount || 0) +
+    Number(record?.lateArrivalFineAmount || 0);
+}
+
+function combinedFineReason(record) {
+  return [
+    record?.lateArrivalFineReason,
+    record?.breakFineReason,
+  ].filter(Boolean).join(' • ');
 }
 
 function calculateBreakFine(endAt, startAt) {
@@ -1135,6 +1494,7 @@ async function ensureCurrentData() {
     state.currentMonth,
   );
   state.updateInfo = await loadUpdateInfo();
+  state.teamBirthdaysTomorrow = await loadTeamBirthdaysTomorrow();
   if (!state.selectedDayKey && state.currentRecord) {
     state.selectedDayKey = dayKey(new Date(state.currentRecord.checkIn));
   }
@@ -1183,9 +1543,10 @@ async function syncOverdueBreakFine() {
 async function login() {
   setLoginMessage('Signing in...');
   loginBtn.disabled = true;
+  loginBtn.textContent = 'Signing in...';
   try {
     const email = emailInput.value.trim();
-    const password = passwordInput.value;
+    const password = passwordInput.value.trim();
     if (!email || !password) {
       throw new Error('Enter your email and password.');
     }
@@ -1195,7 +1556,9 @@ async function login() {
     setLoginMessage('Signed in successfully.', true);
     showApp();
     render();
-    showBirthdayLoginModal();
+    await showBirthdayLoginModal();
+    maybeNotifyBirthday().catch(() => {});
+    maybeNotifyTeamBirthdays().catch(() => {});
   } catch (error) {
     state.session = null;
     state.userDoc = null;
@@ -1203,6 +1566,7 @@ async function login() {
       error.message ||
         'Unable to sign in. Use your Office Suite email or employee ID.',
     );
+    loginMessage?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     try {
       await clearSession();
     } catch (cleanupError) {
@@ -1210,6 +1574,7 @@ async function login() {
     }
   } finally {
     loginBtn.disabled = false;
+    loginBtn.textContent = 'Sign in';
   }
 }
 
@@ -1234,13 +1599,48 @@ async function checkIn() {
     }
     const session = await withSession();
     if (!session) return showLogin();
-    const todayOpen = getActiveAttendanceRecord();
-    if (todayOpen && !todayOpen.checkOut) {
-      state.currentRecord = todayOpen;
-      return render();
-    }
-    const coords = await getGeolocation({ required: true });
+    await ensureCurrentData();
     const now = new Date();
+    const openRecord = getOpenRecord(state.attendanceDocs);
+    if (openRecord?.checkIn) {
+      const openCheckIn = new Date(openRecord.checkIn);
+      const staleDay = !isSameCalendarDay(openCheckIn, now);
+      const expired = shiftExpired(openCheckIn, now);
+      if (!staleDay && !expired) {
+        state.currentRecord = openRecord;
+        state.activeAttendanceId = openRecord.id;
+        setAppMessage('You are already checked in.', true);
+        render();
+        return;
+      }
+      await closeAttendanceRecord(
+        openRecord,
+        staleDay ? endOfDay(openCheckIn) : new Date(openCheckIn.getTime() + SHIFT_DURATION_MS),
+      );
+      await patchUserDoc(session.uid, {
+        activeAttendanceId: null,
+        activeAttendanceStatus: null,
+        activeAttendanceCheckIn: null,
+        activeAttendanceUserId: null,
+        updatedAt: now,
+      });
+    }
+
+    const todayRecords = state.attendanceDocs
+      .filter((doc) => doc.checkIn && isSameCalendarDay(new Date(doc.checkIn), now))
+      .sort((a, b) => new Date(b.checkIn) - new Date(a.checkIn));
+    const latestToday = todayRecords[0];
+    if (latestToday?.checkIn && !shiftExpired(new Date(latestToday.checkIn), now)) {
+      if (!latestToday.checkOut) {
+        state.currentRecord = latestToday;
+        render();
+        return;
+      }
+      throw new Error('You have already checked out for today.');
+    }
+
+    const coords = isFseUser() ? await getGeolocation() : null;
+    const lateArrivalFine = calculateLateArrivalFine(now);
     const created = await createAttendanceDoc(session, {
       userId: session.uid,
       checkIn: now,
@@ -1256,7 +1656,18 @@ async function checkIn() {
       breakFineMinutes: 0,
       breakFineAmount: 0,
       breakFineReason: '',
-      fineHistory: [],
+      lateArrivalMinutes: lateArrivalFine.lateMinutes,
+      lateArrivalFineAmount: lateArrivalFine.amount,
+      lateArrivalFineReason: lateArrivalFine.reason,
+      fineHistory: lateArrivalFine.amount > 0
+        ? [{
+            type: 'late_arrival',
+            date: now,
+            amount: lateArrivalFine.amount,
+            lateMinutes: lateArrivalFine.lateMinutes,
+            reason: lateArrivalFine.reason,
+          }]
+        : [],
       source: 'browser_extension',
     });
     if (created) {
@@ -1272,7 +1683,14 @@ async function checkIn() {
         activeAttendanceUserId: session.uid,
       };
       state.selectedDayKey = dayKey(now);
-      setLoginMessage('Check-in saved.', true);
+      setAppMessage(
+        lateArrivalFine.amount > 0
+          ? `Check-in saved. Late arrival fine applied: PKR ${lateArrivalFine.amount}.`
+          : isFseUser() && !coords
+          ? 'Check-in saved. Use Capture Location when GPS is available.'
+          : 'Check-in saved.',
+        true,
+      );
       render();
 
       try {
@@ -1290,7 +1708,7 @@ async function checkIn() {
       }
     }
   } catch (error) {
-    setLoginMessage(error.message || 'Check-in failed.');
+    setAppMessage(error.message || 'Check-in failed.');
   } finally {
     if (checkInButton?.isConnected) {
       checkInButton.disabled = false;
@@ -1300,20 +1718,35 @@ async function checkIn() {
 }
 
 async function checkOut() {
+  const checkOutButton = document.getElementById('checkOutBtn');
   try {
+    if (checkOutButton) {
+      checkOutButton.disabled = true;
+      checkOutButton.textContent = 'Checking out...';
+    }
     const session = await withSession();
     if (!session) return showLogin();
+    await ensureCurrentData();
     const current = getActiveAttendanceRecord();
     if (!current) {
-      setLoginMessage('No active check-in found.');
+      setAppMessage('No active check-in found.');
       return;
     }
-    const coords = await getGeolocation();
     const now = new Date();
+    const checkInAt = new Date(current.checkIn);
+    const expired = shiftExpired(checkInAt, now);
+    const coords = isFseUser() ? await getGeolocation() : null;
+    const checkOutAt = expired
+      ? new Date(checkInAt.getTime() + SHIFT_DURATION_MS)
+      : now;
     const patched = await patchAttendanceDoc(current.id, {
-      checkOut: now,
-      checkOutLatitude: coords?.latitude ?? null,
-      checkOutLongitude: coords?.longitude ?? null,
+      checkOut: checkOutAt,
+      ...(coords
+        ? {
+            checkOutLatitude: coords.latitude,
+            checkOutLongitude: coords.longitude,
+          }
+        : {}),
       status: 'Present',
       breakActive: false,
       updatedAt: now,
@@ -1333,7 +1766,12 @@ async function checkOut() {
       activeAttendanceUserId: null,
       updatedAt: new Date(),
     });
-    setLoginMessage('Check-out saved.', true);
+    setAppMessage(
+      isFseUser() && !coords
+        ? 'Check-out saved. GPS was unavailable.'
+        : 'Check-out saved.',
+      true,
+    );
     await ensureCurrentData();
     const refreshed = state.attendanceDocs.find((doc) => doc.id === current.id);
     if (refreshed) {
@@ -1341,7 +1779,12 @@ async function checkOut() {
     }
     render();
   } catch (error) {
-    setLoginMessage(error.message || 'Check-out failed.');
+    setAppMessage(error.message || 'Check-out failed.');
+  } finally {
+    if (checkOutButton?.isConnected) {
+      checkOutButton.disabled = false;
+      checkOutButton.textContent = 'Check Out';
+    }
   }
 }
 
@@ -1411,6 +1854,7 @@ function buildAttendanceTab() {
   const checkedIn = Boolean(record && !record.checkOut);
   const liveState = checkedIn && !record?.breakActive;
   const breakState = Boolean(record?.breakActive);
+  const hasCheckedOut = Boolean(record?.checkOut);
   const status = record
     ? checkedIn
       ? record.breakActive
@@ -1427,7 +1871,9 @@ function buildAttendanceTab() {
   const checkInText = displayedCheckIn
       ? timeOnlyFmt.format(new Date(displayedCheckIn))
       : 'Not yet';
-    const checkOutText = record?.checkOut ? fmt.format(new Date(record.checkOut)) : 'Not yet';
+    const checkOutText = record?.checkOut
+      ? timeOnlyFmt.format(new Date(record.checkOut))
+      : 'Not yet';
     const username = clampText(
       state.userDoc?.fullName || displayNameFromEmail(state.session?.email),
       'Employee',
@@ -1445,11 +1891,15 @@ function buildAttendanceTab() {
       <div>
         <div class="welcome-kicker">Today&apos;s attendance</div>
         <h2>Hi ${username}!</h2>
-        <p>${checkedIn ? 'You are currently checked in and ready for your shift.' : 'You are not checked in yet. Tap check in to start your day.'}</p>
+        <p>${checkedIn
+          ? 'You are currently checked in and ready for your shift.'
+          : hasCheckedOut
+            ? 'Today\'s shift is complete. Your check-out was saved successfully.'
+            : 'You are not checked in yet. Tap check in to start your day.'}</p>
       </div>
       <span class="welcome-chip ${liveState || breakState ? 'live' : ''} ${checkedIn ? 'good' : 'neutral'}">
         <span class="status-dot"></span>
-        ${checkedIn ? 'Checked in' : 'Not checked in'}
+        ${checkedIn ? 'Checked in' : hasCheckedOut ? 'Checked out' : 'Not checked in'}
       </span>
     </section>
 
@@ -1457,12 +1907,16 @@ function buildAttendanceTab() {
       <div class="stat stat-accent">
         <div class="stat-label">Check-in Time</div>
         <div class="stat-value">${checkInText}</div>
-        <div class="stat-note">${checkedIn ? 'Your current attendance punch is active.' : 'No check-in has been saved yet.'}</div>
+        <div class="stat-note">${checkedIn
+          ? 'Your current attendance punch is active.'
+          : displayedCheckIn
+            ? 'Today\'s check-in was recorded.'
+            : 'No check-in has been saved yet.'}</div>
       </div>
       <div class="stat">
         <div class="stat-label">Check-out Time</div>
         <div class="stat-value">${checkOutText}</div>
-        <div class="stat-note">${record?.status ? `Status: ${record.status}` : 'Waiting for checkout'}</div>
+        <div class="stat-note">${hasCheckedOut ? 'Checked out successfully.' : 'Waiting for checkout'}</div>
       </div>
     </div>
 
@@ -1470,11 +1924,11 @@ function buildAttendanceTab() {
       <div class="detail-row"><span>Status</span><strong>${status}</strong></div>
       <div class="detail-row"><span>Location</span><strong>${locationText}</strong></div>
       <div class="detail-row"><span>Break</span><strong>${record?.breakActive ? 'Active' : 'Not active'}</strong></div>
-      <div class="detail-row"><span>Fine today</span><strong>PKR ${Number(record?.breakFineAmount || 0).toLocaleString()}</strong></div>
+      <div class="detail-row"><span>Fine today</span><strong>PKR ${totalFineAmount(record).toLocaleString()}</strong></div>
     </div>
 
     <div class="action-row">
-      <button id="checkInBtn" class="primary-btn" type="button" ${checkedIn ? 'disabled' : ''}>${checkedIn ? 'Checked In' : 'Check In'}</button>
+      <button id="checkInBtn" class="primary-btn" type="button" ${record ? 'disabled' : ''}>${checkedIn ? 'Checked In' : hasCheckedOut ? 'Shift Complete' : 'Check In'}</button>
       <button id="checkOutBtn" class="secondary-btn" type="button" ${checkedIn ? '' : 'disabled'}>Check Out</button>
       <button id="captureLocationBtn" class="ghost-btn" type="button" ${checkedIn ? '' : 'disabled'}>Capture Location</button>
     </div>
@@ -1501,8 +1955,10 @@ function buildBreakTab() {
   tabPanels.break.classList.toggle('tab-visible', tabActive);
   tabPanels.break.classList.toggle('tab-fading', fading);
   tabPanels.break.innerHTML = `
-    <div class="panel-head">
+    <section class="break-dashboard">
+    <div class="panel-head break-header">
       <div>
+        <div class="break-eyebrow">Daily break</div>
         <h2>Break Controls</h2>
         <p>One break per day from 1:00 PM to 1:40 PM. Fine applies after 2:00 PM.</p>
       </div>
@@ -1512,63 +1968,73 @@ function buildBreakTab() {
       </span>
     </div>
 
-    <div class="grid-2">
-      <div class="stat">
+    <section class="break-section">
+      <div class="break-section-title">Session timeline</div>
+      <div class="grid-2 break-metrics">
+      <div class="stat break-stat break-stat-start">
         <div class="stat-label">Break Start</div>
         <div class="stat-value">${breakStartText}</div>
         <div class="stat-note">Punch start time</div>
       </div>
-      <div class="stat">
+      <div class="stat break-stat break-stat-end">
         <div class="stat-label">Break End</div>
         <div class="stat-value">${breakEndText}</div>
         <div class="stat-note">Punch end time</div>
       </div>
-      <div class="stat">
+      <div class="stat break-stat break-stat-late">
         <div class="stat-label">Late Minutes</div>
         <div class="stat-value">${lateText}</div>
         <div class="stat-note">After 2:00 PM threshold</div>
       </div>
-      <div class="stat">
+      <div class="stat break-stat break-stat-fine">
         <div class="stat-label">Fine Amount</div>
         <div class="stat-value">PKR ${fineText}</div>
         <div class="stat-note">${clampText(record?.breakFineReason, 'No fine recorded yet.')}</div>
       </div>
-    </div>
-
-    <div class="detail-shell break-countdown">
-      <div class="detail-row">
-        <span>Break opens in</span>
-        <strong>${now < breakWindow.start ? formatCountdown(untilStart) : 'Open now'}</strong>
       </div>
-      <div class="detail-row">
-        <span>Window closes in</span>
-        <strong>${now <= breakWindow.end ? formatCountdown(untilEnd) : 'Closed'}</strong>
-      </div>
-    </div>
+    </section>
 
-    <div class="action-row">
-      <button
-        id="breakStartBtn"
-        class="primary-btn"
-        type="button"
-        ${breakWindow.canStart ? '' : 'disabled'}
-        title="${breakWindow.canStart ? 'Start your break now.' : 'Available from 1:00 PM to 1:40 PM.'}"
-      >${startButtonLabel}</button>
-      <button
-        id="breakEndBtn"
-        class="secondary-btn"
-        type="button"
-        ${breakWindow.canEnd ? '' : 'disabled'}
-        title="${breakWindow.canEnd ? 'End your active break now.' : 'Start a break first.'}"
-      >${endButtonLabel}</button>
-      <button id="captureBreakLocationBtn" class="ghost-btn" type="button">Capture Location</button>
-    </div>
+    <section class="break-section break-window-section">
+      <div class="break-section-title">Break window</div>
+      <div class="detail-shell break-countdown">
+        <div class="detail-row">
+          <span>Opens</span>
+          <strong>${now < breakWindow.start ? formatCountdown(untilStart) : 'Open now'}</strong>
+        </div>
+        <div class="detail-row">
+          <span>Closes</span>
+          <strong>${now <= breakWindow.end ? formatCountdown(untilEnd) : 'Closed'}</strong>
+        </div>
+      </div>
+    </section>
+
+    <section class="break-section break-action-section">
+      <div class="break-section-title">Actions</div>
+      <div class="action-row break-actions">
+        <button
+          id="breakStartBtn"
+          class="primary-btn"
+          type="button"
+          ${breakWindow.canStart ? '' : 'disabled'}
+          title="${breakWindow.canStart ? 'Start your break now.' : 'Available from 1:00 PM to 1:40 PM.'}"
+        >${startButtonLabel}</button>
+        <button
+          id="breakEndBtn"
+          class="secondary-btn"
+          type="button"
+          ${breakWindow.canEnd ? '' : 'disabled'}
+          title="${breakWindow.canEnd ? 'End your active break now.' : 'Start a break first.'}"
+        >${endButtonLabel}</button>
+        <button id="captureBreakLocationBtn" class="ghost-btn" type="button">Capture Location</button>
+      </div>
+    </section>
+    </section>
   `;
 }
 
 function attendanceDayStatus(doc) {
   if (!doc) return 'empty';
-  if (doc.breakFineAmount && Number(doc.breakFineAmount) > 0) return 'fine';
+  if (totalFineAmount(doc) > 0) return 'fine';
   if (doc.status === 'Leave') return 'leave';
   if (doc.status === 'Absent') return 'absent';
   if (doc.checkOut) return 'present';
@@ -1589,18 +2055,28 @@ function buildReportTab() {
     docsByDay.set(key, docIdToData(doc));
   }
   const monthLabel = month.toLocaleString('en-PK', { month: 'long', year: 'numeric' });
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
   const cells = [];
   for (let i = 0; i < firstDay; i += 1) {
     cells.push('<div class="day empty"></div>');
   }
   for (let day = 1; day <= monthDays; day += 1) {
     const key = `${month.getFullYear()}-${pad(month.getMonth() + 1)}-${pad(day)}`;
+    const calendarDate = new Date(month.getFullYear(), month.getMonth(), day);
+    const isSunday = calendarDate.getDay() === 0;
+    const sunday = isSunday
+      ? 'sunday'
+      : '';
     const doc = docsByDay.get(key);
-    const status = attendanceDayStatus(doc);
+    const inferredAbsent = !doc && !isSunday && calendarDate < today;
+    const status = inferredAbsent ? 'absent' : attendanceDayStatus(doc);
     const selected = state.selectedDayKey === key ? 'selected' : '';
     const label =
       status === 'fine'
-        ? `Fine PKR ${Number(doc.breakFineAmount || 0).toLocaleString()}`
+        ? `Fine PKR ${totalFineAmount(doc).toLocaleString()}`
+        : inferredAbsent
+          ? 'Absent'
         : doc
           ? doc.status === 'Leave'
             ? 'Leave'
@@ -1611,7 +2087,7 @@ function buildReportTab() {
                 : 'On Duty'
           : '';
     cells.push(`
-      <button class="day ${status} ${selected}" data-day="${key}" type="button">
+      <button class="day ${status} ${sunday} ${selected}" data-day="${key}" type="button">
         <span class="num">${day}</span>
         <span class="tiny">${label}</span>
       </button>
@@ -1661,7 +2137,7 @@ function renderSelectedDayDetail() {
       </div>
     `;
   }
-  const fineAmount = Number(doc.breakFineAmount || 0);
+  const fineAmount = totalFineAmount(doc);
   return `
     <div class="panel-head">
       <div>
@@ -1674,7 +2150,7 @@ function renderSelectedDayDetail() {
     <div class="detail-row"><span>Check-out</span><strong>${doc.checkOut ? fmt.format(new Date(doc.checkOut)) : 'Not recorded'}</strong></div>
     <div class="detail-row"><span>Break Start</span><strong>${doc.breakStartAt ? fmt.format(new Date(doc.breakStartAt)) : 'Not recorded'}</strong></div>
     <div class="detail-row"><span>Break End</span><strong>${doc.breakEndAt ? fmt.format(new Date(doc.breakEndAt)) : 'Not recorded'}</strong></div>
-    <div class="detail-row"><span>Fine Reason</span><strong>${clampText(doc.breakFineReason, 'No fine recorded.')}</strong></div>
+    <div class="detail-row"><span>Fine Reason</span><strong>${clampText(combinedFineReason(doc), 'No fine recorded.')}</strong></div>
   `;
 }
 
@@ -1683,7 +2159,7 @@ function buildFineTab() {
   const fading = state.previousTab === 'fine' && !active && document.body.classList.contains('tab-switching');
   const monthFines = state.reportDocs
     .map(docIdToData)
-    .filter((doc) => Number(doc.breakFineAmount || 0) > 0)
+    .filter((doc) => totalFineAmount(doc) > 0)
     .sort((a, b) => new Date(b.checkIn) - new Date(a.checkIn));
   const items = monthFines.length
     ? monthFines
@@ -1691,25 +2167,38 @@ function buildFineTab() {
           (doc) => `
             <div class="detail-row">
               <span>${fmt.format(new Date(doc.checkIn))}</span>
-              <strong>PKR ${Number(doc.breakFineAmount || 0).toLocaleString()}<br /><small>${clampText(doc.breakFineReason, 'Late break return')}</small></strong>
+              <strong>PKR ${totalFineAmount(doc).toLocaleString()}<br /><small>${clampText(combinedFineReason(doc), 'Fine recorded')}</small></strong>
             </div>
           `,
         )
         .join('')
-    : '<p class="muted">No fines recorded for this month.</p>';
+    : `
+      <div class="fine-empty">
+        <div class="fine-empty-icon" aria-hidden="true">✓</div>
+        <div>
+          <strong>No fines this month</strong>
+          <p>Your break record is clear for the selected month.</p>
+        </div>
+      </div>`;
 
   tabPanels.fine.classList.toggle('hidden', !(active || fading));
   tabPanels.fine.classList.toggle('tab-visible', active);
   tabPanels.fine.classList.toggle('tab-fading', fading);
   tabPanels.fine.innerHTML = `
-    <div class="panel-head">
+    <section class="fine-dashboard">
+    <div class="panel-head fine-header">
       <div>
+        <div class="fine-eyebrow">Monthly overview</div>
         <h2>Fine Tracking</h2>
         <p>Shows why the fine was assigned, how late it was, and the daily amount.</p>
       </div>
-      <span class="session-badge">${monthFines.length} item(s)</span>
+      <span class="session-badge">${monthFines.length} ${monthFines.length === 1 ? 'item' : 'items'}</span>
     </div>
-    <div class="detail-shell">${items}</div>
+    <section class="fine-list-section">
+      <div class="fine-section-title">Fine history</div>
+      <div class="detail-shell fine-list">${items}</div>
+    </section>
+    </section>
   `;
 }
 
@@ -1723,6 +2212,7 @@ function bindDynamicHandlers() {
   const prevMonthBtn = document.getElementById('prevMonthBtn');
   const nextMonthBtn = document.getElementById('nextMonthBtn');
   const profileEditBtn = document.getElementById('profileEditBtn');
+  const profileExportBtn = document.getElementById('profileExportBtn');
   const profileSaveBtn = document.getElementById('profileSaveBtn');
   const profileCancelBtn = document.getElementById('profileCancelBtn');
   const profilePhotoBtn = document.getElementById('profilePhotoBtn');
@@ -1801,6 +2291,20 @@ function bindDynamicHandlers() {
     state.profileEditMode = true;
     render();
   });
+  profileExportBtn?.addEventListener('click', async () => {
+    try {
+      profileExportBtn.disabled = true;
+      profileExportBtn.textContent = 'Preparing...';
+      await exportEmployeePdf();
+    } catch (error) {
+      setLoginMessage(error.message || 'PDF export failed.');
+    } finally {
+      if (profileExportBtn.isConnected) {
+        profileExportBtn.disabled = false;
+        profileExportBtn.textContent = 'Export PDF';
+      }
+    }
+  });
   profileCancelBtn?.addEventListener('click', () => {
     state.profileEditMode = false;
     render();
@@ -1877,6 +2381,21 @@ function renderBanner() {
   const updateChip = state.updateInfo?.latestVersion
     ? `Update ${state.updateInfo.latestVersion}`
     : '';
+  const tomorrowBirthdayNames = state.teamBirthdaysTomorrow.map((profile) => profile.name);
+  const tomorrowBirthdaySafeNames = tomorrowBirthdayNames.map(escapeHtml);
+  const tomorrowBirthdayCard = tomorrowBirthdayNames.length
+    ? `
+      <div class="birthday-card birthday-tomorrow">
+        <div class="birthday-icon" aria-hidden="true">🎁</div>
+        <div class="birthday-copy">
+          <div class="birthday-title">Birthday tomorrow</div>
+          <div class="birthday-subtitle">${tomorrowBirthdaySafeNames.length === 1
+            ? `Tomorrow is ${tomorrowBirthdaySafeNames[0]}&apos;s birthday. Let&apos;s celebrate together!`
+            : `Tomorrow: ${tomorrowBirthdaySafeNames.join(', ')} celebrate their birthdays.`}</div>
+        </div>
+        <div class="birthday-countdown">1d</div>
+      </div>`
+    : '';
   setBanner(`
     <strong>Hi ${clampText(state.userDoc?.fullName || displayNameFromEmail(state.session.email), 'Employee')}!</strong>
     <div class="banner-date">${todayLabel}</div>
@@ -1889,6 +2408,7 @@ function renderBanner() {
       ${updateChip ? `<span class="chip ${state.updateInfo?.forceUpdate ? 'warning' : ''}"><span class="status-dot"></span>${updateChip}</span>` : ''}
       <span class="chip">Month: ${monthKey(state.currentMonth)}</span>
     </div>
+    ${tomorrowBirthdayCard}
     ${
       state.updateInfo
         ? `
@@ -1908,7 +2428,7 @@ function renderBanner() {
   `);
 }
 
-function showBirthdayLoginModal() {
+async function showBirthdayLoginModal() {
   if (!birthdayModal) return;
   if (!state.session || !state.userDoc) {
     closeBirthdayModal();
@@ -1920,8 +2440,22 @@ function showBirthdayLoginModal() {
     closeBirthdayModal();
     return;
   }
+  const day = dayKey(new Date());
+  const seenData = await chrome.storage.local.get(BIRTHDAY_MODAL_SEEN_KEY);
+  const seen = seenData[BIRTHDAY_MODAL_SEEN_KEY] || {};
+  const seenKey = `${state.session.uid}:${day}`;
+  if (seen[seenKey]) {
+    closeBirthdayModal();
+    return;
+  }
   const fullName = clampText(state.userDoc?.fullName || displayNameFromEmail(state.session.email), 'Employee');
   openBirthdayModal(birthdayInfo, fullName);
+  await chrome.storage.local.set({
+    [BIRTHDAY_MODAL_SEEN_KEY]: {
+      ...seen,
+      [seenKey]: true,
+    },
+  });
 }
 
 function formatDateTime(value) {
@@ -1940,6 +2474,354 @@ function formatDateOnly(value) {
     month: 'long',
     year: 'numeric',
   }).format(date);
+}
+
+function pdfPlainText(value) {
+  return String(value ?? '')
+    .normalize('NFKD')
+    .replace(/[^\x20-\x7E]/g, '');
+}
+
+function pdfSafeText(value) {
+  return pdfPlainText(value)
+    .replace(/\\/g, '\\\\')
+    .replace(/\(/g, '\\(')
+    .replace(/\)/g, '\\)');
+}
+
+function wrapPdfLine(value, maxLength = 88) {
+  const words = pdfPlainText(value).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [''];
+  const lines = [];
+  let line = '';
+  for (const word of words) {
+    if (word.length > maxLength) {
+      if (line) lines.push(line);
+      for (let index = 0; index < word.length; index += maxLength) {
+        lines.push(word.slice(index, index + maxLength));
+      }
+      line = '';
+      continue;
+    }
+    const candidate = line ? `${line} ${word}` : word;
+    if (candidate.length > maxLength) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = candidate;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+function pdfRgb(color) {
+  return color.map((value) => Number(value).toFixed(3)).join(' ');
+}
+
+function pdfText(x, y, value, size = 10, color = [0.08, 0.2, 0.15], font = 'F1') {
+  return `${pdfRgb(color)} rg BT /${font} ${size} Tf ${x} ${y} Td (${pdfSafeText(value)}) Tj ET`;
+}
+
+function pdfRect(x, y, width, height, color, stroke = null) {
+  const commands = [`${pdfRgb(color)} rg`, `${x} ${y} ${width} ${height} re f`];
+  if (stroke) {
+    commands.push(`${pdfRgb(stroke)} RG`, `${x} ${y} ${width} ${height} re S`);
+  }
+  return commands.join('\n');
+}
+
+function buildPdfDocument(pageStreams) {
+  const pageRefs = pageStreams.map((_, index) => `${5 + index * 2} 0 R`).join(' ');
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    `<< /Type /Pages /Kids [${pageRefs}] /Count ${pageStreams.length} >>`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>',
+  ];
+  pageStreams.forEach((content, index) => {
+    const pageObjectNumber = 5 + index * 2;
+    const contentObjectNumber = pageObjectNumber + 1;
+    objects.push(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentObjectNumber} 0 R >>`,
+      `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+    );
+  });
+
+  let pdf = '%PDF-1.4\n%\xE2\xE3\xCF\xD3\n';
+  const offsets = [0];
+  objects.forEach((object, index) => {
+    offsets.push(pdf.length);
+    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+  });
+  const xrefOffset = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (let index = 1; index < offsets.length; index += 1) {
+    pdf += `${String(offsets[index]).padStart(10, '0')} 00000 n \n`;
+  }
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+  return Uint8Array.from(pdf, (character) => character.charCodeAt(0) & 0xff);
+}
+
+function createSimplePdf(lines) {
+  const wrappedLines = lines.flatMap((line) => wrapPdfLine(line));
+  const pages = [];
+  for (let index = 0; index < wrappedLines.length; index += 49) {
+    const commands = wrappedLines
+      .slice(index, index + 49)
+      .map((line, lineIndex) => pdfText(42, 800 - lineIndex * 14, line));
+    pages.push(commands.join('\n'));
+  }
+  return buildPdfDocument(pages.length ? pages : [pdfText(42, 800, 'Office Suite Employee Report')]);
+}
+
+function formatPdfTime(value) {
+  if (!value) return 'Not recorded';
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Not recorded';
+  return new Intl.DateTimeFormat('en-PK', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  }).format(date);
+}
+
+function employeeReportData() {
+  const user = state.userDoc || {};
+  const fullName = clampText(
+    user.fullName || user.name || displayNameFromEmail(state.session?.email),
+    'Employee',
+  );
+  const month = state.currentMonth;
+  const monthLabel = month.toLocaleString('en-PK', { month: 'long', year: 'numeric' });
+  const today = startOfDay(new Date());
+  const recordsByDay = new Map(
+    state.reportDocs
+      .map(docIdToData)
+      .filter((record) => record.checkIn)
+      .map((record) => [dayKey(new Date(record.checkIn)), record]),
+  );
+  const monthDays = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  const attendanceLines = [];
+  let presentDays = 0;
+  let absentDays = 0;
+  let fineTotal = 0;
+
+  for (let day = 1; day <= monthDays; day += 1) {
+    const date = new Date(month.getFullYear(), month.getMonth(), day);
+    const key = dayKey(date);
+    const record = recordsByDay.get(key);
+    if (record) {
+      const status = record.status === 'Leave'
+        ? 'Leave'
+        : record.status === 'Absent'
+          ? 'Absent'
+          : 'Present';
+      if (status === 'Present') presentDays += 1;
+      if (status === 'Absent') absentDays += 1;
+      const fine = totalFineAmount(record);
+      fineTotal += fine;
+      attendanceLines.push({
+        date: key,
+        status,
+        checkIn: formatPdfTime(record.checkIn),
+        checkOut: formatPdfTime(record.checkOut),
+        fine,
+      });
+    } else if (date < today && date.getDay() !== 0) {
+      absentDays += 1;
+      attendanceLines.push({
+        date: key,
+        status: 'Absent',
+        checkIn: 'Not recorded',
+        checkOut: 'Not recorded',
+        fine: 0,
+      });
+    }
+  }
+
+  return {
+    fullName,
+    email: clampText(user.email || state.session?.email),
+    role: clampText(user.role || 'Office staff'),
+    phone: clampText(user.phone),
+    cnic: clampText(user.cnic),
+    dob: formatDateOnly(user.dateOfBirth || user.dob || user.birthday),
+    bankName: clampText(user.bankName || user.bank || user.bankTitle),
+    accountNumber: clampText(user.accountNumber || user.accountNo || user.iban),
+    joined: formatDateOnly(user.joinedAt || user.createdAt),
+    address: clampText(user.address),
+    monthLabel,
+    generatedAt: formatDateTime(new Date()),
+    presentDays,
+    absentDays,
+    fineTotal,
+    rows: attendanceLines,
+  };
+}
+
+function employeePdfLines() {
+  const report = employeeReportData();
+  return [
+    'OFFICE SUITE - EMPLOYEE DATA REPORT',
+    `Name: ${report.fullName}`,
+    `Reporting month: ${report.monthLabel}`,
+    ...report.rows.map((row) =>
+      `${row.date} | ${row.status} | In: ${row.checkIn} | Out: ${row.checkOut} | Fine: PKR ${row.fine}`),
+  ];
+}
+
+function truncatePdfValue(value, maxLength) {
+  const text = pdfPlainText(value);
+  return text.length > maxLength ? `${text.slice(0, Math.max(0, maxLength - 3))}...` : text;
+}
+
+function createStyledEmployeePdf(report) {
+  const firstPageCapacity = 16;
+  const continuationCapacity = 24;
+  const chunks = [];
+  chunks.push(report.rows.slice(0, firstPageCapacity));
+  for (let index = firstPageCapacity; index < report.rows.length; index += continuationCapacity) {
+    chunks.push(report.rows.slice(index, index + continuationCapacity));
+  }
+  if (chunks.length === 0) chunks.push([]);
+  const totalPages = chunks.length;
+  const green = [0.055, 0.31, 0.22];
+  const brightGreen = [0.12, 0.64, 0.35];
+  const ink = [0.06, 0.18, 0.13];
+  const muted = [0.34, 0.43, 0.39];
+  const paleGreen = [0.92, 0.97, 0.94];
+  const border = [0.78, 0.88, 0.82];
+
+  return buildPdfDocument(chunks.map((rows, pageIndex) => {
+    const commands = [
+      pdfRect(0, 0, 595, 842, [0.985, 0.992, 0.988]),
+      pdfRect(0, 758, 595, 84, green),
+      pdfRect(0, 758, 9, 84, brightGreen),
+      pdfRect(34, 779, 44, 44, [0.12, 0.42, 0.31]),
+      pdfText(46, 793, 'OS', 16, [1, 1, 1], 'F2'),
+      pdfText(94, 806, 'OFFICE SUITE', 18, [1, 1, 1], 'F2'),
+      pdfText(94, 786, 'Employee Attendance & Fine Report', 10, [0.78, 0.94, 0.85]),
+      pdfText(448, 806, report.monthLabel, 10, [1, 1, 1], 'F2'),
+      pdfText(448, 788, `Page ${pageIndex + 1} of ${totalPages}`, 8, [0.78, 0.94, 0.85]),
+    ];
+
+    let tableHeaderY;
+    let rowStartY;
+    if (pageIndex === 0) {
+      commands.push(
+        pdfRect(30, 590, 535, 148, [1, 1, 1], border),
+        pdfText(46, 715, 'EMPLOYEE PROFILE', 9, brightGreen, 'F2'),
+        pdfText(46, 690, truncatePdfValue(report.fullName, 34), 16, ink, 'F2'),
+        pdfText(46, 672, truncatePdfValue(report.role, 30), 9, muted),
+        pdfText(236, 708, 'EMAIL', 7, muted, 'F2'),
+        pdfText(236, 692, truncatePdfValue(report.email, 37), 9, ink),
+        pdfText(236, 670, 'PHONE', 7, muted, 'F2'),
+        pdfText(236, 654, truncatePdfValue(report.phone, 24), 9, ink),
+        pdfText(420, 708, 'CNIC', 7, muted, 'F2'),
+        pdfText(420, 692, truncatePdfValue(report.cnic, 22), 9, ink),
+        pdfText(420, 670, 'DATE OF BIRTH', 7, muted, 'F2'),
+        pdfText(420, 654, truncatePdfValue(report.dob, 22), 9, ink),
+        pdfText(46, 630, 'BANK NAME', 7, muted, 'F2'),
+        pdfText(46, 614, truncatePdfValue(report.bankName, 28), 9, ink),
+        pdfText(236, 630, 'ACCOUNT NUMBER', 7, muted, 'F2'),
+        pdfText(236, 614, truncatePdfValue(report.accountNumber, 30), 9, ink),
+        pdfText(420, 630, 'JOINED', 7, muted, 'F2'),
+        pdfText(420, 614, truncatePdfValue(report.joined, 22), 9, ink),
+        pdfText(46, 605, 'ADDRESS', 7, muted, 'F2'),
+        pdfText(46, 593, truncatePdfValue(report.address, 82), 8, ink),
+        pdfRect(30, 515, 165, 56, paleGreen, border),
+        pdfRect(215, 515, 165, 56, [1, 0.95, 0.94], [0.95, 0.8, 0.78]),
+        pdfRect(400, 515, 165, 56, [1, 0.97, 0.89], [0.94, 0.84, 0.65]),
+        pdfText(46, 551, 'PRESENT DAYS', 8, muted, 'F2'),
+        pdfText(46, 529, String(report.presentDays), 18, green, 'F2'),
+        pdfText(231, 551, 'ABSENT DAYS', 8, muted, 'F2'),
+        pdfText(231, 529, String(report.absentDays), 18, [0.75, 0.16, 0.17], 'F2'),
+        pdfText(416, 551, 'TOTAL FINES', 8, muted, 'F2'),
+        pdfText(416, 529, `PKR ${report.fineTotal}`, 18, [0.72, 0.42, 0.06], 'F2'),
+        pdfText(30, 490, 'ATTENDANCE DETAILS', 10, green, 'F2'),
+      );
+      tableHeaderY = 455;
+      rowStartY = 431;
+    } else {
+      commands.push(
+        pdfRect(30, 704, 535, 34, paleGreen, border),
+        pdfText(44, 718, `${truncatePdfValue(report.fullName, 45)} - attendance continued`, 10, green, 'F2'),
+        pdfText(30, 677, 'ATTENDANCE DETAILS', 10, green, 'F2'),
+      );
+      tableHeaderY = 642;
+      rowStartY = 618;
+    }
+
+    commands.push(
+      pdfRect(30, tableHeaderY, 535, 24, green),
+      pdfText(40, tableHeaderY + 8, 'DATE', 8, [1, 1, 1], 'F2'),
+      pdfText(124, tableHeaderY + 8, 'STATUS', 8, [1, 1, 1], 'F2'),
+      pdfText(211, tableHeaderY + 8, 'CHECK IN', 8, [1, 1, 1], 'F2'),
+      pdfText(326, tableHeaderY + 8, 'CHECK OUT', 8, [1, 1, 1], 'F2'),
+      pdfText(475, tableHeaderY + 8, 'FINE', 8, [1, 1, 1], 'F2'),
+    );
+
+    if (rows.length === 0) {
+      commands.push(
+        pdfRect(30, rowStartY - 2, 535, 28, [1, 1, 1], border),
+        pdfText(44, rowStartY + 8, 'No attendance records are available for this month.', 9, muted),
+      );
+    } else {
+      rows.forEach((row, index) => {
+        const y = rowStartY - index * 24;
+        const rowColor = index % 2 === 0 ? [1, 1, 1] : [0.965, 0.982, 0.972];
+        const statusColor = row.status === 'Absent'
+          ? [0.78, 0.15, 0.16]
+          : row.status === 'Leave'
+            ? [0.76, 0.46, 0.08]
+            : green;
+        commands.push(
+          pdfRect(30, y, 535, 24, rowColor, border),
+          pdfText(40, y + 8, row.date, 8, ink),
+          pdfRect(116, y + 4, 65, 16,
+            row.status === 'Absent'
+              ? [1, 0.9, 0.9]
+              : row.status === 'Leave'
+                ? [1, 0.95, 0.82]
+                : [0.87, 0.96, 0.9]),
+          pdfText(124, y + 8, row.status, 8, statusColor, 'F2'),
+          pdfText(211, y + 8, truncatePdfValue(row.checkIn, 18), 8, ink),
+          pdfText(326, y + 8, truncatePdfValue(row.checkOut, 18), 8, ink),
+          pdfText(475, y + 8, `PKR ${row.fine}`, 8, row.fine > 0 ? [0.72, 0.36, 0.04] : muted, row.fine > 0 ? 'F2' : 'F1'),
+        );
+      });
+    }
+
+    commands.push(
+      pdfRect(30, 35, 535, 1, border),
+      pdfText(30, 18, `Generated ${report.generatedAt}`, 7, muted),
+      pdfText(372, 18, 'Private employee record - Office Suite', 7, muted),
+    );
+    return commands.join('\n');
+  }));
+}
+
+async function exportEmployeePdf() {
+  if (!state.session || !state.userDoc) throw new Error('Employee data is not available.');
+  const fullName = clampText(
+    state.userDoc.fullName || state.userDoc.name || displayNameFromEmail(state.session.email),
+    'employee',
+  );
+  const safeName = fullName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'employee';
+  const monthKey = `${state.currentMonth.getFullYear()}-${pad(state.currentMonth.getMonth() + 1)}`;
+  const bytes = createStyledEmployeePdf(employeeReportData());
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+  try {
+    await chrome.downloads.download({
+      url,
+      filename: `office-suite-${safeName}-${monthKey}.pdf`,
+      saveAs: true,
+    });
+    setAppMessage('Employee PDF export is ready.', true);
+  } finally {
+    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
 }
 
 async function saveProfileFromInputs() {
@@ -2043,6 +2925,7 @@ function buildProfileTab() {
       </div>
       <div class="profile-hero-actions">
         <div class="profile-hero-chip">${activeStatus}</div>
+        <button id="profileExportBtn" class="ghost-btn profile-hero-btn profile-export-btn" type="button">Export PDF</button>
         <button id="profileEditBtn" class="ghost-btn profile-hero-btn" type="button">Edit</button>
       </div>
     </section>
@@ -2165,15 +3048,29 @@ async function bootstrap() {
     return;
   }
   state.session = session;
-  await ensureCurrentData();
   showApp();
   render();
+  try {
+    await ensureCurrentData();
+    render();
+    await showBirthdayLoginModal();
+  } catch (error) {
+    setAppMessage(
+      error.message || 'Dashboard data could not be refreshed. Please try again.',
+    );
+  }
   maybeNotifyBirthday().catch(() => {});
+  maybeNotifyTeamBirthdays().catch(() => {});
 }
 
 loginBtn.addEventListener('click', login);
 signOutBtn.addEventListener('click', signOut);
 birthdayModalClose?.addEventListener('click', closeBirthdayModal);
+birthdaySoundBtn?.addEventListener('click', () => {
+  playBirthdaySound().catch(() => {
+    birthdaySoundBtn?.classList.remove('playing');
+  });
+});
 tabs.forEach((tab) => tab.addEventListener('click', () => openTab(tab.dataset.tab)));
 brandMark?.addEventListener('click', () => {
   if (state.session) openTab('profile');
@@ -2189,14 +3086,24 @@ emailInput.addEventListener('keydown', (event) => {
 });
 
 bootstrap().catch(async (error) => {
+  const savedSession = await getSession().catch(() => null);
+  const sessionIsCurrent =
+    savedSession && Date.now() <= Number(savedSession.expiresAt || 0);
+  if (sessionIsCurrent) {
+    state.session = savedSession;
+    showApp();
+    render();
+    setAppMessage(
+      error.message || 'Dashboard data could not be refreshed. Please try again.',
+    );
+    return;
+  }
   state.session = null;
   state.userDoc = null;
   showLogin();
-  setLoginMessage(error.message || 'Unable to load Office Suite extension.');
-  try {
-    await clearSession();
-  } catch (cleanupError) {
-    console.warn('Unable to clear invalid Office Suite session:', cleanupError);
-  }
+  setLoginMessage('Your 30-day session expired. Please sign in again.');
+  await clearSession().catch((cleanupError) => {
+    console.warn('Unable to clear expired Office Suite session:', cleanupError);
+  });
 });
 

@@ -46,6 +46,8 @@ Shared Firebase deployment authority is only:
 - office messaging collections
 - attendance and daily-task user-owned records
 
+Attendance records written by browser extension version `2.0.35` or later may include `lateArrivalMinutes`, `lateArrivalFineAmount`, `lateArrivalFineReason`, and typed `fineHistory` entries. Consumers must keep late-arrival fines separate from break fines and add them only when presenting a total.
+
 ## Mirror Files
 
 - none currently
