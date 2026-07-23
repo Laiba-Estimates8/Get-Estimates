@@ -1437,6 +1437,100 @@ body {
     linear-gradient(145deg, #fffefb, #eefbf3);
 }
 
+.break-reminder-modal {
+  width: min(390px, calc(100vw - 42px));
+  padding: 28px 26px 24px;
+  text-align: center;
+  border: 1px solid rgba(31, 164, 93, 0.2);
+  background:
+    radial-gradient(circle at 10% 0%, rgba(255, 198, 86, 0.28), transparent 32%),
+    radial-gradient(circle at 100% 12%, rgba(45, 190, 110, 0.22), transparent 34%),
+    linear-gradient(155deg, #fffdf7, #eefaf2);
+  box-shadow:
+    0 34px 90px rgba(5, 34, 22, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  overflow: hidden;
+  animation: birthdayEntrance 560ms cubic-bezier(.18,.88,.24,1.15) both;
+}
+
+.break-reminder-clock {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 12px;
+  border-radius: 24px;
+  font-size: 38px;
+  background: linear-gradient(145deg, #fff4ca, #dcf7e6);
+  border: 1px solid rgba(31, 164, 93, 0.15);
+  box-shadow: 0 15px 30px rgba(25, 105, 66, 0.13);
+  animation: breakClockRing 1.8s ease-in-out infinite;
+}
+
+.break-reminder-kicker {
+  color: var(--green-700);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+}
+
+.break-reminder-modal h2 {
+  margin: 7px 0 0;
+  color: var(--text);
+  font-size: 24px;
+  letter-spacing: -0.04em;
+}
+
+.break-reminder-modal p {
+  margin: 10px auto 0;
+  max-width: 300px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.break-reminder-time {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 10px;
+  margin: 20px 0 18px;
+  padding: 12px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid rgba(31, 164, 93, 0.14);
+}
+
+.break-reminder-time span {
+  color: var(--green-700);
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.break-reminder-time i {
+  color: #dc9829;
+  font-size: 20px;
+  font-style: normal;
+  animation: breakArrowMove 1.2s ease-in-out infinite;
+}
+
+.break-reminder-modal .primary-btn {
+  width: 100%;
+  min-height: 46px;
+}
+
+@keyframes breakClockRing {
+  0%, 100% { transform: rotate(-3deg) scale(1); }
+  20% { transform: rotate(5deg) scale(1.05); }
+  40% { transform: rotate(-5deg) scale(1.05); }
+  60% { transform: rotate(3deg) scale(1.02); }
+}
+
+@keyframes breakArrowMove {
+  50% { transform: translateX(4px); }
+}
+
 @keyframes confettiFloat {
   0%,
   100% {

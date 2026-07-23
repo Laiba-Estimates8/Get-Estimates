@@ -7,7 +7,6 @@ import 'package:app/core/space_designer/space_designer_room_icons_base64.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/space_designer/domain/entities/space_room.dart';
 import 'package:app/features/space_designer/data/support/space_designer_presentation_support.dart';
-import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/shared/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
@@ -301,7 +300,6 @@ class _RoomCardState extends State<_RoomCard> {
     final item = widget.item;
     final selected = widget.selected;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final url = item.imageUrl;
     final localAsset = _localRoomAsset(item.id);
     return AnimatedScale(
       scale: _pressed ? 0.975 : 1,
@@ -349,22 +347,42 @@ class _RoomCardState extends State<_RoomCard> {
                   alignment: Alignment.center,
                   children: [
                     Container(
-                      width: data.sr(54),
-                      height: data.sr(54),
+                      width: data.sr(62),
+                      height: data.sr(62),
                       decoration: BoxDecoration(
-                        color: selected
-                            ? Colors.white.withValues(alpha: 0.14)
-                            : item.iconColor.withValues(alpha: 0.08),
+                        gradient: selected
+                            ? LinearGradient(
+                                colors: [
+                                  Colors.white.withValues(alpha: 0.24),
+                                  Colors.white.withValues(alpha: 0.08),
+                                ],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              )
+                            : LinearGradient(
+                                colors: [
+                                  item.iconColor.withValues(alpha: 0.30),
+                                  const Color(
+                                    0xFFF97316,
+                                  ).withValues(alpha: 0.20),
+                                  const Color(
+                                    0xFF8B5CF6,
+                                  ).withValues(alpha: 0.20),
+                                ],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
                         shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: item.iconColor.withValues(alpha: 0.16),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
                       ),
                     ),
-                    url != null && url.isNotEmpty
-                        ? FirestoreImage(
-                            uri: url,
-                            fit: BoxFit.contain,
-                            placeholder: _localRoomIcon(data, item, localAsset),
-                          )
-                        : _localRoomIcon(data, item, localAsset),
+                    _localRoomIcon(data, item, localAsset),
                   ],
                 ),
               ),
@@ -421,20 +439,20 @@ class _RoomCardState extends State<_RoomCard> {
 
   static String _localRoomAsset(String id) {
     const assets = <String, String>{
-      'kitchen': 'assets/images/space_room_kitchen_3d.png',
-      'living_room': 'assets/images/space_room_living_room_3d.png',
-      'bedroom': 'assets/images/space_room_bedroom_3d.png',
-      'home_office': 'assets/images/space_room_home_office_3d.png',
-      'bathroom': 'assets/images/space_room_bathroom_3d.png',
-      'dining_room': 'assets/images/space_room_dining_room_3d.png',
-      'study_room': 'assets/images/space_room_study_room_3d.png',
-      'restaurant': 'assets/images/space_room_restaurant_3d.png',
-      'gaming_room': 'assets/images/space_room_gaming_room_3d.png',
-      'office': 'assets/images/space_room_office_3d.png',
-      'attic': 'assets/images/space_room_toilet_3d.png',
-      'toilet': 'assets/images/space_room_attic_3d.png',
+      'kitchen': 'assets/images/space_room_kitchen_colorful_3d.png',
+      'living_room': 'assets/images/space_room_living_room_colorful_3d.png',
+      'bedroom': 'assets/images/space_room_bedroom_colorful_3d.png',
+      'home_office': 'assets/images/space_room_home_office_colorful_3d.png',
+      'bathroom': 'assets/images/space_room_bathroom_colorful_3d.png',
+      'dining_room': 'assets/images/space_room_dining_room_colorful_3d.png',
+      'study_room': 'assets/images/space_room_study_room_colorful_3d.png',
+      'restaurant': 'assets/images/space_room_restaurant_colorful_3d.png',
+      'gaming_room': 'assets/images/space_room_gaming_room_colorful_3d.png',
+      'office': 'assets/images/space_room_office_colorful_3d.png',
+      'attic': 'assets/images/space_room_attic_colorful_3d.png',
+      'toilet': 'assets/images/space_room_toilet_colorful_3d.png',
     };
-    return assets[id] ?? 'assets/images/space_room_living_room_3d.png';
+    return assets[id] ?? 'assets/images/space_room_living_room_colorful_3d.png';
   }
 
   /// Firestore image URL wins; else minified SVG (base64); else Material icon.

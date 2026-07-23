@@ -1,13 +1,16 @@
 {
   "manifest_version": 3,
   "name": "Office Suite Attendance",
-  "version": "2.0.40",
+  "version": "2.0.45",
   "description": "Office Suite attendance, break, fine tracking, and monthly reports in one compact browser extension.",
   "action": {
     "default_title": "Office Suite Attendance",
     "default_popup": "popup.html"
   },
-  "permissions": ["storage", "tabs", "notifications", "geolocation", "downloads"],
+  "permissions": ["storage", "tabs", "notifications", "geolocation", "downloads", "alarms"],
+  "background": {
+    "service_worker": "background.js"
+  },
   "host_permissions": [
     "https://*.firebaseio.com/*",
     "https://*.googleapis.com/*",

@@ -113,25 +113,49 @@ class _UsersScreenState extends State<UsersScreen> {
         children: [
           // ── Header bar ────────────────────────────────────────────────────
           Container(
-            color: primary,
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Color(0xFF123C32), Color(0xFF2F765F)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 20),
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final compact = constraints.maxWidth < 740;
                 final title = Row(
                   children: [
-                    const Icon(Icons.people, color: Colors.white, size: 28),
-                    const SizedBox(width: 12),
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.16),
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.groups_2_outlined,
+                        color: Colors.white,
+                        size: 25,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             'Employee Management',
-                            style: AppText.h2.copyWith(color: Colors.white),
+                            style: AppText.h2.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w900,
+                            ),
                           ),
                           Text(
-                            'Tap employee to open profile',
+                            'People, roles and payroll profiles in one place',
                             style: AppText.label.copyWith(
                               color: Colors.white70,
                             ),
@@ -155,6 +179,13 @@ class _UsersScreenState extends State<UsersScreen> {
                   style: FilledButton.styleFrom(
                     backgroundColor: Colors.white,
                     foregroundColor: primary,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 14,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                 );
                 if (compact) {
@@ -176,25 +207,40 @@ class _UsersScreenState extends State<UsersScreen> {
 
           // ── Search bar ────────────────────────────────────────────────────
           Container(
-            color: AppColors.surface,
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-            child: TextField(
-              controller: _searchCtrl,
-              decoration: InputDecoration(
-                hintText: 'Search by name or Employee ID…',
-                prefixIcon: const Icon(Icons.search, size: 18),
-                suffixIcon: _search.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.close, size: 16),
-                        onPressed: () {
-                          _searchCtrl.clear();
-                          setState(() => _search = '');
-                        },
-                      )
-                    : null,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
+            color: Colors.white,
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1100),
+                child: TextField(
+                  controller: _searchCtrl,
+                  decoration: InputDecoration(
+                    hintText: 'Search employees by name or employee ID',
+                    prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                    suffixIcon: _search.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.close_rounded, size: 18),
+                            onPressed: () {
+                              _searchCtrl.clear();
+                              setState(() => _search = '');
+                            },
+                          )
+                        : null,
+                    filled: true,
+                    fillColor: const Color(0xFFF4F8F6),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 15,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: const BorderSide(color: Color(0xFFDCE8E1)),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: const BorderSide(color: Color(0xFFDCE8E1)),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -276,30 +322,45 @@ class _UsersScreenState extends State<UsersScreen> {
 
                 final canEdit = _canEditRole(widget.viewerRole);
                 final canDelete = isSuperAdmin;
-                return ListView.builder(
-                  padding: EdgeInsets.all(adaptivePagePadding(context)),
-                  itemCount: docs.length + (legacyDocs.isNotEmpty ? 1 : 0),
-                  itemBuilder: (context, index) {
-                    if (legacyDocs.isNotEmpty && index == 0) {
-                      return _LegacyCleanupBanner(
-                        count: legacyDocs.length,
-                        onPressed: () =>
-                            _confirmLegacyCleanup(context, legacyDocs),
-                      );
-                    }
-                    final adjusted = legacyDocs.isNotEmpty ? index - 1 : index;
-                    final doc = docs[adjusted];
-                    final data = doc.data();
-                    final docId = doc.id;
-                    return _UserTile(
-                      data: data,
-                      docId: docId,
-                      service: _service,
-                      canEdit: canEdit,
-                      canEditJoinDate: canEditEmployeeJoinDate(
-                        widget.viewerRole,
+                return LayoutBuilder(
+                  builder: (context, constraints) {
+                    final columns = constraints.maxWidth >= 1180 ? 2 : 1;
+                    return GridView.builder(
+                      padding: EdgeInsets.all(adaptivePagePadding(context)),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: columns,
+                        crossAxisSpacing: 14,
+                        mainAxisSpacing: 14,
+                        childAspectRatio: columns == 2
+                            ? 5.25
+                            : constraints.maxWidth >= 700
+                            ? 7.4
+                            : 3.6,
                       ),
-                      canDelete: canDelete,
+                      itemCount: docs.length + (legacyDocs.isNotEmpty ? 1 : 0),
+                      itemBuilder: (context, index) {
+                        if (legacyDocs.isNotEmpty && index == 0) {
+                          return _LegacyCleanupBanner(
+                            count: legacyDocs.length,
+                            onPressed: () =>
+                                _confirmLegacyCleanup(context, legacyDocs),
+                          );
+                        }
+                        final adjusted = legacyDocs.isNotEmpty
+                            ? index - 1
+                            : index;
+                        final doc = docs[adjusted];
+                        return _UserTile(
+                          data: doc.data(),
+                          docId: doc.id,
+                          service: _service,
+                          canEdit: canEdit,
+                          canEditJoinDate: canEditEmployeeJoinDate(
+                            widget.viewerRole,
+                          ),
+                          canDelete: canDelete,
+                        );
+                      },
                     );
                   },
                 );
@@ -486,18 +547,26 @@ class _UserTile extends StatelessWidget {
     final color = _roleColor(role);
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: EdgeInsets.zero,
+      elevation: 0,
+      color: Colors.white,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: Color(0xFFDCE8E1)),
+      ),
       child: InkWell(
         onTap: () => _openProfile(context),
-        borderRadius: BorderRadius.circular(12),
+        hoverColor: color.withValues(alpha: 0.035),
+        borderRadius: BorderRadius.circular(18),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Avatar
               CircleAvatar(
-                radius: 22,
+                radius: 25,
                 backgroundColor: color.withValues(alpha: 0.15),
                 child: Text(
                   name.isNotEmpty ? name[0].toUpperCase() : '?',
@@ -521,19 +590,21 @@ class _UserTile extends StatelessWidget {
                         Expanded(
                           child: Text(
                             name,
-                            style: AppText.h3,
+                            style: AppText.h3.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         if (!isActive)
                           Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
+                              horizontal: 8,
+                              vertical: 4,
                             ),
                             decoration: BoxDecoration(
                               color: Colors.red.shade100,
-                              borderRadius: BorderRadius.circular(4),
+                              borderRadius: BorderRadius.circular(20),
                             ),
                             child: Text(
                               'INACTIVE',
@@ -616,16 +687,22 @@ class _UserTile extends StatelessWidget {
               // Profile + options menu
               Column(
                 children: [
-                  IconButton(
-                    icon: Icon(
-                      Icons.account_circle_outlined,
-                      color: color,
-                      size: 22,
+                  Container(
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(10),
                     ),
-                    tooltip: 'View Profile',
-                    onPressed: () => _openProfile(context),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
+                    child: IconButton(
+                      icon: Icon(
+                        Icons.arrow_outward_rounded,
+                        color: color,
+                        size: 19,
+                      ),
+                      tooltip: 'Open profile',
+                      onPressed: () => _openProfile(context),
+                      padding: const EdgeInsets.all(8),
+                      constraints: const BoxConstraints(),
+                    ),
                   ),
                   const SizedBox(height: 4),
                   PopupMenuButton<String>(

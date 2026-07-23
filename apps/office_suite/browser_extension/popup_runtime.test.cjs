@@ -37,11 +37,17 @@ test('popup registers a working sign-in click handler without module loading', a
   };
   const context = {
     chrome: {
+      runtime: {
+        sendMessage: async () => ({ ok: true }),
+      },
       storage: {
         local: {
           get: async () => ({}),
           set: async () => {},
           remove: async () => {},
+        },
+        onChanged: {
+          addListener() {},
         },
       },
     },
@@ -135,11 +141,194 @@ test('profile offers a local monthly employee PDF download', () => {
   assert.match(source, /id="profileExportBtn"/);
   assert.match(source, /function employeePdfLines\(\)/);
   assert.match(source, /function createStyledEmployeePdf\(report\)/);
-  assert.match(source, /Employee Attendance & Fine Report/);
+  assert.match(source, /Office Suite Attendance & Fines/);
   assert.match(source, /PRESENT DAYS/);
   assert.match(source, /ATTENDANCE DETAILS/);
   assert.match(source, /Private employee record - Office Suite/);
   assert.match(source, /chrome\.downloads\.download\(\{/);
   assert.match(source, /saveAs: true/);
-  assert.match(html, /v2\.0\.40/);
+  assert.match(html, /v2\.0\.45/);
+  assert.match(html, /id="breakReminderModal"/);
+  assert.match(source, /chrome\.storage\.onChanged\.addListener/);
+  assert.match(source, /function pdfGetEstimatesLogo\(x, y\)/);
+  assert.match(source, /GET ESTIMATES/);
+  assert.match(source, /GET SMART, GET ESTIMATES/);
+  assert.match(source, /function missingProfileFields\(userDoc\)/);
+  assert.match(source, /type: 'syncProfileReminder'/);
+});
+
+test('background schedules and publishes the five-minute break reminder', async () => {
+  let createdAlarm = null;
+  const createdAlarms = new Map();
+  let alarmListener = null;
+  let messageListener = null;
+  let storedReminder = null;
+  let notification = null;
+  const storageState = {
+    officeSuiteSession: {
+      uid: 'employee-1',
+      email: 'employee@getestimates.pk',
+      idToken: 'valid-token',
+      refreshToken: 'refresh-token',
+      expiresAt: Date.now() + 86400000,
+      authTokenExpiresAt: Date.now() + 3600000,
+    },
+  };
+  const context = {
+    chrome: {
+      alarms: {
+        clear: async () => true,
+        get: async () => null,
+        create: (name, options) => {
+          createdAlarm = { name, options };
+          createdAlarms.set(name, options);
+        },
+        onAlarm: { addListener: (listener) => { alarmListener = listener; } },
+      },
+      runtime: {
+        getURL: (pathName) => `chrome-extension://test/${pathName}`,
+        onInstalled: { addListener() {} },
+        onStartup: { addListener() {} },
+        onMessage: { addListener: (listener) => { messageListener = listener; } },
+      },
+      storage: {
+        local: {
+          get: async (key) => ({ [key]: storageState[key] }),
+          set: async (value) => {
+            Object.assign(storageState, value);
+            storedReminder = value;
+          },
+          remove: async (key) => { delete storageState[key]; },
+        },
+      },
+      notifications: {
+        create: async (id, options) => { notification = { id, options }; },
+      },
+    },
+    Date,
+    encodeURIComponent,
+    fetch: async () => ({
+      ok: true,
+      json: async () => ({
+        fields: {
+          fullName: { stringValue: 'Laiba Akram' },
+          activeAttendanceId: { stringValue: 'attendance-1' },
+          activeAttendanceCheckIn: {
+            timestampValue: new Date(Date.now() - 5 * 60000).toISOString(),
+          },
+          activeAttendanceStatus: { stringValue: 'Present' },
+        },
+      }),
+    }),
+    URLSearchParams,
+  };
+  vm.createContext(context);
+  const source = fs.readFileSync(path.join(__dirname, 'background.js'), 'utf8');
+  vm.runInContext(source, context, { filename: 'background.js' });
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.equal(
+    createdAlarms.get('officeSuiteDailyBreakReminder').periodInMinutes,
+    1440,
+  );
+  const sameDay = context.nextBreakReminderTime(new Date(2026, 6, 23, 12, 50));
+  assert.equal(sameDay.getHours(), 12);
+  assert.equal(sameDay.getMinutes(), 55);
+  const nextDay = context.nextBreakReminderTime(new Date(2026, 6, 23, 13, 0));
+  assert.equal(nextDay.getDate(), 24);
+  alarmListener({ name: 'officeSuiteDailyBreakReminder' });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.ok(storedReminder.officeSuiteBreakReminder);
+  assert.equal(notification.options.title, 'Break starts in 5 minutes');
+
+  messageListener({
+    type: 'syncProfileReminder',
+    payload: {
+      active: true,
+      userId: 'employee-1',
+      employeeName: 'Laiba Akram',
+      checkInAt: new Date(Date.now() - 5 * 60000).toISOString(),
+      missingFields: ['Phone', 'CNIC'],
+    },
+  }, null, () => {});
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(createdAlarm.name, 'officeSuiteHourlyProfileReminder');
+  assert.equal(createdAlarm.options.periodInMinutes, 60);
+  alarmListener({ name: 'officeSuiteHourlyProfileReminder' });
+  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(notification.options.title, 'Complete your employee profile');
+  assert.match(notification.options.message, /Phone, CNIC/);
+  assert.equal(notification.options.requireInteraction, true);
+  assert.equal(
+    notification.options.iconUrl,
+    'chrome-extension://test/notification-icon.svg',
+  );
+});
+
+test('background reconciles profile reminders without an open popup', async () => {
+  let alarmListener = null;
+  let notification = null;
+  const now = Date.now();
+  const storageState = {
+    officeSuiteSession: {
+      uid: 'employee-closed-popup',
+      email: 'employee@getestimates.pk',
+      idToken: 'valid-token',
+      refreshToken: 'refresh-token',
+      expiresAt: now + 86400000,
+      authTokenExpiresAt: now + 3600000,
+    },
+  };
+  const context = {
+    chrome: {
+      alarms: {
+        clear: async () => true,
+        get: async () => ({ name: 'officeSuiteProfileReminderSync' }),
+        create() {},
+        onAlarm: { addListener: (listener) => { alarmListener = listener; } },
+      },
+      runtime: {
+        getURL: (pathName) => `chrome-extension://test/${pathName}`,
+        onInstalled: { addListener() {} },
+        onStartup: { addListener() {} },
+        onMessage: { addListener() {} },
+      },
+      storage: {
+        local: {
+          get: async (key) => ({ [key]: storageState[key] }),
+          set: async (value) => Object.assign(storageState, value),
+          remove: async (key) => { delete storageState[key]; },
+        },
+      },
+      notifications: {
+        create: async (id, options) => { notification = { id, options }; },
+      },
+    },
+    Date,
+    encodeURIComponent,
+    URLSearchParams,
+    fetch: async () => ({
+      ok: true,
+      json: async () => ({
+        fields: {
+          fullName: { stringValue: 'Closed Popup Employee' },
+          activeAttendanceId: { stringValue: 'attendance-1' },
+          activeAttendanceCheckIn: { timestampValue: new Date(now - 3600000).toISOString() },
+          activeAttendanceStatus: { stringValue: 'OnDuty' },
+        },
+      }),
+    }),
+  };
+  vm.createContext(context);
+  const source = fs.readFileSync(path.join(__dirname, 'background.js'), 'utf8');
+  vm.runInContext(source, context, { filename: 'background.js' });
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.ok(storageState.officeSuiteProfileReminder);
+  alarmListener({ name: 'officeSuiteHourlyProfileReminder' });
+  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(notification.options.title, 'Complete your employee profile');
+  assert.match(notification.options.message, /Phone, CNIC/);
 });

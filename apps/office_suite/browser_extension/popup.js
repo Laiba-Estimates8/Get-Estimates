@@ -76,8 +76,9 @@ const SESSION_KEY = 'officeSuiteSession';
 const SETTINGS_KEY = 'officeSuiteExtensionSettings';
 const BIRTHDAY_ALERT_KEY = 'officeSuiteBirthdayAlerts';
 const BIRTHDAY_MODAL_SEEN_KEY = 'officeSuiteBirthdayModalSeen';
+const BREAK_REMINDER_KEY = 'officeSuiteBreakReminder';
 const APP_UPDATE_CACHE_KEY = 'officeSuiteUpdateCache';
-const EXTENSION_VERSION = '2.0.40';
+const EXTENSION_VERSION = '2.0.45';
 const LATE_ARRIVAL_HOUR = 9;
 const LATE_ARRIVAL_MINUTE = 15;
 const LATE_ARRIVAL_FINE_PKR = 450;
@@ -126,6 +127,9 @@ const birthdayModalStatus = document.getElementById('birthdayModalStatus');
 const birthdayModalWish = document.getElementById('birthdayModalWish');
 const birthdayParticles = document.getElementById('birthdayParticles');
 const birthdaySoundBtn = document.getElementById('birthdaySoundBtn');
+const breakReminderModal = document.getElementById('breakReminderModal');
+const breakReminderClose = document.getElementById('breakReminderClose');
+const breakReminderOkay = document.getElementById('breakReminderOkay');
 const tabs = [...document.querySelectorAll('.tab')];
 const tabPanels = {
   attendance: document.getElementById('attendanceTab'),
@@ -260,6 +264,48 @@ function closeBirthdayModal() {
     birthdayAudioContext = null;
   }
   birthdaySoundBtn?.classList.remove('playing');
+}
+
+function hideBreakReminderModal() {
+  if (!breakReminderModal) return;
+  breakReminderModal.classList.add('hidden');
+  breakReminderModal.setAttribute('aria-hidden', 'true');
+}
+
+async function dismissBreakReminder() {
+  hideBreakReminderModal();
+  const data = await chrome.storage.local.get(BREAK_REMINDER_KEY);
+  const reminder = data[BREAK_REMINDER_KEY];
+  if (!reminder) return;
+  await chrome.storage.local.set({
+    [BREAK_REMINDER_KEY]: {
+      ...reminder,
+      dismissed: true,
+    },
+  });
+}
+
+function showBreakReminder(reminder) {
+  if (!breakReminderModal || !state.session || !reminder || reminder.dismissed) return;
+  const now = new Date();
+  const createdAt = new Date(reminder.createdAt);
+  const validUntil = new Date(reminder.validUntil);
+  if (
+    reminder.dayKey !== dayKey(now) ||
+    Number.isNaN(createdAt.getTime()) ||
+    Number.isNaN(validUntil.getTime()) ||
+    now < createdAt ||
+    now > validUntil
+  ) {
+    return;
+  }
+  breakReminderModal.classList.remove('hidden');
+  breakReminderModal.setAttribute('aria-hidden', 'false');
+}
+
+async function maybeShowBreakReminder() {
+  const data = await chrome.storage.local.get(BREAK_REMINDER_KEY);
+  showBreakReminder(data[BREAK_REMINDER_KEY]);
 }
 
 function buildBirthdayParticles() {
@@ -1499,7 +1545,48 @@ async function ensureCurrentData() {
     state.selectedDayKey = dayKey(new Date(state.currentRecord.checkIn));
   }
   await syncOverdueBreakFine();
+  await syncProfileCompletionReminder();
   return true;
+}
+
+function missingProfileFields(userDoc) {
+  const fields = [
+    ['Full name', userDoc?.fullName || userDoc?.name],
+    ['Phone', userDoc?.phone],
+    ['CNIC', userDoc?.cnic],
+    ['Bank name', userDoc?.bankName || userDoc?.bank || userDoc?.bankTitle],
+    ['Account number', userDoc?.accountNumber || userDoc?.accountNo || userDoc?.iban],
+    ['Date of birth', userDoc?.dateOfBirth || userDoc?.dob || userDoc?.birthday],
+    ['Address', userDoc?.address],
+    ['Profile photo', userDoc?.photoUrl || userDoc?.profilePhotoUrl],
+  ];
+  return fields
+    .filter(([, value]) => value === null || value === undefined || String(value).trim() === '')
+    .map(([label]) => label);
+}
+
+async function syncProfileCompletionReminder() {
+  const activeRecord = getOpenRecord(state.attendanceDocs);
+  const missingFields = missingProfileFields(state.userDoc);
+  const enabled = Boolean(
+    state.session &&
+    activeRecord?.checkIn &&
+    !activeRecord.checkOut &&
+    missingFields.length > 0
+  );
+  await chrome.runtime.sendMessage({
+    type: 'syncProfileReminder',
+    payload: {
+      active: enabled,
+      userId: state.session?.uid || null,
+      employeeName: clampText(
+        state.userDoc?.fullName || state.userDoc?.name || displayNameFromEmail(state.session?.email),
+        'Employee',
+      ),
+      checkInAt: activeRecord?.checkIn ? new Date(activeRecord.checkIn).toISOString() : null,
+      missingFields,
+    },
+  });
 }
 
 async function syncOverdueBreakFine() {
@@ -1557,6 +1644,7 @@ async function login() {
     showApp();
     render();
     await showBirthdayLoginModal();
+    await maybeShowBreakReminder();
     maybeNotifyBirthday().catch(() => {});
     maybeNotifyTeamBirthdays().catch(() => {});
   } catch (error) {
@@ -1579,6 +1667,14 @@ async function login() {
 }
 
 async function signOut() {
+  await chrome.runtime.sendMessage({
+    type: 'syncProfileReminder',
+    payload: {
+      active: false,
+      userId: state.session?.uid || null,
+      missingFields: [],
+    },
+  });
   await clearSession();
   state.session = null;
   state.userDoc = null;
@@ -2531,6 +2627,30 @@ function pdfRect(x, y, width, height, color, stroke = null) {
   return commands.join('\n');
 }
 
+function pdfGetEstimatesLogo(x, y) {
+  const green = [0.32, 0.59, 0.45];
+  const darkGreen = [0.08, 0.29, 0.2];
+  const white = [1, 1, 1];
+  const commands = [
+    pdfRect(x, y, 190, 48, white),
+    pdfRect(x + 10, y + 13, 25, 27, green),
+    pdfRect(x + 28, y + 13, 17, 12, darkGreen),
+    pdfRect(x + 10, y + 4, 35, 7, green),
+    pdfRect(x + 31, y + 29, 14, 11, green),
+    pdfRect(x + 15, y + 31, 13, 4, white),
+  ];
+  for (let row = 0; row < 2; row += 1) {
+    for (let column = 0; column < 3; column += 1) {
+      commands.push(pdfRect(x + 15 + column * 5, y + 19 + row * 6, 3, 4, white));
+    }
+  }
+  commands.push(
+    pdfText(x + 54, y + 27, 'GET ESTIMATES', 11, darkGreen, 'F2'),
+    pdfText(x + 54, y + 13, 'GET SMART, GET ESTIMATES', 5.5, [0.27, 0.36, 0.32], 'F2'),
+  );
+  return commands;
+}
+
 function buildPdfDocument(pageStreams) {
   const pageRefs = pageStreams.map((_, index) => `${5 + index * 2} 0 R`).join(' ');
   const objects = [
@@ -2698,12 +2818,11 @@ function createStyledEmployeePdf(report) {
       pdfRect(0, 0, 595, 842, [0.985, 0.992, 0.988]),
       pdfRect(0, 758, 595, 84, green),
       pdfRect(0, 758, 9, 84, brightGreen),
-      pdfRect(34, 779, 44, 44, [0.12, 0.42, 0.31]),
-      pdfText(46, 793, 'OS', 16, [1, 1, 1], 'F2'),
-      pdfText(94, 806, 'OFFICE SUITE', 18, [1, 1, 1], 'F2'),
-      pdfText(94, 786, 'Employee Attendance & Fine Report', 10, [0.78, 0.94, 0.85]),
-      pdfText(448, 806, report.monthLabel, 10, [1, 1, 1], 'F2'),
-      pdfText(448, 788, `Page ${pageIndex + 1} of ${totalPages}`, 8, [0.78, 0.94, 0.85]),
+      ...pdfGetEstimatesLogo(28, 776),
+      pdfText(238, 806, 'EMPLOYEE REPORT', 14, [1, 1, 1], 'F2'),
+      pdfText(238, 786, 'Office Suite Attendance & Fines', 8.5, [0.78, 0.94, 0.85]),
+      pdfText(466, 806, report.monthLabel, 9, [1, 1, 1], 'F2'),
+      pdfText(466, 788, `Page ${pageIndex + 1} of ${totalPages}`, 7.5, [0.78, 0.94, 0.85]),
     ];
 
     let tableHeaderY;
@@ -3054,6 +3173,7 @@ async function bootstrap() {
     await ensureCurrentData();
     render();
     await showBirthdayLoginModal();
+    await maybeShowBreakReminder();
   } catch (error) {
     setAppMessage(
       error.message || 'Dashboard data could not be refreshed. Please try again.',
@@ -3066,6 +3186,12 @@ async function bootstrap() {
 loginBtn.addEventListener('click', login);
 signOutBtn.addEventListener('click', signOut);
 birthdayModalClose?.addEventListener('click', closeBirthdayModal);
+breakReminderClose?.addEventListener('click', () => {
+  dismissBreakReminder().catch(hideBreakReminderModal);
+});
+breakReminderOkay?.addEventListener('click', () => {
+  dismissBreakReminder().catch(hideBreakReminderModal);
+});
 birthdaySoundBtn?.addEventListener('click', () => {
   playBirthdaySound().catch(() => {
     birthdaySoundBtn?.classList.remove('playing');
@@ -3077,6 +3203,15 @@ brandMark?.addEventListener('click', () => {
 });
 birthdayModal?.addEventListener('click', (event) => {
   if (event.target === birthdayModal) closeBirthdayModal();
+});
+breakReminderModal?.addEventListener('click', (event) => {
+  if (event.target === breakReminderModal) {
+    dismissBreakReminder().catch(hideBreakReminderModal);
+  }
+});
+chrome.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName !== 'local' || !changes[BREAK_REMINDER_KEY]) return;
+  showBreakReminder(changes[BREAK_REMINDER_KEY].newValue);
 });
 passwordInput.addEventListener('keydown', (event) => {
   if (event.key === 'Enter') login();

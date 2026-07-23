@@ -12,6 +12,64 @@ Record a new entry whenever one or more of these change:
 - Storage policy
 - hosting-backed backend contract that changes app/backend behavior
 
+## 2026-07-23 - Payroll Break-Fine Override
+
+- `schema_version`: `2026.07.23.4`
+- Firestore rules, indexes, and Storage policy unchanged
+
+What changed:
+
+- documented optional `salary_logs.breakFine`
+- defined saved break fines as the payroll-authoritative override while
+  retaining attendance-derived break fines as the default
+- aligned Salary Logs, payslips, downloads, and scheduled employee reports
+
+Why:
+
+- Super Admin, CTO, and HR need to correct every itemized payroll deduction
+  from one authorized salary-editing workflow
+
+## 2026-07-23 - Itemized Payroll Deductions
+
+- `schema_version`: `2026.07.23.3`
+- Firestore rules, indexes, and Storage policy unchanged
+
+What changed:
+
+- documented optional HR-approved `salary_logs.leaveFine`
+- defined break fines as attendance-derived and late-arrival fines as recorded
+  attendance values with an HR salary-log override
+- aligned the Office Suite payslip UI and monthly emailed PDF to itemize every
+  deduction source
+
+Why:
+
+- employees and HR need gross pay, every deduction, and net pay to reconcile
+  visibly on one authentic statement
+
+## 2026-07-23 - Monthly Employee Salary and Attendance Email
+
+- `schema_version`: `2026.07.23.2`
+- `firestore_rules_version`: `2026.07.23.1`
+- Firestore indexes and Storage policy unchanged
+
+What changed:
+
+- added a monthly scheduled HR email function for previous-month employee
+  salary and attendance PDFs
+- added server-authored `monthly_employee_report_deliveries` audit records
+- added HR/elevated read-only access to delivery audit status
+
+Why:
+
+- employees need their finalized monthly salary and attendance record delivered
+  automatically to the email stored in their Office Suite profile
+- HR needs an auditable delivery result without allowing clients to forge it
+
+Related migration:
+
+- [2026-07-23-002-monthly-employee-salary-attendance-email.md](./migrations/2026-07-23-002-monthly-employee-salary-attendance-email.md)
+
 ## 2026-07-23 - Office Attendance Late-Arrival Fine Fields
 
 - `schema_version`: `2026.07.23.1`

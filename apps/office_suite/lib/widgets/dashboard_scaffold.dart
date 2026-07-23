@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:lottie/lottie.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:office_suite/services/auth_service.dart';
 import 'package:office_suite/services/notification_service.dart';
@@ -155,9 +156,21 @@ class _MediumLayout extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
-        title: Text(
-          widget.title,
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        title: Row(
+          children: [
+            const _ScreenLottieAccent(size: 34),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                widget.title,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
         ),
         actions: [
           _HeaderMessageButton(
@@ -218,9 +231,21 @@ class _NarrowLayout extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
-        title: Text(
-          widget.title,
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        title: Row(
+          children: [
+            const _ScreenLottieAccent(size: 32),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Text(
+                widget.title,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
         ),
         actions: [
           _HeaderMessageButton(
@@ -1199,6 +1224,8 @@ class _TopBar extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Row(
         children: [
+          const _ScreenLottieAccent(size: 38),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -1251,6 +1278,43 @@ class _TopBar extends StatelessWidget {
     } catch (_) {
       return widget.title;
     }
+  }
+}
+
+class _ScreenLottieAccent extends StatelessWidget {
+  const _ScreenLottieAccent({required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    return Semantics(
+      label: 'Office Suite activity',
+      image: true,
+      child: SizedBox.square(
+        dimension: size,
+        child: Lottie.asset(
+          'assets/animations/payroll_pulse.json',
+          animate: !reduceMotion,
+          repeat: !reduceMotion,
+          fit: BoxFit.contain,
+          frameRate: FrameRate.composition,
+          errorBuilder: (context, error, stackTrace) => Container(
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(
+              Icons.auto_awesome_rounded,
+              color: AppColors.primary,
+              size: 18,
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 

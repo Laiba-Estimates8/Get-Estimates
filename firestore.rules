@@ -2239,6 +2239,17 @@ service cloud.firestore {
       );
     }
 
+    // Server-authored audit records for monthly employee salary/attendance
+    // PDF email delivery. Clients cannot forge or alter delivery status.
+    match /monthly_employee_report_deliveries/{docId} {
+      allow read: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeSuperAdmin() ||
+        hasRole('hr')
+      );
+      allow create, update, delete: if false;
+    }
+
     // Homeowner Architecture purchases are created and reviewed only through
     // trusted callable functions. Clients may read their own order status;
     // finance/operations reviewers may read the shared review queue.
