@@ -1,0 +1,6 @@
+# Copy this file to android/key.properties and keep the real values private.
+# The store path is resolved from android/app.
+storeFile=../keystore/fabricator-upload.jks
+storePassword=replace-with-a-strong-password
+keyAlias=fabricator-upload
+keyPassword=replace-with-a-strong-password
