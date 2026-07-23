@@ -185,7 +185,6 @@ function classifyRole(filename) {
 function buildFirestoreDoc(body) {
   const {
     // ── IDs / routing ──
-    document_id,
     storage_base_path,
     // ── n8n field names ──
     category:          categoryRaw,  // could be ID ("doors_gate") or label
@@ -601,6 +600,7 @@ app.get("/health", (_req, res) => {
 // ─── Global Error Handler ──────────────────────────────────────────────────────
 
 app.use((err, _req, res, _next) => {
+  void _next;
   if (err instanceof multer.MulterError) {
     return res.status(400).json({ success: false, error: `File upload error: ${err.message}` });
   }

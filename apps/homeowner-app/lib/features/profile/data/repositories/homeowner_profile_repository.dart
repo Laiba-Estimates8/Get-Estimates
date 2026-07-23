@@ -860,7 +860,13 @@ class HomeownerProfileRepository implements HomeownerProfileRepositoryContract {
     Map<String, dynamic>? firestore,
   ) {
     if (firestore != null) {
-      for (final key in ['photoUrl', 'profileImageUrl', 'photoURL']) {
+      for (final key in [
+        'photoUrl',
+        'profileImageUrl',
+        'photoURL',
+        'profileImage',
+        'avatarUrl',
+      ]) {
         final value = firestore[key]?.toString().trim() ?? '';
         if (value.isNotEmpty) return value;
       }

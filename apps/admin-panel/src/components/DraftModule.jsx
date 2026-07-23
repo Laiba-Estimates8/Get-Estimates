@@ -15,6 +15,7 @@ import {
   homeownerPromotedCategoryForRow,
   homeownerPromotedCategoryForStorage,
   rowMatchesHomeownerPromotedCategory,
+  withCanonicalHomeownerCategoryTag,
 } from "../data/homeownerPromotedCategories.js";
 import { toFriendlyError } from "../utils/format";
 import {
@@ -190,6 +191,8 @@ function DraftEditImageThumbnails({ urls, disabled, onReorder }) {
       window.removeEventListener("pointerup", finishPointerDrag);
       window.removeEventListener("pointercancel", finishPointerDrag);
     };
+  // Pointer completion reads the latest drag data from refs and current URLs.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dragIndex, urls]);
 
   if (!urls.length) return null;
@@ -610,10 +613,7 @@ export default function DraftModule() {
           panelCount: editForm.windowPanelCount,
         });
       } else if (promotedCategory) {
-        parsedTags = parsedTags.filter(
-          (tag) => !String(tag ?? "").trim().toLowerCase().startsWith("home_category:"),
-        );
-        parsedTags.push(`home_category:${promotedCategory.id}`);
+        parsedTags = withCanonicalHomeownerCategoryTag(parsedTags, promotedCategory.id);
       }
 
       const categoryId = String(editForm.categoryId ?? "").trim();

@@ -47,7 +47,10 @@ import {
   isMagCatalogRowActive,
   magCategoryLabelForRow,
 } from "../utils/magDashboard.js";
-import { homeownerPromotedCategoryForRow } from "../data/homeownerPromotedCategories.js";
+import {
+  homeownerPromotedCategoryForRow,
+  withCanonicalHomeownerCategoryTag,
+} from "../data/homeownerPromotedCategories.js";
 
 /** Enable with `VITE_DEBUG_UPLOAD=true` or in development builds (`import.meta.env.DEV`). */
 const UPLOAD_DEBUG_ENABLED =
@@ -3058,10 +3061,14 @@ export async function publishProductDraft(itemId, options = {}) {
   const descriptionHtml = normalizeDescriptionHtml(draftData.descriptionHtml, description);
   const promotedCategory = homeownerPromotedCategoryForRow(draftData);
   const canonicalCategoryTag = promotedCategory ? `home_category:${promotedCategory.id}` : "";
-  const tags = [...new Set([
-    ...(Array.isArray(draftData.tags) ? draftData.tags : draftData.tag ? [draftData.tag] : []),
-    canonicalCategoryTag,
-  ].map((tag) => String(tag ?? "").trim()).filter(Boolean))];
+  const tags = withCanonicalHomeownerCategoryTag(
+    Array.isArray(draftData.tags) ? draftData.tags : draftData.tag ? [draftData.tag] : [],
+    promotedCategory?.id,
+  );
+  const draftPrimaryTag = String(draftData.tag ?? "").trim();
+  const primaryTag = draftPrimaryTag.toLowerCase().startsWith("home_category:")
+    ? canonicalCategoryTag || tags[0] || ""
+    : draftPrimaryTag || tags[0] || "";
   const imageUrls = orderedDraftImageUrlsFromDoc(draftData);
   const primaryImageUrl = imageUrls[0] || "";
   const isArchitectureDraft =
@@ -3081,7 +3088,7 @@ export async function publishProductDraft(itemId, options = {}) {
   const publishData = {
     ...draftData,
     ...(Array.isArray(publishImages) ? { images: publishImages } : {}),
-    tag: draftData.tag || tags[0] || "",
+    tag: primaryTag,
     tags,
     ...(promotedCategory
       ? {

@@ -95,8 +95,7 @@ class HomeOwnerCategoryMap {
     tabIconScale: 0.92,
   );
 
-  /// Firestore / admin homeowner uploads (`categoryId: architecture`). Home grid still uses
-  /// [homeThirdRowArchitecture] (`home_third_architecture`) to open the plot-size flow.
+  /// Firestore / admin homeowner uploads (`categoryId: architecture`).
   static const architecturePlotIconSvg =
       'assets/images/home_owner_architecture_plot_icon.svg';
 
@@ -121,7 +120,7 @@ class HomeOwnerCategoryMap {
   /// Architecture & Furnishing: JPEG rasters (528px, q95) decoded via [Image.asset] — avoids
   /// parsing multi-MB Illustrator SVGs on the UI thread which caused visible jank.
   static const homeThirdRowArchitecture = HomeOwnerCategoryItem(
-    id: 'home_third_architecture',
+    id: 'architecture',
     label: 'Architecture',
     svgAsset: 'assets/images/home_owner_architecture_icon.svg',
     pngAsset: 'assets/icons_260715/architecture.png',
@@ -172,7 +171,7 @@ class HomeOwnerCategoryMap {
     flowKind: 'roomDoor',
     flowLabel: 'Room Door',
     preserveSvgColors: true,
-    tabIconScale: 1.48,
+    tabIconScale: 1.28,
   );
 
   static const doorsAndGateSubCategories = <HomeOwnerCategoryItem>[
@@ -276,10 +275,8 @@ class HomeOwnerCategoryMap {
     safetyGrillsSub,
     kitchenWardrobe,
     clothingWardrobe,
-    homeThirdRowFurnishing,
     aluminumPanel,
     spaceDesignerMain,
-    homeThirdRowMarbleTiles,
     ceilingsMain,
     homeThirdRowArchitecture,
   ];
@@ -415,7 +412,7 @@ class HomeOwnerCategoryMap {
     };
 
     return {
-      'version': 10,
+      'version': 11,
       'mainCategories': homeownerMainCategories.map(mapItem).toList(),
       'subCategories': {
         'doors_gate': doorsAndGateSubCategories.map(mapItem).toList(),
@@ -429,51 +426,51 @@ class HomeOwnerCategoryMap {
         'ceilings': ceilingsSubCategories.map(mapItem).toList(),
       },
       'window_estimate': {
-        'upvc': {
-          'materialType': ['UPVC'],
-          'materialOrigin': [
-            'Belgium (Decqunike)',
-            'German (Veka)',
-            'Turkey (Wintech)',
-            'China',
-            'Pakistan',
-          ],
-          'windowType': windowsSubCategories.map((e) => e.label).toList(),
-          'mesh': ['Yes', 'No'],
-          'panelsCount': {
-            'input': 'stepper',
-            'decrement': '-',
-            'increment': '+',
-            'minimum': 1,
-            'description': '1 panel, 2 panel, 3 panel and so on',
-          },
-          'glazing': ['Single Glaze', 'Double Glaze'],
-          'georgianBar': ['Yes', 'No'],
-          'frameWidth': ['60mm', '70mm', '80mm'],
-          'frameColor': ['White', 'Black', 'Grey', 'Wooden'],
-          'glassType': ['Non Tampered', 'Tampered'],
-          'glassColor': ['White', 'Black', 'Grey', 'Wooden'],
-          'glassThickness': ['60mm', '50mm', '40mm'],
-        },
         'aluminum': {
           'materialType': ['Aluminum'],
           'company': [...kAluminumCompanyOptions],
           'windowType': windowsSubCategories.map((e) => e.label).toList(),
-          'mesh': ['Yes', 'No'],
+          'meshByWindowType': {
+            'sliding_window': ['No', 'Mesh'],
+            'open_hinged_window': ['No', 'Zigzag Fly Mesh'],
+            'fixed_window': <String>[],
+          },
           'panelsCount': {
             'input': 'stepper',
             'decrement': '-',
             'increment': '+',
-            'minimum': 1,
-            'description': '1 panel, 2 panel, 3 panel and so on',
+            'minimum': 2,
+            'maximum': 4,
+            'notApplicableTo': ['fixed_window'],
           },
-          'glazing': ['Single Glaze', 'Double Glaze'],
-          'georgianBar': ['Yes', 'No'],
-          'frameWidth': ['60mm', '70mm', '80mm'],
-          'frameColor': ['White', 'Black', 'Grey', 'Wooden'],
-          'glassType': ['Non Tampered', 'Tampered'],
-          'glassColor': ['White', 'Black', 'Grey', 'Wooden'],
-          'glassThickness': ['60mm', '50mm', '40mm'],
+          'glazingAvailability': ['single', 'double', 'both'],
+          'defaultGlazing': 'single',
+          'georgianBar': {
+            'availableWith': ['double'],
+            'designs': ['grid_2x2', 'grid_3x3', 'grid_2x3', 'grid_3x2'],
+          },
+          'frameColor': [
+            'White',
+            'Black',
+            'Silver',
+            'Champaign',
+            'Wooden',
+            'Texture',
+            'Black Anodizing',
+          ],
+          'glassType': ['Non-Tempered', 'Tempered'],
+          'glassColor': [
+            'Clear',
+            'Brown',
+            'Green',
+            'Blue',
+            'Grey',
+            'Mercury Brown',
+            'Mercury Green',
+            'Mercury Blue',
+            'Mercury Grey',
+          ],
+          'glassThickness': ['6mm', '8mm', '10mm', '12mm'],
           'gauge': {
             'singleGlaze': ['0.9mm', '1.2mm', '1.6mm', '2.0mm'],
             'doubleGlaze': ['1.6mm', '2.0mm'],
@@ -490,35 +487,40 @@ class HomeOwnerCategoryMap {
       },
       'inspiration_gallery_tags': {
         'windowEstimate': {
-          'upvc': {
-            'materialType': ['UPVC'],
-            'materialOrigin': [
-              'Belgium (Decqunike)',
-              'German (Veka)',
-              'Turkey (Wintech)',
-              'China',
-              'Pakistan',
-            ],
-            'windowType': windowsSubCategories.map((e) => e.label).toList(),
-            'mesh': ['Yes', 'No'],
-            'glazing': ['Single Glaze', 'Double Glaze'],
-            'frameWidth': ['60mm', '70mm', '80mm'],
-            'frameColor': ['White', 'Black', 'Grey', 'Wooden'],
-            'glassType': ['Non Tampered', 'Tampered'],
-            'glassColor': ['White', 'Black', 'Grey', 'Wooden'],
-            'glassThickness': ['60mm', '50mm', '40mm'],
-          },
           'aluminum': {
             'materialType': ['Aluminum'],
             'company': [...kAluminumCompanyOptions],
             'windowType': windowsSubCategories.map((e) => e.label).toList(),
-            'mesh': ['Yes', 'No'],
-            'glazing': ['Single Glaze', 'Double Glaze'],
-            'frameWidth': ['60mm', '70mm', '80mm'],
-            'frameColor': ['White', 'Black', 'Grey', 'Wooden'],
-            'glassType': ['Non Tampered', 'Tampered'],
-            'glassColor': ['White', 'Black', 'Grey', 'Wooden'],
-            'glassThickness': ['60mm', '50mm', '40mm'],
+            'mesh': ['Mesh', 'Zigzag Fly Mesh'],
+            'glazingAvailability': ['single', 'double', 'both'],
+            'georgianBarDesign': [
+              'grid_2x2',
+              'grid_3x3',
+              'grid_2x3',
+              'grid_3x2',
+            ],
+            'frameColor': [
+              'White',
+              'Black',
+              'Silver',
+              'Champaign',
+              'Wooden',
+              'Texture',
+              'Black Anodizing',
+            ],
+            'glassType': ['Non-Tempered', 'Tempered'],
+            'glassColor': [
+              'Clear',
+              'Brown',
+              'Green',
+              'Blue',
+              'Grey',
+              'Mercury Brown',
+              'Mercury Green',
+              'Mercury Blue',
+              'Mercury Grey',
+            ],
+            'glassThickness': ['6mm', '8mm', '10mm', '12mm'],
             'gauge': ['0.9mm', '1.2mm', '1.6mm', '2.0mm'],
           },
         },
@@ -535,11 +537,11 @@ class HomeOwnerCategoryMap {
         'enabled': true,
         'version': 2,
         'editableScopes': {
-          'windowEstimate': ['upvc', 'aluminum'],
+          'windowEstimate': ['aluminum'],
           'wardrobePanels': ['subCategories'],
         },
         'customTags': {
-          'windowEstimate': {'upvc': <String>[], 'aluminum': <String>[]},
+          'windowEstimate': {'aluminum': <String>[]},
           'wardrobePanels': <String, dynamic>{'subCategories': <String>[]},
         },
       },

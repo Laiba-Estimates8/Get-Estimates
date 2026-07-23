@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import {
   addHomeownerSubCategoryOption,
@@ -30,7 +30,10 @@ import railingsIconSvg from "../../../../apps/homeowner-app/assets/images/home_o
 import safetyGrillsTileIconSvg from "../../../../apps/homeowner-app/assets/images/home_owner_safety_grills_tile_icon.svg?raw";
 import architecturePlotIconSvg from "../../../../apps/homeowner-app/assets/images/home_owner_architecture_plot_icon.svg?raw";
 import { DEFAULT_SPACE_DESIGNER_ROOM_ICON_SVG } from "../data/spaceDesignerRoomIconsFromApp.js";
-import { homeownerPromotedCategory } from "../data/homeownerPromotedCategories.js";
+import {
+  homeownerPromotedCategory,
+  withCanonicalHomeownerCategoryTag,
+} from "../data/homeownerPromotedCategories.js";
 
 /** Aligns with homeowner app hub id (`railings_grills`). */
 const RAILINGS_GRILLS_MAIN_ID = "railings_grills";
@@ -991,9 +994,9 @@ function HomeownerCategoryModulePage() {
     }
   }
 
-  function subCategoryGridDocId(subId) {
+  const subCategoryGridDocId = useCallback((subId) => {
     return [mainCategoryId, String(subId ?? "").trim()].filter(Boolean).join("__");
-  }
+  }, [mainCategoryId]);
 
   async function handleCategoryUpload(event, categoryId) {
     const id = String(categoryId ?? "").trim();
@@ -1310,7 +1313,7 @@ function HomeownerCategoryModulePage() {
       if (docId) out.push(docId);
     });
     return [...new Set(out)];
-  }, [subCategories, mainCategoryId]);
+  }, [subCategories, subCategoryGridDocId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1687,6 +1690,8 @@ function HomeownerCategoryModulePage() {
       window.removeEventListener("pointerup", finishRoomPictureDrag);
       window.removeEventListener("pointercancel", finishRoomPictureDrag);
     };
+  // Pointer completion uses the current category lists captured by this effect.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roomPictureDrag, ceilingsButtons, spaceDesignerButtons]);
 
   const derivedTags = useMemo(() => {
@@ -1764,7 +1769,6 @@ function HomeownerCategoryModulePage() {
 
   const combinedTags = useMemo(() => {
     const all = [...derivedTags, ...productExtraTags];
-    all.push(`home_category:${routeCategoryId}`);
     if (mainCategoryId === "windows" && activeSubCategory?.id) {
       all.push(`window_type:${activeSubCategory.id}`);
     }
@@ -1783,7 +1787,7 @@ function HomeownerCategoryModulePage() {
     if (mainCategoryId === "architecture" && activeSubCategoryId) {
       all.push(`exterior_plot:${activeSubCategoryId}`);
     }
-    return [...new Set(all.map((t) => String(t ?? "").trim()).filter(Boolean))];
+    return withCanonicalHomeownerCategoryTag(all, routeCategoryId);
   }, [
     derivedTags,
     productExtraTags,
@@ -2234,14 +2238,14 @@ function HomeownerCategoryModulePage() {
     setPreviewZoom(1);
   }
 
-  function showNext() {
+  const showNext = useCallback(() => {
     setPreviewIndex((current) => {
       if (current === -1) return current;
       if (current >= previewThumbList.length - 1) return current;
       return current + 1;
     });
     setPreviewZoom(1);
-  }
+  }, [previewThumbList.length]);
 
   function replacePreviewThumbImage(slotId, file) {
     if (mainCategoryId === "architecture") {
@@ -2405,6 +2409,8 @@ function HomeownerCategoryModulePage() {
       window.removeEventListener("pointerup", finishPreviewPointerDrag);
       window.removeEventListener("pointercancel", finishPreviewPointerDrag);
     };
+  // Pointer completion reads the latest drag state from refs.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [previewPointerDragId]);
 
   function renderProductImagePreviewModal() {
@@ -2655,7 +2661,7 @@ function HomeownerCategoryModulePage() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [previewIndex, previewThumbList.length]);
+  }, [previewIndex, previewThumbList.length, showNext]);
 
   useEffect(() => {
     if (mainCategoryId !== "windows") return;

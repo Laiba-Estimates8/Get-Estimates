@@ -216,7 +216,6 @@ function QrCodeTrackingPage() {
             </thead>
             <tbody>
               {scanRows.map((entry) => {
-                const scanTime = formatDate(entry?.scanTime ?? entry?.updatedAt ?? entry?.createdAt);
                 const profileUrl = String(entry?.profileUrl ?? "").trim();
                 const campaignUrl = String(entry?.campaignUrl ?? "").trim();
                 return (

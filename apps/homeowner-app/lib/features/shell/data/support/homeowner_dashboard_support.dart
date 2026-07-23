@@ -34,6 +34,8 @@ class HomeownerVerifiedFabricatorRecord {
     required this.companyName,
     required this.avatarUrl,
     required this.hasActiveStory,
+    required this.workCategoryCode,
+    required this.workCategoryLabel,
   });
 
   final String vendorId;
@@ -41,6 +43,8 @@ class HomeownerVerifiedFabricatorRecord {
   final String companyName;
   final String avatarUrl;
   final bool hasActiveStory;
+  final String workCategoryCode;
+  final String workCategoryLabel;
 }
 
 class HomeownerDashboardSupport {
@@ -62,7 +66,9 @@ class HomeownerDashboardSupport {
       final photoUrl =
           (userData['photoUrl'] ??
                   userData['profileImageUrl'] ??
-                  userData['photoURL'])
+                  userData['photoURL'] ??
+                  userData['profileImage'] ??
+                  userData['avatarUrl'])
               ?.toString()
               .trim() ??
           '';
@@ -92,7 +98,9 @@ class HomeownerDashboardSupport {
         .map((snap) => snap.docs.isNotEmpty);
   }
 
-  Stream<List<HomeownerVerifiedFabricatorRecord>> watchVerifiedFabricators() {
+  Stream<List<HomeownerVerifiedFabricatorRecord>> watchVerifiedFabricators({
+    int? maximumResults = 12,
+  }) {
     late StreamSubscription<QuerySnapshot<Map<String, dynamic>>> fabricatorsSub;
     late StreamSubscription<QuerySnapshot<Map<String, dynamic>>> storiesSub;
 
@@ -104,18 +112,21 @@ class HomeownerDashboardSupport {
 
       void emit() {
         if (!fabricatorsReady || controller.isClosed) return;
-        final records = fabricatorDocs
+        final mappedRecords = fabricatorDocs
             .map((doc) => _mapVerifiedFabricator(doc, activeStoryOwnerIds))
-            .whereType<HomeownerVerifiedFabricatorRecord>()
-            .take(12)
-            .toList(growable: false);
+            .whereType<HomeownerVerifiedFabricatorRecord>();
+        final records =
+            (maximumResults == null
+                    ? mappedRecords
+                    : mappedRecords.take(maximumResults))
+                .toList(growable: false);
         controller.add(records);
       }
 
       fabricatorsSub = _firestore
           .collection('fabricators')
           .where('publicProfileEnabled', isEqualTo: true)
-          .limit(30)
+          .limit(maximumResults == null ? 100 : 30)
           .snapshots()
           .listen(
             (snapshot) {
@@ -219,7 +230,34 @@ class HomeownerDashboardSupport {
           activeStoryOwnerIds.contains(doc.id) ||
           _boolFromAny(map['hasActiveStory']) ||
           _boolFromAny(map['activeStory']),
+      workCategoryCode: _firstNonEmpty([
+        map['workCategoryCode'],
+        map['workCategory'],
+        map['tradeType'],
+      ]).toUpperCase(),
+      workCategoryLabel: _resolvedWorkCategoryLabel(map),
     );
+  }
+
+  static String _resolvedWorkCategoryLabel(Map<String, dynamic> map) {
+    final explicit = _firstNonEmpty([
+      map['workCategoryLabel'],
+      map['workCategoryName'],
+      map['tradeLabel'],
+    ]);
+    if (explicit.isNotEmpty) return explicit;
+    final code = _firstNonEmpty([
+      map['workCategoryCode'],
+      map['workCategory'],
+      map['tradeType'],
+    ]).toUpperCase();
+    return switch (code) {
+      'FWC-1' || 'ALUMINUM_UPVC' => 'Aluminum, uPVC & Glass',
+      'FWC-2' || 'IRON_STEEL' => 'Steel & Iron',
+      'FWC-3' || 'WOOD' => 'Wood',
+      'FWC-4' || 'CEILINGS' => 'Ceilings',
+      _ => '',
+    };
   }
 
   static bool isVerifiedFabricatorProfile(Map<String, dynamic> map) {

@@ -40,13 +40,9 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Camera access is needed for AR visualize mode.</string>
-	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Some app features use Apple location services only while you are using Get Estimates. We do not track your location in the background.</string>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Get Estimates uses your location while you use the app—for example to power AR window measurement and to show nearby services relevant to your project.</string>
+	<string>Camera access lets you add a profile photo or attach payment proof.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Photo library access is needed to upload room images for visualization.</string>
+	<string>Photo library access lets you add profile photos, project images, and payment proof.</string>
 	<key>NSUserNotificationsUsageDescription</key>
 	<string>Notifications help you stay updated on estimates and project activity.</string>
 	<key>UIApplicationSceneManifest</key>

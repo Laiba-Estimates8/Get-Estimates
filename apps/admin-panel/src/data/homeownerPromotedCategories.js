@@ -27,6 +27,17 @@ export function homeownerPromotedCategoryForStorage(categoryId, subCategoryId = 
   ) ?? null;
 }
 
+export function withCanonicalHomeownerCategoryTag(tags, promotedId) {
+  const promoted = homeownerPromotedCategory(promotedId);
+  const values = Array.isArray(tags) ? tags : tags ? [tags] : [];
+  const normalized = values
+    .map((tag) => String(tag ?? "").trim())
+    .filter(Boolean)
+    .filter((tag) => !tag.toLowerCase().startsWith("home_category:"));
+  if (promoted) normalized.push(`home_category:${promoted.id}`);
+  return [...new Set(normalized)];
+}
+
 function normalizedCategoryToken(value) {
   return String(value ?? "")
     .trim()
@@ -210,6 +221,26 @@ export function rowMatchesHomeownerPromotedCategory(row, promotedId) {
     return topLevelLabelMatches.length === 1 && topLevelLabelMatches[0] === promoted.id;
   }
 
+  // Current publishing writes exactly one canonical route tag. Older rows may contain more than
+  // one after their category was changed. In that case, explicit structured storage metadata is
+  // authoritative; otherwise reject the ambiguous route instead of leaking into two modules.
+  const canonicalPromotedIds = [...new Set(
+    canonicalTags
+      .map((tag) => tag.slice("home_category:".length))
+      .filter((id) => homeownerPromotedCategory(id)),
+  )];
+  if (canonicalPromotedIds.length === 1) {
+    return canonicalTag === `home_category:${canonicalPromotedIds[0]}`;
+  }
+  if (canonicalPromotedIds.length > 1) {
+    const storedCategory = homeownerPromotedCategoryForStorage(
+      normalizedCategoryId,
+      String(row?.subCategoryId ?? "").trim(),
+    );
+    if (storedCategory) return storedCategory.id === promoted.id;
+    return false;
+  }
+
   const childTitleMatches = childPromotedIdsInText(row, ["title", "name"]);
   if (childTitleMatches.length === 1) return childTitleMatches[0] === promoted.id;
 
@@ -228,7 +259,6 @@ export function rowMatchesHomeownerPromotedCategory(row, promotedId) {
     directlyMatchesPromotedSubcategory;
   if (!parentMatches) return false;
   if (!promoted.subCategoryId) {
-    if (canonicalTags.length > 0) return canonicalTags.includes(canonicalTag);
     const topLevelTagMatches = topLevelPromotedIdsInTokens(fallbackTagTokens);
     if (topLevelTagMatches.length > 0) {
       return topLevelTagMatches.length === 1 && topLevelTagMatches[0] === promoted.id;
@@ -246,8 +276,6 @@ export function rowMatchesHomeownerPromotedCategory(row, promotedId) {
 
   if (String(row?.subCategoryId ?? "").trim() === promoted.subCategoryId) return true;
   if (subCategoryTokens.size > 0) return false;
-
-  if (canonicalTags.length > 0) return canonicalTags.includes(canonicalTag);
 
   const titleMatches = promotedIdsInText(row, ["title", "name"], siblings);
   if (titleMatches.length === 1) return titleMatches[0] === promoted.id;

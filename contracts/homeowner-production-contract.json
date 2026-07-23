@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "visibleCategoryCount": 12,
+  "categories": [
+    {
+      "id": "main_gate",
+      "label": "Main Gates",
+      "categoryId": "doors_gate",
+      "subCategoryId": "main_gate",
+      "capability": "estimate",
+      "pricingModel": "product_three_gate_rates"
+    },
+    {
+      "id": "entrance_door",
+      "label": "Entrance Doors",
+      "categoryId": "doors_gate",
+      "subCategoryId": "entrance_door",
+      "capability": "estimate",
+      "pricingModel": "product_per_sqft"
+    },
+    {
+      "id": "room_door",
+      "label": "Room Doors",
+      "categoryId": "doors_gate",
+      "subCategoryId": "room_door",
+      "capability": "estimate",
+      "pricingModel": "product_per_sqft"
+    },
+    {
+      "id": "windows",
+      "label": "Windows",
+      "categoryId": "windows",
+      "subCategoryId": "",
+      "capability": "estimate",
+      "pricingModel": "material_v2_aluminum"
+    },
+    {
+      "id": "railings",
+      "label": "Railings",
+      "categoryId": "railings_grills",
+      "subCategoryId": "railings",
+      "capability": "estimate",
+      "pricingModel": "product_per_sqft"
+    },
+    {
+      "id": "safety_grills",
+      "label": "Safety Grills",
+      "categoryId": "railings_grills",
+      "subCategoryId": "safety_grills",
+      "capability": "estimate",
+      "pricingModel": "product_per_sqft"
+    },
+    {
+      "id": "kitchen_wardrobe",
+      "label": "Kitchen Cabinets",
+      "categoryId": "wardrobe_panels",
+      "subCategoryId": "kitchen_wardrobe",
+      "capability": "browse_save_only",
+      "pricingModel": "none"
+    },
+    {
+      "id": "clothing_wardrobe",
+      "label": "Clothing Wardrobe",
+      "categoryId": "wardrobe_panels",
+      "subCategoryId": "clothing_wardrobe",
+      "capability": "browse_save_only",
+      "pricingModel": "none"
+    },
+    {
+      "id": "aluminum_panel",
+      "label": "Wardrobe Panels",
+      "categoryId": "wardrobe_panels",
+      "subCategoryId": "aluminum_panel",
+      "capability": "estimate",
+      "pricingModel": "product_per_sqft"
+    },
+    {
+      "id": "space_designer",
+      "label": "Space Designer",
+      "categoryId": "space_designer",
+      "subCategoryId": "",
+      "capability": "browse_save_only",
+      "pricingModel": "none"
+    },
+    {
+      "id": "ceilings",
+      "label": "Ceilings",
+      "categoryId": "ceilings",
+      "subCategoryId": "",
+      "capability": "estimate",
+      "pricingModel": "product_per_sqft"
+    },
+    {
+      "id": "architecture",
+      "label": "Architecture",
+      "categoryId": "architecture",
+      "subCategoryId": "",
+      "capability": "asset_purchase",
+      "pricingModel": "asset_price",
+      "buildBoardCapability": "board_only_estimate",
+      "renovationCapability": "browse_save_only"
+    }
+  ],
+  "windows": {
+    "material": "Aluminum",
+    "legacyMaterialsReadOnly": ["uPVC"],
+    "minimumPanels": 2,
+    "maximumPanels": 4,
+    "fixedWindowHasPanelSelector": false,
+    "defaultGlazing": "single",
+    "georgianBarRequiresDoubleGlazing": true,
+    "georgianBarDesigns": ["grid_2x2", "grid_3x3", "grid_2x3", "grid_3x2"]
+  }
+}
