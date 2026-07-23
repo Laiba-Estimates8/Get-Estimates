@@ -63,35 +63,146 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen>
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.primary,
+        toolbarHeight: 70,
+        backgroundColor: const Color(0xFF123C32),
         foregroundColor: Colors.white,
-        titleSpacing: 0,
-        title: Padding(
-          padding: const EdgeInsets.only(right: 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                widget.name,
-                style: AppText.h3.copyWith(color: Colors.white),
-              ),
-              Text(
-                widget.role,
-                style: AppText.label.copyWith(color: Colors.white70),
-              ),
-            ],
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        flexibleSpace: const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [Color(0xFF123C32), Color(0xFF2F765F)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
           ),
         ),
-        bottom: TabBar(
-          controller: _tab,
-          indicatorColor: Colors.white,
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
-          tabs: const [
-            Tab(text: 'Profile'),
-            Tab(text: 'Attendance'),
-            Tab(text: 'Performance'),
+        titleSpacing: 4,
+        title: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
+              ),
+              child: Text(
+                widget.name.trim().isEmpty
+                    ? '?'
+                    : widget.name.trim()[0].toUpperCase(),
+                style: AppText.h3.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  widget.name,
+                  style: AppText.h3.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                Text(
+                  'Employee profile  •  ${widget.employeeId}',
+                  style: AppText.label.copyWith(color: Colors.white70),
+                ),
+              ],
+            ),
           ],
+        ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(70),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 7, 20, 13),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: Container(
+                  height: 50,
+                  padding: const EdgeInsets.all(5),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0C2D25).withValues(alpha: 0.72),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.14),
+                    ),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x33071712),
+                        blurRadius: 16,
+                        offset: Offset(0, 7),
+                      ),
+                    ],
+                  ),
+                  child: TabBar(
+                    controller: _tab,
+                    indicatorSize: TabBarIndicatorSize.tab,
+                    indicator: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(11),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x2410221C),
+                          blurRadius: 10,
+                          offset: Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    labelColor: AppColors.primary,
+                    unselectedLabelColor: Colors.white70,
+                    dividerColor: Colors.transparent,
+                    labelStyle: AppText.bodySmall.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                    unselectedLabelStyle: AppText.bodySmall.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                    tabs: const [
+                      Tab(
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.person_outline_rounded, size: 17),
+                            SizedBox(width: 7),
+                            Text('Profile'),
+                          ],
+                        ),
+                      ),
+                      Tab(
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.event_available_outlined, size: 17),
+                            SizedBox(width: 7),
+                            Text('Attendance'),
+                          ],
+                        ),
+                      ),
+                      Tab(
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.insights_outlined, size: 17),
+                            SizedBox(width: 7),
+                            Text('Performance'),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
       body: TabBarView(
@@ -155,6 +266,9 @@ class _ProfileTabState extends State<_ProfileTab> {
   final _cnic = TextEditingController();
   final _address = TextEditingController();
   final _dob = TextEditingController();
+  final _bankName = TextEditingController();
+  final _accountNumber = TextEditingController();
+  final _employeeId = TextEditingController();
   final _salary = TextEditingController();
   bool _editMode = false;
   bool _saving = false;
@@ -168,6 +282,9 @@ class _ProfileTabState extends State<_ProfileTab> {
     _cnic.dispose();
     _address.dispose();
     _dob.dispose();
+    _bankName.dispose();
+    _accountNumber.dispose();
+    _employeeId.dispose();
     _salary.dispose();
     super.dispose();
   }
@@ -182,7 +299,18 @@ class _ProfileTabState extends State<_ProfileTab> {
     _phone.text = (d['phone'] as String?) ?? '';
     _cnic.text = (d['cnic'] as String?) ?? '';
     _address.text = (d['address'] as String?) ?? '';
-    final dob = _asDate(d['dateOfBirth']) ?? _asDate(d['dob']) ?? _asDate(d['birthday']);
+    _bankName.text = _firstProfileText(d, ['bankName', 'bank', 'bankTitle']);
+    _accountNumber.text = _firstProfileText(d, [
+      'accountNumber',
+      'accountNo',
+      'iban',
+    ]);
+    _employeeId.text =
+        (d['employeeId'] as String?)?.trim() ?? widget.employeeId;
+    final dob =
+        _asDate(d['dateOfBirth']) ??
+        _asDate(d['dob']) ??
+        _asDate(d['birthday']);
     _dob.text = dob == null ? '' : DateFormat('yyyy-MM-dd').format(dob);
     final salary =
         (d['baseSalary'] as num?)?.toDouble() ?? widget.baseSalary ?? 0;
@@ -232,6 +360,8 @@ class _ProfileTabState extends State<_ProfileTab> {
         'phone': _phone.text.trim(),
         'cnic': _cnic.text.trim(),
         'address': _address.text.trim(),
+        'bankName': _bankName.text.trim(),
+        'accountNumber': _accountNumber.text.trim(),
       };
       final dob = _dob.text.trim();
       if (dob.isNotEmpty) {
@@ -248,6 +378,7 @@ class _ProfileTabState extends State<_ProfileTab> {
       }
       if (widget.canEditSalary) {
         payload['baseSalary'] = double.tryParse(_salary.text.trim()) ?? 0.0;
+        payload['employeeId'] = _employeeId.text.trim().toUpperCase();
       }
       await UserManagementService().updateUserProfile(widget.userId, payload);
       if (!mounted) return;
@@ -291,6 +422,24 @@ class _ProfileTabState extends State<_ProfileTab> {
         final salary =
             (d['baseSalary'] as num?)?.toDouble() ?? widget.baseSalary ?? 0;
         final isActive = d['isActive'] as bool? ?? true;
+        final profileFields = <Object?>[
+          d['phone'],
+          d['email'],
+          d['cnic'],
+          d['address'],
+          _firstProfileText(d, ['bankName', 'bank', 'bankTitle']),
+          _firstProfileText(d, ['accountNumber', 'accountNo', 'iban']),
+          _asDate(d['dateOfBirth']) ??
+              _asDate(d['dob']) ??
+              _asDate(d['birthday']),
+        ];
+        final completedFields = profileFields
+            .where(
+              (value) =>
+                  value != null &&
+                  (value is! String || value.trim().isNotEmpty),
+            )
+            .length;
 
         return SingleChildScrollView(
           padding: const EdgeInsets.all(14),
@@ -304,15 +453,27 @@ class _ProfileTabState extends State<_ProfileTab> {
                 photoUrl: _photoUrl,
                 photoLoading: _photoLoading,
                 onTapPhoto: widget.allowEdit ? _uploadPhoto : null,
+                employeeId: widget.employeeId,
+                completedFields: completedFields,
+                totalFields: profileFields.length,
               ),
               const SizedBox(height: 12),
               if (widget.allowEdit)
-                OutlinedButton.icon(
-                  onPressed: _editMode
-                      ? null
-                      : () => setState(() => _editMode = true),
-                  icon: const Icon(Icons.edit_outlined, size: 16),
-                  label: const Text('Edit Profile'),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FilledButton.tonalIcon(
+                    onPressed: _editMode
+                        ? null
+                        : () => setState(() => _editMode = true),
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 13,
+                      ),
+                    ),
+                    icon: const Icon(Icons.edit_outlined, size: 17),
+                    label: const Text('Edit profile'),
+                  ),
                 ),
               if (_editMode) ...[
                 const SizedBox(height: 10),
@@ -378,13 +539,28 @@ class _ProfileTabState extends State<_ProfileTab> {
                           ),
                           const SizedBox(height: 10),
                           _EditInput(
+                            ctrl: _bankName,
+                            label: 'Bank Name',
+                            icon: Icons.account_balance_outlined,
+                          ),
+                          const SizedBox(height: 10),
+                          _EditInput(
+                            ctrl: _accountNumber,
+                            label: 'Account Number',
+                            icon: Icons.credit_card_outlined,
+                            keyboard: TextInputType.text,
+                          ),
+                          const SizedBox(height: 10),
+                          _EditInput(
                             ctrl: _dob,
                             label: 'Date of Birth',
                             icon: Icons.cake_outlined,
                             hintText: 'YYYY-MM-DD',
                             onTap: () async {
                               FocusScope.of(context).unfocus();
-                              final current = DateTime.tryParse(_dob.text.trim()) ?? DateTime.now();
+                              final current =
+                                  DateTime.tryParse(_dob.text.trim()) ??
+                                  DateTime.now();
                               final picked = await showDatePicker(
                                 context: context,
                                 initialDate: current,
@@ -393,7 +569,9 @@ class _ProfileTabState extends State<_ProfileTab> {
                               );
                               if (picked != null) {
                                 setState(() {
-                                  _dob.text = DateFormat('yyyy-MM-dd').format(picked);
+                                  _dob.text = DateFormat(
+                                    'yyyy-MM-dd',
+                                  ).format(picked);
                                 });
                               }
                             },
@@ -401,33 +579,50 @@ class _ProfileTabState extends State<_ProfileTab> {
                           ),
                         ],
                       )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                    : _DetailsGrid(
                         children: [
                           _InfoRow(
                             icon: Icons.phone_outlined,
                             label: 'Phone',
                             value: _textOrDash(d['phone']),
                           ),
-                          const SizedBox(height: 8),
                           _InfoRow(
                             icon: Icons.email_outlined,
                             label: 'Login Email',
                             value: _textOrDash(d['email']),
                           ),
-                          const SizedBox(height: 8),
                           _InfoRow(
                             icon: Icons.badge_outlined,
                             label: 'CNIC',
                             value: _textOrDash(d['cnic']),
                           ),
-                          const SizedBox(height: 8),
                           _InfoRow(
                             icon: Icons.home_outlined,
                             label: 'Address',
                             value: _textOrDash(d['address']),
                           ),
-                          const SizedBox(height: 8),
+                          _InfoRow(
+                            icon: Icons.account_balance_outlined,
+                            label: 'Bank Name',
+                            value: _textOrDash(
+                              _firstProfileText(d, [
+                                'bankName',
+                                'bank',
+                                'bankTitle',
+                              ]),
+                            ),
+                          ),
+                          _InfoRow(
+                            icon: Icons.credit_card_outlined,
+                            label: 'Account Number',
+                            value: _textOrDash(
+                              _firstProfileText(d, [
+                                'accountNumber',
+                                'accountNo',
+                                'iban',
+                              ]),
+                            ),
+                          ),
                           _InfoRow(
                             icon: Icons.cake_outlined,
                             label: 'Date of Birth',
@@ -446,21 +641,26 @@ class _ProfileTabState extends State<_ProfileTab> {
               _SectionCard(
                 title: 'Employment Details',
                 icon: Icons.work_outline,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                child: _DetailsGrid(
                   children: [
                     _InfoRow(
                       icon: Icons.person_outline,
                       label: 'Employee Name',
                       value: employmentName,
                     ),
-                    const SizedBox(height: 8),
-                    _InfoRow(
-                      icon: Icons.badge_outlined,
-                      label: 'Employee ID',
-                      value: widget.employeeId,
-                    ),
-                    const SizedBox(height: 8),
+                    if (_editMode && widget.canEditSalary)
+                      _EditInput(
+                        ctrl: _employeeId,
+                        label: 'Employee ID',
+                        icon: Icons.badge_outlined,
+                        keyboard: TextInputType.text,
+                      )
+                    else
+                      _InfoRow(
+                        icon: Icons.badge_outlined,
+                        label: 'Employee ID',
+                        value: _textOrDash(d['employeeId']),
+                      ),
                     _RolesPanel(
                       userId: widget.userId,
                       roles: userRolesFromDoc(d).isNotEmpty
@@ -475,13 +675,11 @@ class _ProfileTabState extends State<_ProfileTab> {
                       // never grants role-editing.
                       canEdit: widget.canEditSalary,
                     ),
-                    const SizedBox(height: 8),
                     _JoinedDatePanel(
                       userId: widget.userId,
                       joined: joined,
                       canEdit: widget.canEditJoinDate,
                     ),
-                    const SizedBox(height: 8),
                     if (_editMode && widget.canEditSalary)
                       _EditInput(
                         ctrl: _salary,
@@ -495,7 +693,6 @@ class _ProfileTabState extends State<_ProfileTab> {
                         label: 'Base Salary',
                         value: 'PKR ${_moneyFmt.format(salary)}',
                       ),
-                    const SizedBox(height: 8),
                     _InfoRow(
                       icon: isActive
                           ? Icons.check_circle_outline
@@ -521,6 +718,9 @@ class _HeroCard extends StatelessWidget {
     required this.isActive,
     required this.photoUrl,
     required this.photoLoading,
+    required this.employeeId,
+    required this.completedFields,
+    required this.totalFields,
     this.onTapPhoto,
   });
 
@@ -529,6 +729,9 @@ class _HeroCard extends StatelessWidget {
   final bool isActive;
   final String? photoUrl;
   final bool photoLoading;
+  final String employeeId;
+  final int completedFields;
+  final int totalFields;
   final VoidCallback? onTapPhoto;
 
   @override
@@ -541,16 +744,24 @@ class _HeroCard extends StatelessWidget {
         .map((e) => e[0].toUpperCase())
         .join();
 
+    final completion = totalFields == 0 ? 0.0 : completedFields / totalFields;
     return Container(
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [AppColors.primary, AppColors.primaryHover],
+          colors: [Color(0xFF123C32), Color(0xFF2F765F)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x1A123C32),
+            blurRadius: 24,
+            offset: Offset(0, 10),
+          ),
+        ],
       ),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(22),
       child: Row(
         children: [
           GestureDetector(
@@ -558,7 +769,7 @@ class _HeroCard extends StatelessWidget {
             child: Stack(
               children: [
                 CircleAvatar(
-                  radius: 32,
+                  radius: 38,
                   backgroundColor: Colors.white.withValues(alpha: 0.2),
                   backgroundImage: photoUrl != null
                       ? NetworkImage(photoUrl!)
@@ -593,8 +804,15 @@ class _HeroCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(name, style: AppText.h2.copyWith(color: Colors.white)),
-                const SizedBox(height: 2),
-                Text(role, style: AppText.body.copyWith(color: Colors.white70)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    _HeroBadge(icon: Icons.work_outline, label: role),
+                    _HeroBadge(icon: Icons.badge_outlined, label: employeeId),
+                  ],
+                ),
                 if (onTapPhoto != null) ...[
                   const SizedBox(height: 6),
                   Text(
@@ -605,20 +823,102 @@ class _HeroCard extends StatelessWidget {
               ],
             ),
           ),
-          Column(
-            children: [
-              Icon(
-                isActive ? Icons.check_circle : Icons.cancel_outlined,
-                color: isActive
-                    ? const Color(0xFF9EE6C4)
-                    : const Color(0xFFFFB4B4),
-              ),
-              Text(
-                isActive ? 'Active' : 'Inactive',
-                style: AppText.label.copyWith(color: Colors.white),
-              ),
-            ],
+          SizedBox(
+            width: 190,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.18),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        isActive ? Icons.check_circle : Icons.cancel_outlined,
+                        size: 16,
+                        color: isActive
+                            ? const Color(0xFF9EE6C4)
+                            : const Color(0xFFFFB4B4),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        isActive ? 'Active employee' : 'Inactive employee',
+                        style: AppText.label.copyWith(color: Colors.white),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 22),
+                Row(
+                  children: [
+                    Text(
+                      'Profile completion',
+                      style: AppText.label.copyWith(color: Colors.white70),
+                    ),
+                    const Spacer(),
+                    Text(
+                      '${(completion * 100).round()}%',
+                      style: AppText.body.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 7),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: LinearProgressIndicator(
+                    value: completion,
+                    minHeight: 7,
+                    backgroundColor: Colors.white.withValues(alpha: 0.15),
+                    valueColor: const AlwaysStoppedAnimation(Color(0xFF9EE6C4)),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '$completedFields of $totalFields essential details',
+                  style: AppText.label.copyWith(color: Colors.white60),
+                ),
+              ],
+            ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeroBadge extends StatelessWidget {
+  const _HeroBadge({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: Colors.white70),
+          const SizedBox(width: 5),
+          Text(label, style: AppText.label.copyWith(color: Colors.white)),
         ],
       ),
     );
@@ -1079,9 +1379,21 @@ class _SectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE1E9E5)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0A102A22),
+            blurRadius: 18,
+            offset: Offset(0, 6),
+          ),
+        ],
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1091,10 +1403,10 @@ class _SectionCard extends StatelessWidget {
                   width: 30,
                   height: 30,
                   decoration: BoxDecoration(
-                    color: AppColors.infoSurface,
-                    borderRadius: BorderRadius.circular(8),
+                    color: const Color(0xFFEAF5F0),
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Icon(icon, size: 16, color: AppColors.info),
+                  child: Icon(icon, size: 16, color: AppColors.primary),
                 ),
                 const SizedBox(width: 10),
                 Text(title, style: AppText.h3),
@@ -1102,11 +1414,37 @@ class _SectionCard extends StatelessWidget {
                 ?trailing,
               ],
             ),
-            const Divider(height: 18),
+            const SizedBox(height: 12),
+            const Divider(height: 1, color: Color(0xFFE8EEEB)),
+            const SizedBox(height: 14),
             child,
           ],
         ),
       ),
+    );
+  }
+}
+
+class _DetailsGrid extends StatelessWidget {
+  const _DetailsGrid({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = constraints.maxWidth >= 760 ? 2 : 1;
+        const gap = 12.0;
+        final width = (constraints.maxWidth - (gap * (columns - 1))) / columns;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final child in children) SizedBox(width: width, child: child),
+          ],
+        );
+      },
     );
   }
 }
@@ -1173,7 +1511,7 @@ class _EditInput extends StatelessWidget {
 }
 
 String _formatDob(DateTime? date) {
-  if (date == null) return 'â€”';
+  if (date == null) return '';
   return DateFormat('dd MMM yyyy').format(date);
 }
 
@@ -1189,6 +1527,7 @@ class _InfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final missing = value.trim().isEmpty;
     final labelStyle = AppText.label.copyWith(
       color: AppColors.textSecondary,
       letterSpacing: 0.2,
@@ -1198,8 +1537,16 @@ class _InfoRow extends StatelessWidget {
       fontWeight: FontWeight.w700,
     );
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+    return Container(
+      constraints: const BoxConstraints(minHeight: 76),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: missing ? const Color(0xFFFFFBF2) : const Color(0xFFF8FAF9),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: missing ? const Color(0xFFF3D7A0) : const Color(0xFFE4EAE7),
+        ),
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.max,
@@ -1209,10 +1556,16 @@ class _InfoRow extends StatelessWidget {
             height: 32,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: AppColors.infoSurface,
-              borderRadius: BorderRadius.circular(8),
+              color: missing
+                  ? const Color(0xFFFFF0D2)
+                  : const Color(0xFFEAF5F0),
+              borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(icon, size: 16, color: AppColors.info),
+            child: Icon(
+              icon,
+              size: 16,
+              color: missing ? const Color(0xFFAD6B00) : AppColors.primary,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -1227,8 +1580,13 @@ class _InfoRow extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  value.isEmpty ? '—' : value,
-                  style: valueStyle,
+                  missing ? 'Not provided' : value,
+                  style: valueStyle.copyWith(
+                    color: missing
+                        ? const Color(0xFF9A6508)
+                        : AppColors.textPrimary,
+                    fontWeight: missing ? FontWeight.w600 : FontWeight.w700,
+                  ),
                   textAlign: TextAlign.left,
                   softWrap: true,
                 ),
@@ -1318,10 +1676,16 @@ class _JoinedDatePanel extends StatelessWidget {
       color: AppColors.textSecondary,
       letterSpacing: 0.2,
     );
-    final value = joined != null ? _dayFmt.format(joined!) : '—';
+    final value = joined != null ? _dayFmt.format(joined!) : 'Not provided';
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+    return Container(
+      constraints: const BoxConstraints(minHeight: 76),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAF9),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE4EAE7)),
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1330,13 +1694,13 @@ class _JoinedDatePanel extends StatelessWidget {
             height: 32,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: AppColors.infoSurface,
-              borderRadius: BorderRadius.circular(8),
+              color: const Color(0xFFEAF5F0),
+              borderRadius: BorderRadius.circular(10),
             ),
             child: const Icon(
               Icons.calendar_today_outlined,
               size: 16,
-              color: AppColors.info,
+              color: AppColors.primary,
             ),
           ),
           const SizedBox(width: 12),
@@ -1449,8 +1813,14 @@ class _RolesPanel extends StatelessWidget {
       letterSpacing: 0.2,
     );
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+    return Container(
+      constraints: const BoxConstraints(minHeight: 76),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAF9),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE4EAE7)),
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1459,13 +1829,13 @@ class _RolesPanel extends StatelessWidget {
             height: 32,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: AppColors.infoSurface,
-              borderRadius: BorderRadius.circular(8),
+              color: const Color(0xFFEAF5F0),
+              borderRadius: BorderRadius.circular(10),
             ),
             child: const Icon(
               Icons.groups_outlined,
               size: 16,
-              color: AppColors.info,
+              color: AppColors.primary,
             ),
           ),
           const SizedBox(width: 12),
@@ -1776,9 +2146,17 @@ class _ManageRolesDialogState extends State<_ManageRolesDialog> {
   }
 }
 
+String _firstProfileText(Map<String, dynamic> data, List<String> fieldNames) {
+  for (final fieldName in fieldNames) {
+    final text = data[fieldName]?.toString().trim() ?? '';
+    if (text.isNotEmpty) return text;
+  }
+  return '';
+}
+
 String _textOrDash(dynamic value) {
   final text = (value as String?)?.trim() ?? '';
-  return text.isEmpty ? '—' : text;
+  return text;
 }
 
 DateTime? _asDate(dynamic value) {

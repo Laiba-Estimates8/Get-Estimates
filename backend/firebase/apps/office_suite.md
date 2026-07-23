@@ -34,6 +34,7 @@ Shared Firebase deployment authority is only:
 - `finance_transactions`
 - `project_receipts`
 - `receipt_email_queue`
+- `monthly_employee_report_deliveries` (HR/elevated read-only delivery audit)
 - `vetting_forms`
 - `api_connections`
 - `daily_tasks`

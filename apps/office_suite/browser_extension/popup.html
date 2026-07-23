@@ -29,7 +29,7 @@
               <p data-char-animate>Sign in with your work email from HR</p>
             </div>
           </div>
-          <span class="session-badge">30-day session · v2.0.40</span>
+          <span class="session-badge">30-day session · v2.0.45</span>
         </div>
         <div class="field-grid login-grid">
           <label class="field">
@@ -121,6 +121,21 @@
           <span class="birthday-note-icon" aria-hidden="true">💝</span>
           <span>Here&apos;s a little Office Suite celebration made especially for you. Clap, smile, and enjoy your day!</span>
         </div>
+      </div>
+    </div>
+    <div id="breakReminderModal" class="modal-overlay hidden" aria-hidden="true">
+      <div class="modal-card break-reminder-modal">
+        <button id="breakReminderClose" class="modal-close" type="button" aria-label="Close break reminder">&times;</button>
+        <div class="break-reminder-clock" aria-hidden="true">⏰</div>
+        <div class="break-reminder-kicker">Daily break</div>
+        <h2>Break starts in 5 minutes</h2>
+        <p>Wrap up your current task and get ready to pause. Your break begins at <strong>1:00 PM</strong>.</p>
+        <div class="break-reminder-time">
+          <span>12:55 PM</span>
+          <i aria-hidden="true">→</i>
+          <span>1:00 PM</span>
+        </div>
+        <button id="breakReminderOkay" class="primary-btn" type="button">Got it</button>
       </div>
     </div>
     <script src="popup.js"></script>

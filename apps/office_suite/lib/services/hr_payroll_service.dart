@@ -138,6 +138,8 @@ class HrPayrollService {
     required double salary,
     required double commission,
     required double lateFee,
+    required double breakFine,
+    required double leaveFine,
     required double absentDeduction,
     String? traceId,
   }) {
@@ -168,6 +170,8 @@ class HrPayrollService {
           'salary': salary,
           'commission': commission,
           'lateFee': lateFee,
+          'breakFine': breakFine,
+          'leaveFine': leaveFine,
           'absentDeduction': absentDeduction,
           'updatedAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true))

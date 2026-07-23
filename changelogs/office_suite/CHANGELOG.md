@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/office_suite`.
 
 ## Latest Entries
 
+- [2026-07-23](./2026-07-23.md) - Added profile improvements, reminders, and an authentic itemized payroll experience across logs, slips, and monthly emails.
 - [2026-07-22](./2026-07-22.md) - Restored the browser extension scaffold and rebuilt it into a full attendance workspace with login, break, report, and fine tracking.
 - [2026-07-20](./2026-07-20.md) - Moved Fabricator KYC and subscription payment review onto private, server-authorized workflows.
 - [2026-07-10](./2026-07-10.md) - Aligned office vendor and QC views with the single shared `FWC-*` work-category contract.

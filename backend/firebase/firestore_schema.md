@@ -221,11 +221,25 @@ Required indexes:
 | `finance_transactions/{docId}` | Finance operations | office_suite | stable | direct | no | Transaction id |
 | `project_receipts/{docId}` | Receipt records | office_suite | stable | direct | no | Receipt id |
 | `receipt_email_queue/{docId}` | Receipt email queue | office_suite | stable | direct | no | Queue doc id |
+| `monthly_employee_report_deliveries/{month_userId}` | Monthly salary/attendance PDF email audit | office_suite, backend | stable | server-authored | no | Month plus employee UID |
 | `vetting_forms/{docId}` | Vetting form records | office_suite | stable | direct | no | Form id |
 | `api_connections/{docId}` | Office integration linkages | office_suite | stable | direct | no | Connection id |
 | `daily_tasks/{docId}` | Employee daily tasks | office_suite | stable | direct | no | User-owned task doc |
 | `office_timing/{docId}` | Office timing config | office_suite | stable | direct | no | Timing doc id |
 | `bug_reports/{docId}` | Bug intake | office_suite, admin-panel | stable | direct | no | Bug id |
+
+### Monthly employee report delivery
+
+On the first day of each month at 09:00 `Asia/Karachi`, the shared scheduled
+function emails each active Office Suite employee a PDF for the previous month.
+The recipient is read from `users/{uid}.email`; profiles without a valid email
+are skipped and logged. The PDF combines salary totals from `salary_logs`,
+profile salary/joining data, `office_timing`, and attendance rows.
+
+`monthly_employee_report_deliveries/{month_userId}` is a server-authored audit
+record with `userId`, `employeeEmail`, `month`, `status`, sender and delivery
+timestamps/error metadata. HR and elevated operators may read it; clients
+cannot write delivery results.
 
 ### Attendance fine fields
 
@@ -245,6 +259,13 @@ Required indexes:
 - `chat_threads(participants array-contains, threadKey)`
 - `attendance(userId, checkIn)`
 - `salary_logs(month, userId)`
+
+`salary_logs/{userId_month}` may store HR-approved `salary`, `commission`,
+`lateFee`, `breakFine`, `leaveFine`, and `absentDeduction` amounts. Break fines
+default to `attendance.breakFineAmount` unless an authorized payroll editor
+saves a `salary_logs.breakFine` override. Late-arrival fines similarly prefer
+recorded `attendance.lateArrivalFineAmount` unless payroll saves an explicit
+`salary_logs.lateFee` override.
 
 ## Fabricator Subscription And Public Lead Messaging
 

@@ -50,6 +50,7 @@ import {
   notifyOnStoryReply,
 } from "./stories";
 import {cleanupScheduledAccountDeletions} from "./account_deletion";
+import {sendMonthlyEmployeeSalaryReports} from "./monthly_employee_reports";
 import {
   reviewHomeownerPurchaseOrder,
   submitHomeownerPurchaseOrder,
@@ -86,6 +87,7 @@ export {
   cleanupDeletedStoryMedia,
   cleanupExpiredStories,
   cleanupScheduledAccountDeletions,
+  sendMonthlyEmployeeSalaryReports,
   reviewHomeownerPurchaseOrder,
   submitHomeownerPurchaseOrder,
 };
