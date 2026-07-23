@@ -8,6 +8,8 @@
   </head>
   <body>
     <main class="app-shell">
+      <div class="ambient ambient-one" aria-hidden="true"></div>
+      <div class="ambient ambient-two" aria-hidden="true"></div>
       <section class="hero">
         <button id="brandMark" class="brand-mark" type="button" aria-label="Office Suite">OS</button>
         <div class="brand-copy">
@@ -19,18 +21,23 @@
 
       <section id="loginView" class="panel login-panel">
         <div class="panel-head login-head">
-          <div>
-            <div class="login-kicker">Welcome back</div>
-            <h2>Sign in</h2>
-            <p>Sign in with your work email from HR</p>
+          <div class="login-title-row">
+            <span class="login-orb" aria-hidden="true"><span>OS</span></span>
+            <div>
+              <div class="login-kicker" data-char-animate>Welcome back</div>
+              <h2 data-char-animate>Sign in</h2>
+              <p data-char-animate>Sign in with your work email from HR</p>
+            </div>
           </div>
-          <span class="session-badge">30-day session</span>
+          <span class="session-badge">30-day session · v2.0.40</span>
         </div>
         <div class="field-grid login-grid">
           <label class="field">
             <span>Work Email</span>
             <div class="email-field">
-              <span class="email-icon" aria-hidden="true">👤</span>
+              <span class="email-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0H5Z" /></svg>
+              </span>
               <input id="emailInput" type="text" placeholder="laibaakram" autocomplete="username" />
               <span class="email-suffix">@getestimates.pk</span>
             </div>
@@ -68,9 +75,20 @@
     </main>
     <div id="birthdayModal" class="modal-overlay hidden" aria-hidden="true">
       <div class="modal-card birthday-modal">
+        <div id="birthdayParticles" class="birthday-particles" aria-hidden="true"></div>
+        <div class="birthday-ribbon" aria-hidden="true">Celebrate ✦ Shine ✦ Smile</div>
         <button id="birthdayModalClose" class="modal-close" type="button" aria-label="Close birthday popup">&times;</button>
+        <button id="birthdaySoundBtn" class="birthday-sound" type="button" aria-label="Play birthday music" title="Play birthday music">♪</button>
+        <div class="birthday-party-stage" aria-hidden="true">
+          <span class="party-popper party-popper-left">🎉</span>
+          <span class="birthday-cap">🥳</span>
+          <span class="party-cake">🎂</span>
+          <span class="clapping-hands clapping-left">👏</span>
+          <span class="clapping-hands clapping-right">👏</span>
+          <span class="party-popper party-popper-right">🎊</span>
+        </div>
         <div class="birthday-modal-hero">
-          <div class="birthday-modal-icon" aria-hidden="true">&#127874;</div>
+          <div class="birthday-modal-icon" aria-hidden="true"><span class="cake-emoji">🎂</span><span class="cake-cap">🎈</span></div>
           <div>
             <div id="birthdayModalKicker" class="birthday-modal-kicker">Birthday countdown</div>
             <h2 id="birthdayModalTitle">Happy Birthday!</h2>
@@ -78,21 +96,34 @@
           </div>
         </div>
         <div class="birthday-modal-grid">
-          <div class="birthday-modal-stat">
-            <span class="stat-label">Countdown</span>
-            <strong id="birthdayModalCountdown">0d</strong>
+          <div class="birthday-modal-stat birthday-countdown-card">
+            <span class="birthday-card-icon" aria-hidden="true">◷</span>
+            <div>
+              <span class="stat-label">Countdown</span>
+              <strong id="birthdayModalCountdown">0d</strong>
+            </div>
           </div>
-          <div class="birthday-modal-stat">
-            <span class="stat-label">Status</span>
-            <strong id="birthdayModalStatus">Birthday today</strong>
+          <div class="birthday-modal-stat birthday-status-card">
+            <span class="birthday-card-icon" aria-hidden="true">★</span>
+            <div>
+              <span class="stat-label">Status</span>
+              <strong id="birthdayModalStatus">Birthday today</strong>
+            </div>
           </div>
         </div>
+        <div class="birthday-celebration-line" aria-hidden="true">
+          <span></span><i>✦</i><span></span><i>✧</i><span></span>
+        </div>
+        <div id="birthdayModalWish" class="birthday-cute-wish">
+          May your smile sparkle brighter than the candles today! ✨
+        </div>
         <div class="birthday-modal-note">
-          We're sending this greeting for the current birthday window so it stays visible and friendly.
+          <span class="birthday-note-icon" aria-hidden="true">💝</span>
+          <span>Here&apos;s a little Office Suite celebration made especially for you. Clap, smile, and enjoy your day!</span>
         </div>
       </div>
     </div>
-    <script type="module" src="popup.js"></script>
+    <script src="popup.js"></script>
   </body>
 </html>
 

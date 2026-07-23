@@ -4,7 +4,7 @@
 
 | Contract Area | Version | Notes |
 | --- | --- | --- |
-| `schema_version` | `2026.07.15.1` | Adds the cross-app 24-hour stories, interactions, and lifecycle contract |
+| `schema_version` | `2026.07.23.1` | Adds Office Suite attendance late-arrival fine fields and typed fine history |
 | `firestore_rules_version` | `2026.07.15.1` | Adds least-privilege homeowner/fabricator story, view, reaction, reply, and report access |
 | `firestore_indexes_version` | `2026.07.08.1` | Matches the city-scoped `bid_projects(homeownerCityNormalized, createdAt desc)` marketplace query |
 | `storage_policy_version` | `2026.07.15.1` | Adds owner-managed image/video story uploads with content-type and size limits |
@@ -15,7 +15,7 @@
 | --- | --- | --- | --- |
 | `homeowner-app` | consumer and publisher of shared stories plus shared identity, bids, support, notifications, gallery, saved estimates | none | stories require backend contract `2026.07.15.1`; app-local Firebase files are bootstrap only |
 | `fabricator-app` | consumer and publisher of shared stories plus shared identity, bids, support, notifications, gallery, fabricator verification, saved estimates | none | stories require backend contract `2026.07.15.1`; app-local Firebase files are bootstrap only |
-| `office_suite` | consumer of shared identity plus office operations collections | none | root-only backend governance; storage rules still apply from root |
+| `office_suite` | consumer of shared identity plus office operations collections | none | browser extension `2.0.35` writes documented late-arrival fine fields; root-only backend governance |
 | `admin-panel` | elevated operator for catalog, support, moderation, social planner, and oversight flows | none currently | root backend review required for any shared rule or index change |
 | `website` | consumer of shared public catalog, support entry, newsletter/contact flows, and auth bootstrap | none currently | root backend review required for any shared rule or index change |
 
