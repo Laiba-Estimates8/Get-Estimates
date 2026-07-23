@@ -8,5 +8,8 @@
   "dependencies": {
     "@firebase/rules-unit-testing": "^5.0.1",
     "firebase": "^12.15.0"
+  },
+  "devDependencies": {
+    "firebase-tools": "14.23.0"
   }
 }
