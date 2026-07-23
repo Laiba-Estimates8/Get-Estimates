@@ -18,6 +18,13 @@ val keystoreProperties =
         }
     }
 
+val releaseSigningPropertyNames =
+    listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+val hasReleaseSigningCredentials =
+    releaseSigningPropertyNames.all { propertyName ->
+        !keystoreProperties.getProperty(propertyName).isNullOrBlank()
+    }
+
 android {
     namespace = "app.getestimates.fb"
     compileSdk = flutter.compileSdkVersion
@@ -25,13 +32,12 @@ android {
 
     signingConfigs {
         create("release") {
-            val storeFilePath = keystoreProperties.getProperty("storeFile")
-            if (!storeFilePath.isNullOrBlank()) {
-                storeFile = file(storeFilePath)
+            if (hasReleaseSigningCredentials) {
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
             }
-            storePassword = keystoreProperties.getProperty("storePassword")
-            keyAlias = keystoreProperties.getProperty("keyAlias")
-            keyPassword = keystoreProperties.getProperty("keyPassword")
         }
     }
 
@@ -46,10 +52,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "app.getestimates.fb"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
@@ -64,7 +67,17 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig =
+                if (hasReleaseSigningCredentials) {
+                    signingConfigs.getByName("release")
+                } else {
+                    logger.warn(
+                        "Fabricator release signing credentials are missing. " +
+                            "Using debug signing for local release verification only; " +
+                            "this artifact must not be uploaded to a store.",
+                    )
+                    signingConfigs.getByName("debug")
+                }
         }
     }
 }
