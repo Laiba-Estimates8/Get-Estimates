@@ -352,7 +352,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                                             repeat: true,
                                             animate: true,
                                             fit: BoxFit.contain,
-                                            frameRate: FrameRate.composition,
+                                            frameRate: FrameRate.max,
                                             errorBuilder:
                                                 (
                                                   context,

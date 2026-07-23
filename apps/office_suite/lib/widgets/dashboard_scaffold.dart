@@ -1293,24 +1293,39 @@ class _ScreenLottieAccent extends StatelessWidget {
     return Semantics(
       label: 'Office Suite activity',
       image: true,
-      child: SizedBox.square(
-        dimension: size,
+      child: Container(
+        width: size,
+        height: size,
+        padding: EdgeInsets.all(size * 0.08),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF176B51), Color(0xFF45A77F)],
+          ),
+          borderRadius: BorderRadius.circular(size * 0.32),
+          border: Border.all(
+            color: Colors.white.withValues(alpha: 0.8),
+            width: 1.5,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.primary.withValues(alpha: 0.22),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
         child: Lottie.asset(
           'assets/animations/payroll_pulse.json',
           animate: !reduceMotion,
           repeat: !reduceMotion,
           fit: BoxFit.contain,
-          frameRate: FrameRate.composition,
-          errorBuilder: (context, error, stackTrace) => Container(
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Icon(
-              Icons.auto_awesome_rounded,
-              color: AppColors.primary,
-              size: 18,
-            ),
+          frameRate: FrameRate.max,
+          errorBuilder: (context, error, stackTrace) => const Icon(
+            Icons.auto_awesome_rounded,
+            color: Colors.white,
+            size: 20,
           ),
         ),
       ),
