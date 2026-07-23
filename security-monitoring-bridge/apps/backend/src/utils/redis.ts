@@ -11,7 +11,7 @@ export const createRedisClient = (): RedisClientType => {
     return redisClient;
   }
 
-  const redisUrl = process.env.REDIS_URL;
+  const redisUrl = process.env.REDIS_URL || process.env.UPSTASH_REDIS_URL;
 
   if (!redisUrl) {
     logger.warn('REDIS_URL not configured, Redis functionality will be disabled');

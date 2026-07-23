@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  homeownerCanonicalStorageFields,
   homeownerPromotedCategoryForStorage,
   homeownerPromotedCategoryForRow,
   rowMatchesHomeownerPromotedCategory,
   withCanonicalHomeownerCategoryTag,
+  withHomeownerCategoryContractTags,
 } from "./homeownerPromotedCategories.js";
 
 const importedClothingWardrobeDraft = {
@@ -48,12 +50,21 @@ test("Kitchen Wardrobe labels override a stale Wardrobe Panels subcategory ID", 
   assert.equal(rowMatchesHomeownerPromotedCategory(row, "aluminum_panel"), false);
 });
 
-test("canonical promoted category tags continue to match", () => {
+test("canonical promoted category tags match only when direct metadata is absent", () => {
+  const row = {
+    categoryId: "",
+    tags: ["home_category:clothing_wardrobe"],
+  };
+  assert.equal(rowMatchesHomeownerPromotedCategory(row, "clothing_wardrobe"), true);
+});
+
+test("direct category metadata cannot be overridden by a conflicting route tag", () => {
   const row = {
     categoryId: "wardrobe_panels",
     tags: ["home_category:clothing_wardrobe"],
   };
-  assert.equal(rowMatchesHomeownerPromotedCategory(row, "clothing_wardrobe"), true);
+  assert.equal(rowMatchesHomeownerPromotedCategory(row, "aluminum_panel"), true);
+  assert.equal(rowMatchesHomeownerPromotedCategory(row, "clothing_wardrobe"), false);
 });
 
 test("structured Wardrobe Panels metadata resolves conflicting canonical route tags", () => {
@@ -66,7 +77,7 @@ test("structured Wardrobe Panels metadata resolves conflicting canonical route t
       "Clothing Wardrobes",
       "Wardrobe Panels",
       "home_category:clothing_wardrobe",
-      "home_category:aluminum_panel",
+      "home_category:wardrobe_panels",
     ],
   };
 
@@ -81,7 +92,58 @@ test("canonical tag normalization removes stale homeowner routes", () => {
       ["Wardrobe Panels", "home_category:clothing_wardrobe", "home_category:aluminum_panel"],
       "aluminum_panel",
     ),
-    ["Wardrobe Panels", "home_category:aluminum_panel"],
+    ["Wardrobe Panels", "home_category:wardrobe_panels"],
+  );
+});
+
+test("Kitchen Cabinets uses its public canonical tag while preserving the storage route", () => {
+  assert.deepEqual(
+    withCanonicalHomeownerCategoryTag(
+      ["Kitchen Cabinets", "home_category:kitchen_wardrobe"],
+      "kitchen_wardrobe",
+    ),
+    ["Kitchen Cabinets", "home_category:kitchen_cabinets"],
+  );
+  assert.equal(
+    homeownerPromotedCategoryForStorage("wardrobe_panels", "kitchen_wardrobe")?.id,
+    "kitchen_wardrobe",
+  );
+});
+
+test("top-level Homeowner categories retain canonical and structured tags", () => {
+  assert.deepEqual(
+    withCanonicalHomeownerCategoryTag(
+      ["Windows", "window_type:sliding_window", "home_category:windows"],
+      "windows",
+    ),
+    ["Windows", "window_type:sliding_window", "home_category:windows"],
+  );
+});
+
+test("structured filter tags replace stale namespaces and grouped parent labels", () => {
+  assert.deepEqual(
+    withHomeownerCategoryContractTags(
+      [
+        "Space Designer",
+        "Doors & Gate",
+        "Railings & Grills",
+        "Wardrobes and Panels",
+        "wardrobe_subcat:aluminum_panel",
+        "space_room:kitchen",
+        "ceiling_room:bedroom",
+        "home_category:space_designer",
+      ],
+      {
+        promotedId: "ceilings",
+        categoryId: "ceilings",
+        subCategoryId: "living_room",
+      },
+    ),
+    [
+      "Space Designer",
+      "home_category:ceilings",
+      "ceiling_room:living_room",
+    ],
   );
 });
 
@@ -252,4 +314,56 @@ test("promoted edit categories retain their Firebase parent and fixed subcategor
   const windows = homeownerPromotedCategoryForStorage("windows", "sliding_window");
   assert.equal(windows?.id, "windows");
   assert.equal(windows?.subCategoryId, "");
+});
+
+test("new storage uses direct Homeowner categories without grouped parents", () => {
+  assert.deepEqual(homeownerCanonicalStorageFields("main_gate"), {
+    categoryId: "main_gate",
+    category: "Main Gates",
+    categoryLabel: "Main Gates",
+    subCategoryId: "",
+    subCategory: "",
+    subCategoryLabel: "",
+  });
+  assert.deepEqual(homeownerCanonicalStorageFields("kitchen_wardrobe"), {
+    categoryId: "kitchen_cabinets",
+    category: "Kitchen Cabinets",
+    categoryLabel: "Kitchen Cabinets",
+    subCategoryId: "",
+    subCategory: "",
+    subCategoryLabel: "",
+  });
+  assert.deepEqual(
+    homeownerCanonicalStorageFields("windows", {
+      subCategoryId: "sliding_window",
+      subCategoryLabel: "Sliding Window",
+    }),
+    {
+      categoryId: "windows",
+      category: "Windows",
+      categoryLabel: "Windows",
+      subCategoryId: "sliding_window",
+      subCategory: "Sliding Window",
+      subCategoryLabel: "Sliding Window",
+    },
+  );
+});
+
+test("direct storage categories resolve before legacy grouped compatibility", () => {
+  assert.equal(homeownerPromotedCategoryForStorage("main_gate")?.id, "main_gate");
+  assert.equal(
+    homeownerPromotedCategoryForStorage("kitchen_cabinets")?.id,
+    "kitchen_wardrobe",
+  );
+  assert.equal(
+    homeownerPromotedCategoryForStorage("wardrobe_panels")?.id,
+    "aluminum_panel",
+  );
+  assert.equal(
+    homeownerPromotedCategoryForStorage(
+      "wardrobe_panels",
+      "clothing_wardrobe",
+    )?.id,
+    "clothing_wardrobe",
+  );
 });

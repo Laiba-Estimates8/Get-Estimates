@@ -138,7 +138,7 @@ You should see:
 ```bash
 curl -X POST http://localhost:8080/api/v1/errors/report \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer monitoring-sdk-default-key-change-in-production" \
+  -H "Authorization: Bearer <MONITORING_SDK_API_KEY>" \
   -d '{
     "message": "Test error from local setup",
     "severity": "high",
