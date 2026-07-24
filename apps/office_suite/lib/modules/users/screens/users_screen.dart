@@ -31,22 +31,42 @@ bool _canEditRole(String role) {
 
 bool _isExecutiveRole(String role) => hasFullOfficeSuiteAccess(role);
 
-class _UsersScreenState extends State<UsersScreen> {
+class _UsersScreenState extends State<UsersScreen>
+    with TickerProviderStateMixin {
   final UserManagementService _service = UserManagementService();
   final TextEditingController _searchCtrl = TextEditingController();
+  final FocusNode _searchFocus = FocusNode();
+  late final AnimationController _entranceController;
+  late final AnimationController _ambientController;
+  final Set<String> _employeeIdRepairQueue = <String>{};
   String _search = '';
+  bool _searchFocused = false;
 
   @override
   void initState() {
     super.initState();
+    _entranceController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1300),
+    )..forward();
+    _ambientController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 7),
+    )..repeat(reverse: true);
     _searchCtrl.addListener(
       () => setState(() => _search = _searchCtrl.text.toLowerCase().trim()),
+    );
+    _searchFocus.addListener(
+      () => setState(() => _searchFocused = _searchFocus.hasFocus),
     );
   }
 
   @override
   void dispose() {
+    _entranceController.dispose();
+    _ambientController.dispose();
     _searchCtrl.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
@@ -103,6 +123,29 @@ class _UsersScreenState extends State<UsersScreen> {
     );
   }
 
+  void _queueEmployeeIdRepairs(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+  ) {
+    for (final doc in docs) {
+      if (_employeeIdRepairQueue.contains(doc.id)) continue;
+      final data = doc.data();
+      final role = (data['role'] as String? ?? '').trim();
+      final employeeId = (data['employeeId'] as String? ?? '').trim();
+      if (role.isEmpty ||
+          looksLikeGeneratedOfficeEmployeeId(employeeId, role)) {
+        continue;
+      }
+      _employeeIdRepairQueue.add(doc.id);
+      Future<void>(() async {
+        try {
+          await _service.repairEmployeeIdIfNeeded(uid: doc.id, data: data);
+        } finally {
+          _employeeIdRepairQueue.remove(doc.id);
+        }
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
@@ -112,108 +155,34 @@ class _UsersScreenState extends State<UsersScreen> {
       body: Column(
         children: [
           // ── Header bar ────────────────────────────────────────────────────
-          Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Color(0xFF123C32), Color(0xFF2F765F)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 20),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final compact = constraints.maxWidth < 740;
-                final title = Row(
-                  children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.16),
-                        ),
-                      ),
-                      child: const Icon(
-                        Icons.groups_2_outlined,
-                        color: Colors.white,
-                        size: 25,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Employee Management',
-                            style: AppText.h2.copyWith(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                          Text(
-                            'People, roles and payroll profiles in one place',
-                            style: AppText.label.copyWith(
-                              color: Colors.white70,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                );
-                final button = FilledButton.icon(
-                  onPressed: () async {
-                    await Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const CreateUserScreen(),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.person_add, size: 16),
-                  label: const Text('New Employee'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: primary,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 14,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                );
-                if (compact) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [title, const SizedBox(height: 8), button],
-                  );
-                }
-                return Row(
-                  children: [
-                    Expanded(child: title),
-                    const SizedBox(width: 12),
-                    button,
-                  ],
-                );
-              },
-            ),
+          _EmployeeHero(
+            animation: _ambientController,
+            entrance: _entranceController,
+            primary: primary,
+            onCreateEmployee: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const CreateUserScreen()),
+              );
+            },
           ),
 
           // ── Search bar ────────────────────────────────────────────────────
-          Container(
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
             color: Colors.white,
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
+            padding: EdgeInsets.fromLTRB(
+              _searchFocused ? 30 : 24,
+              16,
+              _searchFocused ? 30 : 24,
+              16,
+            ),
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 1100),
                 child: TextField(
                   controller: _searchCtrl,
+                  focusNode: _searchFocus,
                   decoration: InputDecoration(
                     hintText: 'Search employees by name or employee ID',
                     prefixIcon: const Icon(Icons.search_rounded, size: 20),
@@ -227,7 +196,9 @@ class _UsersScreenState extends State<UsersScreen> {
                           )
                         : null,
                     filled: true,
-                    fillColor: const Color(0xFFF4F8F6),
+                    fillColor: _searchFocused
+                        ? const Color(0xFFEDF7F2)
+                        : const Color(0xFFF4F8F6),
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 16,
                       vertical: 15,
@@ -239,6 +210,13 @@ class _UsersScreenState extends State<UsersScreen> {
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
                       borderSide: const BorderSide(color: Color(0xFFDCE8E1)),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: const BorderSide(
+                        color: AppColors.primary,
+                        width: 1.5,
+                      ),
                     ),
                   ),
                 ),
@@ -259,9 +237,11 @@ class _UsersScreenState extends State<UsersScreen> {
                   return Center(child: Text('Error: ${snapshot.error}'));
                 }
 
-                var docs = snapshot.data?.docs ?? [];
-
                 final isSuperAdmin = _isExecutiveRole(widget.viewerRole);
+                final canEdit = _canEditRole(widget.viewerRole);
+                var docs = snapshot.data?.docs ?? [];
+                if (canEdit) _queueEmployeeIdRepairs(docs);
+
                 final legacyDocs = isSuperAdmin
                     ? docs
                           .where(
@@ -319,8 +299,6 @@ class _UsersScreenState extends State<UsersScreen> {
                     ),
                   );
                 }
-
-                final canEdit = _canEditRole(widget.viewerRole);
                 final canDelete = isSuperAdmin;
                 return LayoutBuilder(
                   builder: (context, constraints) {
@@ -332,10 +310,10 @@ class _UsersScreenState extends State<UsersScreen> {
                         crossAxisSpacing: 14,
                         mainAxisSpacing: 14,
                         childAspectRatio: columns == 2
-                            ? 5.25
+                            ? 4.15
                             : constraints.maxWidth >= 700
-                            ? 7.4
-                            : 3.6,
+                            ? 6.2
+                            : 3.25,
                       ),
                       itemCount: docs.length + (legacyDocs.isNotEmpty ? 1 : 0),
                       itemBuilder: (context, index) {
@@ -350,10 +328,20 @@ class _UsersScreenState extends State<UsersScreen> {
                             ? index - 1
                             : index;
                         final doc = docs[adjusted];
+                        final start = (adjusted * 0.055).clamp(0.0, 0.68);
+                        final animation = CurvedAnimation(
+                          parent: _entranceController,
+                          curve: Interval(
+                            start,
+                            (start + 0.34).clamp(0.0, 1.0),
+                            curve: Curves.easeOutCubic,
+                          ),
+                        );
                         return _UserTile(
                           data: doc.data(),
                           docId: doc.id,
                           service: _service,
+                          animation: animation,
                           canEdit: canEdit,
                           canEditJoinDate: canEditEmployeeJoinDate(
                             widget.viewerRole,
@@ -374,6 +362,243 @@ class _UsersScreenState extends State<UsersScreen> {
 }
 
 // ─── Legacy cleanup banner ────────────────────────────────────────────────────
+
+class _EmployeeHero extends StatelessWidget {
+  const _EmployeeHero({
+    required this.animation,
+    required this.entrance,
+    required this.primary,
+    required this.onCreateEmployee,
+  });
+
+  final Animation<double> animation;
+  final Animation<double> entrance;
+  final Color primary;
+  final VoidCallback onCreateEmployee;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: Listenable.merge([animation, entrance]),
+      builder: (context, _) {
+        final reveal = Curves.easeOutCubic.transform(entrance.value);
+        final drift = animation.value;
+        return Transform.translate(
+          offset: Offset(0, 18 * (1 - reveal)),
+          child: Opacity(
+            opacity: reveal,
+            child: Container(
+              height: 142,
+              width: double.infinity,
+              clipBehavior: Clip.antiAlias,
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color(0xFF0C4436),
+                    Color(0xFF17644D),
+                    Color(0xFF2E8062),
+                  ],
+                ),
+              ),
+              child: Stack(
+                children: [
+                  Positioned(
+                    right: -42 + (drift * 18),
+                    top: -105 + (drift * 12),
+                    child: const _HeroOrb(size: 250, opacity: .09),
+                  ),
+                  Positioned(
+                    right: 245 - (drift * 14),
+                    bottom: -92 + (drift * 10),
+                    child: const _HeroOrb(size: 170, opacity: .07),
+                  ),
+                  Positioned.fill(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 28,
+                        vertical: 22,
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 68,
+                            height: 68,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: .12),
+                              borderRadius: BorderRadius.circular(21),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: .2),
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: .12),
+                                  blurRadius: 24,
+                                  offset: const Offset(0, 10),
+                                ),
+                              ],
+                            ),
+                            child: const Icon(
+                              Icons.groups_2_rounded,
+                              color: Colors.white,
+                              size: 34,
+                            ),
+                          ),
+                          const SizedBox(width: 20),
+                          Expanded(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Employee Management',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 25,
+                                    height: 1.1,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -.5,
+                                  ),
+                                ),
+                                const SizedBox(height: 7),
+                                Text(
+                                  'Build your team, manage roles and keep every profile payroll-ready.',
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: .78),
+                                    fontSize: 13,
+                                  ),
+                                ),
+                                const SizedBox(height: 13),
+                                const Row(
+                                  children: [
+                                    _HeroPill(
+                                      icon: Icons.verified_user_outlined,
+                                      label: 'Secure profiles',
+                                    ),
+                                    SizedBox(width: 8),
+                                    _HeroPill(
+                                      icon: Icons.auto_awesome_rounded,
+                                      label: 'Live workforce',
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          _AnimatedCreateButton(
+                            color: primary,
+                            onPressed: onCreateEmployee,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _HeroOrb extends StatelessWidget {
+  const _HeroOrb({required this.size, required this.opacity});
+  final double size;
+  final double opacity;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: Colors.white.withValues(alpha: opacity),
+          width: 2,
+        ),
+      ),
+    );
+  }
+}
+
+class _HeroPill extends StatelessWidget {
+  const _HeroPill({required this.icon, required this.label});
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: .1),
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: Colors.white.withValues(alpha: .13)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: const Color(0xFFB7F2D4), size: 14),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AnimatedCreateButton extends StatefulWidget {
+  const _AnimatedCreateButton({required this.color, required this.onPressed});
+  final Color color;
+  final VoidCallback onPressed;
+
+  @override
+  State<_AnimatedCreateButton> createState() => _AnimatedCreateButtonState();
+}
+
+class _AnimatedCreateButtonState extends State<_AnimatedCreateButton> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: AnimatedScale(
+        scale: _hovered ? 1.04 : 1,
+        duration: const Duration(milliseconds: 180),
+        child: FilledButton.icon(
+          onPressed: widget.onPressed,
+          style: FilledButton.styleFrom(
+            backgroundColor: Colors.white,
+            foregroundColor: widget.color,
+            elevation: _hovered ? 8 : 2,
+            shadowColor: Colors.black45,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 17),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(15),
+            ),
+          ),
+          icon: const Icon(Icons.person_add_alt_1_rounded, size: 19),
+          label: const Text(
+            'New Employee',
+            style: TextStyle(fontWeight: FontWeight.w800),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _LegacyCleanupBanner extends StatelessWidget {
   const _LegacyCleanupBanner({required this.count, required this.onPressed});
@@ -437,6 +662,7 @@ class _UserTile extends StatelessWidget {
     required this.data,
     required this.docId,
     required this.service,
+    required this.animation,
     this.canEdit = false,
     this.canEditJoinDate = false,
     this.canDelete = false,
@@ -445,6 +671,7 @@ class _UserTile extends StatelessWidget {
   final Map<String, dynamic> data;
   final String docId;
   final UserManagementService service;
+  final Animation<double> animation;
   final bool canEdit;
   final bool canEditJoinDate;
   final bool canDelete;
@@ -545,322 +772,407 @@ class _UserTile extends StatelessWidget {
     final uid = data['uid'] as String? ?? docId;
     final salary = data['baseSalary'] ?? 0;
     final color = _roleColor(role);
+    final hasOfficialEmployeeId = looksLikeGeneratedOfficeEmployeeId(
+      employeeId,
+      role,
+    );
 
-    return Card(
-      margin: EdgeInsets.zero,
-      elevation: 0,
-      color: Colors.white,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: Color(0xFFDCE8E1)),
-      ),
-      child: InkWell(
-        onTap: () => _openProfile(context),
-        hoverColor: color.withValues(alpha: 0.035),
-        borderRadius: BorderRadius.circular(18),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Avatar
-              CircleAvatar(
-                radius: 25,
-                backgroundColor: color.withValues(alpha: 0.15),
-                child: Text(
-                  name.isNotEmpty ? name[0].toUpperCase() : '?',
-                  style: TextStyle(
-                    color: color,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 14),
-
-              // Info
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Name + inactive badge
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            name,
-                            style: AppText.h3.copyWith(
-                              fontWeight: FontWeight.w800,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        if (!isActive)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.red.shade100,
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              'INACTIVE',
-                              style: TextStyle(
-                                fontSize: 9,
-                                color: Colors.red.shade700,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-
-                    // Role chip
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        _roleLabel(role),
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: color,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-
-                    // Employee ID — tap to copy
-                    GestureDetector(
-                      onTap: () {
-                        Clipboard.setData(ClipboardData(text: employeeId));
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text('Copied: $employeeId'),
-                            duration: const Duration(seconds: 2),
-                          ),
-                        );
-                      },
-                      child: Row(
-                        children: [
-                          Icon(Icons.badge, size: 12, color: Colors.grey[600]),
-                          const SizedBox(width: 4),
-                          Text(
-                            employeeId,
-                            style: const TextStyle(
-                              fontFamily: 'monospace',
-                              fontSize: 11,
-                              letterSpacing: 0.8,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Icon(Icons.copy, size: 10, color: Colors.grey[400]),
-                        ],
-                      ),
-                    ),
-
-                    if (phone.isNotEmpty)
-                      _SubRow(
-                        Icons.phone_outlined,
-                        phone,
-                        Colors.grey.shade600,
-                      ),
-                    _SubRow(
-                      Icons.payments_outlined,
-                      'PKR ${salary.toString()}',
-                      Colors.grey.shade600,
-                    ),
-                  ],
-                ),
-              ),
-
-              // Profile + options menu
-              Column(
+    return FadeTransition(
+      opacity: animation,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, .22),
+          end: Offset.zero,
+        ).animate(animation),
+        child: Card(
+          margin: EdgeInsets.zero,
+          elevation: 0,
+          color: Colors.white,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: const BorderSide(color: Color(0xFFDCE8E1)),
+          ),
+          child: InkWell(
+            onTap: () => _openProfile(context),
+            hoverColor: color.withValues(alpha: 0.035),
+            borderRadius: BorderRadius.circular(18),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: IconButton(
-                      icon: Icon(
-                        Icons.arrow_outward_rounded,
+                  // Avatar
+                  CircleAvatar(
+                    radius: 25,
+                    backgroundColor: color.withValues(alpha: 0.15),
+                    child: Text(
+                      name.isNotEmpty ? name[0].toUpperCase() : '?',
+                      style: TextStyle(
                         color: color,
-                        size: 19,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
                       ),
-                      tooltip: 'Open profile',
-                      onPressed: () => _openProfile(context),
-                      padding: const EdgeInsets.all(8),
-                      constraints: const BoxConstraints(),
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  PopupMenuButton<String>(
-                    icon: Icon(
-                      Icons.more_vert,
-                      color: Colors.grey[500],
-                      size: 18,
-                    ),
-                    tooltip: 'Options',
-                    onSelected: (action) async {
-                      if (action == 'profile') {
-                        _openProfile(context);
-                      } else if (action == 'deactivate') {
-                        await service.deactivateUser(uid);
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('User deactivated')),
-                          );
-                        }
-                      } else if (action == 'reactivate') {
-                        await service.reactivateUser(uid);
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('User reactivated')),
-                          );
-                        }
-                      } else if (action == 'delete') {
-                        final confirmed = await showDialog<bool>(
-                          context: context,
-                          builder: (ctx) => AlertDialog(
-                            title: const Text('Delete this employee?'),
-                            content: Text(
-                              'This permanently removes $name from the '
-                              'Office Suite. The Firebase Auth login is '
-                              'kept but will lose all access. Continue?',
-                            ),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.of(ctx).pop(false),
-                                child: const Text('Cancel'),
-                              ),
-                              FilledButton(
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: Colors.red,
+                  const SizedBox(width: 14),
+
+                  // Info
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Name + inactive badge
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                name,
+                                style: AppText.h3.copyWith(
+                                  fontWeight: FontWeight.w800,
                                 ),
-                                onPressed: () => Navigator.of(ctx).pop(true),
-                                child: const Text('Delete'),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (!isActive)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.red.shade100,
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  'INACTIVE',
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    color: Colors.red.shade700,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+
+                        // Role chip
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: color.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            _roleLabel(role),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: color,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+
+                        // Employee ID — tap to copy
+                        GestureDetector(
+                          onTap: () {
+                            Clipboard.setData(ClipboardData(text: employeeId));
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Copied: $employeeId'),
+                                duration: const Duration(seconds: 2),
+                              ),
+                            );
+                          },
+                          child: Row(
+                            children: [
+                              Icon(
+                                hasOfficialEmployeeId
+                                    ? Icons.badge
+                                    : Icons.warning_amber_rounded,
+                                size: 12,
+                                color: hasOfficialEmployeeId
+                                    ? Colors.grey[600]
+                                    : Colors.orange.shade700,
+                              ),
+                              const SizedBox(width: 4),
+                              if (!hasOfficialEmployeeId)
+                                Text(
+                                  'Old ID ',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: Colors.orange.shade800,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              Text(
+                                employeeId,
+                                style: TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: 11,
+                                  letterSpacing: 0.8,
+                                  color: hasOfficialEmployeeId
+                                      ? AppColors.textSecondary
+                                      : Colors.orange.shade900,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Icon(
+                                Icons.copy,
+                                size: 10,
+                                color: Colors.grey[400],
                               ),
                             ],
                           ),
-                        );
-                        if (confirmed == true) {
-                          try {
-                            await service.deleteUser(docId);
+                        ),
+
+                        if (phone.isNotEmpty)
+                          _SubRow(
+                            Icons.phone_outlined,
+                            phone,
+                            Colors.grey.shade600,
+                          ),
+                        _SubRow(
+                          Icons.payments_outlined,
+                          'PKR ${salary.toString()}',
+                          Colors.grey.shade600,
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  // Profile + options menu
+                  Column(
+                    children: [
+                      Container(
+                        decoration: BoxDecoration(
+                          color: color.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: IconButton(
+                          icon: Icon(
+                            Icons.arrow_outward_rounded,
+                            color: color,
+                            size: 19,
+                          ),
+                          tooltip: 'Open profile',
+                          onPressed: () => _openProfile(context),
+                          padding: const EdgeInsets.all(8),
+                          constraints: const BoxConstraints(),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      PopupMenuButton<String>(
+                        icon: Icon(
+                          Icons.more_vert,
+                          color: Colors.grey[500],
+                          size: 18,
+                        ),
+                        tooltip: 'Options',
+                        onSelected: (action) async {
+                          if (action == 'profile') {
+                            _openProfile(context);
+                          } else if (action == 'deactivate') {
+                            await service.deactivateUser(uid);
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('Deleted $name')),
-                              );
-                            }
-                          } catch (e) {
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text('Delete failed: $e'),
-                                  backgroundColor: Colors.red,
+                                const SnackBar(
+                                  content: Text('User deactivated'),
                                 ),
                               );
                             }
+                          } else if (action == 'reactivate') {
+                            await service.reactivateUser(uid);
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('User reactivated'),
+                                ),
+                              );
+                            }
+                          } else if (action == 'delete') {
+                            final confirmed = await showDialog<bool>(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                title: const Text('Delete this employee?'),
+                                content: Text(
+                                  'This permanently removes $name from the '
+                                  'Office Suite. The Firebase Auth login is '
+                                  'kept but will lose all access. Continue?',
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () =>
+                                        Navigator.of(ctx).pop(false),
+                                    child: const Text('Cancel'),
+                                  ),
+                                  FilledButton(
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: Colors.red,
+                                    ),
+                                    onPressed: () =>
+                                        Navigator.of(ctx).pop(true),
+                                    child: const Text('Delete'),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (confirmed == true) {
+                              try {
+                                await service.deleteUser(docId);
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text('Deleted $name')),
+                                  );
+                                }
+                              } catch (e) {
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Delete failed: $e'),
+                                      backgroundColor: Colors.red,
+                                    ),
+                                  );
+                                }
+                              }
+                            }
+                          } else if (action == 'copy_id') {
+                            Clipboard.setData(ClipboardData(text: employeeId));
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Copied: $employeeId')),
+                              );
+                            }
+                          } else if (action == 'repair_id') {
+                            try {
+                              final repaired = await service
+                                  .repairEmployeeIdIfNeeded(
+                                    uid: docId,
+                                    data: data,
+                                  );
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      repaired == null
+                                          ? 'Employee ID is already correct'
+                                          : 'Employee ID updated: $repaired',
+                                    ),
+                                  ),
+                                );
+                              }
+                            } catch (e) {
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      'Employee ID repair failed: $e',
+                                    ),
+                                    backgroundColor: Colors.red,
+                                  ),
+                                );
+                              }
+                            }
+                          } else if (action == 'copy_email') {
+                            Clipboard.setData(ClipboardData(text: email));
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Copied: $email')),
+                              );
+                            }
                           }
-                        }
-                      } else if (action == 'copy_id') {
-                        Clipboard.setData(ClipboardData(text: employeeId));
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Copied: $employeeId')),
-                          );
-                        }
-                      } else if (action == 'copy_email') {
-                        Clipboard.setData(ClipboardData(text: email));
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Copied: $email')),
-                          );
-                        }
-                      }
-                    },
-                    itemBuilder: (_) => [
-                      const PopupMenuItem(
-                        value: 'profile',
-                        child: ListTile(
-                          leading: Icon(Icons.account_circle_outlined),
-                          title: Text('View Profile'),
-                          dense: true,
-                        ),
-                      ),
-                      const PopupMenuItem(
-                        value: 'copy_id',
-                        child: ListTile(
-                          leading: Icon(Icons.badge_outlined),
-                          title: Text('Copy Employee ID'),
-                          dense: true,
-                        ),
-                      ),
-                      const PopupMenuItem(
-                        value: 'copy_email',
-                        child: ListTile(
-                          leading: Icon(Icons.email_outlined),
-                          title: Text('Copy Login Email'),
-                          dense: true,
-                        ),
-                      ),
-                      if (isActive)
-                        const PopupMenuItem(
-                          value: 'deactivate',
-                          child: ListTile(
-                            leading: Icon(Icons.block, color: Colors.red),
-                            title: Text(
-                              'Deactivate',
-                              style: TextStyle(color: Colors.red),
+                        },
+                        itemBuilder: (_) => [
+                          const PopupMenuItem(
+                            value: 'profile',
+                            child: ListTile(
+                              leading: Icon(Icons.account_circle_outlined),
+                              title: Text('View Profile'),
+                              dense: true,
                             ),
-                            dense: true,
                           ),
-                        )
-                      else
-                        const PopupMenuItem(
-                          value: 'reactivate',
-                          child: ListTile(
-                            leading: Icon(
-                              Icons.check_circle,
-                              color: Colors.green,
+                          const PopupMenuItem(
+                            value: 'copy_id',
+                            child: ListTile(
+                              leading: Icon(Icons.badge_outlined),
+                              title: Text('Copy Employee ID'),
+                              dense: true,
                             ),
-                            title: Text(
-                              'Reactivate',
-                              style: TextStyle(color: Colors.green),
-                            ),
-                            dense: true,
                           ),
-                        ),
-                      if (canDelete)
-                        const PopupMenuItem(
-                          value: 'delete',
-                          child: ListTile(
-                            leading: Icon(
-                              Icons.delete_forever,
-                              color: Colors.red,
+                          if (canEdit && !hasOfficialEmployeeId)
+                            const PopupMenuItem(
+                              value: 'repair_id',
+                              child: ListTile(
+                                leading: Icon(
+                                  Icons.auto_fix_high_rounded,
+                                  color: AppColors.primary,
+                                ),
+                                title: Text('Fix Employee ID'),
+                                dense: true,
+                              ),
                             ),
-                            title: Text(
-                              'Delete (permanent)',
-                              style: TextStyle(color: Colors.red),
+                          const PopupMenuItem(
+                            value: 'copy_email',
+                            child: ListTile(
+                              leading: Icon(Icons.email_outlined),
+                              title: Text('Copy Login Email'),
+                              dense: true,
                             ),
-                            dense: true,
                           ),
-                        ),
+                          if (isActive)
+                            const PopupMenuItem(
+                              value: 'deactivate',
+                              child: ListTile(
+                                leading: Icon(Icons.block, color: Colors.red),
+                                title: Text(
+                                  'Deactivate',
+                                  style: TextStyle(color: Colors.red),
+                                ),
+                                dense: true,
+                              ),
+                            )
+                          else
+                            const PopupMenuItem(
+                              value: 'reactivate',
+                              child: ListTile(
+                                leading: Icon(
+                                  Icons.check_circle,
+                                  color: Colors.green,
+                                ),
+                                title: Text(
+                                  'Reactivate',
+                                  style: TextStyle(color: Colors.green),
+                                ),
+                                dense: true,
+                              ),
+                            ),
+                          if (canDelete)
+                            const PopupMenuItem(
+                              value: 'delete',
+                              child: ListTile(
+                                leading: Icon(
+                                  Icons.delete_forever,
+                                  color: Colors.red,
+                                ),
+                                title: Text(
+                                  'Delete (permanent)',
+                                  style: TextStyle(color: Colors.red),
+                                ),
+                                dense: true,
+                              ),
+                            ),
+                        ],
+                      ),
                     ],
                   ),
                 ],
               ),
-            ],
+            ),
           ),
         ),
       ),

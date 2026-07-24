@@ -22,7 +22,7 @@ class MessagingScreen extends StatefulWidget {
 }
 
 class _MessagingScreenState extends State<MessagingScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   final _messaging = MessagingService();
   final _auth = AuthService();
   final _searchCtrl = TextEditingController();
@@ -33,6 +33,8 @@ class _MessagingScreenState extends State<MessagingScreen>
   String _search = '';
 
   late TabController _tabCtrl;
+  late final AnimationController _entranceController;
+  late final AnimationController _ambientController;
   final _dateFmt = DateFormat('d MMM');
   final _timeFmt = DateFormat('hh:mm a');
 
@@ -41,6 +43,14 @@ class _MessagingScreenState extends State<MessagingScreen>
   @override
   void initState() {
     super.initState();
+    _entranceController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 850),
+    )..forward();
+    _ambientController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 7),
+    )..repeat(reverse: true);
     _tabCtrl = TabController(length: 2, vsync: this);
     _searchCtrl.addListener(
       () => setState(() => _search = _searchCtrl.text.toLowerCase()),
@@ -49,6 +59,8 @@ class _MessagingScreenState extends State<MessagingScreen>
 
   @override
   void dispose() {
+    _entranceController.dispose();
+    _ambientController.dispose();
     _tabCtrl.dispose();
     _searchCtrl.dispose();
     _messageCtrl.dispose();
@@ -282,18 +294,29 @@ class _MessagingScreenState extends State<MessagingScreen>
               ? _buildChatPanel()
               : _buildThreadColumn();
         }
-        return Row(
-          children: [
-            SizedBox(width: 340, child: _buildThreadColumn()),
-            const VerticalDivider(width: 1, thickness: 1),
-            Expanded(
-              child: _selectedThread == null
-                  ? _EmptyConversation(
-                      onNewChat: () => _showNewChatDialog(context),
-                    )
-                  : _buildChatPanel(),
+        return ColoredBox(
+          color: AppColors.background,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                SizedBox(width: 390, child: _buildThreadColumn()),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(24),
+                    child: _selectedThread == null
+                        ? _EmptyConversation(
+                            entrance: _entranceController,
+                            ambient: _ambientController,
+                            onNewChat: () => _showNewChatDialog(context),
+                          )
+                        : _buildChatPanel(),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         );
       },
     );
@@ -303,21 +326,85 @@ class _MessagingScreenState extends State<MessagingScreen>
 
   Widget _buildThreadColumn() {
     return Container(
-      color: kMsgBg,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: const Color(0xFFD7E6DF)),
+        boxShadow: AppShadow.card,
+      ),
       child: Column(
         children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Color(0xFF0C4638), Color(0xFF26775D)],
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.18),
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.forum_rounded,
+                    color: Colors.white,
+                    size: 23,
+                  ),
+                ),
+                const SizedBox(width: 13),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Conversations',
+                        style: AppText.h2.copyWith(color: Colors.white),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        'Your Office Suite inbox',
+                        style: AppText.bodySmall.copyWith(
+                          color: Colors.white.withValues(alpha: 0.72),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton.filled(
+                  tooltip: 'New conversation',
+                  onPressed: () => _showNewChatDialog(context),
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: const Color(0xFF155A46),
+                  ),
+                  icon: const Icon(Icons.edit_rounded, size: 18),
+                ),
+              ],
+            ),
+          ),
           // ── Search + new chat ──────────────────────────────────────
           Container(
             color: AppColors.surface,
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
             child: Row(
               children: [
                 Expanded(
                   child: Container(
-                    height: 40,
+                    height: 44,
                     decoration: BoxDecoration(
                       color: kInputBg,
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: AppColors.border),
                     ),
                     child: TextField(
                       controller: _searchCtrl,
@@ -350,23 +437,6 @@ class _MessagingScreenState extends State<MessagingScreen>
                     ),
                   ),
                 ),
-                const SizedBox(width: 10),
-                GestureDetector(
-                  onTap: () => _showNewChatDialog(context),
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: const Icon(
-                      Icons.edit_outlined,
-                      size: 18,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
               ],
             ),
           ),
@@ -374,12 +444,17 @@ class _MessagingScreenState extends State<MessagingScreen>
           // ── Tabs ──────────────────────────────────────────────────
           Container(
             color: AppColors.surface,
+            padding: const EdgeInsets.fromLTRB(14, 4, 14, 10),
             child: TabBar(
               controller: _tabCtrl,
-              labelColor: AppColors.primary,
+              dividerColor: Colors.transparent,
+              labelColor: Colors.white,
               unselectedLabelColor: AppColors.textSecondary,
-              indicatorColor: AppColors.primary,
-              indicatorWeight: 2.5,
+              indicatorSize: TabBarIndicatorSize.tab,
+              indicator: BoxDecoration(
+                color: AppColors.primary,
+                borderRadius: BorderRadius.circular(12),
+              ),
               labelStyle: AppText.bodySmall.copyWith(
                 fontWeight: FontWeight.w700,
               ),
@@ -752,43 +827,171 @@ class _ThreadListView extends StatelessWidget {
 // ─── Empty state ──────────────────────────────────────────────────────────────
 
 class _EmptyConversation extends StatelessWidget {
-  const _EmptyConversation({required this.onNewChat});
+  const _EmptyConversation({
+    required this.entrance,
+    required this.ambient,
+    required this.onNewChat,
+  });
+  final AnimationController entrance;
+  final AnimationController ambient;
   final VoidCallback onNewChat;
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+    final reveal = CurvedAnimation(
+      parent: entrance,
+      curve: Curves.easeOutCubic,
+    );
+    return Container(
+      color: const Color(0xFFF4F8F6),
+      child: Stack(
         children: [
-          Container(
-            width: 80,
-            height: 80,
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.08),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.chat_bubble_outline_rounded,
-              size: 36,
-              color: AppColors.primary,
+          AnimatedBuilder(
+            animation: ambient,
+            builder: (context, child) => Positioned(
+              right: -80 + (ambient.value * 35),
+              top: -70 + (ambient.value * 22),
+              child: Container(
+                width: 280,
+                height: 280,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: AppColors.primary.withValues(alpha: 0.10),
+                    width: 2,
+                  ),
+                ),
+              ),
             ),
           ),
-          const SizedBox(height: 16),
-          const Text('Your Messages', style: AppText.h2),
-          const SizedBox(height: 6),
-          Text(
-            'Select a conversation or start a new one',
-            style: AppText.bodySmall.copyWith(color: AppColors.textSecondary),
-          ),
-          const SizedBox(height: 20),
-          FilledButton.icon(
-            onPressed: onNewChat,
-            icon: const Icon(Icons.edit_outlined, size: 16),
-            label: const Text('New Conversation'),
+          Center(
+            child: FadeTransition(
+              opacity: reveal,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0, 0.08),
+                  end: Offset.zero,
+                ).animate(reveal),
+                child: Container(
+                  constraints: const BoxConstraints(maxWidth: 560),
+                  margin: const EdgeInsets.all(32),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 48,
+                    vertical: 42,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(28),
+                    border: Border.all(color: const Color(0xFFD2E7DC)),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x16155A46),
+                        blurRadius: 30,
+                        offset: Offset(0, 14),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AnimatedBuilder(
+                        animation: ambient,
+                        builder: (context, child) => Transform.translate(
+                          offset: Offset(0, -4 * ambient.value),
+                          child: child,
+                        ),
+                        child: Container(
+                          width: 92,
+                          height: 92,
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF155A46), AppColors.primary],
+                            ),
+                            borderRadius: BorderRadius.circular(28),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x334A8B6D),
+                                blurRadius: 22,
+                                offset: Offset(0, 10),
+                              ),
+                            ],
+                          ),
+                          child: const Icon(
+                            Icons.mark_unread_chat_alt_rounded,
+                            size: 42,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      const Text('Your Messages', style: AppText.h1),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Select a conversation to continue collaborating, or start a secure new chat with your team.',
+                        style: AppText.body.copyWith(
+                          color: AppColors.textSecondary,
+                          height: 1.55,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 24),
+                      FilledButton.icon(
+                        onPressed: onNewChat,
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 22,
+                            vertical: 16,
+                          ),
+                        ),
+                        icon: const Icon(Icons.edit_rounded, size: 18),
+                        label: const Text('Start New Conversation'),
+                      ),
+                      const SizedBox(height: 18),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 14,
+                        runSpacing: 8,
+                        children: const [
+                          _MessagingTrustItem(
+                            icon: Icons.bolt_rounded,
+                            label: 'Real-time',
+                          ),
+                          _MessagingTrustItem(
+                            icon: Icons.attach_file_rounded,
+                            label: 'Media ready',
+                          ),
+                          _MessagingTrustItem(
+                            icon: Icons.groups_rounded,
+                            label: 'Team connected',
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _MessagingTrustItem extends StatelessWidget {
+  const _MessagingTrustItem({required this.icon, required this.label});
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 14, color: AppColors.primary),
+        const SizedBox(width: 5),
+        Text(label, style: AppText.label),
+      ],
     );
   }
 }

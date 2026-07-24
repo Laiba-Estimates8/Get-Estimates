@@ -34,12 +34,14 @@ class TasksScreen extends StatefulWidget {
 }
 
 class _TasksScreenState extends State<TasksScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   final TasksService _service = TasksService();
   final AuthService _auth = AuthService();
   Set<String> _assignedKeys = <String>{};
 
   late TabController _tabCtrl;
+  late final AnimationController _entranceController;
+  late final AnimationController _ambientController;
   String _typeFilter = 'All';
   final _searchCtrl = TextEditingController();
   String _search = '';
@@ -61,6 +63,14 @@ class _TasksScreenState extends State<TasksScreen>
   @override
   void initState() {
     super.initState();
+    _entranceController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 850),
+    )..forward();
+    _ambientController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 7),
+    )..repeat(reverse: true);
     _tabCtrl = TabController(length: _tabs.length, vsync: this);
     if (_isFSE) {
       final queued = TasksScreen._queuedFseStatus;
@@ -124,6 +134,8 @@ class _TasksScreenState extends State<TasksScreen>
 
   @override
   void dispose() {
+    _entranceController.dispose();
+    _ambientController.dispose();
     _tabCtrl.dispose();
     _searchCtrl.dispose();
     super.dispose();
@@ -140,139 +152,173 @@ class _TasksScreenState extends State<TasksScreen>
   Widget build(BuildContext context) {
     final assignedTo = widget.filterByAssigned ? null : null;
 
-    return Column(
-      children: [
-        // ── Header ─────────────────────────────────────────────────────────
-        _TasksHeader(
-          searchCtrl: _searchCtrl,
-          canAssign: _canAssignTasks,
-          onAssign: () => _openAssignSheet(context),
-          showDateFilter: _isFSE,
-          selectedDate: _selectedDate,
-          onPickDate: _pickDate,
-          onClearDate: () => setState(() => _selectedDate = null),
-        ),
-
-        // ── Status tabs ─────────────────────────────────────────────────────
-        Container(
-          color: AppColors.surface,
-          child: TabBar(
-            controller: _tabCtrl,
-            isScrollable: true,
-            labelColor: AppColors.primary,
-            unselectedLabelColor: AppColors.textSecondary,
-            indicatorColor: AppColors.primary,
-            indicatorWeight: 2,
-            labelStyle: AppText.bodySmall.copyWith(fontWeight: FontWeight.w700),
-            tabs: _tabs.map((t) => Tab(text: t.label)).toList(),
+    return ColoredBox(
+      color: AppColors.background,
+      child: Column(
+        children: [
+          _TaskCommandHero(
+            entrance: _entranceController,
+            ambient: _ambientController,
+            isFse: _isFSE,
+            canAssign: _canAssignTasks,
+            onAssign: () => _openAssignSheet(context),
           ),
-        ),
+          // ── Header ─────────────────────────────────────────────────────────
+          _TasksHeader(
+            searchCtrl: _searchCtrl,
+            canAssign: false,
+            onAssign: () => _openAssignSheet(context),
+            showDateFilter: _isFSE,
+            selectedDate: _selectedDate,
+            onPickDate: _pickDate,
+            onClearDate: () => setState(() => _selectedDate = null),
+          ),
 
-        // ── Task Type chips ─────────────────────────────────────────────────
-        if (!_isFSE)
+          // ── Status tabs ─────────────────────────────────────────────────────
           Container(
-            color: AppColors.surface,
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-            child: LayoutBuilder(
-              builder: (context, c) {
-                final types = ['All', ...TaskType.all];
-                final columns = c.maxWidth >= 900
-                    ? types.length
-                    : c.maxWidth >= 560
-                    ? 3
-                    : 2;
-                final itemWidth = (c.maxWidth - ((columns - 1) * 8)) / columns;
+            margin: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.border),
+              boxShadow: AppShadow.card,
+            ),
+            child: TabBar(
+              controller: _tabCtrl,
+              dividerColor: Colors.transparent,
+              labelColor: Colors.white,
+              unselectedLabelColor: AppColors.textSecondary,
+              indicatorSize: TabBarIndicatorSize.tab,
+              indicator: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF155A46), AppColors.primary],
+                ),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              labelStyle: AppText.bodySmall.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+              tabs: _tabs.map((t) => Tab(text: t.label, height: 38)).toList(),
+            ),
+          ),
 
-                return Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: types.map((type) {
-                    final selected = _typeFilter == type;
-                    return SizedBox(
-                      width: itemWidth,
-                      child: GestureDetector(
-                        onTap: () => setState(() => _typeFilter = type),
-                        child: AnimatedContainer(
-                          duration: AppDuration.fast,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 7,
-                          ),
-                          decoration: BoxDecoration(
-                            color: selected
-                                ? _typeColor(type).withValues(alpha: 0.12)
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: selected
-                                  ? _typeColor(type)
-                                  : AppColors.border,
-                              width: selected ? 1.5 : 1,
+          // ── Task Type chips ─────────────────────────────────────────────────
+          if (!_isFSE)
+            Container(
+              margin: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: LayoutBuilder(
+                builder: (context, c) {
+                  final types = ['All', ...TaskType.all];
+                  final columns = c.maxWidth >= 900
+                      ? types.length
+                      : c.maxWidth >= 560
+                      ? 3
+                      : 2;
+                  final itemWidth =
+                      (c.maxWidth - ((columns - 1) * 8)) / columns;
+
+                  return Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: types.map((type) {
+                      final selected = _typeFilter == type;
+                      return SizedBox(
+                        width: itemWidth,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: () => setState(() => _typeFilter = type),
+                          child: AnimatedContainer(
+                            duration: AppDuration.normal,
+                            curve: Curves.easeOutCubic,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 9,
                             ),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              if (type != 'All') ...[
+                            decoration: BoxDecoration(
+                              color: selected
+                                  ? _typeColor(type).withValues(alpha: 0.12)
+                                  : const Color(0xFFF8FAFC),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: selected
+                                    ? _typeColor(type)
+                                    : AppColors.border,
+                                width: selected ? 1.5 : 1,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
                                 Icon(
-                                  _typeIcon(type),
+                                  type == 'All'
+                                      ? Icons.grid_view_rounded
+                                      : _typeIcon(type),
                                   size: 12,
                                   color: selected
                                       ? _typeColor(type)
                                       : AppColors.textHint,
                                 ),
                                 const SizedBox(width: 5),
-                              ],
-                              Flexible(
-                                child: Text(
-                                  type,
-                                  overflow: TextOverflow.ellipsis,
-                                  textAlign: TextAlign.center,
-                                  style: AppText.bodySmall.copyWith(
-                                    color: selected
-                                        ? _typeColor(type)
-                                        : AppColors.textSecondary,
-                                    fontWeight: selected
-                                        ? FontWeight.w700
-                                        : FontWeight.w400,
+                                Flexible(
+                                  child: Text(
+                                    type,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.center,
+                                    style: AppText.bodySmall.copyWith(
+                                      color: selected
+                                          ? _typeColor(type)
+                                          : AppColors.textSecondary,
+                                      fontWeight: selected
+                                          ? FontWeight.w700
+                                          : FontWeight.w400,
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                    );
-                  }).toList(),
+                      );
+                    }).toList(),
+                  );
+                },
+              ),
+            ),
+          const SizedBox(height: 4),
+
+          // ── Content ─────────────────────────────────────────────────────────
+          Expanded(
+            child: TabBarView(
+              controller: _tabCtrl,
+              children: _tabs.map((tab) {
+                return _TaskList(
+                  stream: _service.getTasksStream(assignedTo: assignedTo),
+                  statusFilter: tab.status,
+                  typeFilter: _isFSE
+                      ? null
+                      : (_typeFilter == 'All' ? null : _typeFilter),
+                  search: _search,
+                  selectedDate: _selectedDate,
+                  assignedToKeys: widget.filterByAssigned
+                      ? _assignedKeys
+                      : null,
+                  isSalesManager: _canAssignTasks,
+                  isFSE: _isFSE,
+                  service: _service,
+                  onTap: (task) => _openDetailSheet(context, task),
                 );
-              },
+              }).toList(),
             ),
           ),
-        const Divider(height: 1),
-
-        // ── Content ─────────────────────────────────────────────────────────
-        Expanded(
-          child: TabBarView(
-            controller: _tabCtrl,
-            children: _tabs.map((tab) {
-              return _TaskList(
-                stream: _service.getTasksStream(assignedTo: assignedTo),
-                statusFilter: tab.status,
-                typeFilter: _isFSE
-                    ? null
-                    : (_typeFilter == 'All' ? null : _typeFilter),
-                search: _search,
-                selectedDate: _selectedDate,
-                assignedToKeys: widget.filterByAssigned ? _assignedKeys : null,
-                isSalesManager: _canAssignTasks,
-                isFSE: _isFSE,
-                service: _service,
-                onTap: (task) => _openDetailSheet(context, task),
-              );
-            }).toList(),
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -336,6 +382,153 @@ class _TasksScreenState extends State<TasksScreen>
 
 // ── Header ────────────────────────────────────────────────────────────────────
 
+class _TaskCommandHero extends StatelessWidget {
+  const _TaskCommandHero({
+    required this.entrance,
+    required this.ambient,
+    required this.isFse,
+    required this.canAssign,
+    required this.onAssign,
+  });
+
+  final AnimationController entrance;
+  final AnimationController ambient;
+  final bool isFse;
+  final bool canAssign;
+  final VoidCallback onAssign;
+
+  @override
+  Widget build(BuildContext context) {
+    final fade = CurvedAnimation(parent: entrance, curve: Curves.easeOutCubic);
+    return FadeTransition(
+      opacity: fade,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, -0.08),
+          end: Offset.zero,
+        ).animate(fade),
+        child: Container(
+          height: 126,
+          margin: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF0C4638), Color(0xFF26775D)],
+            ),
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x33155A46),
+                blurRadius: 24,
+                offset: Offset(0, 10),
+              ),
+            ],
+          ),
+          child: Stack(
+            children: [
+              AnimatedBuilder(
+                animation: ambient,
+                builder: (context, child) => Positioned(
+                  right: 30 + (ambient.value * 35),
+                  top: -52 + (ambient.value * 8),
+                  child: Container(
+                    width: 190,
+                    height: 190,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.10),
+                        width: 2,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 62,
+                      height: 62,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.18),
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.task_alt_rounded,
+                        color: Colors.white,
+                        size: 30,
+                      ),
+                    ),
+                    const SizedBox(width: 18),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isFse ? 'My Task Workspace' : 'Task Command Center',
+                            style: AppText.h1.copyWith(color: Colors.white),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            isFse
+                                ? 'Stay focused on today’s field assignments'
+                                : 'Plan, assign and track every field workflow',
+                            style: AppText.bodySmall.copyWith(
+                              color: Colors.white.withValues(alpha: 0.78),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.11),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              'LIVE WORKFLOW',
+                              style: AppText.label.copyWith(
+                                color: const Color(0xFFD9F7E9),
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (canAssign)
+                      FilledButton.icon(
+                        onPressed: onAssign,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: const Color(0xFF155A46),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 16,
+                          ),
+                        ),
+                        icon: const Icon(Icons.add_task_rounded, size: 18),
+                        label: const Text('Assign Task'),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _TasksHeader extends StatelessWidget {
   const _TasksHeader({
     required this.searchCtrl,
@@ -358,8 +551,14 @@ class _TasksHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: AppColors.surface,
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 10),
+      margin: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+        boxShadow: AppShadow.card,
+      ),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final compact = constraints.maxWidth < 760;
@@ -723,25 +922,71 @@ class _EmptyState extends StatelessWidget {
         ? 'No tasks in this filter'
         : 'No tasks yet';
 
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.task_alt, size: 56, color: Colors.grey[300]),
-          const SizedBox(height: 14),
-          Text(msg, style: AppText.h3.copyWith(color: AppColors.textSecondary)),
-          if (isSalesManager &&
-              !hasSearch &&
-              statusFilter == null &&
-              typeFilter == null) ...[
-            const SizedBox(height: 6),
-            Text(
-              'Use "Assign Task" to create and assign tasks to FSE.',
-              style: AppText.bodySmall,
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ],
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 700),
+      curve: Curves.easeOutBack,
+      builder: (context, value, child) => Opacity(
+        opacity: value.clamp(0, 1),
+        child: Transform.translate(
+          offset: Offset(0, 24 * (1 - value)),
+          child: child,
+        ),
+      ),
+      child: Center(
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 470),
+          margin: const EdgeInsets.all(24),
+          padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 30),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: const Color(0xFFD6E8DF)),
+            boxShadow: AppShadow.card,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 74,
+                height: 74,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFE1F3EA), Color(0xFFF4FAF7)],
+                  ),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: const Color(0xFFCBE5D8)),
+                ),
+                child: const Icon(
+                  Icons.checklist_rounded,
+                  size: 36,
+                  color: AppColors.primary,
+                ),
+              ),
+              const SizedBox(height: 18),
+              Text(msg, style: AppText.h2, textAlign: TextAlign.center),
+              const SizedBox(height: 7),
+              Text(
+                hasSearch
+                    ? 'Try a different lead ID or employee name.'
+                    : 'This view is clear. New matching tasks will appear here automatically.',
+                style: AppText.bodySmall.copyWith(height: 1.5),
+                textAlign: TextAlign.center,
+              ),
+              if (isSalesManager &&
+                  !hasSearch &&
+                  statusFilter == null &&
+                  typeFilter == null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'Use Assign Task to create and route work to an FSE.',
+                  style: AppText.label.copyWith(color: AppColors.primary),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }

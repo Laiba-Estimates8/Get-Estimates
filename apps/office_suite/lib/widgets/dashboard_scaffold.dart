@@ -18,6 +18,7 @@ import 'package:office_suite/widgets/app_logo.dart';
 import 'package:office_suite/screens/employee_profile_screen.dart';
 import 'package:office_suite/core/logging/office_suite_logger.dart';
 import 'package:office_suite/core/logging/route_logging.dart';
+import 'package:office_suite/features/profile_completion/presentation/widgets/profile_completion_reminder_host.dart';
 
 void _attendanceUiLog(String message) {
   OfficeSuiteLogger.attendance(message);
@@ -59,19 +60,24 @@ class DashboardScaffold extends StatefulWidget {
 class _DashboardScaffoldState extends State<DashboardScaffold> {
   @override
   Widget build(BuildContext context) {
+    final userId = AuthService().currentUser?.uid;
     OfficeSuiteLogger.page(
       'dashboard_scaffold_build title=${widget.title} role=${widget.role} '
       'selectedRoute=${widget.selectedRoute ?? '__home__'} '
-      'uid=${AuthService().currentUser?.uid}',
+      'uid=$userId',
     );
-    switch (AppBreakpoints.of(context)) {
-      case ScreenTier.expanded:
-        return _ExpandedLayout(sidebarWidth: 240, widget: widget);
-      case ScreenTier.medium:
-        return _MediumLayout(widget: widget);
-      case ScreenTier.compact:
-        return _NarrowLayout(widget: widget);
-    }
+    final layout = switch (AppBreakpoints.of(context)) {
+      ScreenTier.expanded => _ExpandedLayout(sidebarWidth: 240, widget: widget),
+      ScreenTier.medium => _MediumLayout(widget: widget),
+      ScreenTier.compact => _NarrowLayout(widget: widget),
+    };
+    if (userId == null || userId.isEmpty) return layout;
+    return ProfileCompletionReminderHost(
+      key: ValueKey('profile-completion-reminder-$userId'),
+      userId: userId,
+      role: widget.role,
+      child: layout,
+    );
   }
 }
 

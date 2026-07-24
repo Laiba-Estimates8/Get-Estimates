@@ -1,9 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:office_suite/services/attendance_service.dart';
 import 'package:office_suite/models/attendance_model.dart';
+import 'package:office_suite/services/employee_profile_pdf_service.dart';
 import 'package:office_suite/services/storage_service.dart';
 import 'package:office_suite/services/user_management_service.dart';
 import 'package:office_suite/theme/app_theme.dart';
@@ -273,6 +275,7 @@ class _ProfileTabState extends State<_ProfileTab> {
   bool _editMode = false;
   bool _saving = false;
   bool _photoLoading = false;
+  bool _exportingPdf = false;
   String? _photoUrl;
 
   @override
@@ -296,8 +299,8 @@ class _ProfileTabState extends State<_ProfileTab> {
         : ((d['name'] as String?)?.trim().isNotEmpty ?? false)
         ? (d['name'] as String).trim()
         : widget.seedName;
-    _phone.text = (d['phone'] as String?) ?? '';
-    _cnic.text = (d['cnic'] as String?) ?? '';
+    _phone.text = _formatPakistanPhone((d['phone'] as String?) ?? '');
+    _cnic.text = _formatCnic(d['cnic']);
     _address.text = (d['address'] as String?) ?? '';
     _bankName.text = _firstProfileText(d, ['bankName', 'bank', 'bankTitle']);
     _accountNumber.text = _firstProfileText(d, [
@@ -357,8 +360,8 @@ class _ProfileTabState extends State<_ProfileTab> {
       final payload = <String, dynamic>{
         'fullName': _fullName.text.trim(),
         'name': _fullName.text.trim(),
-        'phone': _phone.text.trim(),
-        'cnic': _cnic.text.trim(),
+        'phone': _normalizePakistanPhone(_phone.text),
+        'cnic': _formatCnic(_cnic.text),
         'address': _address.text.trim(),
         'bankName': _bankName.text.trim(),
         'accountNumber': _accountNumber.text.trim(),
@@ -378,7 +381,11 @@ class _ProfileTabState extends State<_ProfileTab> {
       }
       if (widget.canEditSalary) {
         payload['baseSalary'] = double.tryParse(_salary.text.trim()) ?? 0.0;
-        payload['employeeId'] = _employeeId.text.trim().toUpperCase();
+        final editedEmployeeId = _employeeId.text.trim().toUpperCase();
+        payload['employeeId'] =
+            looksLikeGeneratedOfficeEmployeeId(editedEmployeeId, widget.role)
+            ? editedEmployeeId
+            : generateEmployeeId(widget.role);
       }
       await UserManagementService().updateUserProfile(widget.userId, payload);
       if (!mounted) return;
@@ -393,6 +400,60 @@ class _ProfileTabState extends State<_ProfileTab> {
       ).showSnackBar(SnackBar(content: Text('Save failed: $e')));
     } finally {
       if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _exportProfilePdf({
+    required Map<String, dynamic> data,
+    required String profileName,
+    required DateTime? joined,
+    required double salary,
+    required bool isActive,
+    required int completedFields,
+    required int totalFields,
+  }) async {
+    setState(() => _exportingPdf = true);
+    try {
+      await const EmployeeProfilePdfService().download(
+        EmployeeProfilePdfData(
+          name: profileName,
+          employeeId: _textOrDash(data['employeeId']).isEmpty
+              ? widget.employeeId
+              : _textOrDash(data['employeeId']),
+          role: widget.role,
+          email: _textOrDash(data['email']),
+          phone: _formatPakistanPhone(data['phone']),
+          cnic: _formatCnic(data['cnic']),
+          address: _textOrDash(data['address']),
+          bankName: _firstProfileText(data, ['bankName', 'bank', 'bankTitle']),
+          accountNumber: _firstProfileText(data, [
+            'accountNumber',
+            'accountNo',
+            'iban',
+          ]),
+          dateOfBirth: _formatDob(
+            _asDate(data['dateOfBirth']) ??
+                _asDate(data['dob']) ??
+                _asDate(data['birthday']),
+          ),
+          joinedDate: _formatDob(joined),
+          baseSalary: salary,
+          status: isActive ? 'Active' : 'Inactive',
+          completedFields: completedFields,
+          totalFields: totalFields,
+        ),
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profile PDF is ready to export')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('PDF export failed: $e')));
+    } finally {
+      if (mounted) setState(() => _exportingPdf = false);
     }
   }
 
@@ -458,23 +519,59 @@ class _ProfileTabState extends State<_ProfileTab> {
                 totalFields: profileFields.length,
               ),
               const SizedBox(height: 12),
-              if (widget.allowEdit)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: FilledButton.tonalIcon(
-                    onPressed: _editMode
-                        ? null
-                        : () => setState(() => _editMode = true),
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 13,
+              Align(
+                alignment: Alignment.centerRight,
+                child: Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.end,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: _exportingPdf
+                          ? null
+                          : () => _exportProfilePdf(
+                              data: d,
+                              profileName: profileName,
+                              joined: joined,
+                              salary: salary,
+                              isActive: isActive,
+                              completedFields: completedFields,
+                              totalFields: profileFields.length,
+                            ),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 13,
+                        ),
+                      ),
+                      icon: _exportingPdf
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.picture_as_pdf_outlined, size: 17),
+                      label: Text(
+                        _exportingPdf ? 'Exporting...' : 'Export PDF',
                       ),
                     ),
-                    icon: const Icon(Icons.edit_outlined, size: 17),
-                    label: const Text('Edit profile'),
-                  ),
+                    if (widget.allowEdit)
+                      FilledButton.tonalIcon(
+                        onPressed: _editMode
+                            ? null
+                            : () => setState(() => _editMode = true),
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 13,
+                          ),
+                        ),
+                        icon: const Icon(Icons.edit_outlined, size: 17),
+                        label: const Text('Edit profile'),
+                      ),
+                  ],
                 ),
+              ),
               if (_editMode) ...[
                 const SizedBox(height: 10),
                 Row(
@@ -523,12 +620,20 @@ class _ProfileTabState extends State<_ProfileTab> {
                             ctrl: _phone,
                             label: 'Phone',
                             icon: Icons.phone_outlined,
+                            keyboard: TextInputType.phone,
+                            hintText: '+92 300 123 4567',
+                            inputFormatters: const [
+                              _PakistanPhoneInputFormatter(),
+                            ],
                           ),
                           const SizedBox(height: 10),
                           _EditInput(
                             ctrl: _cnic,
                             label: 'CNIC',
                             icon: Icons.badge_outlined,
+                            keyboard: TextInputType.number,
+                            hintText: '12345-1234567-1',
+                            inputFormatters: const [_CnicInputFormatter()],
                           ),
                           const SizedBox(height: 10),
                           _EditInput(
@@ -584,7 +689,9 @@ class _ProfileTabState extends State<_ProfileTab> {
                           _InfoRow(
                             icon: Icons.phone_outlined,
                             label: 'Phone',
-                            value: _textOrDash(d['phone']),
+                            value: _textOrDash(
+                              _formatPakistanPhone(d['phone']),
+                            ),
                           ),
                           _InfoRow(
                             icon: Icons.email_outlined,
@@ -594,7 +701,7 @@ class _ProfileTabState extends State<_ProfileTab> {
                           _InfoRow(
                             icon: Icons.badge_outlined,
                             label: 'CNIC',
-                            value: _textOrDash(d['cnic']),
+                            value: _textOrDash(_formatCnic(d['cnic'])),
                           ),
                           _InfoRow(
                             icon: Icons.home_outlined,
@@ -1482,6 +1589,7 @@ class _EditInput extends StatelessWidget {
     this.hintText,
     this.onTap,
     this.readOnly = false,
+    this.inputFormatters,
   });
 
   final TextEditingController ctrl;
@@ -1492,6 +1600,7 @@ class _EditInput extends StatelessWidget {
   final String? hintText;
   final VoidCallback? onTap;
   final bool readOnly;
+  final List<TextInputFormatter>? inputFormatters;
 
   @override
   Widget build(BuildContext context) {
@@ -1501,6 +1610,7 @@ class _EditInput extends StatelessWidget {
       maxLines: maxLines,
       readOnly: readOnly,
       onTap: onTap,
+      inputFormatters: inputFormatters,
       decoration: InputDecoration(
         labelText: label,
         hintText: hintText,
@@ -1508,6 +1618,87 @@ class _EditInput extends StatelessWidget {
       ),
     );
   }
+}
+
+class _PakistanPhoneInputFormatter extends TextInputFormatter {
+  const _PakistanPhoneInputFormatter();
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final formatted = _formatPakistanPhone(newValue.text, forcePrefix: true);
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
+    );
+  }
+}
+
+class _CnicInputFormatter extends TextInputFormatter {
+  const _CnicInputFormatter();
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final formatted = _formatCnic(newValue.text);
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
+    );
+  }
+}
+
+String _normalizePakistanPhone(String value) {
+  final digits = _pakistanLocalDigits(value);
+  if (digits.isEmpty) return '';
+  return _formatPakistanPhone(digits, forcePrefix: true);
+}
+
+String _formatPakistanPhone(Object? value, {bool forcePrefix = false}) {
+  final digits = _pakistanLocalDigits(value?.toString() ?? '');
+  if (digits.isEmpty) return forcePrefix ? '+92 ' : '';
+
+  final groups = <String>[];
+  final firstEnd = digits.length < 3 ? digits.length : 3;
+  groups.add(digits.substring(0, firstEnd));
+  if (digits.length > 3) {
+    final secondEnd = digits.length < 6 ? digits.length : 6;
+    groups.add(digits.substring(3, secondEnd));
+  }
+  if (digits.length > 6) {
+    final thirdEnd = digits.length < 10 ? digits.length : 10;
+    groups.add(digits.substring(6, thirdEnd));
+  }
+  return '+92 ${groups.where((group) => group.isNotEmpty).join(' ')}';
+}
+
+String _pakistanLocalDigits(String value) {
+  var digits = value.replaceAll(RegExp(r'[^0-9]'), '');
+  if (digits.startsWith('0092')) {
+    digits = digits.substring(4);
+  } else if (digits.startsWith('92')) {
+    digits = digits.substring(2);
+  }
+  digits = digits.replaceFirst(RegExp(r'^0+'), '');
+  if (digits.length > 10) {
+    digits = digits.substring(0, 10);
+  }
+  return digits;
+}
+
+String _formatCnic(Object? value) {
+  final digits = (value?.toString() ?? '').replaceAll(RegExp(r'[^0-9]'), '');
+  if (digits.isEmpty) return '';
+  final limited = digits.length > 13 ? digits.substring(0, 13) : digits;
+  if (limited.length <= 5) return limited;
+  if (limited.length <= 12) {
+    return '${limited.substring(0, 5)}-${limited.substring(5)}';
+  }
+  return '${limited.substring(0, 5)}-${limited.substring(5, 12)}-${limited.substring(12)}';
 }
 
 String _formatDob(DateTime? date) {

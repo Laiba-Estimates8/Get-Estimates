@@ -10,7 +10,7 @@ import 'package:office_suite/theme/breakpoints.dart';
 // ─── Color palette ────────────────────────────────────────────────────────────
 const _kInColor = Color(0xFF059669); // income green
 const _kOutColor = Color(0xFFDC2626); // expense red
-const _kCardBg = Color(0xFF7C3AED); // finance purple header
+const _kCardBg = Color(0xFF176149); // Office Suite finance green
 
 final _fmt = NumberFormat('#,##0', 'en_US');
 final _dateFmt = DateFormat('d MMM yyyy');
@@ -24,13 +24,36 @@ class FinanceLedgerScreen extends StatefulWidget {
   State<FinanceLedgerScreen> createState() => _FinanceLedgerScreenState();
 }
 
-class _FinanceLedgerScreenState extends State<FinanceLedgerScreen> {
+class _FinanceLedgerScreenState extends State<FinanceLedgerScreen>
+    with TickerProviderStateMixin {
   final _svc = FinanceService();
+  late final AnimationController _entranceController;
+  late final AnimationController _ambientController;
 
   // Filters
   String _typeFilter = 'all'; // 'all' | 'incoming' | 'outgoing'
   String? _categoryFilter;
   DateTime _month = DateTime.now();
+
+  @override
+  void initState() {
+    super.initState();
+    _entranceController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1100),
+    )..forward();
+    _ambientController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 7),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _entranceController.dispose();
+    _ambientController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -40,6 +63,8 @@ class _FinanceLedgerScreenState extends State<FinanceLedgerScreen> {
         children: [
           // ── Header ──────────────────────────────────────────────────
           _LedgerHeader(
+            entrance: _entranceController,
+            ambient: _ambientController,
             month: _month,
             onMonthChanged: (m) => setState(() {
               _month = m;
@@ -155,7 +180,11 @@ class _FinanceLedgerScreenState extends State<FinanceLedgerScreen> {
                     // List
                     Expanded(
                       child: docs.isEmpty
-                          ? _EmptyState(onAdd: _openAddDialog, month: _month)
+                          ? _EmptyState(
+                              onAdd: _openAddDialog,
+                              month: _month,
+                              animation: _ambientController,
+                            )
                           : ListView.builder(
                               padding: EdgeInsets.symmetric(
                                 horizontal: adaptivePagePadding(context),
@@ -181,8 +210,12 @@ class _FinanceLedgerScreenState extends State<FinanceLedgerScreen> {
         onPressed: _openAddDialog,
         backgroundColor: _kCardBg,
         foregroundColor: Colors.white,
+        elevation: 8,
         icon: const Icon(Icons.add),
-        label: const Text('Add Transaction'),
+        label: const Text(
+          'Add Transaction',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
       ),
     );
   }
@@ -244,74 +277,207 @@ class _FinanceLedgerScreenState extends State<FinanceLedgerScreen> {
 
 class _LedgerHeader extends StatelessWidget {
   const _LedgerHeader({
+    required this.entrance,
+    required this.ambient,
     required this.month,
     required this.onMonthChanged,
     required this.onAdd,
   });
+  final Animation<double> entrance;
+  final Animation<double> ambient;
   final DateTime month;
   final void Function(DateTime) onMonthChanged;
   final VoidCallback onAdd;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [_kCardBg, Color(0xFF4C1D95)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+    return AnimatedBuilder(
+      animation: Listenable.merge([entrance, ambient]),
+      builder: (context, _) => Transform.translate(
+        offset: Offset(
+          0,
+          16 * (1 - Curves.easeOutCubic.transform(entrance.value)),
         ),
-      ),
-      padding: EdgeInsets.symmetric(
-        horizontal: adaptivePagePadding(context),
-        vertical: 16,
-      ),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.account_balance_wallet,
-            color: Colors.white70,
-            size: 22,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+        child: Opacity(
+          opacity: entrance.value,
+          child: Container(
+            height: 150,
+            clipBehavior: Clip.antiAlias,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  Color(0xFF0B4033),
+                  Color(0xFF176149),
+                  Color(0xFF388A69),
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
+            child: Stack(
               children: [
-                Text(
-                  'Finance Ledger',
-                  style: AppText.h3.copyWith(color: Colors.white),
+                Positioned(
+                  right: -70 + (ambient.value * 22),
+                  top: -125 + (ambient.value * 14),
+                  child: const _LedgerRing(size: 270),
                 ),
-                Text(
-                  'Record all income & expenses',
-                  style: AppText.label.copyWith(color: Colors.white60),
+                Positioned(
+                  right: 280 - (ambient.value * 16),
+                  bottom: -115 + (ambient.value * 12),
+                  child: const _LedgerRing(size: 190),
+                ),
+                Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: adaptivePagePadding(context),
+                    vertical: 24,
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 66,
+                        height: 66,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: .13),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: .2),
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.account_balance_wallet_rounded,
+                          color: Colors.white,
+                          size: 32,
+                        ),
+                      ),
+                      const SizedBox(width: 18),
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Finance Ledger',
+                              style: AppText.h2.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            Text(
+                              'A clear monthly view of every income and expense.',
+                              style: AppText.bodySmall.copyWith(
+                                color: Colors.white.withValues(alpha: .74),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 11,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: .1),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: const Text(
+                                'REAL-TIME FINANCIAL RECORDS',
+                                style: TextStyle(
+                                  color: Color(0xFFB9F6D6),
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: .7,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.all(5),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: .12),
+                              blurRadius: 18,
+                              offset: const Offset(0, 8),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          children: [
+                            IconButton(
+                              icon: const Icon(Icons.chevron_left_rounded),
+                              color: _kCardBg,
+                              onPressed: () => onMonthChanged(
+                                DateTime(month.year, month.month - 1),
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Text(
+                                    'REPORTING MONTH',
+                                    style: TextStyle(
+                                      color: AppColors.textHint,
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: .6,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    DateFormat('MMMM yyyy').format(month),
+                                    style: AppText.body.copyWith(
+                                      color: _kCardBg,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.chevron_right_rounded),
+                              color: _kCardBg,
+                              onPressed: () => onMonthChanged(
+                                DateTime(month.year, month.month + 1),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
-          // Month picker
-          Row(
-            children: [
-              IconButton(
-                icon: const Icon(Icons.chevron_left, color: Colors.white70),
-                onPressed: () =>
-                    onMonthChanged(DateTime(month.year, month.month - 1)),
-              ),
-              Text(
-                DateFormat('MMM yyyy').format(month),
-                style: AppText.body.copyWith(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.chevron_right, color: Colors.white70),
-                onPressed: () =>
-                    onMonthChanged(DateTime(month.year, month.month + 1)),
-              ),
-            ],
-          ),
-        ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LedgerRing extends StatelessWidget {
+  const _LedgerRing({required this.size});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: Colors.white.withValues(alpha: .07),
+          width: 2,
+        ),
       ),
     );
   }
@@ -456,39 +622,41 @@ class _SummaryBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final net = totalIn - totalOut;
     return Container(
-      color: AppColors.surface,
-      padding: EdgeInsets.symmetric(
-        horizontal: adaptivePagePadding(context),
-        vertical: 10,
+      color: AppColors.background,
+      padding: EdgeInsets.fromLTRB(
+        adaptivePagePadding(context),
+        14,
+        adaptivePagePadding(context),
+        8,
       ),
       child: Row(
         children: [
-          _SumChip(
-            label: 'Income',
-            amount: totalIn,
-            color: _kInColor,
-            icon: Icons.arrow_downward,
+          Expanded(
+            child: _SumChip(
+              label: 'Total Income',
+              amount: totalIn,
+              color: _kInColor,
+              icon: Icons.south_west_rounded,
+            ),
           ),
-          const SizedBox(width: 16),
-          _SumChip(
-            label: 'Expense',
-            amount: totalOut,
-            color: _kOutColor,
-            icon: Icons.arrow_upward,
+          const SizedBox(width: 12),
+          Expanded(
+            child: _SumChip(
+              label: 'Total Expenses',
+              amount: totalOut,
+              color: _kOutColor,
+              icon: Icons.north_east_rounded,
+            ),
           ),
-          const Spacer(),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text('Net Balance', style: AppText.label),
-              Text(
-                '${net >= 0 ? '+' : ''}PKR ${_fmt.format(net)}',
-                style: AppText.h3.copyWith(
-                  color: net >= 0 ? _kInColor : _kOutColor,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ],
+          const SizedBox(width: 12),
+          Expanded(
+            child: _SumChip(
+              label: 'Net Balance',
+              amount: net,
+              color: net >= 0 ? _kInColor : _kOutColor,
+              icon: Icons.account_balance_outlined,
+              showSign: true,
+            ),
           ),
         ],
       ),
@@ -502,41 +670,58 @@ class _SumChip extends StatelessWidget {
     required this.amount,
     required this.color,
     required this.icon,
+    this.showSign = false,
   });
   final String label;
   final double amount;
   final Color color;
   final IconData icon;
+  final bool showSign;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 28,
-          height: 28,
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(8),
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFDDE8E2)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF123F32).withValues(alpha: .06),
+            blurRadius: 16,
+            offset: const Offset(0, 7),
           ),
-          child: Icon(icon, size: 14, color: color),
-        ),
-        const SizedBox(width: 8),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: AppText.label),
-            Text(
-              'PKR ${_fmt.format(amount)}',
-              style: AppText.body.copyWith(
-                color: color,
-                fontWeight: FontWeight.w700,
-              ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(13),
             ),
-          ],
-        ),
-      ],
+            child: Icon(icon, size: 19, color: color),
+          ),
+          const SizedBox(width: 12),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: AppText.label),
+              const SizedBox(height: 3),
+              Text(
+                '${showSign && amount >= 0 ? '+' : ''}PKR ${_fmt.format(amount)}',
+                style: AppText.h3.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -739,39 +924,98 @@ class _SmallChip extends StatelessWidget {
 // ─── Empty State ──────────────────────────────────────────────────────────────
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.onAdd, required this.month});
+  const _EmptyState({
+    required this.onAdd,
+    required this.month,
+    required this.animation,
+  });
   final VoidCallback onAdd;
   final DateTime month;
+  final Animation<double> animation;
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.receipt_long_outlined,
-            size: 64,
-            color: Colors.grey.shade300,
+    return AnimatedBuilder(
+      animation: animation,
+      builder: (context, _) => Center(
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 480),
+          margin: const EdgeInsets.all(24),
+          padding: const EdgeInsets.symmetric(horizontal: 42, vertical: 38),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(color: const Color(0xFFDDE8E2)),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF123F32).withValues(alpha: .07),
+                blurRadius: 24,
+                offset: const Offset(0, 12),
+              ),
+            ],
           ),
-          const SizedBox(height: 16),
-          Text(
-            'No transactions in ${DateFormat('MMMM yyyy').format(month)}',
-            style: AppText.h3.copyWith(color: AppColors.textSecondary),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Transform.translate(
+                offset: Offset(0, -4 * animation.value),
+                child: Container(
+                  width: 78,
+                  height: 78,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFE4F5EC), Color(0xFFF4FAF7)],
+                    ),
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: const Color(0xFFCDE7D9)),
+                  ),
+                  child: const Icon(
+                    Icons.receipt_long_rounded,
+                    size: 35,
+                    color: _kCardBg,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                'Your ledger is ready',
+                style: AppText.h2.copyWith(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 7),
+              Text(
+                'No transactions were recorded in '
+                '${DateFormat('MMMM yyyy').format(month)}.',
+                style: AppText.bodySmall,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 5),
+              Text(
+                'Add the first entry to begin tracking this month.',
+                style: AppText.bodySmall.copyWith(color: AppColors.textHint),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 22),
+              FilledButton.icon(
+                onPressed: onAdd,
+                icon: const Icon(Icons.add_rounded),
+                label: const Text(
+                  'Add first transaction',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                style: FilledButton.styleFrom(
+                  backgroundColor: _kCardBg,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 22,
+                    vertical: 15,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 8),
-          Text(
-            'Tap + to record your first transaction.',
-            style: AppText.bodySmall,
-          ),
-          const SizedBox(height: 20),
-          FilledButton.icon(
-            onPressed: onAdd,
-            icon: const Icon(Icons.add),
-            label: const Text('Add Transaction'),
-            style: FilledButton.styleFrom(backgroundColor: _kCardBg),
-          ),
-        ],
+        ),
       ),
     );
   }

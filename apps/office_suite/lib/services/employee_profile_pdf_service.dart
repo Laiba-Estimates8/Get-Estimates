@@ -1,0 +1,363 @@
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
+
+class EmployeeProfilePdfData {
+  const EmployeeProfilePdfData({
+    required this.name,
+    required this.employeeId,
+    required this.role,
+    required this.email,
+    required this.phone,
+    required this.cnic,
+    required this.address,
+    required this.bankName,
+    required this.accountNumber,
+    required this.dateOfBirth,
+    required this.joinedDate,
+    required this.baseSalary,
+    required this.status,
+    required this.completedFields,
+    required this.totalFields,
+  });
+
+  final String name;
+  final String employeeId;
+  final String role;
+  final String email;
+  final String phone;
+  final String cnic;
+  final String address;
+  final String bankName;
+  final String accountNumber;
+  final String dateOfBirth;
+  final String joinedDate;
+  final double baseSalary;
+  final String status;
+  final int completedFields;
+  final int totalFields;
+}
+
+class EmployeeProfilePdfService {
+  const EmployeeProfilePdfService();
+
+  Future<void> download(EmployeeProfilePdfData data) async {
+    final logoBytes = await rootBundle.load('assets/images/app_logo.png');
+    final logo = pw.MemoryImage(logoBytes.buffer.asUint8List());
+    final document = pw.Document(
+      title: 'Employee Profile - ${data.name}',
+      author: 'Get Estimates Office Suite',
+      creator: 'Get Estimates Office Suite',
+    );
+    final completion = data.totalFields == 0
+        ? 0
+        : ((data.completedFields / data.totalFields) * 100).round();
+
+    document.addPage(
+      pw.Page(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(34),
+        build: (context) => pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+          children: [
+            _header(logo, data, completion),
+            pw.SizedBox(height: 18),
+            _section(
+              title: 'CONTACT DETAILS',
+              children: [
+                _row('Phone', data.phone),
+                _row('Login email', data.email),
+                _row('CNIC', data.cnic),
+                _row('Address', data.address),
+                _row('Date of birth', data.dateOfBirth),
+              ],
+            ),
+            pw.SizedBox(height: 14),
+            _section(
+              title: 'BANK DETAILS',
+              children: [
+                _row('Bank name', data.bankName),
+                _row('Account number', data.accountNumber),
+              ],
+            ),
+            pw.SizedBox(height: 14),
+            _section(
+              title: 'EMPLOYMENT DETAILS',
+              children: [
+                _row('Employee name', data.name),
+                _row('Employee ID', data.employeeId),
+                _row('Role / department', _departmentLabel(data.role)),
+                _row('Joined', data.joinedDate),
+                _row('Base salary', 'PKR ${_money(data.baseSalary)}'),
+                _row('Status', data.status),
+              ],
+            ),
+            pw.SizedBox(height: 18),
+            pw.Container(
+              padding: const pw.EdgeInsets.symmetric(
+                horizontal: 18,
+                vertical: 14,
+              ),
+              decoration: pw.BoxDecoration(
+                color: const PdfColor.fromInt(0xFFEAF5F0),
+                borderRadius: pw.BorderRadius.circular(10),
+                border: pw.Border.all(
+                  color: const PdfColor.fromInt(0xFFD2E4DC),
+                ),
+              ),
+              child: pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      pw.Text('PROFILE COMPLETION', style: _labelStyle()),
+                      pw.SizedBox(height: 4),
+                      pw.Text(
+                        '${data.completedFields} of ${data.totalFields} essential details completed',
+                        style: const pw.TextStyle(
+                          color: PdfColor.fromInt(0xFF526A61),
+                          fontSize: 9,
+                        ),
+                      ),
+                    ],
+                  ),
+                  pw.Text(
+                    '$completion%',
+                    style: pw.TextStyle(
+                      color: const PdfColor.fromInt(0xFF123C32),
+                      fontSize: 20,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            pw.Spacer(),
+            pw.Divider(color: const PdfColor.fromInt(0xFFDCE7E1)),
+            pw.SizedBox(height: 7),
+            pw.Row(
+              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+              children: [
+                pw.Text(
+                  'This PDF was generated by the Get Estimates Office Suite',
+                  style: _footerStyle(),
+                ),
+                pw.Text(
+                  DateFormat('dd MMM yyyy, hh:mm a').format(DateTime.now()),
+                  style: _footerStyle(),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+
+    await Printing.sharePdf(
+      bytes: await document.save(),
+      filename:
+          'employee_profile_${_safe(data.name)}_${_safe(data.employeeId)}.pdf',
+    );
+  }
+
+  pw.Widget _header(
+    pw.MemoryImage logo,
+    EmployeeProfilePdfData data,
+    int completion,
+  ) {
+    return pw.Container(
+      padding: const pw.EdgeInsets.all(18),
+      decoration: pw.BoxDecoration(
+        color: const PdfColor.fromInt(0xFF123C32),
+        borderRadius: pw.BorderRadius.circular(12),
+      ),
+      child: pw.Row(
+        children: [
+          pw.Container(
+            width: 50,
+            height: 50,
+            padding: const pw.EdgeInsets.all(7),
+            decoration: pw.BoxDecoration(
+              color: PdfColors.white,
+              borderRadius: pw.BorderRadius.circular(10),
+            ),
+            child: pw.Image(logo),
+          ),
+          pw.SizedBox(width: 14),
+          pw.Expanded(
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text(
+                  'GET ESTIMATES',
+                  style: pw.TextStyle(
+                    color: const PdfColor.fromInt(0xFFB8D6CA),
+                    fontSize: 9,
+                    fontWeight: pw.FontWeight.bold,
+                    letterSpacing: 1.5,
+                  ),
+                ),
+                pw.SizedBox(height: 3),
+                pw.Text(
+                  'EMPLOYEE PROFILE',
+                  style: pw.TextStyle(
+                    color: PdfColors.white,
+                    fontSize: 20,
+                    fontWeight: pw.FontWeight.bold,
+                  ),
+                ),
+                pw.SizedBox(height: 7),
+                pw.Text(
+                  '${data.name}  •  ${data.employeeId}',
+                  style: const pw.TextStyle(
+                    color: PdfColor.fromInt(0xFFEAF5F0),
+                    fontSize: 10,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          pw.Container(
+            padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: pw.BoxDecoration(
+              color: const PdfColor.fromInt(0xFF285F4F),
+              borderRadius: pw.BorderRadius.circular(8),
+            ),
+            child: pw.Column(
+              children: [
+                pw.Text(
+                  '$completion%',
+                  style: pw.TextStyle(
+                    color: PdfColors.white,
+                    fontSize: 15,
+                    fontWeight: pw.FontWeight.bold,
+                  ),
+                ),
+                pw.Text(
+                  'complete',
+                  style: const pw.TextStyle(
+                    color: PdfColor.fromInt(0xFFB8D6CA),
+                    fontSize: 7,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  pw.Widget _section({
+    required String title,
+    required List<pw.Widget> children,
+  }) {
+    return pw.Container(
+      decoration: pw.BoxDecoration(
+        border: pw.Border.all(color: const PdfColor.fromInt(0xFFDCE7E1)),
+        borderRadius: pw.BorderRadius.circular(10),
+      ),
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+        children: [
+          pw.Container(
+            padding: const pw.EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            decoration: const pw.BoxDecoration(
+              color: PdfColor.fromInt(0xFFF4FAF7),
+              borderRadius: pw.BorderRadius.only(
+                topLeft: pw.Radius.circular(10),
+                topRight: pw.Radius.circular(10),
+              ),
+            ),
+            child: pw.Text(title, style: _labelStyle()),
+          ),
+          ...children,
+        ],
+      ),
+    );
+  }
+
+  pw.Widget _row(String label, String value) {
+    final display = value.trim().isEmpty ? 'Not provided' : value.trim();
+    return pw.Container(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+      decoration: const pw.BoxDecoration(
+        border: pw.Border(
+          top: pw.BorderSide(color: PdfColor.fromInt(0xFFE7EFEA), width: 0.7),
+        ),
+      ),
+      child: pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.SizedBox(
+            width: 145,
+            child: pw.Text(
+              label,
+              style: const pw.TextStyle(
+                color: PdfColor.fromInt(0xFF526A61),
+                fontSize: 9,
+              ),
+            ),
+          ),
+          pw.Expanded(
+            child: pw.Text(
+              display,
+              style: pw.TextStyle(
+                color: value.trim().isEmpty
+                    ? const PdfColor.fromInt(0xFFAD6B00)
+                    : const PdfColor.fromInt(0xFF111827),
+                fontSize: 10,
+                fontWeight: value.trim().isEmpty
+                    ? pw.FontWeight.normal
+                    : pw.FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  pw.TextStyle _labelStyle() {
+    return pw.TextStyle(
+      color: const PdfColor.fromInt(0xFF526A61),
+      fontSize: 9,
+      fontWeight: pw.FontWeight.bold,
+      letterSpacing: 1.2,
+    );
+  }
+
+  pw.TextStyle _footerStyle() {
+    return const pw.TextStyle(
+      color: PdfColor.fromInt(0xFF718078),
+      fontSize: 7.5,
+    );
+  }
+}
+
+String _departmentLabel(String value) {
+  final text = value.trim();
+  if (text.isEmpty) return 'Not provided';
+  return text
+      .split(RegExp(r'[\s_-]+'))
+      .where((part) => part.isNotEmpty)
+      .map((part) => part[0].toUpperCase() + part.substring(1).toLowerCase())
+      .join(' ');
+}
+
+String _money(double value) {
+  return NumberFormat('#,##0').format(value);
+}
+
+String _safe(String value) {
+  final safe = value
+      .trim()
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+      .replaceAll(RegExp(r'_+'), '_')
+      .replaceAll(RegExp(r'^_|_$'), '');
+  return safe.isEmpty ? 'profile' : safe;
+}

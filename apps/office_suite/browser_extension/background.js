@@ -2,7 +2,9 @@ const BREAK_REMINDER_ALARM = 'officeSuiteDailyBreakReminder';
 const BREAK_REMINDER_KEY = 'officeSuiteBreakReminder';
 const PROFILE_REMINDER_ALARM = 'officeSuiteHourlyProfileReminder';
 const PROFILE_REMINDER_KEY = 'officeSuiteProfileReminder';
+const PROFILE_REMINDER_STATUS_KEY = 'officeSuiteProfileReminderStatus';
 const PROFILE_REMINDER_INTERVAL_MINUTES = 60;
+const PROFILE_FIRST_REMINDER_DELAY_MINUTES = 1;
 const PROFILE_SYNC_ALARM = 'officeSuiteProfileReminderSync';
 const PROFILE_SYNC_INTERVAL_MINUTES = 15;
 const SESSION_KEY = 'officeSuiteSession';
@@ -78,7 +80,10 @@ function nextProfileReminderTime(checkInAt, now = new Date()) {
 
 async function clearProfileReminder() {
   await chrome.alarms.clear(PROFILE_REMINDER_ALARM);
-  await chrome.storage.local.remove(PROFILE_REMINDER_KEY);
+  await chrome.storage.local.remove([
+    PROFILE_REMINDER_KEY,
+    PROFILE_REMINDER_STATUS_KEY,
+  ]);
 }
 
 function decodeFirestoreValue(value) {
@@ -215,6 +220,8 @@ async function syncProfileReminder(payload = {}) {
     return;
   }
 
+  const stored = await chrome.storage.local.get(PROFILE_REMINDER_KEY);
+  const previousReminder = stored[PROFILE_REMINDER_KEY];
   const reminder = {
     userId: payload.userId,
     employeeName: payload.employeeName || 'Employee',
@@ -222,16 +229,15 @@ async function syncProfileReminder(payload = {}) {
     missingFields,
   };
   await chrome.storage.local.set({ [PROFILE_REMINDER_KEY]: reminder });
-  const nextWhen = nextProfileReminderTime(payload.checkInAt);
   const currentAlarm = await chrome.alarms.get(PROFILE_REMINDER_ALARM);
-  const alarmIsAligned = Boolean(
-    currentAlarm &&
-    Math.abs(Number(currentAlarm.scheduledTime || 0) - nextWhen) < 60_000,
+  const sameReminder = Boolean(
+    previousReminder?.userId === reminder.userId &&
+    previousReminder?.checkInAt === reminder.checkInAt,
   );
-  if (!alarmIsAligned) {
+  if (!currentAlarm || !sameReminder) {
     await chrome.alarms.clear(PROFILE_REMINDER_ALARM);
     chrome.alarms.create(PROFILE_REMINDER_ALARM, {
-      when: nextWhen,
+      delayInMinutes: PROFILE_FIRST_REMINDER_DELAY_MINUTES,
       periodInMinutes: PROFILE_REMINDER_INTERVAL_MINUTES,
     });
   }
@@ -250,6 +256,19 @@ async function sendProfileReminder() {
   const fieldSummary =
     visibleFields.join(', ') +
     (remainingCount > 0 ? ` and ${remainingCount} more` : '');
+  const permissionLevel = chrome.notifications.getPermissionLevel
+    ? await chrome.notifications.getPermissionLevel()
+    : 'granted';
+  if (permissionLevel !== 'granted') {
+    await chrome.storage.local.set({
+      [PROFILE_REMINDER_STATUS_KEY]: {
+        delivered: false,
+        reason: 'Chrome notifications are not permitted.',
+        checkedAt: new Date().toISOString(),
+      },
+    });
+    return;
+  }
   await chrome.notifications.create(
     `profile-reminder:${reminder.userId}:${Date.now()}`,
     {
@@ -261,6 +280,12 @@ async function sendProfileReminder() {
       requireInteraction: true,
     },
   );
+  await chrome.storage.local.set({
+    [PROFILE_REMINDER_STATUS_KEY]: {
+      delivered: true,
+      checkedAt: new Date().toISOString(),
+    },
+  });
 }
 
 async function restoreProfileReminder() {
