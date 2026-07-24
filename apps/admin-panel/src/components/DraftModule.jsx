@@ -11,11 +11,12 @@ import {
 import ProductPreviewDescription from "./ProductPreviewDescription.jsx";
 import {
   HOMEOWNER_PROMOTED_CATEGORIES,
+  homeownerCanonicalStorageFields,
   homeownerPromotedCategory,
   homeownerPromotedCategoryForRow,
   homeownerPromotedCategoryForStorage,
   rowMatchesHomeownerPromotedCategory,
-  withCanonicalHomeownerCategoryTag,
+  withHomeownerCategoryContractTags,
 } from "../data/homeownerPromotedCategories.js";
 import { toFriendlyError } from "../utils/format";
 import {
@@ -300,6 +301,7 @@ export default function DraftModule() {
     windowGeorgianBar: "",
     windowGeorgianBarDesign: "",
     windowPanelCount: null,
+    windowMesh: "",
   });
 
   // Fetch all drafts and taxonomy on mount
@@ -528,6 +530,7 @@ export default function DraftModule() {
       windowGeorgianBar: windowOptions.georgianBar,
       windowGeorgianBarDesign: windowOptions.georgianBarDesign,
       windowPanelCount: windowOptions.panelCount,
+      windowMesh: windowOptions.meshAvailability,
     });
   };
 
@@ -560,11 +563,13 @@ export default function DraftModule() {
           windowGeorgianBar: "",
           windowGeorgianBarDesign: "",
           windowPanelCount: null,
+          windowMesh: "",
         };
       }
       const next = { ...prev, [field]: value };
       if (field === "subCategoryId" && value === "fixed_window") {
         next.windowPanelCount = null;
+        next.windowMesh = "";
       }
       if (field === "windowGlazingAvailability" && value === "single") {
         next.windowGeorgianBar = "";
@@ -588,6 +593,7 @@ export default function DraftModule() {
           georgianBar: editForm.windowGeorgianBar,
           georgianBarDesign: editForm.windowGeorgianBarDesign,
           panelCount: editForm.windowPanelCount,
+          meshAvailability: editForm.windowMesh,
         })
       : [];
     if (publishImmediate && windowValidation.length) {
@@ -611,13 +617,17 @@ export default function DraftModule() {
           georgianBar: editForm.windowGeorgianBar,
           georgianBarDesign: editForm.windowGeorgianBarDesign,
           panelCount: editForm.windowPanelCount,
+          meshAvailability: editForm.windowMesh,
         });
-      } else if (promotedCategory) {
-        parsedTags = withCanonicalHomeownerCategoryTag(parsedTags, promotedCategory.id);
       }
 
       const categoryId = String(editForm.categoryId ?? "").trim();
       const subCategoryId = String(editForm.subCategoryId ?? "").trim();
+      parsedTags = withHomeownerCategoryContractTags(parsedTags, {
+        promotedId: promotedCategory?.id,
+        categoryId,
+        subCategoryId,
+      });
       const mainCategoryLabel = firstDraftTextValue(
         taxonomy?.mainCategories?.find((c) => c.id === categoryId)?.label,
         editItem.category,
@@ -629,6 +639,10 @@ export default function DraftModule() {
         editItem.subCategory,
         editItem.subCategoryLabel,
       );
+      const canonicalStorage = homeownerCanonicalStorageFields(
+        promotedCategory?.id,
+        { subCategoryId, subCategoryLabel },
+      );
 
       const nextDescription = editForm.description.trim();
       const originalDescription = (editItem.descriptionText || editItem.description || "").trim();
@@ -637,10 +651,13 @@ export default function DraftModule() {
         description: nextDescription,
         descriptionText: nextDescription,
         descriptionHtml: nextDescription === originalDescription ? editItem.descriptionHtml || "" : "",
-        categoryId,
-        category: mainCategoryLabel,
-        subCategoryId,
-        subCategory: subCategoryLabel,
+        categoryId: canonicalStorage?.categoryId ?? categoryId,
+        category: canonicalStorage?.category ?? mainCategoryLabel,
+        categoryLabel: canonicalStorage?.categoryLabel ?? mainCategoryLabel,
+        subCategoryId: canonicalStorage?.subCategoryId ?? subCategoryId,
+        subCategory: canonicalStorage?.subCategory ?? subCategoryLabel,
+        subCategoryLabel:
+          canonicalStorage?.subCategoryLabel ?? subCategoryLabel,
         tags: parsedTags,
         tag: parsedTags[0] || "",
         status: publishImmediate ? "active" : "draft",
@@ -790,6 +807,7 @@ export default function DraftModule() {
       georgianBar: editForm.windowGeorgianBar,
       georgianBarDesign: editForm.windowGeorgianBarDesign,
       panelCount: editForm.windowPanelCount,
+      meshAvailability: editForm.windowMesh,
     });
   }, [editForm]);
 
@@ -1425,32 +1443,62 @@ export default function DraftModule() {
                   ) : null}
 
                   {editForm.subCategoryId && editForm.subCategoryId !== "fixed_window" ? (
-                    <div className="space-y-2">
-                      <span className="block text-xs font-bold uppercase tracking-wider text-[var(--admin-text-muted)]">
-                        Number of panels <span className="text-red-600">*</span>
-                      </span>
-                      <div className="grid grid-cols-3 gap-2" role="group" aria-label="Number of panels">
-                        {[2, 3, 4].map((count) => {
-                          const selected = editForm.windowPanelCount === count;
-                          return (
-                            <button
-                              key={count}
-                              type="button"
-                              className={[
-                                "min-h-11 rounded-xl border px-3 py-2 text-sm font-bold transition",
-                                selected
-                                  ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-white"
-                                  : "border-[var(--admin-border)] bg-white text-[var(--admin-text)] hover:border-[var(--admin-accent)]",
-                              ].join(" ")}
-                              onClick={() => handleFormChange("windowPanelCount", count)}
-                              aria-pressed={selected}
-                            >
-                              {count}
-                            </button>
-                          );
-                        })}
+                    <>
+                      <div className="space-y-2">
+                        <span className="block text-xs font-bold uppercase tracking-wider text-[var(--admin-text-muted)]">
+                          {editForm.subCategoryId === "open_hinged_window" ? "Zigzag fly mesh" : "Mesh"}{" "}
+                          <span className="text-red-600">*</span>
+                        </span>
+                        <div className="grid grid-cols-2 gap-2" role="group" aria-label="Window mesh">
+                          {[{ id: "yes", label: "Yes" }, { id: "no", label: "No" }].map((option) => {
+                            const selected = editForm.windowMesh === option.id;
+                            return (
+                              <button
+                                key={option.id}
+                                type="button"
+                                className={[
+                                  "min-h-11 rounded-xl border px-3 py-2 text-sm font-semibold transition",
+                                  selected
+                                    ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-white"
+                                    : "border-[var(--admin-border)] bg-white text-[var(--admin-text)] hover:border-[var(--admin-accent)]",
+                                ].join(" ")}
+                                onClick={() => handleFormChange("windowMesh", option.id)}
+                                aria-pressed={selected}
+                              >
+                                {option.label}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
-                    </div>
+
+                      <div className="space-y-2">
+                        <span className="block text-xs font-bold uppercase tracking-wider text-[var(--admin-text-muted)]">
+                          Number of panels <span className="text-red-600">*</span>
+                        </span>
+                        <div className="grid grid-cols-3 gap-2" role="group" aria-label="Number of panels">
+                          {[2, 3, 4].map((count) => {
+                            const selected = editForm.windowPanelCount === count;
+                            return (
+                              <button
+                                key={count}
+                                type="button"
+                                className={[
+                                  "min-h-11 rounded-xl border px-3 py-2 text-sm font-bold transition",
+                                  selected
+                                    ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-white"
+                                    : "border-[var(--admin-border)] bg-white text-[var(--admin-text)] hover:border-[var(--admin-accent)]",
+                                ].join(" ")}
+                                onClick={() => handleFormChange("windowPanelCount", count)}
+                                aria-pressed={selected}
+                              >
+                                {count}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </>
                   ) : null}
 
                   {windowPublishMissing.length ? (

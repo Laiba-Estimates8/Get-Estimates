@@ -9,14 +9,10 @@ Complete guide to monitor your apps in production after deployment.
 Once deployed to Vercel, access your monitoring dashboard:
 
 ```
-https://monitoring-bridge.vercel.app
-```
-
-Or if using custom domain:
-
-```
 https://monitoring.getestimates.pk
 ```
+
+Use the Vercel-provided URL only as a fallback while DNS is being repaired.
 
 The dashboard UI now talks to the backend through a same-origin proxy at `/api/monitoring/*`, which keeps the dashboard token server-side.
 
@@ -30,6 +26,8 @@ The dashboard UI now talks to the backend through a same-origin proxy at `/api/m
 MONITORING_DASHBOARD_API_KEY=your-dashboard-secret
 MONITORING_SDK_API_KEY=your-sdk-secret
 GCP_PROJECT_ID=get-estimates-pk
+REDIS_URL=your-upstash-redis-url
+ALLOWED_ORIGINS=https://monitoring.getestimates.pk
 ```
 
 ### Dashboard
@@ -38,7 +36,12 @@ GCP_PROJECT_ID=get-estimates-pk
 MONITORING_BACKEND_URL=https://monitoring-backend-xxxxx.run.app
 MONITORING_DASHBOARD_API_KEY=your-dashboard-secret
 NEXT_PUBLIC_API_URL=https://monitoring-backend-xxxxx.run.app
+DASHBOARD_ADMIN_USERNAME=your-dashboard-admin
+DASHBOARD_ADMIN_PASSWORD=your-dashboard-password
+DASHBOARD_SESSION_SECRET=long-random-session-secret
 ```
+
+Production no longer has recovery dashboard credentials or fallback API keys. Missing values must be fixed in Vercel or Cloud Run environment settings before deployment is considered healthy.
 
 ### Cloud Run Runtime Identity
 

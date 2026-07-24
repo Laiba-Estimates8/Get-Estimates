@@ -90,9 +90,10 @@ export const requestValidator = (req: Request, res: Response, next: NextFunction
 
   // Validate required headers only for ingestion endpoints.
   // Read/admin routes should not inherit the mobile signing contract.
+  const requestPath = req.originalUrl.split('?')[0] || req.path;
   if (
-    req.path === '/api/v1/errors/report' ||
-    req.path === '/api/v1/errors/report-batch'
+    requestPath === '/api/v1/errors/report' ||
+    requestPath === '/api/v1/errors/report-batch'
   ) {
     const requiredHeaders = [
       'x-device-id',
