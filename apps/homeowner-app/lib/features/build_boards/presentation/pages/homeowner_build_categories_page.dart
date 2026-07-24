@@ -66,7 +66,7 @@ class HomeownerBuildCategoriesPage extends StatefulWidget {
     _BuildCategoryItem(
       label: 'Window',
       description: 'Window styles, frames and glazing',
-      imageAsset: 'assets/images/build_category_window_earthy_3d.png',
+      imageAsset: 'assets/images/window_rectangle_earthy_3d.png',
       icon: Icons.window_rounded,
       color: Color(0xFF1595A5),
     ),
@@ -102,7 +102,7 @@ class HomeownerBuildCategoriesPage extends StatefulWidget {
     _BuildCategoryItem(
       label: 'Wardrobe Panels',
       description: 'Panel styles, colors and finishes',
-      imageAsset: 'assets/images/wardrobe_fluted_panels_earthy_3d.png',
+      imageAsset: 'assets/images/wardrobe_panels_smoked_glass_3d.png',
       icon: Icons.view_column_rounded,
       color: Color(0xFF6B7280),
     ),
