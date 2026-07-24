@@ -28,6 +28,12 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
   bool get _isFSE => isFseRoleKey(widget.role ?? '');
   bool get _isSuperAdmin => hasFullOfficeSuiteAccess(widget.role ?? '');
+  bool get _canViewOverallAttendance {
+    final role = canonicalRole(widget.role ?? '');
+    return hasFullOfficeSuiteAccess(role) ||
+        role == 'hr' ||
+        role == 'operationsmanager';
+  }
 
   @override
   void dispose() {
@@ -60,6 +66,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         children: [
           // ── Today's status card ──────────────────────────────────────────
           _TodayCard(userId: uid, service: _service, isFSE: _isFSE),
+          if (_canViewOverallAttendance) ...[
+            const SizedBox(height: 16),
+            const _OverallCheckedInPanel(),
+          ],
           const SizedBox(height: 20),
 
           // ── Monthly calendar + summary ──────────────────────────────────
@@ -99,6 +109,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                 month: _viewMonth,
                 service: _service,
                 dense: denseCards,
+                showTeamToday: _canViewOverallAttendance,
               );
               if (stackVertical) {
                 return Column(
@@ -121,6 +132,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                         dense: true,
                         verticalItems: true,
                         fillHeight: true,
+                        showTeamToday: _canViewOverallAttendance,
                       ),
                     ),
                   ],
@@ -291,6 +303,347 @@ class _TodayCard extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _OverallCheckedInPanel extends StatelessWidget {
+  const _OverallCheckedInPanel();
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: UserManagementService().getOfficeStaffStream(),
+      builder: (context, snap) {
+        if (snap.connectionState == ConnectionState.waiting) {
+          return const _OverallCheckedInSkeleton();
+        }
+
+        if (snap.hasError) {
+          return _OverallCheckedInShell(
+            count: 0,
+            child: Text(
+              'Could not load checked-in employees right now.',
+              style: AppText.bodySmall.copyWith(color: AppColors.error),
+            ),
+          );
+        }
+
+        final checkedIn = (snap.data?.docs ?? const []).where((doc) {
+          final data = doc.data();
+          final status = (data['activeAttendanceStatus'] ?? '')
+              .toString()
+              .trim();
+          final attendanceId = (data['activeAttendanceId'] ?? '')
+              .toString()
+              .trim();
+          return status == AttendanceStatus.onDuty && attendanceId.isNotEmpty;
+        }).toList();
+
+        checkedIn.sort((a, b) {
+          final aIn = (a.data()['activeAttendanceCheckIn'] as Timestamp?)
+              ?.toDate();
+          final bIn = (b.data()['activeAttendanceCheckIn'] as Timestamp?)
+              ?.toDate();
+          if (aIn == null && bIn == null) return 0;
+          if (aIn == null) return 1;
+          if (bIn == null) return -1;
+          return bIn.compareTo(aIn);
+        });
+
+        return _OverallCheckedInShell(
+          count: checkedIn.length,
+          child: checkedIn.isEmpty
+              ? const _NoCheckedInEmployees()
+              : LayoutBuilder(
+                  builder: (context, constraints) {
+                    final compact = constraints.maxWidth < 760;
+                    return Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: checkedIn
+                          .map(
+                            (doc) => SizedBox(
+                              width: compact
+                                  ? double.infinity
+                                  : (constraints.maxWidth - 20) / 3,
+                              child: _CheckedInEmployeeCard(data: doc.data()),
+                            ),
+                          )
+                          .toList(),
+                    );
+                  },
+                ),
+        );
+      },
+    );
+  }
+}
+
+class _OverallCheckedInShell extends StatelessWidget {
+  const _OverallCheckedInShell({required this.count, required this.child});
+
+  final int count;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFD7E5DE)),
+        boxShadow: AppShadow.card,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFE2F7ED), Color(0xFFD4EFE5)],
+                  ),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(
+                  Icons.groups_2_outlined,
+                  color: AppColors.primary,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Overall checked-in employees',
+                      style: AppText.h3.copyWith(fontWeight: FontWeight.w900),
+                    ),
+                    Text(
+                      'Live office attendance currently on duty',
+                      style: AppText.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.success.withValues(alpha: 0.09),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: AppColors.success.withValues(alpha: 0.18),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: const BoxDecoration(
+                        color: AppColors.success,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 7),
+                    Text(
+                      '$count checked in',
+                      style: AppText.label.copyWith(
+                        color: AppColors.success,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+class _CheckedInEmployeeCard extends StatelessWidget {
+  const _CheckedInEmployeeCard({required this.data});
+
+  final Map<String, dynamic> data;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = _employeeDisplayName(data);
+    final role = officeRoleDisplayName((data['role'] ?? '').toString());
+    final employeeId = (data['employeeId'] ?? '').toString().trim();
+    final checkIn = (data['activeAttendanceCheckIn'] as Timestamp?)?.toDate();
+    final activeFor = checkIn == null
+        ? null
+        : DateTime.now().difference(checkIn);
+    final initial = name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
+
+    return Container(
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FCFA),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE1EEE8)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: AppColors.success.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(15),
+              border: Border.all(
+                color: AppColors.success.withValues(alpha: 0.18),
+              ),
+            ),
+            child: Text(
+              initial,
+              style: AppText.body.copyWith(
+                color: AppColors.success,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.body.copyWith(fontWeight: FontWeight.w900),
+                ),
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 5,
+                  children: [
+                    _MiniAttendanceChip(
+                      icon: Icons.work_outline,
+                      label: role.toUpperCase(),
+                    ),
+                    if (employeeId.isNotEmpty)
+                      _MiniAttendanceChip(
+                        icon: Icons.badge_outlined,
+                        label: employeeId,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 7),
+                Text(
+                  checkIn == null
+                      ? 'Checked in'
+                      : 'Checked in ${_fmtTime(checkIn)}'
+                            '${activeFor == null ? '' : ' • ${_durationShort(activeFor)}'}',
+                  style: AppText.label.copyWith(color: AppColors.success),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MiniAttendanceChip extends StatelessWidget {
+  const _MiniAttendanceChip({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: AppColors.textSecondary),
+          const SizedBox(width: 4),
+          Text(label, style: AppText.label),
+        ],
+      ),
+    );
+  }
+}
+
+class _NoCheckedInEmployees extends StatelessWidget {
+  const _NoCheckedInEmployees();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FCFA),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE1EEE8)),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.person_off_outlined,
+            color: AppColors.textSecondary.withValues(alpha: 0.7),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'No employee is checked in right now.',
+              style: AppText.bodySmall.copyWith(fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OverallCheckedInSkeleton extends StatelessWidget {
+  const _OverallCheckedInSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return _OverallCheckedInShell(
+      count: 0,
+      child: Row(
+        children: List.generate(
+          3,
+          (index) => Expanded(
+            child: Container(
+              height: 72,
+              margin: EdgeInsets.only(right: index == 2 ? 0 : 10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFE8F0EB),
+                borderRadius: BorderRadius.circular(16),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -915,6 +1268,7 @@ class _MonthlySummary extends StatelessWidget {
     this.dense = false,
     this.verticalItems = false,
     this.fillHeight = false,
+    this.showTeamToday = false,
   });
   final String userId;
   final DateTime month;
@@ -922,9 +1276,19 @@ class _MonthlySummary extends StatelessWidget {
   final bool dense;
   final bool verticalItems;
   final bool fillHeight;
+  final bool showTeamToday;
 
   @override
   Widget build(BuildContext context) {
+    if (showTeamToday) {
+      return _TeamTodaySummary(
+        service: service,
+        dense: dense,
+        verticalItems: verticalItems,
+        fillHeight: fillHeight,
+      );
+    }
+
     return StreamBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
       stream: service.streamMonth(userId, month),
       builder: (context, snap) {
@@ -1058,6 +1422,224 @@ class _MonthlySummary extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _TeamTodaySummary extends StatelessWidget {
+  const _TeamTodaySummary({
+    required this.service,
+    required this.dense,
+    required this.verticalItems,
+    required this.fillHeight,
+  });
+
+  final AttendanceService service;
+  final bool dense;
+  final bool verticalItems;
+  final bool fillHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: UserManagementService().getOfficeStaffStream(),
+      builder: (context, staffSnap) {
+        return StreamBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
+          stream: service.streamAllToday(),
+          builder: (context, attendanceSnap) {
+            if (staffSnap.hasError || attendanceSnap.hasError) {
+              _attendanceScreenLog(
+                '_TeamTodaySummary stream error staff=${staffSnap.error} attendance=${attendanceSnap.error}',
+              );
+            }
+
+            final staffDocs = staffSnap.data?.docs ?? const [];
+            final todayDocs = attendanceSnap.data ?? const [];
+            final totalEmployees = staffDocs.length;
+            final checkedInStaff = staffDocs.where((doc) {
+              final data = doc.data();
+              final status = (data['activeAttendanceStatus'] ?? '')
+                  .toString()
+                  .trim();
+              final attendanceId = (data['activeAttendanceId'] ?? '')
+                  .toString()
+                  .trim();
+              return status == AttendanceStatus.onDuty &&
+                  attendanceId.isNotEmpty;
+            }).toList();
+            final latestByUser = <String, AttendanceModel>{};
+            for (final doc in todayDocs) {
+              final record = AttendanceModel.fromFirestore(doc);
+              final key = record.userId.trim();
+              if (key.isEmpty) continue;
+              final current = latestByUser[key];
+              if (current == null || record.checkIn.isAfter(current.checkIn)) {
+                latestByUser[key] = record;
+              }
+            }
+
+            final onDuty = checkedInStaff.length;
+            final completed = latestByUser.values
+                .where((record) => record.status == AttendanceStatus.present)
+                .length;
+            final leave = latestByUser.values
+                .where((record) => record.status == AttendanceStatus.leave)
+                .length;
+            final markedAbsent = latestByUser.values
+                .where((record) => record.status == AttendanceStatus.absent)
+                .length;
+            final notCheckedIn = totalEmployees == 0
+                ? markedAbsent
+                : (totalEmployees - onDuty - completed - leave)
+                      .clamp(0, totalEmployees)
+                      .toInt();
+
+            return _SummaryCard(
+              title: 'Today Team Summary',
+              subtitle: totalEmployees == 0
+                  ? 'Waiting for employee records'
+                  : '$totalEmployees total employees tracked today',
+              dense: dense,
+              verticalItems: verticalItems,
+              fillHeight: fillHeight,
+              items: [
+                _SummaryMetric(
+                  label: 'Total Employees',
+                  count: totalEmployees,
+                  color: AppColors.primary,
+                ),
+                _SummaryMetric(
+                  label: 'Checked In',
+                  count: onDuty,
+                  color: _statusColor(AttendanceStatus.onDuty),
+                ),
+                _SummaryMetric(
+                  label: 'Completed',
+                  count: completed,
+                  color: _statusColor(AttendanceStatus.present),
+                ),
+                _SummaryMetric(
+                  label: 'Not Checked In',
+                  count: notCheckedIn,
+                  color: _statusColor(AttendanceStatus.absent),
+                ),
+                _SummaryMetric(
+                  label: 'Leave',
+                  count: leave,
+                  color: _statusColor(AttendanceStatus.leave),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _SummaryMetric {
+  const _SummaryMetric({
+    required this.label,
+    required this.count,
+    required this.color,
+  });
+
+  final String label;
+  final int count;
+  final Color color;
+}
+
+class _SummaryCard extends StatelessWidget {
+  const _SummaryCard({
+    required this.title,
+    required this.items,
+    required this.dense,
+    required this.verticalItems,
+    required this.fillHeight,
+    this.subtitle,
+  });
+
+  final String title;
+  final String? subtitle;
+  final List<_SummaryMetric> items;
+  final bool dense;
+  final bool verticalItems;
+  final bool fillHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: EdgeInsets.all(dense ? 12 : 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: fillHeight ? MainAxisSize.max : MainAxisSize.min,
+          children: [
+            Text(
+              title,
+              style: dense
+                  ? AppText.body.copyWith(fontWeight: FontWeight.w700)
+                  : AppText.h3,
+            ),
+            if (subtitle != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                subtitle!,
+                style: AppText.bodySmall.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+            SizedBox(height: dense ? 10 : 14),
+            if (verticalItems)
+              Expanded(
+                child: Column(
+                  children: [
+                    for (var index = 0; index < items.length; index++) ...[
+                      _SummaryLine(
+                        label: items[index].label,
+                        count: items[index].count,
+                        color: items[index].color,
+                        dense: dense,
+                      ),
+                      if (index != items.length - 1) const SizedBox(height: 8),
+                    ],
+                  ],
+                ),
+              )
+            else
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final width = constraints.maxWidth;
+                  final columns = width < 360
+                      ? 2
+                      : width < 760
+                      ? 2
+                      : items.length;
+                  final tileWidth = ((width - ((columns - 1) * 8)) / columns)
+                      .clamp(110, 220);
+                  return Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: items
+                        .map(
+                          (item) => SizedBox(
+                            width: tileWidth.toDouble(),
+                            child: _SummaryTile(
+                              label: item.label,
+                              count: item.count,
+                              color: item.color,
+                              dense: dense,
+                            ),
+                          ),
+                        )
+                        .toList(),
+                  );
+                },
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -1284,6 +1866,25 @@ String _fmtDate(DateTime dt) {
     'Dec',
   ];
   return '${days[dt.weekday - 1]}, ${dt.day} ${months[dt.month - 1]} ${dt.year}';
+}
+
+String _employeeDisplayName(Map<String, dynamic> data) {
+  for (final key in const ['fullName', 'employeeName', 'name']) {
+    final value = (data[key] ?? '').toString().trim();
+    if (value.isNotEmpty) return value;
+  }
+  final email = (data['email'] ?? '').toString().trim();
+  if (email.isNotEmpty) return email.split('@').first;
+  final employeeId = (data['employeeId'] ?? '').toString().trim();
+  return employeeId.isEmpty ? 'Employee' : employeeId;
+}
+
+String _durationShort(Duration duration) {
+  final hours = duration.inHours;
+  final minutes = duration.inMinutes.remainder(60);
+  if (hours <= 0) return '${minutes}m on duty';
+  if (minutes == 0) return '${hours}h on duty';
+  return '${hours}h ${minutes}m on duty';
 }
 
 String _fmtTime(DateTime dt) {

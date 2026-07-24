@@ -573,8 +573,10 @@ class _FabricatorProfileDialog extends StatefulWidget {
 }
 
 class _FabricatorProfileDialogState extends State<_FabricatorProfileDialog>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final TabController _tabController;
+  late final AnimationController _entranceController;
+  late final AnimationController _ambientController;
   late FabricatorModel _fabricator;
 
   @override
@@ -582,11 +584,21 @@ class _FabricatorProfileDialogState extends State<_FabricatorProfileDialog>
     super.initState();
     _fabricator = widget.initialFabricator;
     _tabController = TabController(length: 3, vsync: this);
+    _entranceController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 800),
+    )..forward();
+    _ambientController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 7),
+    )..repeat(reverse: true);
   }
 
   @override
   void dispose() {
     _tabController.dispose();
+    _entranceController.dispose();
+    _ambientController.dispose();
     super.dispose();
   }
 
@@ -598,12 +610,13 @@ class _FabricatorProfileDialogState extends State<_FabricatorProfileDialog>
           FabricatorVerificationFeature.createDetailCubit()
             ..load(widget.initialRecord.uid),
       child: Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        backgroundColor: const Color(0xFFF5F8F6),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
         insetPadding: isMobile
             ? const EdgeInsets.all(10)
             : const EdgeInsets.symmetric(horizontal: 80, vertical: 40),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720, maxHeight: 720),
+          constraints: const BoxConstraints(maxWidth: 900, maxHeight: 780),
           child:
               BlocBuilder<
                 FabricatorVerificationDetailCubit,
@@ -613,69 +626,165 @@ class _FabricatorProfileDialogState extends State<_FabricatorProfileDialog>
                   final record = state.record ?? widget.initialRecord;
                   return Column(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.fromLTRB(20, 16, 12, 0),
-                        decoration: const BoxDecoration(
-                          color: _kFabColor,
-                          borderRadius: BorderRadius.vertical(
-                            top: Radius.circular(16),
+                      AnimatedBuilder(
+                        animation: _ambientController,
+                        builder: (context, _) => Container(
+                          padding: const EdgeInsets.fromLTRB(22, 18, 14, 14),
+                          clipBehavior: Clip.antiAlias,
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF0C4637), Color(0xFF238066)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            borderRadius: BorderRadius.vertical(
+                              top: Radius.circular(26),
+                            ),
                           ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                const Icon(
-                                  Icons.precision_manufacturing_outlined,
-                                  color: Colors.white,
-                                  size: 20,
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    record.businessName,
-                                    style: AppText.h3.copyWith(
-                                      color: Colors.white,
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                _StatusChip(
-                                  label: record.displayVerificationStatus,
-                                  color: Colors.white,
-                                  light: true,
-                                ),
-                                const SizedBox(width: 8),
-                                IconButton(
-                                  icon: const Icon(
-                                    Icons.close,
-                                    color: Colors.white70,
-                                  ),
-                                  onPressed: () => Navigator.pop(context),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'Account: ${record.displayAccountStatus}',
-                              style: AppText.bodySmall.copyWith(
-                                color: Colors.white70,
+                          child: Stack(
+                            children: [
+                              Positioned(
+                                right: -35 + (_ambientController.value * 22),
+                                top: -78,
+                                child: const _FabricatorRing(size: 170),
                               ),
-                            ),
-                            const SizedBox(height: 8),
-                            TabBar(
-                              controller: _tabController,
-                              indicatorColor: Colors.white,
-                              labelColor: Colors.white,
-                              unselectedLabelColor: Colors.white60,
-                              tabs: const [
-                                Tab(text: 'Profile'),
-                                Tab(text: 'Documents'),
-                                Tab(text: 'Projects'),
-                              ],
-                            ),
-                          ],
+                              Positioned(
+                                right: 170 - (_ambientController.value * 18),
+                                bottom: -100,
+                                child: const _FabricatorRing(size: 140),
+                              ),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Container(
+                                        width: 50,
+                                        height: 50,
+                                        decoration: BoxDecoration(
+                                          color: Colors.white.withValues(
+                                            alpha: .14,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            15,
+                                          ),
+                                          border: Border.all(
+                                            color: Colors.white.withValues(
+                                              alpha: .18,
+                                            ),
+                                          ),
+                                        ),
+                                        child: const Icon(
+                                          Icons
+                                              .precision_manufacturing_outlined,
+                                          color: Colors.white,
+                                          size: 23,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 14),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              record.businessName,
+                                              style: AppText.h2.copyWith(
+                                                color: Colors.white,
+                                                fontWeight: FontWeight.w800,
+                                              ),
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              '${record.displayWorkCategory} • ${record.displayAccountStatus} account',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: AppText.bodySmall.copyWith(
+                                                color: Colors.white70,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      _StatusChip(
+                                        label: record.displayVerificationStatus,
+                                        color: Colors.white,
+                                        light: true,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      IconButton(
+                                        icon: const Icon(
+                                          Icons.close,
+                                          color: Colors.white70,
+                                        ),
+                                        onPressed: () => Navigator.pop(context),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 15),
+                                  Center(
+                                    child: Container(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 540,
+                                      ),
+                                      padding: const EdgeInsets.all(4),
+                                      decoration: BoxDecoration(
+                                        color: Colors.black.withValues(
+                                          alpha: .12,
+                                        ),
+                                        borderRadius: BorderRadius.circular(15),
+                                        border: Border.all(
+                                          color: Colors.white.withValues(
+                                            alpha: .12,
+                                          ),
+                                        ),
+                                      ),
+                                      child: TabBar(
+                                        controller: _tabController,
+                                        dividerColor: Colors.transparent,
+                                        indicatorSize: TabBarIndicatorSize.tab,
+                                        indicator: BoxDecoration(
+                                          color: Colors.white,
+                                          borderRadius: BorderRadius.circular(
+                                            11,
+                                          ),
+                                        ),
+                                        labelColor: _kFabColor,
+                                        unselectedLabelColor: Colors.white70,
+                                        labelStyle: AppText.bodySmall.copyWith(
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                        tabs: const [
+                                          Tab(
+                                            icon: Icon(
+                                              Icons.storefront_outlined,
+                                              size: 18,
+                                            ),
+                                            text: 'Profile',
+                                          ),
+                                          Tab(
+                                            icon: Icon(
+                                              Icons.folder_copy_outlined,
+                                              size: 18,
+                                            ),
+                                            text: 'Documents',
+                                          ),
+                                          Tab(
+                                            icon: Icon(
+                                              Icons.apartment_outlined,
+                                              size: 18,
+                                            ),
+                                            text: 'Projects',
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                       if (state.isLoading)
@@ -687,6 +796,7 @@ class _FabricatorProfileDialogState extends State<_FabricatorProfileDialog>
                             _ProfileTab(
                               fabricator: _fabricator,
                               record: record,
+                              entrance: _entranceController,
                             ),
                             _DocumentsTab(
                               fabricator: _fabricator,
@@ -714,127 +824,149 @@ class _FabricatorProfileDialogState extends State<_FabricatorProfileDialog>
 }
 
 class _ProfileTab extends StatelessWidget {
-  const _ProfileTab({required this.fabricator, required this.record});
+  const _ProfileTab({
+    required this.fabricator,
+    required this.record,
+    required this.entrance,
+  });
 
   final FabricatorModel fabricator;
   final FabricatorVerificationRecord record;
+  final Animation<double> entrance;
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Business and verification details',
-            style: AppText.bodySmall.copyWith(
-              fontWeight: FontWeight.w700,
-              color: _kFabColor,
-            ),
-          ),
-          const SizedBox(height: 12),
-          _ProfileRow(
-            icon: Icons.business_outlined,
-            label: 'Business Name',
-            value: record.businessName,
-          ),
-          if (record.ownerName.isNotEmpty)
-            _ProfileRow(
-              icon: Icons.person_outline,
-              label: 'Owner / Company Person',
-              value: record.ownerName,
-            ),
-          if (record.contactPersonName.isNotEmpty)
-            _ProfileRow(
-              icon: Icons.badge_outlined,
-              label: 'Contact Person',
-              value: record.contactPersonName,
-            ),
-          if (record.phone.isNotEmpty)
-            _ProfileRow(
-              icon: Icons.phone_outlined,
-              label: 'Phone',
-              value: record.phone,
-            ),
-          if (record.contactPersonMobileNumber.isNotEmpty &&
-              record.contactPersonMobileNumber != record.phone)
-            _ProfileRow(
-              icon: Icons.call_outlined,
-              label: 'Contact Mobile',
-              value: record.contactPersonMobileNumber,
-            ),
-          if (record.businessAddress.isNotEmpty)
-            _ProfileRow(
-              icon: Icons.location_on_outlined,
-              label: 'Business Address',
-              value: record.businessAddress,
-            ),
-          if (record.ntnNumber.isNotEmpty)
-            _ProfileRow(
-              icon: Icons.confirmation_number_outlined,
-              label: 'NTN Number',
-              value: record.ntnNumber,
-            ),
-          if (record.workCategoryCode.isNotEmpty)
-            _ProfileRow(
-              icon: Icons.category_outlined,
-              label: 'Work Category',
-              value:
-                  '${record.displayWorkCategory} (${record.workCategoryCode})',
-            ),
-          const Divider(height: 24),
-          _ProfileRow(
-            icon: Icons.verified_user_outlined,
-            label: 'Verification Status',
-            value: record.displayVerificationStatus,
-            valueColor: _verificationColor(record.verificationStatus),
-          ),
-          _ProfileRow(
-            icon: Icons.security_outlined,
-            label: 'Account Status',
-            value: record.displayAccountStatus,
-          ),
-          _ProfileRow(
-            icon: Icons.rule_folder_outlined,
-            label: 'KYC Status',
-            value: record.kycStatus,
-            valueColor: _verificationColor(record.verificationStatus),
-          ),
-          if (record.submittedAt != null)
-            _ProfileRow(
-              icon: Icons.calendar_today_outlined,
-              label: 'Submitted',
-              value: DateFormat(
-                'dd MMM yyyy, hh:mm a',
-              ).format(record.submittedAt!),
-            ),
-          if (record.reviewedAt != null)
-            _ProfileRow(
-              icon: Icons.check_circle_outline,
-              label: 'Reviewed',
-              value: DateFormat(
-                'dd MMM yyyy, hh:mm a',
-              ).format(record.reviewedAt!),
-            ),
-          if (record.reviewerName.isNotEmpty)
-            _ProfileRow(
-              icon: Icons.manage_accounts_outlined,
-              label: 'Reviewed By',
-              value: record.reviewerName,
-            ),
-          if (record.source.isNotEmpty)
-            _ProfileRow(
-              icon: Icons.sync_alt_outlined,
-              label: 'Source',
-              value: record.source,
-            ),
-          _ProfileRow(
-            icon: Icons.history_toggle_off_outlined,
-            label: 'Fabricator Record Created',
-            value: DateFormat('dd MMM yyyy').format(fabricator.createdAt),
-          ),
-        ],
+    final businessDetails = <Widget>[
+      _ProfileRow(
+        icon: Icons.business_outlined,
+        label: 'Business Name',
+        value: record.businessName,
+      ),
+      if (record.ownerName.isNotEmpty)
+        _ProfileRow(
+          icon: Icons.person_outline,
+          label: 'Owner / Company Person',
+          value: record.ownerName,
+        ),
+      if (record.contactPersonName.isNotEmpty)
+        _ProfileRow(
+          icon: Icons.badge_outlined,
+          label: 'Contact Person',
+          value: record.contactPersonName,
+        ),
+      if (record.phone.isNotEmpty)
+        _ProfileRow(
+          icon: Icons.phone_outlined,
+          label: 'Phone',
+          value: record.phone,
+        ),
+      if (record.contactPersonMobileNumber.isNotEmpty &&
+          record.contactPersonMobileNumber != record.phone)
+        _ProfileRow(
+          icon: Icons.call_outlined,
+          label: 'Contact Mobile',
+          value: record.contactPersonMobileNumber,
+        ),
+      if (record.businessAddress.isNotEmpty)
+        _ProfileRow(
+          icon: Icons.location_on_outlined,
+          label: 'Business Address',
+          value: record.businessAddress,
+        ),
+      if (record.ntnNumber.isNotEmpty)
+        _ProfileRow(
+          icon: Icons.confirmation_number_outlined,
+          label: 'NTN Number',
+          value: record.ntnNumber,
+        ),
+      if (record.workCategoryCode.isNotEmpty)
+        _ProfileRow(
+          icon: Icons.category_outlined,
+          label: 'Work Category',
+          value: '${record.displayWorkCategory} (${record.workCategoryCode})',
+        ),
+    ];
+    final verificationDetails = <Widget>[
+      _ProfileRow(
+        icon: Icons.verified_user_outlined,
+        label: 'Verification Status',
+        value: record.displayVerificationStatus,
+        valueColor: _verificationColor(record.verificationStatus),
+      ),
+      _ProfileRow(
+        icon: Icons.security_outlined,
+        label: 'Account Status',
+        value: record.displayAccountStatus,
+      ),
+      _ProfileRow(
+        icon: Icons.rule_folder_outlined,
+        label: 'KYC Status',
+        value: record.kycStatus,
+        valueColor: _verificationColor(record.verificationStatus),
+      ),
+      if (record.submittedAt != null)
+        _ProfileRow(
+          icon: Icons.calendar_today_outlined,
+          label: 'Submitted',
+          value: DateFormat('dd MMM yyyy, hh:mm a').format(record.submittedAt!),
+        ),
+      if (record.reviewedAt != null)
+        _ProfileRow(
+          icon: Icons.check_circle_outline,
+          label: 'Reviewed',
+          value: DateFormat('dd MMM yyyy, hh:mm a').format(record.reviewedAt!),
+        ),
+      if (record.reviewerName.isNotEmpty)
+        _ProfileRow(
+          icon: Icons.manage_accounts_outlined,
+          label: 'Reviewed By',
+          value: record.reviewerName,
+        ),
+      if (record.source.isNotEmpty)
+        _ProfileRow(
+          icon: Icons.sync_alt_outlined,
+          label: 'Source',
+          value: record.source,
+        ),
+      _ProfileRow(
+        icon: Icons.history_toggle_off_outlined,
+        label: 'Fabricator Record Created',
+        value: DateFormat('dd MMM yyyy').format(fabricator.createdAt),
+      ),
+    ];
+
+    return FadeTransition(
+      opacity: CurvedAnimation(parent: entrance, curve: Curves.easeOut),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(18),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final twoColumns = constraints.maxWidth >= 620;
+            final tileWidth = twoColumns
+                ? (constraints.maxWidth - 44) / 2
+                : constraints.maxWidth - 32;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _ProfileSection(
+                  icon: Icons.storefront_outlined,
+                  title: 'Business Profile',
+                  subtitle: 'Identity, ownership, and contact information',
+                  tileWidth: tileWidth,
+                  children: businessDetails,
+                ),
+                const SizedBox(height: 14),
+                _ProfileSection(
+                  icon: Icons.verified_user_outlined,
+                  title: 'Verification & Compliance',
+                  subtitle: 'Account review, KYC, and audit history',
+                  tileWidth: tileWidth,
+                  children: verificationDetails,
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -2003,6 +2135,97 @@ class _ActionBtn extends StatelessWidget {
   }
 }
 
+class _FabricatorRing extends StatelessWidget {
+  const _FabricatorRing({required this.size});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: Colors.white.withValues(alpha: .09),
+            width: 2,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileSection extends StatelessWidget {
+  const _ProfileSection({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.children,
+    required this.tileWidth,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final List<Widget> children;
+  final double tileWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border),
+        boxShadow: AppShadow.card,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: _kFabColor.withValues(alpha: .09),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Icon(icon, color: _kFabColor, size: 20),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: AppText.h3.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(subtitle, style: AppText.bodySmall),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: children
+                .map((child) => SizedBox(width: tileWidth, child: child))
+                .toList(growable: false),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ProfileRow extends StatelessWidget {
   const _ProfileRow({
     required this.icon,
@@ -2018,21 +2241,26 @@ class _ProfileRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAF9),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+      ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Container(
-            width: 30,
-            height: 30,
+            width: 36,
+            height: 36,
             decoration: BoxDecoration(
               color: _kFabColor.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(11),
             ),
-            child: Icon(icon, size: 14, color: _kFabColor),
+            child: Icon(icon, size: 17, color: _kFabColor),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 11),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -2045,9 +2273,11 @@ class _ProfileRow extends StatelessWidget {
                 ),
                 const SizedBox(height: 1),
                 Text(
-                  value,
+                  value.isEmpty ? 'Not provided' : value,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: AppText.body.copyWith(
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w700,
                     color: valueColor,
                   ),
                 ),

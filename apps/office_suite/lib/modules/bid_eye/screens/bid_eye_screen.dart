@@ -5,10 +5,39 @@ import 'package:office_suite/theme/app_theme.dart';
 import 'package:office_suite/theme/breakpoints.dart';
 import 'package:office_suite/widgets/animated_card.dart';
 
-const _kBidColor = Color(0xFF0EA5E9);
+const _kBidColor = Color(0xFF176149);
 
-class BidEyeScreen extends StatelessWidget {
+class BidEyeScreen extends StatefulWidget {
   const BidEyeScreen({super.key});
+
+  @override
+  State<BidEyeScreen> createState() => _BidEyeScreenState();
+}
+
+class _BidEyeScreenState extends State<BidEyeScreen>
+    with TickerProviderStateMixin {
+  late final AnimationController _entranceController;
+  late final AnimationController _ambientController;
+
+  @override
+  void initState() {
+    super.initState();
+    _entranceController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    )..forward();
+    _ambientController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 7),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _entranceController.dispose();
+    _ambientController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -18,44 +47,16 @@ class BidEyeScreen extends StatelessWidget {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: adaptivePagePadding(context),
-              vertical: 16,
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              adaptivePagePadding(context),
+              18,
+              adaptivePagePadding(context),
+              0,
             ),
-            decoration: const BoxDecoration(
-              color: AppColors.surface,
-              border: Border(bottom: BorderSide(color: AppColors.border)),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: _kBidColor.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.visibility_outlined,
-                    color: _kBidColor,
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Bid Eye', style: AppText.h3),
-                      Text(
-                        'Live homeowner bids, quotations, and accepted proposals',
-                        style: AppText.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+            child: _BidEyeHero(
+              entrance: _entranceController,
+              ambient: _ambientController,
             ),
           ),
           Expanded(
@@ -97,10 +98,28 @@ class BidEyeScreen extends StatelessWidget {
                 }
 
                 return ListView.builder(
-                  padding: EdgeInsets.all(adaptivePagePadding(context)),
+                  padding: EdgeInsets.fromLTRB(
+                    adaptivePagePadding(context),
+                    18,
+                    adaptivePagePadding(context),
+                    adaptivePagePadding(context),
+                  ),
                   itemCount: docs.length,
-                  itemBuilder: (context, i) =>
-                      _BidProjectCard(projectDoc: docs[i]),
+                  itemBuilder: (context, i) {
+                    final start = (i * .055).clamp(0.0, .65);
+                    final animation = CurvedAnimation(
+                      parent: _entranceController,
+                      curve: Interval(
+                        start,
+                        (start + .38).clamp(0.0, 1.0),
+                        curve: Curves.easeOutCubic,
+                      ),
+                    );
+                    return _BidProjectCard(
+                      projectDoc: docs[i],
+                      animation: animation,
+                    );
+                  },
                 );
               },
             ),
@@ -111,9 +130,235 @@ class BidEyeScreen extends StatelessWidget {
   }
 }
 
-class _BidProjectCard extends StatelessWidget {
-  const _BidProjectCard({required this.projectDoc});
+class _BidEyeHero extends StatelessWidget {
+  const _BidEyeHero({required this.entrance, required this.ambient});
+  final Animation<double> entrance;
+  final Animation<double> ambient;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: Listenable.merge([entrance, ambient]),
+      builder: (context, _) {
+        final reveal = Curves.easeOutCubic.transform(entrance.value);
+        return Transform.translate(
+          offset: Offset(0, 18 * (1 - reveal)),
+          child: Opacity(
+            opacity: entrance.value,
+            child: Container(
+              height: 164,
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color(0xFF0B4033),
+                    Color(0xFF176149),
+                    Color(0xFF388A69),
+                  ],
+                ),
+                borderRadius: BorderRadius.circular(26),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF123F32).withValues(alpha: .2),
+                    blurRadius: 28,
+                    offset: const Offset(0, 13),
+                  ),
+                ],
+              ),
+              child: Stack(
+                children: [
+                  Positioned(
+                    right: -70 + (ambient.value * 24),
+                    top: -120 + (ambient.value * 14),
+                    child: const _BidRing(size: 270),
+                  ),
+                  Positioned(
+                    right: 270 - (ambient.value * 16),
+                    bottom: -115 + (ambient.value * 12),
+                    child: const _BidRing(size: 190),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Row(
+                      children: [
+                        Transform.scale(
+                          scale: 1 + (ambient.value * .05),
+                          child: Container(
+                            width: 70,
+                            height: 70,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: .13),
+                              borderRadius: BorderRadius.circular(22),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: .2),
+                              ),
+                            ),
+                            child: const Icon(
+                              Icons.visibility_rounded,
+                              color: Colors.white,
+                              size: 34,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 20),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Bid Eye',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 27,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -.5,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                'Monitor homeowner projects, quotations, and accepted proposals in real time.',
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: .76),
+                                  fontSize: 13,
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              const Row(
+                                children: [
+                                  _BidHeroPill(
+                                    icon: Icons.bolt_rounded,
+                                    label: 'LIVE PROJECT FEED',
+                                  ),
+                                  SizedBox(width: 8),
+                                  _BidHeroPill(
+                                    icon: Icons.verified_outlined,
+                                    label: 'PROPOSAL TRACKING',
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 15,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(
+                              0xFFB9F6D6,
+                            ).withValues(alpha: .13),
+                            borderRadius: BorderRadius.circular(30),
+                            border: Border.all(
+                              color: const Color(
+                                0xFFB9F6D6,
+                              ).withValues(alpha: .28),
+                            ),
+                          ),
+                          child: const Row(
+                            children: [
+                              SizedBox(
+                                width: 8,
+                                height: 8,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: Color(0xFFB9F6D6),
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                              ),
+                              SizedBox(width: 8),
+                              Text(
+                                'SYNCED LIVE',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: .7,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _BidRing extends StatelessWidget {
+  const _BidRing({required this.size});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: Colors.white.withValues(alpha: .07),
+          width: 2,
+        ),
+      ),
+    );
+  }
+}
+
+class _BidHeroPill extends StatelessWidget {
+  const _BidHeroPill({required this.icon, required this.label});
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: .1),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: const Color(0xFFB9F6D6), size: 14),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 9,
+              fontWeight: FontWeight.w800,
+              letterSpacing: .5,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BidProjectCard extends StatefulWidget {
+  const _BidProjectCard({required this.projectDoc, required this.animation});
   final QueryDocumentSnapshot<Map<String, dynamic>> projectDoc;
+  final Animation<double> animation;
+
+  @override
+  State<_BidProjectCard> createState() => _BidProjectCardState();
+}
+
+class _BidProjectCardState extends State<_BidProjectCard> {
+  bool _hovered = false;
 
   String _firstString(
     Map<String, dynamic> m,
@@ -146,7 +391,7 @@ class _BidProjectCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final data = projectDoc.data();
+    final data = widget.projectDoc.data();
     final money = NumberFormat('#,##0', 'en_US');
     final dateFmt = DateFormat('dd MMM yyyy');
 
@@ -191,79 +436,102 @@ class _BidProjectCard extends StatelessWidget {
     final responses = data['responses'];
     final responseCount = responses is List ? responses.length : null;
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: HoverCard(
-        padding: const EdgeInsets.all(16),
-        onTap: () => _showDetails(context),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    projectName,
-                    style: AppText.body.copyWith(fontWeight: FontWeight.w700),
+    return FadeTransition(
+      opacity: widget.animation,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, .16),
+          end: Offset.zero,
+        ).animate(widget.animation),
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: MouseRegion(
+            onEnter: (_) => setState(() => _hovered = true),
+            onExit: (_) => setState(() => _hovered = false),
+            child: HoverCard(
+              padding: const EdgeInsets.all(18),
+              onTap: () => _showDetails(context),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          projectName,
+                          style: AppText.body.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 220),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _hovered
+                              ? _kBidColor
+                              : _kBidColor.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          responseCount != null
+                              ? '$responseCount bids'
+                              : 'Live',
+                          style: AppText.bodySmall.copyWith(
+                            color: _hovered ? Colors.white : _kBidColor,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text('Homeowner: $homeownerName', style: AppText.bodySmall),
+                  Text('Phone: $phone', style: AppText.bodySmall),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      if (estimated != null)
+                        _Tag(
+                          icon: Icons.calculate_outlined,
+                          label: 'App estimate: PKR ${money.format(estimated)}',
+                          color: AppColors.info,
+                        ),
+                      if (acceptedAmount != null)
+                        _Tag(
+                          icon: Icons.check_circle_outline,
+                          label:
+                              'Accepted: PKR ${money.format(acceptedAmount)}',
+                          color: AppColors.success,
+                        ),
+                      _Tag(
+                        icon: Icons.event_outlined,
+                        label: createdAt != null
+                            ? dateFmt.format(createdAt)
+                            : 'Date N/A',
+                        color: AppColors.textSecondary,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Accepted proposal: $acceptedProposal',
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _kBidColor.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    responseCount != null ? '$responseCount bids' : 'Live',
                     style: AppText.bodySmall.copyWith(
-                      color: _kBidColor,
-                      fontWeight: FontWeight.w700,
+                      color: AppColors.textSecondary,
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-            const SizedBox(height: 6),
-            Text('Homeowner: $homeownerName', style: AppText.bodySmall),
-            Text('Phone: $phone', style: AppText.bodySmall),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                if (estimated != null)
-                  _Tag(
-                    icon: Icons.calculate_outlined,
-                    label: 'App estimate: PKR ${money.format(estimated)}',
-                    color: AppColors.info,
-                  ),
-                if (acceptedAmount != null)
-                  _Tag(
-                    icon: Icons.check_circle_outline,
-                    label: 'Accepted: PKR ${money.format(acceptedAmount)}',
-                    color: AppColors.success,
-                  ),
-                _Tag(
-                  icon: Icons.event_outlined,
-                  label: createdAt != null
-                      ? dateFmt.format(createdAt)
-                      : 'Date N/A',
-                  color: AppColors.textSecondary,
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Accepted proposal: $acceptedProposal',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: AppText.bodySmall.copyWith(color: AppColors.textSecondary),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -272,7 +540,7 @@ class _BidProjectCard extends StatelessWidget {
   void _showDetails(BuildContext context) {
     showDialog<void>(
       context: context,
-      builder: (_) => _BidProjectDetailsDialog(projectDoc: projectDoc),
+      builder: (_) => _BidProjectDetailsDialog(projectDoc: widget.projectDoc),
     );
   }
 }

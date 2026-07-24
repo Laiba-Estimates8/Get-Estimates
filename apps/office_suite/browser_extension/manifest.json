@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Office Suite Attendance",
-  "version": "2.0.45",
+  "version": "2.0.46",
   "description": "Office Suite attendance, break, fine tracking, and monthly reports in one compact browser extension.",
   "action": {
     "default_title": "Office Suite Attendance",

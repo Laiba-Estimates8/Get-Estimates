@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
@@ -1355,6 +1356,151 @@ class _VettingFormSubmissionsScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
+      body: StreamBuilder<QuerySnapshot>(
+        stream: FirebaseFirestore.instance
+            .collection('vetting_forms')
+            .snapshots(),
+        builder: (context, snap) {
+          if (snap.connectionState == ConnectionState.waiting) {
+            return const _VettingSubmissionsLoading();
+          }
+          if (snap.hasError) {
+            return _VettingSubmissionsError(message: '${snap.error}');
+          }
+
+          final allDocs = snap.data?.docs ?? [];
+          var docs = allDocs;
+
+          if (_gradeFilter != 'All') {
+            docs = docs.where((d) {
+              final data = d.data() as Map<String, dynamic>;
+              return data['overallGrade'] == _gradeFilter;
+            }).toList();
+          }
+
+          if (_search.isNotEmpty) {
+            docs = docs.where((d) {
+              final data = d.data() as Map<String, dynamic>;
+              final cat = (data['category'] ?? '').toString().toLowerCase();
+              final officer = (data['officerName'] ?? '')
+                  .toString()
+                  .toLowerCase();
+              final empId = (data['officerEmployeeId'] ?? '')
+                  .toString()
+                  .toLowerCase();
+              return cat.contains(_search) ||
+                  officer.contains(_search) ||
+                  empId.contains(_search);
+            }).toList();
+          }
+
+          return Stack(
+            children: [
+              const Positioned.fill(child: _VettingSubmissionsBackdrop()),
+              CustomScrollView(
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(18, 18, 18, 0),
+                    sliver: SliverToBoxAdapter(
+                      child: _AnimatedSubmissionEntrance(
+                        child: _VettingSubmissionsHero(
+                          total: allDocs.length,
+                          visible: docs.length,
+                          gradeCounts: _gradeCounts(allDocs),
+                          activeGrade: _gradeFilter,
+                        ),
+                      ),
+                    ),
+                  ),
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
+                    sliver: SliverToBoxAdapter(
+                      child: _AnimatedSubmissionEntrance(
+                        delay: const Duration(milliseconds: 80),
+                        child: _VettingSubmissionsToolbar(
+                          controller: _searchCtrl,
+                          search: _search,
+                          gradeFilter: _gradeFilter,
+                          onClear: () {
+                            _searchCtrl.clear();
+                            setState(() => _search = '');
+                          },
+                          onGradeChanged: (v) =>
+                              setState(() => _gradeFilter = v),
+                        ),
+                      ),
+                    ),
+                  ),
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
+                    sliver: SliverToBoxAdapter(
+                      child: _SubmissionsResultHeader(
+                        visible: docs.length,
+                        total: allDocs.length,
+                        search: _search,
+                        grade: _gradeFilter,
+                      ),
+                    ),
+                  ),
+                  if (docs.isEmpty)
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(18, 0, 18, 40),
+                        child: _VettingSubmissionsEmpty(
+                          search: _search,
+                          grade: _gradeFilter,
+                        ),
+                      ),
+                    )
+                  else
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
+                      sliver: SliverList.builder(
+                        itemCount: docs.length,
+                        itemBuilder: (context, i) {
+                          final data = docs[i].data() as Map<String, dynamic>;
+                          final docId = docs[i].id;
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: _AnimatedSubmissionEntrance(
+                              delay: Duration(
+                                milliseconds: ((i * 35).clamp(0, 260)).toInt(),
+                              ),
+                              child: _PremiumSubmissionCard(
+                                data: data,
+                                docId: docId,
+                                index: i,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Map<String, int> _gradeCounts(List<QueryDocumentSnapshot<Object?>> docs) {
+    final counts = <String, int>{'A': 0, 'B': 0, 'C': 0, 'Fail': 0};
+    for (final doc in docs) {
+      final data = doc.data() as Map<String, dynamic>;
+      final grade = (data['overallGrade'] ?? 'Fail').toString();
+      counts[grade] = (counts[grade] ?? 0) + 1;
+    }
+    return counts;
+  }
+
+  // Kept only as a short-term reference while this legacy screen is refreshed.
+  // ignore: unused_element
+  Widget _legacyBuild(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
       body: Column(
         children: [
           // Header
@@ -1588,5 +1734,953 @@ class _SubmissionListTile extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+class _PremiumSubmissionCard extends StatelessWidget {
+  const _PremiumSubmissionCard({
+    required this.data,
+    required this.docId,
+    required this.index,
+  });
+
+  final Map<String, dynamic> data;
+  final String docId;
+  final int index;
+
+  @override
+  Widget build(BuildContext context) {
+    final category = (data['category'] ?? '-').toString();
+    final grade = (data['overallGrade'] ?? '-').toString();
+    final officer = (data['officerName'] ?? '-').toString();
+    final empId = (data['officerEmployeeId'] ?? '').toString();
+    final ts = data['submittedAt'];
+    final dateStr = ts is Timestamp
+        ? DateFormat('dd MMM yyyy').format(ts.toDate())
+        : '-';
+    final timeStr = ts is Timestamp
+        ? DateFormat('hh:mm a').format(ts.toDate())
+        : '-';
+    final gradeColor = _submissionGradeColor(grade);
+
+    return _SubmissionHoverLift(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => VettingFormSubmissionView(docId: docId),
+            ),
+          ),
+          borderRadius: BorderRadius.circular(22),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: const Color(0xFFD7E5DE)),
+              boxShadow: AppShadow.card,
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 58,
+                  height: 58,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        gradeColor.withValues(alpha: 0.18),
+                        gradeColor.withValues(alpha: 0.07),
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: gradeColor.withValues(alpha: 0.25),
+                    ),
+                  ),
+                  child: Center(
+                    child: Text(
+                      grade,
+                      style: TextStyle(
+                        color: gradeColor,
+                        fontWeight: FontWeight.w900,
+                        fontSize: grade.length > 2 ? 13 : 18,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 15),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            category,
+                            style: AppText.h3.copyWith(
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          _SubmissionMiniBadge(
+                            icon: Icons.workspace_premium_outlined,
+                            label: 'Grade $grade',
+                            color: gradeColor,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          _SubmissionInfoChip(
+                            icon: Icons.person_outline_rounded,
+                            label: officer,
+                          ),
+                          if (empId.trim().isNotEmpty)
+                            _SubmissionInfoChip(
+                              icon: Icons.badge_outlined,
+                              label: empId,
+                            ),
+                          _SubmissionInfoChip(
+                            icon: Icons.calendar_month_outlined,
+                            label: dateStr,
+                          ),
+                          _SubmissionInfoChip(
+                            icon: Icons.schedule_outlined,
+                            label: timeStr,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF4FAF7),
+                    borderRadius: BorderRadius.circular(15),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '#${(index + 1).toString().padLeft(2, '0')}',
+                        style: AppText.label.copyWith(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      const Icon(
+                        Icons.arrow_forward_rounded,
+                        color: AppColors.primary,
+                        size: 18,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _VettingSubmissionsHero extends StatefulWidget {
+  const _VettingSubmissionsHero({
+    required this.total,
+    required this.visible,
+    required this.gradeCounts,
+    required this.activeGrade,
+  });
+
+  final int total;
+  final int visible;
+  final Map<String, int> gradeCounts;
+  final String activeGrade;
+
+  @override
+  State<_VettingSubmissionsHero> createState() =>
+      _VettingSubmissionsHeroState();
+}
+
+class _VettingSubmissionsHeroState extends State<_VettingSubmissionsHero>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2600),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        return Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF0B4C3E), Color(0xFF2F765F)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(
+                  0xFF123C32,
+                ).withValues(alpha: 0.18 + (_controller.value * 0.08)),
+                blurRadius: 28,
+                offset: const Offset(0, 14),
+              ),
+            ],
+          ),
+          child: Stack(
+            children: [
+              Positioned(
+                right: -36,
+                top: -46,
+                child: _SubmissionOrb(
+                  size: 156,
+                  alpha: 0.12 + (_controller.value * 0.03),
+                ),
+              ),
+              Positioned(
+                right: 176,
+                bottom: -72,
+                child: _SubmissionOrb(size: 120, alpha: 0.06),
+              ),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final wide = constraints.maxWidth > 860;
+                  final intro = _SubmissionHeroIntro(
+                    activeGrade: widget.activeGrade,
+                  );
+                  final metrics = _SubmissionHeroMetrics(
+                    total: widget.total,
+                    visible: widget.visible,
+                    gradeCounts: widget.gradeCounts,
+                  );
+                  return wide
+                      ? Row(
+                          children: [
+                            Expanded(child: intro),
+                            const SizedBox(width: 22),
+                            SizedBox(width: 520, child: metrics),
+                          ],
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            intro,
+                            const SizedBox(height: 18),
+                            metrics,
+                          ],
+                        );
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _SubmissionHeroIntro extends StatelessWidget {
+  const _SubmissionHeroIntro({required this.activeGrade});
+
+  final String activeGrade;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 62,
+          height: 62,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+          ),
+          child: const Icon(
+            Icons.assignment_turned_in_outlined,
+            color: Colors.white,
+            size: 32,
+          ),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Vetting Form Submissions',
+                style: AppText.h1.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 7),
+              Text(
+                'Review officer-submitted vetting forms, grades, categories, and field inspection history.',
+                style: AppText.body.copyWith(
+                  color: Colors.white.withValues(alpha: 0.84),
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  const _SubmissionHeroPill(
+                    icon: Icons.verified_outlined,
+                    label: 'Officer submissions',
+                  ),
+                  _SubmissionHeroPill(
+                    icon: Icons.filter_alt_outlined,
+                    label: activeGrade == 'All'
+                        ? 'All grades'
+                        : 'Grade $activeGrade active',
+                  ),
+                  const _SubmissionHeroPill(
+                    icon: Icons.auto_awesome_outlined,
+                    label: 'Premium review board',
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SubmissionHeroMetrics extends StatelessWidget {
+  const _SubmissionHeroMetrics({
+    required this.total,
+    required this.visible,
+    required this.gradeCounts,
+  });
+
+  final int total;
+  final int visible;
+  final Map<String, int> gradeCounts;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+      ),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: [
+          _SubmissionMetric(
+            label: 'Total',
+            value: '$total',
+            icon: Icons.inventory_2_outlined,
+          ),
+          _SubmissionMetric(
+            label: 'Visible',
+            value: '$visible',
+            icon: Icons.visibility_outlined,
+          ),
+          _SubmissionMetric(
+            label: 'Grade A',
+            value: '${gradeCounts['A'] ?? 0}',
+            icon: Icons.workspace_premium_outlined,
+          ),
+          _SubmissionMetric(
+            label: 'Needs review',
+            value: '${(gradeCounts['C'] ?? 0) + (gradeCounts['Fail'] ?? 0)}',
+            icon: Icons.report_problem_outlined,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SubmissionMetric extends StatelessWidget {
+  const _SubmissionMetric({
+    required this.label,
+    required this.value,
+    required this.icon,
+  });
+
+  final String label;
+  final String value;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 112,
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: Colors.white.withValues(alpha: 0.82), size: 18),
+            const SizedBox(height: 10),
+            Text(
+              value,
+              style: AppText.h2.copyWith(
+                color: Colors.white,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            Text(label, style: AppText.label.copyWith(color: Colors.white70)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SubmissionHeroPill extends StatelessWidget {
+  const _SubmissionHeroPill({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: Colors.white70, size: 15),
+          const SizedBox(width: 6),
+          Text(label, style: AppText.label.copyWith(color: Colors.white)),
+        ],
+      ),
+    );
+  }
+}
+
+class _VettingSubmissionsToolbar extends StatelessWidget {
+  const _VettingSubmissionsToolbar({
+    required this.controller,
+    required this.search,
+    required this.gradeFilter,
+    required this.onClear,
+    required this.onGradeChanged,
+  });
+
+  final TextEditingController controller;
+  final String search;
+  final String gradeFilter;
+  final VoidCallback onClear;
+  final ValueChanged<String> onGradeChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFD7E5DE)),
+        boxShadow: AppShadow.card,
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final narrow = constraints.maxWidth < 700;
+          final searchBox = TextField(
+            controller: controller,
+            decoration: InputDecoration(
+              hintText: 'Search by officer, employee ID, or category...',
+              prefixIcon: const Icon(Icons.search_rounded, size: 20),
+              suffixIcon: search.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                      onPressed: onClear,
+                    )
+                  : null,
+            ),
+          );
+          final gradeBox = _GradeFilterDropdown(
+            value: gradeFilter,
+            onChanged: onGradeChanged,
+          );
+          return narrow
+              ? Column(
+                  children: [searchBox, const SizedBox(height: 10), gradeBox],
+                )
+              : Row(
+                  children: [
+                    Expanded(child: searchBox),
+                    const SizedBox(width: 12),
+                    SizedBox(width: 188, child: gradeBox),
+                  ],
+                );
+        },
+      ),
+    );
+  }
+}
+
+class _GradeFilterDropdown extends StatelessWidget {
+  const _GradeFilterDropdown({required this.value, required this.onChanged});
+
+  final String value;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return DropdownButtonFormField<String>(
+      initialValue: value,
+      decoration: const InputDecoration(
+        prefixIcon: Icon(Icons.workspace_premium_outlined, size: 18),
+        labelText: 'Grade',
+      ),
+      items: [
+        'All',
+        'A',
+        'B',
+        'C',
+        'Fail',
+      ].map((g) => DropdownMenuItem(value: g, child: Text(g))).toList(),
+      onChanged: (v) {
+        if (v != null) onChanged(v);
+      },
+    );
+  }
+}
+
+class _SubmissionsResultHeader extends StatelessWidget {
+  const _SubmissionsResultHeader({
+    required this.visible,
+    required this.total,
+    required this.search,
+    required this.grade,
+  });
+
+  final int visible;
+  final int total;
+  final String search;
+  final String grade;
+
+  @override
+  Widget build(BuildContext context) {
+    final filterText = [
+      if (grade != 'All') 'Grade $grade',
+      if (search.isNotEmpty) 'Search "$search"',
+    ].join(' • ');
+    return Row(
+      children: [
+        Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: AppColors.primary.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: const Icon(
+            Icons.fact_check_outlined,
+            color: AppColors.primary,
+            size: 18,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '$visible submission${visible == 1 ? '' : 's'} shown',
+                style: AppText.h3.copyWith(fontWeight: FontWeight.w900),
+              ),
+              Text(
+                filterText.isEmpty
+                    ? 'Showing all $total officer submissions'
+                    : filterText,
+                style: AppText.bodySmall,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _VettingSubmissionsEmpty extends StatefulWidget {
+  const _VettingSubmissionsEmpty({required this.search, required this.grade});
+
+  final String search;
+  final String grade;
+
+  @override
+  State<_VettingSubmissionsEmpty> createState() =>
+      _VettingSubmissionsEmptyState();
+}
+
+class _VettingSubmissionsEmptyState extends State<_VettingSubmissionsEmpty>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulse = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1800),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final filtered = widget.search.isNotEmpty || widget.grade != 'All';
+    return Center(
+      child: AnimatedBuilder(
+        animation: _pulse,
+        builder: (context, child) =>
+            Transform.scale(scale: 1 + (_pulse.value * 0.025), child: child),
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 520),
+          padding: const EdgeInsets.all(28),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(color: const Color(0xFFD7E5DE)),
+            boxShadow: AppShadow.card,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 82,
+                height: 82,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFE4F8EF), Color(0xFFD7EFE7)],
+                  ),
+                  borderRadius: BorderRadius.circular(26),
+                ),
+                child: const Icon(
+                  Icons.inventory_2_outlined,
+                  color: AppColors.primary,
+                  size: 42,
+                ),
+              ),
+              const SizedBox(height: 18),
+              Text(
+                filtered ? 'No matching submissions' : 'No submissions yet',
+                style: AppText.h2.copyWith(fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                filtered
+                    ? 'Try clearing the search or changing the grade filter.'
+                    : 'Officer vetting form submissions will appear here once submitted.',
+                textAlign: TextAlign.center,
+                style: AppText.body.copyWith(
+                  color: AppColors.textSecondary,
+                  height: 1.45,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SubmissionInfoChip extends StatelessWidget {
+  const _SubmissionInfoChip({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF4FAF7),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: AppColors.textSecondary),
+          const SizedBox(width: 5),
+          Text(label, style: AppText.label),
+        ],
+      ),
+    );
+  }
+}
+
+class _SubmissionMiniBadge extends StatelessWidget {
+  const _SubmissionMiniBadge({
+    required this.icon,
+    required this.label,
+    required this.color,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: color),
+          const SizedBox(width: 5),
+          Text(label, style: AppText.label.copyWith(color: color)),
+        ],
+      ),
+    );
+  }
+}
+
+class _SubmissionHoverLift extends StatefulWidget {
+  const _SubmissionHoverLift({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_SubmissionHoverLift> createState() => _SubmissionHoverLiftState();
+}
+
+class _SubmissionHoverLiftState extends State<_SubmissionHoverLift> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: AnimatedScale(
+        scale: _hovered ? 1.01 : 1,
+        duration: AppDuration.fast,
+        child: AnimatedContainer(
+          duration: AppDuration.fast,
+          transform: Matrix4.translationValues(0, _hovered ? -2 : 0, 0),
+          child: widget.child,
+        ),
+      ),
+    );
+  }
+}
+
+class _AnimatedSubmissionEntrance extends StatelessWidget {
+  const _AnimatedSubmissionEntrance({
+    required this.child,
+    this.delay = Duration.zero,
+  });
+
+  final Widget child;
+  final Duration delay;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: 460 + delay.inMilliseconds),
+      curve: Curves.easeOutCubic,
+      builder: (context, value, child) {
+        return Opacity(
+          opacity: value,
+          child: Transform.translate(
+            offset: Offset(0, 18 * (1 - value)),
+            child: child,
+          ),
+        );
+      },
+      child: child,
+    );
+  }
+}
+
+class _VettingSubmissionsBackdrop extends StatefulWidget {
+  const _VettingSubmissionsBackdrop();
+
+  @override
+  State<_VettingSubmissionsBackdrop> createState() =>
+      _VettingSubmissionsBackdropState();
+}
+
+class _VettingSubmissionsBackdropState
+    extends State<_VettingSubmissionsBackdrop>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 4200),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) => CustomPaint(
+        painter: _SubmissionsBackdropPainter(progress: _controller.value),
+      ),
+    );
+  }
+}
+
+class _SubmissionsBackdropPainter extends CustomPainter {
+  const _SubmissionsBackdropPainter({required this.progress});
+
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.1
+      ..color = AppColors.primary.withValues(alpha: 0.055);
+    final drift = progress * 18;
+    canvas.drawCircle(Offset(size.width - 122, 108 + drift), 96, paint);
+    canvas.drawCircle(Offset(86, size.height - 118 - drift), 136, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _SubmissionsBackdropPainter oldDelegate) {
+    return oldDelegate.progress != progress;
+  }
+}
+
+class _SubmissionOrb extends StatelessWidget {
+  const _SubmissionOrb({required this.size, required this.alpha});
+
+  final double size;
+  final double alpha;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: Colors.white.withValues(alpha: alpha)),
+      ),
+    );
+  }
+}
+
+class _VettingSubmissionsLoading extends StatelessWidget {
+  const _VettingSubmissionsLoading();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Center(
+      child: CircularProgressIndicator(color: AppColors.primary),
+    );
+  }
+}
+
+class _VettingSubmissionsError extends StatelessWidget {
+  const _VettingSubmissionsError({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Container(
+        margin: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: AppColors.errorSurface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: AppColors.error.withValues(alpha: 0.2)),
+        ),
+        child: Text(
+          'Could not load vetting form submissions.\n$message',
+          textAlign: TextAlign.center,
+          style: AppText.body.copyWith(color: AppColors.error),
+        ),
+      ),
+    );
+  }
+}
+
+Color _submissionGradeColor(String grade) {
+  switch (grade) {
+    case 'A':
+      return AppColors.success;
+    case 'B':
+      return AppColors.info;
+    case 'C':
+      return AppColors.warning;
+    default:
+      return AppColors.error;
   }
 }

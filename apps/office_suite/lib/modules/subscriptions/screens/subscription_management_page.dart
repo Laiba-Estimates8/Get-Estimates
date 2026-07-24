@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:office_suite/theme/app_theme.dart';
 
 class SubscriptionManagementPage extends StatefulWidget {
   const SubscriptionManagementPage({
@@ -16,9 +17,31 @@ class SubscriptionManagementPage extends StatefulWidget {
       _SubscriptionManagementPageState();
 }
 
-class _SubscriptionManagementPageState
-    extends State<SubscriptionManagementPage> {
+class _SubscriptionManagementPageState extends State<SubscriptionManagementPage>
+    with TickerProviderStateMixin {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  late final AnimationController _entranceController;
+  late final AnimationController _ambientController;
+
+  @override
+  void initState() {
+    super.initState();
+    _entranceController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1100),
+    )..forward();
+    _ambientController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 8),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _entranceController.dispose();
+    _ambientController.dispose();
+    super.dispose();
+  }
 
   Future<void> _editPaymentConfig(Map<String, dynamic> current) async {
     final bankController = TextEditingController(
@@ -316,186 +339,62 @@ class _SubscriptionManagementPageState
                 final subscriptions =
                     subscriptionsSnapshot.data?.docs ?? const [];
 
-                return ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    _sectionCard(
-                      title: 'Payment Destination',
-                      trailing: FilledButton.tonal(
-                        onPressed: () => _editPaymentConfig(paymentConfig),
-                        child: const Text('Edit'),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _labelValue('Bank', paymentConfig['bankName']),
-                          _labelValue(
-                            'Account Title',
-                            paymentConfig['accountTitle'],
+                return LayoutBuilder(
+                  builder: (context, constraints) {
+                    final isWide = constraints.maxWidth >= 1050;
+                    return ListView(
+                      padding: const EdgeInsets.fromLTRB(18, 16, 18, 32),
+                      children: [
+                        _managementHero(
+                          plans: plans.length,
+                          subscriptions: subscriptions.length,
+                        ),
+                        const SizedBox(height: 16),
+                        _paymentDestinationCard(paymentConfig),
+                        const SizedBox(height: 16),
+                        if (isWide)
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: _plansSection(
+                                  title: 'Monthly Plans',
+                                  subtitle: 'Recurring access billed monthly',
+                                  icon: Icons.calendar_view_month_outlined,
+                                  plans: monthlyPlans,
+                                ),
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: _plansSection(
+                                  title: 'Yearly Plans',
+                                  subtitle: 'Annual value with plan discounts',
+                                  icon: Icons.event_repeat_rounded,
+                                  plans: yearlyPlans,
+                                ),
+                              ),
+                            ],
+                          )
+                        else ...[
+                          _plansSection(
+                            title: 'Monthly Plans',
+                            subtitle: 'Recurring access billed monthly',
+                            icon: Icons.calendar_view_month_outlined,
+                            plans: monthlyPlans,
                           ),
-                          _labelValue(
-                            'Account Number',
-                            paymentConfig['accountNumber'],
-                          ),
-                          _labelValue('IBAN', paymentConfig['iban']),
-                          _labelValue(
-                            'Instructions',
-                            paymentConfig['instructions'],
+                          const SizedBox(height: 16),
+                          _plansSection(
+                            title: 'Yearly Plans',
+                            subtitle: 'Annual value with plan discounts',
+                            icon: Icons.event_repeat_rounded,
+                            plans: yearlyPlans,
                           ),
                         ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    _sectionCard(
-                      title: 'Monthly Plans',
-                      child: monthlyPlans.isEmpty
-                          ? const Text('No monthly plans found.')
-                          : Column(
-                              children: monthlyPlans
-                                  .map(
-                                    (entry) => _planTile(
-                                      planId: entry.key,
-                                      plan: entry.value,
-                                      onEdit: () =>
-                                          _editPlan(entry.key, entry.value),
-                                    ),
-                                  )
-                                  .toList(growable: false),
-                            ),
-                    ),
-                    const SizedBox(height: 16),
-                    _sectionCard(
-                      title: 'Yearly Plans',
-                      child: yearlyPlans.isEmpty
-                          ? const Text('No yearly plans found.')
-                          : Column(
-                              children: yearlyPlans
-                                  .map(
-                                    (entry) => _planTile(
-                                      planId: entry.key,
-                                      plan: entry.value,
-                                      onEdit: () =>
-                                          _editPlan(entry.key, entry.value),
-                                    ),
-                                  )
-                                  .toList(growable: false),
-                            ),
-                    ),
-                    const SizedBox(height: 16),
-                    _sectionCard(
-                      title: 'Subscriptions',
-                      child: subscriptions.isEmpty
-                          ? const Text('No subscription records found.')
-                          : Column(
-                              children: subscriptions
-                                  .map((doc) {
-                                    final data = doc.data();
-                                    return Card(
-                                      margin: const EdgeInsets.only(bottom: 12),
-                                      child: Padding(
-                                        padding: const EdgeInsets.all(12),
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Row(
-                                              children: [
-                                                Expanded(
-                                                  child: Text(
-                                                    doc.id,
-                                                    style: const TextStyle(
-                                                      fontWeight:
-                                                          FontWeight.w700,
-                                                    ),
-                                                  ),
-                                                ),
-                                                _SubscriptionStatusChip(
-                                                  status: (data['status'] ?? '')
-                                                      .toString(),
-                                                ),
-                                              ],
-                                            ),
-                                            const SizedBox(height: 10),
-                                            _labelValue(
-                                              'Plan',
-                                              data['planLabel'] ??
-                                                  data['planId'],
-                                            ),
-                                            _labelValue(
-                                              'Interval',
-                                              _normalizedPlanInterval(
-                                                        data['planInterval'],
-                                                      ) ==
-                                                      'yearly'
-                                                  ? 'Yearly'
-                                                  : 'Monthly',
-                                            ),
-                                            _labelValue(
-                                              'Current Period End',
-                                              _formatDate(
-                                                data['currentPeriodEndAt'],
-                                              ),
-                                            ),
-                                            _labelValue(
-                                              'Next Billing Due',
-                                              _formatDate(
-                                                data['nextBillingDueAt'],
-                                              ),
-                                            ),
-                                            const SizedBox(height: 8),
-                                            Wrap(
-                                              spacing: 8,
-                                              runSpacing: 8,
-                                              children: [
-                                                OutlinedButton(
-                                                  onPressed: () =>
-                                                      _subscriptionAction(
-                                                        doc.id,
-                                                        'grant_trial',
-                                                      ),
-                                                  child: const Text(
-                                                    'Grant Trial',
-                                                  ),
-                                                ),
-                                                OutlinedButton(
-                                                  onPressed: () =>
-                                                      _subscriptionAction(
-                                                        doc.id,
-                                                        'mark_grace',
-                                                      ),
-                                                  child: const Text(
-                                                    'Mark Grace',
-                                                  ),
-                                                ),
-                                                OutlinedButton(
-                                                  onPressed: () =>
-                                                      _subscriptionAction(
-                                                        doc.id,
-                                                        'clear_cancel',
-                                                      ),
-                                                  child: const Text(
-                                                    'Clear Cancel',
-                                                  ),
-                                                ),
-                                                FilledButton.tonal(
-                                                  onPressed: () =>
-                                                      _subscriptionAction(
-                                                        doc.id,
-                                                        'revoke',
-                                                      ),
-                                                  child: const Text('Revoke'),
-                                                ),
-                                              ],
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    );
-                                  })
-                                  .toList(growable: false),
-                            ),
-                    ),
-                  ],
+                        const SizedBox(height: 16),
+                        _subscriptionsSection(subscriptions),
+                      ],
+                    );
+                  },
                 );
               },
             );
@@ -514,39 +413,257 @@ class _SubscriptionManagementPageState
     );
   }
 
-  Widget _sectionCard({
-    required String title,
-    Widget? trailing,
-    required Widget child,
-  }) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
+  Widget _managementHero({required int plans, required int subscriptions}) {
+    return AnimatedBuilder(
+      animation: Listenable.merge([_entranceController, _ambientController]),
+      builder: (context, _) {
+        final reveal = Curves.easeOutCubic.transform(_entranceController.value);
+        return Opacity(
+          opacity: _entranceController.value,
+          child: Transform.translate(
+            offset: Offset(0, 16 * (1 - reveal)),
+            child: Container(
+              height: 156,
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF0C4637), Color(0xFF2D8563)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.primary.withValues(alpha: 0.22),
+                    blurRadius: 24,
+                    offset: const Offset(0, 10),
+                  ),
+                ],
+              ),
+              child: Stack(
+                children: [
+                  Positioned(
+                    right: -42 + (_ambientController.value * 25),
+                    top: -92,
+                    child: const _ManagementRing(size: 210),
+                  ),
+                  Positioned(
+                    right: 190 - (_ambientController.value * 18),
+                    bottom: -110,
+                    child: const _ManagementRing(size: 170),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(22),
+                    child: Row(
+                      children: [
+                        Transform.scale(
+                          scale: 1 + (_ambientController.value * .04),
+                          child: Container(
+                            width: 64,
+                            height: 64,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: .14),
+                              borderRadius: BorderRadius.circular(19),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: .18),
+                              ),
+                            ),
+                            child: const Icon(
+                              Icons.workspace_premium_outlined,
+                              color: Colors.white,
+                              size: 30,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 18),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Subscription Management',
+                                style: AppText.h1.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(height: 5),
+                              Text(
+                                'Control payment routing, pricing, and Fabricator access from one workspace.',
+                                style: AppText.bodySmall.copyWith(
+                                  color: Colors.white70,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        _HeroMetric(label: 'PLANS', value: '$plans'),
+                        const SizedBox(width: 10),
+                        _HeroMetric(
+                          label: 'SUBSCRIPTIONS',
+                          value: '$subscriptions',
+                        ),
+                      ],
                     ),
                   ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _paymentDestinationCard(Map<String, dynamic> config) {
+    return _AnimatedManagementSection(
+      animation: CurvedAnimation(
+        parent: _entranceController,
+        curve: const Interval(.12, .62, curve: Curves.easeOutCubic),
+      ),
+      child: _ManagementPanel(
+        icon: Icons.account_balance_outlined,
+        title: 'Payment Destination',
+        subtitle: 'Official account used for manual subscription transfers',
+        trailing: FilledButton.icon(
+          onPressed: () => _editPaymentConfig(config),
+          icon: const Icon(Icons.edit_outlined, size: 17),
+          label: const Text('Edit details'),
+        ),
+        child: Column(
+          children: [
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                _DetailTile(
+                  icon: Icons.account_balance_rounded,
+                  label: 'Bank',
+                  value: config['bankName'],
                 ),
-                if (trailing != null) ...[trailing],
+                _DetailTile(
+                  icon: Icons.person_outline_rounded,
+                  label: 'Account title',
+                  value: config['accountTitle'],
+                ),
+                _DetailTile(
+                  icon: Icons.credit_card_rounded,
+                  label: 'Account number',
+                  value: config['accountNumber'],
+                ),
+                _DetailTile(
+                  icon: Icons.tag_rounded,
+                  label: 'IBAN',
+                  value: config['iban'],
+                ),
               ],
             ),
             const SizedBox(height: 12),
-            child,
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(13),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF3F8F5),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    Icons.info_outline_rounded,
+                    color: AppColors.primary,
+                    size: 19,
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      (config['instructions'] ?? 'No instructions configured.')
+                          .toString(),
+                      style: AppText.bodySmall,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
       ),
     );
   }
 
+  Widget _plansSection({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required List<MapEntry<String, Map<String, dynamic>>> plans,
+  }) {
+    return _AnimatedManagementSection(
+      animation: CurvedAnimation(
+        parent: _entranceController,
+        curve: const Interval(.22, .78, curve: Curves.easeOutCubic),
+      ),
+      child: _ManagementPanel(
+        icon: icon,
+        title: title,
+        subtitle: subtitle,
+        child: plans.isEmpty
+            ? const Text('No plans found.')
+            : Column(
+                children: plans
+                    .map(
+                      (entry) => Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: _PlanCard(
+                          planId: entry.key,
+                          plan: entry.value,
+                          onEdit: () => _editPlan(entry.key, entry.value),
+                        ),
+                      ),
+                    )
+                    .toList(growable: false),
+              ),
+      ),
+    );
+  }
+
+  Widget _subscriptionsSection(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> subscriptions,
+  ) {
+    return _AnimatedManagementSection(
+      animation: CurvedAnimation(
+        parent: _entranceController,
+        curve: const Interval(.35, 1, curve: Curves.easeOutCubic),
+      ),
+      child: _ManagementPanel(
+        icon: Icons.groups_2_outlined,
+        title: 'Fabricator Subscriptions',
+        subtitle: '${subscriptions.length} lifecycle records',
+        child: subscriptions.isEmpty
+            ? const Text('No subscription records found.')
+            : Column(
+                children: subscriptions
+                    .map((doc) {
+                      final data = doc.data();
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _SubscriptionRecordCard(
+                          id: doc.id,
+                          data: data,
+                          formatDate: _formatDate,
+                          normalizeInterval: _normalizedPlanInterval,
+                          onAction: (action) =>
+                              _subscriptionAction(doc.id, action),
+                        ),
+                      );
+                    })
+                    .toList(growable: false),
+              ),
+      ),
+    );
+  }
+
+  // ignore: unused_element
   Widget _planTile({
     required String planId,
     required Map<String, dynamic> plan,
@@ -572,6 +689,7 @@ class _SubscriptionManagementPageState
     );
   }
 
+  // ignore: unused_element
   Widget _labelValue(String label, dynamic value) {
     final text = (value ?? '').toString().trim();
     return Padding(
@@ -673,6 +791,449 @@ class _SubscriptionManagementPageState
     final date = _dateTimeFromAny(value);
     if (date == null) return '-----';
     return '${date.day}/${date.month}/${date.year}';
+  }
+}
+
+class _AnimatedManagementSection extends StatelessWidget {
+  const _AnimatedManagementSection({
+    required this.animation,
+    required this.child,
+  });
+
+  final Animation<double> animation;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: animation,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, .06),
+          end: Offset.zero,
+        ).animate(animation),
+        child: child,
+      ),
+    );
+  }
+}
+
+class _ManagementPanel extends StatelessWidget {
+  const _ManagementPanel({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.child,
+    this.trailing,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Widget child;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.border),
+        boxShadow: AppShadow.card,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEAF6F0),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(icon, color: AppColors.primary, size: 21),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: AppText.h3.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(subtitle, style: AppText.bodySmall),
+                  ],
+                ),
+              ),
+              ?trailing,
+            ],
+          ),
+          const SizedBox(height: 16),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+class _HeroMetric extends StatelessWidget {
+  const _HeroMetric({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 106,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: .11),
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: Colors.white.withValues(alpha: .16)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white60,
+              fontSize: 8,
+              fontWeight: FontWeight.w800,
+              letterSpacing: .7,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            value,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 20,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ManagementRing extends StatelessWidget {
+  const _ManagementRing({required this.size});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: Colors.white.withValues(alpha: .09),
+            width: 2,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DetailTile extends StatelessWidget {
+  const _DetailTile({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String label;
+  final dynamic value;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = (value ?? '').toString().trim();
+    return Container(
+      width: 238,
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAF9),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: AppColors.primary),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label.toUpperCase(), style: AppText.label),
+                const SizedBox(height: 4),
+                Text(
+                  text.isEmpty ? 'Not configured' : text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.bodySmall.copyWith(
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PlanCard extends StatelessWidget {
+  const _PlanCard({
+    required this.planId,
+    required this.plan,
+    required this.onEdit,
+  });
+
+  final String planId;
+  final Map<String, dynamic> plan;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final interval = (plan['interval'] ?? planId).toString().toLowerCase();
+    final isYearly = interval.contains('yearly');
+    final price = ((plan['pricePkr'] as num?) ?? 0).toInt();
+    final discount = ((plan['yearlyDiscountPercent'] as num?) ?? 0).toDouble();
+    final label = (plan['label'] ?? planId).toString();
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAF9),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: isYearly
+                  ? const Color(0xFFF1EAFB)
+                  : const Color(0xFFEAF6F0),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              isYearly ? Icons.workspace_premium : Icons.layers_outlined,
+              color: isYearly ? AppColors.chartPurple : AppColors.primary,
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        label,
+                        style: AppText.body.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    if (isYearly && discount > 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.successSurface,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          '${discount.toStringAsFixed(discount % 1 == 0 ? 0 : 1)}% OFF',
+                          style: AppText.label.copyWith(
+                            color: AppColors.success,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  'PKR $price / ${isYearly ? 'year' : 'month'}',
+                  style: AppText.bodySmall.copyWith(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          IconButton.filledTonal(
+            tooltip: 'Edit plan',
+            onPressed: onEdit,
+            icon: const Icon(Icons.edit_outlined, size: 18),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SubscriptionRecordCard extends StatelessWidget {
+  const _SubscriptionRecordCard({
+    required this.id,
+    required this.data,
+    required this.formatDate,
+    required this.normalizeInterval,
+    required this.onAction,
+  });
+
+  final String id;
+  final Map<String, dynamic> data;
+  final String Function(dynamic) formatDate;
+  final String Function(dynamic) normalizeInterval;
+  final ValueChanged<String> onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final interval = normalizeInterval(data['planInterval']) == 'yearly'
+        ? 'Yearly'
+        : 'Monthly';
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAF9),
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                backgroundColor: AppColors.primary.withValues(alpha: .1),
+                child: Text(
+                  id.isEmpty ? '?' : id[0].toUpperCase(),
+                  style: AppText.label.copyWith(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      id,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.body.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '${data['planLabel'] ?? data['planId'] ?? 'No plan'} • $interval',
+                      style: AppText.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              _SubscriptionStatusChip(
+                status: (data['status'] ?? '').toString(),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: _RecordDate(
+                  label: 'CURRENT PERIOD END',
+                  value: formatDate(data['currentPeriodEndAt']),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _RecordDate(
+                  label: 'NEXT BILLING DUE',
+                  value: formatDate(data['nextBillingDueAt']),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 13),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton(
+                onPressed: () => onAction('grant_trial'),
+                child: const Text('Grant Trial'),
+              ),
+              OutlinedButton(
+                onPressed: () => onAction('mark_grace'),
+                child: const Text('Mark Grace'),
+              ),
+              OutlinedButton(
+                onPressed: () => onAction('clear_cancel'),
+                child: const Text('Clear Cancel'),
+              ),
+              FilledButton.tonal(
+                onPressed: () => onAction('revoke'),
+                child: const Text('Revoke'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RecordDate extends StatelessWidget {
+  const _RecordDate({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: AppText.label),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: AppText.bodySmall.copyWith(fontWeight: FontWeight.w700),
+          ),
+        ],
+      ),
+    );
   }
 }
 

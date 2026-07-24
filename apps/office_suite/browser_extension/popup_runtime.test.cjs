@@ -147,7 +147,7 @@ test('profile offers a local monthly employee PDF download', () => {
   assert.match(source, /Private employee record - Office Suite/);
   assert.match(source, /chrome\.downloads\.download\(\{/);
   assert.match(source, /saveAs: true/);
-  assert.match(html, /v2\.0\.45/);
+  assert.match(html, /v2\.0\.46/);
   assert.match(html, /id="breakReminderModal"/);
   assert.match(source, /chrome\.storage\.onChanged\.addListener/);
   assert.match(source, /function pdfGetEstimatesLogo\(x, y\)/);
@@ -202,6 +202,7 @@ test('background schedules and publishes the five-minute break reminder', async 
         },
       },
       notifications: {
+        getPermissionLevel: async () => 'granted',
         create: async (id, options) => { notification = { id, options }; },
       },
     },
@@ -253,6 +254,7 @@ test('background schedules and publishes the five-minute break reminder', async 
   }, null, () => {});
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(createdAlarm.name, 'officeSuiteHourlyProfileReminder');
+  assert.equal(createdAlarm.options.delayInMinutes, 1);
   assert.equal(createdAlarm.options.periodInMinutes, 60);
   alarmListener({ name: 'officeSuiteHourlyProfileReminder' });
   await new Promise((resolve) => setImmediate(resolve));
@@ -302,6 +304,7 @@ test('background reconciles profile reminders without an open popup', async () =
         },
       },
       notifications: {
+        getPermissionLevel: async () => 'granted',
         create: async (id, options) => { notification = { id, options }; },
       },
     },

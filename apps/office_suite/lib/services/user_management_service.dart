@@ -105,6 +105,15 @@ bool looksLikeEmployeeId(String value) {
   return RegExp(r'^[A-Za-z]{2,}\d+$').hasMatch(t);
 }
 
+/// Current Office Suite Employee ID format:
+/// role prefix + YYYYMMDD + four random digits, e.g. MAG202605295140.
+bool looksLikeGeneratedOfficeEmployeeId(String value, String role) {
+  final t = value.trim().toUpperCase();
+  if (t.isEmpty) return false;
+  final prefix = roleToPrefix(role);
+  return RegExp('^$prefix[0-9]{12}\$').hasMatch(t);
+}
+
 /// Derives the internal Firebase Auth email from an Employee ID.
 /// Convention: {employeeId.toLowerCase()}@crm.pk
 String employeeIdToEmail(String employeeId) =>
@@ -379,6 +388,29 @@ class UserManagementService {
     final payload = Map<String, dynamic>.from(data);
     payload['updatedAt'] = FieldValue.serverTimestamp();
     await _db.collection('users').doc(uid).update(payload);
+  }
+
+  /// Replaces legacy/name-based employee IDs with the generated Office Suite
+  /// format while preserving the previous value as an alias for history.
+  Future<String?> repairEmployeeIdIfNeeded({
+    required String uid,
+    required Map<String, dynamic> data,
+  }) async {
+    final role = (data['role'] as String? ?? '').trim();
+    if (role.isEmpty) return null;
+    final current = (data['employeeId'] as String? ?? '').trim();
+    if (looksLikeGeneratedOfficeEmployeeId(current, role)) return null;
+
+    final next = generateEmployeeId(role);
+    final payload = <String, dynamic>{
+      'employeeId': next,
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+    if (current.isNotEmpty) {
+      payload['previousEmployeeIds'] = FieldValue.arrayUnion([current]);
+    }
+    await _db.collection('users').doc(uid).update(payload);
+    return next;
   }
 
   /// Soft-deletes a user by marking them inactive.

@@ -25,11 +25,13 @@ class LeadsScreen extends StatefulWidget {
 }
 
 class _LeadsScreenState extends State<LeadsScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   final LeadsService _service = LeadsService();
   final AuthService _auth = AuthService();
 
   late TabController _tabCtrl;
+  late final AnimationController _entranceController;
+  late final AnimationController _ambientController;
   final _searchCtrl = TextEditingController();
   String _search = '';
 
@@ -38,6 +40,14 @@ class _LeadsScreenState extends State<LeadsScreen>
   @override
   void initState() {
     super.initState();
+    _entranceController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 850),
+    )..forward();
+    _ambientController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 7),
+    )..repeat(reverse: true);
     _tabCtrl = TabController(length: _tabs.length, vsync: this);
     _searchCtrl.addListener(
       () => setState(() => _search = _searchCtrl.text.toLowerCase()),
@@ -46,6 +56,8 @@ class _LeadsScreenState extends State<LeadsScreen>
 
   @override
   void dispose() {
+    _entranceController.dispose();
+    _ambientController.dispose();
     _tabCtrl.dispose();
     _searchCtrl.dispose();
     super.dispose();
@@ -76,44 +88,69 @@ class _LeadsScreenState extends State<LeadsScreen>
   Widget build(BuildContext context) {
     final uid = widget.filterByAssigned ? _auth.currentUser?.uid : null;
 
-    return Column(
-      children: [
-        _LeadsHeader(
-          canCreate: _canCreate(),
-          onCreate: () => _openCreateSheet(context),
-          onImportExcel: _canCreate() ? _importExcel : null,
-          searchCtrl: _searchCtrl,
-        ),
-        Container(
-          color: AppColors.surface,
-          child: TabBar(
-            controller: _tabCtrl,
-            isScrollable: true,
-            labelColor: AppColors.primary,
-            unselectedLabelColor: AppColors.textSecondary,
-            indicatorColor: AppColors.primary,
-            indicatorWeight: 2,
-            labelStyle: AppText.bodySmall.copyWith(fontWeight: FontWeight.w700),
-            tabs: _tabs.map((t) => Tab(text: t)).toList(),
+    return ColoredBox(
+      color: AppColors.background,
+      child: Column(
+        children: [
+          _LeadsHero(
+            entrance: _entranceController,
+            ambient: _ambientController,
+            canCreate: _canCreate(),
+            onCreate: () => _openCreateSheet(context),
+            onImport: _canCreate() ? _importExcel : null,
           ),
-        ),
-        const Divider(height: 1),
-        Expanded(
-          child: TabBarView(
-            controller: _tabCtrl,
-            children: _tabs.map((tab) {
-              final statusFilter = tab == 'All' ? null : tab;
-              return _LeadsList(
-                stream: _service.getLeadsStream(assignedTo: uid),
-                statusFilter: statusFilter,
-                search: _search,
-                role: widget.role,
-                onTap: (lead) => _openDetailSheet(context, lead),
-              );
-            }).toList(),
+          _LeadsHeader(
+            canCreate: false,
+            onCreate: () => _openCreateSheet(context),
+            onImportExcel: null,
+            searchCtrl: _searchCtrl,
           ),
-        ),
-      ],
+          Container(
+            margin: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.border),
+              boxShadow: AppShadow.card,
+            ),
+            child: TabBar(
+              controller: _tabCtrl,
+              isScrollable: true,
+              dividerColor: Colors.transparent,
+              labelColor: Colors.white,
+              unselectedLabelColor: AppColors.textSecondary,
+              indicatorSize: TabBarIndicatorSize.tab,
+              indicator: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF155A46), AppColors.primary],
+                ),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              labelStyle: AppText.bodySmall.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+              tabs: _tabs.map((t) => Tab(text: t, height: 40)).toList(),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Expanded(
+            child: TabBarView(
+              controller: _tabCtrl,
+              children: _tabs.map((tab) {
+                final statusFilter = tab == 'All' ? null : tab;
+                return _LeadsList(
+                  stream: _service.getLeadsStream(assignedTo: uid),
+                  statusFilter: statusFilter,
+                  search: _search,
+                  role: widget.role,
+                  onTap: (lead) => _openDetailSheet(context, lead),
+                );
+              }).toList(),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -358,6 +395,174 @@ class _LeadsScreenState extends State<LeadsScreen>
 
 // ── Header ────────────────────────────────────────────────────────────────────
 
+class _LeadsHero extends StatelessWidget {
+  const _LeadsHero({
+    required this.entrance,
+    required this.ambient,
+    required this.canCreate,
+    required this.onCreate,
+    required this.onImport,
+  });
+
+  final AnimationController entrance;
+  final AnimationController ambient;
+  final bool canCreate;
+  final VoidCallback onCreate;
+  final VoidCallback? onImport;
+
+  @override
+  Widget build(BuildContext context) {
+    final reveal = CurvedAnimation(
+      parent: entrance,
+      curve: Curves.easeOutCubic,
+    );
+    return FadeTransition(
+      opacity: reveal,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, -0.08),
+          end: Offset.zero,
+        ).animate(reveal),
+        child: Container(
+          height: 132,
+          margin: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF0C4638), Color(0xFF26775D)],
+            ),
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x33155A46),
+                blurRadius: 24,
+                offset: Offset(0, 10),
+              ),
+            ],
+          ),
+          child: Stack(
+            children: [
+              AnimatedBuilder(
+                animation: ambient,
+                builder: (context, child) => Positioned(
+                  right: 20 + (ambient.value * 42),
+                  top: -78 + (ambient.value * 14),
+                  child: Container(
+                    width: 230,
+                    height: 230,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.10),
+                        width: 2,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 62,
+                      height: 62,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.18),
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.hub_rounded,
+                        color: Colors.white,
+                        size: 30,
+                      ),
+                    ),
+                    const SizedBox(width: 18),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Lead Pipeline',
+                            style: AppText.h1.copyWith(color: Colors.white),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            'Capture, qualify and move every opportunity forward',
+                            style: AppText.bodySmall.copyWith(
+                              color: Colors.white.withValues(alpha: 0.78),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.11),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              'LIVE SALES WORKSPACE',
+                              style: AppText.label.copyWith(
+                                color: const Color(0xFFD9F7E9),
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (canCreate) ...[
+                      OutlinedButton.icon(
+                        onPressed: onImport,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          side: BorderSide(
+                            color: Colors.white.withValues(alpha: 0.40),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 16,
+                          ),
+                        ),
+                        icon: const Icon(Icons.upload_file_rounded, size: 18),
+                        label: const Text('Import Excel'),
+                      ),
+                      const SizedBox(width: 10),
+                      FilledButton.icon(
+                        onPressed: onCreate,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: const Color(0xFF155A46),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 16,
+                          ),
+                        ),
+                        icon: const Icon(
+                          Icons.person_add_alt_1_rounded,
+                          size: 18,
+                        ),
+                        label: const Text('New Lead'),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _LeadsHeader extends StatelessWidget {
   const _LeadsHeader({
     required this.canCreate,
@@ -374,8 +579,14 @@ class _LeadsHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: AppColors.surface,
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+      margin: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+        boxShadow: AppShadow.card,
+      ),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final compact = constraints.maxWidth < 780;
@@ -682,29 +893,115 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.person_search_outlined, size: 56, color: Colors.grey[300]),
-          const SizedBox(height: 14),
-          Text(
-            hasSearch
-                ? 'No leads match your search'
-                : statusFilter != null
-                ? 'No "$statusFilter" leads'
-                : 'No leads yet',
-            style: AppText.h3.copyWith(color: AppColors.textSecondary),
-          ),
-          if (!hasSearch && statusFilter == null) ...[
-            const SizedBox(height: 6),
-            Text(
-              'Create your first lead or import from Excel.',
-              style: AppText.bodySmall,
-            ),
-          ],
-        ],
+    final title = hasSearch
+        ? 'No leads match your search'
+        : statusFilter != null
+        ? 'No “$statusFilter” leads'
+        : 'Your pipeline is ready';
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 750),
+      curve: Curves.easeOutBack,
+      builder: (context, value, child) => Opacity(
+        opacity: value.clamp(0, 1),
+        child: Transform.translate(
+          offset: Offset(0, 26 * (1 - value)),
+          child: child,
+        ),
       ),
+      child: Center(
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 520),
+          margin: const EdgeInsets.all(28),
+          padding: const EdgeInsets.symmetric(horizontal: 42, vertical: 36),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(color: const Color(0xFFD2E7DC)),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x16155A46),
+                blurRadius: 28,
+                offset: Offset(0, 12),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 86,
+                height: 86,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF155A46), AppColors.primary],
+                  ),
+                  borderRadius: BorderRadius.circular(26),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x334A8B6D),
+                      blurRadius: 22,
+                      offset: Offset(0, 10),
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Icons.person_search_rounded,
+                  size: 40,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(height: 22),
+              Text(title, style: AppText.h2, textAlign: TextAlign.center),
+              const SizedBox(height: 8),
+              Text(
+                hasSearch
+                    ? 'Try another customer name, phone number, plot, or scheme.'
+                    : statusFilter != null
+                    ? 'New leads entering this stage will appear here automatically.'
+                    : 'Create a lead manually or import your Excel pipeline to begin.',
+                style: AppText.bodySmall.copyWith(height: 1.55),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 18),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 14,
+                runSpacing: 8,
+                children: const [
+                  _LeadTrustItem(icon: Icons.bolt_rounded, label: 'Real-time'),
+                  _LeadTrustItem(
+                    icon: Icons.filter_alt_rounded,
+                    label: 'Stage focused',
+                  ),
+                  _LeadTrustItem(
+                    icon: Icons.insights_rounded,
+                    label: 'Sales ready',
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LeadTrustItem extends StatelessWidget {
+  const _LeadTrustItem({required this.icon, required this.label});
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 14, color: AppColors.primary),
+        const SizedBox(width: 5),
+        Text(label, style: AppText.label),
+      ],
     );
   }
 }

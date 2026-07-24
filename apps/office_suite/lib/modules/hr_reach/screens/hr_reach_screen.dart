@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -10,7 +12,8 @@ import 'package:office_suite/theme/breakpoints.dart';
 import 'package:office_suite/modules/messaging/widgets/chat_ui.dart';
 import 'package:intl/intl.dart';
 
-const _kHrColor = Color(0xFF7C3AED);
+const _kHrColor = Color(0xFF287D60);
+const _kHrDeep = Color(0xFF0D493B);
 
 class HrReachScreen extends StatefulWidget {
   const HrReachScreen({super.key, required this.role});
@@ -21,7 +24,7 @@ class HrReachScreen extends StatefulWidget {
 }
 
 class _HrReachScreenState extends State<HrReachScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   final _messaging = MessagingService();
   final _auth = AuthService();
   final _messageCtrl = TextEditingController();
@@ -37,6 +40,7 @@ class _HrReachScreenState extends State<HrReachScreen>
   Stream<List<ChatThreadModel>>? _assignedHrStream;
   Stream<List<ChatThreadModel>>? _closedHrStream;
   Stream<List<ChatThreadModel>>? _requesterStream;
+  late final AnimationController _ambientCtrl;
 
   String get _uid => _auth.currentUser?.uid ?? '';
   bool get _isHr => widget.role.trim().toLowerCase() == 'hr';
@@ -66,12 +70,17 @@ class _HrReachScreenState extends State<HrReachScreen>
     super.initState();
     _tabCtrl = TabController(length: _isHr ? 3 : 2, vsync: this);
     _tabCtrl.addListener(_handleTabChanged);
+    _ambientCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 10),
+    )..repeat();
   }
 
   @override
   void dispose() {
     _tabCtrl.removeListener(_handleTabChanged);
     _tabCtrl.dispose();
+    _ambientCtrl.dispose();
     _messageCtrl.dispose();
     super.dispose();
   }
@@ -476,17 +485,46 @@ class _HrReachScreenState extends State<HrReachScreen>
 
         final compact = AppBreakpoints.of(context) != ScreenTier.expanded;
 
-        if (compact) {
-          return _selected != null ? _buildChatPanel() : _buildThreadColumn();
-        }
-        return Row(
-          children: [
-            SizedBox(width: 340, child: _buildThreadColumn()),
-            const VerticalDivider(width: 1, thickness: 1),
-            Expanded(
-              child: _selected == null ? _buildEmptyState() : _buildChatPanel(),
+        final content = compact
+            ? Padding(
+                padding: const EdgeInsets.all(12),
+                child: _selected != null
+                    ? _PremiumPanel(child: _buildChatPanel())
+                    : _buildThreadColumn(compact: true),
+              )
+            : Row(
+                children: [
+                  SizedBox(width: 390, child: _buildThreadColumn()),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: _PremiumPanel(
+                      child: _selected == null
+                          ? _buildEmptyState()
+                          : _buildChatPanel(),
+                    ),
+                  ),
+                ],
+              );
+
+        return AnimatedBuilder(
+          animation: _ambientCtrl,
+          builder: (context, child) => CustomPaint(
+            painter: _HrWorkspacePainter(progress: _ambientCtrl.value),
+            child: child,
+          ),
+          child: Container(
+            padding: compact
+                ? EdgeInsets.zero
+                : const EdgeInsets.fromLTRB(18, 18, 18, 20),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Color(0xFFEAF2F6), Color(0xFFF5FAF7)],
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+              ),
             ),
-          ],
+            child: content,
+          ),
         );
       },
     );
@@ -494,7 +532,7 @@ class _HrReachScreenState extends State<HrReachScreen>
 
   // ── Thread column ─────────────────────────────────────────────────────────
 
-  Widget _buildThreadColumn() {
+  Widget _buildThreadColumn({bool compact = false}) {
     _ensureInboxStreams();
     final selectedTab = _tabCtrl.index;
     final streamLabel = _isHr
@@ -521,81 +559,123 @@ class _HrReachScreenState extends State<HrReachScreen>
         : _requesterStream ?? _messaging.streamHrThreadsForRequester(_uid);
 
     return Container(
-      color: kMsgBg,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0xFFD7E6DF)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x10206C52),
+            blurRadius: 22,
+            offset: Offset(0, 10),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
           // Header
-          Container(
-            color: AppColors.surface,
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-            child: Row(
-              children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: _kHrColor.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.support_agent_outlined,
-                    size: 18,
-                    color: _kHrColor,
-                  ),
+          AnimatedBuilder(
+            animation: _ambientCtrl,
+            builder: (context, child) => CustomPaint(
+              painter: _HrHeaderPainter(progress: _ambientCtrl.value),
+              child: child,
+            ),
+            child: Container(
+              padding: EdgeInsets.fromLTRB(20, compact ? 18 : 20, 16, 18),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [_kHrDeep, Color(0xFF2F8B69)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _isHr ? 'HR Request Inbox' : 'Reach HR',
-                        style: AppText.h3,
-                      ),
-                      Text(
-                        _isHr
-                            ? 'Employee support requests'
-                            : 'Contact HR for support',
-                        style: AppText.label.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (!_isHr && _messaging.canCreateReachHr(widget.role))
-                  GestureDetector(
-                    onTap: _newHrRequest,
-                    child: Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: _kHrColor,
-                        borderRadius: BorderRadius.circular(19),
-                      ),
-                      child: const Icon(
-                        Icons.add,
-                        size: 18,
-                        color: Colors.white,
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 50,
+                    height: 50,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.18),
                       ),
                     ),
+                    child: const Icon(
+                      Icons.support_agent_outlined,
+                      size: 25,
+                      color: Colors.white,
+                    ),
                   ),
-              ],
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _isHr ? 'HR Request Inbox' : 'Reach HR',
+                          style: AppText.h3.copyWith(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          _isHr
+                              ? 'Claim, reply, and close support requests'
+                              : 'Private support from your HR team',
+                          style: AppText.label.copyWith(
+                            color: const Color(0xFFD7EEE5),
+                            letterSpacing: 0,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (!_isHr && _messaging.canCreateReachHr(widget.role))
+                    Tooltip(
+                      message: 'New HR request',
+                      child: _IconActionButton(
+                        icon: Icons.add_rounded,
+                        onTap: _newHrRequest,
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
 
           // Tabs
           Container(
-            color: AppColors.surface,
+            margin: const EdgeInsets.fromLTRB(14, 13, 14, 8),
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF0F6F3),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: const Color(0xFFDCE8E3)),
+            ),
             child: TabBar(
               controller: _tabCtrl,
-              labelColor: _kHrColor,
+              dividerColor: Colors.transparent,
+              indicatorSize: TabBarIndicatorSize.tab,
+              indicator: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(7),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x10206C52),
+                    blurRadius: 8,
+                    offset: Offset(0, 3),
+                  ),
+                ],
+              ),
+              labelColor: _kHrDeep,
               unselectedLabelColor: AppColors.textSecondary,
-              indicatorColor: _kHrColor,
-              indicatorWeight: 2.5,
-              isScrollable: true,
+              isScrollable: false,
               labelStyle: AppText.bodySmall.copyWith(
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w800,
               ),
               tabs: _isHr
                   ? const [
@@ -681,11 +761,17 @@ class _HrReachScreenState extends State<HrReachScreen>
                   children: List.generate(count, (idx) {
                     final items = tabData(idx);
                     if (items.isEmpty) {
-                      return const Center(
-                        child: Text('No threads', style: AppText.bodySmall),
+                      return _ThreadEmptyState(
+                        closed: (!_isHr && idx == 1) || (_isHr && idx == 2),
+                        canCreate:
+                            !_isHr &&
+                            idx == 0 &&
+                            _messaging.canCreateReachHr(widget.role),
+                        onCreate: _newHrRequest,
                       );
                     }
                     return ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 14),
                       itemCount: items.length,
                       itemBuilder: (context, i) {
                         final t = items[i];
@@ -741,28 +827,31 @@ class _HrReachScreenState extends State<HrReachScreen>
                           );
                         }
 
-                        return ThreadTile(
-                          name: title,
-                          role: role,
-                          preview: preview,
-                          time: fmtTime(t.updatedAt, _dateFmt),
-                          unread: unread,
-                          selected: _selected?.id == t.id,
-                          trailing: trailingWidget,
-                          onTap: claimedByOther
-                              ? () {}
-                              : () async {
-                                  OfficeSuiteLogger.hr(
-                                    'HrReachScreen thread tap threadId=${t.id} uid=$_uid tab=$idx '
-                                    'status=${t.status} assignedHrId=${t.assignedHrId} unreadHr=${t.unreadHr} unreadRequester=${t.unreadRequester}',
-                                  );
-                                  setState(() => _selected = t);
-                                  await _messaging.markHrThreadRead(
-                                    threadId: t.id,
-                                    isHr: _isHr,
-                                    userId: _uid,
-                                  );
-                                },
+                        return _AnimatedThreadShell(
+                          index: i,
+                          child: ThreadTile(
+                            name: title,
+                            role: role,
+                            preview: preview,
+                            time: fmtTime(t.updatedAt, _dateFmt),
+                            unread: unread,
+                            selected: _selected?.id == t.id,
+                            trailing: trailingWidget,
+                            onTap: claimedByOther
+                                ? () {}
+                                : () async {
+                                    OfficeSuiteLogger.hr(
+                                      'HrReachScreen thread tap threadId=${t.id} uid=$_uid tab=$idx '
+                                      'status=${t.status} assignedHrId=${t.assignedHrId} unreadHr=${t.unreadHr} unreadRequester=${t.unreadRequester}',
+                                    );
+                                    setState(() => _selected = t);
+                                    await _messaging.markHrThreadRead(
+                                      threadId: t.id,
+                                      isHr: _isHr,
+                                      userId: _uid,
+                                    );
+                                  },
+                          ),
                         );
                       },
                     );
@@ -947,48 +1036,560 @@ class _HrReachScreenState extends State<HrReachScreen>
   }
 
   Widget _buildEmptyState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 80,
-            height: 80,
-            decoration: BoxDecoration(
-              color: _kHrColor.withValues(alpha: 0.08),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.support_agent_outlined,
-              size: 36,
-              color: _kHrColor,
-            ),
+    return _HrWelcomeState(
+      isHr: _isHr,
+      canCreate: !_isHr && _messaging.canCreateReachHr(widget.role),
+      onCreate: _newHrRequest,
+    );
+  }
+}
+
+class PremiumPanelLegacyUnused extends StatelessWidget {
+  const PremiumPanelLegacyUnused({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.9)),
+        boxShadow: AppShadow.modal,
+      ),
+      child: child,
+    );
+  }
+}
+
+class HrWorkspacePainterLegacyUnused extends CustomPainter {
+  const HrWorkspacePainterLegacyUnused({required this.progress});
+
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.1
+      ..color = _kHrColor.withValues(alpha: 0.08);
+    final drift = math.sin(progress * math.pi * 2) * 10;
+
+    canvas.drawCircle(Offset(size.width - 120 + drift, 90), 88, paint);
+    canvas.drawCircle(Offset(84, size.height - 80 - drift), 118, paint);
+
+    final linePaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..color = _kHrDeep.withValues(alpha: 0.045);
+    final path = Path()
+      ..moveTo(size.width * 0.52, 0)
+      ..quadraticBezierTo(
+        size.width * 0.68,
+        size.height * 0.16 + drift,
+        size.width,
+        size.height * 0.18,
+      );
+    canvas.drawPath(path, linePaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant HrWorkspacePainterLegacyUnused oldDelegate) {
+    return oldDelegate.progress != progress;
+  }
+}
+
+// ─── HR Status chip ───────────────────────────────────────────────────────────
+
+class _PremiumPanel extends StatelessWidget {
+  const _PremiumPanel({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0xFFD7E6DF)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x12206C52),
+            blurRadius: 28,
+            offset: Offset(0, 14),
           ),
-          const SizedBox(height: 16),
-          Text(_isHr ? 'HR Request Inbox' : 'Reach HR', style: AppText.h2),
-          const SizedBox(height: 6),
-          Text(
-            _isHr
-                ? 'Select a request to respond'
-                : 'Submit a request or select a thread',
-            style: AppText.bodySmall.copyWith(color: AppColors.textSecondary),
-          ),
-          if (!_isHr && _messaging.canCreateReachHr(widget.role)) ...[
-            const SizedBox(height: 20),
-            FilledButton.icon(
-              onPressed: _newHrRequest,
-              icon: const Icon(Icons.add, size: 16),
-              label: const Text('New HR Request'),
-              style: FilledButton.styleFrom(backgroundColor: _kHrColor),
-            ),
-          ],
         ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: child,
+    );
+  }
+}
+
+class _IconActionButton extends StatefulWidget {
+  const _IconActionButton({required this.icon, required this.onTap});
+
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  State<_IconActionButton> createState() => _IconActionButtonState();
+}
+
+class _IconActionButtonState extends State<_IconActionButton> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedScale(
+          scale: _hovered ? 1.06 : 1,
+          duration: AppDuration.fast,
+          child: Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(8),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x26000000),
+                  blurRadius: 12,
+                  offset: Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Icon(widget.icon, size: 21, color: _kHrDeep),
+          ),
+        ),
       ),
     );
   }
 }
 
-// ─── HR Status chip ───────────────────────────────────────────────────────────
+class _AnimatedThreadShell extends StatefulWidget {
+  const _AnimatedThreadShell({required this.index, required this.child});
+
+  final int index;
+  final Widget child;
+
+  @override
+  State<_AnimatedThreadShell> createState() => _AnimatedThreadShellState();
+}
+
+class _AnimatedThreadShellState extends State<_AnimatedThreadShell>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _opacity;
+  late final Animation<Offset> _slide;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 360),
+    );
+    _opacity = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
+    _slide = Tween<Offset>(
+      begin: const Offset(0, 0.08),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
+    Future.delayed(
+      Duration(milliseconds: (widget.index * 35).clamp(0, 220)),
+      () {
+        if (mounted) _controller.forward();
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _opacity,
+      child: SlideTransition(position: _slide, child: widget.child),
+    );
+  }
+}
+
+class _HrWorkspacePainter extends CustomPainter {
+  const _HrWorkspacePainter({required this.progress});
+
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.1
+      ..color = _kHrColor.withValues(alpha: 0.07);
+    final y = 86 + math.sin(progress * math.pi * 2) * 10;
+    canvas.drawCircle(Offset(size.width - 120, y), 96, paint);
+    canvas.drawCircle(Offset(size.width - 120, y), 44, paint);
+    canvas.drawCircle(Offset(24, size.height - 72), 128, paint);
+  }
+
+  @override
+  bool shouldRepaint(_HrWorkspacePainter oldDelegate) =>
+      oldDelegate.progress != progress;
+}
+
+class _HrHeaderPainter extends CustomPainter {
+  const _HrHeaderPainter({required this.progress});
+
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final ring = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2
+      ..color = Colors.white.withValues(alpha: 0.09);
+    final glow = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round
+      ..color = Colors.white.withValues(alpha: 0.22);
+
+    canvas.drawCircle(Offset(size.width - 40, -10), 86, ring);
+    canvas.drawCircle(Offset(size.width - 40, -10), 42, ring);
+
+    final path = Path()
+      ..moveTo(size.width * 0.58, size.height * 0.25)
+      ..lineTo(size.width * 0.78, size.height * 0.25)
+      ..quadraticBezierTo(
+        size.width * 0.88,
+        size.height * 0.25,
+        size.width * 0.88,
+        size.height * 0.68,
+      );
+    canvas.drawPath(path, ring);
+
+    final metric = path.computeMetrics().first;
+    final distance = metric.length * progress;
+    canvas.drawPath(
+      metric.extractPath(
+        math.max(0, distance - 42),
+        math.min(metric.length, distance),
+      ),
+      glow,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_HrHeaderPainter oldDelegate) =>
+      oldDelegate.progress != progress;
+}
+
+class _ThreadEmptyState extends StatefulWidget {
+  const _ThreadEmptyState({
+    required this.closed,
+    required this.canCreate,
+    required this.onCreate,
+  });
+
+  final bool closed;
+  final bool canCreate;
+  final VoidCallback onCreate;
+
+  @override
+  State<_ThreadEmptyState> createState() => _ThreadEmptyStateState();
+}
+
+class _ThreadEmptyStateState extends State<_ThreadEmptyState>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1800),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final title = widget.closed ? 'No closed requests' : 'No HR requests';
+    final subtitle = widget.closed
+        ? 'Resolved conversations will appear here.'
+        : 'New support conversations will appear here.';
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        return Transform.translate(
+          offset: Offset(0, -3 * _controller.value),
+          child: child,
+        );
+      },
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.border),
+            boxShadow: AppShadow.card,
+          ),
+          child: Column(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: _kHrColor.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Icon(
+                  widget.closed
+                      ? Icons.verified_outlined
+                      : Icons.support_agent_outlined,
+                  color: _kHrColor,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: AppText.h3.copyWith(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                subtitle,
+                textAlign: TextAlign.center,
+                style: AppText.bodySmall,
+              ),
+              if (widget.canCreate) ...[
+                const SizedBox(height: 14),
+                FilledButton.icon(
+                  onPressed: widget.onCreate,
+                  icon: const Icon(Icons.add, size: 16),
+                  label: const Text('New HR Request'),
+                  style: FilledButton.styleFrom(backgroundColor: _kHrColor),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HrWelcomeState extends StatefulWidget {
+  const _HrWelcomeState({
+    required this.isHr,
+    required this.canCreate,
+    required this.onCreate,
+  });
+
+  final bool isHr;
+  final bool canCreate;
+  final VoidCallback onCreate;
+
+  @override
+  State<_HrWelcomeState> createState() => _HrWelcomeStateState();
+}
+
+class _HrWelcomeStateState extends State<_HrWelcomeState>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2400),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Color(0xFFF8FCFA), Color(0xFFEAF5F1)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: Center(
+        child: AnimatedBuilder(
+          animation: _controller,
+          builder: (context, child) {
+            return Transform.translate(
+              offset: Offset(0, -4 * _controller.value),
+              child: child,
+            );
+          },
+          child: Container(
+            width: 560,
+            margin: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(30),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: _kHrColor.withValues(alpha: 0.14)),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x18206C52),
+                  blurRadius: 34,
+                  offset: Offset(0, 18),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Container(
+                      width: 112,
+                      height: 112,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: _kHrColor.withValues(alpha: 0.06),
+                      ),
+                    ),
+                    Container(
+                      width: 78,
+                      height: 78,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFFE5F8EF), Color(0xFFD6F0E8)],
+                        ),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: _kHrColor.withValues(alpha: 0.14),
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.support_agent_outlined,
+                        color: _kHrColor,
+                        size: 40,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  widget.isHr ? 'HR Support Desk' : 'Reach HR',
+                  style: AppText.h1.copyWith(fontWeight: FontWeight.w900),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  widget.isHr
+                      ? 'Select an employee request to claim, reply, or close.'
+                      : 'Start a private support request or select an existing conversation.',
+                  textAlign: TextAlign.center,
+                  style: AppText.body.copyWith(
+                    color: AppColors.textSecondary,
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.center,
+                  children: const [
+                    _HrWelcomePill(icon: Icons.lock_outline, label: 'Private'),
+                    _HrWelcomePill(
+                      icon: Icons.bolt_outlined,
+                      label: 'Fast support',
+                    ),
+                    _HrWelcomePill(
+                      icon: Icons.forum_outlined,
+                      label: 'Threaded replies',
+                    ),
+                  ],
+                ),
+                if (widget.canCreate) ...[
+                  const SizedBox(height: 22),
+                  FilledButton.icon(
+                    onPressed: widget.onCreate,
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('New HR Request'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _kHrColor,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 22,
+                        vertical: 14,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HrWelcomePill extends StatelessWidget {
+  const _HrWelcomePill({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+      decoration: BoxDecoration(
+        color: _kHrColor.withValues(alpha: 0.09),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: _kHrColor),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: AppText.label.copyWith(
+              color: _kHrDeep,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class _HrStatusChip extends StatelessWidget {
   const _HrStatusChip({required this.status, this.small = false});

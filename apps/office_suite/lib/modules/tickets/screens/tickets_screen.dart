@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:office_suite/models/ticket_model.dart';
 import 'package:office_suite/services/tickets_service.dart';
+import 'package:office_suite/theme/app_theme.dart';
 
 class TicketsScreen extends StatefulWidget {
   const TicketsScreen({super.key});
@@ -12,8 +13,31 @@ class TicketsScreen extends StatefulWidget {
   State<TicketsScreen> createState() => _TicketsScreenState();
 }
 
-class _TicketsScreenState extends State<TicketsScreen> {
+class _TicketsScreenState extends State<TicketsScreen>
+    with TickerProviderStateMixin {
   TicketModel? _selectedTicket;
+  late final AnimationController _entranceController;
+  late final AnimationController _ambientController;
+
+  @override
+  void initState() {
+    super.initState();
+    _entranceController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1100),
+    )..forward();
+    _ambientController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 7),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _entranceController.dispose();
+    _ambientController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -47,6 +71,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
                   tickets: tickets,
                   selectedTicketId: selected?.id,
                   service: service,
+                  entranceAnimation: _entranceController,
                   onSelect: (ticket) {
                     Navigator.of(context).push(
                       MaterialPageRoute<void>(
@@ -68,6 +93,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
                       tickets: tickets,
                       selectedTicketId: selected?.id,
                       service: service,
+                      entranceAnimation: _entranceController,
                       onSelect: (ticket) {
                         setState(() => _selectedTicket = ticket);
                       },
@@ -81,6 +107,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
                             ticket: selected,
                             service: service,
                             embedInScaffold: false,
+                            ambientAnimation: _ambientController,
                           ),
                   ),
                 ],
@@ -120,25 +147,39 @@ class _TicketsListPane extends StatelessWidget {
     required this.tickets,
     required this.selectedTicketId,
     required this.service,
+    required this.entranceAnimation,
     required this.onSelect,
   });
 
   final List<TicketModel> tickets;
   final String? selectedTicketId;
   final TicketsService service;
+  final Animation<double> entranceAnimation;
   final ValueChanged<TicketModel> onSelect;
 
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: BoxDecoration(color: Colors.grey.shade50),
+      decoration: const BoxDecoration(color: AppColors.background),
       child: Column(
         children: [
           Container(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+            margin: const EdgeInsets.fromLTRB(16, 16, 10, 8),
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
             decoration: BoxDecoration(
-              color: Colors.white,
-              border: Border(bottom: BorderSide(color: Colors.grey.shade200)),
+              gradient: const LinearGradient(
+                colors: [Color(0xFF0E4B3B), Color(0xFF2E8363)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.primary.withValues(alpha: 0.22),
+                  blurRadius: 24,
+                  offset: const Offset(0, 10),
+                ),
+              ],
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -149,12 +190,15 @@ class _TicketsListPane extends StatelessWidget {
                       width: 44,
                       height: 44,
                       decoration: BoxDecoration(
-                        color: Colors.brown.shade100,
+                        color: Colors.white.withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.18),
+                        ),
                       ),
-                      child: Icon(
+                      child: const Icon(
                         Icons.support_agent,
-                        color: Colors.brown.shade700,
+                        color: Colors.white,
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -165,13 +209,16 @@ class _TicketsListPane extends StatelessWidget {
                           Text(
                             'Chat Support',
                             style: Theme.of(context).textTheme.titleLarge
-                                ?.copyWith(fontWeight: FontWeight.w700),
+                                ?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             '${tickets.length} active support threads',
                             style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(color: Colors.grey.shade700),
+                                ?.copyWith(color: Colors.white70),
                           ),
                         ],
                       ),
@@ -183,7 +230,7 @@ class _TicketsListPane extends StatelessWidget {
                   'Open a thread to reply, update status, and use predefined support messages.',
                   style: Theme.of(
                     context,
-                  ).textTheme.bodySmall?.copyWith(color: Colors.grey.shade600),
+                  ).textTheme.bodySmall?.copyWith(color: Colors.white70),
                 ),
               ],
             ),
@@ -200,6 +247,14 @@ class _TicketsListPane extends StatelessWidget {
                   ticket: ticket,
                   service: service,
                   isSelected: isSelected,
+                  animation: CurvedAnimation(
+                    parent: entranceAnimation,
+                    curve: Interval(
+                      (index * 0.055).clamp(0.0, 0.55),
+                      ((index * 0.055) + 0.42).clamp(0.42, 1.0),
+                      curve: Curves.easeOutCubic,
+                    ),
+                  ),
                   onTap: () => onSelect(ticket),
                 );
               },
@@ -216,6 +271,7 @@ class _TicketListCard extends StatelessWidget {
     required this.ticket,
     required this.service,
     required this.isSelected,
+    required this.animation,
     required this.onTap,
   });
 
@@ -229,120 +285,148 @@ class _TicketListCard extends StatelessWidget {
   final TicketModel ticket;
   final TicketsService service;
   final bool isSelected;
+  final Animation<double> animation;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: isSelected ? const Color(0xFFF3ECE5) : Colors.white,
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
+    return FadeTransition(
+      opacity: animation,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(-0.08, 0),
+          end: Offset.zero,
+        ).animate(animation),
+        child: Material(
+          color: isSelected ? const Color(0xFFEAF6F0) : Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          child: InkWell(
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: isSelected ? Colors.brown.shade300 : Colors.grey.shade200,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.03),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  CircleAvatar(
-                    backgroundColor: _statusColor(ticket.statusLabel),
-                    child: const Icon(
-                      Icons.support_agent,
-                      color: Colors.white,
-                      size: 18,
-                    ),
+            onTap: onTap,
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: isSelected ? AppColors.primary : AppColors.border,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: isSelected
+                        ? AppColors.primary.withValues(alpha: 0.14)
+                        : Colors.black.withValues(alpha: 0.04),
+                    blurRadius: isSelected ? 18 : 12,
+                    offset: const Offset(0, 6),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          ticket.subject,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 15,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          ticket.ticketDisplayCode,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: Colors.grey.shade700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  _StatusBadge(statusLabel: ticket.statusLabel),
                 ],
               ),
-              const SizedBox(height: 10),
-              Text(
-                '${ticket.queueLabel} • ${ticket.requesterSummary}',
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                ticket.preview,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: Colors.grey.shade800),
-              ),
-              const SizedBox(height: 14),
-              DropdownButtonFormField<String>(
-                initialValue: _statusKeys.contains(ticket.statusKey)
-                    ? ticket.statusKey
-                    : 'open',
-                decoration: const InputDecoration(
-                  isDense: true,
-                  labelText: 'Status',
-                  border: OutlineInputBorder(),
-                ),
-                items: _statusKeys
-                    .map(
-                      (key) => DropdownMenuItem<String>(
-                        value: key,
-                        child: Text(TicketModel.statusLabelFromKey(key)),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (value) async {
-                  if (value == null) return;
-                  try {
-                    await service.setThreadStatus(ticket.id, value);
-                  } catch (_) {
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Could not update ticket status.'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      CircleAvatar(
+                        backgroundColor: _statusColor(ticket.statusLabel),
+                        child: const Icon(
+                          Icons.support_agent,
+                          color: Colors.white,
+                          size: 18,
                         ),
-                      );
-                    }
-                  }
-                },
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              ticket.subject,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 15,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              ticket.ticketDisplayCode,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Colors.grey.shade700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      _StatusBadge(statusLabel: ticket.statusLabel),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    '${ticket.queueLabel} • ${ticket.requesterSummary}',
+                    style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    ticket.preview,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Icon(
+                        isSelected
+                            ? Icons.mark_chat_read_outlined
+                            : Icons.chat_bubble_outline_rounded,
+                        size: 16,
+                        color: isSelected
+                            ? AppColors.primary
+                            : AppColors.textSecondary,
+                      ),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          isSelected
+                              ? 'Active conversation'
+                              : 'Open conversation',
+                          style: AppText.label.copyWith(
+                            color: isSelected
+                                ? AppColors.primary
+                                : AppColors.textSecondary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      _TicketStatusControl(
+                        statusKey: _statusKeys.contains(ticket.statusKey)
+                            ? ticket.statusKey
+                            : 'open',
+                        statusKeys: _statusKeys,
+                        onSelected: (value) async {
+                          try {
+                            await service.setThreadStatus(ticket.id, value);
+                          } catch (_) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Could not update ticket status.',
+                                  ),
+                                ),
+                              );
+                            }
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -356,7 +440,7 @@ class _TicketListCard extends StatelessWidget {
       case 'In Progress':
         return Colors.blue;
       case 'Resolved':
-        return Colors.green;
+        return AppColors.success;
       case 'Closed':
         return Colors.grey;
       default:
@@ -386,11 +470,13 @@ class _TicketConversationScaffold extends StatefulWidget {
     required this.ticket,
     required this.service,
     required this.embedInScaffold,
+    this.ambientAnimation,
   });
 
   final TicketModel ticket;
   final TicketsService service;
   final bool embedInScaffold;
+  final Animation<double>? ambientAnimation;
 
   @override
   State<_TicketConversationScaffold> createState() =>
@@ -440,13 +526,16 @@ class _TicketConversationScaffoldState
 
     final body = Column(
       children: [
-        _TicketConversationHeader(ticket: widget.ticket),
+        _TicketConversationHeader(
+          ticket: widget.ticket,
+          animation: widget.ambientAnimation,
+        ),
         Expanded(
           child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
             stream: threadRef.snapshots(),
             builder: (context, snapshot) {
               return Padding(
-                padding: const EdgeInsets.fromLTRB(6, 5, 6, 6),
+                padding: const EdgeInsets.fromLTRB(10, 10, 16, 16),
                 child: Column(
                   children: [
                     Expanded(
@@ -454,7 +543,8 @@ class _TicketConversationScaffoldState
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: Colors.grey.shade200),
+                          border: Border.all(color: AppColors.border),
+                          boxShadow: AppShadow.card,
                         ),
                         child: Column(
                           children: [
@@ -467,6 +557,20 @@ class _TicketConversationScaffoldState
                               ),
                               child: Row(
                                 children: [
+                                  Container(
+                                    width: 38,
+                                    height: 38,
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFEAF6F0),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: const Icon(
+                                      Icons.forum_outlined,
+                                      color: AppColors.primary,
+                                      size: 19,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
                                   Expanded(
                                     child: Text(
                                       'Conversation',
@@ -512,11 +616,7 @@ class _TicketConversationScaffoldState
                                       }
                                       final docs = snap.data!.docs;
                                       if (docs.isEmpty) {
-                                        return const Center(
-                                          child: Text(
-                                            'No messages yet. Start the support conversation.',
-                                          ),
-                                        );
+                                        return const _EmptyConversationState();
                                       }
 
                                       WidgetsBinding.instance
@@ -556,16 +656,46 @@ class _TicketConversationScaffoldState
                                       minLines: 3,
                                       maxLines: 6,
                                       onSubmitted: (_) => _send(),
-                                      decoration: const InputDecoration(
+                                      decoration: InputDecoration(
                                         labelText: 'Reply to ticket',
                                         hintText:
                                             'Type a reply for the fabricator or homeowner',
-                                        border: OutlineInputBorder(),
+                                        prefixIcon: const Padding(
+                                          padding: EdgeInsets.only(bottom: 48),
+                                          child: Icon(
+                                            Icons.chat_bubble_outline_rounded,
+                                            color: AppColors.primary,
+                                          ),
+                                        ),
+                                        filled: true,
+                                        fillColor: const Color(0xFFF7FAF8),
+                                        border: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            18,
+                                          ),
+                                          borderSide: const BorderSide(
+                                            color: AppColors.border,
+                                          ),
+                                        ),
+                                        enabledBorder: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            18,
+                                          ),
+                                          borderSide: const BorderSide(
+                                            color: AppColors.border,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
                                   const SizedBox(width: 12),
                                   FilledButton.icon(
+                                    style: FilledButton.styleFrom(
+                                      minimumSize: const Size(112, 54),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(16),
+                                      ),
+                                    ),
                                     onPressed: _sending ? null : _send,
                                     icon: _sending
                                         ? const SizedBox(
@@ -599,7 +729,7 @@ class _TicketConversationScaffoldState
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F4F0),
+      backgroundColor: AppColors.background,
       appBar: AppBar(title: const Text('Chat Support')),
       body: body,
     );
@@ -637,41 +767,99 @@ class _TicketConversationScaffoldState
 }
 
 class _TicketConversationHeader extends StatelessWidget {
-  const _TicketConversationHeader({required this.ticket});
+  const _TicketConversationHeader({required this.ticket, this.animation});
 
   final TicketModel ticket;
+  final Animation<double>? animation;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(24, 24, 24, 18),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Colors.brown.shade700, const Color(0xFF83614C)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  ticket.subject,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
+    final effectiveAnimation = animation ?? const AlwaysStoppedAnimation(0.5);
+    return AnimatedBuilder(
+      animation: effectiveAnimation,
+      builder: (context, _) {
+        final value = effectiveAnimation.value;
+        return Container(
+          margin: const EdgeInsets.fromLTRB(10, 16, 16, 0),
+          padding: const EdgeInsets.fromLTRB(22, 22, 22, 20),
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF0E4B3B), Color(0xFF2E8363)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.primary.withValues(alpha: 0.2),
+                blurRadius: 24,
+                offset: const Offset(0, 10),
               ),
             ],
           ),
-        ],
-      ),
+          child: Stack(
+            children: [
+              Positioned(
+                right: -28 + (value * 24),
+                top: -62,
+                child: const _SupportRing(size: 150),
+              ),
+              Positioned(
+                right: 78 - (value * 18),
+                bottom: -70,
+                child: const _SupportRing(size: 120),
+              ),
+              Row(
+                children: [
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.18),
+                      ),
+                    ),
+                    child: const Icon(
+                      Icons.headset_mic_rounded,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          ticket.subject,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.headlineSmall
+                              ?.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                              ),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          '${ticket.ticketDisplayCode}  •  ${ticket.requesterSummary}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white70),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  _StatusBadge(statusLabel: ticket.statusLabel),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -712,9 +900,9 @@ class _CollapsibleQuickRepliesState extends State<_CollapsibleQuickReplies> {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: const Color(0xFFF7F4F0),
+        color: const Color(0xFFF3F8F5),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: const Color(0xFFD9E8E0)),
       ),
       child: ExpansionTile(
         tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
@@ -747,6 +935,13 @@ class _CollapsibleQuickRepliesState extends State<_CollapsibleQuickReplies> {
             children: widget.replies
                 .map(
                   (reply) => ActionChip(
+                    avatar: const Icon(
+                      Icons.bolt_rounded,
+                      size: 16,
+                      color: AppColors.primary,
+                    ),
+                    backgroundColor: Colors.white,
+                    side: const BorderSide(color: AppColors.border),
                     label: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 280),
                       child: Text(
@@ -793,7 +988,7 @@ class _TicketMessageTile extends StatelessWidget {
           maxWidth: MediaQuery.of(context).size.width * 0.42,
         ),
         decoration: BoxDecoration(
-          color: isCx ? Colors.brown.shade700 : Colors.grey.shade200,
+          color: isCx ? const Color(0xFF237257) : const Color(0xFFF1F5F3),
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(16),
             topRight: const Radius.circular(16),
@@ -818,6 +1013,170 @@ class _TicketMessageTile extends StatelessWidget {
                 color: isCx ? Colors.white70 : Colors.grey.shade600,
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SupportRing extends StatelessWidget {
+  const _SupportRing({required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: Colors.white.withValues(alpha: 0.1),
+            width: 2,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyConversationState extends StatelessWidget {
+  const _EmptyConversationState();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 68,
+            height: 68,
+            decoration: BoxDecoration(
+              color: const Color(0xFFEAF6F0),
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: const Icon(
+              Icons.forum_outlined,
+              color: AppColors.primary,
+              size: 30,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'Start the conversation',
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'No messages yet. Use a quick reply or write a personal response.',
+            style: TextStyle(color: AppColors.textSecondary),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TicketStatusControl extends StatelessWidget {
+  const _TicketStatusControl({
+    required this.statusKey,
+    required this.statusKeys,
+    required this.onSelected,
+  });
+
+  final String statusKey;
+  final List<String> statusKeys;
+  final ValueChanged<String> onSelected;
+
+  Color _colorFor(String key) {
+    return switch (key) {
+      'open' => AppColors.warning,
+      'pending' => AppColors.info,
+      'resolved' => AppColors.success,
+      'closed' => AppColors.textSecondary,
+      _ => AppColors.textSecondary,
+    };
+  }
+
+  IconData _iconFor(String key) {
+    return switch (key) {
+      'open' => Icons.radio_button_checked_rounded,
+      'pending' => Icons.schedule_rounded,
+      'resolved' => Icons.check_circle_rounded,
+      'closed' => Icons.lock_outline_rounded,
+      _ => Icons.circle_outlined,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = _colorFor(statusKey);
+    return PopupMenuButton<String>(
+      tooltip: 'Change ticket status',
+      elevation: 12,
+      color: Colors.white,
+      surfaceTintColor: Colors.white,
+      offset: const Offset(0, 42),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: AppColors.border),
+      ),
+      onSelected: onSelected,
+      itemBuilder: (context) => statusKeys
+          .map(
+            (key) => PopupMenuItem<String>(
+              value: key,
+              height: 44,
+              child: Row(
+                children: [
+                  Icon(_iconFor(key), size: 17, color: _colorFor(key)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      TicketModel.statusLabelFromKey(key),
+                      style: AppText.bodySmall.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  if (key == statusKey)
+                    const Icon(
+                      Icons.check_rounded,
+                      size: 17,
+                      color: AppColors.primary,
+                    ),
+                ],
+              ),
+            ),
+          )
+          .toList(growable: false),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: .09),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: color.withValues(alpha: .18)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(_iconFor(statusKey), size: 15, color: color),
+            const SizedBox(width: 6),
+            Text(
+              'Change status',
+              style: AppText.label.copyWith(
+                color: color,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Icon(Icons.expand_more_rounded, size: 16, color: color),
           ],
         ),
       ),
@@ -864,7 +1223,7 @@ class _TicketDetailPlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: const BoxDecoration(color: Color(0xFFF7F4F0)),
+      decoration: const BoxDecoration(color: AppColors.background),
       child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
