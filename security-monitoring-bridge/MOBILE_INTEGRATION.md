@@ -74,7 +74,7 @@ void main() async {
   
   // Get backend URL from your deployment
   const String backendUrl = 'https://monitoring-backend-xxxxx.run.app';
-  const String apiKey = 'monitoring-sdk-default-key-change-in-production';
+  const String apiKey = '<MONITORING_SDK_API_KEY>';
   
   try {
     // Initialize error monitoring
@@ -108,7 +108,7 @@ void main() async {
   
   // Get backend URL from your deployment
   const String backendUrl = 'https://monitoring-backend-xxxxx.run.app';
-  const String apiKey = 'monitoring-sdk-default-key-change-in-production';
+  const String apiKey = '<MONITORING_SDK_API_KEY>';
   
   try {
     // Initialize error monitoring

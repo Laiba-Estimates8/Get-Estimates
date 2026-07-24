@@ -99,27 +99,17 @@ Optional Firestore config: app_config/home_owner_categories
 
 
 ================================================================================
-▼ MAIN CATEGORY: wardrobe_panels  |  Label: "Wardrobe & Panels"
+▼ LEGACY GROUPED CATEGORY: wardrobe_panels
 ================================================================================
 
-  Subcategories
-  -------------
-    kitchen_wardrobe    → Kitchen Wardrobe
-    clothing_wardrobe   → Clothing Wardrobe
-    aluminum_panel      → Aluminum Panel
+  Do not use this grouped parent for new uploads.
 
-  Tags used with this category
-  ----------------------------
-    • Subcategory names as labels: Kitchen Wardrobe, Clothing Wardrobe, Aluminum Panel
-    • styles: Modern, Traditional, Classic, Luxury
+  Use these direct category IDs and canonical tags instead:
+    kitchen_cabinets    → home_category:kitchen_cabinets
+    clothing_wardrobe   → home_category:clothing_wardrobe
+    wardrobe_panels     → home_category:wardrobe_panels
 
-  Structured tokens
-  -----------------
-    wardrobe_subcat:{id}     examples: wardrobe_subcat:kitchen_wardrobe,
-                                       wardrobe_subcat:clothing_wardrobe,
-                                       wardrobe_subcat:aluminum_panel
-    wardrobe_flow:{flowKind} examples: wardrobe_flow:kitchenWardrobe,
-                                       wardrobe_flow:clothingWardrobe
+  `wardrobe_subcat:*` and `wardrobe_flow:*` are legacy read-only tags.
 
 
 ================================================================================

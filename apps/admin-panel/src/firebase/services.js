@@ -48,8 +48,10 @@ import {
   magCategoryLabelForRow,
 } from "../utils/magDashboard.js";
 import {
+  homeownerCanonicalStorageFields,
+  homeownerCanonicalCategoryTag,
   homeownerPromotedCategoryForRow,
-  withCanonicalHomeownerCategoryTag,
+  withHomeownerCategoryContractTags,
 } from "../data/homeownerPromotedCategories.js";
 
 /** Enable with `VITE_DEBUG_UPLOAD=true` or in development builds (`import.meta.env.DEV`). */
@@ -3060,15 +3062,32 @@ export async function publishProductDraft(itemId, options = {}) {
   const description = String(draftData.descriptionText ?? draftData.description ?? "").trim();
   const descriptionHtml = normalizeDescriptionHtml(draftData.descriptionHtml, description);
   const promotedCategory = homeownerPromotedCategoryForRow(draftData);
-  const canonicalCategoryTag = promotedCategory ? `home_category:${promotedCategory.id}` : "";
-  const tags = withCanonicalHomeownerCategoryTag(
-    Array.isArray(draftData.tags) ? draftData.tags : draftData.tag ? [draftData.tag] : [],
+  const canonicalStorage = homeownerCanonicalStorageFields(
     promotedCategory?.id,
+    {
+      subCategoryId: draftData.subCategoryId,
+      subCategoryLabel:
+        draftData.subCategory ?? draftData.subCategoryLabel ?? "",
+    },
+  );
+  const canonicalCategoryTag = homeownerCanonicalCategoryTag(promotedCategory?.id);
+  const tags = withHomeownerCategoryContractTags(
+    Array.isArray(draftData.tags) ? draftData.tags : draftData.tag ? [draftData.tag] : [],
+    {
+      promotedId: promotedCategory?.id,
+      categoryId: draftData.categoryId,
+      subCategoryId: draftData.subCategoryId,
+    },
   );
   const draftPrimaryTag = String(draftData.tag ?? "").trim();
-  const primaryTag = draftPrimaryTag.toLowerCase().startsWith("home_category:")
-    ? canonicalCategoryTag || tags[0] || ""
-    : draftPrimaryTag || tags[0] || "";
+  const retainedPrimaryTag = tags.find(
+    (tag) => String(tag).trim().toLowerCase() === draftPrimaryTag.toLowerCase(),
+  );
+  const primaryTag =
+    retainedPrimaryTag ??
+    canonicalCategoryTag ??
+    tags[0] ??
+    "";
   const imageUrls = orderedDraftImageUrlsFromDoc(draftData);
   const primaryImageUrl = imageUrls[0] || "";
   const isArchitectureDraft =
@@ -3090,15 +3109,7 @@ export async function publishProductDraft(itemId, options = {}) {
     ...(Array.isArray(publishImages) ? { images: publishImages } : {}),
     tag: primaryTag,
     tags,
-    ...(promotedCategory
-      ? {
-          categoryId: promotedCategory.categoryId,
-          subCategoryId: promotedCategory.subCategoryId,
-          ...(promotedCategory.subCategoryId
-            ? { subCategory: promotedCategory.label, subCategoryLabel: promotedCategory.label }
-            : {}),
-        }
-      : {}),
+    ...(canonicalStorage ?? {}),
     description,
     descriptionText: description,
     descriptionHtml,
@@ -3992,8 +4003,10 @@ export async function uploadProduct(files, metadata = {}) {
     currency: metadata.currency ?? "PKR",
     tags: Array.isArray(metadata.tags) ? metadata.tags : [],
     categoryId: metadata.categoryId ?? "",
+    category: metadata.category ?? metadata.categoryLabel ?? "",
     categoryLabel: metadata.categoryLabel ?? "",
     subCategoryId: metadata.subCategoryId ?? "",
+    subCategory: metadata.subCategory ?? metadata.subCategoryLabel ?? "",
     subCategoryLabel: metadata.subCategoryLabel ?? "",
     materialId: metadata.materialId ?? "",
     imageCodes,
@@ -4160,15 +4173,42 @@ export async function syncProductsToGallery() {
     if (mirroredIds.has(pid)) { skipped++; continue; }
 
     const data = d.data();
-    const categoryId = String(data.categoryId ?? "").trim();
-    if (!categoryId) { skipped++; continue; }
+    const sourceCategoryId = String(data.categoryId ?? "").trim();
+    if (!sourceCategoryId) { skipped++; continue; }
 
-    const tags = Array.isArray(data.tags) ? data.tags : [];
+    const promotedCategory = homeownerPromotedCategoryForRow(data);
+    const canonicalStorage = homeownerCanonicalStorageFields(
+      promotedCategory?.id,
+      {
+        subCategoryId: data.subCategoryId,
+        subCategoryLabel: data.subCategory ?? data.subCategoryLabel ?? "",
+      },
+    );
+    const categoryId = canonicalStorage?.categoryId ?? sourceCategoryId;
+    const tags = withHomeownerCategoryContractTags(
+      Array.isArray(data.tags) ? data.tags : data.tag ? [data.tag] : [],
+      {
+        promotedId: promotedCategory?.id,
+        categoryId: sourceCategoryId,
+        subCategoryId: data.subCategoryId,
+      },
+    );
     const galleryImageUrls = productGalleryRefsFromDoc(data);
     const primaryUrl = galleryImageUrls[0] ?? pickProductPrimaryImageUrl(data);
 
-    const categoryLabel = data.categoryLabel || categoryId;
-    const subCategoryLabel = data.subCategoryLabel || data.subCategoryId || "";
+    const categoryLabel =
+      canonicalStorage?.categoryLabel ??
+      data.category ??
+      data.categoryLabel ??
+      categoryId;
+    const subCategoryId =
+      canonicalStorage?.subCategoryId ??
+      String(data.subCategoryId ?? "").trim();
+    const subCategoryLabel =
+      canonicalStorage?.subCategoryLabel ??
+      data.subCategory ??
+      data.subCategoryLabel ??
+      subCategoryId;
 
     const archKindsRaw = data.architectureImageKinds;
     const archKindsAligned =
@@ -4189,7 +4229,7 @@ export async function syncProductsToGallery() {
       category: categoryLabel,
       categoryId,
       subCategory: subCategoryLabel,
-      subCategoryId: String(data.subCategoryId ?? "").trim(),
+      subCategoryId,
       tag: tags.length ? tags[0] : subCategoryLabel || categoryLabel,
       tags,
       targetApps: ["homeowner"],

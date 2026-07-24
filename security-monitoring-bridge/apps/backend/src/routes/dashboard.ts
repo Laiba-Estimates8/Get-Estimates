@@ -638,7 +638,7 @@ router.get(
     }
 
     const redisHealthy = await isRedisConnected();
-    const redisEnabled = Boolean(process.env.REDIS_URL);
+    const redisEnabled = Boolean(process.env.REDIS_URL || process.env.UPSTASH_REDIS_URL);
     const redisStatus = redisEnabled ? (redisHealthy ? 'healthy' : 'degraded') : 'disabled';
 
     res.status(200).json({

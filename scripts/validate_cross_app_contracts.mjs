@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (relativePath) => fs.readFileSync(path.join(root, relativePath), "utf8");
@@ -18,17 +18,23 @@ const expected = contract.categories.map(({ id, label, categoryId, subCategoryId
 assert.equal(expected.length, contract.visibleCategoryCount, "Contract category count is inconsistent");
 assert.equal(new Set(expected.map((item) => item.id)).size, expected.length, "Contract category ids must be unique");
 
-const adminSource = read("apps/admin-panel/src/data/homeownerPromotedCategories.js");
-const adminBlock = adminSource.match(/HOMEOWNER_PROMOTED_CATEGORIES\s*=\s*\[([\s\S]*?)\n\];/)?.[1];
-assert.ok(adminBlock, "Unable to read admin homeowner categories");
-const adminCategories = [...adminBlock.matchAll(
-  /\{\s*id:\s*"([^"]+)",\s*label:\s*"([^"]+)",\s*categoryId:\s*"([^"]+)",\s*subCategoryId:\s*"([^"]*)"\s*\}/g,
-)].map((match) => ({
-  id: match[1],
-  label: match[2],
-  categoryId: match[3],
-  subCategoryId: match[4],
-}));
+const adminModulePath = path.join(
+  root,
+  "apps/admin-panel/src/data/homeownerPromotedCategories.js",
+);
+const { HOMEOWNER_PROMOTED_CATEGORIES } = await import(pathToFileURL(adminModulePath).href);
+assert.ok(
+  Array.isArray(HOMEOWNER_PROMOTED_CATEGORIES),
+  "Unable to read admin homeowner categories",
+);
+const adminCategories = HOMEOWNER_PROMOTED_CATEGORIES.map(
+  ({ id, label, categoryId, subCategoryId }) => ({
+    id,
+    label,
+    categoryId,
+    subCategoryId,
+  }),
+);
 assert.deepEqual(adminCategories, expected, "Admin category taxonomy drifted from the production contract");
 
 const dartSource = read("apps/homeowner-app/lib/shared/models/home_owner_category_map.dart");

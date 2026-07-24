@@ -67,6 +67,52 @@ Important fields:
 - product/gallery media references
 - updated and created timestamps
 
+Homeowner catalog routing uses a direct main-category `categoryId` as its
+primary identity. New writes must not store grouped parent IDs or labels such
+as `doors_gate` / Doors & Gate, `railings_grills` / Railings & Grills, or
+Wardrobe & Panels. Those values are read-only legacy compatibility inputs.
+
+| Homeowner category | Required `categoryId` | Optional filter `subCategoryId` |
+| --- | --- | --- |
+| Main Gates | `main_gate` | empty |
+| Entrance Doors | `entrance_door` | empty |
+| Room Doors | `room_door` | empty |
+| Windows | `windows` | Window type |
+| Railings | `railings` | empty |
+| Safety Grills | `safety_grills` | empty |
+| Kitchen Cabinets | `kitchen_cabinets` | empty |
+| Clothing Wardrobe | `clothing_wardrobe` | empty |
+| Wardrobe Panels | `wardrobe_panels` | empty |
+| Space Designer | `space_designer` | Room |
+| Ceilings | `ceilings` | Room |
+| Architecture | `architecture` | Plot size |
+
+The following tags are the canonical cross-app filter contract written by
+Admin and consumed by Homeowner:
+
+| Homeowner category | Canonical tag |
+| --- | --- |
+| Main Gates | `home_category:main_gate` |
+| Entrance Doors | `home_category:entrance_door` |
+| Room Doors | `home_category:room_door` |
+| Windows | `home_category:windows` |
+| Railings | `home_category:railings` |
+| Safety Grills | `home_category:safety_grills` |
+| Kitchen Cabinets | `home_category:kitchen_cabinets` |
+| Clothing Wardrobe | `home_category:clothing_wardrobe` |
+| Wardrobe Panels | `home_category:wardrobe_panels` |
+| Space Designer | `home_category:space_designer` |
+| Ceilings | `home_category:ceilings` |
+
+Windows, Space Designer, and Ceilings require their canonical `home_category:*`
+tag and also use namespaced filter tags. Architecture uses its namespaced plot
+filter without a canonical category tag. These filters are `window_type:*`, `window_panels:*`,
+`georgian_bar:*`, `georgian_bar_design:*`, `window_mesh:*`,
+`window_fly_mesh:*`, `space_room:*`, `ceiling_room:*`, and `exterior_plot:*`.
+Grouped parent tags, `wardrobe_subcat:*`, `wardrobe_flow:*`, and
+`railings_line:*` must not be written by current publishers. Legacy records
+containing them remain readable during migration.
+
 Required indexes:
 
 - `inspiration_gallery(category, createdAt desc)`

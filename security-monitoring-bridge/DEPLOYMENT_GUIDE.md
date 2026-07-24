@@ -72,6 +72,14 @@ npm install -g vercel
 vercel login
 ```
 
+For Git auto-deploy, configure the Vercel project root directory as:
+
+```text
+security-monitoring-bridge/apps/dashboard
+```
+
+The dashboard app includes `vercel.json` so Vercel uses `npm ci`, `npm run build`, and `.next` output consistently.
+
 ### 2.2 Deploy
 
 ```bash
@@ -94,14 +102,18 @@ NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=420021739984
 NEXT_PUBLIC_FIREBASE_APP_ID=1:420021739984:web:7050a2efe9950b671a99d5
 NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID=G-K5G5E1E6RD
 NEXT_PUBLIC_API_URL=https://monitoring-backend-xxxxx.run.app
-NEXT_PUBLIC_API_KEY=your-api-key
+MONITORING_BACKEND_URL=https://monitoring-backend-xxxxx.run.app
+MONITORING_DASHBOARD_API_KEY=your-dashboard-secret
+DASHBOARD_ADMIN_USERNAME=your-dashboard-admin
+DASHBOARD_ADMIN_PASSWORD=your-dashboard-password
+DASHBOARD_SESSION_SECRET=long-random-session-secret
 ```
 
 ### 2.4 Get Dashboard URL
 
-Dashboard will be deployed at:
+Dashboard should be deployed at:
 ```
-https://monitoring-bridge.vercel.app
+https://monitoring.getestimates.pk
 ```
 
 ---

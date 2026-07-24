@@ -101,7 +101,7 @@ You should see the monitoring dashboard with empty stats.
 # Report a test error
 curl -X POST http://localhost:8080/api/v1/errors/report \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer monitoring-sdk-default-key-change-in-production" \
+  -H "Authorization: Bearer <MONITORING_SDK_API_KEY>" \
   -d '{
     "message": "Test error from local setup",
     "severity": "high",
@@ -247,7 +247,7 @@ http://localhost:3000
 # Send a test error
 curl -X POST http://localhost:8080/api/v1/errors/report \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer monitoring-sdk-default-key-change-in-production" \
+  -H "Authorization: Bearer <MONITORING_SDK_API_KEY>" \
   -d '{
     "message": "Test error message",
     "severity": "critical",

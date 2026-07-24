@@ -11,6 +11,7 @@ import 'package:app/features/inspiration_gallery/data/repositories/inspiration_g
 import 'package:app/features/inspiration_gallery/data/support/inspiration_gallery_presentation_support.dart';
 import 'package:app/features/inspiration_gallery/data/stores/design_wishlist_store.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_item.dart';
+import 'package:app/features/inspiration_gallery/domain/support/homeowner_category_tag_contract.dart';
 import 'package:app/features/inspiration_gallery/domain/support/inspiration_user_visible_tags.dart';
 import 'package:app/features/inspiration_gallery/presentation/support/homeowner_inspiration_gallery_feature_access.dart';
 import 'package:app/features/inspiration_gallery/presentation/support/homeowner_inspiration_feature_access.dart';
@@ -386,8 +387,9 @@ class _HomeOwnerInspirationGalleryPageState
     _GalleryItemData item,
     String subCategoryId,
   ) {
-    return item.categoryId == 'doors_gate' &&
-        item.subCategoryId == subCategoryId;
+    return item.categoryId == subCategoryId ||
+        (item.categoryId == 'doors_gate' &&
+            item.subCategoryId == subCategoryId);
   }
 
   bool _matchesWardrobeSelection(
@@ -396,6 +398,15 @@ class _HomeOwnerInspirationGalleryPageState
     String flowLabel,
     String wardrobeSubCategoryId,
   ) {
+    final directCategoryId = switch (flowKind) {
+      'kitchenWardrobe' => 'kitchen_cabinets',
+      'clothingWardrobe' => 'clothing_wardrobe',
+      _ => '',
+    };
+    if (directCategoryId.isNotEmpty &&
+        item.categoryId.toLowerCase() == directCategoryId) {
+      return true;
+    }
     if (flowLabel.isNotEmpty) {
       final lower = flowLabel.toLowerCase();
       if (item.allTags.any((t) => t.toLowerCase() == lower)) return true;
@@ -415,6 +426,10 @@ class _HomeOwnerInspirationGalleryPageState
     _GalleryItemData item,
     String wardrobeSubCategoryId,
   ) {
+    if (item.categoryId.toLowerCase() == 'wardrobe_panels' &&
+        item.subCategoryId.trim().isEmpty) {
+      return true;
+    }
     final id = wardrobeSubCategoryId.trim().isEmpty
         ? 'aluminum_panel'
         : wardrobeSubCategoryId.trim();
@@ -428,6 +443,7 @@ class _HomeOwnerInspirationGalleryPageState
     final line = _routeRailingsGrillsLine.trim().toLowerCase();
     if (line.isEmpty) return true;
 
+    if (item.categoryId.trim().toLowerCase() == line) return true;
     if (item.subCategoryId.trim().toLowerCase() == line) return true;
 
     final needle = 'railings_line:$line';
@@ -688,37 +704,12 @@ class _HomeOwnerInspirationGalleryPageState
   bool _matchesPromotedCategory(
     _GalleryItemData item,
     String promotedCategoryId,
-  ) {
-    final canonicalTag = 'home_category:$promotedCategoryId';
-    if (item.allTags.any((tag) => tag.toLowerCase() == canonicalTag)) {
-      return true;
-    }
-    switch (promotedCategoryId) {
-      case 'main_gate':
-      case 'entrance_door':
-      case 'room_door':
-        return item.categoryId == 'doors_gate' &&
-            item.subCategoryId == promotedCategoryId;
-      case 'railings':
-      case 'safety_grills':
-        return HomeOwnerCategoryMap.isRailingsGrillsHubCategoryId(
-              item.categoryId,
-            ) &&
-            item.subCategoryId == promotedCategoryId;
-      case 'kitchen_wardrobe':
-      case 'clothing_wardrobe':
-      case 'aluminum_panel':
-        return item.categoryId == 'wardrobe_panels' &&
-            item.subCategoryId == promotedCategoryId;
-      case 'windows':
-      case 'space_designer':
-      case 'ceilings':
-      case 'architecture':
-        return item.categoryId == promotedCategoryId;
-      default:
-        return item.categoryId == promotedCategoryId;
-    }
-  }
+  ) => HomeownerCategoryTagContract.matchesPromotedCategory(
+    promotedCategoryId: promotedCategoryId,
+    categoryId: item.categoryId,
+    subCategoryId: item.subCategoryId,
+    tags: item.allTags,
+  );
 
   ({String categoryId, String subCategoryId, Set<String> tags})
   _routePresetFilters(

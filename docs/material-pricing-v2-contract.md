@@ -49,13 +49,15 @@ Products with a Georgian design must also include `georgian_bar:yes` and use Dou
 
 ## Mesh Tags
 
-- `window_mesh:yes`
-- `window_mesh:no`
+- Sliding Window: `window_mesh:yes` or `window_mesh:no`
+- Open Hinged Window: `window_fly_mesh:yes` or `window_fly_mesh:no`
 
-Mesh is an explicit product/homeowner choice and must not be inferred from panel count.
-Fixed Windows never expose or price a mesh option. Older pricing documents without
-`meshSlidingPkrSqft` use the Hinged mesh rate as a compatibility fallback until an
-admin saves distinct rates.
+Mesh is an explicit product/homeowner choice and must not be inferred from panel
+count. Sliding products use the standard mesh rate; Open Hinged products use the
+Zigzag Fly Mesh rate. Fixed Windows never expose or price a mesh option. Older
+hinged products carrying `window_mesh:*` remain readable as a compatibility
+fallback. Older pricing documents without `meshSlidingPkrSqft` use the Hinged
+mesh rate until an admin saves distinct rates.
 
 ## Window Product Classification Tags
 
@@ -68,6 +70,36 @@ admin saves distinct rates.
 - `window_panels:2`, `window_panels:3`, or `window_panels:4` for Sliding and Open Hinged products only
 
 Admin publishing requires one Window type and one glazing-availability value. Products supporting both glazing types default to Single Glaze in the Homeowner estimate unless `georgian_bar:yes` is present. Fixed products do not store panel-count tags.
+
+## Homeowner Product Category Tags
+
+Product-specific estimate rates in Inspiration Gallery use the following
+canonical category tags:
+
+- `home_category:main_gate`
+- `home_category:entrance_door`
+- `home_category:room_door`
+- `home_category:windows`
+- `home_category:railings`
+- `home_category:safety_grills`
+- `home_category:wardrobe_panels`
+- `home_category:space_designer`
+- `home_category:ceilings`
+
+Kitchen Cabinets (`home_category:kitchen_cabinets`) and Clothing Wardrobe
+(`home_category:clothing_wardrobe`) are catalog-only until pricing contracts are
+defined. Wardrobe Panels remain eligible for product-specific PKR per square
+foot pricing. Windows continue to use Material Pricing V2 rather than the
+product price table; `home_category:windows` is used for catalog routing and
+does not change that pricing source. Space Designer and Ceilings retain their
+existing pricing eligibility while their canonical tags identify the main
+Homeowner category.
+
+Catalog records store these as direct category IDs. Grouped parent IDs and
+labels such as Doors & Gate, Railings & Grills, and Wardrobe & Panels are
+legacy read-only values and must not be emitted by current Admin publishing.
+This catalog cleanup does not rename internal pricing line IDs or change any
+pricing formula.
 
 ## Compatibility
 

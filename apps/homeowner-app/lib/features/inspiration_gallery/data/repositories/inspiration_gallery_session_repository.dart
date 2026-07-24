@@ -4,6 +4,7 @@ import 'package:app/shared/models/home_owner_category_map.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/images/firestore_image_uris.dart';
 import 'package:app/features/inspiration_gallery/data/datasources/inspiration_gallery_remote_data_source.dart';
+import 'package:app/features/inspiration_gallery/domain/support/homeowner_category_tag_contract.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// Homeowner-facing inspiration row for search, routing, and gallery session cache.
@@ -130,7 +131,11 @@ class InspirationRepository {
     return (displayUri: fullSize, fallbackUri: '');
   }
 
-  static List<String> mergeTagsForSearch(Map<String, dynamic> data) {
+  static List<String> mergeTagsForSearch(
+    Map<String, dynamic> data, {
+    String categoryId = '',
+    String subCategoryId = '',
+  }) {
     final fromList = readStringList(data['tags']);
     final singleTag = (data['tag'] ?? '').toString().trim();
     final category = (data['category'] ?? '').toString().trim();
@@ -140,6 +145,10 @@ class InspirationRepository {
       if (singleTag.isNotEmpty) singleTag,
       if (category.isNotEmpty) category,
       if (sub.isNotEmpty) sub,
+      ...HomeownerCategoryTagContract.derivedTags(
+        categoryId: categoryId,
+        subCategoryId: subCategoryId,
+      ),
     }.toList();
   }
 
@@ -252,7 +261,11 @@ class InspirationRepository {
       final subCategory = (data['subCategory'] ?? '').toString().trim();
       final categoryId = normalizeCategoryId(data);
       final subCategoryId = normalizeSubCategoryId(data, categoryId);
-      final allTags = mergeTagsForSearch(data);
+      final allTags = mergeTagsForSearch(
+        data,
+        categoryId: categoryId,
+        subCategoryId: subCategoryId,
+      );
       final rawTags = readStringList(data['tags']);
       if (skipArchitectureRows &&
           inspirationRowIsArchitectureCategory(

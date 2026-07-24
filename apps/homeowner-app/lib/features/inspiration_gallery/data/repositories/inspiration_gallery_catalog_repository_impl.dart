@@ -245,7 +245,11 @@ class InspirationGalleryCatalogRepositoryImpl
       data,
       categoryId,
     );
-    final allTags = InspirationRepository.mergeTagsForSearch(data);
+    final allTags = InspirationRepository.mergeTagsForSearch(
+      data,
+      categoryId: categoryId,
+      subCategoryId: subCategoryId,
+    );
     final rawTags = InspirationRepository.readStringList(data['tags']);
     final productId = productIdFromDoc(data).trim();
     return HomeownerInspirationGalleryLocalModel(

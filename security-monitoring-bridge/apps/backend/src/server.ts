@@ -18,11 +18,26 @@ import securityProgramRoutes from './routes/securityProgram';
 import healthRoutes from './routes/health';
 
 // Load environment variables
+dotenv.config({ path: '.env.local' });
 dotenv.config();
 
 const app: Application = express();
 const PORT = process.env.PORT || 8080;
 const NODE_ENV = process.env.NODE_ENV || 'development';
+
+function validateRequiredEnvironment() {
+  const required = ['MONITORING_SDK_API_KEY', 'MONITORING_DASHBOARD_API_KEY'];
+  const missing = required.filter((name) => !process.env[name]?.trim());
+
+  if (missing.length > 0) {
+    logger.error({
+      message: 'Missing required monitoring environment variables',
+      missing,
+    });
+  }
+}
+
+validateRequiredEnvironment();
 
 // Initialize Firebase Admin
 ensureFirebaseInitialized();

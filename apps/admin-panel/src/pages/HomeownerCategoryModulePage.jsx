@@ -31,8 +31,9 @@ import safetyGrillsTileIconSvg from "../../../../apps/homeowner-app/assets/image
 import architecturePlotIconSvg from "../../../../apps/homeowner-app/assets/images/home_owner_architecture_plot_icon.svg?raw";
 import { DEFAULT_SPACE_DESIGNER_ROOM_ICON_SVG } from "../data/spaceDesignerRoomIconsFromApp.js";
 import {
+  homeownerCanonicalStorageFields,
   homeownerPromotedCategory,
-  withCanonicalHomeownerCategoryTag,
+  withHomeownerCategoryContractTags,
 } from "../data/homeownerPromotedCategories.js";
 
 /** Aligns with homeowner app hub id (`railings_grills`). */
@@ -1720,12 +1721,17 @@ function HomeownerCategoryModulePage() {
           tags.push(`georgian_bar_design:${windowGeorgianBarDesign}`);
         }
       }
-      tags.push(`Mesh: ${windowMesh}`);
-      tags.push(`window_mesh:${windowMesh.toLowerCase() === "yes" ? "yes" : "no"}`);
+      if (activeSubCategory.id === "sliding_window") {
+        tags.push(`Mesh: ${windowMesh}`);
+        tags.push(`window_mesh:${windowMesh.toLowerCase() === "yes" ? "yes" : "no"}`);
+      } else if (activeSubCategory.id === "open_hinged_window") {
+        tags.push(`Zigzag Fly Mesh: ${windowMesh}`);
+        tags.push(`window_fly_mesh:${windowMesh.toLowerCase() === "yes" ? "yes" : "no"}`);
+      }
       WINDOW_GLASS_TYPES.filter((g) => windowGlassTypes.includes(g.id)).forEach((g) =>
         tags.push(g.label),
       );
-      if (windowPanelCount >= 1) {
+      if (activeSubCategory.id !== "fixed_window" && windowPanelCount >= 2) {
         tags.push(`Panels: ${windowPanelCount}`);
         tags.push(`window_panels:${windowPanelCount}`);
       }
@@ -1773,21 +1779,27 @@ function HomeownerCategoryModulePage() {
       all.push(`window_type:${activeSubCategory.id}`);
     }
     if (mainCategoryId === "wardrobe_panels" && activeSubCategoryId === "aluminum_panel") {
-      all.push("wardrobe_subcat:aluminum_panel");
       all.push("aluminum");
       aluHandleProfiles.forEach((id) => all.push(`alu_handle:${id}`));
       aluGlassTypes.forEach((id) => all.push(`alu_glass_type:${id}`));
     }
-    // Railings & Grills: emit the legacy `railings_line:*` tag so the homeowner
-    // inspiration gallery filter (which keys on this tag) still matches uploads
-    // made under the new Railings / Safety Grills sub-categories.
-    if (mainCategoryId === RAILINGS_GRILLS_MAIN_ID && activeSubCategoryId) {
-      all.push(`railings_line:${activeSubCategoryId}`);
-    }
     if (mainCategoryId === "architecture" && activeSubCategoryId) {
       all.push(`exterior_plot:${activeSubCategoryId}`);
     }
-    return withCanonicalHomeownerCategoryTag(all, routeCategoryId);
+    if (mainCategoryId === "space_designer" && activePickerRoom?.id) {
+      all.push(`space_room:${activePickerRoom.id}`);
+    }
+    if (mainCategoryId === "ceilings" && activePickerRoom?.id) {
+      all.push(`ceiling_room:${activePickerRoom.id}`);
+    }
+    return withHomeownerCategoryContractTags(all, {
+      promotedId: routeCategoryId,
+      categoryId: mainCategoryId,
+      subCategoryId:
+        mainCategoryId === "space_designer" || mainCategoryId === "ceilings"
+          ? activePickerRoom?.id
+          : activeSubCategoryId,
+    });
   }, [
     derivedTags,
     productExtraTags,
@@ -1795,6 +1807,7 @@ function HomeownerCategoryModulePage() {
     mainCategoryId,
     activeSubCategory?.id,
     activeSubCategoryId,
+    activePickerRoom?.id,
     aluHandleProfiles,
     aluGlassTypes,
   ]);
@@ -1984,8 +1997,11 @@ function HomeownerCategoryModulePage() {
         setError("Select at least one glass type.");
         return;
       }
-      if (windowPanelCount < 1) {
-        setError("Set the number of panels to at least 1.");
+      if (
+        activeSubCategoryId !== "fixed_window" &&
+        (windowPanelCount < 2 || windowPanelCount > 4)
+      ) {
+        setError("Set the number of panels from 2 to 4.");
         return;
       }
     }
@@ -2081,6 +2097,22 @@ function HomeownerCategoryModulePage() {
         percent: 2,
       });
       setMessage("Uploading images…");
+      const sourceSubCategoryId =
+        mainCategoryId === "space_designer" || mainCategoryId === "ceilings"
+          ? activePickerRoom?.id ?? ""
+          : activeSubCategoryId;
+      const sourceSubCategoryLabel =
+        mainCategoryId === "space_designer" || mainCategoryId === "ceilings"
+          ? activePickerRoom?.label ?? ""
+          : activeSubCategory?.label ?? "";
+      const canonicalStorage = homeownerCanonicalStorageFields(
+        routeCategoryId,
+        {
+          subCategoryId: sourceSubCategoryId,
+          subCategoryLabel: sourceSubCategoryLabel,
+        },
+      );
+
       await uploadProduct(filesForUpload, {
         signal: abortController.signal,
         timeoutMs: 480000,
@@ -2116,16 +2148,19 @@ function HomeownerCategoryModulePage() {
         descriptionHtml: getEditorHtml(),
         descriptionText: getEditorText(),
         primaryImageIndex: 0,
-        categoryId: mainCategoryId,
-        categoryLabel: storageCategoryMeta?.label ?? categoryMeta?.label ?? "",
+        categoryId: canonicalStorage?.categoryId ?? mainCategoryId,
+        category: canonicalStorage?.category ?? categoryMeta?.label ?? "",
+        categoryLabel:
+          canonicalStorage?.categoryLabel ??
+          storageCategoryMeta?.label ??
+          categoryMeta?.label ??
+          "",
         subCategoryId:
-          mainCategoryId === "space_designer" || mainCategoryId === "ceilings"
-            ? activePickerRoom?.id ?? ""
-            : activeSubCategoryId,
+          canonicalStorage?.subCategoryId ?? sourceSubCategoryId,
+        subCategory:
+          canonicalStorage?.subCategory ?? sourceSubCategoryLabel,
         subCategoryLabel:
-          mainCategoryId === "space_designer" || mainCategoryId === "ceilings"
-            ? activePickerRoom?.label ?? ""
-            : activeSubCategory?.label ?? "",
+          canonicalStorage?.subCategoryLabel ?? sourceSubCategoryLabel,
         materialId:
           mainCategoryId === "windows"
             ? [...windowMaterials].sort().join(",")
@@ -3683,22 +3718,28 @@ function HomeownerCategoryModulePage() {
                           </div>
                         ) : null}
 
-                        <div className="window-config-group">
-                          <span className="uploader-label">Mosquito mesh</span>
-                          <div className="multi-opt-grid" role="group" aria-label="Mosquito mesh">
-                            {WINDOW_MESH_OPTS.map((opt) => (
-                              <button
-                                key={opt}
-                                type="button"
-                                className={windowMesh === opt ? "multi-opt active" : "multi-opt"}
-                                onClick={() => setWindowMesh(opt)}
-                                aria-pressed={windowMesh === opt}
-                              >
-                                {opt}
-                              </button>
-                            ))}
+                        {activeSubCategoryId !== "fixed_window" ? (
+                          <div className="window-config-group">
+                            <span className="uploader-label">
+                              {activeSubCategoryId === "open_hinged_window"
+                                ? "Zigzag fly mesh"
+                                : "Mesh"}
+                            </span>
+                            <div className="multi-opt-grid" role="group" aria-label="Window mesh">
+                              {WINDOW_MESH_OPTS.map((opt) => (
+                                <button
+                                  key={opt}
+                                  type="button"
+                                  className={windowMesh === opt ? "multi-opt active" : "multi-opt"}
+                                  onClick={() => setWindowMesh(opt)}
+                                  aria-pressed={windowMesh === opt}
+                                >
+                                  {opt}
+                                </button>
+                              ))}
+                            </div>
                           </div>
-                        </div>
+                        ) : null}
 
                         <div className="window-config-group">
                           <span className="uploader-label">Glass type</span>
@@ -3720,6 +3761,7 @@ function HomeownerCategoryModulePage() {
                           </div>
                         </div>
 
+                        {activeSubCategoryId !== "fixed_window" ? (
                         <div className="window-config-group">
                           <span className="uploader-label">Number of panels</span>
                           <div className="panel-stepper" role="group" aria-label="Number of panels">
@@ -3727,7 +3769,7 @@ function HomeownerCategoryModulePage() {
                               type="button"
                               className="btn btn-outline panel-stepper-btn"
                               onClick={() =>
-                                setWindowPanelCount((n) => (n > 0 ? n - 1 : 0))
+                                setWindowPanelCount((n) => (n > 2 ? n - 1 : 2))
                               }
                               aria-label="Decrease panels"
                             >
@@ -3740,7 +3782,7 @@ function HomeownerCategoryModulePage() {
                               type="button"
                               className="btn btn-outline panel-stepper-btn"
                               onClick={() =>
-                                setWindowPanelCount((n) => (n < 99 ? n + 1 : 99))
+                                setWindowPanelCount((n) => (n < 2 ? 2 : n < 4 ? n + 1 : 4))
                               }
                               aria-label="Increase panels"
                             >
@@ -3748,6 +3790,7 @@ function HomeownerCategoryModulePage() {
                             </button>
                           </div>
                         </div>
+                        ) : null}
                       </div>
 
                       <div className="uploader-field uploader-span-2">

@@ -159,7 +159,7 @@ void main() async {
   
   await ErrorMonitoringService().init(
     apiUrl: 'https://monitoring-backend-xxxxx.run.app',
-    apiKey: 'monitoring-sdk-default-key-change-in-production',
+    apiKey: '<MONITORING_SDK_API_KEY>',
     appName: 'GetEstimates-Homeowner',
     appVersion: '1.0.0',
   );
@@ -188,7 +188,7 @@ void main() async {
   
   await ErrorMonitoringService().init(
     apiUrl: 'https://monitoring-backend-xxxxx.run.app',
-    apiKey: 'monitoring-sdk-default-key-change-in-production',
+    apiKey: '<MONITORING_SDK_API_KEY>',
     appName: 'GetEstimates-Fabricator',
     appVersion: '1.0.0',
   );
@@ -272,7 +272,7 @@ Should see real-time statistics and charts
 ```bash
 curl -X POST https://monitoring-backend-xxxxx.run.app/api/v1/errors/report \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer monitoring-sdk-default-key-change-in-production" \
+  -H "Authorization: Bearer <MONITORING_SDK_API_KEY>" \
   -d '{
     "message": "Test error",
     "severity": "high",

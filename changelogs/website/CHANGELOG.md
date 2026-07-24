@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/website`.
 
 ## Latest Entries
 
+- [2026-07-23](./2026-07-23.md) - Published the square SVG Tiny PS brand logo required for BIMI.
 - [2026-07-15](./2026-07-15.md) - Added inspiration gallery `descriptionHtml` fallbacks for plain-text-only records.
 - [2026-07-14](./2026-07-14.md) - Clarified Live chat availability text, fixed Blog page Read more button visibility, and rendered inspiration `descriptionHtml` headings.
 - [2026-07-13](./2026-07-13.md) - Fixed the homepage startup crash in the four-step feature section.
