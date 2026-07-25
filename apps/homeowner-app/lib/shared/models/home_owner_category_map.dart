@@ -45,7 +45,7 @@ class HomeOwnerCategoryMap {
     id: 'windows',
     label: 'Windows',
     svgAsset: 'assets/images/home_owner_windows_icon.svg',
-    pngAsset: 'assets/images/window_rectangle_earthy_3d.png',
+    pngAsset: 'assets/icons_260715/window_wooden.png',
     preserveSvgColors: true,
   );
 
@@ -246,7 +246,7 @@ class HomeOwnerCategoryMap {
     id: 'clothing_wardrobe',
     label: 'Clothing Wardrobe',
     // svgAsset: 'assets/images/home_owner_clothing_wardrobe_icon.svg',
-    pngAsset: 'assets/images/clothing_wardrobe_colorful_3d.png',
+    pngAsset: 'assets/icons_260715/clothing_wardrobe.png',
     flowKind: 'clothingWardrobe',
     flowLabel: 'Clothing Wardrobe',
     preserveSvgColors: true,
@@ -255,7 +255,7 @@ class HomeOwnerCategoryMap {
     id: 'aluminum_panel',
     label: 'Wardrobe Panels',
     // svgAsset: 'assets/images/home_owner_aluminium_panel_icon.svg',
-    pngAsset: 'assets/images/wardrobe_panels_user_selected_3d.png',
+    pngAsset: 'assets/icons_260715/wardrobe_and_panel_outer.png',
     flowKind: 'aluminumPanel',
     flowLabel: 'Wardrobe Panels',
     preserveSvgColors: true,

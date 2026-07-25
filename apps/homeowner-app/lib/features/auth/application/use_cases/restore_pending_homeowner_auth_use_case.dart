@@ -1,4 +1,3 @@
-import 'package:app/app/router/app_router.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/features/auth/application/models/homeowner_auth_navigation_target.dart';
 import 'package:app/features/auth/application/models/homeowner_phone_entry_result.dart';
@@ -25,7 +24,7 @@ class RestorePendingHomeownerAuthUseCase {
           ? 'Continue with the OTP we sent on WhatsApp.'
           : 'Continue with the OTP we sent to your phone.',
       navigation: HomeownerAuthNavigationTarget(
-        routeName: AppRouter.loginSignupFiveOtpVerification,
+        routeName: '',
         arguments: pending.toRouteArguments(),
       ),
     );

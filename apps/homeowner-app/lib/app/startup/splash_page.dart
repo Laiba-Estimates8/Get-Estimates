@@ -89,17 +89,8 @@ class _SplashPageState extends State<SplashPage>
         final pendingPhoneAuth = storage.getPendingPhoneAuth();
         if (pendingPhoneAuth != null) {
           await storage.setIsLoggedIn(false);
-          return pendingPhoneAuth.hasVerificationId
-              ? _StartupTarget(
-                  route: AppRouter.loginSignupFiveOtpVerification,
-                  arguments: pendingPhoneAuth.toRouteArguments(),
-                )
-              : _StartupTarget(
-                  route: pendingPhoneAuth.flow == 'signin'
-                      ? AppRouter.loginSignupSixSignIn
-                      : AppRouter.loginSignupFourPhoneNumber,
-                  arguments: pendingPhoneAuth.toRouteArguments(),
-                );
+          await storage.clearPendingPhoneAuth();
+          return const _StartupTarget(route: AppRouter.homeOwnerInterface);
         }
       }
 
@@ -141,12 +132,6 @@ class _SplashPageState extends State<SplashPage>
       final route = target.route;
       final targetLabel = route == AppRouter.homeOwnerInterface
           ? 'home'
-          : route == AppRouter.loginSignupFiveOtpVerification
-          ? 'phone-auth-otp'
-          : route == AppRouter.loginSignupSixSignIn
-          ? 'phone-auth-signin'
-          : route == AppRouter.loginSignupFourPhoneNumber
-          ? 'phone-auth-resume'
           : route == AppRouter.onboardingTwo
           ? 'onboarding'
           : 'guest-home';
@@ -176,19 +161,8 @@ class _SplashPageState extends State<SplashPage>
   }
 
   Future<void> _startRouting() async {
-    final target = await _targetRoute;
+    await _targetRoute;
     if (!mounted) return;
-    if (target.isPhoneAuthRestore) {
-      HomeownerLogger.info('startup_restore_pending_otp_route', {
-        'feature': 'startup',
-        'route': 'splash_page',
-        'traceId': HomeownerLogger.ensureTraceId('startup'),
-        'targetRoute': target.route,
-      });
-      AppRouter.go(context, target.route, arguments: target.arguments);
-      return;
-    }
-
     setState(() => _textVisible = true);
     _textController.forward();
   }
@@ -202,7 +176,7 @@ class _SplashPageState extends State<SplashPage>
       'traceId': HomeownerLogger.ensureTraceId('startup'),
       'targetRoute': target.route,
     });
-    AppRouter.go(context, target.route, arguments: target.arguments);
+    AppRouter.go(context, target.route);
   }
 
   @override
@@ -294,13 +268,7 @@ class _SplashPageState extends State<SplashPage>
 }
 
 class _StartupTarget {
-  const _StartupTarget({required this.route, this.arguments});
+  const _StartupTarget({required this.route});
 
   final String route;
-  final Object? arguments;
-
-  bool get isPhoneAuthRestore =>
-      route == AppRouter.loginSignupFiveOtpVerification ||
-      route == AppRouter.loginSignupFourPhoneNumber ||
-      route == AppRouter.loginSignupSixSignIn;
 }

@@ -15,6 +15,7 @@ class HomeOwnerProgressChromeFooter extends StatelessWidget {
     super.key,
     required this.data,
     required this.child,
+    this.topGap = 0,
 
     /// When true (default), bottom padding follows the larger of
     /// [MediaQuery.viewPadding] and [MediaQuery.padding] (same rule as
@@ -29,6 +30,7 @@ class HomeOwnerProgressChromeFooter extends StatelessWidget {
 
   final ResponsivePageData data;
   final Widget child;
+  final double topGap;
   final bool useViewPaddingBottomInset;
 
   double _resolveBottomInset(BuildContext context) {
@@ -61,6 +63,7 @@ class HomeOwnerProgressChromeFooter extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (topGap > 0) SizedBox(width: double.infinity, height: topGap),
         Padding(
           padding: EdgeInsets.only(left: horizontal, right: horizontal),
           child: DecoratedBox(

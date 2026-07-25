@@ -8,7 +8,7 @@ class InspirationGalleryRemoteDataSource {
 
   final FirebaseFirestore _firestore;
 
-  static const Duration sessionCacheTtl = Duration(minutes: 10);
+  static const Duration sessionCacheTtl = Duration(minutes: 5);
   static const Duration _fetchTimeout = Duration(seconds: 30);
   static const int _fallbackBroadReadLimit = 2000;
 

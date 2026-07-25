@@ -34,7 +34,7 @@ class InspirationGalleryRepositoryImpl implements InspirationGalleryRepository {
       );
     } catch (error) {
       try {
-        final cached = await _local.loadCachedGalleryItems();
+        final cached = await _local.loadCachedGalleryItems(allowExpired: true);
         if (cached.isNotEmpty) {
           return Success(
             cached.map((item) => item.toEntity()).toList(growable: false),

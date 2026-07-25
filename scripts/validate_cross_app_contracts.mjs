@@ -37,6 +37,44 @@ const adminCategories = HOMEOWNER_PROMOTED_CATEGORIES.map(
 );
 assert.deepEqual(adminCategories, expected, "Admin category taxonomy drifted from the production contract");
 
+const expectedDirectCategoryIds = HOMEOWNER_PROMOTED_CATEGORIES.map(
+  ({ storageCategoryId, id }) => storageCategoryId ?? id,
+);
+const fabricatorCategoryContract = read(
+  "apps/fabricator-app/lib/features/inspiration_gallery/domain/support/fabricator_category_tag_contract.dart",
+);
+const fabricatorCanonicalCategoryBlock = fabricatorCategoryContract.match(
+  /canonicalHomeCategories\s*=\s*<String,\s*String>\{([\s\S]*?)\n\s*\};/,
+)?.[1];
+assert.ok(
+  fabricatorCanonicalCategoryBlock,
+  "Unable to read Fabricator canonical inspiration categories",
+);
+const fabricatorCanonicalCategoryIds = [
+  ...fabricatorCanonicalCategoryBlock.matchAll(/^\s*'([^']+)':\s*'[^']+',?\s*$/gm),
+].map((match) => match[1]);
+assert.deepEqual(
+  fabricatorCanonicalCategoryIds,
+  expectedDirectCategoryIds.filter((id) => id !== "architecture"),
+  "Fabricator canonical inspiration categories drifted from Admin direct storage",
+);
+assert.match(
+  fabricatorCategoryContract,
+  /category == 'architecture'/,
+  "Fabricator must retain the Architecture direct category route",
+);
+for (const prefix of [
+  "window_type:",
+  "space_room:",
+  "ceiling_room:",
+  "exterior_plot:",
+]) {
+  assert.ok(
+    fabricatorCategoryContract.includes(prefix),
+    `Fabricator is missing the structured ${prefix} filter contract`,
+  );
+}
+
 const dartSource = read("apps/homeowner-app/lib/shared/models/home_owner_category_map.dart");
 const mainList = dartSource.match(
   /homeownerMainCategories\s*=\s*<HomeOwnerCategoryItem>\[([\s\S]*?)\n\s*\];/,

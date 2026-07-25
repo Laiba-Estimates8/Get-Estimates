@@ -25,6 +25,7 @@ import 'package:app/shared/presentation/home_owner_nav_bar_metrics.dart';
 import 'package:app/shared/widgets/home_owner_saved_preview_grid.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/shared/widgets/animated_story_ring.dart';
+import 'package:app/shared/widgets/homeowner_dropdown_field.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:flutter/foundation.dart'
@@ -1498,9 +1499,9 @@ void _showVettingPopup(BuildContext context, ResponsivePageData data) {
                                   builder: (context, canInteract, _) {
                                     return IgnorePointer(
                                       ignoring: !canInteract,
-                                      child: DropdownButtonFormField<String>(
+                                      child: HomeownerDropdownField<String>(
                                         initialValue: selectedType,
-                                        autofocus: false,
+                                        hintText: 'Select category',
                                         items:
                                             [
                                                   'Main Gate',
@@ -1512,22 +1513,7 @@ void _showVettingPopup(BuildContext context, ResponsivePageData data) {
                                                   (label) =>
                                                       DropdownMenuItem<String>(
                                                         value: label,
-                                                        child: Text(
-                                                          label,
-                                                          style: TextStyle(
-                                                            color: const Color(
-                                                              0xFF646464,
-                                                            ),
-                                                            fontSize: data
-                                                                .sp(14)
-                                                                .clamp(
-                                                                  13.0,
-                                                                  14.0,
-                                                                ),
-                                                            fontWeight:
-                                                                FontWeight.w400,
-                                                          ),
-                                                        ),
+                                                        child: Text(label),
                                                       ),
                                                 )
                                                 .toList(),
@@ -1537,57 +1523,9 @@ void _showVettingPopup(BuildContext context, ResponsivePageData data) {
                                             () => selectedType = value,
                                           );
                                         },
-                                        borderRadius: BorderRadius.circular(
-                                          data.sr(14),
-                                        ),
-                                        dropdownColor: Colors.white,
                                         menuMaxHeight: data
                                             .sy(240)
                                             .clamp(180.0, 260.0),
-                                        style: TextStyle(
-                                          color: const Color(0xFF646464),
-                                          fontSize: data
-                                              .sp(14)
-                                              .clamp(13.0, 14.0),
-                                          fontWeight: FontWeight.w400,
-                                        ),
-                                        decoration: InputDecoration(
-                                          isDense: true,
-                                          filled: true,
-                                          fillColor: Colors.white,
-                                          contentPadding: EdgeInsets.symmetric(
-                                            horizontal: data.sx(14),
-                                            vertical: data.sy(11),
-                                          ),
-                                          border: OutlineInputBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              data.sr(12),
-                                            ),
-                                            borderSide: const BorderSide(
-                                              color: Colors.transparent,
-                                            ),
-                                          ),
-                                          enabledBorder: OutlineInputBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              data.sr(12),
-                                            ),
-                                            borderSide: const BorderSide(
-                                              color: Colors.transparent,
-                                            ),
-                                          ),
-                                          focusedBorder: OutlineInputBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              data.sr(12),
-                                            ),
-                                            borderSide: const BorderSide(
-                                              color: Colors.transparent,
-                                            ),
-                                          ),
-                                        ),
-                                        icon: const Icon(
-                                          Icons.keyboard_arrow_down_rounded,
-                                          color: Colors.black,
-                                        ),
                                       ),
                                     );
                                   },

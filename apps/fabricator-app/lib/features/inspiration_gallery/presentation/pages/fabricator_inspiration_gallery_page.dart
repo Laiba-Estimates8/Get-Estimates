@@ -45,9 +45,13 @@ class _FabricatorInspirationGalleryPageState
     _FilterOption(id: 'attic', label: 'Attic'),
     _FilterOption(id: 'toilet', label: 'Toilet'),
   ];
-
-  static const _kRailingsHubCategoryId = 'railings_grills';
-  static const _kLegacyRailingsHubCategoryId = 'railings_and_grills';
+  static const _kArchitecturePlotSubCategoryOptions = <_FilterOption>[
+    _FilterOption(id: '5_marla', label: '5 Marla'),
+    _FilterOption(id: '8_marla', label: '8 Marla'),
+    _FilterOption(id: '10_marla', label: '10 Marla'),
+    _FilterOption(id: '1_kanal', label: '1 Kanal'),
+    _FilterOption(id: '2_kanal', label: '2 Kanal'),
+  ];
 
   final TextEditingController _searchController = TextEditingController();
 
@@ -64,41 +68,33 @@ class _FabricatorInspirationGalleryPageState
       _filterSelectedTags.length;
 
   List<_FilterOption> get _categoryOptions => const [
-    _FilterOption(id: 'doors_gate', label: 'Doors & Gates'),
+    _FilterOption(id: 'main_gate', label: 'Main Gates'),
+    _FilterOption(id: 'entrance_door', label: 'Entrance Doors'),
+    _FilterOption(id: 'room_door', label: 'Room Doors'),
     _FilterOption(id: 'windows', label: 'Windows'),
-    _FilterOption(id: _kRailingsHubCategoryId, label: 'Railings & Grills'),
-    _FilterOption(id: 'wardrobe_panels', label: 'Wardrobe & Panels'),
+    _FilterOption(id: 'railings', label: 'Railings'),
+    _FilterOption(id: 'safety_grills', label: 'Safety Grills'),
+    _FilterOption(id: 'kitchen_cabinets', label: 'Kitchen Cabinets'),
+    _FilterOption(id: 'clothing_wardrobe', label: 'Clothing Wardrobe'),
+    _FilterOption(id: 'wardrobe_panels', label: 'Wardrobe Panels'),
     _FilterOption(id: 'space_designer', label: 'Space Designer'),
     _FilterOption(id: 'ceilings', label: 'Ceilings'),
+    _FilterOption(id: 'architecture', label: 'Architecture'),
   ];
 
   List<_FilterOption> _subCategoryOptionsFor(String categoryId) {
     switch (categoryId) {
-      case 'doors_gate':
-        return const [
-          _FilterOption(id: 'main_gate', label: 'Main Gate'),
-          _FilterOption(id: 'entrance_door', label: 'Entrance Door'),
-          _FilterOption(id: 'room_door', label: 'Room Door'),
-        ];
       case 'windows':
         return const [
           _FilterOption(id: 'sliding_window', label: 'Sliding'),
           _FilterOption(id: 'open_hinged_window', label: 'Open Hinged'),
           _FilterOption(id: 'fixed_window', label: 'Fixed'),
         ];
-      case _kRailingsHubCategoryId:
-      case _kLegacyRailingsHubCategoryId:
-        return const [
-          _FilterOption(id: 'railings', label: 'Railings'),
-          _FilterOption(id: 'safety_grills', label: 'Safety Grills'),
-        ];
-      case 'wardrobe_panels':
-        return const [
-          _FilterOption(id: 'aluminum_panel', label: 'Aluminum Panel'),
-        ];
       case 'space_designer':
       case 'ceilings':
         return _kRoomGallerySubCategoryOptions;
+      case 'architecture':
+        return _kArchitecturePlotSubCategoryOptions;
       default:
         return const [];
     }

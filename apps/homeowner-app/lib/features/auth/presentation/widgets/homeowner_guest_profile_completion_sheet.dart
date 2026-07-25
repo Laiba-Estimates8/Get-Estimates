@@ -1,5 +1,6 @@
 import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/features/auth/domain/models/otp_auth_resolution.dart';
+import 'package:app/shared/widgets/homeowner_dropdown_field.dart';
 import 'package:app/shared/widgets/legal_dialog.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -153,8 +154,9 @@ class _HomeownerGuestProfileCompletionSheetState
                   ),
                 ),
                 const SizedBox(height: 16),
-                DropdownButtonFormField<String>(
+                HomeownerDropdownField<String>(
                   initialValue: _selectedCity,
+                  hintText: 'Select city',
                   items: _pakistanCities
                       .map(
                         (city) => DropdownMenuItem<String>(
@@ -164,11 +166,7 @@ class _HomeownerGuestProfileCompletionSheetState
                       )
                       .toList(),
                   onChanged: (value) => setState(() => _selectedCity = value),
-                  decoration: InputDecoration(
-                    labelText: 'City',
-                    errorText: _cityError,
-                    border: const OutlineInputBorder(),
-                  ),
+                  errorText: _cityError,
                 ),
                 const SizedBox(height: 16),
                 Row(

@@ -5,6 +5,7 @@ import 'package:app/shared/widgets/estimate_folder_icons.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/estimates/shared/presentation/widgets/estimate_folder_icon_anchor_menu.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
+import 'package:app/shared/widgets/homeowner_dropdown_field.dart';
 import 'package:app/features/estimates/shared/presentation/widgets/home_owner_progress_chrome_footer.dart';
 import 'package:app/features/estimates/shared/presentation/widgets/home_owner_wizard_next_button.dart';
 import 'package:app/features/estimates/shared/presentation/widgets/home_owner_wizard_progress_stepper.dart';
@@ -284,60 +285,11 @@ class _HomeOwnerWindowEstimatePageState
             ),
           ),
           SizedBox(height: data.sy(4)),
-          DropdownButtonFormField<String>(
+          HomeownerDropdownField<String>(
             key: ValueKey<String>(_selectedCompany ?? 'company'),
             initialValue: _selectedCompany,
-            isDense: true,
             menuMaxHeight: data.sy(240).clamp(180.0, 260.0),
-            borderRadius: BorderRadius.circular(data.sr(12)),
-            dropdownColor: isDark ? AppColors.darkSurface : Colors.white,
-            hint: Text(
-              'Select company',
-              style: TextStyle(
-                color: isDark
-                    ? AppColors.darkMutedText
-                    : const Color(0xFF9CA3AF),
-                fontSize: data.sp(14).clamp(13.0, 14.0),
-              ),
-            ),
-            icon: Icon(
-              Icons.keyboard_arrow_down_rounded,
-              color: isDark ? Colors.white : const Color(0xFF0A0A0A),
-              size: data.sr(18),
-            ),
-            style: TextStyle(
-              color: isDark ? AppColors.darkText : const Color(0xFF646464),
-              fontSize: data.sp(14).clamp(13.0, 14.0),
-              fontWeight: FontWeight.w400,
-            ),
-            decoration: InputDecoration(
-              isDense: true,
-              contentPadding: EdgeInsets.only(
-                top: data.sy(10),
-                bottom: data.sy(8),
-              ),
-              border: UnderlineInputBorder(
-                borderSide: BorderSide(
-                  color: isDark
-                      ? AppColors.darkBorder
-                      : const Color(0xFFD7D7D7),
-                ),
-              ),
-              enabledBorder: UnderlineInputBorder(
-                borderSide: BorderSide(
-                  color: isDark
-                      ? AppColors.darkBorder
-                      : const Color(0xFFD7D7D7),
-                ),
-              ),
-              focusedBorder: UnderlineInputBorder(
-                borderSide: BorderSide(
-                  color: isDark
-                      ? AppColors.darkBorder
-                      : const Color(0xFFD7D7D7),
-                ),
-              ),
-            ),
+            hintText: 'Select company',
             items: kAluminumCompanyOptions
                 .map(
                   (entry) => DropdownMenuItem<String>(

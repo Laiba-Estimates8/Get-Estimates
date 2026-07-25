@@ -426,11 +426,9 @@ class _HomeownerVerifiedFabricatorsPageState
     List<HomeownerVerifiedFabricatorRecord> records,
     double horizontal,
   ) {
-    final columns = data.width >= 720 ? 4 : 2;
-    final gap = data.sx(12).clamp(10.0, 16.0);
-    final tileSide =
-        (data.width - (horizontal * 2) - (gap * (columns - 1))) / columns;
-    return GridView.builder(
+    final gap = data.sx(10).clamp(8.0, 12.0);
+    final tileSide = _homeFabricatorCardSide(data, gap);
+    return SingleChildScrollView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: EdgeInsets.fromLTRB(
         horizontal,
@@ -438,41 +436,63 @@ class _HomeownerVerifiedFabricatorsPageState
         horizontal,
         data.homeOwnerShellNavOverlayHeight(context) + data.sy(12),
       ),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: columns,
-        crossAxisSpacing: gap,
-        mainAxisSpacing: gap,
-        childAspectRatio: 1,
-      ),
-      itemCount: records.length,
-      itemBuilder: (context, index) => _DirectoryFabricatorCard(
-        data: data,
-        fabricator: records[index],
-        side: tileSide,
-        onOpen: () => _openProfile(context, records[index]),
+      child: Wrap(
+        spacing: gap,
+        runSpacing: gap,
+        children: [
+          for (final fabricator in records)
+            _DirectoryFabricatorCard(
+              data: data,
+              fabricator: fabricator,
+              side: tileSide,
+              onOpen: () => _openProfile(context, fabricator),
+            ),
+        ],
       ),
     );
   }
 
   Widget _loadingGrid(ResponsivePageData data, double horizontal, bool isDark) {
-    return GridView.builder(
+    final gap = data.sx(10).clamp(8.0, 12.0);
+    final tileSide = _homeFabricatorCardSide(data, gap);
+    return SingleChildScrollView(
       physics: const NeverScrollableScrollPhysics(),
       padding: EdgeInsets.symmetric(horizontal: horizontal),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: data.width >= 720 ? 4 : 2,
-        crossAxisSpacing: data.sx(12),
-        mainAxisSpacing: data.sy(12),
-      ),
-      itemCount: 6,
-      itemBuilder: (_, _) => DecoratedBox(
-        decoration: BoxDecoration(
-          color: isDark
-              ? AppColors.darkSurfaceElevated
-              : const Color(0xFFE9EFEC),
-          borderRadius: BorderRadius.circular(data.sr(20)),
-        ),
+      child: Wrap(
+        spacing: gap,
+        runSpacing: gap,
+        children: [
+          for (var index = 0; index < 6; index++)
+            SizedBox.square(
+              dimension: tileSide,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? AppColors.darkSurfaceElevated
+                      : const Color(0xFFE9EFEC),
+                  borderRadius: BorderRadius.circular(data.sr(20)),
+                ),
+              ),
+            ),
+        ],
       ),
     );
+  }
+
+  double _homeFabricatorCardSide(ResponsivePageData data, double gap) {
+    final isTablet = data.width >= 700;
+    final contentMaxWidth = (data.width * (isTablet ? 0.9 : 1.0)).clamp(
+      320.0,
+      920.0,
+    );
+    final homeHorizontalPadding = isTablet
+        ? ((data.width - contentMaxWidth) / 2).clamp(24.0, 72.0).toDouble()
+        : data.sx(32).clamp(20.0, 32.0).toDouble();
+    final visibleRowWidth = (data.width - homeHorizontalPadding).clamp(
+      1.0,
+      double.infinity,
+    );
+    return ((visibleRowWidth - (gap * 2)) / 2.5).clamp(104.0, 178.0);
   }
 
   Widget _emptyState(ResponsivePageData data, bool isDark) {

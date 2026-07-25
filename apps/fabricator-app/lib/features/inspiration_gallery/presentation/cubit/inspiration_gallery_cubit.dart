@@ -234,15 +234,11 @@ class InspirationGalleryCubit extends Cubit<InspirationGalleryState> {
       if (materialFamily == 'aluminum') selectedTags.add('Aluminum');
       if (materialFamily == 'upvc') selectedTags.add('UPVC');
     } else if (routeContext.flowKind == 'safetyGrills') {
-      categoryId = 'railings_grills';
-      if (routeContext.railingsGrillsLine.isNotEmpty) {
-        subCategoryId = routeContext.railingsGrillsLine;
-      }
+      categoryId = 'safety_grills';
     } else if (routeContext.flowKind == 'mainGate' ||
         routeContext.flowKind == 'entranceDoor' ||
         routeContext.flowKind == 'roomDoor') {
-      categoryId = 'doors_gate';
-      subCategoryId = switch (routeContext.flowKind) {
+      categoryId = switch (routeContext.flowKind) {
         'mainGate' => 'main_gate',
         'entranceDoor' => 'entrance_door',
         'roomDoor' => 'room_door',
@@ -250,9 +246,13 @@ class InspirationGalleryCubit extends Cubit<InspirationGalleryState> {
       };
     } else if (routeContext.flowKind == 'aluminumPanel') {
       categoryId = 'wardrobe_panels';
-    } else if (routeContext.flowKind == 'kitchenWardrobe' ||
-        routeContext.flowKind == 'clothingWardrobe') {
-      categoryId = 'wardrobe_panels';
+    } else if (routeContext.flowKind == 'kitchenWardrobe') {
+      categoryId = 'kitchen_cabinets';
+      if (routeContext.flowLabel.isNotEmpty) {
+        selectedTags.add(routeContext.flowLabel);
+      }
+    } else if (routeContext.flowKind == 'clothingWardrobe') {
+      categoryId = 'clothing_wardrobe';
       if (routeContext.flowLabel.isNotEmpty) {
         selectedTags.add(routeContext.flowLabel);
       }

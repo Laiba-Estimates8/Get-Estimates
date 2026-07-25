@@ -23,41 +23,38 @@ void main() {
     await storage.clearPendingPhoneAuth();
   });
 
-  test(
-    'keeps WhatsApp send on explicit channel selection when backend suggests phone fallback',
-    () async {
-      final repository = _FakeHomeownerAuthRepository(
-        hybridOtpResult: const HybridOtpRequestResult(
-          channel: 'phone',
-          cooldownSeconds: 180,
-          resendAttempt: 3,
-          message: 'WhatsApp attempts are used.',
-        ),
-      );
-      final useCase = StartHomeownerPhoneVerificationUseCase(
-        repository,
-        storage,
-      );
+  test('rejects a backend phone fallback in the WhatsApp-only flow', () async {
+    final repository = _FakeHomeownerAuthRepository(
+      hybridOtpResult: const HybridOtpRequestResult(
+        channel: 'phone',
+        cooldownSeconds: 180,
+        resendAttempt: 3,
+        message: 'WhatsApp attempts are used.',
+      ),
+    );
+    final useCase = StartHomeownerPhoneVerificationUseCase(repository, storage);
 
-      final result = await useCase(
+    await expectLater(
+      useCase(
         phoneNumber: '+923001112233',
         flow: HomeownerOtpAuthFlow.signin,
         fullName: '',
         city: '',
         allowProfileCompletion: true,
         preferredChannel: 'whatsapp',
-      );
+      ),
+      throwsA(
+        isA<Exception>().having(
+          (error) => error.toString(),
+          'message',
+          contains('WhatsApp attempts are used.'),
+        ),
+      ),
+    );
 
-      expect(result.navigation, isNull);
-      expect(result.resolution, isNull);
-      expect(
-        result.message,
-        'WhatsApp attempts are used. Use Phone OTP to continue.',
-      );
-      expect(repository.verifyPhoneNumberCallCount, 0);
-      expect(storage.getPendingPhoneAuth(), isNull);
-    },
-  );
+    expect(repository.verifyPhoneNumberCallCount, 0);
+    expect(storage.getPendingPhoneAuth(), isNull);
+  });
 
   test(
     'navigates to WhatsApp OTP flow when backend keeps WhatsApp channel',

@@ -1,5 +1,6 @@
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_filters.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_item.dart';
+import 'package:app/features/inspiration_gallery/domain/support/fabricator_category_tag_contract.dart';
 
 class BuildInspirationGalleryViewUseCase {
   const BuildInspirationGalleryViewUseCase();
@@ -59,9 +60,6 @@ class BuildInspirationGalleryViewUseCase {
     'open_hinged_window',
     'fixed_window',
   };
-  static const _railingsHubCategoryId = 'railings_grills';
-  static const _legacyRailingsHubCategoryId = 'railings_and_grills';
-
   List<InspirationGalleryItem> _baseItemsForRoute(
     List<InspirationGalleryItem> items,
     InspirationGalleryRouteContext routeContext,
@@ -78,38 +76,29 @@ class BuildInspirationGalleryViewUseCase {
           )
           .toList(growable: false);
     }
-    if ((flowKind == 'kitchenWardrobe' || flowKind == 'clothingWardrobe') &&
-        (routeContext.flowLabel.isNotEmpty ||
-            routeContext.wardrobeSubCategoryId.isNotEmpty)) {
+    if (flowKind == 'kitchenWardrobe' || flowKind == 'clothingWardrobe') {
+      final expectedCategoryId = flowKind == 'kitchenWardrobe'
+          ? 'kitchen_cabinets'
+          : 'clothing_wardrobe';
       return items
           .where(
             (item) => _matchesWardrobeSelection(
               item,
-              flowKind,
+              expectedCategoryId,
               routeContext.flowLabel,
-              routeContext.wardrobeSubCategoryId,
             ),
           )
           .toList(growable: false);
     }
     if (flowKind == 'safetyGrills') {
       return items
-          .where(
-            (item) =>
-                (item.categoryId == _railingsHubCategoryId ||
-                    item.categoryId == _legacyRailingsHubCategoryId) &&
-                _matchesRailingsGrillsLine(item, routeContext),
-          )
+          .where((item) => _matchesCategory(item, 'safety_grills'))
           .toList(growable: false);
     }
     final doorsGateSubCategoryId = _doorsGateSubCategoryForRoute(flowKind);
     if (doorsGateSubCategoryId != null) {
       return items
-          .where(
-            (item) =>
-                item.categoryId == 'doors_gate' &&
-                item.subCategoryId == doorsGateSubCategoryId,
-          )
+          .where((item) => _matchesCategory(item, doorsGateSubCategoryId))
           .toList(growable: false);
     }
     final isWindowEstimateFlow =
@@ -119,12 +108,7 @@ class BuildInspirationGalleryViewUseCase {
     }
     if (flowKind == 'aluminumPanel') {
       return items
-          .where(
-            (item) => _matchesAluminumPanelSelection(
-              item,
-              routeContext.wardrobeSubCategoryId,
-            ),
-          )
+          .where((item) => _matchesCategory(item, 'wardrobe_panels'))
           .toList(growable: false);
     }
     return List<InspirationGalleryItem>.from(items);
@@ -144,18 +128,28 @@ class BuildInspirationGalleryViewUseCase {
         .where((item) {
           if (filters.categoryId.isNotEmpty) {
             final wantWindows = filters.categoryId == 'windows';
-            final wantRailingsHub =
-                filters.categoryId == _railingsHubCategoryId;
-            final categoryOk = wantRailingsHub
-                ? item.categoryId == _railingsHubCategoryId ||
-                      item.categoryId == _legacyRailingsHubCategoryId
-                : (item.categoryId == filters.categoryId ||
-                      (wantWindows && _isWindowsGalleryItem(item)));
+            final categoryOk =
+                _matchesCategory(item, filters.categoryId) ||
+                (wantWindows && _isWindowsGalleryItem(item));
             if (!categoryOk) return false;
           }
-          if (filters.subCategoryId.isNotEmpty &&
-              item.subCategoryId != filters.subCategoryId) {
-            return false;
+          if (filters.subCategoryId.isNotEmpty) {
+            final structuredTag = switch (filters.categoryId) {
+              'windows' => 'window_type:${filters.subCategoryId}',
+              'space_designer' => 'space_room:${filters.subCategoryId}',
+              'ceilings' => 'ceiling_room:${filters.subCategoryId}',
+              'architecture' => 'exterior_plot:${filters.subCategoryId}',
+              _ => '',
+            };
+            final subCategoryOk =
+                item.subCategoryId == filters.subCategoryId ||
+                (structuredTag.isNotEmpty &&
+                    item.allTags.any(
+                      (tag) =>
+                          tag.trim().toLowerCase() ==
+                          structuredTag.toLowerCase(),
+                    ));
+            if (!subCategoryOk) return false;
           }
           if (filters.selectedTags.isNotEmpty &&
               !filters.selectedTags.any(
@@ -194,49 +188,27 @@ class BuildInspirationGalleryViewUseCase {
 
   bool _matchesWardrobeSelection(
     InspirationGalleryItem item,
-    String flowKind,
+    String expectedCategoryId,
     String flowLabel,
-    String wardrobeSubCategoryId,
   ) {
+    if (_matchesCategory(item, expectedCategoryId)) return true;
     if (flowLabel.isNotEmpty) {
       final lower = flowLabel.toLowerCase();
       if (item.allTags.any((tag) => tag.toLowerCase() == lower)) return true;
     }
-    if (wardrobeSubCategoryId.isNotEmpty) {
-      final needle = 'wardrobe_subcat:$wardrobeSubCategoryId'.toLowerCase();
-      if (item.allTags.any((tag) => tag.toLowerCase() == needle)) return true;
-    }
-    if (flowKind == 'kitchenWardrobe' || flowKind == 'clothingWardrobe') {
-      final flowNeedle = 'wardrobe_flow:$flowKind'.toLowerCase();
-      if (item.allTags.any((tag) => tag.toLowerCase() == flowNeedle)) {
-        return true;
-      }
-    }
     return false;
   }
 
-  bool _matchesAluminumPanelSelection(
+  bool _matchesCategory(
     InspirationGalleryItem item,
-    String wardrobeSubCategoryId,
+    String expectedCategoryId,
   ) {
-    final id = wardrobeSubCategoryId.trim().isEmpty
-        ? 'aluminum_panel'
-        : wardrobeSubCategoryId.trim();
-    final needle = 'wardrobe_subcat:$id'.toLowerCase();
-    return item.allTags.any((tag) => tag.toLowerCase() == needle);
-  }
-
-  bool _matchesRailingsGrillsLine(
-    InspirationGalleryItem item,
-    InspirationGalleryRouteContext routeContext,
-  ) {
-    final line = routeContext.railingsGrillsLine.trim().toLowerCase();
-    if (line.isEmpty) return true;
-    if (item.subCategoryId.trim().toLowerCase() == line) return true;
-    final needle = 'railings_line:$line';
-    if (item.allTags.any((tag) => tag.toLowerCase() == needle)) return true;
-    if (item.tag.trim().toLowerCase() == needle) return true;
-    return false;
+    return FabricatorCategoryTagContract.matchesCategory(
+      categoryId: item.categoryId,
+      subCategoryId: item.subCategoryId,
+      tags: item.allTags,
+      expectedCategoryId: expectedCategoryId,
+    );
   }
 
   String? _windowMaterialFamily(String materialType) {
