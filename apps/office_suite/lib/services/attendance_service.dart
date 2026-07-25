@@ -91,6 +91,8 @@ class AttendanceService {
       DateTime(d.year, d.month + 1, 0, 23, 59, 59);
   static bool _isSameCalendarDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
+  static bool _isAfterLateCheckInCutoff(DateTime d) =>
+      d.isAfter(DateTime(d.year, d.month, d.day, 9, 15));
 
   static DateTime? _checkInDate(Map<String, dynamic> data) =>
       (data['checkIn'] as Timestamp?)?.toDate();
@@ -612,6 +614,7 @@ class AttendanceService {
     required String userId,
     double? latitude,
     double? longitude,
+    String? lateReason,
     String? traceId,
   }) async {
     final activeTraceId =
@@ -741,6 +744,13 @@ class AttendanceService {
       'checkOutLatitude': null,
       'checkOutLongitude': null,
       'status': AttendanceStatus.onDuty,
+      if (_isAfterLateCheckInCutoff(today)) ...{
+        'lateArrivalPermissionRequired': true,
+        'lateArrivalApprovalStatus': 'Pending',
+        'lateArrivalReason': lateReason?.trim() ?? '',
+        'lateArrivalReasonSubmittedAt': Timestamp.fromDate(today),
+        'lateArrivalCutoff': '09:15',
+      },
     });
     final createdQuery = await _db
         .collection(_col)
@@ -765,7 +775,11 @@ class AttendanceService {
     return ref.id;
   }
 
-  Future<void> autoCheckInFSE(String userId, {String? traceId}) async {
+  Future<void> autoCheckInFSE(
+    String userId, {
+    String? lateReason,
+    String? traceId,
+  }) async {
     final activeTraceId =
         traceId ?? OfficeSuiteLogger.ensureTraceId('attendance');
     final coords = await _readCurrentLocation(required: false);
@@ -773,6 +787,7 @@ class AttendanceService {
       userId: userId,
       latitude: coords?.latitude,
       longitude: coords?.longitude,
+      lateReason: lateReason,
       traceId: activeTraceId,
     );
 

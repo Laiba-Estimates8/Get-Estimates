@@ -765,8 +765,105 @@ class _TodayActionsState extends State<_TodayActions> {
     return !r.hasLocation;
   }
 
+  bool get _needsLateCheckInReason {
+    final now = DateTime.now();
+    return now.isAfter(DateTime(now.year, now.month, now.day, 9, 15));
+  }
+
+  Future<String?> _askLateCheckInReason() async {
+    final controller = TextEditingController();
+    try {
+      return await showDialog<String>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) {
+          String? errorText;
+          return StatefulBuilder(
+            builder: (context, setDialogState) {
+              return AlertDialog(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                title: Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFF4E8),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Icon(
+                        Icons.schedule_outlined,
+                        color: Color(0xFFD97706),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    const Expanded(child: Text('Late check-in permission')),
+                  ],
+                ),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'You are checking in after 9:15 AM. Please tell HR why you are late.',
+                      style: AppText.bodySmall,
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: controller,
+                      autofocus: true,
+                      maxLines: 3,
+                      decoration: InputDecoration(
+                        labelText: 'Reason for late arrival',
+                        hintText:
+                            'Example: traffic, emergency, doctor visit...',
+                        errorText: errorText,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                    child: const Text('Cancel'),
+                  ),
+                  FilledButton.icon(
+                    onPressed: () {
+                      final reason = controller.text.trim();
+                      if (reason.isEmpty) {
+                        setDialogState(() {
+                          errorText = 'Please enter a reason.';
+                        });
+                        return;
+                      }
+                      Navigator.of(dialogContext).pop(reason);
+                    },
+                    icon: const Icon(Icons.send_outlined, size: 18),
+                    label: const Text('Request Permission'),
+                  ),
+                ],
+              );
+            },
+          );
+        },
+      );
+    } finally {
+      controller.dispose();
+    }
+  }
+
   Future<void> _checkIn() async {
     if (!_canCheckIn || _loadingCheckIn) return;
+    final lateReason = _needsLateCheckInReason
+        ? await _askLateCheckInReason()
+        : null;
+    if (!mounted) return;
+    if (_needsLateCheckInReason && lateReason == null) return;
     final traceId = OfficeSuiteLogger.ensureTraceId('attendance');
     OfficeSuiteLogger.uiAction(
       'attendance_check_in_tap',
@@ -777,6 +874,7 @@ class _TodayActionsState extends State<_TodayActions> {
         'recordId': widget.record?.id,
         'canCheckIn': _canCheckIn,
         'isFse': widget.isFSE,
+        'latePermissionRequested': lateReason != null,
         'traceId': traceId,
       },
     );
@@ -787,10 +885,15 @@ class _TodayActionsState extends State<_TodayActions> {
     setState(() => _loadingCheckIn = true);
     try {
       if (widget.isFSE) {
-        await widget.service.autoCheckInFSE(widget.userId, traceId: traceId);
+        await widget.service.autoCheckInFSE(
+          widget.userId,
+          lateReason: lateReason,
+          traceId: traceId,
+        );
       } else {
         await widget.service.autoCheckIn(
           userId: widget.userId,
+          lateReason: lateReason,
           traceId: traceId,
         );
       }
