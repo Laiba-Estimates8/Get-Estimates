@@ -504,3 +504,29 @@ export function homeownerPromotedCategoryForRow(row) {
     rowMatchesHomeownerPromotedCategory(row, category.id),
   ) ?? null;
 }
+
+export function canonicalizeHomeownerCatalogMetadata(metadata = {}) {
+  const promoted = homeownerPromotedCategoryForRow(metadata);
+  if (!promoted) return { ...metadata };
+
+  const canonicalStorage = homeownerCanonicalStorageFields(promoted.id, {
+    subCategoryId: metadata.subCategoryId,
+    subCategoryLabel:
+      metadata.subCategoryLabel ?? metadata.subCategory ?? "",
+  });
+  if (!canonicalStorage) return { ...metadata };
+
+  const tags = withHomeownerCategoryContractTags(metadata.tags ?? metadata.tag, {
+    promotedId: promoted.id,
+    categoryId: canonicalStorage.categoryId,
+    subCategoryId: canonicalStorage.subCategoryId,
+  });
+  const currentPrimaryTag = String(metadata.tag ?? "").trim();
+
+  return {
+    ...metadata,
+    ...canonicalStorage,
+    tags,
+    tag: tags.includes(currentPrimaryTag) ? currentPrimaryTag : (tags[0] ?? ""),
+  };
+}

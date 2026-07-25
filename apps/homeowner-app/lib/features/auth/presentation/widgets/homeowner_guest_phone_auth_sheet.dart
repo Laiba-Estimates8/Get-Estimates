@@ -22,15 +22,17 @@ import 'package:app/features/auth/presentation/widgets/pakistan_phone_formatter.
 import 'package:app/features/auth/presentation/widgets/phone_verification_status_dialog.dart';
 import 'package:app/features/inspiration_gallery/data/support/inspiration_gallery_image_warmup.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
+import 'package:app/shared/widgets/homeowner_dropdown_field.dart';
 import 'package:app/shared/widgets/legal_dialog.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 enum HomeownerGuestAuthSheetStep { phone, otp, profile }
 
 class HomeownerGuestPhoneAuthSheet extends StatefulWidget {
-  static const int defaultInitialResendSeconds = 60;
+  static const int defaultInitialResendSeconds = 30;
 
   const HomeownerGuestPhoneAuthSheet({
     super.key,
@@ -41,7 +43,7 @@ class HomeownerGuestPhoneAuthSheet extends StatefulWidget {
     this.initialPhoneNumber,
     this.initialVerificationId,
     this.initialSessionId,
-    this.initialChannel = 'phone',
+    this.initialChannel = 'whatsapp',
     this.initialCooldownSeconds = defaultInitialResendSeconds,
     this.initialPhoneFallbackUnlocked = false,
   });
@@ -66,7 +68,7 @@ class HomeownerGuestPhoneAuthSheet extends StatefulWidget {
     String? initialPhoneNumber,
     String? initialVerificationId,
     String? initialSessionId,
-    String initialChannel = 'phone',
+    String initialChannel = 'whatsapp',
     int initialCooldownSeconds = defaultInitialResendSeconds,
     bool initialPhoneFallbackUnlocked = false,
   }) {
@@ -123,7 +125,7 @@ class _HomeownerGuestPhoneAuthSheetState
   static const String _kReturnedVerificationMessage =
       'Welcome back. We are still waiting for Google to finish the secure app check.';
   static const int _otpLength = 6;
-  static const int _initialResendSeconds = 60;
+  static const int _initialResendSeconds = 30;
 
   final HomeownerAuthRepositoryImpl _authRepository =
       HomeownerAuthRepositoryImpl();
@@ -707,14 +709,36 @@ class _HomeownerGuestPhoneAuthSheetState
           _step = HomeownerGuestAuthSheetStep.phone;
           _verificationId = null;
           _sessionId = null;
-          _otpChannel = 'phone';
+          _otpChannel = 'whatsapp';
           _phoneFallbackUnlocked = false;
           _otpController.clear();
           _otpError = '';
         });
         return;
       case HomeownerGuestAuthSheetStep.profile:
+        Navigator.of(
+          context,
+        ).pop(const HomeownerGuestAuthSheetResult.dismissed());
+        unawaited(_discardIncompleteProfileSession());
         return;
+    }
+  }
+
+  Future<void> _discardIncompleteProfileSession() async {
+    try {
+      await _authRepository.discardCurrentPhoneAuthSession();
+      await _clearGuestAuthState();
+    } catch (error, stackTrace) {
+      HomeownerLogger.error(
+        'auth_guest_sheet_incomplete_profile_cleanup_failed',
+        {
+          'feature': 'auth',
+          'route': 'guest_phone_auth_sheet',
+          'traceId': HomeownerLogger.ensureTraceId('auth'),
+        },
+        error: error,
+        stackTrace: stackTrace,
+      );
     }
   }
 
@@ -930,42 +954,13 @@ class _HomeownerGuestPhoneAuthSheetState
         const SizedBox(height: 12),
         _buildTermsRow(context, compact: true),
         const SizedBox(height: 14),
-        if (OtpChannelEntryOptions.showWhatsappButton &&
-            OtpChannelEntryOptions.showPhoneButton)
-          Row(
-            children: [
-              Expanded(
-                child: _buildPrimaryButton(
-                  label: 'Send WhatsApp OTP',
-                  isEnabled: _canSendPhone,
-                  onTap: () => _submitPhone(),
-                  isLoading: _isPhoneActionLoading('whatsapp'),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _buildPrimaryButton(
-                  label: 'Send Phone OTP',
-                  isEnabled: _canSendPhone,
-                  onTap: () => _submitPhone(preferredChannel: 'phone'),
-                  isLoading: _isPhoneActionLoading('phone'),
-                ),
-              ),
-            ],
-          )
-        else if (OtpChannelEntryOptions.showWhatsappButton)
+        if (OtpChannelEntryOptions.showWhatsappButton)
           _buildPrimaryButton(
-            label: 'Send WhatsApp OTP',
+            label: 'Send OTP',
             isEnabled: _canSendPhone,
             onTap: () => _submitPhone(),
             isLoading: _isPhoneActionLoading('whatsapp'),
-          )
-        else if (OtpChannelEntryOptions.showPhoneButton)
-          _buildPrimaryButton(
-            label: 'Send Phone OTP',
-            isEnabled: _canSendPhone,
-            onTap: () => _submitPhone(preferredChannel: 'phone'),
-            isLoading: _isPhoneActionLoading('phone'),
+            icon: _buildWhatsappIcon(),
           ),
       ],
     );
@@ -1094,14 +1089,21 @@ class _HomeownerGuestPhoneAuthSheetState
           onTap: _verifyOtp,
         ),
         const SizedBox(height: 10),
-        TextButton(
-          onPressed: _isLoading || _secondsRemaining > 0 ? null : _resendOtp,
-          child: Text(
-            _secondsRemaining > 0
-                ? '${_otpChannel == 'whatsapp' ? 'Resend on WhatsApp' : 'Resend by phone'} in ${_secondsRemaining}s'
-                : (_otpChannel == 'whatsapp'
-                      ? 'Resend on WhatsApp'
-                      : 'Resend by phone'),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            onPressed: _isLoading || _secondsRemaining > 0 ? null : _resendOtp,
+            icon: _buildWhatsappIcon(
+              size: 18,
+              color: _isLoading || _secondsRemaining > 0
+                  ? Theme.of(context).disabledColor
+                  : const Color(0xFF2F7C5C),
+            ),
+            label: Text(
+              _secondsRemaining > 0
+                  ? 'Resend OTP in ${_secondsRemaining}s'
+                  : 'Resend OTP',
+            ),
           ),
         ),
       ],
@@ -1123,8 +1125,9 @@ class _HomeownerGuestPhoneAuthSheetState
           ),
         ),
         const SizedBox(height: 14),
-        DropdownButtonFormField<String>(
+        HomeownerDropdownField<String>(
           initialValue: _selectedCity,
+          hintText: 'Select city',
           items: _pakistanCities
               .map(
                 (city) =>
@@ -1132,11 +1135,7 @@ class _HomeownerGuestPhoneAuthSheetState
               )
               .toList(),
           onChanged: (value) => setState(() => _selectedCity = value),
-          decoration: _sheetInputDecoration(
-            context: context,
-            label: 'City',
-            errorText: _cityError,
-          ),
+          errorText: _cityError,
         ),
         if (_profileError.isNotEmpty) ...[
           const SizedBox(height: 12),
@@ -1219,6 +1218,7 @@ class _HomeownerGuestPhoneAuthSheetState
     required bool isEnabled,
     required VoidCallback onTap,
     bool isLoading = false,
+    Widget? icon,
   }) {
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -1252,13 +1252,22 @@ class _HomeownerGuestPhoneAuthSheetState
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w700,
-                          ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (icon != null) ...[
+                              icon,
+                              const SizedBox(width: 8),
+                            ],
+                            Text(
+                              label,
+                              maxLines: 1,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -1266,6 +1275,15 @@ class _HomeownerGuestPhoneAuthSheetState
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildWhatsappIcon({double size = 20, Color color = Colors.white}) {
+    return SvgPicture.asset(
+      'assets/images/whatsapp_otp.svg',
+      width: size,
+      height: size,
+      colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
     );
   }
 
@@ -1281,9 +1299,7 @@ class _HomeownerGuestPhoneAuthSheetState
         canPop: false,
         onPopInvokedWithResult: (didPop, _) async {
           if (didPop) return;
-          if (_isLoading || _step == HomeownerGuestAuthSheetStep.profile) {
-            return;
-          }
+          if (_isLoading) return;
           await _handleBack();
         },
         child: DecoratedBox(

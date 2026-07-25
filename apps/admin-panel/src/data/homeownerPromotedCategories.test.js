@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  canonicalizeHomeownerCatalogMetadata,
   homeownerCanonicalStorageFields,
   homeownerPromotedCategoryForStorage,
   homeownerPromotedCategoryForRow,
@@ -366,4 +367,63 @@ test("direct storage categories resolve before legacy grouped compatibility", ()
     )?.id,
     "clothing_wardrobe",
   );
+});
+
+test("upload metadata is canonicalized at the service boundary", () => {
+  assert.deepEqual(
+    canonicalizeHomeownerCatalogMetadata({
+      title: "Estate Gate",
+      categoryId: "doors_gate",
+      category: "Doors & Gate",
+      subCategoryId: "main_gate",
+      subCategory: "Main Gate",
+      tag: "Doors & Gate",
+      tags: [
+        "Doors & Gate",
+        "Main Gate",
+        "home_category:entrance_door",
+      ],
+    }),
+    {
+      title: "Estate Gate",
+      categoryId: "main_gate",
+      category: "Main Gates",
+      categoryLabel: "Main Gates",
+      subCategoryId: "",
+      subCategory: "",
+      subCategoryLabel: "",
+      tag: "Main Gate",
+      tags: ["Main Gate", "home_category:main_gate"],
+    },
+  );
+});
+
+test("direct category metadata repairs a conflicting uploader tag", () => {
+  const metadata = canonicalizeHomeownerCatalogMetadata({
+    categoryId: "wardrobe_panels",
+    category: "Wardrobe Panels",
+    tags: [
+      "Wardrobe Panels",
+      "home_category:clothing_wardrobe",
+      "wardrobe_subcat:clothing_wardrobe",
+    ],
+  });
+
+  assert.equal(metadata.categoryId, "wardrobe_panels");
+  assert.equal(metadata.subCategoryId, "");
+  assert.deepEqual(metadata.tags, ["home_category:wardrobe_panels"]);
+});
+
+test("Architecture uploads keep their plot filter without a home category tag", () => {
+  const metadata = canonicalizeHomeownerCatalogMetadata({
+    categoryId: "architecture",
+    category: "Architecture",
+    subCategoryId: "10_marla",
+    subCategory: "10 Marla",
+    tags: ["Architecture", "home_category:windows", "exterior_plot:5_marla"],
+  });
+
+  assert.equal(metadata.categoryId, "architecture");
+  assert.equal(metadata.subCategoryId, "10_marla");
+  assert.deepEqual(metadata.tags, ["Architecture", "exterior_plot:10_marla"]);
 });

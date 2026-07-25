@@ -11,6 +11,7 @@ import 'package:app/features/estimates/shared/domain/support/upvc_material_origi
 import 'package:app/features/estimates/windows/domain/support/window_mesh_option.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
+import 'package:app/shared/widgets/homeowner_dropdown_field.dart';
 import 'package:app/features/estimates/shared/presentation/widgets/home_owner_progress_chrome_footer.dart';
 import 'package:app/features/estimates/shared/presentation/widgets/home_owner_wizard_next_button.dart';
 import 'package:app/features/estimates/shared/presentation/widgets/home_owner_wizard_progress_stepper.dart';
@@ -54,9 +55,6 @@ class _HomeOwnerWindowEstimateDetailsPageState
     extends State<HomeOwnerWindowEstimateDetailsPage> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
-
-  static const _woodSwatchUrl =
-      'https://www.figma.com/api/mcp/asset/8f1ac98c-37a1-4290-b270-2598affc21fb';
 
   int _selectedWindowIndex = 0;
   int? _selectedGlazingIndex;
@@ -1256,9 +1254,15 @@ class _HomeOwnerWindowEstimateDetailsPageState
             SizedBox(height: data.sy(16)),
             _label(data, 'Glass Color'),
             SizedBox(height: data.sy(8)),
-            _colorSwatches(data, _selectedGlassColorIndex, (index) {
-              _updateActiveDraft(() => _selectedGlassColorIndex = index);
-            }, labels: _effectiveGlassColorOptions),
+            _colorSwatches(
+              data,
+              _selectedGlassColorIndex,
+              (index) {
+                _updateActiveDraft(() => _selectedGlassColorIndex = index);
+              },
+              labels: _effectiveGlassColorOptions,
+              isGlassColor: true,
+            ),
             if (_isMissing('Glass Color')) ...[
               SizedBox(height: data.sy(6)),
               _inlineError(data, 'Glass color is required'),
@@ -1274,22 +1278,8 @@ class _HomeOwnerWindowEstimateDetailsPageState
     int selectedIndex,
     ValueChanged<int> onTap, {
     required List<String> labels,
+    bool isGlassColor = false,
   }) {
-    final colors = labels.map<Color?>((label) {
-      final key = label.trim().toLowerCase();
-      if (key.contains('white')) return const Color(0xFFFDFEF9);
-      if (key.contains('black')) return const Color(0xFF171717);
-      if (key.contains('silver')) return const Color(0xFFC0C0C0);
-      if (key.contains('champaign')) return const Color(0xFFF3E5D5);
-      if (key.contains('wood')) return null;
-      if (key.contains('texture')) return const Color(0xFFB4B4B4);
-      if (key.contains('grey')) return const Color(0xFF69737E);
-      if (key.contains('blue')) return const Color(0xFF3B82F6);
-      if (key.contains('green')) return const Color(0xFF22C55E);
-      if (key.contains('brown')) return const Color(0xFFA65E2F);
-      if (key.contains('mercury')) return const Color(0xFF9CA3AF);
-      return const Color(0xFFC4C4C4);
-    }).toList();
     return SizedBox(
       height: data.sy(64).clamp(60.0, 68.0),
       child: ListView.separated(
@@ -1299,6 +1289,10 @@ class _HomeOwnerWindowEstimateDetailsPageState
         separatorBuilder: (_, _) => SizedBox(width: data.sx(8)),
         itemBuilder: (context, index) {
           final isSelected = selectedIndex == index;
+          final visual = _WindowSwatchVisual.forLabel(
+            labels[index],
+            isGlass: isGlassColor,
+          );
           return InkWell(
             onTap: () => onTap(index),
             borderRadius: BorderRadius.circular(data.sr(6)),
@@ -1310,7 +1304,8 @@ class _HomeOwnerWindowEstimateDetailsPageState
                     height: data.sy(40).clamp(36.0, 42.0),
                     clipBehavior: Clip.antiAlias,
                     decoration: BoxDecoration(
-                      color: colors[index] ?? const Color(0xFF8B6914),
+                      color: visual.fallbackColor,
+                      gradient: visual.gradient,
                       borderRadius: BorderRadius.circular(data.sr(6)),
                       border: Border.all(
                         color: isSelected
@@ -1327,35 +1322,10 @@ class _HomeOwnerWindowEstimateDetailsPageState
                             ]
                           : null,
                     ),
-                    child: labels[index].toLowerCase().contains('wood')
-                        ? Image.network(
-                            _woodSwatchUrl,
-                            fit: BoxFit.cover,
-                            width: double.infinity,
-                            height: double.infinity,
-                            cacheWidth:
-                                (data.sx(72).clamp(68.0, 78.0) *
-                                        MediaQuery.devicePixelRatioOf(context))
-                                    .round()
-                                    .clamp(1, 4096),
-                            cacheHeight:
-                                (data.sy(40).clamp(36.0, 42.0) *
-                                        MediaQuery.devicePixelRatioOf(context))
-                                    .round()
-                                    .clamp(1, 4096),
-                            errorBuilder: (context, error, stackTrace) =>
-                                const ColoredBox(
-                                  color: Color(0xFF8B6914),
-                                  child: Center(
-                                    child: Icon(
-                                      Icons.texture,
-                                      size: 18,
-                                      color: Colors.white54,
-                                    ),
-                                  ),
-                                ),
-                          )
-                        : null,
+                    child: _WindowSwatchFinishOverlay(
+                      visual: visual,
+                      isGlass: isGlassColor,
+                    ),
                   ),
                   SizedBox(height: data.sy(2)),
                   Text(
@@ -1380,15 +1350,19 @@ class _HomeOwnerWindowEstimateDetailsPageState
     _persistActiveDraftFromInputs();
     final isGalleryFirstDimensions =
         _galleryFirstToSummary && !_showGalleryFirstAesthetics;
+    final isGalleryFirstAesthetics =
+        _galleryFirstToSummary && _showGalleryFirstAesthetics;
+    final activeDraft = _windowDrafts[_selectedWindowIndex];
     final canProceed = isGalleryFirstDimensions
         ? _allWindowDimensionsComplete()
+        : isGalleryFirstAesthetics
+        ? _missingForDraft(activeDraft).isEmpty
         : (_popToTypeWithEstimates || _dimsBridgeToType)
-        ? _missingForDraftPartialPop(
-            _windowDrafts[_selectedWindowIndex],
-          ).isEmpty
+        ? _missingForDraftPartialPop(activeDraft).isEmpty
         : _allWindowsComplete();
     return HomeOwnerProgressChromeFooter(
       data: data,
+      topGap: data.sy(10).clamp(8.0, 14.0),
       child: Row(
         children: [
           HomeOwnerWizardProgressStepper(
@@ -1400,11 +1374,7 @@ class _HomeOwnerWindowEstimateDetailsPageState
           const Spacer(),
           HomeOwnerWizardNextButton(
             data: data,
-            label: _popToTypeWithEstimates
-                ? 'Done'
-                : (_galleryFirstToSummary && _showGalleryFirstAesthetics)
-                ? 'View Summary'
-                : 'Next',
+            label: _popToTypeWithEstimates ? 'Done' : 'Next',
             enabled: canProceed,
             allowTapWhenVisuallyDisabled: true,
             onPressed: () {
@@ -1462,6 +1432,13 @@ class _HomeOwnerWindowEstimateDetailsPageState
                 return;
               }
               if (_galleryFirstToSummary) {
+                final missing = _missingForDraft(
+                  _windowDrafts[_selectedWindowIndex],
+                );
+                if (missing.isNotEmpty) {
+                  setState(() => _highlightMissing = missing.toSet());
+                  return;
+                }
                 AppRouter.push(
                   context,
                   AppRouter.homeOwnerWindowEstimateSummary,
@@ -1687,119 +1664,28 @@ class _HomeOwnerWindowEstimateDetailsPageState
     ValueChanged<String?> onChanged, {
     String hint = 'Select',
   }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final dropdownTheme = Theme.of(context).copyWith(
-      canvasColor: isDark ? AppColors.darkSurface : Colors.white,
-      highlightColor: isDark
-          ? AppColors.darkSurfaceElevated
-          : const Color(0xFFEFF4F1),
-      splashColor: Colors.transparent,
-      hoverColor: isDark
-          ? AppColors.darkSurfaceElevated
-          : const Color(0xFFF5F7F6),
-      focusColor: isDark
-          ? AppColors.darkSurfaceElevated
-          : const Color(0xFFEFF4F1),
-    );
     final effectiveValue = value.isEmpty || !options.contains(value)
         ? null
         : value;
-    return Theme(
-      data: dropdownTheme,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(data.sr(14)),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(
-                0xFF4C8F70,
-              ).withValues(alpha: isDark ? 0.10 : 0.07),
-              blurRadius: 14,
-              offset: const Offset(0, 5),
-            ),
-          ],
-        ),
-        child: SizedBox(
-          height: data.sy(49).clamp(46.0, 50.0),
-          child: DropdownButtonFormField<String>(
-            key: ValueKey<String>(
-              '${effectiveValue ?? ''}__${options.join('|')}',
-            ),
-            initialValue: effectiveValue,
-            isExpanded: true,
-            hint: Text(
-              hint,
-              style: TextStyle(
-                color: isDark
-                    ? AppColors.darkMutedText
-                    : const Color(0xFF9CA3AF),
-                fontSize: data.sp(14).clamp(13.0, 14.0),
-              ),
-            ),
-            onChanged: options.isEmpty
-                ? null
-                : (newValue) {
-                    onChanged(newValue);
-                    _persistActiveDraftFromInputs();
-                    if (_highlightMissing.isNotEmpty) {
-                      _recomputeMissingHighlights();
-                    }
-                    setState(() {});
-                  },
-            icon: Container(
-              width: data.sr(26),
-              height: data.sr(26),
-              decoration: BoxDecoration(
-                color: const Color(0xFF4C8F70).withValues(alpha: 0.11),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.keyboard_arrow_down_rounded,
-                color: Color(0xFF4C8F70),
-                size: 18,
-              ),
-            ),
-            borderRadius: BorderRadius.circular(data.sr(12)),
-            dropdownColor: isDark ? AppColors.darkSurface : Colors.white,
-            style: TextStyle(
-              color: isDark ? AppColors.darkText : const Color(0xFF1F1F39),
-              fontSize: data.sp(14).clamp(13.0, 14.0),
-              fontWeight: FontWeight.w600,
-            ),
-            decoration: InputDecoration(
-              contentPadding: EdgeInsets.fromLTRB(
-                data.sx(18),
-                0,
-                data.sx(10),
-                0,
-              ),
-              filled: true,
-              fillColor: isDark ? AppColors.darkSurface : Colors.white,
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(data.sr(14)),
-                borderSide: BorderSide(
-                  color: isDark
-                      ? AppColors.darkBorder
-                      : const Color(0xFFDDE9E3),
-                ),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(data.sr(14)),
-                borderSide: const BorderSide(
-                  color: Color(0xFF4C8F70),
-                  width: 1.4,
-                ),
-              ),
-            ),
-            items: options
-                .map(
-                  (item) =>
-                      DropdownMenuItem<String>(value: item, child: Text(item)),
-                )
-                .toList(),
-          ),
-        ),
-      ),
+    return HomeownerDropdownField<String>(
+      key: ValueKey<String>('${effectiveValue ?? ''}__${options.join('|')}'),
+      initialValue: effectiveValue,
+      hintText: hint,
+      onChanged: options.isEmpty
+          ? null
+          : (newValue) {
+              onChanged(newValue);
+              _persistActiveDraftFromInputs();
+              if (_highlightMissing.isNotEmpty) {
+                _recomputeMissingHighlights();
+              }
+              setState(() {});
+            },
+      items: options
+          .map(
+            (item) => DropdownMenuItem<String>(value: item, child: Text(item)),
+          )
+          .toList(),
     );
   }
 
@@ -2124,6 +2010,333 @@ class _YesNoToggle extends StatelessWidget {
       ),
     );
   }
+}
+
+class _WindowSwatchVisual {
+  const _WindowSwatchVisual({
+    required this.fallbackColor,
+    required this.gradient,
+    this.needsMetallicSheen = false,
+    this.needsReflectiveGlass = false,
+    this.needsWoodGrain = false,
+  });
+
+  final Color fallbackColor;
+  final LinearGradient gradient;
+  final bool needsMetallicSheen;
+  final bool needsReflectiveGlass;
+  final bool needsWoodGrain;
+
+  static _WindowSwatchVisual forLabel(String label, {required bool isGlass}) {
+    final key = label.trim().toLowerCase();
+    if (isGlass) return _glass(label);
+    if (key.contains('wood')) {
+      return const _WindowSwatchVisual(
+        fallbackColor: Color(0xFFA45F25),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xFF7A3F18),
+            Color(0xFFD48A38),
+            Color(0xFF9A531E),
+            Color(0xFF5C2D13),
+          ],
+        ),
+        needsMetallicSheen: true,
+        needsWoodGrain: true,
+      );
+    }
+    if (key.contains('black')) {
+      return const _WindowSwatchVisual(
+        fallbackColor: Color(0xFF111214),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF2A2B2D), Color(0xFF070809), Color(0xFF1C1D1F)],
+        ),
+        needsMetallicSheen: true,
+      );
+    }
+    if (key.contains('silver') || key.contains('grey')) {
+      return const _WindowSwatchVisual(
+        fallbackColor: Color(0xFFC4C7C7),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFF0F1EF), Color(0xFFA9ADAE), Color(0xFFD7D9D8)],
+        ),
+        needsMetallicSheen: true,
+      );
+    }
+    if (key.contains('champagne') || key.contains('champaign')) {
+      return const _WindowSwatchVisual(
+        fallbackColor: Color(0xFFD7C8A6),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFE8D8B8), Color(0xFFA79F8E), Color(0xFF756F63)],
+        ),
+        needsMetallicSheen: true,
+      );
+    }
+    if (key.contains('texture')) {
+      return const _WindowSwatchVisual(
+        fallbackColor: Color(0xFFB6B1AA),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFD5D1C9), Color(0xFF8D8983), Color(0xFFE3DED5)],
+        ),
+        needsMetallicSheen: true,
+      );
+    }
+    return const _WindowSwatchVisual(
+      fallbackColor: Color(0xFFF2F4F1),
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFFFFFFFF), Color(0xFFE6EAE8), Color(0xFFD9DEDC)],
+      ),
+    );
+  }
+
+  static _WindowSwatchVisual _glass(String label) {
+    final key = label.trim().toLowerCase();
+    if (key.contains('mercury') && key.contains('brown')) {
+      return const _WindowSwatchVisual(
+        fallbackColor: Color(0xFF9B704B),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFE5D9C8), Color(0xFF9B704B), Color(0xFF5F5147)],
+        ),
+        needsReflectiveGlass: true,
+      );
+    }
+    if (key.contains('mercury') && key.contains('green')) {
+      return const _WindowSwatchVisual(
+        fallbackColor: Color(0xFF5F8B76),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFD9E7DF), Color(0xFF6F9F87), Color(0xFF4D675E)],
+        ),
+        needsReflectiveGlass: true,
+      );
+    }
+    if (key.contains('mercury') && key.contains('blue')) {
+      return const _WindowSwatchVisual(
+        fallbackColor: Color(0xFF64849A),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFDDE8EF), Color(0xFF6E91A8), Color(0xFF485C6C)],
+        ),
+        needsReflectiveGlass: true,
+      );
+    }
+    if (key.contains('mercury') || key.contains('grey')) {
+      return const _WindowSwatchVisual(
+        fallbackColor: Color(0xFFBFC8CE),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFF1F5F6), Color(0xFFBFC8CE), Color(0xFF7A8288)],
+        ),
+        needsReflectiveGlass: true,
+      );
+    }
+    if (key.contains('brown')) {
+      return const _WindowSwatchVisual(
+        fallbackColor: Color(0xFFA76535),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFC78652), Color(0xFF9C5A2F), Color(0xFF6E432E)],
+        ),
+        needsReflectiveGlass: true,
+      );
+    }
+    if (key.contains('green')) {
+      return const _WindowSwatchVisual(
+        fallbackColor: Color(0xFF69A57A),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFB7D2BE), Color(0xFF4E9868), Color(0xFF2F6849)],
+        ),
+        needsReflectiveGlass: true,
+      );
+    }
+    if (key.contains('blue')) {
+      return const _WindowSwatchVisual(
+        fallbackColor: Color(0xFF6E97B3),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFC8DAE5), Color(0xFF6E97B3), Color(0xFF3F6378)],
+        ),
+        needsReflectiveGlass: true,
+      );
+    }
+    return const _WindowSwatchVisual(
+      fallbackColor: Color(0xFFDDE8EE),
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFFF8FCFF), Color(0xFFDDE8EE), Color(0xFFBFC8CE)],
+      ),
+      needsReflectiveGlass: true,
+    );
+  }
+}
+
+class _WindowSwatchFinishOverlay extends StatelessWidget {
+  const _WindowSwatchFinishOverlay({
+    required this.visual,
+    required this.isGlass,
+  });
+
+  final _WindowSwatchVisual visual;
+  final bool isGlass;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (visual.needsWoodGrain) CustomPaint(painter: _WoodGrainPainter()),
+        if (visual.needsMetallicSheen || visual.needsReflectiveGlass)
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                stops: const [0, 0.36, 0.5, 0.64, 1],
+                colors: [
+                  Colors.white.withValues(alpha: 0.00),
+                  Colors.white.withValues(alpha: isGlass ? 0.12 : 0.08),
+                  Colors.white.withValues(alpha: isGlass ? 0.46 : 0.28),
+                  Colors.white.withValues(alpha: isGlass ? 0.10 : 0.06),
+                  Colors.white.withValues(alpha: 0.00),
+                ],
+              ),
+            ),
+          ),
+        if (isGlass)
+          Align(
+            alignment: Alignment.topLeft,
+            child: FractionallySizedBox(
+              widthFactor: 0.72,
+              heightFactor: 0.44,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Colors.white.withValues(alpha: 0.38),
+                      Colors.white.withValues(alpha: 0.08),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (visual.needsMetallicSheen && !isGlass)
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: FractionallySizedBox(
+              heightFactor: 0.22,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.white.withValues(alpha: 0.16),
+                      Colors.black.withValues(alpha: 0.08),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _WoodGrainPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final highlightPaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.28)
+      ..strokeWidth = 0.9
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+    final shadowPaint = Paint()
+      ..color = Colors.black.withValues(alpha: 0.18)
+      ..strokeWidth = 0.8
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+
+    for (var i = 0; i < 8; i += 1) {
+      final y = size.height * (0.12 + i * 0.105);
+      final wave = size.height * 0.035;
+      final path = Path()..moveTo(0, y);
+      path.cubicTo(
+        size.width * 0.24,
+        y - wave,
+        size.width * 0.44,
+        y + wave,
+        size.width * 0.68,
+        y - wave * 0.35,
+      );
+      path.cubicTo(
+        size.width * 0.82,
+        y - wave * 0.65,
+        size.width * 0.94,
+        y + wave * 0.45,
+        size.width,
+        y,
+      );
+      canvas.drawPath(path.shift(const Offset(0, 0.7)), shadowPaint);
+      canvas.drawPath(path, highlightPaint);
+    }
+
+    final knotPaint = Paint()
+      ..color = Colors.black.withValues(alpha: 0.13)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.8;
+    final center = Offset(size.width * 0.68, size.height * 0.52);
+    for (var i = 0; i < 3; i += 1) {
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: center,
+          width: size.width * (0.18 + i * 0.08),
+          height: size.height * (0.13 + i * 0.06),
+        ),
+        knotPaint,
+      );
+    }
+
+    final satinPaint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          Colors.white.withValues(alpha: 0.12),
+          Colors.transparent,
+          Colors.black.withValues(alpha: 0.10),
+        ],
+      ).createShader(Offset.zero & size);
+    canvas.drawRect(Offset.zero & size, satinPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _WoodGrainPainter oldDelegate) => false;
 }
 
 class _SectionCard extends StatelessWidget {

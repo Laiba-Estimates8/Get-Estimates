@@ -138,13 +138,13 @@ class _OnboardingPageTwoState extends State<OnboardingPageTwo> {
                         'feature': 'startup',
                         'route': 'onboarding_two',
                         'traceId': HomeownerLogger.ensureTraceId('startup'),
-                        'toRoute': AppRouter.loginSignupOne,
+                        'toRoute': AppRouter.homeOwnerInterface,
                       },
                     );
                     await OnboardingLocalDataSource.instance
                         .setHasSeenOnboarding(true);
                     if (!context.mounted) return;
-                    AppRouter.go(context, AppRouter.loginSignupOne);
+                    AppRouter.go(context, AppRouter.homeOwnerInterface);
                   },
                   style: TextButton.styleFrom(
                     padding: EdgeInsets.zero,

@@ -48,6 +48,7 @@ import {
   magCategoryLabelForRow,
 } from "../utils/magDashboard.js";
 import {
+  canonicalizeHomeownerCatalogMetadata,
   homeownerCanonicalStorageFields,
   homeownerCanonicalCategoryTag,
   homeownerPromotedCategoryForRow,
@@ -1522,6 +1523,7 @@ export async function getInspirationGalleryTaxonomy() {
 
 export async function uploadGalleryImage(file, metadata = {}) {
   if (!(file instanceof File)) throw new Error("Please choose an image file.");
+  const catalogMetadata = canonicalizeHomeownerCatalogMetadata(metadata);
   const galleryRef = doc(collection(db, "inspiration_gallery"));
   const newId = galleryRef.id;
   const imageFile = prepareProductImageFileForUpload(file);
@@ -1535,15 +1537,20 @@ export async function uploadGalleryImage(file, metadata = {}) {
   });
 
   const payload = {
-    title: metadata.title ?? file.name,
-    description: metadata.description ?? "",
-    category: metadata.categoryLabel ?? metadata.category ?? "General",
-    categoryId: metadata.categoryId ?? "",
-    subCategory: metadata.subCategoryLabel ?? metadata.subCategory ?? "",
-    subCategoryId: metadata.subCategoryId ?? "",
-    tag: metadata.tag ?? metadata.tags?.[0] ?? "General",
-    tags: Array.isArray(metadata.tags) ? metadata.tags : [],
-    targetApps: Array.isArray(metadata.targetApps) ? metadata.targetApps : ["homeowner"],
+    title: catalogMetadata.title ?? file.name,
+    description: catalogMetadata.description ?? "",
+    category:
+      catalogMetadata.categoryLabel ?? catalogMetadata.category ?? "General",
+    categoryId: catalogMetadata.categoryId ?? "",
+    subCategory:
+      catalogMetadata.subCategoryLabel ?? catalogMetadata.subCategory ?? "",
+    subCategoryId: catalogMetadata.subCategoryId ?? "",
+    tag:
+      catalogMetadata.tag ?? catalogMetadata.tags?.[0] ?? "General",
+    tags: Array.isArray(catalogMetadata.tags) ? catalogMetadata.tags : [],
+    targetApps: Array.isArray(catalogMetadata.targetApps)
+      ? catalogMetadata.targetApps
+      : ["homeowner"],
     source: "admin_panel",
     imageCode: "",
     imageUrl: url,
@@ -3822,6 +3829,7 @@ export async function deleteInspirationGalleryItem(itemOrId, storagePath, option
 }
 
 export async function uploadProduct(files, metadata = {}) {
+  const catalogMetadata = canonicalizeHomeownerCatalogMetadata(metadata);
   const list = Array.isArray(files) ? files.filter(Boolean) : files ? [files] : [];
   const external = Array.isArray(metadata.externalImageUrls)
     ? metadata.externalImageUrls.filter(Boolean).map((u) => String(u).trim()).filter(Boolean)
@@ -4001,13 +4009,15 @@ export async function uploadProduct(files, metadata = {}) {
     materialPricePerSqft,
     ...(materialPricesByPillar !== undefined ? { materialPricesByPillar } : {}),
     currency: metadata.currency ?? "PKR",
-    tags: Array.isArray(metadata.tags) ? metadata.tags : [],
-    categoryId: metadata.categoryId ?? "",
-    category: metadata.category ?? metadata.categoryLabel ?? "",
-    categoryLabel: metadata.categoryLabel ?? "",
-    subCategoryId: metadata.subCategoryId ?? "",
-    subCategory: metadata.subCategory ?? metadata.subCategoryLabel ?? "",
-    subCategoryLabel: metadata.subCategoryLabel ?? "",
+    tags: Array.isArray(catalogMetadata.tags) ? catalogMetadata.tags : [],
+    categoryId: catalogMetadata.categoryId ?? "",
+    category:
+      catalogMetadata.category ?? catalogMetadata.categoryLabel ?? "",
+    categoryLabel: catalogMetadata.categoryLabel ?? "",
+    subCategoryId: catalogMetadata.subCategoryId ?? "",
+    subCategory:
+      catalogMetadata.subCategory ?? catalogMetadata.subCategoryLabel ?? "",
+    subCategoryLabel: catalogMetadata.subCategoryLabel ?? "",
     materialId: metadata.materialId ?? "",
     imageCodes,
     imageUrls,

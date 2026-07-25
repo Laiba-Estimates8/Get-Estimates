@@ -101,6 +101,29 @@ class HomeownerAuthRepositoryImpl implements HomeownerAuthRepository {
         },
       );
       return result;
+    } on FirebaseFunctionsException catch (error, stackTrace) {
+      HomeownerLogger.httpResponseError(
+        feature: _feature,
+        route: _route,
+        endpoint: 'requestHybridOtp',
+        uid: currentUser?.uid,
+        traceId: traceId,
+        durationMs: stopwatch.elapsedMilliseconds,
+        error: error,
+        errorCode: _errorCodeOf(error),
+        stackTrace: stackTrace,
+        fields: {
+          'flow': flow.trim(),
+          'requestedRole': requestedRole.trim(),
+          'preferredChannel': preferredChannel.trim(),
+          'phone': HomeownerLogger.redactPhone(phoneNumber),
+        },
+      );
+      throw Exception(
+        error.message?.trim().isNotEmpty == true
+            ? error.message!.trim()
+            : 'We could not send the OTP right now.',
+      );
     } catch (error, stackTrace) {
       HomeownerLogger.httpResponseError(
         feature: _feature,

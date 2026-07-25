@@ -6,6 +6,7 @@ import 'package:app/shared/widgets/estimate_folder_icons.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
+import 'package:app/shared/widgets/homeowner_dropdown_field.dart';
 import 'package:app/features/estimates/shared/presentation/widgets/home_owner_progress_chrome_footer.dart';
 import 'package:app/features/estimates/shared/presentation/widgets/home_owner_wizard_next_button.dart';
 import 'package:app/features/estimates/shared/presentation/widgets/home_owner_wizard_progress_stepper.dart';
@@ -526,43 +527,11 @@ class _HomeOwnerAluminumPanelsDetailsPageState
     final value = current.isNotEmpty && _glassTypes.contains(current)
         ? current
         : null;
-    return DropdownButtonFormField<String>(
+    return HomeownerDropdownField<String>(
       key: ValueKey<String>('al_glass_${_selectedPanelIndex}_$current'),
       initialValue: value,
-      isDense: true,
       menuMaxHeight: data.sy(240).clamp(180.0, 260.0),
-      borderRadius: BorderRadius.circular(data.sr(12)),
-      dropdownColor: Colors.white,
-      hint: Text(
-        'Select glass type',
-        style: TextStyle(
-          color: const Color(0xFF9CA3AF),
-          fontSize: data.sp(14).clamp(13.0, 14.0),
-        ),
-      ),
-      icon: Icon(
-        Icons.keyboard_arrow_down_rounded,
-        color: const Color(0xFF0A0A0A),
-        size: data.sr(18),
-      ),
-      style: TextStyle(
-        color: const Color(0xFF646464),
-        fontSize: data.sp(14).clamp(13.0, 14.0),
-        fontWeight: FontWeight.w400,
-      ),
-      decoration: InputDecoration(
-        isDense: true,
-        contentPadding: EdgeInsets.only(top: data.sy(10), bottom: data.sy(8)),
-        border: const UnderlineInputBorder(
-          borderSide: BorderSide(color: Color(0xFFD7D7D7)),
-        ),
-        enabledBorder: const UnderlineInputBorder(
-          borderSide: BorderSide(color: Color(0xFFD7D7D7)),
-        ),
-        focusedBorder: const UnderlineInputBorder(
-          borderSide: BorderSide(color: Color(0xFFD7D7D7)),
-        ),
-      ),
+      hintText: 'Select glass type',
       items: _glassTypes
           .map((e) => DropdownMenuItem<String>(value: e, child: Text(e)))
           .toList(),

@@ -15,6 +15,7 @@ import 'package:app/shared/presentation/feet_inches_converter.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/shared/presentation/feet_text_input_formatter.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
+import 'package:app/shared/widgets/homeowner_dropdown_field.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -331,7 +332,6 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
     final args = RouteArgs.fromContext(context);
     final flowKind = RouteArgs.string(args, 'flowKind') ?? 'safetyGrills';
     final isMainGateFlow = flowKind == 'mainGate';
-    final isCeilingsFlow = flowKind == 'ceilings';
     final displayLabel = _dimensionsFlowDisplayLabel(args);
     final dimensionsTitle = 'Enter $displayLabel Dimensions';
 
@@ -418,7 +418,6 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                       dimensionsTitle,
                       isDark: isDark,
                       isMainGateFlow: isMainGateFlow,
-                      isCeilingsFlow: isCeilingsFlow,
                     ),
                     SizedBox(height: data.sy(14)),
                     _buildEstimateNameSection(data),
@@ -446,7 +445,6 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
     String dimensionsTitle, {
     required bool isDark,
     required bool isMainGateFlow,
-    required bool isCeilingsFlow,
   }) {
     return Container(
       width: double.infinity,
@@ -484,9 +482,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
           SizedBox(height: data.sy(12)),
           _buildLabeledField(
             data: data,
-            label: isCeilingsFlow
-                ? 'Length'
-                : (isMainGateFlow ? 'Width' : 'Length'),
+            label: 'Width',
             controller: _lengthController,
             feetController: _lengthFeetController,
             inchesController: _lengthInchesController,
@@ -498,7 +494,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
           SizedBox(height: data.sy(12)),
           _buildLabeledField(
             data: data,
-            label: isCeilingsFlow ? 'Width' : 'Height',
+            label: 'Hight',
             controller: _heightController,
             feetController: _heightFeetController,
             inchesController: _heightInchesController,
@@ -558,25 +554,6 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
 
   Widget _buildMainGateDropdownPlaceholder(ResponsivePageData data) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    // Matches `home_owner_aluminum_panels_details_page` underlined dropdown theme.
-    final dropdownTheme = Theme.of(context).copyWith(
-      canvasColor: isDark ? AppColors.darkSurface : Colors.white,
-      highlightColor: isDark
-          ? AppColors.darkSurfaceElevated
-          : const Color(0xFFEFF4F1),
-      splashColor: Colors.transparent,
-      hoverColor: isDark
-          ? AppColors.darkSurfaceElevated
-          : const Color(0xFFF5F7F6),
-      focusColor: isDark
-          ? AppColors.darkSurfaceElevated
-          : const Color(0xFFEFF4F1),
-    );
-    final fieldStyle = TextStyle(
-      color: isDark ? AppColors.darkMutedText : const Color(0xFF646464),
-      fontSize: data.sp(14).clamp(13.0, 14.0),
-      fontWeight: FontWeight.w400,
-    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -590,52 +567,21 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
           ),
         ),
         SizedBox(height: data.sy(8)),
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: data.sx(6)),
-          child: Container(
-            width: double.infinity,
-            padding: EdgeInsets.only(bottom: data.sy(6)),
-            decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(
-                  color: isDark
-                      ? AppColors.darkBorder
-                      : const Color(0xFFD7D7D7),
+        HomeownerDropdownField<String>(
+          initialValue: _selectedPillarOption,
+          hintText: 'Select pillar option',
+          items: _pillarOptions
+              .map(
+                (option) => DropdownMenuItem<String>(
+                  value: option,
+                  child: Text(option),
                 ),
-              ),
-            ),
-            child: Theme(
-              data: dropdownTheme,
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<String>(
-                  isExpanded: true,
-                  value: _selectedPillarOption,
-                  borderRadius: BorderRadius.circular(data.sr(12)),
-                  icon: Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    color: isDark
-                        ? AppColors.darkText
-                        : const Color(0xFF090909),
-                    size: data.sr(18).clamp(16.0, 18.0),
-                  ),
-                  style: fieldStyle,
-                  dropdownColor: isDark ? AppColors.darkSurface : Colors.white,
-                  items: _pillarOptions
-                      .map(
-                        (option) => DropdownMenuItem<String>(
-                          value: option,
-                          child: Text(option),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (value) {
-                    setState(() => _selectedPillarOption = value);
-                    _saveDraft();
-                  },
-                ),
-              ),
-            ),
-          ),
+              )
+              .toList(),
+          onChanged: (value) {
+            setState(() => _selectedPillarOption = value);
+            _saveDraft();
+          },
         ),
       ],
     );

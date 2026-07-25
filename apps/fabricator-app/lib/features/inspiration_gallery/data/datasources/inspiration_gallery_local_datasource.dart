@@ -2,11 +2,31 @@ import 'package:app/features/inspiration_gallery/data/models/inspiration_gallery
 import 'package:shared_preferences/shared_preferences.dart';
 
 class InspirationGalleryLocalDataSource {
+  InspirationGalleryLocalDataSource({
+    this.cacheLifetime = const Duration(minutes: 5),
+    DateTime Function()? now,
+  }) : _now = now ?? DateTime.now;
+
   static const _cachedGalleryItemsKey = 'inspiration.cachedGalleryItems.v2';
+  static const _cachedGallerySavedAtKey =
+      'inspiration.cachedGalleryItems.savedAt.v2';
   static const _savedWishlistKey = 'inspiration.savedWishlist';
 
-  Future<List<InspirationGalleryItemModel>> loadCachedGalleryItems() async {
+  final Duration cacheLifetime;
+  final DateTime Function() _now;
+
+  Future<List<InspirationGalleryItemModel>> loadCachedGalleryItems({
+    bool allowExpired = false,
+  }) async {
     final preferences = await SharedPreferences.getInstance();
+    if (!allowExpired) {
+      final savedAtMs = preferences.getInt(_cachedGallerySavedAtKey);
+      if (savedAtMs == null ||
+          _now().difference(DateTime.fromMillisecondsSinceEpoch(savedAtMs)) >
+              cacheLifetime) {
+        return const <InspirationGalleryItemModel>[];
+      }
+    }
     return InspirationGalleryItemModel.decodeList(
       preferences.getString(_cachedGalleryItemsKey),
     );
@@ -19,6 +39,10 @@ class InspirationGalleryLocalDataSource {
     await preferences.setString(
       _cachedGalleryItemsKey,
       InspirationGalleryItemModel.encodeList(items),
+    );
+    await preferences.setInt(
+      _cachedGallerySavedAtKey,
+      _now().millisecondsSinceEpoch,
     );
   }
 

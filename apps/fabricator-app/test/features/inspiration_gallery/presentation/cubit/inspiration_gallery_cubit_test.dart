@@ -32,39 +32,109 @@ void main() {
     toggleWishlist = _MockToggleInspirationWishlistUseCase();
   });
 
-  test('initialize loads a route-scoped gallery view through the cubit', () async {
-    when(() => watchWishlist()).thenAnswer(
-      (_) => Stream.value(
-        const InspirationWishlistState(savedDesigns: {'window-upvc': 'Saved'}),
-      ),
-    );
+  test(
+    'initialize loads a route-scoped gallery view through the cubit',
+    () async {
+      when(() => watchWishlist()).thenAnswer(
+        (_) => Stream.value(
+          const InspirationWishlistState(
+            savedDesigns: {'window-upvc': 'Saved'},
+          ),
+        ),
+      );
+      when(() => loadGallery()).thenAnswer(
+        (_) async => const Success([
+          InspirationGalleryItem(
+            id: 'window-upvc',
+            title: 'UPVC Sliding Window',
+            tag: 'UPVC',
+            allTags: ['UPVC', 'window_type:sliding_window'],
+            displayTags: ['UPVC'],
+            description: 'A',
+            category: 'Windows',
+            categoryId: 'windows',
+            subCategory: 'Sliding',
+            subCategoryId: 'sliding_window',
+            imageUrl: 'https://example.com/window.jpg',
+          ),
+          InspirationGalleryItem(
+            id: 'gate',
+            title: 'Gate',
+            tag: 'Metal',
+            allTags: ['Metal'],
+            displayTags: ['Metal'],
+            description: 'B',
+            category: 'Doors & Gates',
+            categoryId: 'doors_gate',
+            subCategory: 'Main Gate',
+            subCategoryId: 'main_gate',
+            imageUrl: 'https://example.com/gate.jpg',
+          ),
+        ]),
+      );
+
+      final cubit = InspirationGalleryCubit(
+        const BuildInspirationGalleryRouteContextUseCase(),
+        const BuildInspirationGalleryViewUseCase(),
+        const BuildInspirationProductDetailsRouteArgsUseCase(),
+        loadGallery,
+        watchWishlist,
+        toggleWishlist,
+      );
+
+      await cubit.initialize(
+        const InspirationGalleryRoutePayload(
+          flowKind: 'windowEstimate',
+          materialType: 'UPVC',
+          windowTypeId: 'sliding_window',
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(cubit.state.loading, isFalse);
+      expect(cubit.state.filters.categoryId, 'windows');
+      expect(cubit.state.displayFilters, equals(['Metal', 'UPVC']));
+      expect(
+        cubit.state.visibleItems.map((item) => item.id),
+        equals(['window-upvc']),
+      );
+      expect(cubit.state.wishlist.isSaved('window-upvc'), isTrue);
+
+      await cubit.close();
+    },
+  );
+
+  test('clothing wardrobe preset uses the direct category contract', () async {
+    when(
+      () => watchWishlist(),
+    ).thenAnswer((_) => Stream.value(const InspirationWishlistState()));
     when(() => loadGallery()).thenAnswer(
       (_) async => const Success([
         InspirationGalleryItem(
-          id: 'window-upvc',
-          title: 'UPVC Sliding Window',
-          tag: 'UPVC',
-          allTags: ['UPVC', 'window_type:sliding_window'],
-          displayTags: ['UPVC'],
+          id: 'clothing',
+          title: 'Clothing Wardrobe',
+          tag: 'Clothing Wardrobe',
+          allTags: ['home_category:clothing_wardrobe'],
+          displayTags: ['Clothing Wardrobe'],
           description: 'A',
-          category: 'Windows',
-          categoryId: 'windows',
-          subCategory: 'Sliding',
-          subCategoryId: 'sliding_window',
-          imageUrl: 'https://example.com/window.jpg',
+          category: 'Clothing Wardrobe',
+          categoryId: 'clothing_wardrobe',
+          subCategory: '',
+          subCategoryId: '',
+          imageUrl: 'https://example.com/clothing.jpg',
         ),
         InspirationGalleryItem(
-          id: 'gate',
-          title: 'Gate',
-          tag: 'Metal',
-          allTags: ['Metal'],
-          displayTags: ['Metal'],
+          id: 'panels',
+          title: 'Wardrobe Panels',
+          tag: 'Wardrobe Panels',
+          allTags: ['home_category:wardrobe_panels'],
+          displayTags: ['Wardrobe Panels'],
           description: 'B',
-          category: 'Doors & Gates',
-          categoryId: 'doors_gate',
-          subCategory: 'Main Gate',
-          subCategoryId: 'main_gate',
-          imageUrl: 'https://example.com/gate.jpg',
+          category: 'Wardrobe Panels',
+          categoryId: 'wardrobe_panels',
+          subCategory: '',
+          subCategoryId: '',
+          imageUrl: 'https://example.com/panels.jpg',
         ),
       ]),
     );
@@ -79,22 +149,12 @@ void main() {
     );
 
     await cubit.initialize(
-      const InspirationGalleryRoutePayload(
-        flowKind: 'windowEstimate',
-        materialType: 'UPVC',
-        windowTypeId: 'sliding_window',
-      ),
+      const InspirationGalleryRoutePayload(flowKind: 'clothingWardrobe'),
     );
     await Future<void>.delayed(Duration.zero);
 
-    expect(cubit.state.loading, isFalse);
-    expect(cubit.state.filters.categoryId, 'windows');
-    expect(cubit.state.displayFilters, equals(['Metal', 'UPVC']));
-    expect(
-      cubit.state.visibleItems.map((item) => item.id),
-      equals(['window-upvc']),
-    );
-    expect(cubit.state.wishlist.isSaved('window-upvc'), isTrue);
+    expect(cubit.state.filters.categoryId, 'clothing_wardrobe');
+    expect(cubit.state.visibleItems.map((item) => item.id), ['clothing']);
 
     await cubit.close();
   });

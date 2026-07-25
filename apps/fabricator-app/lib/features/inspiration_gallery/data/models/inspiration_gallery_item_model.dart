@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:app/core/images/firestore_image_uris.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_item.dart';
+import 'package:app/features/inspiration_gallery/domain/support/fabricator_category_tag_contract.dart';
 
 class InspirationGalleryItemModel {
   const InspirationGalleryItemModel({
@@ -125,34 +126,6 @@ class InspirationGalleryItemModel {
   }
 }
 
-bool inspirationRowIsArchitectureCategory({
-  required String category,
-  required String categoryId,
-  required String subCategory,
-  required String subCategoryId,
-  required List<String> allTags,
-}) {
-  bool matchesArchitectureValue(String value) {
-    final normalized = value.toLowerCase().trim();
-    if (normalized.isEmpty) return false;
-    return normalized == 'architecture' ||
-        normalized == 'architectural' ||
-        normalized.contains('architecture');
-  }
-
-  if (matchesArchitectureValue(category) ||
-      matchesArchitectureValue(categoryId) ||
-      matchesArchitectureValue(subCategory) ||
-      matchesArchitectureValue(subCategoryId)) {
-    return true;
-  }
-  return allTags.any((tag) {
-    final normalized = tag.toLowerCase().trim();
-    return normalized.startsWith('exterior_plot:') ||
-        matchesArchitectureValue(normalized);
-  });
-}
-
 bool isInspirationUserVisibleTag(String raw) {
   final tag = raw.trim();
   if (tag.isEmpty) return false;
@@ -160,9 +133,17 @@ bool isInspirationUserVisibleTag(String raw) {
 
   final lower = tag.toLowerCase();
   const hiddenPrefixes = <String>[
+    'home_category',
     'exterior_plot',
     'window_type',
+    'window_glazing',
+    'window_panels',
+    'window_mesh',
+    'window_fly_mesh',
+    'georgian_bar',
+    'georgian_bar_design',
     'wardrobe_subcat',
+    'wardrobe_flow',
     'ceiling_room',
     'space_room',
     'railings_line',
@@ -235,16 +216,12 @@ InspirationGalleryItemModel? mapInspirationGalleryDocument(
     if (materialId.isNotEmpty) {
       merged.add(materialId);
     }
-    if (subCategoryId.isNotEmpty) {
-      if (categoryId == 'windows') merged.add('window_type:$subCategoryId');
-      if (categoryId == 'wardrobe_panels') {
-        merged.add('wardrobe_subcat:$subCategoryId');
-      }
-      if (categoryId == 'ceilings') merged.add('ceiling_room:$subCategoryId');
-      if (categoryId == 'space_designer') {
-        merged.add('space_room:$subCategoryId');
-      }
-    }
+    merged.addAll(
+      FabricatorCategoryTagContract.derivedTags(
+        categoryId: categoryId,
+        subCategoryId: subCategoryId,
+      ),
+    );
     return merged.toList(growable: false);
   }
 
@@ -280,15 +257,6 @@ InspirationGalleryItemModel? mapInspirationGalleryDocument(
   final subCategoryId = (data['subCategoryId'] ?? '').toString().trim();
   final rawTags = readStringList(data['tags']);
   final allTags = collectAllTags(data);
-  if (inspirationRowIsArchitectureCategory(
-    category: category,
-    categoryId: categoryId,
-    subCategory: subCategory,
-    subCategoryId: subCategoryId,
-    allTags: allTags,
-  )) {
-    return null;
-  }
 
   return InspirationGalleryItemModel(
     id: isProductDocument ? 'product:$documentId' : documentId,

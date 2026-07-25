@@ -3,11 +3,6 @@ import 'package:app/app/app_navigator.dart';
 import 'package:app/app/startup/splash_page.dart';
 import 'package:app/features/onboarding/presentation/pages/onboarding_page_two.dart';
 import 'package:app/features/onboarding/presentation/pages/onboarding_page_three.dart';
-import 'package:app/features/auth/presentation/pages/login_signup_page_one.dart';
-import 'package:app/features/auth/presentation/pages/login_signup_page_three_sign_up_form.dart';
-import 'package:app/features/auth/presentation/pages/login_signup_page_four_phone_number.dart';
-import 'package:app/features/auth/presentation/pages/login_signup_page_five_otp_verification.dart';
-import 'package:app/features/auth/presentation/pages/login_signup_page_six_sign_in.dart';
 import 'package:app/features/build_boards/presentation/pages/homeowner_build_boards_page.dart';
 import 'package:app/features/build_boards/presentation/pages/homeowner_build_categories_page.dart';
 import 'package:app/features/build_boards/domain/entities/build_board.dart';
@@ -70,12 +65,6 @@ class AppRouter {
   static const testWatermark = '/debug/test-watermark';
   static const onboardingTwo = '/onboarding-2';
   static const onboardingThree = '/onboarding-3';
-  static const loginSignupOne = '/login-signup-1';
-  static const loginSignupThreeSignUpForm = '/login-signup-3-sign-up-form';
-  static const loginSignupFourPhoneNumber = '/login-signup-4-phone-number';
-  static const loginSignupFiveOtpVerification =
-      '/login-signup-5-otp-verification';
-  static const loginSignupSixSignIn = '/login-signup-6-sign-in';
   static const homeOwnerInterface = HomeownerShellRouteNames.home;
   static const homeOwnerLetsCalculate = '/role/home-owner/page-2';
   static const homeOwnerLetsCalculateDoorsGate =
@@ -370,16 +359,6 @@ class AppRouter {
         return const OnboardingPageTwo();
       case onboardingThree:
         return const OnboardingPageThree();
-      case loginSignupOne:
-        return const LoginSignupPageOne();
-      case loginSignupThreeSignUpForm:
-        return const LoginSignupPageThreeSignUpForm();
-      case loginSignupFourPhoneNumber:
-        return const LoginSignupPageFourPhoneNumber();
-      case loginSignupFiveOtpVerification:
-        return const LoginSignupPageFiveOtpVerification();
-      case loginSignupSixSignIn:
-        return const LoginSignupPageSixSignIn();
       case homeOwnerInterface:
         return const HomeOwnerMainShell(initialTabIndex: 0);
       case homeOwnerLetsCalculate:
