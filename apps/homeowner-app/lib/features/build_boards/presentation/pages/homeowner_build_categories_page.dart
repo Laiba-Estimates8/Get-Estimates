@@ -102,7 +102,7 @@ class HomeownerBuildCategoriesPage extends StatefulWidget {
     _BuildCategoryItem(
       label: 'Wardrobe Panels',
       description: 'Panel styles, colors and finishes',
-      imageAsset: 'assets/images/wardrobe_panels_smoked_glass_3d.png',
+      imageAsset: 'assets/images/wardrobe_panels_user_selected_3d.png',
       icon: Icons.view_column_rounded,
       color: Color(0xFF6B7280),
     ),

@@ -75,7 +75,7 @@ class HomeOwnerCategoryMap {
     id: 'wardrobe_panels',
     label: 'Wardrobe & Panels',
     svgAsset: 'assets/images/home_owner_wardrobes_panels_icon.svg',
-    pngAsset: 'assets/images/wardrobe_panels_smoked_glass_3d.png',
+    pngAsset: 'assets/images/wardrobe_panels_user_selected_3d.png',
     preserveSvgColors: true,
   );
   static const spaceDesignerMain = HomeOwnerCategoryItem(
@@ -255,7 +255,7 @@ class HomeOwnerCategoryMap {
     id: 'aluminum_panel',
     label: 'Wardrobe Panels',
     // svgAsset: 'assets/images/home_owner_aluminium_panel_icon.svg',
-    pngAsset: 'assets/images/wardrobe_panels_smoked_glass_3d.png',
+    pngAsset: 'assets/images/wardrobe_panels_user_selected_3d.png',
     flowKind: 'aluminumPanel',
     flowLabel: 'Wardrobe Panels',
     preserveSvgColors: true,
