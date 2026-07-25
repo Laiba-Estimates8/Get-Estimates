@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:office_suite/core/logging/office_suite_logger.dart';
@@ -25,6 +27,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   final AuthService _auth = AuthService();
   final ScrollController _scrollController = ScrollController();
   DateTime _viewMonth = DateTime.now();
+  Timer? _autoAbsentTimer;
+  DateTime? _autoAbsentMarkedForDay;
+  bool _autoAbsentMarking = false;
 
   bool get _isFSE => isFseRoleKey(widget.role ?? '');
   bool get _isSuperAdmin => hasFullOfficeSuiteAccess(widget.role ?? '');
@@ -35,10 +40,69 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         role == 'operationsmanager';
   }
 
+  bool get _canAutoMarkAbsentAfterCutoff => _canViewOverallAttendance;
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleAutoAbsentAfterCutoff();
+  }
+
+  @override
+  void didUpdateWidget(covariant AttendanceScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.role != widget.role) {
+      _scheduleAutoAbsentAfterCutoff();
+    }
+  }
+
   @override
   void dispose() {
+    _autoAbsentTimer?.cancel();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void _scheduleAutoAbsentAfterCutoff() {
+    _autoAbsentTimer?.cancel();
+    if (!_canAutoMarkAbsentAfterCutoff) return;
+
+    final now = DateTime.now();
+    final cutoff = DateTime(now.year, now.month, now.day, 17);
+    if (!now.isBefore(cutoff)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _runAutoAbsentMarking();
+      });
+      return;
+    }
+
+    _autoAbsentTimer = Timer(cutoff.difference(now), _runAutoAbsentMarking);
+  }
+
+  Future<void> _runAutoAbsentMarking() async {
+    if (!mounted || !_canAutoMarkAbsentAfterCutoff || _autoAbsentMarking) {
+      return;
+    }
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    if (_autoAbsentMarkedForDay == today) return;
+    if (now.isBefore(DateTime(now.year, now.month, now.day, 17))) return;
+
+    _autoAbsentMarking = true;
+    try {
+      final result = await _service.markEmployeesAbsentAfterCutoff(now: now);
+      _autoAbsentMarkedForDay = today;
+      _attendanceScreenLog(
+        'Auto absent after 5 PM completed eligible=${result.eligibleEmployees} '
+        'alreadyRecorded=${result.alreadyRecorded} markedAbsent=${result.markedAbsent}',
+      );
+    } catch (error, stackTrace) {
+      _attendanceScreenLog(
+        'Auto absent after 5 PM failed error=$error stack=$stackTrace',
+      );
+    } finally {
+      _autoAbsentMarking = false;
+    }
   }
 
   @override
