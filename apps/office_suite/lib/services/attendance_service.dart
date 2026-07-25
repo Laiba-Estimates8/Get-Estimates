@@ -6,6 +6,18 @@ import 'package:office_suite/models/payroll_model.dart';
 import 'package:office_suite/services/user_management_service.dart'
     show kOfficeStaffRoles;
 
+class AutoAbsentMarkResult {
+  const AutoAbsentMarkResult({
+    required this.eligibleEmployees,
+    required this.alreadyRecorded,
+    required this.markedAbsent,
+  });
+
+  final int eligibleEmployees;
+  final int alreadyRecorded;
+  final int markedAbsent;
+}
+
 class AttendanceService {
   AttendanceService({FirebaseFirestore? firestore})
     : _db = firestore ?? FirebaseFirestore.instance;
@@ -662,6 +674,13 @@ class AttendanceService {
     if (existing.isNotEmpty) {
       final latest = existing.first;
       final latestData = latest.data();
+      final latestStatus = (latestData['status'] ?? '').toString().trim();
+      if (latestStatus == AttendanceStatus.absent &&
+          latestData['autoMarkedAbsent'] == true) {
+        throw StateError(
+          'You were marked absent for today after missing the 5:00 PM check-in cutoff. Please contact HR.',
+        );
+      }
       final latestCheckIn = _checkInDate(latestData);
       final latestCheckOut = _checkOutDate(latestData);
       _logTrace(
@@ -991,6 +1010,101 @@ class AttendanceService {
 
   Future<void> markAbsent(String userId, DateTime date) async {
     await _upsertStatus(userId, date, AttendanceStatus.absent);
+  }
+
+  Future<AutoAbsentMarkResult> markEmployeesAbsentAfterCutoff({
+    DateTime? now,
+    int cutoffHour = 17,
+    String? traceId,
+  }) async {
+    final effectiveNow = now ?? DateTime.now();
+    final activeTraceId =
+        traceId ?? OfficeSuiteLogger.ensureTraceId('attendance');
+    final cutoff = DateTime(
+      effectiveNow.year,
+      effectiveNow.month,
+      effectiveNow.day,
+      cutoffHour,
+    );
+    if (effectiveNow.isBefore(cutoff)) {
+      _logTrace(
+        'markEmployeesAbsentAfterCutoff skipped before cutoff now=${effectiveNow.toIso8601String()} cutoff=${cutoff.toIso8601String()}',
+        traceId: activeTraceId,
+      );
+      return const AutoAbsentMarkResult(
+        eligibleEmployees: 0,
+        alreadyRecorded: 0,
+        markedAbsent: 0,
+      );
+    }
+
+    final start = _startOfDay(effectiveNow);
+    final end = _endOfDay(effectiveNow);
+    final usersSnap = await _db
+        .collection(_users)
+        .where('role', whereIn: kOfficeStaffRoles.toList())
+        .get();
+    final employees = usersSnap.docs.where((doc) {
+      final data = doc.data();
+      if (data['isActive'] == false) return false;
+      final status = (data['status'] ?? '').toString().trim().toLowerCase();
+      return status != 'inactive';
+    }).toList();
+
+    var alreadyRecorded = 0;
+    var markedAbsent = 0;
+    final batch = _db.batch();
+    for (final employee in employees) {
+      final existing = await _fetchUserRecordsInRange(employee.id, start, end);
+      if (existing.isNotEmpty) {
+        alreadyRecorded++;
+        continue;
+      }
+
+      final ref = _db.collection(_col).doc();
+      batch.set(ref, {
+        'userId': employee.id,
+        'checkIn': Timestamp.fromDate(start),
+        'checkOut': null,
+        'latitude': null,
+        'longitude': null,
+        'checkOutLatitude': null,
+        'checkOutLongitude': null,
+        'status': AttendanceStatus.absent,
+        'autoMarkedAbsent': true,
+        'autoMarkedAbsentAt': Timestamp.fromDate(effectiveNow),
+        'autoMarkedAbsentReason': 'No check-in recorded by 5:00 PM',
+      });
+      markedAbsent++;
+    }
+
+    if (markedAbsent > 0) {
+      OfficeSuiteLogger.info('firestore_write_start', <String, Object?>{
+        'feature': 'attendance',
+        'collection': _col,
+        'action': 'auto_mark_absent_after_cutoff',
+        'count': markedAbsent,
+        'traceId': activeTraceId,
+      });
+      await batch.commit();
+      OfficeSuiteLogger.info('firestore_write_success', <String, Object?>{
+        'feature': 'attendance',
+        'collection': _col,
+        'action': 'auto_mark_absent_after_cutoff',
+        'count': markedAbsent,
+        'traceId': activeTraceId,
+      });
+    }
+
+    _logTrace(
+      'markEmployeesAbsentAfterCutoff completed eligible=${employees.length} alreadyRecorded=$alreadyRecorded markedAbsent=$markedAbsent',
+      traceId: activeTraceId,
+    );
+    return AutoAbsentMarkResult(
+      eligibleEmployees: employees.length,
+      alreadyRecorded: alreadyRecorded,
+      markedAbsent: markedAbsent,
+    );
   }
 
   Future<void> markLeave(String userId, DateTime date) async {
