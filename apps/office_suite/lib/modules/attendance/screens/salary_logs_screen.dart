@@ -171,6 +171,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
       final netPay = salary + commission - totalFine - absentDeduction;
 
       return _SalaryExcelRow(
+        userId: userId,
         employeeName: (user['name'] ?? user['fullName'] ?? 'Unknown')
             .toString(),
         employeeId: (user['employeeId'] ?? userId).toString(),
@@ -436,8 +437,11 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
   }
 
   Future<void> _downloadPayslipStyleSalaryExcel(
-    List<_SalaryExcelRow> rows,
-  ) async {
+    List<_SalaryExcelRow> rows, {
+    String reportTitle = 'COMPLETE SALARY REPORT',
+    String fileNamePrefix = 'salary_report',
+    String successMessage = 'Branded salary Excel report downloaded',
+  }) async {
     if (_exportingExcel) return;
     setState(() => _exportingExcel = true);
     try {
@@ -584,7 +588,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
         sheet,
         'C1',
         'H3',
-        TextCellValue('GET ESTIMATES\nCOMPLETE SALARY REPORT'),
+        TextCellValue('GET ESTIMATES\n$reportTitle'),
         brandStyle,
       );
       _mergeAndStyle(
@@ -860,12 +864,13 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
       );
 
       excel.save(
-        fileName: 'salary_report_${_safeFileName(_monthLabel(_month))}.xlsx',
+        fileName:
+            '${_safeFileName(fileNamePrefix)}_${_safeFileName(_monthLabel(_month))}.xlsx',
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Branded salary Excel report downloaded')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(successMessage)));
     } catch (error, stackTrace) {
       OfficeSuiteLogger.hr(
         'SalaryLogsScreen payslip excel export failed monthKey=$_monthKey error=$error stack=$stackTrace',
@@ -1076,6 +1081,9 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                               logsByUserId: logsByUserId,
                               officeByRole: officeByRole,
                             );
+                            final exportRowsByUserId = {
+                              for (final row in exportRows) row.userId: row,
+                            };
                             return Container(
                               decoration: BoxDecoration(
                                 color: Colors.white,
@@ -1391,7 +1399,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                                     label: _PayrollHeaderLabel(
                                                       icon: Icons.tune_rounded,
                                                       title: 'ACTION',
-                                                      subtitle: 'Manage',
+                                                      subtitle: 'Export / edit',
                                                     ),
                                                   ),
                                                 ],
@@ -1485,6 +1493,8 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                                               user['fullName'] ??
                                                               'Unknown')
                                                           .toString();
+                                                  final exportRow =
+                                                      exportRowsByUserId[userId];
 
                                                   return DataRow(
                                                     color:
@@ -1578,8 +1588,90 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                                         ),
                                                       ),
                                                       DataCell(
-                                                        _canEdit
-                                                            ? Tooltip(
+                                                        Row(
+                                                          mainAxisSize:
+                                                              MainAxisSize.min,
+                                                          children: [
+                                                            Tooltip(
+                                                              message:
+                                                                  'Download ${name.trim().isEmpty ? 'employee' : name} Excel',
+                                                              child: OutlinedButton.icon(
+                                                                style: OutlinedButton.styleFrom(
+                                                                  foregroundColor:
+                                                                      const Color(
+                                                                        0xFF155A46,
+                                                                      ),
+                                                                  side: const BorderSide(
+                                                                    color: Color(
+                                                                      0xFFCDE8D8,
+                                                                    ),
+                                                                  ),
+                                                                  minimumSize:
+                                                                      const Size(
+                                                                        104,
+                                                                        42,
+                                                                      ),
+                                                                  padding:
+                                                                      const EdgeInsets.symmetric(
+                                                                        horizontal:
+                                                                            12,
+                                                                      ),
+                                                                  shape: RoundedRectangleBorder(
+                                                                    borderRadius:
+                                                                        BorderRadius.circular(
+                                                                          14,
+                                                                        ),
+                                                                  ),
+                                                                ),
+                                                                icon:
+                                                                    _exportingExcel
+                                                                    ? const SizedBox(
+                                                                        width:
+                                                                            15,
+                                                                        height:
+                                                                            15,
+                                                                        child: CircularProgressIndicator(
+                                                                          strokeWidth:
+                                                                              2,
+                                                                        ),
+                                                                      )
+                                                                    : const Icon(
+                                                                        Icons
+                                                                            .download_rounded,
+                                                                        size:
+                                                                            17,
+                                                                      ),
+                                                                label: const Text(
+                                                                  'Excel',
+                                                                  style: TextStyle(
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .w900,
+                                                                  ),
+                                                                ),
+                                                                onPressed:
+                                                                    _exportingExcel ||
+                                                                        exportRow ==
+                                                                            null
+                                                                    ? null
+                                                                    : () => _downloadPayslipStyleSalaryExcel(
+                                                                        [
+                                                                          exportRow,
+                                                                        ],
+                                                                        reportTitle:
+                                                                            'EMPLOYEE SALARY REPORT',
+                                                                        fileNamePrefix:
+                                                                            'salary_${exportRow.employeeName}_${exportRow.employeeId}',
+                                                                        successMessage:
+                                                                            '${exportRow.employeeName} salary Excel downloaded',
+                                                                      ),
+                                                              ),
+                                                            ),
+                                                            if (_canEdit) ...[
+                                                              const SizedBox(
+                                                                width: 8,
+                                                              ),
+                                                              Tooltip(
                                                                 message:
                                                                     'Edit payroll',
                                                                 child: FilledButton.icon(
@@ -1647,8 +1739,10 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                                                         attendance,
                                                                   ),
                                                                 ),
-                                                              )
-                                                            : const SizedBox.shrink(),
+                                                              ),
+                                                            ],
+                                                          ],
+                                                        ),
                                                       ),
                                                     ],
                                                   );
@@ -1827,40 +1921,77 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
 
             return TweenAnimationBuilder<double>(
               tween: Tween(begin: 0, end: 1),
-              duration: const Duration(milliseconds: 420),
+              duration: const Duration(milliseconds: 520),
               curve: Curves.easeOutBack,
-              builder: (context, value, child) => Transform.scale(
-                scale: 0.92 + (0.08 * value),
+              builder: (context, value, child) => Transform(
+                alignment: Alignment.center,
+                transform: Matrix4.identity()
+                  ..setEntry(3, 2, 0.001)
+                  ..rotateX((1 - value) * -0.08)
+                  ..scaleByDouble(
+                    0.9 + (0.1 * value),
+                    0.9 + (0.1 * value),
+                    1,
+                    1,
+                  ),
                 child: Opacity(opacity: value.clamp(0, 1), child: child),
               ),
               child: AlertDialog(
-                backgroundColor: const Color(0xFFF7FAF8),
+                elevation: 34,
+                shadowColor: const Color(0xFF062B20).withValues(alpha: 0.38),
+                insetPadding: const EdgeInsets.symmetric(
+                  horizontal: 28,
+                  vertical: 24,
+                ),
+                backgroundColor: const Color(0xFFF4FAF6),
                 surfaceTintColor: Colors.transparent,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(24),
-                  side: const BorderSide(color: Color(0xFFDCE8E1)),
+                  borderRadius: BorderRadius.circular(30),
+                  side: const BorderSide(color: Color(0xFFC9E2D5), width: 1.2),
                 ),
                 titlePadding: EdgeInsets.zero,
-                contentPadding: const EdgeInsets.fromLTRB(22, 20, 22, 8),
-                actionsPadding: const EdgeInsets.fromLTRB(22, 12, 22, 20),
+                contentPadding: const EdgeInsets.fromLTRB(24, 22, 24, 8),
+                actionsPadding: const EdgeInsets.fromLTRB(24, 14, 24, 22),
                 title: Container(
-                  padding: const EdgeInsets.fromLTRB(22, 18, 18, 18),
+                  clipBehavior: Clip.antiAlias,
+                  padding: const EdgeInsets.fromLTRB(24, 20, 20, 20),
                   decoration: const BoxDecoration(
                     gradient: LinearGradient(
-                      colors: [Color(0xFF123C32), Color(0xFF2F765F)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Color(0xFF073B2E),
+                        Color(0xFF145B46),
+                        Color(0xFF3B8B6C),
+                      ],
                     ),
                     borderRadius: BorderRadius.vertical(
-                      top: Radius.circular(24),
+                      top: Radius.circular(30),
                     ),
                   ),
                   child: Row(
                     children: [
                       Container(
-                        width: 44,
-                        height: 44,
+                        width: 50,
+                        height: 50,
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(13),
+                          gradient: LinearGradient(
+                            colors: [
+                              Colors.white.withValues(alpha: 0.22),
+                              Colors.white.withValues(alpha: 0.08),
+                            ],
+                          ),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.18),
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.22),
+                              blurRadius: 20,
+                              offset: const Offset(0, 10),
+                            ),
+                          ],
                         ),
                         child: const Icon(
                           Icons.receipt_long_rounded,
@@ -1964,18 +2095,29 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                           const SizedBox(height: 20),
                           Container(
                             width: double.infinity,
-                            padding: const EdgeInsets.all(16),
+                            padding: const EdgeInsets.all(18),
                             decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(
-                                color: const Color(0xFFDCE8E1),
+                              gradient: const LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [Color(0xFFFFFFFF), Color(0xFFF2FAF6)],
                               ),
-                              boxShadow: const [
+                              borderRadius: BorderRadius.circular(24),
+                              border: Border.all(
+                                color: const Color(0xFFCFE6DA),
+                              ),
+                              boxShadow: [
                                 BoxShadow(
-                                  color: Color(0x09123C32),
-                                  blurRadius: 18,
-                                  offset: Offset(0, 6),
+                                  color: const Color(
+                                    0xFF0E3E30,
+                                  ).withValues(alpha: 0.10),
+                                  blurRadius: 28,
+                                  offset: const Offset(0, 16),
+                                ),
+                                BoxShadow(
+                                  color: Colors.white.withValues(alpha: 0.9),
+                                  blurRadius: 1,
+                                  offset: const Offset(-1, -1),
                                 ),
                               ],
                             ),
@@ -2107,25 +2249,107 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                               const Color(0xFF1565C0),
                                             _ => AppColors.textSecondary,
                                           };
-                                    return InkWell(
-                                      borderRadius: BorderRadius.circular(10),
-                                      onTap: isOffDay
-                                          ? null
-                                          : () => pickStatusForDay(day),
-                                      child: Container(
-                                        decoration: BoxDecoration(
-                                          color: bg,
-                                          borderRadius: BorderRadius.circular(
-                                            10,
+                                    final hasStatus = st != null || isOffDay;
+                                    return TweenAnimationBuilder<double>(
+                                      tween: Tween(begin: 0, end: 1),
+                                      duration: Duration(
+                                        milliseconds: 260 + (day * 12),
+                                      ),
+                                      curve: Curves.easeOutBack,
+                                      builder: (context, value, child) {
+                                        return Transform.translate(
+                                          offset: Offset(0, 12 * (1 - value)),
+                                          child: Transform.scale(
+                                            scale: 0.94 + (0.06 * value),
+                                            child: Opacity(
+                                              opacity: value.clamp(0, 1),
+                                              child: child,
+                                            ),
                                           ),
-                                          border: Border.all(color: border),
-                                        ),
-                                        alignment: Alignment.center,
-                                        child: Text(
-                                          '$day',
-                                          style: AppText.bodySmall.copyWith(
-                                            fontWeight: FontWeight.w700,
-                                            color: text,
+                                        );
+                                      },
+                                      child: InkWell(
+                                        borderRadius: BorderRadius.circular(16),
+                                        onTap: isOffDay
+                                            ? null
+                                            : () => pickStatusForDay(day),
+                                        child: AnimatedContainer(
+                                          duration: const Duration(
+                                            milliseconds: 220,
+                                          ),
+                                          curve: Curves.easeOutCubic,
+                                          decoration: BoxDecoration(
+                                            gradient: LinearGradient(
+                                              begin: Alignment.topLeft,
+                                              end: Alignment.bottomRight,
+                                              colors: [
+                                                hasStatus
+                                                    ? bg.withValues(alpha: 0.95)
+                                                    : Colors.white,
+                                                hasStatus
+                                                    ? bg.withValues(alpha: 0.68)
+                                                    : const Color(0xFFF8FBFA),
+                                              ],
+                                            ),
+                                            borderRadius: BorderRadius.circular(
+                                              16,
+                                            ),
+                                            border: Border.all(
+                                              color: border.withValues(
+                                                alpha: hasStatus ? 0.9 : 0.5,
+                                              ),
+                                              width: hasStatus ? 1.3 : 1,
+                                            ),
+                                            boxShadow: [
+                                              BoxShadow(
+                                                color: border.withValues(
+                                                  alpha: hasStatus
+                                                      ? 0.16
+                                                      : 0.05,
+                                                ),
+                                                blurRadius: hasStatus ? 14 : 8,
+                                                offset: const Offset(0, 7),
+                                              ),
+                                              BoxShadow(
+                                                color: Colors.white.withValues(
+                                                  alpha: 0.9,
+                                                ),
+                                                blurRadius: 1,
+                                                offset: const Offset(-1, -1),
+                                              ),
+                                            ],
+                                          ),
+                                          alignment: Alignment.center,
+                                          child: Column(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            children: [
+                                              Text(
+                                                '$day',
+                                                style: AppText.bodySmall
+                                                    .copyWith(
+                                                      fontWeight:
+                                                          FontWeight.w900,
+                                                      color: text,
+                                                    ),
+                                              ),
+                                              if (st != null) ...[
+                                                const SizedBox(height: 4),
+                                                Container(
+                                                  width: 18,
+                                                  height: 3,
+                                                  decoration: BoxDecoration(
+                                                    color: text.withValues(
+                                                      alpha: 0.75,
+                                                    ),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          999,
+                                                        ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ],
                                           ),
                                         ),
                                       ),
@@ -2174,6 +2398,11 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                   OutlinedButton(
                     onPressed: () => Navigator.of(ctx).pop(),
                     style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF155A46),
+                      side: const BorderSide(color: Color(0xFFCFE5D9)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 20,
                         vertical: 14,
@@ -2271,6 +2500,15 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                       );
                     },
                     style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF155A46),
+                      foregroundColor: Colors.white,
+                      elevation: 10,
+                      shadowColor: const Color(
+                        0xFF155A46,
+                      ).withValues(alpha: 0.35),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 22,
                         vertical: 14,
@@ -2298,42 +2536,68 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
         label.toLowerCase().contains('fee') ||
         label.toLowerCase().contains('fine') ||
         label.toLowerCase().contains('deduction');
-    return TextFormField(
-      controller: controller,
-      enabled: enabled,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      decoration: InputDecoration(
-        labelText: label,
-        helperText: helperText,
-        prefixIcon: Icon(
-          isDeduction
-              ? Icons.remove_circle_outline_rounded
-              : Icons.add_circle_outline_rounded,
-          size: 19,
-          color: isDeduction ? AppColors.error : AppColors.primary,
-        ),
-        prefixText: 'PKR  ',
-        filled: true,
-        fillColor: enabled ? Colors.white : const Color(0xFFF4F8F6),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 17,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFDCE8E1)),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFDCE8E1)),
-        ),
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0E3E30).withValues(alpha: 0.08),
+            blurRadius: 16,
+            offset: const Offset(0, 8),
+          ),
+          BoxShadow(
+            color: Colors.white.withValues(alpha: 0.86),
+            blurRadius: 1,
+            offset: const Offset(-1, -1),
+          ),
+        ],
       ),
-      validator: (v) {
-        if ((v ?? '').trim().isEmpty) return 'Required';
-        final parsed = double.tryParse(v!.trim());
-        if (parsed == null || parsed < 0) return 'Enter valid amount';
-        return null;
-      },
+      child: TextFormField(
+        controller: controller,
+        enabled: enabled,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        style: AppText.body.copyWith(fontWeight: FontWeight.w700),
+        decoration: InputDecoration(
+          labelText: label,
+          helperText: helperText,
+          prefixIcon: Icon(
+            isDeduction
+                ? Icons.remove_circle_outline_rounded
+                : Icons.add_circle_outline_rounded,
+            size: 19,
+            color: isDeduction ? AppColors.error : AppColors.primary,
+          ),
+          prefixText: 'PKR  ',
+          filled: true,
+          fillColor: enabled ? Colors.white : const Color(0xFFF5FAF7),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 18,
+          ),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: const BorderSide(color: Color(0xFFD7E8DE)),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: const BorderSide(color: Color(0xFFD7E8DE)),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: const BorderSide(color: Color(0xFF2F765F), width: 1.5),
+          ),
+          disabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: const BorderSide(color: Color(0xFFE1ECE6)),
+          ),
+        ),
+        validator: (v) {
+          if ((v ?? '').trim().isEmpty) return 'Required';
+          final parsed = double.tryParse(v!.trim());
+          if (parsed == null || parsed < 0) return 'Enter valid amount';
+          return null;
+        },
+      ),
     );
   }
 
@@ -2355,6 +2619,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
 
 class _SalaryExcelRow {
   const _SalaryExcelRow({
+    required this.userId,
     required this.employeeName,
     required this.employeeId,
     required this.late,
@@ -2368,6 +2633,7 @@ class _SalaryExcelRow {
     required this.netPay,
   });
 
+  final String userId;
   final String employeeName;
   final String employeeId;
   final int late;
@@ -2634,7 +2900,8 @@ class _PayrollHeaderLabel extends StatelessWidget {
       'EARNINGS' => 170,
       'DEDUCTIONS' => 244,
       'NET PAY' => 150,
-      _ => 104,
+      'ACTION' => 190,
+      _ => 120,
     };
   }
 }

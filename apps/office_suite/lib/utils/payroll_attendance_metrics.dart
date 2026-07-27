@@ -144,10 +144,10 @@ DateTime payrollAttendanceCutoffDateForMonth(DateTime month, {DateTime? now}) {
 }
 
 enum _PayrollDayStatus {
+  absent(0),
   present(1),
   late(2),
-  absent(3),
-  leave(4);
+  leave(3);
 
   const _PayrollDayStatus(this.priority);
 
