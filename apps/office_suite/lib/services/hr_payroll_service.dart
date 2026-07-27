@@ -309,6 +309,7 @@ class HrPayrollService {
     if (existing.docs.isEmpty) {
       await _db.collection('attendance').add({
         'userId': userId,
+        'date': Timestamp.fromDate(dayStart),
         'checkIn': checkInTs,
         'checkOut': checkOutTs,
         'status': status,
@@ -343,6 +344,7 @@ class HrPayrollService {
     });
 
     await docs.first.reference.update({
+      'date': Timestamp.fromDate(dayStart),
       'checkIn': checkInTs,
       'checkOut': checkOutTs,
       'status': status,

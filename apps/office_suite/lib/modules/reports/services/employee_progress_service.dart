@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:office_suite/modules/reports/models/employee_progress_report.dart';
 import 'package:office_suite/services/user_management_service.dart';
+import 'package:office_suite/utils/payroll_attendance_metrics.dart';
+import 'package:office_suite/utils/salary_calculation.dart';
 
 class EmployeeProgressService {
   EmployeeProgressService({FirebaseFirestore? firestore})
@@ -51,94 +53,65 @@ class EmployeeProgressService {
       final user = userDoc.data();
       final role = (user['role'] ?? '').toString();
       final timing = timingByRole[canonicalRole(role)] ?? const {};
-      final startHour = (timing['startHour'] as num?)?.toInt() ?? 9;
-      final startMinute = (timing['startMinute'] as num?)?.toInt() ?? 0;
-      final graceMinutes =
-          (timing['graceMinutes'] as num?)?.toInt() ??
-          (timing['lateGraceMinutes'] as num?)?.toInt() ??
-          15;
-      final lateFeePerDay =
-          (timing['lateFeePerDay'] as num?)?.toDouble() ?? 100;
       final attendance = attendanceByUser[userDoc.id] ?? const [];
 
-      var present = 0;
-      var absent = 0;
-      var leave = 0;
-      var late = 0;
-      var attendanceLateFine = 0.0;
-      var attendanceBreakFine = 0.0;
-      final lateReasons = <String>{};
-      final breakReasons = <String>{};
-
-      for (final item in attendance) {
-        final status = (item['status'] ?? '').toString();
-        final checkIn = (item['checkIn'] as Timestamp?)?.toDate();
-        if (status == 'Present' || status == 'OnDuty') {
-          present++;
-          if (checkIn != null &&
-              _isLate(
-                checkIn,
-                startHour: startHour,
-                startMinute: startMinute,
-                graceMinutes: graceMinutes,
-              )) {
-            late++;
-          }
-        } else if (status == 'Absent') {
-          absent++;
-        } else if (status == 'Leave') {
-          leave++;
-        }
-        attendanceLateFine += _number(item['lateArrivalFineAmount']);
-        attendanceBreakFine += _number(item['breakFineAmount']);
-        _addReason(
-          lateReasons,
-          item['lateArrivalFineReason'] ?? item['lateReason'],
-        );
-        _addReason(
-          breakReasons,
-          item['breakFineReason'] ?? item['breakReason'],
-        );
-      }
+      final metrics = calculatePayrollAttendanceMetrics(
+        month: month,
+        user: user,
+        attendance: attendance,
+        roleTiming: timing,
+        parseNum: _number,
+      );
 
       final salary = salaryByUser[userDoc.id] ?? const {};
-      final lateFine = salary.containsKey('lateFee')
-          ? _number(salary['lateFee'])
-          : attendanceLateFine > 0
-          ? attendanceLateFine
-          : late * lateFeePerDay;
+      final monthlySalary = resolvedMonthlySalary(
+        user: user,
+        log: salary,
+        month: month,
+        parseNum: _number,
+      );
+      final lateFine = resolvedLateFine(lateCount: metrics.late);
       final breakFine = salary.containsKey('breakFine')
           ? _number(salary['breakFine'])
-          : attendanceBreakFine;
+          : metrics.recordedBreakFine;
       final leaveFine = _number(salary['leaveFine']);
-      final absentFine = _number(salary['absentDeduction']);
+      final absentFine = resolvedAbsentDeduction(
+        log: salary,
+        monthlySalary: monthlySalary,
+        absentCount: metrics.absent,
+        month: month,
+        joined: joiningDateFromUser(user),
+        parseNum: _number,
+      );
       final reasons = <FineReasonItem>[
         if (lateFine > 0)
           FineReasonItem(
             label: 'Late arrival',
-            reason: lateReasons.isEmpty
-                ? '$late late ${late == 1 ? 'day' : 'days'} recorded'
-                : lateReasons.join(', '),
+            reason: metrics.lateReasons.isEmpty
+                ? '${metrics.late} late ${metrics.late == 1 ? 'day' : 'days'} recorded'
+                : metrics.lateReasons.join(', '),
             amount: lateFine,
           ),
         if (breakFine > 0)
           FineReasonItem(
             label: 'Break fine',
-            reason: breakReasons.isEmpty
+            reason: metrics.breakReasons.isEmpty
                 ? 'Break policy adjustment'
-                : breakReasons.join(', '),
+                : metrics.breakReasons.join(', '),
             amount: breakFine,
           ),
         if (leaveFine > 0)
           FineReasonItem(
             label: 'Leave fine',
-            reason: '$leave leave ${leave == 1 ? 'day' : 'days'} recorded',
+            reason:
+                '${metrics.leave} leave ${metrics.leave == 1 ? 'day' : 'days'} recorded',
             amount: leaveFine,
           ),
         if (absentFine > 0)
           FineReasonItem(
             label: 'Absence deduction',
-            reason: '$absent absent ${absent == 1 ? 'day' : 'days'} recorded',
+            reason:
+                '${metrics.absent} absent ${metrics.absent == 1 ? 'day' : 'days'} recorded',
             amount: absentFine,
           ),
       ];
@@ -150,10 +123,10 @@ class EmployeeProgressService {
           employeeId: (user['employeeId'] ?? user['employeeID'] ?? '')
               .toString(),
           role: role,
-          present: present,
-          absent: absent,
-          late: late,
-          leave: leave,
+          present: metrics.present,
+          absent: metrics.absent,
+          late: metrics.late,
+          leave: metrics.leave,
           totalFine: lateFine + breakFine + leaveFine + absentFine,
           fineReasons: reasons,
         ),
@@ -165,25 +138,4 @@ class EmployeeProgressService {
 
   static double _number(dynamic value) =>
       value is num ? value.toDouble() : double.tryParse('$value') ?? 0;
-
-  static void _addReason(Set<String> reasons, dynamic value) {
-    final reason = (value ?? '').toString().trim();
-    if (reason.isNotEmpty) reasons.add(reason);
-  }
-
-  static bool _isLate(
-    DateTime checkIn, {
-    required int startHour,
-    required int startMinute,
-    required int graceMinutes,
-  }) {
-    final threshold = DateTime(
-      checkIn.year,
-      checkIn.month,
-      checkIn.day,
-      startHour,
-      startMinute,
-    ).add(Duration(minutes: graceMinutes));
-    return checkIn.isAfter(threshold);
-  }
 }

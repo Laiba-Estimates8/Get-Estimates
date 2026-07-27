@@ -11,9 +11,16 @@ DateTime? _asDate(dynamic value) {
   return null;
 }
 
+const double officeSuiteLateFinePerDay = 450;
+
+double resolvedLateFine({required int lateCount}) {
+  if (lateCount <= 0) return 0;
+  return lateCount * officeSuiteLateFinePerDay;
+}
+
 DateTime _dateOnly(DateTime dt) => DateTime(dt.year, dt.month, dt.day);
 
-/// Payroll days in [month] counting from the join date (inclusive).
+/// Calendar payroll days in [month] counting from the join date (inclusive).
 int payableDaysInMonth(DateTime month, DateTime? joined) {
   final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
   final monthStart = DateTime(month.year, month.month, 1);
@@ -26,6 +33,27 @@ int payableDaysInMonth(DateTime month, DateTime? joined) {
   if (!join.isAfter(monthStart)) return daysInMonth;
 
   return monthEnd.day - join.day + 1;
+}
+
+/// Payroll working days in [month], counting from join date and excluding Sundays.
+int payableWorkingDaysExcludingSundays(DateTime month, DateTime? joined) {
+  final monthStart = DateTime(month.year, month.month, 1);
+  final monthEnd = DateTime(month.year, month.month + 1, 0);
+  final start = joined == null || !_dateOnly(joined).isAfter(monthStart)
+      ? monthStart
+      : _dateOnly(joined);
+  if (start.isAfter(monthEnd)) return 0;
+
+  var days = 0;
+  for (
+    var date = start;
+    !date.isAfter(monthEnd);
+    date = date.add(const Duration(days: 1))
+  ) {
+    if (date.weekday == DateTime.sunday) continue;
+    days++;
+  }
+  return days;
 }
 
 /// Monthly salary pro-rated from the employee's joining date within [month].
@@ -50,7 +78,7 @@ double dailySalaryRate({
   required DateTime month,
   DateTime? joined,
 }) {
-  final payableDays = payableDaysInMonth(month, joined);
+  final payableDays = payableWorkingDaysExcludingSundays(month, joined);
   if (payableDays <= 0 || monthlySalary <= 0) return 0;
   return monthlySalary / payableDays;
 }
@@ -88,16 +116,11 @@ double resolvedAbsentDeduction({
   required double Function(dynamic value) parseNum,
   bool hasSavedOverride = false,
 }) {
-  if (hasSavedOverride) {
-    return parseNum(log['absentDeduction']);
-  }
-  final saved = parseNum(log['absentDeduction']);
-  if (saved > 0) return saved;
-
-  final rate = dailySalaryRate(
-    monthlySalary: monthlySalary,
-    month: month,
-    joined: joined,
-  );
-  return rate * absentCount;
+  if (absentCount <= 0 || monthlySalary <= 0) return 0;
+  return dailySalaryRate(
+        monthlySalary: monthlySalary,
+        month: month,
+        joined: joined,
+      ) *
+      absentCount;
 }

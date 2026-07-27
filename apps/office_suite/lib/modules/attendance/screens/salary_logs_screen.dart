@@ -9,6 +9,7 @@ import 'package:office_suite/services/user_management_service.dart';
 import 'package:office_suite/theme/app_theme.dart';
 import 'package:office_suite/theme/breakpoints.dart';
 import 'package:office_suite/utils/pakistan_calendar.dart';
+import 'package:office_suite/utils/payroll_attendance_metrics.dart';
 import 'package:office_suite/utils/salary_calculation.dart';
 
 class SalaryLogsScreen extends StatefulWidget {
@@ -102,22 +103,6 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
     }
   }
 
-  bool _isLate(
-    DateTime checkIn, {
-    required int startHour,
-    required int startMinute,
-    int graceMinutes = 15,
-  }) {
-    final shiftStart = DateTime(
-      checkIn.year,
-      checkIn.month,
-      checkIn.day,
-      startHour,
-      startMinute,
-    ).add(Duration(minutes: graceMinutes));
-    return checkIn.isAfter(shiftStart);
-  }
-
   double _num(dynamic value) => (value as num?)?.toDouble() ?? 0;
 
   String _monthLabel(DateTime dt) {
@@ -149,46 +134,16 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
       final userId = u.id;
       final role = (user['role'] ?? '').toString();
       final roleTiming = officeByRole[_roleKey(role)] ?? const {};
-      final startHour = (roleTiming['startHour'] as num?)?.toInt() ?? 9;
-      final startMinute = (roleTiming['startMinute'] as num?)?.toInt() ?? 0;
-      final graceMinutes =
-          (roleTiming['graceMinutes'] as num?)?.toInt() ??
-          (roleTiming['lateGraceMinutes'] as num?)?.toInt() ??
-          15;
-      final lateFeePerDay =
-          (roleTiming['lateFeePerDay'] as num?)?.toDouble() ?? 100.0;
       final canHaveCommission = _isCommissionRole(role);
       final joined = joiningDateFromUser(user);
       final attendance = attendanceByUser[userId] ?? const [];
-
-      var presentCount = 0;
-      var absentCount = 0;
-      var lateCount = 0;
-      var recordedLateFine = 0.0;
-      var recordedBreakFine = 0.0;
-      for (final item in attendance) {
-        final status = (item['status'] ?? '').toString();
-        final ts = item['checkIn'] as Timestamp?;
-        final checkIn = ts?.toDate();
-        if (checkIn == null) continue;
-        if (!countsForPayrollDay(checkIn, joined)) continue;
-        recordedLateFine += _num(item['lateArrivalFineAmount']);
-        recordedBreakFine += _num(item['breakFineAmount']);
-        if (status == AttendanceStatus.present ||
-            status == AttendanceStatus.onDuty) {
-          presentCount++;
-          if (_isLate(
-            checkIn,
-            startHour: startHour,
-            startMinute: startMinute,
-            graceMinutes: graceMinutes,
-          )) {
-            lateCount++;
-          }
-        } else if (status == AttendanceStatus.absent) {
-          absentCount++;
-        }
-      }
+      final attendanceMetrics = calculatePayrollAttendanceMetrics(
+        month: _month,
+        user: user,
+        attendance: attendance,
+        roleTiming: roleTiming,
+        parseNum: _num,
+      );
 
       final log = logsByUserId[userId] ?? const {};
       final salary = resolvedMonthlySalary(
@@ -198,19 +153,15 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
         parseNum: _num,
       );
       final commission = canHaveCommission ? _num(log['commission']) : 0.0;
-      final lateFee = log.containsKey('lateFee')
-          ? _num(log['lateFee'])
-          : recordedLateFine > 0
-          ? recordedLateFine
-          : lateCount * lateFeePerDay;
+      final lateFee = resolvedLateFine(lateCount: attendanceMetrics.late);
       final leaveFine = _num(log['leaveFine']);
       final breakFine = log.containsKey('breakFine')
           ? _num(log['breakFine'])
-          : recordedBreakFine;
+          : attendanceMetrics.recordedBreakFine;
       final absentDeduction = resolvedAbsentDeduction(
         log: log,
         monthlySalary: salary,
-        absentCount: absentCount,
+        absentCount: attendanceMetrics.absent,
         month: _month,
         joined: joined,
         parseNum: _num,
@@ -223,9 +174,9 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
         employeeName: (user['name'] ?? user['fullName'] ?? 'Unknown')
             .toString(),
         employeeId: (user['employeeId'] ?? userId).toString(),
-        late: lateCount,
-        absent: absentCount,
-        attendance: presentCount,
+        late: attendanceMetrics.late,
+        absent: attendanceMetrics.absent,
+        attendance: attendanceMetrics.present,
         baseSalary: salary,
         fine: totalFine,
         deduction: absentDeduction,
@@ -1352,11 +1303,11 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                                 minWidth: constraints.maxWidth,
                                               ),
                                               child: DataTable(
-                                                headingRowHeight: 58,
-                                                dataRowMinHeight: 76,
-                                                dataRowMaxHeight: 82,
-                                                columnSpacing: 28,
-                                                horizontalMargin: 20,
+                                                headingRowHeight: 64,
+                                                dataRowMinHeight: 92,
+                                                dataRowMaxHeight: 104,
+                                                columnSpacing: 22,
+                                                horizontalMargin: 18,
                                                 headingRowColor:
                                                     WidgetStateProperty.all(
                                                       const Color(0xFF104F3A),
@@ -1459,29 +1410,6 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                                         role,
                                                       )] ??
                                                       const {};
-                                                  final startHour =
-                                                      (roleTiming['startHour']
-                                                              as num?)
-                                                          ?.toInt() ??
-                                                      9;
-                                                  final startMinute =
-                                                      (roleTiming['startMinute']
-                                                              as num?)
-                                                          ?.toInt() ??
-                                                      0;
-                                                  final graceMinutes =
-                                                      (roleTiming['graceMinutes']
-                                                              as num?)
-                                                          ?.toInt() ??
-                                                      (roleTiming['lateGraceMinutes']
-                                                              as num?)
-                                                          ?.toInt() ??
-                                                      15;
-                                                  final lateFeePerDay =
-                                                      (roleTiming['lateFeePerDay']
-                                                              as num?)
-                                                          ?.toDouble() ??
-                                                      100.0;
                                                   final canHaveCommission =
                                                       _isCommissionRole(role);
                                                   final joined =
@@ -1489,60 +1417,14 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                                   final attendance =
                                                       attendanceByUser[userId] ??
                                                       const [];
-
-                                                  var presentCount = 0;
-                                                  var absentCount = 0;
-                                                  var lateCount = 0;
-                                                  var recordedLateFine = 0.0;
-                                                  var recordedBreakFine = 0.0;
-                                                  for (final item
-                                                      in attendance) {
-                                                    final status =
-                                                        (item['status'] ?? '')
-                                                            .toString();
-                                                    final ts =
-                                                        item['checkIn']
-                                                            as Timestamp?;
-                                                    final checkIn = ts
-                                                        ?.toDate();
-                                                    if (checkIn == null) {
-                                                      continue;
-                                                    }
-                                                    if (!countsForPayrollDay(
-                                                      checkIn,
-                                                      joined,
-                                                    )) {
-                                                      continue;
-                                                    }
-                                                    recordedLateFine += _num(
-                                                      item['lateArrivalFineAmount'],
-                                                    );
-                                                    recordedBreakFine += _num(
-                                                      item['breakFineAmount'],
-                                                    );
-                                                    if (status ==
-                                                            AttendanceStatus
-                                                                .present ||
-                                                        status ==
-                                                            AttendanceStatus
-                                                                .onDuty) {
-                                                      presentCount++;
-                                                      if (_isLate(
-                                                        checkIn,
-                                                        startHour: startHour,
-                                                        startMinute:
-                                                            startMinute,
-                                                        graceMinutes:
-                                                            graceMinutes,
-                                                      )) {
-                                                        lateCount++;
-                                                      }
-                                                    } else if (status ==
-                                                        AttendanceStatus
-                                                            .absent) {
-                                                      absentCount++;
-                                                    }
-                                                  }
+                                                  final attendanceMetrics =
+                                                      calculatePayrollAttendanceMetrics(
+                                                        month: _month,
+                                                        user: user,
+                                                        attendance: attendance,
+                                                        roleTiming: roleTiming,
+                                                        parseNum: _num,
+                                                      );
 
                                                   final log =
                                                       logsByUserId[userId] ??
@@ -1559,12 +1441,11 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                                       ? _num(log['commission'])
                                                       : 0.0;
                                                   final lateFee =
-                                                      log.containsKey('lateFee')
-                                                      ? _num(log['lateFee'])
-                                                      : recordedLateFine > 0
-                                                      ? recordedLateFine
-                                                      : lateCount *
-                                                            lateFeePerDay;
+                                                      resolvedLateFine(
+                                                        lateCount:
+                                                            attendanceMetrics
+                                                                .late,
+                                                      );
                                                   final leaveFine = _num(
                                                     log['leaveFine'],
                                                   );
@@ -1573,13 +1454,15 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                                         'breakFine',
                                                       )
                                                       ? _num(log['breakFine'])
-                                                      : recordedBreakFine;
+                                                      : attendanceMetrics
+                                                            .recordedBreakFine;
                                                   final absentDeduction =
                                                       resolvedAbsentDeduction(
                                                         log: log,
                                                         monthlySalary: salary,
                                                         absentCount:
-                                                            absentCount,
+                                                            attendanceMetrics
+                                                                .absent,
                                                         month: _month,
                                                         joined: joined,
                                                         parseNum: _num,
@@ -1616,9 +1499,11 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                                             );
                                                           }
                                                           return rowIndex.isEven
-                                                              ? Colors.white
+                                                              ? const Color(
+                                                                  0xFFFFFFFF,
+                                                                )
                                                               : const Color(
-                                                                  0xFFFBFDFC,
+                                                                  0xFFF7FBF8,
                                                                 );
                                                         }),
                                                     cells: [
@@ -1652,9 +1537,15 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                                       ),
                                                       DataCell(
                                                         _AttendanceGroupCell(
-                                                          present: presentCount,
-                                                          absent: absentCount,
-                                                          late: lateCount,
+                                                          present:
+                                                              attendanceMetrics
+                                                                  .present,
+                                                          absent:
+                                                              attendanceMetrics
+                                                                  .absent,
+                                                          late:
+                                                              attendanceMetrics
+                                                                  .late,
                                                         ),
                                                       ),
                                                       DataCell(
@@ -1669,7 +1560,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                                         ),
                                                       ),
                                                       DataCell(
-                                                        _DeductionsGroupCell(
+                                                        _CleanDeductionsGroupCell(
                                                           lateFine: lateFee,
                                                           breakFine: breakFine,
                                                           leaveFine: leaveFine,
@@ -1688,58 +1579,73 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                                       ),
                                                       DataCell(
                                                         _canEdit
-                                                            ? IconButton.filled(
-                                                                tooltip:
+                                                            ? Tooltip(
+                                                                message:
                                                                     'Edit payroll',
-                                                                style: IconButton.styleFrom(
-                                                                  backgroundColor:
-                                                                      const Color(
-                                                                        0xFF155A46,
-                                                                      ),
-                                                                  foregroundColor:
-                                                                      Colors
-                                                                          .white,
-                                                                  minimumSize:
-                                                                      const Size(
-                                                                        44,
-                                                                        44,
-                                                                      ),
-                                                                  shape: RoundedRectangleBorder(
-                                                                    borderRadius:
-                                                                        BorderRadius.circular(
-                                                                          14,
+                                                                child: FilledButton.icon(
+                                                                  style: FilledButton.styleFrom(
+                                                                    backgroundColor:
+                                                                        const Color(
+                                                                          0xFF155A46,
                                                                         ),
+                                                                    foregroundColor:
+                                                                        Colors
+                                                                            .white,
+                                                                    minimumSize:
+                                                                        const Size(
+                                                                          96,
+                                                                          42,
+                                                                        ),
+                                                                    padding: const EdgeInsets.symmetric(
+                                                                      horizontal:
+                                                                          14,
+                                                                    ),
+                                                                    shape: RoundedRectangleBorder(
+                                                                      borderRadius:
+                                                                          BorderRadius.circular(
+                                                                            14,
+                                                                          ),
+                                                                    ),
                                                                   ),
-                                                                ),
-                                                                icon: const Icon(
-                                                                  Icons
-                                                                      .edit_rounded,
-                                                                  size: 19,
-                                                                ),
-                                                                onPressed: () => _openEditDialog(
-                                                                  userId:
-                                                                      userId,
-                                                                  userName:
-                                                                      name,
-                                                                  monthKey:
-                                                                      _monthKey,
-                                                                  role: role,
-                                                                  salary:
-                                                                      salary,
-                                                                  commission:
-                                                                      commission,
-                                                                  lateFee:
-                                                                      lateFee,
-                                                                  breakFine:
-                                                                      breakFine,
-                                                                  leaveFine:
-                                                                      leaveFine,
-                                                                  absentDeduction:
-                                                                      absentDeduction,
-                                                                  canEditCommission:
-                                                                      canHaveCommission,
-                                                                  attendanceForMonth:
-                                                                      attendance,
+                                                                  icon: const Icon(
+                                                                    Icons
+                                                                        .edit_rounded,
+                                                                    size: 17,
+                                                                  ),
+                                                                  label: const Text(
+                                                                    'Edit',
+                                                                    style: TextStyle(
+                                                                      fontWeight:
+                                                                          FontWeight
+                                                                              .w900,
+                                                                    ),
+                                                                  ),
+                                                                  onPressed: () => _openEditDialog(
+                                                                    user: user,
+                                                                    userId:
+                                                                        userId,
+                                                                    userName:
+                                                                        name,
+                                                                    monthKey:
+                                                                        _monthKey,
+                                                                    role: role,
+                                                                    salary:
+                                                                        salary,
+                                                                    commission:
+                                                                        commission,
+                                                                    lateFee:
+                                                                        lateFee,
+                                                                    breakFine:
+                                                                        breakFine,
+                                                                    leaveFine:
+                                                                        leaveFine,
+                                                                    absentDeduction:
+                                                                        absentDeduction,
+                                                                    canEditCommission:
+                                                                        canHaveCommission,
+                                                                    attendanceForMonth:
+                                                                        attendance,
+                                                                  ),
                                                                 ),
                                                               )
                                                             : const SizedBox.shrink(),
@@ -1772,6 +1678,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
   }
 
   Future<void> _openEditDialog({
+    required Map<String, dynamic> user,
     required String userId,
     required String userName,
     required String monthKey,
@@ -1826,6 +1733,24 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
     }
     final editedDayStatus = <int, String>{...originalDayStatus};
     final pendingUpdates = <int, String>{};
+    final joined = joiningDateFromUser(user);
+    final cutoff = payrollAttendanceCutoffDateForMonth(_month);
+    final monthStart = DateTime(_month.year, _month.month);
+    final monthEnd = DateTime(_month.year, _month.month + 1, 0);
+    final inferenceEnd = cutoff.isAfter(monthEnd) ? monthEnd : cutoff;
+    if (!inferenceEnd.isBefore(monthStart)) {
+      for (
+        var date = monthStart;
+        !date.isAfter(inferenceEnd);
+        date = date.add(const Duration(days: 1))
+      ) {
+        if (PakistanCalendar.isOfficialOffDay(date)) continue;
+        if (!countsForPayrollDay(date, joined)) continue;
+        if (originalDayStatus.containsKey(date.day)) continue;
+        editedDayStatus[date.day] = AttendanceStatus.absent;
+        pendingUpdates[date.day] = AttendanceStatus.absent;
+      }
+    }
 
     await showDialog<void>(
       context: context,
@@ -2014,6 +1939,9 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                           _numField(
                             controller: lateFeeCtrl,
                             label: 'Late Fees',
+                            enabled: false,
+                            helperText:
+                                'Auto-calculated from backend late attendance: PKR 450 per late day.',
                           ),
                           const SizedBox(height: 10),
                           _numField(
@@ -2029,6 +1957,9 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                           _numField(
                             controller: absentCtrl,
                             label: 'Absent Deduction',
+                            enabled: false,
+                            helperText:
+                                'Auto: salary divided by non-Sunday working days × absent days.',
                           ),
                           const SizedBox(height: 20),
                           Container(
@@ -2261,7 +2192,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                           double.tryParse(breakFineCtrl.text.trim()) ?? 0;
                       final leave =
                           double.tryParse(leaveFineCtrl.text.trim()) ?? 0;
-                      final a = double.tryParse(absentCtrl.text.trim()) ?? 0;
+                      final a = absentDeduction;
                       final traceId = OfficeSuiteLogger.ensureTraceId('salary');
                       OfficeSuiteLogger.uiAction(
                         'salary_log_save_tap',
@@ -2360,6 +2291,8 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
   Widget _numField({
     required TextEditingController controller,
     required String label,
+    bool enabled = true,
+    String? helperText,
   }) {
     final isDeduction =
         label.toLowerCase().contains('fee') ||
@@ -2367,9 +2300,11 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
         label.toLowerCase().contains('deduction');
     return TextFormField(
       controller: controller,
+      enabled: enabled,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       decoration: InputDecoration(
         labelText: label,
+        helperText: helperText,
         prefixIcon: Icon(
           isDeduction
               ? Icons.remove_circle_outline_rounded
@@ -2379,7 +2314,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
         ),
         prefixText: 'PKR  ',
         filled: true,
-        fillColor: Colors.white,
+        fillColor: enabled ? Colors.white : const Color(0xFFF4F8F6),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 14,
           vertical: 17,
@@ -2642,43 +2577,65 @@ class _PayrollHeaderLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 32,
-          height: 32,
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(9),
+    return SizedBox(
+      width: _headerWidthFor(title),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+            ),
+            child: Icon(icon, size: 16, color: Colors.white),
           ),
-          child: Icon(icon, size: 16, color: Colors.white),
-        ),
-        const SizedBox(width: 9),
-        Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: AppText.label.copyWith(
-                color: Colors.white,
-                fontWeight: FontWeight.w900,
-              ),
+          const SizedBox(width: 10),
+          Flexible(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.label.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: .35,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.label.copyWith(
+                    color: Colors.white.withValues(alpha: 0.66),
+                    fontSize: 9,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 2),
-            Text(
-              subtitle,
-              style: AppText.label.copyWith(
-                color: Colors.white.withValues(alpha: 0.62),
-                fontSize: 9,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-      ],
+          ),
+        ],
+      ),
     );
+  }
+
+  double _headerWidthFor(String title) {
+    return switch (title) {
+      'EMPLOYEE' => 210,
+      'ATTENDANCE' => 168,
+      'EARNINGS' => 170,
+      'DEDUCTIONS' => 244,
+      'NET PAY' => 150,
+      _ => 104,
+    };
   }
 }
 
@@ -2703,18 +2660,25 @@ class _PayrollIdentityCell extends StatelessWidget {
           end: Offset.zero,
         ).animate(animation),
         child: SizedBox(
-          width: 205,
+          width: 218,
           child: Row(
             children: [
               Container(
-                width: 42,
-                height: 42,
+                width: 46,
+                height: 46,
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
                     colors: [Color(0xFFDDF1E7), Color(0xFFF0F8F4)],
                   ),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFCFE5D9)),
+                  borderRadius: BorderRadius.circular(15),
+                  border: Border.all(color: const Color(0xFFC7E2D3)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF155A46).withValues(alpha: 0.06),
+                      blurRadius: 10,
+                      offset: const Offset(0, 5),
+                    ),
+                  ],
                 ),
                 child: Center(
                   child: Text(
@@ -2737,11 +2701,12 @@ class _PayrollIdentityCell extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppText.bodySmall.copyWith(
-                        fontSize: 13,
+                        fontSize: 14,
                         fontWeight: FontWeight.w900,
+                        color: const Color(0xFF24382F),
                       ),
                     ),
-                    const SizedBox(height: 5),
+                    const SizedBox(height: 6),
                     _RoleBadge(role: role),
                   ],
                 ),
@@ -2767,30 +2732,40 @@ class _AttendanceGroupCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _MetricPill(
-          label: 'P',
-          value: present,
-          color: AppColors.success,
-          tooltip: 'Present days',
-        ),
-        const SizedBox(width: 6),
-        _MetricPill(
-          label: 'A',
-          value: absent,
-          color: absent > 0 ? AppColors.error : AppColors.textSecondary,
-          tooltip: 'Absent days',
-        ),
-        const SizedBox(width: 6),
-        _MetricPill(
-          label: 'L',
-          value: late,
-          color: late > 0 ? const Color(0xFFE06A1B) : AppColors.textSecondary,
-          tooltip: 'Late days',
-        ),
-      ],
+    return SizedBox(
+      width: 160,
+      child: Row(
+        children: [
+          Expanded(
+            child: _MetricPill(
+              label: 'Present',
+              value: present,
+              color: AppColors.success,
+              tooltip: 'Present days',
+            ),
+          ),
+          const SizedBox(width: 7),
+          Expanded(
+            child: _MetricPill(
+              label: 'Absent',
+              value: absent,
+              color: absent > 0 ? AppColors.error : AppColors.textSecondary,
+              tooltip: 'Absent days',
+            ),
+          ),
+          const SizedBox(width: 7),
+          Expanded(
+            child: _MetricPill(
+              label: 'Late',
+              value: late,
+              color: late > 0
+                  ? const Color(0xFFE06A1B)
+                  : AppColors.textSecondary,
+              tooltip: 'Late days',
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -2813,24 +2788,35 @@ class _MetricPill extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: Container(
-        constraints: const BoxConstraints(minWidth: 42),
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: color.withValues(alpha: 0.12)),
+          color: color.withValues(alpha: 0.075),
+          borderRadius: BorderRadius.circular(13),
+          border: Border.all(color: color.withValues(alpha: 0.16)),
         ),
-        child: RichText(
-          text: TextSpan(
-            style: AppText.label.copyWith(color: color),
-            children: [
-              TextSpan(text: '$label ', style: const TextStyle(fontSize: 9)),
-              TextSpan(
-                text: '$value',
-                style: const TextStyle(fontWeight: FontWeight.w900),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '$value',
+              style: AppText.bodySmall.copyWith(
+                color: color,
+                fontSize: 14,
+                fontWeight: FontWeight.w900,
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.label.copyWith(
+                color: color.withValues(alpha: 0.82),
+                fontSize: 8,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -2853,7 +2839,7 @@ class _EarningsGroupCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 145,
+      width: 168,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2870,7 +2856,10 @@ class _EarningsGroupCell extends StatelessWidget {
           else
             Text(
               'No commission',
-              style: AppText.label.copyWith(color: AppColors.textHint),
+              style: AppText.label.copyWith(
+                color: AppColors.textHint,
+                fontWeight: FontWeight.w700,
+              ),
             ),
         ],
       ),
@@ -2878,8 +2867,9 @@ class _EarningsGroupCell extends StatelessWidget {
   }
 }
 
-class _DeductionsGroupCell extends StatelessWidget {
-  const _DeductionsGroupCell({
+class DeductionsGroupCell extends StatelessWidget {
+  const DeductionsGroupCell({
+    super.key,
     required this.lateFine,
     required this.breakFine,
     required this.leaveFine,
@@ -2903,30 +2893,33 @@ class _DeductionsGroupCell extends StatelessWidget {
     ];
     final active = items.where((item) => item.value > 0).toList();
     if (active.isEmpty) {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-        decoration: BoxDecoration(
-          color: AppColors.success.withValues(alpha: 0.07),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.success.withValues(alpha: 0.12)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.verified_rounded,
-              size: 14,
-              color: AppColors.success,
-            ),
-            const SizedBox(width: 5),
-            Text(
-              'Clear',
-              style: AppText.label.copyWith(
-                color: AppColors.success,
-                fontWeight: FontWeight.w800,
+      return SizedBox(
+        width: 236,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF7FAF8),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFDDE9E2)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.check_circle_rounded,
+                size: 15,
+                color: AppColors.success.withValues(alpha: .82),
               ),
-            ),
-          ],
+              const SizedBox(width: 7),
+              Text(
+                'No deductions',
+                style: AppText.label.copyWith(
+                  color: AppColors.textSecondary,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -2956,6 +2949,119 @@ class _DeductionsGroupCell extends StatelessWidget {
               ),
             )
             .toList(),
+      ),
+    );
+  }
+}
+
+class _CleanDeductionsGroupCell extends StatelessWidget {
+  const _CleanDeductionsGroupCell({
+    required this.lateFine,
+    required this.breakFine,
+    required this.leaveFine,
+    required this.absentDeduction,
+    required this.formatter,
+  });
+
+  final double lateFine;
+  final double breakFine;
+  final double leaveFine;
+  final double absentDeduction;
+  final NumberFormat formatter;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = <MapEntry<String, double>>[
+      MapEntry('Late', lateFine),
+      MapEntry('Break', breakFine),
+      MapEntry('Leave', leaveFine),
+      MapEntry('Absent', absentDeduction),
+    ].where((item) => item.value > 0).toList();
+
+    if (items.isEmpty) {
+      return SizedBox(
+        width: 236,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF7FAF8),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFDDE9E2)),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                Icons.check_circle_rounded,
+                size: 15,
+                color: AppColors.success.withValues(alpha: .82),
+              ),
+              const SizedBox(width: 7),
+              Text(
+                'No deductions',
+                style: AppText.label.copyWith(
+                  color: AppColors.textSecondary,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return SizedBox(
+      width: 236,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFFBFA),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFF4D6D3)),
+        ),
+        child: Wrap(
+          spacing: 7,
+          runSpacing: 7,
+          children: items
+              .map(
+                (item) => _CleanDeductionChip(
+                  label: item.key,
+                  value: item.value,
+                  formatter: formatter,
+                ),
+              )
+              .toList(),
+        ),
+      ),
+    );
+  }
+}
+
+class _CleanDeductionChip extends StatelessWidget {
+  const _CleanDeductionChip({
+    required this.label,
+    required this.value,
+    required this.formatter,
+  });
+
+  final String label;
+  final double value;
+  final NumberFormat formatter;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+      decoration: BoxDecoration(
+        color: AppColors.error.withValues(alpha: 0.075),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.error.withValues(alpha: 0.12)),
+      ),
+      child: Text(
+        '$label - ${formatter.format(value)}',
+        style: AppText.label.copyWith(
+          color: AppColors.error,
+          fontWeight: FontWeight.w900,
+        ),
       ),
     );
   }

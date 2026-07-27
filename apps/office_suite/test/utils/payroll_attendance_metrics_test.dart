@@ -1,0 +1,121 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:office_suite/utils/payroll_attendance_metrics.dart';
+
+void main() {
+  group('calculatePayrollAttendanceMetrics', () {
+    const user = <String, dynamic>{'name': 'Arfa Atique'};
+    const timing = <String, dynamic>{
+      'startHour': 9,
+      'startMinute': 0,
+      'graceMinutes': 15,
+    };
+
+    test('uses backend buckets and does not count late as present', () {
+      final metrics = calculatePayrollAttendanceMetrics(
+        month: DateTime(2026, 7),
+        user: user,
+        roleTiming: timing,
+        now: DateTime(2026, 7, 4, 18),
+        attendance: <Map<String, dynamic>>[
+          {
+            'userId': 'u1',
+            'checkIn': Timestamp.fromDate(DateTime(2026, 7, 1, 9, 5)),
+            'status': 'Present',
+          },
+          {
+            'userId': 'u1',
+            'checkIn': Timestamp.fromDate(DateTime(2026, 7, 2, 9, 20)),
+            'status': 'Late',
+          },
+          {
+            'userId': 'u1',
+            'checkIn': Timestamp.fromDate(DateTime(2026, 7, 3)),
+            'status': 'Leave',
+          },
+        ],
+      );
+
+      expect(metrics.present, 1);
+      expect(metrics.late, 1);
+      expect(metrics.leave, 1);
+      expect(metrics.absent, 1);
+      expect(metrics.lateFine, 450);
+    });
+
+    test(
+      'does not convert backend Present into Late from check-in time alone',
+      () {
+        final metrics = calculatePayrollAttendanceMetrics(
+          month: DateTime(2026, 7),
+          user: user,
+          roleTiming: timing,
+          now: DateTime(2026, 7, 1, 18),
+          attendance: <Map<String, dynamic>>[
+            {
+              'userId': 'u1',
+              'checkIn': Timestamp.fromDate(DateTime(2026, 7, 1, 9, 45)),
+              'status': 'Present',
+            },
+          ],
+        );
+
+        expect(metrics.present, 1);
+        expect(metrics.late, 0);
+        expect(metrics.absent, 0);
+        expect(metrics.lateFine, 0);
+      },
+    );
+
+    test('treats backend Late status as late even without a check-in time', () {
+      final metrics = calculatePayrollAttendanceMetrics(
+        month: DateTime(2026, 7),
+        user: user,
+        roleTiming: timing,
+        now: DateTime(2026, 7, 1, 18),
+        attendance: <Map<String, dynamic>>[
+          {
+            'userId': 'u1',
+            'date': Timestamp.fromDate(DateTime(2026, 7, 1)),
+            'status': 'Late',
+          },
+        ],
+      );
+
+      expect(metrics.present, 0);
+      expect(metrics.late, 1);
+      expect(metrics.absent, 0);
+      expect(metrics.leave, 0);
+      expect(metrics.lateFine, 450);
+    });
+
+    test('marks missing payable backend days as absent, not late', () {
+      final metrics = calculatePayrollAttendanceMetrics(
+        month: DateTime(2026, 7),
+        user: user,
+        roleTiming: timing,
+        now: DateTime(2026, 7, 3, 18),
+        attendance: const <Map<String, dynamic>>[],
+      );
+
+      expect(metrics.present, 0);
+      expect(metrics.late, 0);
+      expect(metrics.leave, 0);
+      expect(metrics.absent, 3);
+      expect(metrics.lateFine, 0);
+    });
+
+    test('does not infer today as absent before the 5 PM cutoff', () {
+      final metrics = calculatePayrollAttendanceMetrics(
+        month: DateTime(2026, 7),
+        user: user,
+        roleTiming: timing,
+        now: DateTime(2026, 7, 3, 16, 59),
+        attendance: const <Map<String, dynamic>>[],
+      );
+
+      expect(metrics.absent, 2);
+      expect(metrics.late, 0);
+    });
+  });
+}
