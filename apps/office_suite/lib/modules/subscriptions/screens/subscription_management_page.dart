@@ -20,6 +20,8 @@ class SubscriptionManagementPage extends StatefulWidget {
 class _SubscriptionManagementPageState extends State<SubscriptionManagementPage>
     with TickerProviderStateMixin {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final Map<String, String> _fabricatorNameCache = {};
+  final Set<String> _fabricatorNameLookups = {};
   late final AnimationController _entranceController;
   late final AnimationController _ambientController;
 
@@ -41,6 +43,63 @@ class _SubscriptionManagementPageState extends State<SubscriptionManagementPage>
     _entranceController.dispose();
     _ambientController.dispose();
     super.dispose();
+  }
+
+  void _ensureFabricatorNames(
+    Iterable<QueryDocumentSnapshot<Map<String, dynamic>>> subscriptions,
+  ) {
+    final missingIds = subscriptions
+        .map((doc) => doc.id.trim())
+        .where(
+          (id) =>
+              id.isNotEmpty &&
+              !_fabricatorNameCache.containsKey(id) &&
+              !_fabricatorNameLookups.contains(id),
+        )
+        .toList(growable: false);
+
+    if (missingIds.isEmpty) return;
+    _fabricatorNameLookups.addAll(missingIds);
+
+    Future.wait(missingIds.map(_loadFabricatorDisplayName)).then((entries) {
+      if (!mounted) return;
+      setState(() {
+        for (final entry in entries) {
+          _fabricatorNameCache[entry.key] = entry.value;
+          _fabricatorNameLookups.remove(entry.key);
+        }
+      });
+    });
+  }
+
+  Future<MapEntry<String, String>> _loadFabricatorDisplayName(
+    String uid,
+  ) async {
+    try {
+      final snapshots = await Future.wait([
+        _firestore.collection('fabricators').doc(uid).get(),
+        _firestore.collection('fabricators_verification').doc(uid).get(),
+        _firestore.collection('users').doc(uid).get(),
+      ]);
+
+      final name = _firstReadableName([
+        snapshots[0].data()?['businessName'],
+        snapshots[0].data()?['companyName'],
+        snapshots[1].data()?['businessName'],
+        snapshots[1].data()?['companyName'],
+        snapshots[1].data()?['companyPersonName'],
+        snapshots[1].data()?['contactPersonName'],
+        snapshots[2].data()?['businessName'],
+        snapshots[2].data()?['companyName'],
+        snapshots[2].data()?['displayName'],
+        snapshots[2].data()?['name'],
+        snapshots[2].data()?['email'],
+      ]);
+
+      return MapEntry(uid, name.isEmpty ? uid : name);
+    } catch (_) {
+      return MapEntry(uid, uid);
+    }
   }
 
   Future<void> _editPaymentConfig(Map<String, dynamic> current) async {
@@ -630,6 +689,7 @@ class _SubscriptionManagementPageState extends State<SubscriptionManagementPage>
   Widget _subscriptionsSection(
     List<QueryDocumentSnapshot<Map<String, dynamic>>> subscriptions,
   ) {
+    _ensureFabricatorNames(subscriptions);
     return _AnimatedManagementSection(
       animation: CurvedAnimation(
         parent: _entranceController,
@@ -649,6 +709,7 @@ class _SubscriptionManagementPageState extends State<SubscriptionManagementPage>
                         padding: const EdgeInsets.only(bottom: 12),
                         child: _SubscriptionRecordCard(
                           id: doc.id,
+                          displayName: _fabricatorDisplayName(doc.id, data),
                           data: data,
                           formatDate: _formatDate,
                           normalizeInterval: _normalizedPlanInterval,
@@ -791,6 +852,29 @@ class _SubscriptionManagementPageState extends State<SubscriptionManagementPage>
     final date = _dateTimeFromAny(value);
     if (date == null) return '-----';
     return '${date.day}/${date.month}/${date.year}';
+  }
+
+  String _fabricatorDisplayName(String uid, Map<String, dynamic> data) {
+    final embeddedName = _firstReadableName([
+      data['businessName'],
+      data['companyName'],
+      data['fabricatorName'],
+      data['name'],
+      data['displayName'],
+      data['ownerName'],
+    ]);
+    if (embeddedName.isNotEmpty) return embeddedName;
+    return _fabricatorNameCache[uid] ?? uid;
+  }
+
+  static String _firstReadableName(Iterable<dynamic> values) {
+    for (final value in values) {
+      final text = (value ?? '').toString().trim();
+      if (text.isNotEmpty && text.toLowerCase() != 'null') {
+        return text;
+      }
+    }
+    return '';
   }
 }
 
@@ -1099,6 +1183,7 @@ class _PlanCard extends StatelessWidget {
 class _SubscriptionRecordCard extends StatelessWidget {
   const _SubscriptionRecordCard({
     required this.id,
+    required this.displayName,
     required this.data,
     required this.formatDate,
     required this.normalizeInterval,
@@ -1106,6 +1191,7 @@ class _SubscriptionRecordCard extends StatelessWidget {
   });
 
   final String id;
+  final String displayName;
   final Map<String, dynamic> data;
   final String Function(dynamic) formatDate;
   final String Function(dynamic) normalizeInterval;
@@ -1130,7 +1216,7 @@ class _SubscriptionRecordCard extends StatelessWidget {
               CircleAvatar(
                 backgroundColor: AppColors.primary.withValues(alpha: .1),
                 child: Text(
-                  id.isEmpty ? '?' : id[0].toUpperCase(),
+                  displayName.isEmpty ? '?' : displayName[0].toUpperCase(),
                   style: AppText.label.copyWith(
                     color: AppColors.primary,
                     fontWeight: FontWeight.w900,
@@ -1143,7 +1229,7 @@ class _SubscriptionRecordCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      id,
+                      displayName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppText.body.copyWith(fontWeight: FontWeight.w800),
