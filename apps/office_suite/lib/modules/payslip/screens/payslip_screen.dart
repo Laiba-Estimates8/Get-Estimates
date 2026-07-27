@@ -3,11 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import 'package:office_suite/core/logging/office_suite_logger.dart';
-import 'package:office_suite/models/attendance_model.dart';
 import 'package:office_suite/modules/payslip/services/payslip_pdf_service.dart';
 import 'package:office_suite/services/hr_payroll_service.dart';
 import 'package:office_suite/theme/app_theme.dart';
 import 'package:office_suite/theme/breakpoints.dart';
+import 'package:office_suite/utils/payroll_attendance_metrics.dart';
 import 'package:office_suite/utils/salary_calculation.dart';
 
 String _payPeriodLabel(String monthKey, {DateTime? asOf}) {
@@ -136,22 +136,6 @@ class _PayslipScreenState extends State<PayslipScreen> {
       default:
         return 'general';
     }
-  }
-
-  bool _isLate(
-    DateTime checkIn, {
-    required int startHour,
-    required int startMinute,
-    required int graceMinutes,
-  }) {
-    final threshold = DateTime(
-      checkIn.year,
-      checkIn.month,
-      checkIn.day,
-      startHour,
-      startMinute,
-    ).add(Duration(minutes: graceMinutes));
-    return checkIn.isAfter(threshold);
   }
 
   double _num(dynamic value) => (value as num?)?.toDouble() ?? 0;
@@ -347,61 +331,14 @@ class _PayslipScreenState extends State<PayslipScreen> {
                                 attendanceByUser[userId] ?? const [];
                             final timing =
                                 officeByRole[_roleKey(role)] ?? const {};
-                            final startHour =
-                                (timing['startHour'] as num?)?.toInt() ?? 9;
-                            final startMinute =
-                                (timing['startMinute'] as num?)?.toInt() ?? 0;
-                            final grace =
-                                (timing['lateGraceMinutes'] as num?)?.toInt() ??
-                                (timing['graceMinutes'] as num?)?.toInt() ??
-                                15;
-                            final lateFeePerDay =
-                                (timing['lateFeePerDay'] as num?)?.toDouble() ??
-                                100.0;
-
-                            var present = 0;
-                            var absent = 0;
-                            var leave = 0;
-                            var late = 0;
-                            var recordedLateFine = 0.0;
-                            var recordedBreakFine = 0.0;
-                            for (final item in attendance) {
-                              final status = (item['status'] ?? '')
-                                  .toString()
-                                  .toLowerCase();
-                              final checkIn = (item['checkIn'] as Timestamp?)
-                                  ?.toDate();
-                              if (checkIn == null) continue;
-                              if (!countsForPayrollDay(checkIn, joined)) {
-                                continue;
-                              }
-                              recordedLateFine += _num(
-                                item['lateArrivalFineAmount'],
-                              );
-                              recordedBreakFine += _num(
-                                item['breakFineAmount'],
-                              );
-                              if (status ==
-                                      AttendanceStatus.present.toLowerCase() ||
-                                  status ==
-                                      AttendanceStatus.onDuty.toLowerCase()) {
-                                present++;
-                                if (_isLate(
-                                  checkIn,
-                                  startHour: startHour,
-                                  startMinute: startMinute,
-                                  graceMinutes: grace,
-                                )) {
-                                  late++;
-                                }
-                              } else if (status ==
-                                  AttendanceStatus.absent.toLowerCase()) {
-                                absent++;
-                              } else if (status ==
-                                  AttendanceStatus.leave.toLowerCase()) {
-                                leave++;
-                              }
-                            }
+                            final attendanceMetrics =
+                                calculatePayrollAttendanceMetrics(
+                                  month: _month,
+                                  user: user,
+                                  attendance: attendance,
+                                  roleTiming: timing,
+                                  parseNum: _num,
+                                );
 
                             final log = logsByUserId[userId] ?? const {};
                             final salary = resolvedMonthlySalary(
@@ -411,19 +348,17 @@ class _PayslipScreenState extends State<PayslipScreen> {
                               parseNum: _num,
                             );
                             final commission = _num(log['commission']);
-                            final lateFee = log.containsKey('lateFee')
-                                ? _num(log['lateFee'])
-                                : recordedLateFine > 0
-                                ? recordedLateFine
-                                : late * lateFeePerDay;
+                            final lateFee = resolvedLateFine(
+                              lateCount: attendanceMetrics.late,
+                            );
                             final leaveFine = _num(log['leaveFine']);
                             final breakFine = log.containsKey('breakFine')
                                 ? _num(log['breakFine'])
-                                : recordedBreakFine;
+                                : attendanceMetrics.recordedBreakFine;
                             final absentDeduction = resolvedAbsentDeduction(
                               log: log,
                               monthlySalary: salary,
-                              absentCount: absent,
+                              absentCount: attendanceMetrics.absent,
                               month: _month,
                               joined: joined,
                               parseNum: _num,
@@ -446,10 +381,10 @@ class _PayslipScreenState extends State<PayslipScreen> {
                                 name: _displayName(user),
                                 role: role,
                                 month: _monthKey,
-                                present: present,
-                                absent: absent,
-                                leave: leave,
-                                late: late,
+                                present: attendanceMetrics.present,
+                                absent: attendanceMetrics.absent,
+                                leave: attendanceMetrics.leave,
+                                late: attendanceMetrics.late,
                                 salary: salary,
                                 commission: commission,
                                 lateFee: lateFee,

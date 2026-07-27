@@ -35,7 +35,7 @@ class EmployeeProgressReport {
   final double totalFine;
   final List<FineReasonItem> fineReasons;
 
-  int get recordedDays => present + absent + leave;
+  int get recordedDays => present + absent + late + leave;
 
   double get attendanceRate => recordedDays == 0 ? 0 : present / recordedDays;
 }
@@ -57,7 +57,7 @@ class EmployeeProgressSnapshot {
       employees.fold(0, (sum, item) => sum + item.totalFine);
 
   double get attendanceRate {
-    final recorded = present + absent + leave;
+    final recorded = present + absent + late + leave;
     return recorded == 0 ? 0 : present / recorded;
   }
 }
