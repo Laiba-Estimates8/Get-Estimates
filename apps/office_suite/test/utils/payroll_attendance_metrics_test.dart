@@ -105,6 +105,32 @@ void main() {
       expect(metrics.lateFine, 0);
     });
 
+    test('does not let an absent marker override real same-day attendance', () {
+      final metrics = calculatePayrollAttendanceMetrics(
+        month: DateTime(2026, 7),
+        user: user,
+        roleTiming: timing,
+        now: DateTime(2026, 7, 1, 18),
+        attendance: <Map<String, dynamic>>[
+          {
+            'userId': 'u1',
+            'checkIn': Timestamp.fromDate(DateTime(2026, 7, 1)),
+            'status': 'Absent',
+          },
+          {
+            'userId': 'u1',
+            'checkIn': Timestamp.fromDate(DateTime(2026, 7, 1, 9, 5)),
+            'status': 'Present',
+          },
+        ],
+      );
+
+      expect(metrics.present, 1);
+      expect(metrics.absent, 0);
+      expect(metrics.late, 0);
+      expect(metrics.leave, 0);
+    });
+
     test('does not infer today as absent before the 5 PM cutoff', () {
       final metrics = calculatePayrollAttendanceMetrics(
         month: DateTime(2026, 7),
