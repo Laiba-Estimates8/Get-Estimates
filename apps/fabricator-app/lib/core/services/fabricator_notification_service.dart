@@ -55,7 +55,6 @@ class FabricatorNotificationService {
       onResponse: (response) => _routeEncodedPayload(response.payload),
     );
     await _requestPermission();
-    await _syncCurrentToken();
 
     _refreshSubscription = FirebaseMessaging.instance.onTokenRefresh.listen(
       (token) => unawaited(_persistToken(token)),
@@ -69,13 +68,17 @@ class FabricatorNotificationService {
     _openedSubscription = FirebaseMessaging.onMessageOpenedApp.listen(
       (message) => unawaited(_routePayload(message.data)),
     );
-    final initialMessage = await FirebaseMessaging.instance.getInitialMessage();
+    _initialized = true;
+    unawaited(_syncCurrentToken());
+
+    final initialMessage = await FirebaseMessaging.instance
+        .getInitialMessage()
+        .timeout(const Duration(seconds: 3), onTimeout: () => null);
     if (initialMessage != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         unawaited(_routePayload(initialMessage.data));
       });
     }
-    _initialized = true;
   }
 
   static Future<void> initializeLocalPlugin(
@@ -147,8 +150,24 @@ class FabricatorNotificationService {
 
   Future<void> _syncCurrentToken() async {
     if (FirebaseAuth.instance.currentUser == null) return;
-    final token = await FirebaseMessaging.instance.getToken();
-    if (token != null) await _persistToken(token);
+    try {
+      final token = await FirebaseMessaging.instance.getToken().timeout(
+        const Duration(seconds: 3),
+      );
+      if (token != null) await _persistToken(token);
+    } on TimeoutException {
+      FabricatorLogger.warning('notification_token_lookup_timeout', {
+        'feature': 'notifications',
+        'route': 'notification_service',
+        'errorCode': 'timeout',
+      });
+    } on FirebaseException catch (error) {
+      FabricatorLogger.warning('notification_token_lookup_failed', {
+        'feature': 'notifications',
+        'route': 'notification_service',
+        'errorCode': error.code,
+      });
+    }
   }
 
   Future<void> _persistToken(String token) async {
@@ -156,10 +175,21 @@ class FabricatorNotificationService {
     final normalized = token.trim();
     if (user == null || normalized.isEmpty) return;
     try {
-      await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
-        'fcmTokens': FieldValue.arrayUnion([normalized]),
-        'fcmTokenLastUpdatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .set({
+            'fcmTokens': FieldValue.arrayUnion([normalized]),
+            'fcmTokenLastUpdatedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true))
+          .timeout(const Duration(seconds: 3));
+    } on TimeoutException {
+      FabricatorLogger.warning('notification_token_sync_timeout', {
+        'feature': 'notifications',
+        'route': 'notification_service',
+        'uid': user.uid,
+        'errorCode': 'timeout',
+      });
     } on FirebaseException catch (error) {
       FabricatorLogger.error('notification_token_sync_failed', {
         'feature': 'notifications',
@@ -173,12 +203,18 @@ class FabricatorNotificationService {
   Future<void> removeCurrentDeviceToken() async {
     if (!_isSupported) return;
     final user = FirebaseAuth.instance.currentUser;
-    final token = await FirebaseMessaging.instance.getToken();
+    final token = await FirebaseMessaging.instance.getToken().timeout(
+      const Duration(seconds: 3),
+    );
     if (user == null || token == null || token.trim().isEmpty) return;
-    await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
-      'fcmTokens': FieldValue.arrayRemove([token.trim()]),
-      'fcmTokenLastUpdatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    await FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid)
+        .set({
+          'fcmTokens': FieldValue.arrayRemove([token.trim()]),
+          'fcmTokenLastUpdatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true))
+        .timeout(const Duration(seconds: 3));
   }
 
   Future<void> _routeEncodedPayload(String? encoded) async {

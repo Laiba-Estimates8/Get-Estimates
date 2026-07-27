@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/fabricator-app`.
 
 ## Latest Entries
 
+- [2026-07-27](./2026-07-27.md) - Updated the Fabricator homepage Bids action icon with the provided gavel artwork.
 - [2026-07-25](./2026-07-25.md) - Aligned shared WhatsApp OTP delivery with the Meta authentication template.
 - [2026-07-24](./2026-07-24.md) - Aligned the Fabricator inspiration gallery with the shared direct category and structured tag contract.
 - [2026-07-23](./2026-07-23.md) - Aligned FlutterFire dependencies for iOS release resolution and hardened Android release-signing configuration.

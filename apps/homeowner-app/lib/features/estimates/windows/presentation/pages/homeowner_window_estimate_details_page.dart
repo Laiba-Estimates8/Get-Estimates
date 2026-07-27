@@ -379,6 +379,10 @@ class _HomeOwnerWindowEstimateDetailsPageState
           RouteArgs.boolValue(args, 'dimsBridgeToType') ?? false;
       _galleryFirstToSummary =
           RouteArgs.boolValue(args, 'galleryFirstToSummary') ?? false;
+      _showGalleryFirstAesthetics =
+          RouteArgs.boolValue(args, 'startAtAesthetics') ??
+          RouteArgs.boolValue(args, 'showGalleryFirstAesthetics') ??
+          false;
       _boardEstimateMode =
           RouteArgs.boolValue(args, 'boardEstimateMode') ?? false;
       _boardEstimateId = RouteArgs.string(args, 'boardEstimateId');
@@ -412,6 +416,9 @@ class _HomeOwnerWindowEstimateDetailsPageState
         args,
         'previewImageAssets',
       );
+    }
+    if (!_galleryFirstToSummary) {
+      _showGalleryFirstAesthetics = false;
     }
     _incomingEstimatesSnapshot = incomingEstimates
         ?.map((row) => Map<String, dynamic>.from(row))

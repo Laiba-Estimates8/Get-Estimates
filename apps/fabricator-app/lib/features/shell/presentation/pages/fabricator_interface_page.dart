@@ -1346,8 +1346,8 @@ class _FabricatorQuickActions extends StatelessWidget {
             title: 'Bids on Estimate',
             subtitle: 'Review and bid on new projects',
             imageAsset: 'assets/images/fabricator_bids_action_icon.png',
-            imageSize: 76,
-            imageTopOffset: -31,
+            imageSize: 70,
+            imageTopOffset: -17,
             onTap: onBidsTap,
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
@@ -1363,8 +1363,8 @@ class _FabricatorQuickActions extends StatelessWidget {
             title: "Let's Calculate",
             subtitle: 'Estimate tools coming soon',
             imageAsset: 'assets/images/fabricator_calculate_action_icon.png',
-            imageSize: 78,
-            imageTopOffset: -31,
+            imageSize: 74,
+            imageTopOffset: -18,
             onTap: onCalculateTap,
             gradient: const LinearGradient(
               begin: Alignment.topLeft,

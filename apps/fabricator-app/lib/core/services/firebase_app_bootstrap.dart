@@ -71,11 +71,14 @@ class FirebaseAppBootstrap {
               FirebaseCrashlytics.instance.recordFlutterFatalError;
         }
 
-        try {
-          await FabricatorCategoryRemoteDataSource().ensureSeeded();
-        } catch (_) {
-          // Category seeding is optional and must not block startup.
-        }
+        unawaited(
+          FabricatorCategoryRemoteDataSource()
+              .ensureSeeded()
+              .timeout(const Duration(seconds: 5))
+              .catchError((_) {
+                // Category seeding is optional and must not block startup.
+              }),
+        );
       }
 
       if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {

@@ -296,15 +296,10 @@ class _HomeownerVerifiedFabricatorsPageState
                               snapshot.connectionState ==
                                       ConnectionState.waiting &&
                                   records.isEmpty
-                              ? _loadingGrid(data, horizontal, isDark)
+                              ? _loadingGrid(data, isDark)
                               : filtered.isEmpty
                               ? _emptyState(data, isDark)
-                              : _fabricatorGrid(
-                                  context,
-                                  data,
-                                  filtered,
-                                  horizontal,
-                                ),
+                              : _fabricatorGrid(context, data, filtered),
                         ),
                       ],
                     ),
@@ -424,75 +419,95 @@ class _HomeownerVerifiedFabricatorsPageState
     BuildContext context,
     ResponsivePageData data,
     List<HomeownerVerifiedFabricatorRecord> records,
-    double horizontal,
   ) {
     final gap = data.sx(10).clamp(8.0, 12.0);
-    final tileSide = _homeFabricatorCardSide(data, gap);
+    final cardHorizontal = _directoryFabricatorHorizontalPadding(data);
+    final cardSize = _directoryFabricatorCardSize(data, cardHorizontal, gap);
     return SingleChildScrollView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: EdgeInsets.fromLTRB(
-        horizontal,
+        cardHorizontal,
         0,
-        horizontal,
+        cardHorizontal,
         data.homeOwnerShellNavOverlayHeight(context) + data.sy(12),
       ),
-      child: Wrap(
-        spacing: gap,
-        runSpacing: gap,
-        children: [
-          for (final fabricator in records)
-            _DirectoryFabricatorCard(
-              data: data,
-              fabricator: fabricator,
-              side: tileSide,
-              onOpen: () => _openProfile(context, fabricator),
-            ),
-        ],
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.start,
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final fabricator in records)
+              _DirectoryFabricatorCard(
+                data: data,
+                fabricator: fabricator,
+                width: cardSize.width,
+                height: cardSize.height,
+                onOpen: () => _openProfile(context, fabricator),
+              ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _loadingGrid(ResponsivePageData data, double horizontal, bool isDark) {
+  Widget _loadingGrid(ResponsivePageData data, bool isDark) {
     final gap = data.sx(10).clamp(8.0, 12.0);
-    final tileSide = _homeFabricatorCardSide(data, gap);
+    final cardHorizontal = _directoryFabricatorHorizontalPadding(data);
+    final cardSize = _directoryFabricatorCardSize(data, cardHorizontal, gap);
     return SingleChildScrollView(
       physics: const NeverScrollableScrollPhysics(),
-      padding: EdgeInsets.symmetric(horizontal: horizontal),
-      child: Wrap(
-        spacing: gap,
-        runSpacing: gap,
-        children: [
-          for (var index = 0; index < 6; index++)
-            SizedBox.square(
-              dimension: tileSide,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? AppColors.darkSurfaceElevated
-                      : const Color(0xFFE9EFEC),
-                  borderRadius: BorderRadius.circular(data.sr(20)),
+      padding: EdgeInsets.symmetric(horizontal: cardHorizontal),
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.start,
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (var index = 0; index < 6; index++)
+              SizedBox(
+                width: cardSize.width,
+                height: cardSize.height,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? AppColors.darkSurfaceElevated
+                        : const Color(0xFFE9EFEC),
+                    borderRadius: BorderRadius.circular(data.sr(20)),
+                  ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  double _homeFabricatorCardSide(ResponsivePageData data, double gap) {
+  double _directoryFabricatorHorizontalPadding(ResponsivePageData data) {
     final isTablet = data.width >= 700;
     final contentMaxWidth = (data.width * (isTablet ? 0.9 : 1.0)).clamp(
       320.0,
       920.0,
     );
-    final homeHorizontalPadding = isTablet
+    return isTablet
         ? ((data.width - contentMaxWidth) / 2).clamp(24.0, 72.0).toDouble()
-        : data.sx(32).clamp(20.0, 32.0).toDouble();
-    final visibleRowWidth = (data.width - homeHorizontalPadding).clamp(
+        : data.sx(16).clamp(16.0, 20.0).toDouble();
+  }
+
+  Size _directoryFabricatorCardSize(
+    ResponsivePageData data,
+    double horizontalPadding,
+    double gap,
+  ) {
+    final availableWidth = (data.width - (horizontalPadding * 2) - gap).clamp(
       1.0,
       double.infinity,
     );
-    return ((visibleRowWidth - (gap * 2)) / 2.5).clamp(104.0, 178.0);
+    final width = (availableWidth / 2).clamp(132.0, 178.0);
+    final height = (width * 1.18).clamp(156.0, 210.0);
+    return Size(width, height);
   }
 
   Widget _emptyState(ResponsivePageData data, bool isDark) {
@@ -520,13 +535,15 @@ class _DirectoryFabricatorCard extends StatelessWidget {
   const _DirectoryFabricatorCard({
     required this.data,
     required this.fabricator,
-    required this.side,
+    required this.width,
+    required this.height,
     required this.onOpen,
   });
 
   final ResponsivePageData data;
   final HomeownerVerifiedFabricatorRecord fabricator;
-  final double side;
+  final double width;
+  final double height;
   final VoidCallback onOpen;
 
   @override
@@ -535,7 +552,9 @@ class _DirectoryFabricatorCard extends StatelessWidget {
     final content = _cardContent(context, radius);
     if (fabricator.hasActiveStory) {
       return AnimatedStoryRing(
-        side: side,
+        side: width,
+        width: width,
+        height: height,
         radius: radius,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(math.max(0, radius - 4)),
@@ -544,8 +563,8 @@ class _DirectoryFabricatorCard extends StatelessWidget {
       );
     }
     return Container(
-      width: side,
-      height: side,
+      width: width,
+      height: height,
       decoration: BoxDecoration(
         color: const Color(0xFFF0F5F3),
         borderRadius: BorderRadius.circular(radius),
@@ -564,7 +583,9 @@ class _DirectoryFabricatorCard extends StatelessWidget {
   }
 
   Widget _cardContent(BuildContext context, double radius) {
-    final cacheSize = (side * MediaQuery.devicePixelRatioOf(context)).round();
+    final devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
+    final cacheWidth = (width * devicePixelRatio).round();
+    final cacheHeight = (height * devicePixelRatio).round();
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -575,8 +596,8 @@ class _DirectoryFabricatorCard extends StatelessWidget {
             FirestoreImage(
               uri: fabricator.avatarUrl,
               fit: BoxFit.cover,
-              memCacheWidth: cacheSize,
-              memCacheHeight: cacheSize,
+              memCacheWidth: cacheWidth,
+              memCacheHeight: cacheHeight,
               placeholder: _avatarFallback(),
               progressPlaceholder: const ColoredBox(color: Color(0xFFE9EFEC)),
             ),

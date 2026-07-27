@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/homeowner-app`.
 
 ## Latest Entries
 
+- [2026-07-27](./2026-07-27.md) - Refreshed only the Homeowner homepage Main Gates category icon and aligned Verified Fabricator directory cards with the homepage card sizing.
 - [2026-07-25](./2026-07-25.md) - Simplified login to WhatsApp-only OTP, retired the older multi-page authentication journey, restored selected home category icons, updated estimate dimension labels, aligned WhatsApp delivery with the Meta authentication template, and refined Windows estimate visuals and completion.
 - [2026-07-23](./2026-07-23.md) - Aligned Inspiration Gallery routing with canonical category and Window filter tags.
 - [2026-07-22](./2026-07-22.md) - Exported verified Android release packages and a signed App Store IPA for Homeowner version `1.5.1`.
