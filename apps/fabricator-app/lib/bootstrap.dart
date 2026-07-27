@@ -45,20 +45,6 @@ Future<void> bootstrap() async {
   await LocalStorageService.instance.ensureInitialized();
   await AppThemeController.instance.ensureInitialized();
 
-  if (FirebaseAppBootstrap.status == FirebaseBootstrapStatus.ready) {
-    await FabricatorNotificationService.instance.initialize(
-      router: (payload) {
-        final route = (payload['route'] ?? payload['deepLink'] ?? '')
-            .toString()
-            .trim();
-        if (route.startsWith('/role/fabricator') ||
-            route.startsWith('/public/fabricator/')) {
-          AppRouter.router.go(route);
-        }
-      },
-    );
-  }
-
   runApp(
     ScreenUtilInit(
       designSize: const Size(360, 690),
@@ -67,4 +53,46 @@ Future<void> bootstrap() async {
       child: const MyApp(),
     ),
   );
+
+  if (FirebaseAppBootstrap.status == FirebaseBootstrapStatus.ready) {
+    unawaited(_initializeNotifications());
+  }
+}
+
+Future<void> _initializeNotifications() async {
+  try {
+    await FabricatorNotificationService.instance
+        .initialize(
+          router: (payload) {
+            final route = (payload['route'] ?? payload['deepLink'] ?? '')
+                .toString()
+                .trim();
+            if (route.startsWith('/role/fabricator') ||
+                route.startsWith('/public/fabricator/')) {
+              AppRouter.router.go(route);
+            }
+          },
+        )
+        .timeout(const Duration(seconds: 8));
+  } on TimeoutException {
+    FabricatorLogger.warning(
+      'notification_initialize_timeout',
+      <String, Object?>{
+        'feature': 'notifications',
+        'route': 'bootstrap',
+        'errorCode': 'timeout',
+      },
+    );
+  } catch (error, stackTrace) {
+    FabricatorLogger.error(
+      'notification_initialize_failed',
+      <String, Object?>{
+        'feature': 'notifications',
+        'route': 'bootstrap',
+        'errorCode': error.runtimeType.toString(),
+      },
+      error: error,
+      stackTrace: stackTrace,
+    );
+  }
 }

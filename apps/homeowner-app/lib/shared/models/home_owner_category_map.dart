@@ -154,6 +154,15 @@ class HomeOwnerCategoryMap {
     preserveSvgColors: true,
     tabIconScale: 1.22,
   );
+  static const homepageMainGate = HomeOwnerCategoryItem(
+    id: 'main_gate',
+    label: 'Main Gates',
+    pngAsset: 'assets/icons_260715/main_gate_homepage.png',
+    flowKind: 'mainGate',
+    flowLabel: 'Main Gate',
+    preserveSvgColors: true,
+    tabIconScale: 1.22,
+  );
   static const entranceDoor = HomeOwnerCategoryItem(
     id: 'entrance_door',
     label: 'Entrance Doors',
@@ -267,7 +276,7 @@ class HomeOwnerCategoryMap {
   ];
 
   static const homeownerMainCategories = <HomeOwnerCategoryItem>[
-    mainGate,
+    homepageMainGate,
     entranceDoor,
     roomDoor,
     windowsMain,

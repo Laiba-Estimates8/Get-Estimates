@@ -59,6 +59,37 @@ Map<String, dynamic> seedNewWindowRowFromReference(
   return out;
 }
 
+/// Builds a new window row for a summary-created additional window.
+///
+/// This keeps the selected inspiration design and product/window-type metadata from
+/// [referenceRow], so Window 2+ can go straight to the aesthetics step instead of
+/// forcing the homeowner through Window style and inspiration gallery again.
+Map<String, dynamic> seedNewWindowRowForSameDesign(
+  Map<String, dynamic> referenceRow, {
+  required int index,
+}) {
+  final out = seedNewWindowRowFromReference(referenceRow);
+  const copiedDesignKeys = <String>[
+    'window_type_id',
+    'window_panel_count',
+    'preview_image_url',
+    'inspiration_design_id',
+    'inspiration_product_id',
+  ];
+  for (final k in copiedDesignKeys) {
+    if (!referenceRow.containsKey(k)) continue;
+    final v = referenceRow[k];
+    if (v == null) continue;
+    if (v is String && v.trim().isEmpty) continue;
+    out[k] = v;
+  }
+  final hasMesh = referenceRow['has_mesh'] ?? referenceRow['mesh'];
+  if (hasMesh != null) out['has_mesh'] = hasMesh;
+  out['window_name'] = 'Window ${index + 1}';
+  normalizeWindowEstimateGeorgianFields(out);
+  return out;
+}
+
 /// Single glaze cannot have Georgian bar; clears flags when glazing is not double.
 void normalizeWindowEstimateGeorgianFields(Map<String, dynamic> m) {
   final raw = m['glazing_index'];

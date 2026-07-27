@@ -13,6 +13,7 @@ import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 
 class LoginSignupPageFourPhoneNumber extends StatefulWidget {
@@ -412,13 +413,14 @@ class _LoginSignupPageFourPhoneNumberState
                                   child: _OtpEntryButton(
                                     height: data.sy(40).clamp(36.0, 40.0),
                                     borderRadius: data.sr(6),
-                                    label: 'Send WhatsApp OTP',
+                                    label: 'Send OTP',
                                     enabled:
                                         canSend &&
                                         OtpChannelEntryOptions
                                             .enableWhatsappOtp,
                                     loading: isWhatsappLoading,
                                     onTap: _sendOtp,
+                                    icon: _buildWhatsappIcon(),
                                   ),
                                 ),
                                 SizedBox(width: data.sx(8).clamp(6.0, 10.0)),
@@ -441,12 +443,13 @@ class _LoginSignupPageFourPhoneNumberState
                               _OtpEntryButton(
                                 height: data.sy(40).clamp(36.0, 40.0),
                                 borderRadius: data.sr(6),
-                                label: 'Send WhatsApp OTP',
+                                label: 'Send OTP',
                                 enabled:
                                     canSend &&
                                     OtpChannelEntryOptions.enableWhatsappOtp,
                                 loading: isWhatsappLoading,
                                 onTap: _sendOtp,
+                                icon: _buildWhatsappIcon(),
                               ),
                             if (OtpChannelEntryOptions.showPhoneButton)
                               _OtpEntryButton(
@@ -510,6 +513,15 @@ class _LoginSignupPageFourPhoneNumberState
       ),
     );
   }
+
+  Widget _buildWhatsappIcon({double size = 20, Color color = Colors.white}) {
+    return SvgPicture.asset(
+      'assets/images/whatsapp_otp.svg',
+      width: size,
+      height: size,
+      colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+    );
+  }
 }
 
 class _OtpEntryButton extends StatelessWidget {
@@ -520,6 +532,7 @@ class _OtpEntryButton extends StatelessWidget {
     required this.enabled,
     required this.loading,
     required this.onTap,
+    this.icon,
   });
 
   final double height;
@@ -528,6 +541,7 @@ class _OtpEntryButton extends StatelessWidget {
   final bool enabled;
   final bool loading;
   final Future<void> Function() onTap;
+  final Widget? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -564,15 +578,24 @@ class _OtpEntryButton extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 6),
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 16,
-                          ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (icon != null) ...[
+                              icon!,
+                              const SizedBox(width: 8),
+                            ],
+                            Text(
+                              label,
+                              maxLines: 1,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 16,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),

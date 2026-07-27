@@ -614,8 +614,26 @@ class ProfileRemoteDataSource {
       fields: {'endpoint': 'FirebaseAuth.signOut'},
     );
     try {
-      await FabricatorNotificationService.instance.removeCurrentDeviceToken();
-      await _auth.signOut();
+      try {
+        await FabricatorNotificationService.instance
+            .removeCurrentDeviceToken()
+            .timeout(const Duration(seconds: 4));
+      } on Object catch (error, stackTrace) {
+        FabricatorLogger.warning(
+          'profile_signout_token_cleanup_skipped',
+          <String, Object?>{
+            'feature': 'profile',
+            'route': 'profile',
+            'operation': 'signOutRemoteAuth',
+            'uid': uid,
+            'traceId': traceId,
+            'errorType': error.runtimeType.toString(),
+          },
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
+      await _auth.signOut().timeout(const Duration(seconds: 4));
       FabricatorLogger.repositoryWriteSuccess(
         feature: 'profile',
         route: 'profile',

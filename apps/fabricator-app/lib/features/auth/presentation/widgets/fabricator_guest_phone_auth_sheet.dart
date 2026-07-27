@@ -21,6 +21,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 
 enum FabricatorGuestAuthSheetStep { phone, otp, profile }
@@ -105,7 +106,7 @@ class _FabricatorGuestPhoneAuthSheetState
   String? _verificationId;
   String? _sessionId;
   String _phoneNumber = '';
-  String _otpChannel = 'phone';
+  String _otpChannel = 'whatsapp';
   int _otpCooldownSeconds = 60;
   bool _phoneFallbackUnlocked = false;
   String _profileError = '';
@@ -164,7 +165,7 @@ class _FabricatorGuestPhoneAuthSheetState
     }
     _verificationId = pending?.verificationId;
     _sessionId = pending?.sessionId;
-    _otpChannel = pending?.channel ?? 'phone';
+    _otpChannel = pending?.channel ?? 'whatsapp';
     _otpCooldownSeconds = pending?.cooldownSeconds ?? 60;
     _phoneFallbackUnlocked = pending?.phoneFallbackUnlocked ?? false;
     _step =
@@ -652,6 +653,7 @@ class _FabricatorGuestPhoneAuthSheetState
     required bool enabled,
     required VoidCallback onTap,
     bool loading = false,
+    Widget? icon,
   }) {
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -685,14 +687,23 @@ class _FabricatorGuestPhoneAuthSheetState
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w700,
-                          ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (icon != null) ...[
+                              icon,
+                              const SizedBox(width: 8),
+                            ],
+                            Text(
+                              label,
+                              maxLines: 1,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -700,6 +711,15 @@ class _FabricatorGuestPhoneAuthSheetState
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildWhatsappIcon({double size = 20, Color color = Colors.white}) {
+    return SvgPicture.asset(
+      'assets/images/whatsapp_otp.svg',
+      width: size,
+      height: size,
+      colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
     );
   }
 
@@ -919,7 +939,7 @@ class _FabricatorGuestPhoneAuthSheetState
                                           children: [
                                             Expanded(
                                               child: _buildPrimaryButton(
-                                                label: 'Send WhatsApp OTP',
+                                                label: 'Send OTP',
                                                 enabled:
                                                     canSend &&
                                                     OtpChannelEntryOptions
@@ -938,6 +958,7 @@ class _FabricatorGuestPhoneAuthSheetState
                                                     'whatsapp',
                                                   );
                                                 },
+                                                icon: _buildWhatsappIcon(),
                                               ),
                                             ),
                                             const SizedBox(width: 10),
@@ -970,7 +991,7 @@ class _FabricatorGuestPhoneAuthSheetState
                                         if (OtpChannelEntryOptions
                                             .showWhatsappButton)
                                           _buildPrimaryButton(
-                                            label: 'Send WhatsApp OTP',
+                                            label: 'Send OTP',
                                             enabled:
                                                 canSend &&
                                                 OtpChannelEntryOptions
@@ -989,6 +1010,7 @@ class _FabricatorGuestPhoneAuthSheetState
                                                 'whatsapp',
                                               );
                                             },
+                                            icon: _buildWhatsappIcon(),
                                           ),
                                         if (OtpChannelEntryOptions
                                             .showPhoneButton)

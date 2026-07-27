@@ -8,9 +8,13 @@ class AnimatedStoryRing extends StatefulWidget {
     required this.side,
     required this.radius,
     required this.child,
+    this.width,
+    this.height,
   });
 
   final double side;
+  final double? width;
+  final double? height;
   final double radius;
   final Widget child;
 
@@ -44,8 +48,8 @@ class _AnimatedStoryRingState extends State<AnimatedStoryRing>
       child: Padding(padding: const EdgeInsets.all(4), child: widget.child),
       builder: (context, child) {
         return Container(
-          width: widget.side,
-          height: widget.side,
+          width: widget.width ?? widget.side,
+          height: widget.height ?? widget.side,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(widget.radius),
             gradient: SweepGradient(

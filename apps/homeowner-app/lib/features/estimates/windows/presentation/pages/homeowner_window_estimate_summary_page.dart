@@ -430,7 +430,8 @@ class _HomeOwnerWindowEstimateSummaryPageState
   }
 
   /// Existing window tabs only switch the summary preview (image, name, final specs).
-  /// New windows are added via the **+** tab → [_addWindowFolder] → Dims → type → gallery.
+  /// New windows are added via the **+** tab and reuse the selected design, so
+  /// Window 2+ opens directly on the aesthetics step.
   void _onWindowTabTap(int index) {
     setState(() {
       _selectedWindowIndex = index.clamp(0, _windowNames.length - 1);
@@ -485,8 +486,14 @@ class _HomeOwnerWindowEstimateSummaryPageState
       'windowEstimates': estimates,
       'selectedWindowIndex': safeIndex,
       'materialType': widget.materialType,
-      // After Dims, continue Window type → Inspiration gallery → Summary (not pop straight to summary).
-      'dimsBridgeToType': true,
+      'galleryFirstToSummary': true,
+      'startAtAesthetics': true,
+      'designId': widget.designId,
+      'title': widget.title,
+      if (widget.previewImageAsset != null)
+        'previewImageAsset': widget.previewImageAsset,
+      if (widget.previewImageAssets != null)
+        'previewImageAssets': widget.previewImageAssets,
       'estimateName': widget.title,
       'folderIconId': widget.folderIconId,
       if (widget.boardEstimateMode) 'boardEstimateMode': true,
@@ -518,52 +525,7 @@ class _HomeOwnerWindowEstimateSummaryPageState
       if (raw is List) {
         _mergeWindowEstimatesFromDetails(raw);
       }
-      if (result['bridgeToWindowType'] == true) {
-        await _pushWindowTypeAfterDimsFromSummary(
-          continueWindowIndex: safeIndex,
-        );
-      }
     }
-  }
-
-  Future<void> _pushWindowTypeAfterDimsFromSummary({
-    required int continueWindowIndex,
-  }) async {
-    if (!mounted) return;
-    final estimates = List<Map<String, dynamic>>.from(
-      _windowEstimatesData.map((e) => Map<String, dynamic>.from(e)),
-    );
-    if (estimates.isEmpty) return;
-    final idx = continueWindowIndex.clamp(0, estimates.length - 1);
-    final args = <String, dynamic>{
-      'windowEstimates': estimates,
-      'materialType': widget.materialType,
-      'estimateName': widget.title,
-      'selectedWindowIndex': idx,
-      'folderIconId': widget.folderIconId,
-      if (widget.boardEstimateMode) 'boardEstimateMode': true,
-      if (widget.boardEstimateMode) 'boardEstimateId': widget.designId,
-    };
-    final row = estimates[idx];
-    final c = (row['company'] ?? '').toString().trim();
-    if (c.isNotEmpty) {
-      args['company'] = c;
-    } else {
-      final fc = (estimates.first['company'] ?? '').toString().trim();
-      if (fc.isNotEmpty) args['company'] = fc;
-    }
-    final mo = (row['material_origin'] ?? '').toString().trim();
-    if (mo.isNotEmpty) {
-      args['materialOrigin'] = mo;
-    } else {
-      final fmo = (estimates.first['material_origin'] ?? '').toString().trim();
-      if (fmo.isNotEmpty) args['materialOrigin'] = fmo;
-    }
-    await AppRouter.push(
-      context,
-      AppRouter.homeOwnerWindowEstimateType,
-      arguments: args,
-    );
   }
 
   void _mergeWindowEstimatesFromDetails(List<dynamic> list) {
@@ -639,7 +601,10 @@ class _HomeOwnerWindowEstimateSummaryPageState
           : _selectedWindowIndex.clamp(0, _windowEstimatesData.length - 1);
       final newRow = _windowEstimatesData.isEmpty
           ? Map<String, dynamic>.from(defaultEmptyWindowEstimateRow())
-          : seedNewWindowRowFromReference(_windowEstimatesData[refIdx]);
+          : seedNewWindowRowForSameDesign(
+              _windowEstimatesData[refIdx],
+              index: _windowNames.length,
+            );
       final nextIndex = _windowNames.length;
       _windowNames = List<String>.from(_windowNames)
         ..add('Window ${nextIndex + 1}');
