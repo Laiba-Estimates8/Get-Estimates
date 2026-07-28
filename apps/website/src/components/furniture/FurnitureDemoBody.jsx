@@ -90,7 +90,7 @@ export function FurnitureDemoBody() {
         <div className="est-furn-footer__inner">
           <div className="est-furn-footer__brand">
             <div className="est-furn-footer__logo">
-              <img src="/get-estimates-logo.png?v=2" alt="Get Estimates" className="est-furn-footer__logo-img" />
+              <img src="/get-estimates-logo-white.png?v=1" alt="Get Estimates" className="est-furn-footer__logo-img" />
             </div>
             <p className="est-furn-footer__tagline">
               {FOOTER.tagline}
