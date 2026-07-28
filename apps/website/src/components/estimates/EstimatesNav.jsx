@@ -54,7 +54,7 @@ export function EstimatesNav({ currentPath = "/" }) {
   const [searchHintIndex, setSearchHintIndex] = useState(0);
   const logoSrc = !scrolled && !isInnerPage
     ? "/estimates-logo-white-text-transparent.png?v=1"
-    : "/Asset 1.png?v=2";
+    : "/get-estimates-logo.png?v=1";
 
   useEffect(() => {
     const fn = () => {

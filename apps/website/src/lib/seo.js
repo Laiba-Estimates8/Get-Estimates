@@ -136,7 +136,7 @@ export function getOrganizationStructuredData() {
     name: BRAND_NAME,
     alternateName: "GetEstimates.pk",
     url: SITE_URL,
-    logo: absoluteUrl("/logo-dark-transparent.png"),
+    logo: absoluteUrl("/get-estimates-logo.png"),
     image: absoluteUrl(DEFAULT_IMAGE),
     description: BRAND_DESCRIPTION,
     email: BRAND_EMAIL,
@@ -191,7 +191,7 @@ export function getHomeServiceStructuredData() {
     alternateName: "GetEstimates.pk",
     url: SITE_URL,
     image: absoluteUrl(DEFAULT_IMAGE),
-    logo: absoluteUrl("/logo-dark-transparent.png"),
+    logo: absoluteUrl("/get-estimates-logo.png"),
     description: BRAND_DESCRIPTION,
     address: {
       "@type": "PostalAddress",
@@ -294,7 +294,7 @@ export function getBlogStructuredData({ posts }) {
         name: BRAND_NAME,
         logo: {
           "@type": "ImageObject",
-          url: absoluteUrl("/logo-dark-transparent.png"),
+          url: absoluteUrl("/get-estimates-logo.png"),
         },
       },
       mainEntityOfPage: absoluteUrl("/blog"),
@@ -345,7 +345,7 @@ export function getCreativeWorkStructuredData({ title, description, image, path,
       name: BRAND_NAME,
       logo: {
         "@type": "ImageObject",
-        url: absoluteUrl("/logo-dark-transparent.png"),
+        url: absoluteUrl("/get-estimates-logo.png"),
       },
     },
   };

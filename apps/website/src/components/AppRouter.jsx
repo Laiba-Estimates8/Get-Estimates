@@ -54,7 +54,7 @@ function PageLoader() {
   return (
     <div className="estimates-page route-loader" aria-live="polite" aria-busy="true">
       <div className="route-loader__inner">
-        <img src="/logo-dark-transparent.png?v=2" alt="Get Estimates" className="route-loader__logo" />
+        <img src="/get-estimates-logo.png?v=1" alt="Get Estimates" className="route-loader__logo" />
         <div className="route-loader__spinner" aria-hidden="true" />
       </div>
     </div>
@@ -207,7 +207,7 @@ export function AppRouter() {
                 ← Back to Home
               </button>
               <img 
-                src="/Asset 1.png?v=2" 
+                src="/get-estimates-logo.png?v=1"
                 alt="Get Estimates" 
                 className="legal-nav__logo"
                 height={32}
@@ -231,7 +231,7 @@ export function AppRouter() {
                 ← Back to Home
               </button>
               <img 
-                src="/Asset 1.png?v=2" 
+                src="/get-estimates-logo.png?v=1"
                 alt="Get Estimates" 
                 className="legal-nav__logo"
                 height={32}
@@ -255,7 +255,7 @@ export function AppRouter() {
                 ← Back to Home
               </button>
               <img
-                src="/Asset 1.png?v=2"
+                src="/get-estimates-logo.png?v=1"
                 alt="Get Estimates"
                 className="legal-nav__logo"
                 height={32}

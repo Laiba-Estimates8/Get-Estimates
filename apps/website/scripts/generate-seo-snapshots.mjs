@@ -83,7 +83,7 @@ function webPageSchema({ type = "WebPage", path: routePath, title, description, 
       "@type": "Organization",
       name: "Get Estimates",
       url: SITE_URL,
-      logo: absoluteUrl("/logo-dark-transparent.png"),
+      logo: absoluteUrl("/get-estimates-logo.png"),
     },
   };
 }
@@ -185,7 +185,7 @@ const homeRoute = {
       name: SEO_SITE.name,
       alternateName: "GetEstimates.pk",
       url: SITE_URL,
-      logo: absoluteUrl("/logo-dark-transparent.png"),
+      logo: absoluteUrl("/get-estimates-logo.png"),
       image: absoluteUrl(HOME_SEO.image),
       description: SEO_SITE.description,
       email: SEO_SITE.email,
