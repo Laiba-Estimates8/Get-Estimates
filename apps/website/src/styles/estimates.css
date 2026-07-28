@@ -6373,7 +6373,7 @@
 }
 
 .estimates-page .est-nav__logo img {
-  height: clamp(42px, 2.9vw, 52px);
+  height: clamp(50px, 3.5vw, 62px);
   filter: none;
 }
 
@@ -6383,7 +6383,7 @@
   }
 
   .estimates-page .est-nav__logo img {
-    height: 40px;
+    height: 48px;
   }
 }
 
@@ -6393,7 +6393,7 @@
   }
 
   .estimates-page .est-nav__logo img {
-    height: 36px;
+    height: 42px;
   }
 }
 
