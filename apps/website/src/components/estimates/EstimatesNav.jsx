@@ -52,9 +52,7 @@ export function EstimatesNav({ currentPath = "/" }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [navSearchQuery, setNavSearchQuery] = useState(() => readGallerySearchQuery());
   const [searchHintIndex, setSearchHintIndex] = useState(0);
-  const logoSrc = !scrolled && !isInnerPage
-    ? "/estimates-logo-white-text-transparent.png?v=1"
-    : "/get-estimates-logo.png?v=1";
+  const logoSrc = "/get-estimates-logo.png?v=2";
 
   useEffect(() => {
     const fn = () => {
