@@ -232,9 +232,10 @@ class InspirationGalleryCatalogRepositoryImpl
     required DateTime cachedAt,
   }) {
     final data = doc.data();
-    final galleryImageUrls = collectInspirationGalleryImageUris(data);
+    final sourcePayload = _lightweightSourcePayload(data);
+    final galleryImageUrls = collectInspirationGalleryImageUris(sourcePayload);
     final hero = InspirationRepository.heroAndFallbackForGalleryTile(
-      data,
+      sourcePayload,
       galleryImageUrls,
     );
     final title = (data['title'] ?? data['name'] ?? '').toString().trim();
@@ -277,10 +278,10 @@ class InspirationGalleryCatalogRepositoryImpl
           : hero.fallbackUri.trim(),
       galleryImageUrls: galleryImageUrls,
       architectureImageKinds: InspirationRepository.readStringList(
-        data['architectureImageKinds'],
+        sourcePayload['architectureImageKinds'],
       ),
       architectureLayoutLocked: InspirationRepository.readBoolList(
-        data['architectureLayoutLocked'],
+        sourcePayload['architectureLayoutLocked'],
       ),
       productId: productId.isEmpty ? null : productId,
       aspectRatio: _initialAspectRatioFromData(data),
@@ -290,8 +291,30 @@ class InspirationGalleryCatalogRepositoryImpl
       ),
       sourceUpdatedAt: _readUpdatedAt(data['updatedAt']),
       cachedAt: cachedAt,
-      sourcePayload: Map<String, dynamic>.from(data),
+      sourcePayload: sourcePayload,
     );
+  }
+
+  Map<String, dynamic> _lightweightSourcePayload(Map<String, dynamic> data) {
+    final payload = Map<String, dynamic>.from(data);
+    payload.remove('imageCode');
+    payload.remove('imageCodes');
+
+    final images = payload['images'];
+    if (images is List) {
+      payload['images'] = [
+        for (final image in images)
+          if (image is Map)
+            _lightweightImagePayload(Map<String, dynamic>.from(image)),
+      ];
+    }
+
+    return payload;
+  }
+
+  Map<String, dynamic> _lightweightImagePayload(Map<String, dynamic> image) {
+    image.remove('imageCode');
+    return image;
   }
 
   String _extractPrimaryTag(Map<String, dynamic> data, List<String> allTags) {

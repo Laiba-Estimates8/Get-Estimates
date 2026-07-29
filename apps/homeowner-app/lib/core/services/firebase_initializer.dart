@@ -53,11 +53,26 @@ Future<void> _firebaseInitializeWithRetry() async {
 }
 
 bool _isBenignNetworkImageFlutterError(FlutterErrorDetails details) {
-  if (_isBenignNetworkAsyncError(details.exception)) return true;
   final summaryLower = details.summary.toString().toLowerCase();
-  return summaryLower.contains('networkimage') ||
+  final exceptionLower = details.exceptionAsString().toLowerCase();
+  final contextLower = details.context?.toString().toLowerCase() ?? '';
+  final libraryLower = details.library?.toLowerCase() ?? '';
+
+  final isImagePipelineError =
+      summaryLower.contains('networkimage') ||
       summaryLower.contains('image resource service') ||
-      summaryLower.contains('imagestream');
+      summaryLower.contains('imagestream') ||
+      contextLower.contains('image') ||
+      libraryLower.contains('image');
+  final isFirebaseStorageImageUrl =
+      exceptionLower.contains('firebasestorage.googleapis.com') &&
+      (exceptionLower.contains('.webp') ||
+          exceptionLower.contains('.png') ||
+          exceptionLower.contains('.jpg') ||
+          exceptionLower.contains('.jpeg'));
+
+  return _isBenignNetworkAsyncError(details.exception) &&
+      (isImagePipelineError || isFirebaseStorageImageUrl);
 }
 
 Future<void> _reportMonitoringError(
@@ -277,13 +292,10 @@ class FirebaseInitializer {
       final previousFlutterOnError = FlutterError.onError;
       FlutterError.onError = (FlutterErrorDetails details) {
         if (_isBenignNetworkImageFlutterError(details)) {
-          FirebaseCrashlytics.instance.recordError(
-            details.exception,
-            details.stack ?? StackTrace.current,
-            reason: details.summary.toString(),
-            fatal: false,
+          appDebugLog(
+            '[FirebaseInitializer] Suppressed transient image load error: '
+            '${details.exception}',
           );
-          previousFlutterOnError?.call(details);
           return;
         }
         FirebaseCrashlytics.instance.recordFlutterFatalError(details);
@@ -295,7 +307,9 @@ class FirebaseInitializer {
         final previousHandled =
             previousPlatformOnError?.call(error, stack) ?? false;
         if (_isBenignNetworkAsyncError(error)) {
-          FirebaseCrashlytics.instance.recordError(error, stack, fatal: false);
+          appDebugLog(
+            '[FirebaseInitializer] Suppressed transient network error: $error',
+          );
           return previousHandled || true;
         }
         FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);

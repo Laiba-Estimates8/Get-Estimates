@@ -17,15 +17,14 @@ bool isFirestoreResizedThumbnailUri(String s) {
       t.contains('_600x600.');
 }
 
-/// Prefer Firestore `imageCode`, then common URL fields (https or data URI).
+/// Prefer lightweight URL fields, then Firestore `imageCode` only as a final
+/// legacy fallback. Large data-URI images are expensive to transfer and cache.
 String? resolveFirestoreImageUri(Map<String, dynamic>? data) {
   if (data == null) return null;
-  final code = (data['imageCode'] ?? '').toString().trim();
-  if (code.isNotEmpty) return code;
   for (final key in [
+    'thumbnailUrl',
     'imageUrl',
     'photoUrl',
-    'thumbnailUrl',
     'url',
     'image',
     'src',
@@ -34,6 +33,8 @@ String? resolveFirestoreImageUri(Map<String, dynamic>? data) {
     final v = (data[key] ?? '').toString().trim();
     if (v.isNotEmpty) return v;
   }
+  final code = (data['imageCode'] ?? '').toString().trim();
+  if (code.isNotEmpty) return code;
   return null;
 }
 
@@ -51,7 +52,7 @@ List<String> _readImageUrisFromImagesField(dynamic value) {
   for (final item in value) {
     if (item is Map) {
       final m = Map<String, dynamic>.from(item);
-      final uri = (m['imageCode'] ?? m['url'] ?? '').toString().trim();
+      final uri = (m['url'] ?? m['imageCode'] ?? '').toString().trim();
       if (uri.isNotEmpty) out.add(uri);
     }
   }
