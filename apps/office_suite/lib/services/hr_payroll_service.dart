@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:office_suite/core/logging/office_suite_logger.dart';
 import 'package:office_suite/models/attendance_model.dart';
 import 'package:office_suite/services/user_management_service.dart';
+import 'package:office_suite/utils/payroll_attendance_backend.dart';
 
 class HrPayrollService {
   HrPayrollService({FirebaseFirestore? firestore})
@@ -78,6 +79,56 @@ class HrPayrollService {
           );
           OfficeSuiteLogger.firestore(
             'attendance range query error stack=$stackTrace',
+          );
+        });
+  }
+
+  Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
+  streamAttendanceRecordsForRange({
+    required DateTime start,
+    required DateTime end,
+    String? userId,
+  }) {
+    OfficeSuiteLogger.hr(
+      'HrPayrollService streamAttendanceRecordsForRange subscribe '
+      'start=$start end=$end userId=${userId ?? ''}',
+    );
+    OfficeSuiteLogger.firestore(
+      'attendance live collection scan start=$start end=$end userId=${userId ?? ''}',
+    );
+    return _db
+        .collection('attendance')
+        .snapshots()
+        .map((snap) {
+          final docs = snap.docs.where((doc) {
+            final data = doc.data();
+            if (!payrollAttendanceRecordIsInRange(
+              data,
+              start: start,
+              end: end,
+            )) {
+              return false;
+            }
+            final requestedUserId = userId?.trim();
+            if (requestedUserId == null || requestedUserId.isEmpty) {
+              return true;
+            }
+            return payrollAttendanceRecordAliases(
+              data,
+            ).contains(requestedUserId);
+          }).toList();
+          OfficeSuiteLogger.hr(
+            'HrPayrollService streamAttendanceRecordsForRange docs=${docs.length} '
+            'rawDocs=${snap.docs.length} start=$start end=$end userId=${userId ?? ''}',
+          );
+          return docs;
+        })
+        .handleError((error, stackTrace) {
+          OfficeSuiteLogger.hr(
+            'HrPayrollService streamAttendanceRecordsForRange error userId=${userId ?? ''} error=$error',
+          );
+          OfficeSuiteLogger.firestore(
+            'attendance records range stream error stack=$stackTrace',
           );
         });
   }

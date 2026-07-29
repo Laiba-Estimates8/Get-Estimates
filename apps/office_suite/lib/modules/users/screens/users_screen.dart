@@ -307,12 +307,12 @@ class _UsersScreenState extends State<UsersScreen>
                       padding: EdgeInsets.all(adaptivePagePadding(context)),
                       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: columns,
-                        crossAxisSpacing: 14,
-                        mainAxisSpacing: 14,
+                        crossAxisSpacing: 18,
+                        mainAxisSpacing: 18,
                         childAspectRatio: columns == 2
-                            ? 4.15
+                            ? 4.9
                             : constraints.maxWidth >= 700
-                            ? 6.2
+                            ? 6.6
                             : 3.25,
                       ),
                       itemCount: docs.length + (legacyDocs.isNotEmpty ? 1 : 0),
@@ -786,97 +786,101 @@ class _UserTile extends StatelessWidget {
         ).animate(animation),
         child: Card(
           margin: EdgeInsets.zero,
-          elevation: 0,
-          color: Colors.white,
+          elevation: 10,
+          shadowColor: const Color(0xFF0B4939).withValues(alpha: .12),
+          surfaceTintColor: Colors.white,
+          color: const Color(0xFFFBFDFB),
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(24),
             side: const BorderSide(color: Color(0xFFDCE8E1)),
           ),
           child: InkWell(
             onTap: () => _openProfile(context),
-            hoverColor: color.withValues(alpha: 0.035),
-            borderRadius: BorderRadius.circular(18),
+            hoverColor: color.withValues(alpha: 0.075),
+            splashColor: color.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(24),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 17),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Avatar
-                  CircleAvatar(
-                    radius: 25,
-                    backgroundColor: color.withValues(alpha: 0.15),
-                    child: Text(
-                      name.isNotEmpty ? name[0].toUpperCase() : '?',
-                      style: TextStyle(
-                        color: color,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
+                  Container(
+                    width: 58,
+                    height: 58,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          color.withValues(alpha: .22),
+                          color.withValues(alpha: .08),
+                        ],
+                      ),
+                      border: Border.all(color: color.withValues(alpha: .24)),
+                      boxShadow: [
+                        BoxShadow(
+                          color: color.withValues(alpha: .16),
+                          blurRadius: 18,
+                          offset: const Offset(0, 8),
+                        ),
+                      ],
+                    ),
+                    child: Center(
+                      child: Text(
+                        name.isNotEmpty ? name[0].toUpperCase() : '?',
+                        style: TextStyle(
+                          color: color,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 18,
+                        ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: 16),
 
                   // Info
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Name + inactive badge
                         Row(
                           children: [
                             Expanded(
                               child: Text(
                                 name,
                                 style: AppText.h3.copyWith(
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: -.2,
                                 ),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
-                            if (!isActive)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.red.shade100,
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  'INACTIVE',
-                                  style: TextStyle(
-                                    fontSize: 9,
-                                    color: Colors.red.shade700,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
+                            _StatusPill(isActive: isActive),
                           ],
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 7),
 
                         // Role chip
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: color.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            _roleLabel(role),
-                            style: TextStyle(
-                              fontSize: 11,
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 7,
+                          children: [
+                            _LuxuryInfoChip(
+                              icon: Icons.work_outline_rounded,
+                              label: _roleLabel(role),
                               color: color,
-                              fontWeight: FontWeight.w600,
                             ),
-                          ),
+                            _LuxuryInfoChip(
+                              icon: Icons.payments_outlined,
+                              label: 'PKR ${salary.toString()}',
+                              color: AppColors.primary,
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 9),
 
                         // Employee ID — tap to copy
                         GestureDetector(
@@ -937,11 +941,6 @@ class _UserTile extends StatelessWidget {
                             phone,
                             Colors.grey.shade600,
                           ),
-                        _SubRow(
-                          Icons.payments_outlined,
-                          'PKR ${salary.toString()}',
-                          Colors.grey.shade600,
-                        ),
                       ],
                     ),
                   ),
@@ -1195,6 +1194,98 @@ class _SubRow extends StatelessWidget {
           Icon(icon, size: 11, color: color),
           const SizedBox(width: 4),
           Text(text, style: TextStyle(fontSize: 12, color: color)),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatusPill extends StatelessWidget {
+  const _StatusPill({required this.isActive});
+
+  final bool isActive;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = isActive ? const Color(0xFF0EA35B) : Colors.red.shade600;
+    final bg = isActive ? const Color(0xFFE9F9F0) : Colors.red.shade50;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: .16)),
+        boxShadow: [
+          BoxShadow(
+            color: color.withValues(alpha: .08),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 5),
+          Text(
+            isActive ? 'ACTIVE' : 'INACTIVE',
+            style: TextStyle(
+              fontSize: 9,
+              color: color,
+              fontWeight: FontWeight.w900,
+              letterSpacing: .2,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LuxuryInfoChip extends StatelessWidget {
+  const _LuxuryInfoChip({
+    required this.icon,
+    required this.label,
+    required this.color,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 220),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: .09),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: .16)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: color),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              label.toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: color,
+                fontSize: 10,
+                fontWeight: FontWeight.w900,
+                letterSpacing: .15,
+              ),
+            ),
+          ),
         ],
       ),
     );
