@@ -74,11 +74,13 @@ class AttendanceService {
     return docs
         .map((doc) {
           final data = doc.data();
+          final attendanceDate =
+              _attendanceDate(data)?.toIso8601String() ?? 'null';
           final checkIn = _checkInDate(data)?.toIso8601String() ?? 'null';
           final checkOut = _checkOutDate(data)?.toIso8601String() ?? 'null';
           final status = data['status'] ?? 'null';
           final userId = data['userId'] ?? 'null';
-          return '${doc.id}{userId:$userId,status:$status,checkIn:$checkIn,checkOut:$checkOut}';
+          return '${doc.id}{userId:$userId,status:$status,date:$attendanceDate,checkIn:$checkIn,checkOut:$checkOut}';
         })
         .join(', ');
   }
@@ -95,10 +97,22 @@ class AttendanceService {
       d.isAfter(DateTime(d.year, d.month, d.day, 9, 15));
 
   static DateTime? _checkInDate(Map<String, dynamic> data) =>
-      (data['checkIn'] as Timestamp?)?.toDate();
+      _readDate(data['checkIn']);
 
   static DateTime? _checkOutDate(Map<String, dynamic> data) =>
-      (data['checkOut'] as Timestamp?)?.toDate();
+      _readDate(data['checkOut']);
+
+  static DateTime? _attendanceDate(Map<String, dynamic> data) =>
+      _checkInDate(data) ??
+      _readDate(data['date']) ??
+      _readDate(data['attendanceDate']);
+
+  static DateTime? _readDate(dynamic value) {
+    if (value is Timestamp) return value.toDate();
+    if (value is DateTime) return value;
+    if (value is String) return DateTime.tryParse(value);
+    return null;
+  }
 
   static String? _readStringField(Map<String, dynamic> data, String key) {
     final value = (data[key] as String? ?? '').trim();
@@ -131,14 +145,18 @@ class AttendanceService {
     return null;
   }
 
-  /// Filters attendance docs by [checkIn] (no composite Firestore index needed).
+  /// Filters attendance docs by attendance date (no composite Firestore index needed).
+  ///
+  /// Some backend-created absent records can carry the day in `date` or
+  /// `attendanceDate` instead of `checkIn`; those must still appear in monthly
+  /// employee attendance and payroll views.
   static List<QueryDocumentSnapshot<Map<String, dynamic>>> filterByCheckInRange(
     Iterable<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
     DateTime start,
     DateTime end,
   ) {
     return docs.where((d) {
-      final dt = _checkInDate(d.data());
+      final dt = _attendanceDate(d.data());
       return dt != null && _isInRange(dt, start, end);
     }).toList();
   }

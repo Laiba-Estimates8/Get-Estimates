@@ -13,6 +13,7 @@ import 'package:office_suite/models/attendance_model.dart';
 import 'package:office_suite/models/payroll_model.dart';
 import 'package:office_suite/theme/app_theme.dart';
 import 'package:office_suite/theme/breakpoints.dart';
+import 'package:office_suite/utils/payroll_attendance_backend.dart';
 import 'package:office_suite/utils/pakistan_calendar.dart';
 import 'package:office_suite/screens/employee_profile_screen.dart';
 import 'package:office_suite/screens/create_user_screen.dart';
@@ -446,7 +447,7 @@ class _CalendarAttendanceCardState extends State<_CalendarAttendanceCard> {
                   .take(8)
                   .toList();
 
-        final stream = _payrollService.streamAttendanceForRange(
+        final stream = _payrollService.streamAttendanceRecordsForRange(
           start: monthStart,
           end: monthEnd,
           userId: (_selectedUserId == null || _selectedUserId!.isEmpty)
@@ -460,191 +461,200 @@ class _CalendarAttendanceCardState extends State<_CalendarAttendanceCard> {
             _selectedUserName.isEmpty ? 'All employees' : _selectedUserName,
             style: AppText.label,
           ),
-          child: StreamBuilder<QuerySnapshot>(
-            stream: stream,
-            builder: (context, attSnap) {
-              final byDayStatus = <int, String>{};
-              for (final d in attSnap.data?.docs ?? const []) {
-                final m = d.data() as Map<String, dynamic>;
-                final ts = m['checkIn'] as Timestamp?;
-                if (ts == null) continue;
-                final dt = ts.toDate();
-                if (dt.month != _month.month || dt.year != _month.year) {
-                  continue;
-                }
-                byDayStatus[dt.day] = _statusKey(
-                  (m['status'] ?? '').toString(),
-                );
-              }
+          child:
+              StreamBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
+                stream: stream,
+                builder: (context, attSnap) {
+                  final byDayStatus = <int, String>{};
+                  for (final d
+                      in attSnap.data ??
+                          const <
+                            QueryDocumentSnapshot<Map<String, dynamic>>
+                          >[]) {
+                    final m = d.data();
+                    final dt = payrollAttendanceRecordDate(m);
+                    if (dt == null) continue;
+                    if (dt.month != _month.month || dt.year != _month.year) {
+                      continue;
+                    }
+                    byDayStatus[dt.day] = _statusKey(
+                      (m['status'] ?? '').toString(),
+                    );
+                  }
 
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TextField(
-                    controller: _searchCtrl,
-                    decoration: InputDecoration(
-                      hintText: 'Search employee by name',
-                      prefixIcon: const Icon(Icons.search, size: 18),
-                      suffixIcon: _selectedUserId == null
-                          ? null
-                          : IconButton(
-                              tooltip: 'Clear employee filter',
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      TextField(
+                        controller: _searchCtrl,
+                        decoration: InputDecoration(
+                          hintText: 'Search employee by name',
+                          prefixIcon: const Icon(Icons.search, size: 18),
+                          suffixIcon: _selectedUserId == null
+                              ? null
+                              : IconButton(
+                                  tooltip: 'Clear employee filter',
+                                  onPressed: () {
+                                    setState(() {
+                                      _selectedUserId = null;
+                                      _selectedUserName = '';
+                                      _searchCtrl.clear();
+                                    });
+                                  },
+                                  icon: const Icon(Icons.close, size: 16),
+                                ),
+                        ),
+                      ),
+                      if (matches.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: matches.map((u) {
+                            final name = u['name'] as String;
+                            return ActionChip(
+                              label: Text(name),
                               onPressed: () {
                                 setState(() {
-                                  _selectedUserId = null;
-                                  _selectedUserName = '';
-                                  _searchCtrl.clear();
+                                  _selectedUserId = u['id'] as String;
+                                  _selectedUserName = name;
+                                  _searchCtrl.text = name;
+                                  _searchCtrl.selection =
+                                      TextSelection.fromPosition(
+                                        TextPosition(
+                                          offset: _searchCtrl.text.length,
+                                        ),
+                                      );
                                 });
                               },
-                              icon: const Icon(Icons.close, size: 16),
+                            );
+                          }).toList(),
+                        ),
+                      ],
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          IconButton(
+                            tooltip: 'Previous month',
+                            onPressed: () => setState(
+                              () => _month = DateTime(
+                                _month.year,
+                                _month.month - 1,
+                                1,
+                              ),
                             ),
-                    ),
-                  ),
-                  if (matches.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: matches.map((u) {
-                        final name = u['name'] as String;
-                        return ActionChip(
-                          label: Text(name),
-                          onPressed: () {
-                            setState(() {
-                              _selectedUserId = u['id'] as String;
-                              _selectedUserName = name;
-                              _searchCtrl.text = name;
-                              _searchCtrl
-                                  .selection = TextSelection.fromPosition(
-                                TextPosition(offset: _searchCtrl.text.length),
-                              );
-                            });
-                          },
-                        );
-                      }).toList(),
-                    ),
-                  ],
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      IconButton(
-                        tooltip: 'Previous month',
-                        onPressed: () => setState(
-                          () => _month = DateTime(
-                            _month.year,
-                            _month.month - 1,
-                            1,
+                            icon: const Icon(Icons.chevron_left),
                           ),
-                        ),
-                        icon: const Icon(Icons.chevron_left),
-                      ),
-                      Expanded(
-                        child: Text(
-                          DateFormat('MMM yyyy').format(_month),
-                          textAlign: TextAlign.center,
-                          style: AppText.body.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Next month',
-                        onPressed: () => setState(
-                          () => _month = DateTime(
-                            _month.year,
-                            _month.month + 1,
-                            1,
-                          ),
-                        ),
-                        icon: const Icon(Icons.chevron_right),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-                        .map(
-                          (d) => Expanded(
-                            child: Center(
-                              child: Text(
-                                d,
-                                style: AppText.label.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.textSecondary,
-                                ),
+                          Expanded(
+                            child: Text(
+                              DateFormat('MMM yyyy').format(_month),
+                              textAlign: TextAlign.center,
+                              style: AppText.body.copyWith(
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
-                        )
-                        .toList(),
-                  ),
-                  const SizedBox(height: 6),
-                  GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: (firstWeekday - 1) + daysInMonth,
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 7,
-                          crossAxisSpacing: 4,
-                          mainAxisSpacing: 4,
-                          childAspectRatio: 1.1,
-                        ),
-                    itemBuilder: (_, i) {
-                      if (i < firstWeekday - 1) {
-                        return const SizedBox.shrink();
-                      }
-                      final day = i - (firstWeekday - 1) + 1;
-                      final date = DateTime(_month.year, _month.month, day);
-                      final isOffDay = PakistanCalendar.isOfficialOffDay(date);
-                      final status = byDayStatus[day] ?? 'none';
-                      final bg = isOffDay
-                          ? const Color(0xFF9E9E9E).withValues(alpha: 0.25)
-                          : _statusBg(status);
-                      final fg = isOffDay
-                          ? const Color(0xFF616161)
-                          : _statusFg(status);
-                      return Container(
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: bg,
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: Text(
-                          '$day',
-                          style: AppText.label.copyWith(color: fg),
-                        ),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 6,
-                    children: const [
-                      _AttendanceLegendDot(
-                        label: 'Off Day',
-                        color: Color(0xFF9E9E9E),
+                          IconButton(
+                            tooltip: 'Next month',
+                            onPressed: () => setState(
+                              () => _month = DateTime(
+                                _month.year,
+                                _month.month + 1,
+                                1,
+                              ),
+                            ),
+                            icon: const Icon(Icons.chevron_right),
+                          ),
+                        ],
                       ),
-                      _AttendanceLegendDot(
-                        label: 'Present',
-                        color: Color(0xFF2E7D32),
+                      const SizedBox(height: 4),
+                      Row(
+                        children:
+                            ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+                                .map(
+                                  (d) => Expanded(
+                                    child: Center(
+                                      child: Text(
+                                        d,
+                                        style: AppText.label.copyWith(
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                )
+                                .toList(),
                       ),
-                      _AttendanceLegendDot(
-                        label: 'Absent',
-                        color: Color(0xFFC62828),
+                      const SizedBox(height: 6),
+                      GridView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: (firstWeekday - 1) + daysInMonth,
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 7,
+                              crossAxisSpacing: 4,
+                              mainAxisSpacing: 4,
+                              childAspectRatio: 1.1,
+                            ),
+                        itemBuilder: (_, i) {
+                          if (i < firstWeekday - 1) {
+                            return const SizedBox.shrink();
+                          }
+                          final day = i - (firstWeekday - 1) + 1;
+                          final date = DateTime(_month.year, _month.month, day);
+                          final isOffDay = PakistanCalendar.isOfficialOffDay(
+                            date,
+                          );
+                          final status = byDayStatus[day] ?? 'none';
+                          final bg = isOffDay
+                              ? const Color(0xFF9E9E9E).withValues(alpha: 0.25)
+                              : _statusBg(status);
+                          final fg = isOffDay
+                              ? const Color(0xFF616161)
+                              : _statusFg(status);
+                          return Container(
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: bg,
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            child: Text(
+                              '$day',
+                              style: AppText.label.copyWith(color: fg),
+                            ),
+                          );
+                        },
                       ),
-                      _AttendanceLegendDot(
-                        label: 'Leave',
-                        color: Color(0xFF1565C0),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 6,
+                        children: const [
+                          _AttendanceLegendDot(
+                            label: 'Off Day',
+                            color: Color(0xFF9E9E9E),
+                          ),
+                          _AttendanceLegendDot(
+                            label: 'Present',
+                            color: Color(0xFF2E7D32),
+                          ),
+                          _AttendanceLegendDot(
+                            label: 'Absent',
+                            color: Color(0xFFC62828),
+                          ),
+                          _AttendanceLegendDot(
+                            label: 'Leave',
+                            color: Color(0xFF1565C0),
+                          ),
+                        ],
                       ),
                     ],
-                  ),
-                ],
-              );
-            },
-          ),
+                  );
+                },
+              ),
         );
       },
     );
@@ -789,10 +799,13 @@ class _AttendanceReportCard extends StatelessWidget {
     final today = DateTime.now();
     final start = DateTime(today.year, today.month, today.day);
     final end = DateTime(today.year, today.month, today.day, 23, 59, 59);
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: _payrollService.streamAttendanceForRange(start: start, end: end),
+    return StreamBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
+      stream: _payrollService.streamAttendanceRecordsForRange(
+        start: start,
+        end: end,
+      ),
       builder: (context, snap) {
-        final rows = (snap.data?.docs ?? []).map((d) => d.data()).toList();
+        final rows = (snap.data ?? const []).map((d) => d.data()).toList();
         final present = rows.where((m) {
           final s = (m['status'] ?? '').toString().toLowerCase();
           return s == 'present' || s == 'onduty';

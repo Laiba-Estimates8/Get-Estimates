@@ -4,8 +4,12 @@ import 'package:intl/intl.dart';
 import 'package:office_suite/models/finance_transaction_model.dart';
 import 'package:office_suite/services/finance_service.dart';
 import 'package:office_suite/services/auth_service.dart';
+import 'package:office_suite/services/hr_payroll_service.dart';
 import 'package:office_suite/theme/app_theme.dart';
 import 'package:office_suite/theme/breakpoints.dart';
+import 'package:office_suite/utils/payroll_attendance_backend.dart';
+import 'package:office_suite/utils/payroll_attendance_metrics.dart';
+import 'package:office_suite/utils/salary_calculation.dart';
 
 // ─── Color palette ────────────────────────────────────────────────────────────
 const _kInColor = Color(0xFF059669); // income green
@@ -27,6 +31,7 @@ class FinanceLedgerScreen extends StatefulWidget {
 class _FinanceLedgerScreenState extends State<FinanceLedgerScreen>
     with TickerProviderStateMixin {
   final _svc = FinanceService();
+  final _payrollSvc = HrPayrollService();
   late final AnimationController _entranceController;
   late final AnimationController _ambientController;
 
@@ -34,6 +39,9 @@ class _FinanceLedgerScreenState extends State<FinanceLedgerScreen>
   String _typeFilter = 'all'; // 'all' | 'incoming' | 'outgoing'
   String? _categoryFilter;
   DateTime _month = DateTime.now();
+
+  String get _monthKey =>
+      '${_month.year}-${_month.month.toString().padLeft(2, '0')}';
 
   @override
   void initState() {
@@ -144,7 +152,7 @@ class _FinanceLedgerScreenState extends State<FinanceLedgerScreen>
                   59,
                   59,
                 );
-                var docs = (snap.data?.docs ?? [])
+                final financeDocs = (snap.data?.docs ?? [])
                     .map(FinanceTransactionModel.fromFirestore)
                     .where(
                       (t) =>
@@ -152,54 +160,142 @@ class _FinanceLedgerScreenState extends State<FinanceLedgerScreen>
                           !t.createdAt.isAfter(monthEnd),
                     )
                     .toList();
-                docs.sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
-                // Apply type filter
-                if (_typeFilter != 'all') {
-                  docs = docs.where((t) => t.type == _typeFilter).toList();
-                }
-                // Apply category filter
-                if (_categoryFilter != null) {
-                  docs = docs
-                      .where((t) => t.category == _categoryFilter)
-                      .toList();
-                }
-
-                // Totals for filtered set
-                final totalIn = docs
-                    .where((t) => t.isIncoming)
-                    .fold<double>(0, (a, t) => a + t.amount);
-                final totalOut = docs
-                    .where((t) => !t.isIncoming)
-                    .fold<double>(0, (a, t) => a + t.amount);
-
-                return Column(
-                  children: [
-                    // Summary row
-                    _SummaryBar(totalIn: totalIn, totalOut: totalOut),
-                    // List
-                    Expanded(
-                      child: docs.isEmpty
-                          ? _EmptyState(
-                              onAdd: _openAddDialog,
-                              month: _month,
-                              animation: _ambientController,
-                            )
-                          : ListView.builder(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: adaptivePagePadding(context),
-                                vertical: 12,
-                              ),
-                              itemCount: docs.length,
-                              itemBuilder: (context, i) => _TxnCard(
-                                txn: docs[i],
-                                onEdit: () => _openEditDialog(docs[i]),
-                                onDelete: () => _confirmDelete(docs[i]),
-                                onMarkPaid: () => _markPaid(docs[i]),
-                              ),
+                return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                  stream: _payrollSvc.streamSalaryLogsForMonth(_monthKey),
+                  builder: (context, salarySnap) {
+                    if (salarySnap.hasError) {
+                      return _FinanceLedgerBody(
+                        entries: _filteredEntries(
+                          financeDocs
+                              .map((txn) => _LedgerEntry.transaction(txn))
+                              .toList(),
+                        ),
+                        month: _month,
+                        animation: _ambientController,
+                        onAdd: _openAddDialog,
+                        onEdit: _openEditDialog,
+                        onDelete: _confirmDelete,
+                        onMarkPaid: _markPaid,
+                        payrollWarning:
+                            'Salary records could not load right now.',
+                      );
+                    }
+                    if (salarySnap.connectionState == ConnectionState.waiting) {
+                      return const Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            CircularProgressIndicator(),
+                            SizedBox(height: 10),
+                            Text('Loading salary records...'),
+                          ],
+                        ),
+                      );
+                    }
+                    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                      stream: _payrollSvc.streamOfficeStaffUsers(),
+                      builder: (context, usersSnap) {
+                        if (usersSnap.connectionState ==
+                            ConnectionState.waiting) {
+                          return const Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                CircularProgressIndicator(),
+                                SizedBox(height: 10),
+                                Text('Loading active employees...'),
+                              ],
                             ),
-                    ),
-                  ],
+                          );
+                        }
+                        return StreamBuilder<
+                          List<QueryDocumentSnapshot<Map<String, dynamic>>>
+                        >(
+                          stream: _payrollSvc.streamAttendanceRecordsForRange(
+                            start: monthStart,
+                            end: monthEnd,
+                          ),
+                          builder: (context, attendanceSnap) {
+                            if (attendanceSnap.connectionState ==
+                                    ConnectionState.waiting &&
+                                !attendanceSnap.hasData) {
+                              return const Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    CircularProgressIndicator(),
+                                    SizedBox(height: 10),
+                                    Text('Syncing attendance records...'),
+                                  ],
+                                ),
+                              );
+                            }
+                            return StreamBuilder<
+                              QuerySnapshot<Map<String, dynamic>>
+                            >(
+                              stream: _payrollSvc.streamOfficeTiming(),
+                              builder: (context, timingSnap) {
+                                if (timingSnap.connectionState ==
+                                        ConnectionState.waiting &&
+                                    !timingSnap.hasData) {
+                                  return const Center(
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        CircularProgressIndicator(),
+                                        SizedBox(height: 10),
+                                        Text('Loading office timing rules...'),
+                                      ],
+                                    ),
+                                  );
+                                }
+
+                                final salaryEntries =
+                                    _activeEmployeeSalaryEntries(
+                                      usersSnap.data?.docs ?? const [],
+                                      salarySnap.data?.docs ?? const [],
+                                      attendanceSnap.data ??
+                                          const <
+                                            QueryDocumentSnapshot<
+                                              Map<String, dynamic>
+                                            >
+                                          >[],
+                                      timingSnap.data?.docs ?? const [],
+                                    );
+                                final entries = _filteredEntries([
+                                  ...financeDocs.map(
+                                    (txn) => _LedgerEntry.transaction(txn),
+                                  ),
+                                  ...salaryEntries,
+                                ]);
+                                final warnings = [
+                                  if (usersSnap.hasError)
+                                    'Employee names could not load; showing saved salary IDs.',
+                                  if (attendanceSnap.hasError)
+                                    'Attendance could not sync; salary rows may be missing deductions.',
+                                  if (timingSnap.hasError)
+                                    'Office timing rules could not load; fallback timing is being used.',
+                                ];
+                                return _FinanceLedgerBody(
+                                  entries: entries,
+                                  month: _month,
+                                  animation: _ambientController,
+                                  onAdd: _openAddDialog,
+                                  onEdit: _openEditDialog,
+                                  onDelete: _confirmDelete,
+                                  onMarkPaid: _markPaid,
+                                  payrollWarning: warnings.isEmpty
+                                      ? null
+                                      : warnings.join(' '),
+                                );
+                              },
+                            );
+                          },
+                        );
+                      },
+                    );
+                  },
                 );
               },
             ),
@@ -268,6 +364,286 @@ class _FinanceLedgerScreenState extends State<FinanceLedgerScreen>
       const SnackBar(
         content: Text('Transaction marked as Paid'),
         backgroundColor: _kInColor,
+      ),
+    );
+  }
+
+  List<_LedgerEntry> _filteredEntries(List<_LedgerEntry> entries) {
+    var filtered = entries.toList()
+      ..sort((a, b) => b.txn.createdAt.compareTo(a.txn.createdAt));
+    if (_typeFilter != 'all') {
+      filtered = filtered
+          .where((entry) => entry.txn.type == _typeFilter)
+          .toList();
+    }
+    if (_categoryFilter != null) {
+      filtered = filtered
+          .where((entry) => entry.txn.category == _categoryFilter)
+          .toList();
+    }
+    return filtered;
+  }
+
+  List<_LedgerEntry> _activeEmployeeSalaryEntries(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> userDocs,
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> salaryDocs,
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> attendanceDocs,
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> timingDocs,
+  ) {
+    final logByUserId = <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
+    final userIdByAlias = <String, String>{};
+    for (final userDoc in userDocs) {
+      for (final alias in payrollUserAttendanceAliases(
+        userDoc.id,
+        userDoc.data(),
+      )) {
+        userIdByAlias[alias] = userDoc.id;
+      }
+    }
+    for (final doc in salaryDocs) {
+      final userId = (doc.data()['userId'] ?? '').toString().trim();
+      if (userId.isEmpty) continue;
+      logByUserId[userIdByAlias[userId] ?? userId] = doc;
+    }
+    final attendanceByUser = groupPayrollAttendanceByUser(
+      attendanceDocs: attendanceDocs,
+      users: userDocs,
+    );
+    final timingByRole = <String, Map<String, dynamic>>{
+      for (final doc in timingDocs) _financeRoleKey(doc.id): doc.data(),
+    };
+
+    final entries = <_LedgerEntry>[];
+    final usedLogIds = <String>{};
+
+    for (final userDoc in userDocs) {
+      final user = userDoc.data();
+      final isActive = user['isActive'] as bool? ?? true;
+      if (!isActive) continue;
+
+      final salaryLog = logByUserId[userDoc.id];
+      if (salaryLog != null) usedLogIds.add(salaryLog.id);
+
+      final entry = _employeeSalaryToLedgerEntry(
+        userId: userDoc.id,
+        user: user,
+        salaryLog: salaryLog,
+        attendance: attendanceByUser[userDoc.id] ?? const [],
+        roleTiming:
+            timingByRole[_financeRoleKey((user['role'] ?? '').toString())] ??
+            const {},
+      );
+      if (entry != null) entries.add(entry);
+    }
+
+    // Keep saved salary rows even if a related user profile is missing from the
+    // active staff stream, so no already-recorded payroll row disappears.
+    for (final salaryLog in salaryDocs) {
+      if (usedLogIds.contains(salaryLog.id)) continue;
+      final userId = (salaryLog.data()['userId'] ?? '').toString().trim();
+      final entry = _employeeSalaryToLedgerEntry(
+        userId: userId.isEmpty ? salaryLog.id : userId,
+        user: null,
+        salaryLog: salaryLog,
+        attendance: const [],
+        roleTiming: const {},
+      );
+      if (entry != null) entries.add(entry);
+    }
+
+    return entries;
+  }
+
+  _LedgerEntry? _employeeSalaryToLedgerEntry({
+    required String userId,
+    required Map<String, dynamic>? user,
+    QueryDocumentSnapshot<Map<String, dynamic>>? salaryLog,
+    required List<Map<String, dynamic>> attendance,
+    required Map<String, dynamic> roleTiming,
+  }) {
+    final log = salaryLog?.data() ?? const <String, dynamic>{};
+    final userData = user ?? const <String, dynamic>{};
+    final salary = resolvedMonthlySalary(
+      user: userData,
+      log: log,
+      month: _month,
+      parseNum: _num,
+    );
+    final attendanceMetrics = calculatePayrollAttendanceMetrics(
+      month: _month,
+      user: userData,
+      attendance: attendance,
+      roleTiming: roleTiming,
+      parseNum: _num,
+    );
+    final commission = _num(log['commission']);
+    final lateFee = resolvedLateFine(lateCount: attendanceMetrics.late);
+    final breakFine = log.containsKey('breakFine')
+        ? _num(log['breakFine'])
+        : attendanceMetrics.recordedBreakFine;
+    final leaveFine = _num(log['leaveFine']);
+    final absentDeduction = resolvedAbsentDeduction(
+      log: log,
+      monthlySalary: salary,
+      absentCount: attendanceMetrics.absent,
+      month: _month,
+      joined: joiningDateFromUser(userData),
+      parseNum: _num,
+      hasSavedOverride: log.containsKey('absentDeduction'),
+    );
+    final netPay =
+        salary + commission - lateFee - breakFine - leaveFine - absentDeduction;
+    final amount = netPay <= 0 ? 0.0 : netPay;
+    if (salary <= 0 && commission <= 0 && amount <= 0) return null;
+
+    final name = _employeeDisplayName(user, userId);
+    final role = ((user?['role'] ?? log['role'] ?? '') as Object).toString();
+    final updatedAt =
+        _asDate(log['updatedAt']) ??
+        DateTime(_month.year, _month.month + 1, 0, 17);
+    final sourceName = salaryLog == null ? 'Employee Profiles' : 'Salary Logs';
+    final remarks = [
+      'Auto payroll salary for $_monthKey',
+      if (salaryLog == null) 'Live from employee profile base salary',
+      if (role.trim().isNotEmpty) 'Department: ${_financeRoleLabel(role)}',
+      'Attendance P${attendanceMetrics.present} A${attendanceMetrics.absent} L${attendanceMetrics.late} Leave${attendanceMetrics.leave}',
+      'Base PKR ${_fmt.format(salary)}',
+      if (commission > 0) 'Commission PKR ${_fmt.format(commission)}',
+      if (lateFee > 0) 'Late fine PKR ${_fmt.format(lateFee)}',
+      if (breakFine > 0) 'Break fine PKR ${_fmt.format(breakFine)}',
+      if (leaveFine > 0) 'Leave fine PKR ${_fmt.format(leaveFine)}',
+      if (absentDeduction > 0)
+        'Absent deduction PKR ${_fmt.format(absentDeduction)}',
+    ].join(' • ');
+
+    return _LedgerEntry.salary(
+      FinanceTransactionModel(
+        id: 'salary-${salaryLog?.id ?? '${userId}_$_monthKey'}',
+        transactionId:
+            'SAL-${_monthKey.replaceAll('-', '')}-${userId.isEmpty ? salaryLog?.id ?? 'employee' : userId}',
+        type: FinanceTxType.outgoing,
+        category: FinanceCategory.salaries,
+        concernName: 'Employee Salary — $name',
+        amount: amount,
+        remarks: remarks,
+        createdAt: updatedAt,
+        createdBy: salaryLog == null ? 'employee_profiles' : 'salary_logs',
+        createdByName: sourceName,
+        paymentStatus: FinancePaymentStatus.paid,
+        paidAt: updatedAt,
+      ),
+    );
+  }
+}
+
+class _LedgerEntry {
+  const _LedgerEntry._({required this.txn, required this.isPayroll});
+
+  factory _LedgerEntry.transaction(FinanceTransactionModel txn) =>
+      _LedgerEntry._(txn: txn, isPayroll: false);
+
+  factory _LedgerEntry.salary(FinanceTransactionModel txn) =>
+      _LedgerEntry._(txn: txn, isPayroll: true);
+
+  final FinanceTransactionModel txn;
+  final bool isPayroll;
+}
+
+class _FinanceLedgerBody extends StatelessWidget {
+  const _FinanceLedgerBody({
+    required this.entries,
+    required this.month,
+    required this.animation,
+    required this.onAdd,
+    required this.onEdit,
+    required this.onDelete,
+    required this.onMarkPaid,
+    this.payrollWarning,
+  });
+
+  final List<_LedgerEntry> entries;
+  final DateTime month;
+  final Animation<double> animation;
+  final VoidCallback onAdd;
+  final void Function(FinanceTransactionModel txn) onEdit;
+  final void Function(FinanceTransactionModel txn) onDelete;
+  final void Function(FinanceTransactionModel txn) onMarkPaid;
+  final String? payrollWarning;
+
+  @override
+  Widget build(BuildContext context) {
+    final totalIn = entries
+        .where((entry) => entry.txn.isIncoming)
+        .fold<double>(0, (total, entry) => total + entry.txn.amount);
+    final totalOut = entries
+        .where((entry) => !entry.txn.isIncoming)
+        .fold<double>(0, (total, entry) => total + entry.txn.amount);
+
+    return Column(
+      children: [
+        _SummaryBar(totalIn: totalIn, totalOut: totalOut),
+        if (payrollWarning != null)
+          Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: adaptivePagePadding(context),
+            ),
+            child: _InlineLedgerWarning(message: payrollWarning!),
+          ),
+        Expanded(
+          child: entries.isEmpty
+              ? _EmptyState(onAdd: onAdd, month: month, animation: animation)
+              : ListView.builder(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: adaptivePagePadding(context),
+                    vertical: 12,
+                  ),
+                  itemCount: entries.length,
+                  itemBuilder: (context, i) {
+                    final entry = entries[i];
+                    return _TxnCard(
+                      txn: entry.txn,
+                      readOnly: entry.isPayroll,
+                      sourceLabel: entry.isPayroll
+                          ? 'Auto from Salary Logs'
+                          : null,
+                      onEdit: () => onEdit(entry.txn),
+                      onDelete: () => onDelete(entry.txn),
+                      onMarkPaid: () => onMarkPaid(entry.txn),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+class _InlineLedgerWarning extends StatelessWidget {
+  const _InlineLedgerWarning({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.warning.withValues(alpha: .08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.warning.withValues(alpha: .26)),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.info_outline_rounded,
+            size: 16,
+            color: AppColors.warning,
+          ),
+          const SizedBox(width: 8),
+          Expanded(child: Text(message, style: AppText.bodySmall)),
+        ],
       ),
     );
   }
@@ -734,9 +1110,13 @@ class _TxnCard extends StatelessWidget {
     required this.onEdit,
     required this.onDelete,
     required this.onMarkPaid,
+    this.readOnly = false,
+    this.sourceLabel,
   });
   final FinanceTransactionModel txn;
   final VoidCallback onEdit, onDelete, onMarkPaid;
+  final bool readOnly;
+  final String? sourceLabel;
 
   Color get _typeColor => txn.isIncoming ? _kInColor : _kOutColor;
   IconData get _categoryIcon {
@@ -858,7 +1238,7 @@ class _TxnCard extends StatelessWidget {
                   if (txn.createdByName.isNotEmpty) ...[
                     const SizedBox(height: 2),
                     Text(
-                      'Added by ${txn.createdByName}',
+                      sourceLabel ?? 'Added by ${txn.createdByName}',
                       style: AppText.label.copyWith(
                         color: AppColors.textHint,
                         fontSize: 10,
@@ -871,27 +1251,45 @@ class _TxnCard extends StatelessWidget {
             const SizedBox(width: 4),
 
             // Actions
-            PopupMenuButton<String>(
-              icon: const Icon(
-                Icons.more_vert,
-                size: 18,
-                color: AppColors.textHint,
-              ),
-              onSelected: (v) {
-                if (v == 'edit') onEdit();
-                if (v == 'delete') onDelete();
-                if (v == 'mark_paid') onMarkPaid();
-              },
-              itemBuilder: (_) => [
-                if (txn.paymentStatus == FinancePaymentStatus.due)
-                  const PopupMenuItem(
-                    value: 'mark_paid',
-                    child: Text('Mark as Paid'),
+            if (readOnly)
+              Tooltip(
+                message: 'Managed from Salary Logs',
+                child: Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: _kCardBg.withValues(alpha: .09),
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                const PopupMenuItem(value: 'delete', child: Text('Delete')),
-              ],
-            ),
+                  child: const Icon(
+                    Icons.lock_outline_rounded,
+                    size: 17,
+                    color: _kCardBg,
+                  ),
+                ),
+              )
+            else
+              PopupMenuButton<String>(
+                icon: const Icon(
+                  Icons.more_vert,
+                  size: 18,
+                  color: AppColors.textHint,
+                ),
+                onSelected: (v) {
+                  if (v == 'edit') onEdit();
+                  if (v == 'delete') onDelete();
+                  if (v == 'mark_paid') onMarkPaid();
+                },
+                itemBuilder: (_) => [
+                  if (txn.paymentStatus == FinancePaymentStatus.due)
+                    const PopupMenuItem(
+                      value: 'mark_paid',
+                      child: Text('Mark as Paid'),
+                    ),
+                  const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                  const PopupMenuItem(value: 'delete', child: Text('Delete')),
+                ],
+              ),
           ],
         ),
       ),
@@ -1482,6 +1880,93 @@ class _CommissionInfoBanner extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+double _num(dynamic value) {
+  if (value is num) return value.toDouble();
+  return double.tryParse((value ?? '').toString()) ?? 0;
+}
+
+DateTime? _asDate(dynamic value) {
+  if (value is Timestamp) return value.toDate();
+  if (value is DateTime) return value;
+  if (value is String) return DateTime.tryParse(value);
+  return null;
+}
+
+String _employeeDisplayName(Map<String, dynamic>? user, String fallbackId) {
+  if (user != null) {
+    for (final key in const [
+      'fullName',
+      'employeeName',
+      'name',
+      'displayName',
+    ]) {
+      final value = (user[key] ?? '').toString().trim();
+      if (value.isNotEmpty) return value;
+    }
+  }
+  return fallbackId.trim().isEmpty ? 'Employee' : fallbackId.trim();
+}
+
+String _financeRoleLabel(String role) {
+  final clean = role.trim();
+  if (clean.isEmpty) return '';
+  final spaced = clean
+      .replaceAllMapped(
+        RegExp(r'([a-z])([A-Z])'),
+        (match) => '${match.group(1)} ${match.group(2)}',
+      )
+      .replaceAll(RegExp(r'[_-]+'), ' ');
+  return spaced
+      .split(RegExp(r'\s+'))
+      .where((part) => part.isNotEmpty)
+      .map(
+        (part) => part.length <= 3
+            ? part.toUpperCase()
+            : '${part[0].toUpperCase()}${part.substring(1).toLowerCase()}',
+      )
+      .join(' ');
+}
+
+String _financeRoleKey(String role) {
+  final key = role.trim().toLowerCase().replaceAll(RegExp(r'[\s_-]+'), '');
+  switch (key) {
+    case 'mag':
+    case 'magmanager':
+    case 'marketanalysisgrowth':
+      return 'mag';
+    case 'sales':
+    case 'salesmanager':
+      return 'sales';
+    case 'fse':
+    case 'fieldsalesexecutive':
+      return 'fse';
+    case 'qc':
+      return 'qc';
+    case 'vetting':
+    case 'vettingofficer':
+      return 'vetting';
+    case 'cx':
+      return 'cx';
+    case 'hr':
+    case 'humanresources':
+      return 'hr';
+    case 'finance':
+    case 'financeaccounts':
+      return 'finance';
+    case 'technologydevelopment':
+    case 'technologydeveloper':
+      return 'technologydevelopment';
+    case 'admin':
+    case 'superadmin':
+    case 'cto':
+    case 'chieftechnologyofficer':
+    case 'operationsmanager':
+      return 'admin';
+    default:
+      return key.isEmpty ? 'general' : key;
   }
 }
 

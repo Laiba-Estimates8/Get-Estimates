@@ -7,6 +7,7 @@ import 'package:office_suite/modules/payslip/services/payslip_pdf_service.dart';
 import 'package:office_suite/services/hr_payroll_service.dart';
 import 'package:office_suite/theme/app_theme.dart';
 import 'package:office_suite/theme/breakpoints.dart';
+import 'package:office_suite/utils/payroll_attendance_backend.dart';
 import 'package:office_suite/utils/payroll_attendance_metrics.dart';
 import 'package:office_suite/utils/salary_calculation.dart';
 
@@ -167,7 +168,7 @@ class _PayslipScreenState extends State<PayslipScreen> {
       'payslip_screen_build monthKey=$_monthKey range=$_startOfMonth..$_endOfMonth',
     );
     final usersStream = _payrollService.streamOfficeStaffUsers();
-    final attendanceStream = _payrollService.streamAttendanceForRange(
+    final attendanceStream = _payrollService.streamAttendanceRecordsForRange(
       start: _startOfMonth,
       end: _endOfMonth,
     );
@@ -211,7 +212,9 @@ class _PayslipScreenState extends State<PayslipScreen> {
                 'PayslipScreen users snapshot monthKey=$_monthKey docs=${users.length}',
               );
 
-              return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              return StreamBuilder<
+                List<QueryDocumentSnapshot<Map<String, dynamic>>>
+              >(
                 stream: attendanceStream,
                 builder: (context, attendanceSnap) {
                   if (attendanceSnap.connectionState ==
@@ -227,7 +230,9 @@ class _PayslipScreenState extends State<PayslipScreen> {
                     );
                     return _ErrorCard(message: attendanceSnap.error.toString());
                   }
-                  final attendanceDocs = attendanceSnap.data?.docs ?? const [];
+                  final attendanceDocs =
+                      attendanceSnap.data ??
+                      const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
                   OfficeSuiteLogger.hr(
                     'PayslipScreen attendance snapshot monthKey=$_monthKey docs=${attendanceDocs.length}',
                   );
@@ -288,15 +293,10 @@ class _PayslipScreenState extends State<PayslipScreen> {
                             if (userId.isNotEmpty) logsByUserId[userId] = data;
                           }
 
-                          final attendanceByUser =
-                              <String, List<Map<String, dynamic>>>{};
-                          for (final doc in attendanceDocs) {
-                            final data = doc.data();
-                            final userId = (data['userId'] ?? '').toString();
-                            if (userId.isEmpty) continue;
-                            attendanceByUser.putIfAbsent(userId, () => []);
-                            attendanceByUser[userId]!.add(data);
-                          }
+                          final attendanceByUser = groupPayrollAttendanceByUser(
+                            attendanceDocs: attendanceDocs,
+                            users: users,
+                          );
 
                           final rows = users.toList()
                             ..sort((a, b) {

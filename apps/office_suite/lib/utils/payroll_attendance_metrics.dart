@@ -179,6 +179,10 @@ DateTime? _attendanceDate(Map<String, dynamic> item) {
   if (date is Timestamp) return date.toDate();
   if (date is DateTime) return date;
   if (date is String) return DateTime.tryParse(date);
+  final attendanceDate = item['attendanceDate'];
+  if (attendanceDate is Timestamp) return attendanceDate.toDate();
+  if (attendanceDate is DateTime) return attendanceDate;
+  if (attendanceDate is String) return DateTime.tryParse(attendanceDate);
   return null;
 }
 

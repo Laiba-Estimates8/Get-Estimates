@@ -10,6 +10,7 @@ import 'package:office_suite/services/storage_service.dart';
 import 'package:office_suite/services/user_management_service.dart';
 import 'package:office_suite/theme/app_theme.dart';
 import 'package:office_suite/utils/pakistan_calendar.dart';
+import 'package:office_suite/utils/payroll_attendance_metrics.dart';
 
 final _moneyFmt = NumberFormat('#,##0');
 final _dayFmt = DateFormat('dd MMM yyyy');
@@ -1111,31 +1112,45 @@ class _AttendanceTab extends StatelessWidget {
         final byDayStatus = <int, String>{};
         final sortedRecords = [...records];
         sortedRecords.sort((a, b) {
-          final ad = _asDate(a['checkIn']);
-          final bd = _asDate(b['checkIn']);
+          final ad = _attendanceRecordDate(a);
+          final bd = _attendanceRecordDate(b);
           if (ad == null || bd == null) return 0;
           return ad.compareTo(bd);
         });
-        for (final r in records) {
-          final s = (r['status'] as String? ?? '').toLowerCase();
-          if (s == 'absent') absent++;
-          if (s == 'leave') leave++;
-          if (s == 'present' || s == 'onduty') present++;
-        }
         for (final r in sortedRecords) {
-          final dt = _asDate(r['checkIn']);
+          final dt = _attendanceRecordDate(r);
           if (dt == null) continue;
           if (dt.month != month.month || dt.year != month.year) continue;
-          final s = (r['status'] as String? ?? '').toLowerCase();
-          if (s == 'present' || s == 'onduty') {
-            byDayStatus[dt.day] = 'present';
-          } else if (s == 'absent') {
-            byDayStatus[dt.day] = 'absent';
-          } else if (s == 'leave') {
-            byDayStatus[dt.day] = 'leave';
+          final s = _normalizeProfileAttendanceStatus(r['status']);
+          if (s == null) continue;
+          final current = byDayStatus[dt.day];
+          if (current == null ||
+              _profileAttendancePriority(s) >=
+                  _profileAttendancePriority(current)) {
+            byDayStatus[dt.day] = s;
           }
         }
         final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
+        final cutoff = payrollAttendanceCutoffDateForMonth(month);
+        final inferenceEnd =
+            cutoff.isAfter(DateTime(month.year, month.month, daysInMonth))
+            ? DateTime(month.year, month.month, daysInMonth)
+            : cutoff;
+        if (!inferenceEnd.isBefore(DateTime(month.year, month.month))) {
+          for (
+            var date = DateTime(month.year, month.month);
+            !date.isAfter(inferenceEnd);
+            date = date.add(const Duration(days: 1))
+          ) {
+            if (PakistanCalendar.isOfficialOffDay(date)) continue;
+            byDayStatus.putIfAbsent(date.day, () => 'absent');
+          }
+        }
+        for (final status in byDayStatus.values) {
+          if (status == 'absent') absent++;
+          if (status == 'leave') leave++;
+          if (status == 'present') present++;
+        }
         final firstWeekday = DateTime(
           month.year,
           month.month,
@@ -2353,7 +2368,47 @@ String _textOrDash(dynamic value) {
 DateTime? _asDate(dynamic value) {
   if (value is Timestamp) return value.toDate();
   if (value is DateTime) return value;
+  if (value is String) return DateTime.tryParse(value);
   return null;
+}
+
+DateTime? _attendanceRecordDate(Map<String, dynamic> data) {
+  return _asDate(data['checkIn']) ??
+      _asDate(data['date']) ??
+      _asDate(data['attendanceDate']);
+}
+
+String? _normalizeProfileAttendanceStatus(dynamic raw) {
+  final value = (raw ?? '').toString().trim().toLowerCase().replaceAll(
+    RegExp(r'[\s_-]+'),
+    '',
+  );
+  if (value.isEmpty) return null;
+  if (value == 'present' ||
+      value == 'onduty' ||
+      value == 'checkedin' ||
+      value == 'checkedout' ||
+      value == 'completed' ||
+      value == 'late' ||
+      value == 'latearrival') {
+    return 'present';
+  }
+  if (value == 'absent') return 'absent';
+  if (value == 'leave' || value == 'onleave') return 'leave';
+  return null;
+}
+
+int _profileAttendancePriority(String status) {
+  switch (status) {
+    case 'absent':
+      return 0;
+    case 'present':
+      return 1;
+    case 'leave':
+      return 2;
+    default:
+      return -1;
+  }
 }
 
 String _employmentNameOrDash({

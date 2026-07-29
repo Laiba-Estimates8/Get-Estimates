@@ -8,6 +8,7 @@ import 'package:office_suite/services/hr_payroll_service.dart';
 import 'package:office_suite/services/user_management_service.dart';
 import 'package:office_suite/theme/app_theme.dart';
 import 'package:office_suite/theme/breakpoints.dart';
+import 'package:office_suite/utils/payroll_attendance_backend.dart';
 import 'package:office_suite/utils/pakistan_calendar.dart';
 import 'package:office_suite/utils/payroll_attendance_metrics.dart';
 import 'package:office_suite/utils/salary_calculation.dart';
@@ -891,7 +892,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
       'range=$_startOfMonth..$_endOfMonth canEdit=$_canEdit',
     );
     final usersStream = _payrollService.streamOfficeStaffUsers();
-    final attendanceStream = _payrollService.streamAttendanceForRange(
+    final attendanceStream = _payrollService.streamAttendanceRecordsForRange(
       start: _startOfMonth,
       end: _endOfMonth,
     );
@@ -942,7 +943,9 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                 OfficeSuiteLogger.hr(
                   'SalaryLogsScreen users snapshot monthKey=$_monthKey docs=${users.length}',
                 );
-                return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                return StreamBuilder<
+                  List<QueryDocumentSnapshot<Map<String, dynamic>>>
+                >(
                   stream: attendanceStream,
                   builder: (context, attendanceSnap) {
                     if (attendanceSnap.connectionState ==
@@ -962,7 +965,8 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                     }
 
                     final attendanceDocs =
-                        attendanceSnap.data?.docs ?? const [];
+                        attendanceSnap.data ??
+                        const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
                     OfficeSuiteLogger.hr(
                       'SalaryLogsScreen attendance snapshot monthKey=$_monthKey docs=${attendanceDocs.length}',
                     );
@@ -1029,14 +1033,10 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                             }
 
                             final attendanceByUser =
-                                <String, List<Map<String, dynamic>>>{};
-                            for (final doc in attendanceDocs) {
-                              final data = doc.data();
-                              final userId = (data['userId'] ?? '').toString();
-                              if (userId.isEmpty) continue;
-                              attendanceByUser.putIfAbsent(userId, () => []);
-                              attendanceByUser[userId]!.add(data);
-                            }
+                                groupPayrollAttendanceByUser(
+                                  attendanceDocs: attendanceDocs,
+                                  users: users,
+                                );
 
                             final rows =
                                 users.where((u) {

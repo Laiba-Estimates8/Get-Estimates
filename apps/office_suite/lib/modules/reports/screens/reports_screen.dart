@@ -18,7 +18,7 @@ class _ReportsScreenState extends State<ReportsScreen>
   final _searchController = TextEditingController();
   late final AnimationController _animation;
   late DateTime _month;
-  late Future<EmployeeProgressSnapshot> _future;
+  late Stream<EmployeeProgressSnapshot> _stream;
   String _query = '';
 
   @override
@@ -34,7 +34,7 @@ class _ReportsScreenState extends State<ReportsScreen>
   }
 
   void _load() {
-    _future = _service.loadMonth(_month);
+    _stream = _service.watchMonth(_month);
   }
 
   void _changeMonth(int delta) {
@@ -56,10 +56,11 @@ class _ReportsScreenState extends State<ReportsScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF0F6F3),
-      body: FutureBuilder<EmployeeProgressSnapshot>(
-        future: _future,
+      body: StreamBuilder<EmployeeProgressSnapshot>(
+        stream: _stream,
         builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
+          if (!snapshot.hasData &&
+              snapshot.connectionState == ConnectionState.waiting) {
             return const Center(
               child: CircularProgressIndicator(color: Color(0xFF24815F)),
             );

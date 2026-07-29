@@ -59,8 +59,12 @@ class AttendanceModel {
     return AttendanceModel(
       id: doc.id,
       userId: d['userId'] as String? ?? '',
-      checkIn: (d['checkIn'] as Timestamp?)?.toDate() ?? DateTime.now(),
-      checkOut: (d['checkOut'] as Timestamp?)?.toDate(),
+      checkIn:
+          _readDate(d['checkIn']) ??
+          _readDate(d['date']) ??
+          _readDate(d['attendanceDate']) ??
+          DateTime.now(),
+      checkOut: _readDate(d['checkOut']),
       latitude: (d['latitude'] as num?)?.toDouble(),
       longitude: (d['longitude'] as num?)?.toDouble(),
       checkOutLatitude: (d['checkOutLatitude'] as num?)?.toDouble(),
@@ -79,4 +83,11 @@ class AttendanceModel {
     'checkOutLongitude': checkOutLongitude,
     'status': status,
   };
+}
+
+DateTime? _readDate(dynamic value) {
+  if (value is Timestamp) return value.toDate();
+  if (value is DateTime) return value;
+  if (value is String) return DateTime.tryParse(value);
+  return null;
 }
