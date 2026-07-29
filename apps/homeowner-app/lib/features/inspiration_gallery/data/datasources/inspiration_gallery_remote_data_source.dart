@@ -29,8 +29,10 @@ bool _isActiveForGallery(Map<String, dynamic> data) {
 const Duration _galleryDocsCacheTtl = Duration(minutes: 10);
 const Duration _firestoreGalleryFetchTimeout = Duration(seconds: 30);
 const Duration _firestoreGalleryPreviewFetchTimeout = Duration(seconds: 8);
-const int _fallbackBroadReadLimit = 2000;
-const int _initialGalleryPreviewLimit = 60;
+const int _fallbackBroadReadLimit = 240;
+const int _completeGalleryReadLimit = 240;
+const int _completeProductReadLimit = 160;
+const int _initialGalleryPreviewLimit = 48;
 
 List<QueryDocumentSnapshot<Map<String, dynamic>>>? _cachedGalleryDocs;
 DateTime? _cachedGalleryDocsAt;
@@ -86,12 +88,13 @@ _fetchActiveInspirationGalleryDocuments() async {
     operation: 'fetchActiveInspirationGalleryDocuments',
     fields: <String, Object?>{
       'collection': 'inspiration_gallery',
-      'queryShape': 'status==active',
+      'queryShape': 'status==active limit($_completeGalleryReadLimit)',
     },
   );
   try {
     final snapshot = await col
         .where('status', isEqualTo: 'active')
+        .limit(_completeGalleryReadLimit)
         .get()
         .timeout(
           _firestoreGalleryFetchTimeout,
@@ -121,7 +124,7 @@ _fetchActiveInspirationGalleryDocuments() async {
       durationMs: DateTime.now().difference(startedAt).inMilliseconds,
       fields: <String, Object?>{
         'collection': 'inspiration_gallery',
-        'queryShape': 'status==active',
+        'queryShape': 'status==active limit($_completeGalleryReadLimit)',
         'documentCount': docs.length,
       },
     );
@@ -261,12 +264,13 @@ _fetchActiveInspirationProductDocuments() async {
     operation: 'fetchActiveInspirationProductDocuments',
     fields: <String, Object?>{
       'collection': 'products',
-      'queryShape': 'status==active',
+      'queryShape': 'status==active limit($_completeProductReadLimit)',
     },
   );
   try {
     final snapshot = await col
         .where('status', isEqualTo: 'active')
+        .limit(_completeProductReadLimit)
         .get()
         .timeout(
           _firestoreGalleryFetchTimeout,
@@ -296,7 +300,7 @@ _fetchActiveInspirationProductDocuments() async {
       durationMs: DateTime.now().difference(startedAt).inMilliseconds,
       fields: <String, Object?>{
         'collection': 'products',
-        'queryShape': 'status==active',
+        'queryShape': 'status==active limit($_completeProductReadLimit)',
         'documentCount': docs.length,
       },
     );

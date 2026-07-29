@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/homeowner-app`.
 
 ## Latest Entries
 
+- [2026-07-29](./2026-07-29.md) - Fixed Fabricator Profile back navigation, added review OTP support, reduced Inspiration Gallery memory pressure, and suppressed transient Firebase Storage image-load noise in Crashlytics.
 - [2026-07-27](./2026-07-27.md) - Refreshed only the Homeowner homepage Main Gates category icon and aligned Verified Fabricator directory cards with the homepage card sizing.
 - [2026-07-25](./2026-07-25.md) - Simplified login to WhatsApp-only OTP, retired the older multi-page authentication journey, restored selected home category icons, updated estimate dimension labels, aligned WhatsApp delivery with the Meta authentication template, and refined Windows estimate visuals and completion.
 - [2026-07-23](./2026-07-23.md) - Aligned Inspiration Gallery routing with canonical category and Window filter tags.

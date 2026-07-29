@@ -22,6 +22,15 @@ class FabricatorProfilePage extends StatelessWidget {
   static final StoriesRepository _storiesRepository =
       FirebaseStoriesRepository();
 
+  void _handleBack(BuildContext context) {
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop();
+      return;
+    }
+    AppRouter.go(context, AppRouter.homeOwnerInterface);
+  }
+
   @override
   Widget build(BuildContext context) {
     final args = RouteArgs.fromContext(context);
@@ -41,143 +50,153 @@ class FabricatorProfilePage extends StatelessWidget {
       vendorId,
     );
 
-    return ResponsivePage(
-      designWidth: _designWidth,
-      designHeight: _designHeight,
-      backgroundColor: Theme.of(context).brightness == Brightness.dark
-          ? AppColors.darkBackground
-          : const Color(0xFFF4F7FB),
-      statusBarForegroundColor: Theme.of(context).brightness == Brightness.dark
-          ? Colors.white
-          : Colors.black,
-      resizeToAvoidBottomInset: false,
-      builder: (context, data) {
-        final isDark = Theme.of(context).brightness == Brightness.dark;
-        final contentWidth = homeOwnerConstrainedContentWidth(
-          data,
-          phoneWidthFactor: 0.9,
-          tabletWidthFactor: 0.68,
-          minWidth: 320.0,
-          maxWidth: 620.0,
-        );
-        final horizontalInset = ((data.width - contentWidth) / 2).clamp(
-          16.0,
-          72.0,
-        );
-
-        return SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-            horizontalInset,
-            data.sy(59),
-            horizontalInset,
-            data.sy(28) + data.bottomOffset,
-          ),
-          child: Column(
-            children: [
-              HomeOwnerBackTitleHeaderRow(
-                data: data,
-                title: 'Fabricator Profile',
-                onBack: () => Navigator.of(context).maybePop(),
-              ),
-              SizedBox(height: data.sy(20)),
-              if (vendorId.isEmpty)
-                _surfaceCard(
-                  context,
-                  data,
-                  child: Text(
-                    'This fabricator profile is unavailable right now.',
-                    style: TextStyle(
-                      color: isDark
-                          ? AppColors.darkMutedText
-                          : const Color(0xFF6A7282),
-                      fontSize: data.sp(14).clamp(12.0, 14.0),
-                    ),
-                  ),
-                )
-              else
-                StreamBuilder<FabricatorProfileData?>(
-                  stream: fabricatorProfileStream,
-                  builder: (context, snap) {
-                    final profile = snap.data;
-                    final name = _firstNonEmpty([
-                      profile?.name,
-                      fallbackName,
-                      'Fabricator',
-                    ]);
-                    final company = _firstNonEmpty([
-                      profile?.company,
-                      fallbackCompany,
-                    ]);
-                    final role = _firstNonEmpty([
-                      profile?.role,
-                      'Architect & Designer',
-                    ]);
-                    final city = _firstNonEmpty([profile?.city]);
-                    final about = _firstNonEmpty([profile?.about]).trim();
-                    final avatarUrl = _firstNonEmpty([
-                      profile?.avatarUrl,
-                      fallbackAvatarUrl,
-                    ]);
-                    final ratingValue = profile?.ratingValue ?? 0;
-                    return StreamBuilder<List<FabricatorPublicPastProject>>(
-                      stream: publicPastProjectsStream,
-                      builder: (context, projectsSnapshot) {
-                        final publishedProjects =
-                            projectsSnapshot.data ??
-                            const <FabricatorPublicPastProject>[];
-                        HomeownerLogger.debug(
-                          'profile_fabricator_page_render',
-                          <String, Object?>{
-                            'feature': 'profile',
-                            'route': '/role/home-owner/fabricators/profile',
-                            'operation': 'HomeOwnerFabricatorProfilePage.build',
-                            'uid': vendorId,
-                            'profileLoaded': profile != null,
-                            'projectsHasData': projectsSnapshot.hasData,
-                            'projectsCount': publishedProjects.length,
-                            'projectsHasError': projectsSnapshot.hasError,
-                            'resolvedName': name,
-                            'resolvedCompany': company,
-                            'resolvedRole': role,
-                            'resolvedAvatarPresent': avatarUrl
-                                .trim()
-                                .isNotEmpty,
-                          },
-                        );
-                        final productsValue = projectsSnapshot.hasData
-                            ? publishedProjects.length
-                            : (profile?.productsValue ?? 0);
-
-                        return Column(
-                          children: [
-                            _heroCard(
-                              context,
-                              data,
-                              name: name,
-                              company: company,
-                              role: role,
-                              avatarUrl: avatarUrl,
-                              productsValue: productsValue,
-                              ratingValue: ratingValue,
-                              city: city,
-                              about: about,
-                              vendorId: vendorId,
-                              fallbackName: name,
-                              fallbackCompany: company,
-                              fallbackAvatarUrl: avatarUrl,
-                              fallbackBidProjectId: fallbackBidProjectId,
-                              publishedProjects: publishedProjects,
-                            ),
-                          ],
-                        );
-                      },
-                    );
-                  },
-                ),
-            ],
-          ),
-        );
+    final canPop = Navigator.of(context).canPop();
+    return PopScope(
+      canPop: canPop,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        AppRouter.go(context, AppRouter.homeOwnerInterface);
       },
+      child: ResponsivePage(
+        designWidth: _designWidth,
+        designHeight: _designHeight,
+        backgroundColor: Theme.of(context).brightness == Brightness.dark
+            ? AppColors.darkBackground
+            : const Color(0xFFF4F7FB),
+        statusBarForegroundColor:
+            Theme.of(context).brightness == Brightness.dark
+            ? Colors.white
+            : Colors.black,
+        resizeToAvoidBottomInset: false,
+        builder: (context, data) {
+          final isDark = Theme.of(context).brightness == Brightness.dark;
+          final contentWidth = homeOwnerConstrainedContentWidth(
+            data,
+            phoneWidthFactor: 0.9,
+            tabletWidthFactor: 0.68,
+            minWidth: 320.0,
+            maxWidth: 620.0,
+          );
+          final horizontalInset = ((data.width - contentWidth) / 2).clamp(
+            16.0,
+            72.0,
+          );
+
+          return SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              horizontalInset,
+              data.sy(59),
+              horizontalInset,
+              data.sy(28) + data.bottomOffset,
+            ),
+            child: Column(
+              children: [
+                HomeOwnerBackTitleHeaderRow(
+                  data: data,
+                  title: 'Fabricator Profile',
+                  onBack: () => _handleBack(context),
+                ),
+                SizedBox(height: data.sy(20)),
+                if (vendorId.isEmpty)
+                  _surfaceCard(
+                    context,
+                    data,
+                    child: Text(
+                      'This fabricator profile is unavailable right now.',
+                      style: TextStyle(
+                        color: isDark
+                            ? AppColors.darkMutedText
+                            : const Color(0xFF6A7282),
+                        fontSize: data.sp(14).clamp(12.0, 14.0),
+                      ),
+                    ),
+                  )
+                else
+                  StreamBuilder<FabricatorProfileData?>(
+                    stream: fabricatorProfileStream,
+                    builder: (context, snap) {
+                      final profile = snap.data;
+                      final name = _firstNonEmpty([
+                        profile?.name,
+                        fallbackName,
+                        'Fabricator',
+                      ]);
+                      final company = _firstNonEmpty([
+                        profile?.company,
+                        fallbackCompany,
+                      ]);
+                      final role = _firstNonEmpty([
+                        profile?.role,
+                        'Architect & Designer',
+                      ]);
+                      final city = _firstNonEmpty([profile?.city]);
+                      final about = _firstNonEmpty([profile?.about]).trim();
+                      final avatarUrl = _firstNonEmpty([
+                        profile?.avatarUrl,
+                        fallbackAvatarUrl,
+                      ]);
+                      final ratingValue = profile?.ratingValue ?? 0;
+                      return StreamBuilder<List<FabricatorPublicPastProject>>(
+                        stream: publicPastProjectsStream,
+                        builder: (context, projectsSnapshot) {
+                          final publishedProjects =
+                              projectsSnapshot.data ??
+                              const <FabricatorPublicPastProject>[];
+                          HomeownerLogger.debug(
+                            'profile_fabricator_page_render',
+                            <String, Object?>{
+                              'feature': 'profile',
+                              'route': '/role/home-owner/fabricators/profile',
+                              'operation':
+                                  'HomeOwnerFabricatorProfilePage.build',
+                              'uid': vendorId,
+                              'profileLoaded': profile != null,
+                              'projectsHasData': projectsSnapshot.hasData,
+                              'projectsCount': publishedProjects.length,
+                              'projectsHasError': projectsSnapshot.hasError,
+                              'resolvedName': name,
+                              'resolvedCompany': company,
+                              'resolvedRole': role,
+                              'resolvedAvatarPresent': avatarUrl
+                                  .trim()
+                                  .isNotEmpty,
+                            },
+                          );
+                          final productsValue = projectsSnapshot.hasData
+                              ? publishedProjects.length
+                              : (profile?.productsValue ?? 0);
+
+                          return Column(
+                            children: [
+                              _heroCard(
+                                context,
+                                data,
+                                name: name,
+                                company: company,
+                                role: role,
+                                avatarUrl: avatarUrl,
+                                productsValue: productsValue,
+                                ratingValue: ratingValue,
+                                city: city,
+                                about: about,
+                                vendorId: vendorId,
+                                fallbackName: name,
+                                fallbackCompany: company,
+                                fallbackAvatarUrl: avatarUrl,
+                                fallbackBidProjectId: fallbackBidProjectId,
+                                publishedProjects: publishedProjects,
+                              ),
+                            ],
+                          );
+                        },
+                      );
+                    },
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 

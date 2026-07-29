@@ -28,6 +28,8 @@ const OTP_RETRY_LOCK_SECONDS = 30 * 60;
 const MAX_WHATSAPP_ATTEMPTS = 3;
 const TESTING_TRUE = "true";
 const DEFAULT_WHATSAPP_OTP_TEMPLATE = "top_authentication";
+const DEFAULT_REVIEW_TEST_PHONE_E164 = "+923000000000";
+const DEFAULT_REVIEW_TEST_OTP = "123456";
 
 type HybridOtpChannel = "whatsapp" | "phone";
 type WhatsappConfigSource = "env" | "secrets" | "mixed";
@@ -72,6 +74,10 @@ function isTestingModeEnabled(): boolean {
   return (
     trimOrEmpty(process.env.WHATSAPP_OTP_TESTING).toLowerCase() === TESTING_TRUE
   );
+}
+
+function isReviewTestLoginEnabled(): boolean {
+  return isFlagEnabled(process.env.ENABLE_OTP_REVIEW_TEST_LOGIN, true);
 }
 
 function isFlagEnabled(raw: unknown, defaultValue = true): boolean {
@@ -229,6 +235,38 @@ function normalizeGenericPhoneE164(raw: unknown): string {
     throw new HttpsError("invalid-argument", "Enter a valid phone number.");
   }
   return `+${digits}`;
+}
+
+function resolveReviewTestOtp(): string {
+  const configured = trimOrEmpty(process.env.OTP_REVIEW_TEST_CODE).replace(
+    /\D/g,
+    "",
+  );
+  return configured.length === 6 ? configured : DEFAULT_REVIEW_TEST_OTP;
+}
+
+function resolveReviewTestPhoneNumbers(): Set<string> {
+  const configured = trimOrEmpty(process.env.OTP_REVIEW_TEST_NUMBERS);
+  const numbers = configured
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean)
+    .map((value) => normalizeGenericPhoneE164(value));
+  if (!numbers.length) {
+    numbers.push(DEFAULT_REVIEW_TEST_PHONE_E164);
+  }
+  return new Set(numbers);
+}
+
+function isHomeownerReviewTestLogin(params: {
+  phoneE164: string;
+  requestedRole: "homeOwner" | "fabricator";
+}): boolean {
+  return (
+    params.requestedRole === "homeOwner" &&
+    isReviewTestLoginEnabled() &&
+    resolveReviewTestPhoneNumbers().has(params.phoneE164)
+  );
 }
 
 function maskPhoneForDisplay(phoneE164: string): string {
@@ -600,7 +638,8 @@ export const requestHybridOtp = onCall(
     ],
   },
   async (request) => {
-    const whatsappConfig = resolveWhatsappConfig();
+    const testingMode = isTestingModeEnabled();
+    const hashSecret = resolveOtpHashSecret(testingMode);
     const phoneE164 = normalizeGenericPhoneE164(request.data?.phoneE164);
     const requestedRole = normalizeRequestedRole(request.data?.requestedRole);
     const recipientName = buildWhatsappRecipientLabel({
@@ -611,6 +650,10 @@ export const requestHybridOtp = onCall(
     });
     const flow = normalizeFlow(request.data?.flow);
     const appCheckStatus = resolveCallableAppCheckStatus(request);
+    const reviewTestLogin = isHomeownerReviewTestLogin({
+      phoneE164,
+      requestedRole,
+    });
     const bypassWhatsappAttemptLimit = shouldBypassOtpLimit({
       channel: "whatsapp",
     });
@@ -626,14 +669,69 @@ export const requestHybridOtp = onCall(
         channel: "whatsapp",
         phoneE164,
         appCheckStatus,
-        testingMode: whatsappConfig.testingMode,
+        testingMode,
         details: {
           bypassWhatsappAttemptLimit,
+          reviewTestLogin,
         },
       }),
     );
 
     const now = Date.now();
+    if (reviewTestLogin) {
+      const sessionRef = db.collection(OTP_SESSION_COLLECTION).doc();
+      const sessionId = sessionRef.id;
+      const expiresAtMs = now + OTP_EXPIRY_MS;
+      const otpHash = buildOtpHash({
+        otp: resolveReviewTestOtp(),
+        sessionId,
+        secret: hashSecret,
+      });
+
+      await sessionRef.set({
+        phoneE164,
+        requestedRole,
+        recipientName,
+        flow,
+        channel: "whatsapp",
+        otpHash,
+        consumed: false,
+        status: "review_test_ready",
+        attemptNumber: 1,
+        reviewTestLogin: true,
+        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        expiresAt: admin.firestore.Timestamp.fromMillis(expiresAtMs),
+      });
+
+      functionsV1.logger.info(
+        "requestHybridOtp.review_test_ready",
+        buildOtpLogContext({
+          functionName: "requestHybridOtp",
+          requestedRole,
+          flow,
+          channel: "whatsapp",
+          phoneE164,
+          sessionId,
+          status: "review_test_ready",
+          appCheckStatus,
+          attemptNumber: 1,
+          testingMode,
+        }),
+      );
+
+      return {
+        channel: "whatsapp" as const,
+        sessionId,
+        resendAttempt: 1,
+        cooldownSeconds: 0,
+        expiresInSeconds: Math.max(1, Math.floor(OTP_EXPIRY_MS / 1000)),
+        message: "Enter the review OTP to continue.",
+        testingMode,
+        reviewTestLogin: true,
+      };
+    }
+
+    const whatsappConfig = resolveWhatsappConfig();
     const stateSnap = await stateRef.get();
     const state = (stateSnap.data() || {}) as DeliveryStateRecord;
     const cooldownEndsAtMs = state.cooldownEndsAt?.toMillis() ?? 0;
