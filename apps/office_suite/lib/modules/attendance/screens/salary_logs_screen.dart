@@ -58,6 +58,15 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
     return key == 'hr' || hasFullOfficeSuiteAccess(key);
   }
 
+  bool get _canApplyTamperedDataFine {
+    final key = (widget.role ?? '').trim().toLowerCase().replaceAll(' ', '');
+    return key == 'admin' ||
+        key == 'hr' ||
+        key == 'superadmin' ||
+        key == 'cto' ||
+        hasFullOfficeSuiteAccess(key);
+  }
+
   String get _monthKey =>
       '${_month.year}-${_month.month.toString().padLeft(2, '0')}';
 
@@ -191,9 +200,9 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
           attendanceMetrics.late > 0 && lateFee < expectedLateFine;
       final hasMissingBreakFine =
           attendanceMetrics.breakLate > 0 && breakFine <= 0;
-      final tamperedDataFine = hasMissingLateFine || hasMissingBreakFine
-          ? _tamperedDataFineAmount
-          : 0.0;
+      final hasTamperedRisk = hasMissingLateFine || hasMissingBreakFine;
+      final savedTamperedFine = _num(log['tamperedDataFine']);
+      final tamperedDataFine = savedTamperedFine > 0 ? savedTamperedFine : 0.0;
       final netPay =
           salary + commission - totalFine - absentDeduction - tamperedDataFine;
 
@@ -225,6 +234,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
           'iban',
         ]),
         tamperedDataFine: tamperedDataFine,
+        tamperedDataRisk: hasTamperedRisk,
         netPay: netPay,
       );
     }).toList();
@@ -1811,13 +1821,17 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                                             ) >
                                                             0,
                                                       );
+                                                  final tamperedDataFine = _num(
+                                                    log['tamperedDataFine'],
+                                                  );
                                                   final netPay =
                                                       salary +
                                                       commission -
                                                       lateFee -
                                                       breakFine -
                                                       leaveFine -
-                                                      absentDeduction;
+                                                      absentDeduction -
+                                                      tamperedDataFine;
 
                                                   final name =
                                                       (user['name'] ??
@@ -1930,6 +1944,8 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                                           leaveFine: leaveFine,
                                                           absentDeduction:
                                                               absentDeduction,
+                                                          tamperedDataFine:
+                                                              tamperedDataFine,
                                                           formatter:
                                                               moneyFormat,
                                                         ),
@@ -2087,6 +2103,8 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                                                         leaveFine,
                                                                     absentDeduction:
                                                                         absentDeduction,
+                                                                    tamperedDataFine:
+                                                                        tamperedDataFine,
                                                                     canEditCommission:
                                                                         canHaveCommission,
                                                                     attendanceForMonth:
@@ -2137,6 +2155,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
     required double breakFine,
     required double leaveFine,
     required double absentDeduction,
+    required double tamperedDataFine,
     required bool canEditCommission,
     required List<Map<String, dynamic>> attendanceForMonth,
   }) async {
@@ -2157,6 +2176,9 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
     );
     final absentCtrl = TextEditingController(
       text: absentDeduction.toStringAsFixed(0),
+    );
+    final tamperedFineCtrl = TextEditingController(
+      text: tamperedDataFine.toStringAsFixed(0),
     );
     final formKey = GlobalKey<FormState>();
     final monthDays = DateTime(_month.year, _month.month + 1, 0).day;
@@ -2474,6 +2496,15 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                             helperText:
                                 'Auto: salary divided by non-Sunday working days × absent days.',
                           ),
+                          if (_canApplyTamperedDataFine) ...[
+                            const SizedBox(height: 10),
+                            _numField(
+                              controller: tamperedFineCtrl,
+                              label: 'Tampered Data Fine',
+                              helperText:
+                                  'Admin/CTO/Super Admin/HR only. Use PKR ${_tamperedDataFineAmount.toStringAsFixed(0)} when payroll data was changed without the required late or break fine.',
+                            ),
+                          ],
                           const SizedBox(height: 20),
                           Container(
                             width: double.infinity,
@@ -2861,6 +2892,9 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                       final leave =
                           double.tryParse(leaveFineCtrl.text.trim()) ?? 0;
                       final a = absentDeduction;
+                      final tamperedFine = _canApplyTamperedDataFine
+                          ? double.tryParse(tamperedFineCtrl.text.trim()) ?? 0
+                          : tamperedDataFine;
                       final traceId = OfficeSuiteLogger.ensureTraceId('salary');
                       OfficeSuiteLogger.uiAction(
                         'salary_log_save_tap',
@@ -2891,6 +2925,8 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                           breakFine: breakAmount,
                           leaveFine: leave,
                           absentDeduction: a,
+                          tamperedDataFine: tamperedFine,
+                          tamperedDataFineAppliedByRole: widget.role,
                           traceId: traceId,
                         );
 
@@ -3079,6 +3115,7 @@ class _SalaryExcelRow {
     required this.bankName,
     required this.accountNumber,
     required this.tamperedDataFine,
+    required this.tamperedDataRisk,
     required this.netPay,
   });
 
@@ -3098,6 +3135,7 @@ class _SalaryExcelRow {
   final String bankName;
   final String accountNumber;
   final double tamperedDataFine;
+  final bool tamperedDataRisk;
   final double netPay;
 
   double get payrollFine => lateFine + breakFine + leaveFine;
@@ -3599,6 +3637,7 @@ class DeductionsGroupCell extends StatelessWidget {
     required this.breakFine,
     required this.leaveFine,
     required this.absentDeduction,
+    this.tamperedDataFine = 0,
     required this.formatter,
   });
 
@@ -3606,6 +3645,7 @@ class DeductionsGroupCell extends StatelessWidget {
   final double breakFine;
   final double leaveFine;
   final double absentDeduction;
+  final double tamperedDataFine;
   final NumberFormat formatter;
 
   @override
@@ -3615,6 +3655,7 @@ class DeductionsGroupCell extends StatelessWidget {
       MapEntry('Break', breakFine),
       MapEntry('Leave', leaveFine),
       MapEntry('Absent', absentDeduction),
+      MapEntry('Tampered', tamperedDataFine),
     ];
     final active = items.where((item) => item.value > 0).toList();
     if (active.isEmpty) {
@@ -3685,6 +3726,7 @@ class _CleanDeductionsGroupCell extends StatelessWidget {
     required this.breakFine,
     required this.leaveFine,
     required this.absentDeduction,
+    required this.tamperedDataFine,
     required this.formatter,
   });
 
@@ -3692,6 +3734,7 @@ class _CleanDeductionsGroupCell extends StatelessWidget {
   final double breakFine;
   final double leaveFine;
   final double absentDeduction;
+  final double tamperedDataFine;
   final NumberFormat formatter;
 
   @override
@@ -3701,6 +3744,7 @@ class _CleanDeductionsGroupCell extends StatelessWidget {
       MapEntry('Break', breakFine),
       MapEntry('Leave', leaveFine),
       MapEntry('Absent', absentDeduction),
+      MapEntry('Tampered', tamperedDataFine),
     ].where((item) => item.value > 0).toList();
 
     if (items.isEmpty) {
