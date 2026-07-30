@@ -51,7 +51,11 @@ PayrollAttendanceMetrics calculatePayrollAttendanceMetrics({
 
     final day = attendanceDate.day;
     final status = _normalizeStatus((item['status'] ?? '').toString());
-    final isLate = _isLateAttendance(item, parseNum: number);
+    final isLate = _isLateAttendance(
+      item,
+      roleTiming: roleTiming,
+      parseNum: number,
+    );
 
     recordedBreakFine += number(item['breakFineAmount']);
     _addReason(
@@ -188,6 +192,7 @@ DateTime? _attendanceDate(Map<String, dynamic> item) {
 
 bool _isLateAttendance(
   Map<String, dynamic> item, {
+  required Map<String, dynamic> roleTiming,
   required double Function(dynamic value) parseNum,
 }) {
   final status = _normalizeStatus((item['status'] ?? '').toString());
@@ -202,7 +207,31 @@ bool _isLateAttendance(
     return true;
   }
   if (parseNum(item['lateArrivalFineAmount']) > 0) return true;
-  return false;
+  final checkIn = _attendanceDate(item);
+  if (checkIn == null) return false;
+  final startHour = _timingInt(
+    roleTiming['startHour'],
+    parseNum: parseNum,
+    fallback: 9,
+  );
+  final startMinute = _timingInt(
+    roleTiming['startMinute'],
+    parseNum: parseNum,
+    fallback: 0,
+  );
+  final graceMinutes = _timingInt(
+    roleTiming['graceMinutes'],
+    parseNum: parseNum,
+    fallback: 15,
+  );
+  final lateCutoff = DateTime(
+    checkIn.year,
+    checkIn.month,
+    checkIn.day,
+    startHour,
+    startMinute,
+  ).add(Duration(minutes: graceMinutes));
+  return !checkIn.isBefore(lateCutoff);
 }
 
 void _addReason(Set<String> reasons, dynamic value) {
@@ -212,3 +241,12 @@ void _addReason(Set<String> reasons, dynamic value) {
 
 double _number(dynamic value) =>
     value is num ? value.toDouble() : double.tryParse('$value') ?? 0;
+
+int _timingInt(
+  dynamic value, {
+  required double Function(dynamic value) parseNum,
+  required int fallback,
+}) {
+  if (value == null) return fallback;
+  return parseNum(value).round();
+}

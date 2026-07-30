@@ -43,29 +43,47 @@ void main() {
       expect(metrics.lateFine, 450);
     });
 
-    test(
-      'does not convert backend Present into Late from check-in time alone',
-      () {
-        final metrics = calculatePayrollAttendanceMetrics(
-          month: DateTime(2026, 7),
-          user: user,
-          roleTiming: timing,
-          now: DateTime(2026, 7, 1, 18),
-          attendance: <Map<String, dynamic>>[
-            {
-              'userId': 'u1',
-              'checkIn': Timestamp.fromDate(DateTime(2026, 7, 1, 9, 45)),
-              'status': 'Present',
-            },
-          ],
-        );
+    test('charges late fine when check-in is exactly at 09:15', () {
+      final metrics = calculatePayrollAttendanceMetrics(
+        month: DateTime(2026, 7),
+        user: user,
+        roleTiming: timing,
+        now: DateTime(2026, 7, 1, 18),
+        attendance: <Map<String, dynamic>>[
+          {
+            'userId': 'u1',
+            'checkIn': Timestamp.fromDate(DateTime(2026, 7, 1, 9, 15)),
+            'status': 'Present',
+          },
+        ],
+      );
 
-        expect(metrics.present, 1);
-        expect(metrics.late, 0);
-        expect(metrics.absent, 0);
-        expect(metrics.lateFine, 0);
-      },
-    );
+      expect(metrics.present, 0);
+      expect(metrics.late, 1);
+      expect(metrics.absent, 0);
+      expect(metrics.lateFine, 450);
+    });
+
+    test('does not charge late fine before the 09:15 cutoff', () {
+      final metrics = calculatePayrollAttendanceMetrics(
+        month: DateTime(2026, 7),
+        user: user,
+        roleTiming: timing,
+        now: DateTime(2026, 7, 1, 18),
+        attendance: <Map<String, dynamic>>[
+          {
+            'userId': 'u1',
+            'checkIn': Timestamp.fromDate(DateTime(2026, 7, 1, 9, 14)),
+            'status': 'Present',
+          },
+        ],
+      );
+
+      expect(metrics.present, 1);
+      expect(metrics.late, 0);
+      expect(metrics.absent, 0);
+      expect(metrics.lateFine, 0);
+    });
 
     test('treats backend Late status as late even without a check-in time', () {
       final metrics = calculatePayrollAttendanceMetrics(
