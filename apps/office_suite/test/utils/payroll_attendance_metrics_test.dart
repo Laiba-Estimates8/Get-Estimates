@@ -161,5 +161,27 @@ void main() {
       expect(metrics.absent, 2);
       expect(metrics.late, 0);
     });
+
+    test('detects late break records even when no break fine is saved', () {
+      final metrics = calculatePayrollAttendanceMetrics(
+        month: DateTime(2026, 7),
+        user: user,
+        roleTiming: timing,
+        now: DateTime(2026, 7, 1, 18),
+        attendance: <Map<String, dynamic>>[
+          {
+            'userId': 'u1',
+            'checkIn': Timestamp.fromDate(DateTime(2026, 7, 1, 9, 5)),
+            'status': 'Present',
+            'breakEndedLate': true,
+            'breakFineAmount': 0,
+          },
+        ],
+      );
+
+      expect(metrics.present, 1);
+      expect(metrics.breakLate, 1);
+      expect(metrics.recordedBreakFine, 0);
+    });
   });
 }
