@@ -9,6 +9,7 @@ class PayrollAttendanceMetrics {
     required this.late,
     required this.leave,
     required this.recordedBreakFine,
+    required this.breakLate,
     required this.lateReasons,
     required this.breakReasons,
   });
@@ -18,6 +19,7 @@ class PayrollAttendanceMetrics {
   final int late;
   final int leave;
   final double recordedBreakFine;
+  final int breakLate;
   final Set<String> lateReasons;
   final Set<String> breakReasons;
 
@@ -39,6 +41,7 @@ PayrollAttendanceMetrics calculatePayrollAttendanceMetrics({
   final lateReasons = <String>{};
   final breakReasons = <String>{};
   var recordedBreakFine = 0.0;
+  var breakLate = 0;
 
   for (final item in attendance) {
     final attendanceDate = _attendanceDate(item);
@@ -58,6 +61,9 @@ PayrollAttendanceMetrics calculatePayrollAttendanceMetrics({
     );
 
     recordedBreakFine += number(item['breakFineAmount']);
+    if (_isLateBreak(item, parseNum: number)) {
+      breakLate++;
+    }
     _addReason(
       lateReasons,
       item['lateArrivalFineReason'] ??
@@ -123,6 +129,7 @@ PayrollAttendanceMetrics calculatePayrollAttendanceMetrics({
     late: late,
     leave: leave,
     recordedBreakFine: recordedBreakFine,
+    breakLate: breakLate,
     lateReasons: lateReasons,
     breakReasons: breakReasons,
   );
@@ -232,6 +239,38 @@ bool _isLateAttendance(
     startMinute,
   ).add(Duration(minutes: graceMinutes));
   return checkIn.isAfter(lateCutoff);
+}
+
+bool _isLateBreak(
+  Map<String, dynamic> item, {
+  required double Function(dynamic value) parseNum,
+}) {
+  if (item['breakLate'] == true ||
+      item['isBreakLate'] == true ||
+      item['lateBreak'] == true ||
+      item['breakEndedLate'] == true ||
+      item['breakEndLate'] == true ||
+      item['breakReturnLate'] == true ||
+      item['lateBreakReturn'] == true ||
+      item['breakOverdue'] == true) {
+    return true;
+  }
+  if (parseNum(item['breakLateMinutes']) > 0 ||
+      parseNum(item['lateBreakMinutes']) > 0 ||
+      parseNum(item['breakOverMinutes']) > 0 ||
+      parseNum(item['breakOverdueMinutes']) > 0) {
+    return true;
+  }
+  if (parseNum(item['breakFineAmount']) > 0) return true;
+  final status = (item['breakStatus'] ?? item['breakFineStatus'] ?? '')
+      .toString()
+      .trim()
+      .toLowerCase()
+      .replaceAll(RegExp(r'[\s_-]+'), '');
+  return status == 'late' ||
+      status == 'latebreak' ||
+      status == 'overdue' ||
+      status == 'breaklate';
 }
 
 void _addReason(Set<String> reasons, dynamic value) {
