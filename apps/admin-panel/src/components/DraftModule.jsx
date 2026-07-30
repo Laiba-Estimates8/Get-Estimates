@@ -902,7 +902,7 @@ export default function DraftModule() {
           </label>
           <input
             type="text"
-            placeholder="Search title, description, or tags..."
+            placeholder="Search title, description, or keywords..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-4 pr-4 py-2.5 rounded-xl border border-[var(--admin-border)] bg-[var(--admin-bg-glass-strong)] text-[var(--admin-text)] text-sm focus:border-[var(--admin-accent)] outline-none transition"
@@ -1101,25 +1101,6 @@ export default function DraftModule() {
                   </p>
                 </div>
 
-                {/* Tags */}
-                {item.tags && item.tags.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {item.tags.slice(0, 3).map((tag, idx) => (
-                      <span
-                        key={idx}
-                        className="draft-luxury-chip rounded-full px-2 py-0.5 text-[10px] font-semibold"
-                      >
-                        #{tag}
-                      </span>
-                    ))}
-                    {item.tags.length > 3 && (
-                      <span className="draft-luxury-chip rounded-full px-2 py-0.5 text-[10px] font-semibold opacity-70">
-                        +{item.tags.length - 3} more
-                      </span>
-                    )}
-                  </div>
-                )}
-
                 {/* Pricing / Estimates */}
                 {item.materialPricePerSqft && (
                   <div className="text-xs text-[var(--admin-success)] font-semibold bg-[var(--admin-accent-soft)] border border-[var(--admin-accent)]/20 p-3 rounded-2xl flex justify-between items-center">
@@ -1245,15 +1226,6 @@ export default function DraftModule() {
                   text={previewItem.descriptionText || previewItem.description}
                   html={previewItem.descriptionHtml}
                 />
-                {Array.isArray(previewItem.tags) && previewItem.tags.length ? (
-                  <div className="img-modal-preview-tag-row">
-                    {previewItem.tags.slice(0, 6).map((tag, idx) => (
-                      <span key={`${tag}-${idx}`} className="img-modal-preview-tag">
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                ) : null}
                 {previewItem.materialPricePerSqft ? (
                   <div className="img-modal-preview-price">
                     <span>Est. rate per sqft</span>
