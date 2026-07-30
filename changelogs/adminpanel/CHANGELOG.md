@@ -4,7 +4,7 @@ This folder tracks day-wise changes for `apps/admin-panel`.
 
 ## Latest Entries
 
-- [2026-07-30](./2026-07-30.md) - Renamed tags to Search keywords and kept them hidden as internal search metadata.
+- [2026-07-30](./2026-07-30.md) - Kept Search keywords internal and normalized missing or plain-text description section headings.
 - [2026-07-24](./2026-07-24.md) - Enforced canonical Homeowner category metadata at the Admin Firebase upload boundary.
 - [2026-07-23](./2026-07-23.md) - Unified canonical Homeowner category tags and operation-specific Window filter metadata.
 - [2026-07-22](./2026-07-22.md) - Corrected Wardrobe Panels routing and normalized canonical Homeowner category tags across admin save flows.
