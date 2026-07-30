@@ -43,7 +43,7 @@ void main() {
       expect(metrics.lateFine, 450);
     });
 
-    test('charges late fine when check-in is exactly at 09:15', () {
+    test('charges late fine when check-in is 09:16', () {
       final metrics = calculatePayrollAttendanceMetrics(
         month: DateTime(2026, 7),
         user: user,
@@ -52,7 +52,7 @@ void main() {
         attendance: <Map<String, dynamic>>[
           {
             'userId': 'u1',
-            'checkIn': Timestamp.fromDate(DateTime(2026, 7, 1, 9, 15)),
+            'checkIn': Timestamp.fromDate(DateTime(2026, 7, 1, 9, 16)),
             'status': 'Present',
           },
         ],
@@ -64,7 +64,7 @@ void main() {
       expect(metrics.lateFine, 450);
     });
 
-    test('does not charge late fine before the 09:15 cutoff', () {
+    test('does not charge late fine at the 09:15 grace cutoff', () {
       final metrics = calculatePayrollAttendanceMetrics(
         month: DateTime(2026, 7),
         user: user,
@@ -73,7 +73,7 @@ void main() {
         attendance: <Map<String, dynamic>>[
           {
             'userId': 'u1',
-            'checkIn': Timestamp.fromDate(DateTime(2026, 7, 1, 9, 14)),
+            'checkIn': Timestamp.fromDate(DateTime(2026, 7, 1, 9, 15)),
             'status': 'Present',
           },
         ],

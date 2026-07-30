@@ -94,7 +94,7 @@ class AttendanceService {
   static bool _isSameCalendarDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
   static bool _isAfterLateCheckInCutoff(DateTime d) =>
-      !d.isBefore(DateTime(d.year, d.month, d.day, 9, 15));
+      d.isAfter(DateTime(d.year, d.month, d.day, 9, 15));
 
   static DateTime? _checkInDate(Map<String, dynamic> data) =>
       _readDate(data['checkIn']);
@@ -771,7 +771,7 @@ class AttendanceService {
         'lateArrival': true,
         'lateCheckIn': true,
         'lateArrivalFineAmount': 450,
-        'lateArrivalFineReason': 'Checked in at or after 09:15 AM',
+        'lateArrivalFineReason': 'Checked in after 09:15 AM',
       },
     });
     final createdQuery = await _db

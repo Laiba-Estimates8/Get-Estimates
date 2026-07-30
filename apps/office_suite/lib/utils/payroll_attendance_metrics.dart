@@ -231,7 +231,7 @@ bool _isLateAttendance(
     startHour,
     startMinute,
   ).add(Duration(minutes: graceMinutes));
-  return !checkIn.isBefore(lateCutoff);
+  return checkIn.isAfter(lateCutoff);
 }
 
 void _addReason(Set<String> reasons, dynamic value) {
