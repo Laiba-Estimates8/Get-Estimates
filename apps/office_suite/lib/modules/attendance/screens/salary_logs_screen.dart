@@ -1954,6 +1954,22 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
     }
     final editedDayStatus = <int, String>{...originalDayStatus};
     final pendingUpdates = <int, String>{};
+    const lateFeePerDay = 450.0;
+    var lateFeeManuallyEdited = false;
+    var updatingLateFeeFromCalendar = false;
+    int editedLateCount() {
+      return editedDayStatus.values
+          .where((status) => status == AttendanceStatus.late)
+          .length;
+    }
+
+    void syncLateFeeFromCalendar({bool force = false}) {
+      if (!force && lateFeeManuallyEdited) return;
+      updatingLateFeeFromCalendar = true;
+      lateFeeCtrl.text = (editedLateCount() * lateFeePerDay).toStringAsFixed(0);
+      updatingLateFeeFromCalendar = false;
+    }
+
     final joined = joiningDateFromUser(user);
     final cutoff = payrollAttendanceCutoffDateForMonth(_month);
     final monthStart = DateTime(_month.year, _month.month);
@@ -1971,6 +1987,9 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
         editedDayStatus[date.day] = AttendanceStatus.absent;
         pendingUpdates[date.day] = AttendanceStatus.absent;
       }
+    }
+    if (lateFee <= 0 && editedLateCount() > 0) {
+      syncLateFeeFromCalendar(force: true);
     }
 
     await showDialog<void>(
@@ -2048,6 +2067,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                 } else {
                   pendingUpdates[day] = selected;
                 }
+                syncLateFeeFromCalendar();
               });
             }
 
@@ -2204,6 +2224,10 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                             label: 'Late Fees',
                             helperText:
                                 'Editable. Default is PKR 450 per late day from attendance.',
+                            onChanged: (_) {
+                              if (updatingLateFeeFromCalendar) return;
+                              lateFeeManuallyEdited = true;
+                            },
                           ),
                           const SizedBox(height: 10),
                           _numField(
@@ -2719,6 +2743,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
     required String label,
     bool enabled = true,
     String? helperText,
+    ValueChanged<String>? onChanged,
   }) {
     final isDeduction =
         label.toLowerCase().contains('fee') ||
@@ -2742,6 +2767,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
       ),
       child: TextFormField(
         controller: controller,
+        onChanged: onChanged,
         enabled: enabled,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         style: AppText.body.copyWith(fontWeight: FontWeight.w700),
