@@ -767,6 +767,86 @@ export const getHomeownerBidChatMessages = functions.https.onCall(
   },
 );
 
+export const getHomeownerBidChatContext = functions.https.onCall(
+  async (data, context) => {
+    const uid = ensureAuthenticatedCaller(context);
+    const projectId = trimOrEmpty(data?.projectId);
+    const vendorId = trimOrEmpty(data?.vendorId);
+    if (!projectId || !vendorId) {
+      throw new functions.https.HttpsError(
+        "invalid-argument",
+        "projectId and vendorId are required.",
+      );
+    }
+
+    const projectData = await loadProject(projectId);
+    await assertHomeownerCanAccessProjectForChat(uid, projectId, vendorId, projectData);
+    const existingResponse = await loadExistingResponse(projectId, vendorId);
+    if (existingResponse === null) {
+      throw new functions.https.HttpsError(
+        "not-found",
+        "Fabricator response not found for this project.",
+      );
+    }
+
+    return {
+      projectData: {
+        ...JSON.parse(JSON.stringify(projectData)),
+        createdAtMillis: toMillis(projectData.createdAt),
+        updatedAtMillis: toMillis(projectData.updatedAt),
+        expiresAtMillis: toMillis(projectData.expiresAt),
+      },
+      responseData: {
+        ...JSON.parse(JSON.stringify(existingResponse.data)),
+        responseDocId: existingResponse.id,
+        createdAtMillis: toMillis(existingResponse.data.createdAt),
+        updatedAtMillis: toMillis(existingResponse.data.updatedAt),
+      },
+    };
+  },
+);
+
+export const listHomeownerBidProjects = functions.https.onCall(
+  async (_data, context) => {
+    const uid = ensureAuthenticatedCaller(context);
+    const snapshot = await db
+      .collection("bid_projects")
+      .where("homeownerId", "==", uid)
+      .get();
+
+    const projects = await Promise.all(
+      snapshot.docs.map(async (doc) => {
+        const projectData = (doc.data() || {}) as Record<string, unknown>;
+        const responsesSnap = await doc.ref.collection("responses").get();
+        return {
+          id: doc.id,
+          title: trimOrEmpty(projectData.projectTitle) || "Project",
+          estimatedAmountPkr: bidBudgetPkr(projectData),
+          isOpen: isOpenBidProject(projectData, new Date()),
+          bidCount: responsesSnap.size,
+          createdAtMillis: toMillis(projectData.createdAt),
+          projectData: {
+            ...JSON.parse(JSON.stringify(projectData)),
+            createdAtMillis: toMillis(projectData.createdAt),
+            updatedAtMillis: toMillis(projectData.updatedAt),
+            expiresAtMillis: toMillis(projectData.expiresAt),
+            acceptedAtMillis: toMillis(projectData.acceptedAt),
+          },
+        };
+      }),
+    );
+
+    projects.sort(
+      (a, b) => (b.createdAtMillis || 0) - (a.createdAtMillis || 0),
+    );
+
+    return {
+      projects,
+      resultCount: projects.length,
+    };
+  },
+);
+
 export const sendFabricatorBidChatMessage = functions.https.onCall(
   async (data, context) => {
     const uid = ensureAuthenticatedCaller(context);
