@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:app/core/di/injector.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/result/result.dart';
@@ -25,6 +28,8 @@ class _FabricatorPublicLeadChatPageState
     extends State<FabricatorPublicLeadChatPage> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
+  static const _msgTypeImage = 'image';
+  static const _imagePlaceholderText = 'Photo';
 
   late final PublicLeadChatRepository _repository;
   final TextEditingController _controller = TextEditingController();
@@ -230,21 +235,37 @@ class _FabricatorPublicLeadChatPageState
                             final message = messages[index];
                             final isMe =
                                 message.senderId == chat?.currentUserId;
+                            final isImage =
+                                message.messageType == _msgTypeImage &&
+                                message.imageBase64.trim().isNotEmpty;
+                            Uint8List? imageBytes;
+                            if (isImage) {
+                              try {
+                                imageBytes = base64Decode(message.imageBase64);
+                              } catch (_) {}
+                            }
+                            final visibleText =
+                                isImage &&
+                                    message.text.trim() == _imagePlaceholderText
+                                ? ''
+                                : message.text;
                             return Padding(
                               padding: EdgeInsets.only(bottom: data.sy(16)),
                               child: isMe
                                   ? _rightBubble(
                                       data,
-                                      text: message.text,
+                                      text: visibleText,
                                       time: _timeLabel(message.createdAt),
+                                      imageBytes: imageBytes,
                                     )
                                   : _leftBubble(
                                       context,
                                       data,
                                       title: peerTitle,
                                       avatarUrl: avatarUrl,
-                                      text: message.text,
+                                      text: visibleText,
                                       time: _timeLabel(message.createdAt),
+                                      imageBytes: imageBytes,
                                     ),
                             );
                           },
@@ -469,6 +490,7 @@ class _FabricatorPublicLeadChatPageState
     required String avatarUrl,
     required String text,
     required String time,
+    Uint8List? imageBytes,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Row(
@@ -527,9 +549,12 @@ class _FabricatorPublicLeadChatPageState
                     bottomRight: Radius.circular(data.sr(20)),
                   ),
                 ),
-                child: Text(
-                  text,
-                  style: TextStyle(
+                child: _bubbleBody(
+                  context,
+                  data,
+                  message: text,
+                  imageBytes: imageBytes,
+                  textStyle: TextStyle(
                     color: isDark
                         ? AppColors.darkText
                         : const Color(0xFF646464),
@@ -560,6 +585,7 @@ class _FabricatorPublicLeadChatPageState
     ResponsivePageData data, {
     required String text,
     required String time,
+    Uint8List? imageBytes,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Align(
@@ -580,9 +606,12 @@ class _FabricatorPublicLeadChatPageState
                 bottomRight: Radius.circular(data.sr(20)),
               ),
             ),
-            child: Text(
-              text,
-              style: TextStyle(
+            child: _bubbleBody(
+              context,
+              data,
+              message: text,
+              imageBytes: imageBytes,
+              textStyle: TextStyle(
                 color: isDark ? AppColors.darkText : const Color(0xFF646464),
                 fontSize: data.sp(14).clamp(13.0, 14.0),
                 fontWeight: FontWeight.w500,
@@ -600,6 +629,45 @@ class _FabricatorPublicLeadChatPageState
           ),
         ],
       ),
+    );
+  }
+
+  Widget _bubbleBody(
+    BuildContext context,
+    ResponsivePageData data, {
+    required String message,
+    Uint8List? imageBytes,
+    required TextStyle textStyle,
+  }) {
+    final bytes = imageBytes;
+    final hasImage = bytes != null && bytes.isNotEmpty;
+    final hasText = message.trim().isNotEmpty;
+    if (!hasImage && !hasText) {
+      return Text('...', style: textStyle);
+    }
+    final maxWidth = data.sx(220).clamp(160.0, 280.0);
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final cacheSide = (maxWidth * 2 * dpr).round().clamp(1, 4096);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (hasImage)
+          ClipRRect(
+            borderRadius: BorderRadius.circular(data.sr(12)),
+            child: Image.memory(
+              bytes,
+              width: maxWidth,
+              fit: BoxFit.cover,
+              cacheWidth: cacheSide,
+              cacheHeight: cacheSide,
+              gaplessPlayback: true,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            ),
+          ),
+        if (hasImage && hasText) SizedBox(height: data.sy(8)),
+        if (hasText) Text(message, style: textStyle),
+      ],
     );
   }
 }
