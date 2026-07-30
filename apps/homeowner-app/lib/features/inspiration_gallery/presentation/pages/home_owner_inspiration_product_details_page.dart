@@ -32,6 +32,9 @@ const double _kInspProductDetailsDesignH = 812.0;
 
 /// Matches [_buildHero] carousel height (`data.sy(380).clamp(320, 390)`).
 const double _kHeroCarouselLogicalHeight = 430.0;
+const double _kTabletHeroMinWidth = 600.0;
+const double _kTabletHeroSquareAspectRatio = 1.0;
+const double _kTabletHeroPortraitAspectRatio = 4.0 / 5.0;
 const Duration _kFirestoreProductFetchTimeout = Duration(seconds: 30);
 
 /// Warm every slide URI (product galleries are typically under 20 images).
@@ -382,6 +385,8 @@ class _HomeOwnerInspirationProductDetailsPageState
   final PageController _imagePageController = PageController();
   final ScrollController _pageScrollController = ScrollController();
   int _activeImageIndex = 0;
+  int _heroAspectResolutionGeneration = 0;
+  double _activeHeroFrameAspectRatio = _kTabletHeroSquareAspectRatio;
   List<ArchitectureGallerySlide> get _effectiveGallerySlides {
     if (_productGallerySlides.isNotEmpty) {
       return _productGallerySlides;
@@ -466,8 +471,64 @@ class _HomeOwnerInspirationProductDetailsPageState
     );
   }
 
-  double _heroCarouselLogicalHeight(ResponsivePageData data) =>
-      data.sy(_kHeroCarouselLogicalHeight).clamp(360.0, 500.0);
+  bool _useAspectLockedHeroFrame(ResponsivePageData data) =>
+      data.width >= _kTabletHeroMinWidth;
+
+  double _heroCarouselLogicalHeight(ResponsivePageData data) {
+    if (_useAspectLockedHeroFrame(data)) {
+      return data.width / _activeHeroFrameAspectRatio;
+    }
+    return data.sy(_kHeroCarouselLogicalHeight).clamp(360.0, 500.0);
+  }
+
+  double _heroFrameAspectRatioForIntrinsic(double ratio) {
+    if (!ratio.isFinite || ratio <= 0) {
+      return _kTabletHeroSquareAspectRatio;
+    }
+    return ratio < 0.95
+        ? _kTabletHeroPortraitAspectRatio
+        : _kTabletHeroSquareAspectRatio;
+  }
+
+  void _resolveActiveHeroAspectRatio({int? centerIndex}) {
+    if (_vm == null) return;
+    final images = _galleryImages;
+    if (images.isEmpty) {
+      if (_activeHeroFrameAspectRatio != _kTabletHeroSquareAspectRatio) {
+        setState(
+          () => _activeHeroFrameAspectRatio = _kTabletHeroSquareAspectRatio,
+        );
+      }
+      return;
+    }
+    final index = (centerIndex ?? _activeImageIndex).clamp(
+      0,
+      images.length - 1,
+    );
+    final slides = _effectiveGallerySlides;
+    final slide = index < slides.length ? slides[index] : null;
+    final fallbackUri = slide?.fallbackUri?.trim().isNotEmpty == true
+        ? slide!.fallbackUri!.trim()
+        : (index == 0 ? w.fallbackImageUrl.trim() : '');
+    final generation = ++_heroAspectResolutionGeneration;
+    unawaited(
+      resolveInspirationPreviewAspectRatio(
+            images[index],
+            fallbackUri: fallbackUri,
+          )
+          .then((ratio) {
+            if (!mounted || generation != _heroAspectResolutionGeneration) {
+              return;
+            }
+            final frameRatio = _heroFrameAspectRatioForIntrinsic(ratio);
+            if ((frameRatio - _activeHeroFrameAspectRatio).abs() < 0.001) {
+              return;
+            }
+            setState(() => _activeHeroFrameAspectRatio = frameRatio);
+          })
+          .catchError((Object _) {}),
+    );
+  }
 
   /// Detail pages always prefer the original uploaded image.
   ({String displayUri, String fallbackUri}) _displayAndFallbackForProductImage({
@@ -574,6 +635,7 @@ class _HomeOwnerInspirationProductDetailsPageState
       _productListedPricePkr = null;
     });
     _precacheAroundActiveImage();
+    _resolveActiveHeroAspectRatio();
     ArchitectureLayoutUnlockStore.instance.ensureLoaded().then((_) {
       if (mounted) setState(() {});
     });
@@ -637,6 +699,7 @@ class _HomeOwnerInspirationProductDetailsPageState
           _productGallerySlides = slides;
         }
       });
+      _resolveActiveHeroAspectRatio();
     } catch (_) {
       /* ignore */
     } finally {
@@ -1103,6 +1166,7 @@ class _HomeOwnerInspirationProductDetailsPageState
                     centerIndex: index,
                     logicalSize: carouselLogicalH,
                   );
+                  _resolveActiveHeroAspectRatio(centerIndex: index);
                 },
                 itemBuilder: (context, index) {
                   if (_galleryImages.isEmpty) {
@@ -1127,7 +1191,7 @@ class _HomeOwnerInspirationProductDetailsPageState
                             : (index == 0 && w.fallbackImageUrl.isNotEmpty
                                   ? w.fallbackImageUrl
                                   : null),
-                        fit: BoxFit.fill,
+                        fit: BoxFit.cover,
                         width: double.infinity,
                         height: double.infinity,
                         memCacheWidth: memPx,
@@ -1505,7 +1569,8 @@ class _HomeOwnerInspirationProductDetailsPageState
     ResponsivePageData data,
   ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final stageHeight = (data.height * 0.66).clamp(420.0, 620.0);
+    final stageHeight = ((data.width * 0.5) / _activeHeroFrameAspectRatio)
+        .clamp(420.0, 720.0);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1542,6 +1607,7 @@ class _HomeOwnerInspirationProductDetailsPageState
                           centerIndex: index,
                           logicalSize: stageHeight,
                         );
+                        _resolveActiveHeroAspectRatio(centerIndex: index);
                       },
                       itemBuilder: (context, index) {
                         if (_galleryImages.isEmpty) {
@@ -1563,7 +1629,7 @@ class _HomeOwnerInspirationProductDetailsPageState
                               : (index == 0 && w.fallbackImageUrl.isNotEmpty
                                     ? w.fallbackImageUrl
                                     : null),
-                          fit: BoxFit.contain,
+                          fit: BoxFit.cover,
                           width: double.infinity,
                           height: double.infinity,
                           memCacheWidth: memPx,

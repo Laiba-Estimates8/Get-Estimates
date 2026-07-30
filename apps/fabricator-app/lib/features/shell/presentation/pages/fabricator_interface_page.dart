@@ -25,13 +25,15 @@ import 'package:app/features/shell/presentation/cubit/fabricator_shell_cubit.dar
 import 'package:app/features/shell/presentation/navigation/fabricator_shell_project_navigation.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_my_project_card.dart';
+import 'package:app/features/shell/presentation/widgets/fabricator_status_swipe_detector.dart';
+import 'package:app/features/stories/presentation/cubit/fabricator_active_story_cubit.dart';
+import 'package:app/features/stories/presentation/pages/fabricator_story_camera_page.dart';
+import 'package:app/features/stories/presentation/widgets/fabricator_active_story_avatar_ring.dart';
 import 'package:app/shared/widgets/app_coming_soon_sheet.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-// Deferred for future release: fabricator story UI is temporarily disabled.
-// import 'package:get_estimates_stories/get_estimates_stories.dart';
 
 class FabricatorInterfacePage extends StatefulWidget {
   const FabricatorInterfacePage({super.key});
@@ -62,6 +64,31 @@ String _logDashboardAction(
 
 class _FabricatorInterfacePageState extends State<FabricatorInterfacePage> {
   bool _handledInitialSheet = false;
+  bool _statusCaptureOpening = false;
+
+  Future<void> _openStatusCamera(BuildContext context) async {
+    if (_statusCaptureOpening) return;
+    _statusCaptureOpening = true;
+    try {
+      final authResult = await FabricatorAuthGate.requireAuth(
+        context,
+        title: 'Log in to share a status',
+        message:
+            'Enter your phone number to capture and share a 24-hour status.',
+        resumeInline: true,
+        allowVerificationRequired: true,
+        allowApprovalPending: true,
+        allowApprovalRejected: true,
+      );
+      if (!context.mounted ||
+          authResult != FabricatorAuthRequirementResult.granted) {
+        return;
+      }
+      await FabricatorStoryCameraPage.show(context);
+    } finally {
+      _statusCaptureOpening = false;
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -111,6 +138,9 @@ class _FabricatorInterfacePageState extends State<FabricatorInterfacePage> {
         BlocProvider(create: (_) => getIt<FabricatorShellCubit>()..start()),
         BlocProvider(create: (_) => getIt<FabricatorProjectsCubit>()..start()),
         BlocProvider(create: (_) => getIt<NotificationsCubit>()..start()),
+        BlocProvider(
+          create: (_) => getIt<FabricatorActiveStoryCubit>()..start(),
+        ),
       ],
       child: ResponsivePage(
         designWidth: FabricatorInterfacePage._designWidth,
@@ -131,28 +161,48 @@ class _FabricatorInterfacePageState extends State<FabricatorInterfacePage> {
           final expandedHeight = data.sy(286).clamp(252.0, 298.0);
           final collapsedHeight = data.sy(148).clamp(128.0, 168.0);
 
-          return Stack(
-            children: [
-              _FabricatorDashboardScroll(
-                data: data,
-                isTablet: isTablet,
-                contentHorizontalPadding: contentHorizontalPadding,
-                expandedHeight: expandedHeight,
-                collapsedHeight: collapsedHeight,
-                profileDisplayName: shellState.snapshot.displayName,
-                profileImageUrl: shellState.snapshot.profileImageUrl,
-                hasUnreadNotifications: notificationsState.snapshot.hasUnread,
-              ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: FabricatorBottomNav(
+          return FabricatorStatusSwipeDetector(
+            activationTop: _resolveHeroTopSafeInset(context) + 96,
+            activationBottom: expandedHeight - 18,
+            onSwipeRight: () => unawaited(_openStatusCamera(context)),
+            child: Stack(
+              children: [
+                _FabricatorDashboardScroll(
                   data: data,
-                  activeTab: FabricatorNavTab.home,
+                  isTablet: isTablet,
+                  contentHorizontalPadding: contentHorizontalPadding,
+                  expandedHeight: expandedHeight,
+                  collapsedHeight: collapsedHeight,
+                  profileDisplayName: shellState.snapshot.displayName,
+                  profileImageUrl: shellState.snapshot.profileImageUrl,
+                  hasUnreadNotifications: notificationsState.snapshot.hasUnread,
                 ),
-              ),
-            ],
+                if (shellState.snapshot.currentUserId.isNotEmpty)
+                  Positioned(
+                    right: data.sx(20).clamp(16.0, 28.0),
+                    bottom:
+                        data.fabricatorNavOverlayHeight(context) + data.sy(10),
+                    child: FloatingActionButton.small(
+                      heroTag: 'fabricator-status-camera',
+                      tooltip: 'Share status',
+                      onPressed: () => unawaited(_openStatusCamera(context)),
+                      backgroundColor: AppColors.primaryGrStart,
+                      foregroundColor: Colors.white,
+                      elevation: 4,
+                      child: const Icon(Icons.camera_alt_rounded, size: 20),
+                    ),
+                  ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: FabricatorBottomNav(
+                    data: data,
+                    activeTab: FabricatorNavTab.home,
+                  ),
+                ),
+              ],
+            ),
           );
         },
       ),
@@ -370,11 +420,6 @@ class _FabricatorDashboardScrollState extends State<_FabricatorDashboardScroll>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Deferred for future release: fabricator story strip UI.
-                      // InstagramStoriesStrip(
-                      //   repository: getIt<StoriesRepository>(),
-                      //   ownerType: StoryOwnerType.fabricator,
-                      // ),
                       Padding(
                         padding: EdgeInsets.fromLTRB(
                           data.sx(10).clamp(8.0, 14.0),
@@ -1062,20 +1107,21 @@ class _ProfileInitialChip extends StatelessWidget {
     final textColor = _applyScrollAlpha(Colors.white, alpha);
     final chipSide = data.sr(40).clamp(36.0, 44.0);
     final initials = _initialsForProfileName(displayName);
+    final hasActiveStory = context.select(
+      (FabricatorActiveStoryCubit cubit) => cubit.state.hasActiveStory,
+    );
     return RepaintBoundary(
       child: InkWell(
         borderRadius: BorderRadius.circular(chipSide / 2),
         onTap: onOpenProfile,
-        child: Container(
-          width: chipSide,
-          height: chipSide,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(color: chipColor, shape: BoxShape.circle),
-          clipBehavior: Clip.antiAlias,
-          child: FabricatorProfileAvatarImage(
+        child: FabricatorActiveStoryAvatarRing(
+          active: hasActiveStory,
+          size: chipSide,
+          ringWidth: 2.5,
+          avatarBuilder: (avatarSize) => FabricatorProfileAvatarImage(
             initials: initials,
             imageUrl: profileImageUrl,
-            size: chipSide,
+            size: avatarSize,
             backgroundColor: chipColor,
             textColor: textColor,
             placeholderIconColor: textColor,
@@ -1798,57 +1844,8 @@ class _InspirationGalleryCardState extends State<_InspirationGalleryCard>
         children: [
           SizedBox(
             height: carouselH,
-            child: _galleryLoading
-                ? Container(
-                    width: double.infinity,
-                    height: carouselH,
-                    decoration: BoxDecoration(
-                      color: AppColors.pageBackgroundAlt(context),
-                      borderRadius: BorderRadius.circular(data.sr(20)),
-                    ),
-                  )
-                : _slides.isEmpty
-                ? Container(
-                    width: double.infinity,
-                    height: carouselH,
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceFor(context),
-                      borderRadius: BorderRadius.circular(data.sr(20)),
-                      border: Border.all(color: AppColors.borderFor(context)),
-                    ),
-                    padding: EdgeInsets.symmetric(horizontal: data.sx(24)),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.photo_library_outlined,
-                          size: data.sr(34).clamp(28.0, 36.0),
-                          color: AppColors.mutedFor(context),
-                        ),
-                        SizedBox(height: data.sy(10)),
-                        Text(
-                          'No inspiration images yet',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: AppColors.textFor(context),
-                            fontWeight: FontWeight.w600,
-                            fontSize: data.sp(15).clamp(13.0, 15.0),
-                          ),
-                        ),
-                        SizedBox(height: data.sy(4)),
-                        Text(
-                          'Only storage images from the gallery will appear here.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: AppColors.mutedFor(context),
-                            fontWeight: FontWeight.w400,
-                            fontSize: data.sp(12).clamp(10.0, 12.0),
-                            height: 1.4,
-                          ),
-                        ),
-                      ],
-                    ),
-                  )
+            child: _galleryLoading || _slides.isEmpty
+                ? _buildCarouselLoadingPreview(data, carouselH)
                 : ClipRRect(
                     borderRadius: BorderRadius.circular(data.sr(20)),
                     child: PageView.builder(
@@ -1920,6 +1917,39 @@ class _InspirationGalleryCardState extends State<_InspirationGalleryCard>
           ),
           const SizedBox(height: 10),
         ],
+      ),
+    );
+  }
+
+  Widget _buildCarouselLoadingPreview(ResponsivePageData data, double height) {
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    return Container(
+      width: double.infinity,
+      height: height,
+      decoration: BoxDecoration(
+        color: const Color(0xFFF2F4F3),
+        borderRadius: BorderRadius.circular(data.sr(20)),
+        border: Border.all(
+          color: const Color(0x1A0F172A),
+          width: (1.0 / dpr).clamp(0.5, 1.0),
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x12000000),
+            blurRadius: 5,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Center(
+        child: SizedBox(
+          width: data.sr(34).clamp(28.0, 38.0),
+          height: data.sr(34).clamp(28.0, 38.0),
+          child: const CircularProgressIndicator(
+            strokeWidth: 3,
+            color: AppColors.primaryGrStart,
+          ),
+        ),
       ),
     );
   }

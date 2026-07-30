@@ -9,6 +9,7 @@ import {
   getHomeServiceStructuredData,
   getOrganizationStructuredData,
   getServiceCatalogStructuredData,
+  getSiteNavigationStructuredData,
   getWebPageStructuredData,
   getWebsiteStructuredData,
   setSeo,
@@ -20,6 +21,7 @@ export function EstimatesLandingChrome() {
       ...HOME_SEO,
       structuredData: [
         getWebsiteStructuredData(),
+        getSiteNavigationStructuredData(),
         getOrganizationStructuredData(),
         getWebPageStructuredData({
           ...HOME_SEO,

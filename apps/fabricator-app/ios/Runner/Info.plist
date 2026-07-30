@@ -69,8 +69,10 @@
 		<key>UIStatusBarHidden</key>
 		<false/>
 		<key>NSCameraUsageDescription</key>
-		<string>Camera access is needed for AR visualize mode.</string>
+		<string>Camera access is needed to capture project images, visualization inputs, and status updates.</string>
+		<key>NSMicrophoneUsageDescription</key>
+		<string>Microphone access is needed when recording a video status.</string>
 		<key>NSPhotoLibraryUsageDescription</key>
-		<string>Photo library access is needed to upload room images for visualization.</string>
+		<string>Photo library access is needed to upload project images, visualization inputs, and status updates.</string>
 	</dict>
 </plist>

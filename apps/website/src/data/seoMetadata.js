@@ -38,13 +38,13 @@ export const STATIC_PAGE_SEO = {
   },
   "/inspiration-gallery/": {
     path: "/inspiration-gallery/",
-    title: "Home Design Inspiration & Estimates | Get Estimates",
+    title: "Inspiration Gallery | Home Design Ideas Pakistan | Get Estimates",
     description:
-      "Browse home design ideas for gates, doors, windows, wardrobes, ceilings, rooms, marble and tiles, then prepare details for a clearer project estimate.",
+      "Browse home design inspiration for gates, doors, windows, railings, safety grills, kitchen cabinets, wardrobes, ceilings, architecture and room designs in Pakistan.",
     image: "/home-space-designer.jpg",
     type: "website",
     changefreq: "daily",
-    priority: "0.9",
+    priority: "0.95",
   },
   "/faqs/": {
     path: "/faqs/",

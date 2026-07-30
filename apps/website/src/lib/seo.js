@@ -128,6 +128,29 @@ export function getWebsiteStructuredData() {
   };
 }
 
+export function getSiteNavigationStructuredData() {
+  const navigationItems = [
+    ["Home", "/"],
+    ["Inspiration Gallery", "/inspiration-gallery/"],
+    ["Blog", "/blog"],
+    ["FAQs", "/faqs"],
+    ["Privacy Policy", "/privacy-policy/"],
+    ["Terms and Conditions", "/terms-conditions/"],
+  ];
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name: "Get Estimates primary website links",
+    itemListElement: navigationItems.map(([name, path], index) => ({
+      "@type": "SiteNavigationElement",
+      position: index + 1,
+      name,
+      url: absoluteUrl(path),
+    })),
+  };
+}
+
 export function getOrganizationStructuredData() {
   return {
     "@context": "https://schema.org",
@@ -230,15 +253,18 @@ export function getHomeServiceStructuredData() {
 
 export function getServiceCatalogStructuredData() {
   const services = [
-    "Doors and gates inspiration",
+    "Main gates inspiration and estimates",
+    "Entrance doors inspiration and estimates",
+    "Room doors inspiration and estimates",
     "Windows inspiration",
-    "Railings and grills inspiration",
-    "Wardrobes and panels inspiration",
-    "Ceiling design inspiration",
+    "Railings inspiration and estimates",
+    "Safety grills inspiration and estimates",
+    "Kitchen cabinets inspiration",
+    "Clothing wardrobe inspiration",
+    "Wardrobe panels inspiration and estimates",
+    "Space designer room inspiration",
+    "Ceilings inspiration and estimates",
     "Architecture inspiration",
-    "Furnishing inspiration",
-    "Marble and tiles inspiration",
-    "Room and space design inspiration",
   ];
 
   return {

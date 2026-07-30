@@ -237,7 +237,6 @@ function normalizeRouteId(value) {
   v = v.trim().toLowerCase();
   // Normalize common separators to underscores to be resilient.
   v = v.replace(/[/\s-]+/g, "_");
-  if (v === "safety_grills") return "railings_grills";
   return v;
 }
 

@@ -148,6 +148,8 @@ export function FurnitureDemoBody() {
             <div className="est-furn-footer__bottom-left">
               <p className="est-furn-footer__copy">{FOOTER.copyright}</p>
               <div className="est-furn-footer__legal">
+                <a href="/inspiration-gallery/" className="est-furn-footer__legal-link">Inspiration Gallery</a>
+                <span className="est-furn-footer__legal-divider">•</span>
                 <a href="/privacy-policy" className="est-furn-footer__legal-link">Privacy Policy</a>
                 <span className="est-furn-footer__legal-divider">•</span>
                 <a href="/terms-conditions" className="est-furn-footer__legal-link">Terms & Conditions</a>

@@ -28,7 +28,8 @@ const OTP_RETRY_LOCK_SECONDS = 30 * 60;
 const MAX_WHATSAPP_ATTEMPTS = 3;
 const TESTING_TRUE = "true";
 const DEFAULT_WHATSAPP_OTP_TEMPLATE = "top_authentication";
-const DEFAULT_REVIEW_TEST_PHONE_E164 = "+923000000000";
+const DEFAULT_HOMEOWNER_REVIEW_TEST_PHONE_E164 = "+923000000000";
+const DEFAULT_FABRICATOR_REVIEW_TEST_PHONE_E164 = "+923000000001";
 const DEFAULT_REVIEW_TEST_OTP = "123456";
 
 type HybridOtpChannel = "whatsapp" | "phone";
@@ -245,27 +246,35 @@ function resolveReviewTestOtp(): string {
   return configured.length === 6 ? configured : DEFAULT_REVIEW_TEST_OTP;
 }
 
-function resolveReviewTestPhoneNumbers(): Set<string> {
-  const configured = trimOrEmpty(process.env.OTP_REVIEW_TEST_NUMBERS);
+function resolveReviewTestPhoneNumbers(
+  requestedRole: "homeOwner" | "fabricator",
+): Set<string> {
+  const configured =
+    requestedRole === "fabricator"
+      ? trimOrEmpty(process.env.OTP_REVIEW_TEST_FABRICATOR_NUMBERS)
+      : trimOrEmpty(process.env.OTP_REVIEW_TEST_NUMBERS);
   const numbers = configured
     .split(",")
     .map((value) => value.trim())
     .filter(Boolean)
     .map((value) => normalizeGenericPhoneE164(value));
   if (!numbers.length) {
-    numbers.push(DEFAULT_REVIEW_TEST_PHONE_E164);
+    numbers.push(
+      requestedRole === "fabricator"
+        ? DEFAULT_FABRICATOR_REVIEW_TEST_PHONE_E164
+        : DEFAULT_HOMEOWNER_REVIEW_TEST_PHONE_E164,
+    );
   }
   return new Set(numbers);
 }
 
-function isHomeownerReviewTestLogin(params: {
+function isReviewTestLogin(params: {
   phoneE164: string;
   requestedRole: "homeOwner" | "fabricator";
 }): boolean {
   return (
-    params.requestedRole === "homeOwner" &&
     isReviewTestLoginEnabled() &&
-    resolveReviewTestPhoneNumbers().has(params.phoneE164)
+    resolveReviewTestPhoneNumbers(params.requestedRole).has(params.phoneE164)
   );
 }
 
@@ -650,7 +659,7 @@ export const requestHybridOtp = onCall(
     });
     const flow = normalizeFlow(request.data?.flow);
     const appCheckStatus = resolveCallableAppCheckStatus(request);
-    const reviewTestLogin = isHomeownerReviewTestLogin({
+    const reviewTestLogin = isReviewTestLogin({
       phoneE164,
       requestedRole,
     });

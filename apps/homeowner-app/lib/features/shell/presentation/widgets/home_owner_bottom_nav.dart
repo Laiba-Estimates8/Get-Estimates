@@ -64,7 +64,7 @@ class HomeOwnerBottomNav extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final navHeight = homeOwnerNavBarContentHeight(data.sy);
     final bottomInset = _resolveBottomInset(context);
-    final isTablet = data.width >= 700;
+    final isTablet = data.width >= 560;
     final targetBarWidth = isTablet
         ? math.min(360.0, data.width - 32.0)
         : data.width - (data.sx(20).clamp(16.0, 32.0) * 2);

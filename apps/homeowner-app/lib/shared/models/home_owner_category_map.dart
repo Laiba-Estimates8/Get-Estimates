@@ -103,7 +103,7 @@ class HomeOwnerCategoryMap {
     id: 'architecture',
     label: 'Architecture',
     // svgAsset: architecturePlotIconSvg,
-    pngAsset: 'assets/icons_260715/architecture.png',
+    pngAsset: 'assets/images/home_owner_architecture_home_icon.png',
     preserveSvgColors: false,
   );
 
@@ -123,7 +123,7 @@ class HomeOwnerCategoryMap {
     id: 'architecture',
     label: 'Architecture',
     svgAsset: 'assets/images/home_owner_architecture_icon.svg',
-    pngAsset: 'assets/icons_260715/architecture.png',
+    pngAsset: 'assets/images/home_owner_architecture_home_icon.png',
     preserveSvgColors: true,
     tabIconScale: 1.22,
   );
@@ -220,7 +220,7 @@ class HomeOwnerCategoryMap {
     id: 'railings',
     label: 'Railings',
     // svgAsset: 'assets/images/home_owner_safety_grills_icon.svg',
-    pngAsset: 'assets/icons_260715/railings.png',
+    pngAsset: 'assets/images/home_owner_railing_home_icon.png',
     flowKind: 'safetyGrills',
     flowLabel: 'Railings',
     preserveSvgColors: true,
@@ -264,7 +264,7 @@ class HomeOwnerCategoryMap {
     id: 'aluminum_panel',
     label: 'Wardrobe Panels',
     // svgAsset: 'assets/images/home_owner_aluminium_panel_icon.svg',
-    pngAsset: 'assets/icons_260715/wardrobe_and_panel_outer.png',
+    pngAsset: 'assets/images/home_owner_wardrobe_panels_home_icon.png',
     flowKind: 'aluminumPanel',
     flowLabel: 'Wardrobe Panels',
     preserveSvgColors: true,

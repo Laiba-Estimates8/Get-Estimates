@@ -3395,18 +3395,21 @@ class _TabChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dim = cellSide * 0.97;
+    final isTablet = data.width >= 700;
     final topContentInset = compact
         ? (dim * 0.045).clamp(3.0, 5.0)
         : (dim * 0.065).clamp(5.0, 9.0);
     // Vertical budget slightly smaller than the tile so icon+gap+label never
     // exceed the inner box (border / rounding / subpixel layout ≈ 2px), with
     // a top inset so tall category artwork does not kiss the tile edge.
-    final v = dim - topContentInset - 2;
+    final v = dim - (topContentInset * 2) - 2;
     final radius = compact
         ? (dim * 0.12).clamp(8.0, 12.0)
         : (dim * 0.14).clamp(12.0, 22.0);
     final baseIconSide = compact
-        ? (dim * 0.64).clamp(48.0, 76.0)
+        ? isTablet
+              ? (dim * 0.68).clamp(64.0, 112.0)
+              : (dim * 0.64).clamp(48.0, 76.0)
         : (dim * 0.56).clamp(42.0, 88.0);
     // Same icon slot for every tile so rows line up; must be >= largest tabIconScale.
     const maxTabIconScale = 1.48;
@@ -3416,11 +3419,15 @@ class _TabChip extends StatelessWidget {
               : (dim * 0.028).clamp(2.0, 5.0)
         : 0.0;
     final minLabelSlot = compact
-        ? (dim * 0.28).clamp(22.0, 30.0)
+        ? isTablet
+              ? (dim * 0.20).clamp(26.0, 34.0)
+              : (dim * 0.28).clamp(22.0, 30.0)
         : (dim * 0.28).clamp(36.0, 56.0);
     var iconSlotSize = showIcon
         ? compact
-              ? (baseIconSide * maxTabIconScale).clamp(48.0, 82.0)
+              ? isTablet
+                    ? (baseIconSide * maxTabIconScale).clamp(70.0, 126.0)
+                    : (baseIconSide * maxTabIconScale).clamp(48.0, 82.0)
               : (baseIconSide * maxTabIconScale).clamp(52.0, 118.0)
         : 0.0;
     final maxIconSlot = v - labelGap - minLabelSlot;
@@ -3430,7 +3437,9 @@ class _TabChip extends StatelessWidget {
     final labelSlotHeight = showIcon ? v - iconSlotSize - labelGap : v;
     final iconDrawSize = showIcon
         ? compact
-              ? (baseIconSide * tabIconScale).clamp(48.0, 92.0)
+              ? isTablet
+                    ? (baseIconSide * tabIconScale).clamp(64.0, 122.0)
+                    : (baseIconSide * tabIconScale).clamp(48.0, 92.0)
               : (baseIconSide * tabIconScale).clamp(48.0, 118.0)
         : 0.0;
     final iconInnerSize = showIcon ? min(iconDrawSize, iconSlotSize) : 0.0;
@@ -3560,11 +3569,11 @@ class _TabChip extends StatelessWidget {
                     ],
             ),
             child: Padding(
-              padding: EdgeInsets.only(top: topContentInset),
+              padding: EdgeInsets.symmetric(vertical: topContentInset),
               child: Align(
-                alignment: Alignment.topCenter,
+                alignment: Alignment.center,
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     alignedIconArea,
@@ -3607,26 +3616,6 @@ class _EstimatorCard extends StatefulWidget {
 class _EstimatorCardState extends State<_EstimatorCard>
     with WidgetsBindingObserver {
   static const _virtualItemCount = 1000000;
-  static const _fallbackSlides = [
-    'assets/images/home_owner_estimate_slide_a.png',
-    'assets/images/home_owner_estimate_slide_b.png',
-    'assets/images/home_owner_estimate_slide_c.png',
-    'assets/images/window_type_gallery_1.png',
-    'assets/images/window_type_gallery_2.png',
-    'assets/images/window_type_gallery_3.png',
-    'assets/images/window_type_gallery_4.png',
-    'assets/images/window_type_gallery_5.png',
-    'assets/images/window_type_gallery_6.png',
-    'assets/images/window_type_gallery_7.png',
-    'assets/images/window_type_gallery_8.png',
-    'assets/images/window_type_gallery_9.png',
-    'assets/images/front_elevation_italian.png',
-    'assets/images/front_elevation_spanish.png',
-    'assets/images/front_elevation_victorian.png',
-    'assets/images/front_elevation_straight.png',
-    'assets/images/frame_12_aluminum_preview.png',
-    'assets/images/frame_upvc_preview.png',
-  ];
 
   final Random _random = Random();
   late PageController _pageController;
@@ -3657,13 +3646,6 @@ class _EstimatorCardState extends State<_EstimatorCard>
     );
     _configureAutoSlide();
     _loadRandomGallerySlides();
-    // Warm a few local slide assets so the first [PageView] frames decode off the hot path.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      for (final path in _fallbackSlides.take(4)) {
-        unawaited(precacheImage(AssetImage(path), context));
-      }
-    });
   }
 
   @override
@@ -3689,7 +3671,7 @@ class _EstimatorCardState extends State<_EstimatorCard>
       if (!mounted) return;
       if (urls.isEmpty) {
         setState(() {
-          _slides = _fallbackSlides;
+          _slides = const [];
           _carouselItems = const [];
           _loadedFromGallery = false;
           _galleryLoading = false;
@@ -3740,7 +3722,7 @@ class _EstimatorCardState extends State<_EstimatorCard>
       );
       if (mounted) {
         setState(() {
-          _slides = _fallbackSlides;
+          _slides = const [];
           _carouselItems = const [];
           _loadedFromGallery = false;
           _galleryLoading = false;
@@ -3820,15 +3802,8 @@ class _EstimatorCardState extends State<_EstimatorCard>
           child: RepaintBoundary(
             child: SizedBox(
               height: carouselH,
-              child: _galleryLoading
-                  ? Container(
-                      width: double.infinity,
-                      height: carouselH,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF2F4F3),
-                        borderRadius: BorderRadius.circular(data.sr(20)),
-                      ),
-                    )
+              child: _galleryLoading || _slides.isEmpty
+                  ? _buildCarouselLoadingPreview(data, carouselH)
                   : Stack(
                       alignment: Alignment.center,
                       children: [
@@ -3843,9 +3818,6 @@ class _EstimatorCardState extends State<_EstimatorCard>
                           itemCount: _virtualItemCount,
                           // One card per page; keep builder light for scroll and timer updates.
                           itemBuilder: (context, index) {
-                            if (_slides.isEmpty) {
-                              return const SizedBox.shrink();
-                            }
                             final carouselItem =
                                 _loadedFromGallery && _carouselItems.isNotEmpty
                                 ? _carouselItems[index % _carouselItems.length]
@@ -3895,13 +3867,44 @@ class _EstimatorCardState extends State<_EstimatorCard>
     return _CarouselCardItem(
       data: data,
       imageAsset: imageAsset,
-      fallbackImageAsset: carouselItem?.fallbackImageUrl,
-      isNetwork: _loadedFromGallery,
       cardWidth: cardWidth,
       cardHeight: cardHeight,
       onDoubleTap: carouselItem == null
           ? null
           : () => _openCarouselGalleryItem(context, carouselItem),
+    );
+  }
+
+  Widget _buildCarouselLoadingPreview(ResponsivePageData data, double height) {
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    return Container(
+      width: double.infinity,
+      height: height,
+      decoration: BoxDecoration(
+        color: const Color(0xFFF2F4F3),
+        borderRadius: BorderRadius.circular(data.sr(20)),
+        border: Border.all(
+          color: const Color(0x1A0F172A),
+          width: (1.0 / dpr).clamp(0.5, 1.0),
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x12000000),
+            blurRadius: 5,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Center(
+        child: SizedBox(
+          width: data.sr(34).clamp(28.0, 38.0),
+          height: data.sr(34).clamp(28.0, 38.0),
+          child: const CircularProgressIndicator(
+            strokeWidth: 3,
+            color: AppColors.primaryGrStart,
+          ),
+        ),
+      ),
     );
   }
 
@@ -4513,8 +4516,6 @@ class _CarouselCardItem extends StatelessWidget {
   const _CarouselCardItem({
     required this.data,
     required this.imageAsset,
-    this.fallbackImageAsset,
-    required this.isNetwork,
     required this.cardWidth,
     required this.cardHeight,
     this.onDoubleTap,
@@ -4522,8 +4523,6 @@ class _CarouselCardItem extends StatelessWidget {
 
   final ResponsivePageData data;
   final String imageAsset;
-  final String? fallbackImageAsset;
-  final bool isNetwork;
   final double cardWidth;
   final double cardHeight;
   final VoidCallback? onDoubleTap;
@@ -4533,9 +4532,6 @@ class _CarouselCardItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    final fallback = fallbackImageAsset?.trim() ?? '';
-    final wPx = (cardWidth * dpr).round().clamp(400, 2048);
-    final hPx = (cardHeight * dpr).round().clamp(300, 2048);
 
     // Hairline border (DPR-based) to avoid a harsh line when scrolling past the tiles.
     return GestureDetector(
@@ -4566,47 +4562,24 @@ class _CarouselCardItem extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if (isNetwork)
-                Positioned.fill(
-                  child: FittedBox(
-                    fit: BoxFit.cover,
-                    alignment: Alignment.center,
-                    clipBehavior: Clip.hardEdge,
-                    child: SizedBox(
-                      width: cardWidth,
-                      height: cardHeight,
-                      child: FirestoreImage(
-                        uri: imageAsset,
-                        fallbackUri: fallback.isEmpty ? null : fallback,
-                        fit: BoxFit.cover,
-                        fadeInDuration: Duration.zero,
-                        progressPlaceholder: _loadPlaceholder,
-                        placeholder: _loadPlaceholder,
-                      ),
-                    ),
-                  ),
-                )
-              else
-                Positioned.fill(
-                  child: FittedBox(
-                    fit: BoxFit.cover,
-                    alignment: Alignment.center,
-                    clipBehavior: Clip.hardEdge,
-                    child: SizedBox(
-                      width: cardWidth,
-                      height: cardHeight,
-                      child: Image.asset(
-                        imageAsset,
-                        fit: BoxFit.cover,
-                        filterQuality: FilterQuality.low,
-                        isAntiAlias: false,
-                        cacheWidth: wPx,
-                        cacheHeight: hPx,
-                        gaplessPlayback: true,
-                      ),
+              Positioned.fill(
+                child: FittedBox(
+                  fit: BoxFit.cover,
+                  alignment: Alignment.center,
+                  clipBehavior: Clip.hardEdge,
+                  child: SizedBox(
+                    width: cardWidth,
+                    height: cardHeight,
+                    child: FirestoreImage(
+                      uri: imageAsset,
+                      fit: BoxFit.cover,
+                      fadeInDuration: Duration.zero,
+                      progressPlaceholder: _loadPlaceholder,
+                      placeholder: _loadPlaceholder,
                     ),
                   ),
                 ),
+              ),
             ],
           ),
         ),

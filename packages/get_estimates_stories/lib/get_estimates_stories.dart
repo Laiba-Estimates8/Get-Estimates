@@ -23,10 +23,7 @@ enum StoryComposerSource {
 }
 
 class StoryLaunchRequest {
-  const StoryLaunchRequest({
-    this.storyId,
-    this.ownerId,
-  });
+  const StoryLaunchRequest({this.storyId, this.ownerId});
 
   final String? storyId;
   final String? ownerId;
@@ -37,10 +34,7 @@ class PendingStoryLaunch {
 
   static StoryLaunchRequest? _pending;
 
-  static void schedule({
-    String? storyId,
-    String? ownerId,
-  }) {
+  static void schedule({String? storyId, String? ownerId}) {
     _pending = StoryLaunchRequest(storyId: storyId, ownerId: ownerId);
   }
 
@@ -146,6 +140,26 @@ class StoryItem {
   final int reactionCount;
   final bool isSeen;
 
+  StoryItem copyWith({String? ownerName, String? ownerAvatarUrl}) {
+    return StoryItem(
+      id: id,
+      ownerId: ownerId,
+      ownerType: ownerType,
+      ownerName: ownerName ?? this.ownerName,
+      ownerAvatarUrl: ownerAvatarUrl ?? this.ownerAvatarUrl,
+      mediaUrl: mediaUrl,
+      mediaPath: mediaPath,
+      mediaType: mediaType,
+      caption: caption,
+      createdAt: createdAt,
+      expiresAt: expiresAt,
+      durationMs: durationMs,
+      viewCount: viewCount,
+      reactionCount: reactionCount,
+      isSeen: isSeen,
+    );
+  }
+
   bool get isExpired {
     final expiresAt = this.expiresAt;
     if (expiresAt == null) return false;
@@ -178,14 +192,21 @@ class StoryGroup {
   bool get hasActiveStories => items.any((item) => !item.isExpired);
   bool get isSeen => items.every((item) => item.isSeen);
   bool get isCurrentUserStory =>
-      items.isNotEmpty && items.first.ownerId == FirebaseAuth.instance.currentUser?.uid;
+      items.isNotEmpty &&
+      items.first.ownerId == FirebaseAuth.instance.currentUser?.uid;
 }
 
 abstract class StoriesRepository {
   Stream<List<StoryGroup>> watchStoryFeed();
 
-  Future<void> publishStory({
+  Future<bool> publishStory({
     required StoryComposerSource source,
+    String caption = '',
+  });
+
+  Future<bool> publishMediaFile({
+    required String path,
+    required StoryMediaType mediaType,
     String caption = '',
   });
 
@@ -250,9 +271,19 @@ class FirebaseStoriesRepository implements StoriesRepository {
               .map((doc) => _storyFromDoc(doc, seenIds: seenIds))
               .where((story) => !story.isExpired)
               .toList();
+          final ownerProfiles = await _resolveStoryOwnerProfiles(storyItems);
           final byOwner = <String, List<StoryItem>>{};
           for (final story in storyItems) {
-            byOwner.putIfAbsent(story.ownerId, () => <StoryItem>[]).add(story);
+            final profile = ownerProfiles[story.ownerId];
+            final enrichedStory = profile == null
+                ? story
+                : story.copyWith(
+                    ownerName: profile.displayName,
+                    ownerAvatarUrl: profile.avatarUrl,
+                  );
+            byOwner
+                .putIfAbsent(enrichedStory.ownerId, () => <StoryItem>[])
+                .add(enrichedStory);
           }
           final groups = byOwner.entries.map((entry) {
             final items = entry.value
@@ -286,31 +317,46 @@ class FirebaseStoriesRepository implements StoriesRepository {
   }
 
   @override
-  Future<void> publishStory({
+  Future<bool> publishStory({
     required StoryComposerSource source,
     String caption = '',
   }) async {
+    final picked = await _pickStorySource(source);
+    if (picked == null) return false;
+    return publishMediaFile(
+      path: picked.path,
+      mediaType: _mediaTypeForSource(source),
+      caption: caption,
+    );
+  }
+
+  @override
+  Future<bool> publishMediaFile({
+    required String path,
+    required StoryMediaType mediaType,
+    String caption = '',
+  }) async {
+    if (path.trim().isEmpty) return false;
     final user = _currentUser;
     final profile = await _resolveProfile(user.uid);
-    final picked = await _pickStorySource(source);
-    if (picked == null) return;
     final now = DateTime.now();
-    final extension = _extensionForPath(picked.path);
-    final mediaType = _mediaTypeForSource(source);
+    final extension = _extensionForPath(path);
     final docRef = _stories.doc();
     final storagePath =
         'stories/${profile.ownerType.name}/${user.uid}/${docRef.id}$extension';
-    final uploadTask = await _storage.ref(storagePath).putFile(
-      File(picked.path),
-      SettableMetadata(
-        contentType: mediaType == StoryMediaType.video
-            ? 'video/mp4'
-            : 'image/jpeg',
-      ),
-    );
+    final uploadTask = await _storage
+        .ref(storagePath)
+        .putFile(
+          File(path),
+          SettableMetadata(
+            contentType: mediaType == StoryMediaType.video
+                ? 'video/mp4'
+                : 'image/jpeg',
+          ),
+        );
     final mediaUrl = await uploadTask.ref.getDownloadURL();
     final durationMs = mediaType == StoryMediaType.video
-        ? await _resolveVideoDurationMs(File(picked.path))
+        ? await _resolveVideoDurationMs(File(path))
         : 0;
 
     await docRef.set({
@@ -328,6 +374,7 @@ class FirebaseStoriesRepository implements StoriesRepository {
       'viewCount': 0,
       'reactionCount': 0,
     });
+    return true;
   }
 
   @override
@@ -353,16 +400,18 @@ class FirebaseStoriesRepository implements StoriesRepository {
         'createdAt': FieldValue.serverTimestamp(),
       });
       tx.set(
-        _firestore.collection('users').doc(user.uid).collection('storyViews').doc(story.id),
+        _firestore
+            .collection('users')
+            .doc(user.uid)
+            .collection('storyViews')
+            .doc(story.id),
         {
           'storyId': story.id,
           'ownerId': story.ownerId,
           'createdAt': FieldValue.serverTimestamp(),
         },
       );
-      tx.update(_stories.doc(story.id), {
-        'viewCount': FieldValue.increment(1),
-      });
+      tx.update(_stories.doc(story.id), {'viewCount': FieldValue.increment(1)});
     });
   }
 
@@ -371,7 +420,10 @@ class FirebaseStoriesRepository implements StoriesRepository {
     final user = _currentUser;
     if (user.uid == story.ownerId) return;
     final profile = await _resolveProfile(user.uid);
-    final reactionRef = _stories.doc(story.id).collection('reactions').doc(user.uid);
+    final reactionRef = _stories
+        .doc(story.id)
+        .collection('reactions')
+        .doc(user.uid);
     await _firestore.runTransaction((tx) async {
       final reactionSnap = await tx.get(reactionRef);
       if (!reactionSnap.exists) {
@@ -498,18 +550,55 @@ class FirebaseStoriesRepository implements StoriesRepository {
     final userData = userSnap.data() ?? const <String, dynamic>{};
     final role = _normalizedRole(userData);
     if (role == StoryOwnerType.fabricator.name) {
-      final fabricatorSnap = await _firestore.collection('fabricators').doc(uid).get();
-      final fabricatorData = fabricatorSnap.data() ?? userData;
-      return _ResolvedStoryProfile(
-        ownerType: StoryOwnerType.fabricator,
-        displayName: _displayNameFromData(fabricatorData, fallback: userData),
-        avatarUrl: _avatarUrlFromData(fabricatorData, fallback: userData),
-      );
+      return _resolveFabricatorProfile(uid, userData: userData);
     }
     return _ResolvedStoryProfile(
       ownerType: StoryOwnerType.homeowner,
       displayName: _displayNameFromData(userData),
       avatarUrl: _avatarUrlFromData(userData),
+    );
+  }
+
+  Future<Map<String, _ResolvedStoryProfile>> _resolveStoryOwnerProfiles(
+    List<StoryItem> stories,
+  ) async {
+    final fabricatorIds = stories
+        .where((story) => story.ownerType == StoryOwnerType.fabricator)
+        .map((story) => story.ownerId)
+        .where((ownerId) => ownerId.trim().isNotEmpty)
+        .toSet();
+    if (fabricatorIds.isEmpty) return const <String, _ResolvedStoryProfile>{};
+    final entries = await Future.wait(
+      fabricatorIds.map((ownerId) async {
+        try {
+          return MapEntry(ownerId, await _resolveFabricatorProfile(ownerId));
+        } catch (_) {
+          return null;
+        }
+      }),
+    );
+    return Map.fromEntries(entries.nonNulls);
+  }
+
+  Future<_ResolvedStoryProfile> _resolveFabricatorProfile(
+    String uid, {
+    Map<String, dynamic>? userData,
+  }) async {
+    final fabricatorSnap = await _firestore
+        .collection('fabricators')
+        .doc(uid)
+        .get();
+    final fabricatorData = fabricatorSnap.data() ?? const <String, dynamic>{};
+    final fallback =
+        userData ??
+        (await _firestore.collection('users').doc(uid).get()).data();
+    return _ResolvedStoryProfile(
+      ownerType: StoryOwnerType.fabricator,
+      displayName: _fabricatorDisplayNameFromData(
+        fabricatorData,
+        fallback: fallback,
+      ),
+      avatarUrl: _avatarUrlFromData(fabricatorData, fallback: fallback),
     );
   }
 
@@ -677,108 +766,135 @@ class _InstagramStoriesStripState extends State<InstagramStoriesStrip> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (context) {
-        return Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            20,
-            20,
-            20 + MediaQuery.of(context).viewInsets.bottom,
-          ),
-          child: StatefulBuilder(
-            builder: (context, setModalState) {
-              Widget actionTile(
-                String label,
-                IconData icon,
-                StoryComposerSource value,
-              ) {
-                final selected = selectedSource == value;
-                return InkWell(
-                  onTap: () => setModalState(() => selectedSource = value),
-                  borderRadius: BorderRadius.circular(18),
-                  child: Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: selected ? const Color(0xFF252831) : const Color(0xFF1A1D24),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                        color: selected ? const Color(0xFFFF4D8D) : const Color(0xFF2A2E39),
+        return SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              20,
+              20,
+              20 + MediaQuery.of(context).viewInsets.bottom,
+            ),
+            child: StatefulBuilder(
+              builder: (context, setModalState) {
+                Widget actionTile(
+                  String label,
+                  IconData icon,
+                  StoryComposerSource value,
+                ) {
+                  final selected = selectedSource == value;
+                  return InkWell(
+                    onTap: () => setModalState(() => selectedSource = value),
+                    borderRadius: BorderRadius.circular(18),
+                    child: Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? const Color(0xFF252831)
+                            : const Color(0xFF1A1D24),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: selected
+                              ? const Color(0xFFFF4D8D)
+                              : const Color(0xFF2A2E39),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(icon, color: Colors.white),
+                          const SizedBox(width: 12),
+                          Text(
+                            label,
+                            style: const TextStyle(color: Colors.white),
+                          ),
+                        ],
                       ),
                     ),
-                    child: Row(
-                      children: [
-                        Icon(icon, color: Colors.white),
-                        const SizedBox(width: 12),
-                        Text(label, style: const TextStyle(color: Colors.white)),
-                      ],
-                    ),
-                  ),
-                );
-              }
+                  );
+                }
 
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Post a story',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  actionTile('Camera photo', Icons.photo_camera_outlined, StoryComposerSource.cameraPhoto),
-                  const SizedBox(height: 10),
-                  actionTile('Camera video', Icons.videocam_outlined, StoryComposerSource.cameraVideo),
-                  const SizedBox(height: 10),
-                  actionTile('Gallery image', Icons.image_outlined, StoryComposerSource.galleryImage),
-                  const SizedBox(height: 10),
-                  actionTile('Gallery video', Icons.video_library_outlined, StoryComposerSource.galleryVideo),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: captionController,
-                    maxLength: 160,
-                    style: const TextStyle(color: Colors.white),
-                    decoration: InputDecoration(
-                      hintText: 'Write a caption',
-                      hintStyle: const TextStyle(color: Color(0xFF9FA6B2)),
-                      filled: true,
-                      fillColor: const Color(0xFF1A1D24),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        borderSide: BorderSide.none,
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Post a story',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFFFF4D8D),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
-                      onPressed: selectedSource == null
-                          ? null
-                          : () async {
-                              Navigator.of(context).pop();
-                              await widget.repository.publishStory(
-                                source: selectedSource!,
-                                caption: captionController.text,
-                              );
-                            },
-                      child: const Text('Share story'),
+                    const SizedBox(height: 16),
+                    actionTile(
+                      'Camera photo',
+                      Icons.photo_camera_outlined,
+                      StoryComposerSource.cameraPhoto,
                     ),
-                  ),
-                ],
-              );
-            },
+                    const SizedBox(height: 10),
+                    actionTile(
+                      'Camera video',
+                      Icons.videocam_outlined,
+                      StoryComposerSource.cameraVideo,
+                    ),
+                    const SizedBox(height: 10),
+                    actionTile(
+                      'Gallery image',
+                      Icons.image_outlined,
+                      StoryComposerSource.galleryImage,
+                    ),
+                    const SizedBox(height: 10),
+                    actionTile(
+                      'Gallery video',
+                      Icons.video_library_outlined,
+                      StoryComposerSource.galleryVideo,
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: captionController,
+                      maxLength: 160,
+                      style: const TextStyle(color: Colors.white),
+                      decoration: InputDecoration(
+                        hintText: 'Write a caption',
+                        hintStyle: const TextStyle(color: Color(0xFF9FA6B2)),
+                        filled: true,
+                        fillColor: const Color(0xFF1A1D24),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFFF4D8D),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
+                        onPressed: selectedSource == null
+                            ? null
+                            : () async {
+                                Navigator.of(context).pop();
+                                await widget.repository.publishStory(
+                                  source: selectedSource!,
+                                  caption: captionController.text,
+                                );
+                              },
+                        child: const Text('Share story'),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
         );
       },
     );
+    captionController.dispose();
   }
 
   Future<void> _openViewer(
@@ -791,7 +907,8 @@ class _InstagramStoriesStripState extends State<InstagramStoriesStrip> {
     final resolvedIndex = groups.indexWhere(
       (group) =>
           (initialOwnerId != null && group.ownerId == initialOwnerId) ||
-          (initialStoryId != null && group.items.any((item) => item.id == initialStoryId)),
+          (initialStoryId != null &&
+              group.items.any((item) => item.id == initialStoryId)),
     );
     final initialGroupIndex = resolvedIndex >= 0 ? resolvedIndex : 0;
     await Navigator.of(context).push(
@@ -835,10 +952,16 @@ class _StoryViewerSheetState extends State<StoryViewerSheet> {
   double _progress = 0;
   bool _paused = false;
   bool _busy = false;
+  bool _mediaLoading = true;
+  bool _mediaLoadFailed = false;
+  bool _advancing = false;
+  bool _closing = false;
+  int _loadGeneration = 0;
 
   StoryGroup get _group => widget.groups[_groupIndex];
   StoryItem get _story => _group.items[_storyIndex];
   bool get _isOwner => _story.ownerId == FirebaseAuth.instance.currentUser?.uid;
+  String get _storyHeaderName => _isOwner ? 'You' : _story.ownerName;
 
   @override
   void initState() {
@@ -861,40 +984,98 @@ class _StoryViewerSheetState extends State<StoryViewerSheet> {
   }
 
   Future<void> _loadStory() async {
+    if (_closing) return;
+    final loadGeneration = ++_loadGeneration;
+    final story = _story;
     _timer?.cancel();
     final prior = _videoController;
     _videoController = null;
     await prior?.dispose();
+    if (!mounted || loadGeneration != _loadGeneration) return;
     setState(() {
       _progress = 0;
       _paused = false;
+      _mediaLoading = true;
+      _mediaLoadFailed = false;
     });
-    unawaited(widget.repository.recordView(_story));
-    if (_story.mediaType == StoryMediaType.video) {
-      final controller = VideoPlayerController.networkUrl(Uri.parse(_story.mediaUrl));
+    if (story.mediaType == StoryMediaType.video) {
+      final controller = VideoPlayerController.networkUrl(
+        Uri.parse(story.mediaUrl),
+      );
       _videoController = controller;
-      await controller.initialize();
-      await controller.play();
-      controller.setLooping(false);
+      try {
+        await controller.initialize();
+        if (!mounted ||
+            _closing ||
+            loadGeneration != _loadGeneration ||
+            _videoController != controller) {
+          await controller.dispose();
+          return;
+        }
+        await controller.play();
+        await controller.setLooping(false);
+      } catch (_) {
+        if (mounted &&
+            loadGeneration == _loadGeneration &&
+            _videoController == controller) {
+          _videoController = null;
+          await controller.dispose();
+          setState(() {
+            _mediaLoading = false;
+            _mediaLoadFailed = true;
+          });
+        }
+        return;
+      }
       controller.addListener(() {
-        if (!mounted || _videoController != controller) return;
+        if (!mounted ||
+            _closing ||
+            loadGeneration != _loadGeneration ||
+            _videoController != controller) {
+          return;
+        }
         if (!controller.value.isInitialized || _paused) return;
         final duration = controller.value.duration;
         if (duration.inMilliseconds > 0) {
           setState(() {
-            _progress = controller.value.position.inMilliseconds / duration.inMilliseconds;
+            _progress =
+                controller.value.position.inMilliseconds /
+                duration.inMilliseconds;
           });
         }
-        if (controller.value.position >= duration && duration.inMilliseconds > 0) {
+        if (controller.value.position >= duration &&
+            duration.inMilliseconds > 0) {
           _advance();
         }
       });
-      setState(() {});
+      setState(() => _mediaLoading = false);
+      unawaited(widget.repository.recordView(story));
       return;
     }
+
+    try {
+      await precacheImage(NetworkImage(story.mediaUrl), context);
+    } catch (_) {
+      if (mounted && loadGeneration == _loadGeneration) {
+        setState(() {
+          _mediaLoading = false;
+          _mediaLoadFailed = true;
+        });
+      }
+      return;
+    }
+    if (!mounted || loadGeneration != _loadGeneration) return;
+    setState(() => _mediaLoading = false);
+    unawaited(widget.repository.recordView(story));
     _timer = Timer.periodic(const Duration(milliseconds: 50), (timer) {
-      if (!mounted || _paused) return;
-      final total = _story.playbackDuration.inMilliseconds;
+      if (!mounted ||
+          _closing ||
+          loadGeneration != _loadGeneration ||
+          _paused ||
+          _mediaLoading) {
+        return;
+      }
+      final total = story.playbackDuration.inMilliseconds;
       setState(() {
         _progress += 50 / total;
       });
@@ -902,24 +1083,53 @@ class _StoryViewerSheetState extends State<StoryViewerSheet> {
         _advance();
       }
     });
-    setState(() {});
   }
 
   Future<void> _advance() async {
-    if (_storyIndex < _group.items.length - 1) {
-      setState(() => _storyIndex += 1);
-      await _loadStory();
-      return;
+    if (_advancing || _closing) return;
+    _advancing = true;
+    try {
+      if (_storyIndex < _group.items.length - 1) {
+        setState(() => _storyIndex += 1);
+        await _loadStory();
+        return;
+      }
+      if (_groupIndex < widget.groups.length - 1) {
+        setState(() {
+          _groupIndex += 1;
+          _storyIndex = 0;
+        });
+        await _loadStory();
+        return;
+      }
+      await _closeViewer();
+    } finally {
+      if (!_closing) _advancing = false;
     }
-    if (_groupIndex < widget.groups.length - 1) {
-      setState(() {
-        _groupIndex += 1;
-        _storyIndex = 0;
-      });
-      await _loadStory();
-      return;
+  }
+
+  Future<void> _closeViewer() async {
+    if (_closing) return;
+    _closing = true;
+    _loadGeneration++;
+    _timer?.cancel();
+    _timer = null;
+    final controller = _videoController;
+    _videoController = null;
+    if (controller != null) {
+      try {
+        if (controller.value.isInitialized) {
+          await controller.pause();
+        }
+      } catch (_) {
+        // The route is closing; ignore late media-controller shutdown errors.
+      }
     }
-    if (mounted) Navigator.of(context).pop();
+    if (!mounted) return;
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop();
+    }
   }
 
   Future<void> _rewind() async {
@@ -938,6 +1148,7 @@ class _StoryViewerSheetState extends State<StoryViewerSheet> {
   }
 
   Future<void> _togglePause(bool pause) async {
+    if (_mediaLoading || _mediaLoadFailed) return;
     setState(() => _paused = pause);
     if (_videoController != null && _videoController!.value.isInitialized) {
       if (pause) {
@@ -950,7 +1161,6 @@ class _StoryViewerSheetState extends State<StoryViewerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final media = _videoController;
     return Material(
       color: Colors.black,
       child: SafeArea(
@@ -961,35 +1171,18 @@ class _StoryViewerSheetState extends State<StoryViewerSheet> {
                 behavior: HitTestBehavior.opaque,
                 onLongPressStart: (_) => _togglePause(true),
                 onLongPressEnd: (_) => _togglePause(false),
-                onVerticalDragEnd: (_) => Navigator.of(context).pop(),
-                onTapDown: (details) async {
-                  final half = MediaQuery.of(context).size.width / 2;
-                  if (details.localPosition.dx < half) {
-                    await _rewind();
-                  } else {
-                    await _advance();
-                  }
-                },
-                child: media != null && media.value.isInitialized
-                    ? FittedBox(
-                        fit: BoxFit.cover,
-                        clipBehavior: Clip.hardEdge,
-                        child: SizedBox(
-                          width: media.value.size.width,
-                          height: media.value.size.height,
-                          child: VideoPlayer(media),
-                        ),
-                      )
-                    : Image.network(
-                        _story.mediaUrl,
-                        fit: BoxFit.cover,
-                        loadingBuilder: (context, child, progress) =>
-                            progress == null
-                            ? child
-                            : const Center(
-                                child: CircularProgressIndicator(color: Colors.white),
-                              ),
-                      ),
+                onVerticalDragEnd: (_) => _closeViewer(),
+                onTapDown: _mediaLoading || _mediaLoadFailed
+                    ? null
+                    : (details) async {
+                        final half = MediaQuery.of(context).size.width / 2;
+                        if (details.localPosition.dx < half) {
+                          await _rewind();
+                        } else {
+                          await _advance();
+                        }
+                      },
+                child: _buildStoryMedia(),
               ),
             ),
             Positioned.fill(
@@ -1032,7 +1225,9 @@ class _StoryViewerSheetState extends State<StoryViewerSheet> {
                             value: value,
                             minHeight: 3,
                             backgroundColor: Colors.white24,
-                            valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
+                            valueColor: const AlwaysStoppedAnimation<Color>(
+                              Colors.white,
+                            ),
                           ),
                         ),
                       );
@@ -1049,7 +1244,9 @@ class _StoryViewerSheetState extends State<StoryViewerSheet> {
                         backgroundColor: const Color(0xFF28303E),
                         child: _story.ownerAvatarUrl.isEmpty
                             ? Text(
-                                _story.ownerName.isEmpty ? 'G' : _story.ownerName[0].toUpperCase(),
+                                _storyHeaderName.isEmpty
+                                    ? 'G'
+                                    : _storyHeaderName[0].toUpperCase(),
                                 style: const TextStyle(color: Colors.white),
                               )
                             : null,
@@ -1060,7 +1257,7 @@ class _StoryViewerSheetState extends State<StoryViewerSheet> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              _story.ownerName,
+                              _storyHeaderName,
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w700,
@@ -1081,7 +1278,7 @@ class _StoryViewerSheetState extends State<StoryViewerSheet> {
                         icon: const Icon(Icons.more_horiz, color: Colors.white),
                       ),
                       IconButton(
-                        onPressed: () => Navigator.of(context).pop(),
+                        onPressed: _closeViewer,
                         icon: const Icon(Icons.close, color: Colors.white),
                       ),
                     ],
@@ -1104,22 +1301,84 @@ class _StoryViewerSheetState extends State<StoryViewerSheet> {
                   ),
                 ),
               ),
-            Positioned(
-              left: 14,
-              right: 14,
-              bottom: 16,
-              child: _isOwner
-                  ? _OwnerActionsBar(
-                      story: _story,
-                      onInsights: _showInsightsSheet,
-                    )
-                  : _ViewerReplyBar(
-                      controller: _replyController,
-                      onSend: _sendReply,
-                      onHeart: _sendHeart,
-                    ),
-            ),
+            if (_isOwner)
+              Positioned(
+                left: 14,
+                bottom: 16,
+                child: _OwnerActionsBar(
+                  story: _story,
+                  onInsights: _showInsightsSheet,
+                ),
+              )
+            else
+              Positioned(
+                left: 14,
+                right: 14,
+                bottom: 16,
+                child: _ViewerReplyBar(
+                  controller: _replyController,
+                  onSend: _sendReply,
+                  onHeart: _sendHeart,
+                ),
+              ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStoryMedia() {
+    if (_mediaLoadFailed) {
+      return Center(
+        child: FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: Colors.white12,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          ),
+          onPressed: _loadStory,
+          icon: const Icon(Icons.refresh_rounded),
+          label: const Text('Retry media'),
+        ),
+      );
+    }
+    if (_mediaLoading) {
+      return const Center(
+        child: SizedBox.square(
+          dimension: 28,
+          child: CircularProgressIndicator(
+            color: Colors.white,
+            strokeWidth: 2.5,
+          ),
+        ),
+      );
+    }
+    final media = _videoController;
+    if (_story.mediaType == StoryMediaType.video &&
+        media != null &&
+        media.value.isInitialized) {
+      return FittedBox(
+        fit: BoxFit.cover,
+        clipBehavior: Clip.hardEdge,
+        child: SizedBox(
+          width: media.value.size.width,
+          height: media.value.size.height,
+          child: VideoPlayer(media),
+        ),
+      );
+    }
+    return Image.network(
+      _story.mediaUrl,
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) => Center(
+        child: FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: Colors.white12,
+            foregroundColor: Colors.white,
+          ),
+          onPressed: _loadStory,
+          icon: const Icon(Icons.refresh_rounded),
+          label: const Text('Retry media'),
         ),
       ),
     );
@@ -1158,14 +1417,17 @@ class _StoryViewerSheetState extends State<StoryViewerSheet> {
             if (_isOwner)
               ListTile(
                 leading: const Icon(Icons.delete_outline, color: Colors.white),
-                title: const Text('Delete story', style: TextStyle(color: Colors.white)),
+                title: const Text(
+                  'Delete story',
+                  style: TextStyle(color: Colors.white),
+                ),
                 onTap: () async {
                   Navigator.of(context).pop();
                   setState(() => _busy = true);
                   try {
                     await widget.repository.deleteStory(_story);
                     if (!mounted) return;
-                    Navigator.of(this.context).pop();
+                    await _closeViewer();
                   } finally {
                     if (mounted) setState(() => _busy = false);
                   }
@@ -1174,7 +1436,10 @@ class _StoryViewerSheetState extends State<StoryViewerSheet> {
             if (!_isOwner)
               ListTile(
                 leading: const Icon(Icons.flag_outlined, color: Colors.white),
-                title: const Text('Report story', style: TextStyle(color: Colors.white)),
+                title: const Text(
+                  'Report story',
+                  style: TextStyle(color: Colors.white),
+                ),
                 onTap: () async {
                   Navigator.of(context).pop();
                   await _reportStory();
@@ -1192,7 +1457,10 @@ class _StoryViewerSheetState extends State<StoryViewerSheet> {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: const Color(0xFF1A1D24),
-        title: const Text('Report story', style: TextStyle(color: Colors.white)),
+        title: const Text(
+          'Report story',
+          style: TextStyle(color: Colors.white),
+        ),
         content: TextField(
           controller: controller,
           maxLength: 160,
@@ -1209,7 +1477,10 @@ class _StoryViewerSheetState extends State<StoryViewerSheet> {
           ),
           FilledButton(
             onPressed: () async {
-              await widget.repository.reportStory(_story, reason: controller.text);
+              await widget.repository.reportStory(
+                _story,
+                reason: controller.text,
+              );
               if (context.mounted) Navigator.of(context).pop();
             },
             child: const Text('Submit'),
@@ -1249,7 +1520,11 @@ class _StoryViewerSheetState extends State<StoryViewerSheet> {
                   const SizedBox(height: 18),
                   const Text(
                     'Story activity',
-                    style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   const SizedBox(height: 14),
                   const TabBar(
@@ -1265,21 +1540,30 @@ class _StoryViewerSheetState extends State<StoryViewerSheet> {
                         _ActivityList(
                           controller: controller,
                           rows: activity.views
-                              .map((entry) => '${entry.viewerName} • ${_timeAgo(entry.createdAt)}')
+                              .map(
+                                (entry) =>
+                                    '${entry.viewerName} • ${_timeAgo(entry.createdAt)}',
+                              )
                               .toList(),
                           emptyLabel: 'No views yet',
                         ),
                         _ActivityList(
                           controller: controller,
                           rows: activity.reactions
-                              .map((entry) => '${entry.emoji}  ${entry.senderName} • ${_timeAgo(entry.createdAt)}')
+                              .map(
+                                (entry) =>
+                                    '${entry.emoji}  ${entry.senderName} • ${_timeAgo(entry.createdAt)}',
+                              )
                               .toList(),
                           emptyLabel: 'No reactions yet',
                         ),
                         _ActivityList(
                           controller: controller,
                           rows: activity.replies
-                              .map((entry) => '${entry.senderName}: ${entry.message}')
+                              .map(
+                                (entry) =>
+                                    '${entry.senderName}: ${entry.message}',
+                              )
                               .toList(),
                           emptyLabel: 'No replies yet',
                         ),
@@ -1320,10 +1604,8 @@ class _ActivityList extends StatelessWidget {
     return ListView.separated(
       controller: controller,
       padding: const EdgeInsets.all(20),
-      itemBuilder: (_, index) => Text(
-        rows[index],
-        style: const TextStyle(color: Colors.white),
-      ),
+      itemBuilder: (_, index) =>
+          Text(rows[index], style: const TextStyle(color: Colors.white)),
       separatorBuilder: (_, _) => const Divider(color: Color(0xFF232834)),
       itemCount: rows.length,
     );
@@ -1379,31 +1661,28 @@ class _ViewerReplyBar extends StatelessWidget {
 }
 
 class _OwnerActionsBar extends StatelessWidget {
-  const _OwnerActionsBar({
-    required this.story,
-    required this.onInsights,
-  });
+  const _OwnerActionsBar({required this.story, required this.onInsights});
 
   final StoryItem story;
   final VoidCallback onInsights;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              side: const BorderSide(color: Colors.white38),
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-            ),
-            onPressed: onInsights,
-            icon: const Icon(Icons.visibility_outlined),
-            label: Text('${story.viewCount} views'),
-          ),
-        ),
-      ],
+    return OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        side: const BorderSide(color: Colors.white38),
+        foregroundColor: Colors.white,
+        minimumSize: const Size(0, 36),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        visualDensity: VisualDensity.compact,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      onPressed: onInsights,
+      icon: const Icon(Icons.visibility_outlined, size: 16),
+      label: Text(
+        '${story.viewCount} views',
+        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+      ),
     );
   }
 }
@@ -1431,10 +1710,7 @@ class _YourStoryCard extends StatelessWidget {
             Stack(
               clipBehavior: Clip.none,
               children: [
-                _StoryAvatar(
-                  imageUrl: avatar,
-                  seen: group?.isSeen ?? true,
-                ),
+                _StoryAvatar(imageUrl: avatar, seen: group?.isSeen ?? true),
                 Positioned(
                   right: -2,
                   bottom: -2,
@@ -1468,10 +1744,7 @@ class _YourStoryCard extends StatelessWidget {
 }
 
 class _StoryBubble extends StatelessWidget {
-  const _StoryBubble({
-    required this.group,
-    required this.onTap,
-  });
+  const _StoryBubble({required this.group, required this.onTap});
 
   final StoryGroup group;
   final VoidCallback onTap;
@@ -1484,10 +1757,7 @@ class _StoryBubble extends StatelessWidget {
         width: 84,
         child: Column(
           children: [
-            _StoryAvatar(
-              imageUrl: group.ownerAvatarUrl,
-              seen: group.isSeen,
-            ),
+            _StoryAvatar(imageUrl: group.ownerAvatarUrl, seen: group.isSeen),
             const SizedBox(height: 8),
             Text(
               group.ownerName,
@@ -1502,10 +1772,7 @@ class _StoryBubble extends StatelessWidget {
 }
 
 class _StoryAvatar extends StatelessWidget {
-  const _StoryAvatar({
-    required this.imageUrl,
-    required this.seen,
-  });
+  const _StoryAvatar({required this.imageUrl, required this.seen});
 
   final String imageUrl;
   final bool seen;
@@ -1523,7 +1790,11 @@ class _StoryAvatar extends StatelessWidget {
                 colors: [Color(0xFF7C869A), Color(0xFF5A6270)],
               )
             : const LinearGradient(
-                colors: [Color(0xFFFFC700), Color(0xFFFF4D8D), Color(0xFF7A5CFF)],
+                colors: [
+                  Color(0xFFFFC700),
+                  Color(0xFFFF4D8D),
+                  Color(0xFF7A5CFF),
+                ],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -1579,6 +1850,27 @@ String _displayNameFromData(
   return 'Get Estimates';
 }
 
+String _fabricatorDisplayNameFromData(
+  Map<String, dynamic> data, {
+  Map<String, dynamic>? fallback,
+}) {
+  for (final source in [data, ?fallback]) {
+    for (final key in const [
+      'companyName',
+      'businessName',
+      'displayName',
+      'fullName',
+      'name',
+      'companyPersonName',
+      'phoneNumber',
+    ]) {
+      final value = source[key]?.toString().trim() ?? '';
+      if (value.isNotEmpty) return value;
+    }
+  }
+  return 'Fabricator';
+}
+
 String _avatarUrlFromData(
   Map<String, dynamic> data, {
   Map<String, dynamic>? fallback,
@@ -1587,6 +1879,8 @@ String _avatarUrlFromData(
     for (final key in const [
       'profileImageUrl',
       'photoUrl',
+      'photoURL',
+      'profileImage',
       'avatarUrl',
       'imageUrl',
     ]) {
