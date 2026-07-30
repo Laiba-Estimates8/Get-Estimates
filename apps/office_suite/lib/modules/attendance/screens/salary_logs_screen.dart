@@ -207,9 +207,9 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
       excel.rename('Sheet1', 'Salary Report');
       final sheet = excel['Salary Report'];
       sheet.setColumnWidth(0, 22);
-      sheet.setColumnWidth(1, 24);
-      sheet.setColumnWidth(2, 28);
-      sheet.setColumnWidth(3, 18);
+      sheet.setColumnWidth(1, 26);
+      sheet.setColumnWidth(2, 36);
+      sheet.setColumnWidth(3, 20);
       sheet.setColumnWidth(4, 10);
       sheet.setColumnWidth(5, 10);
       sheet.setColumnWidth(6, 13);
@@ -457,7 +457,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
         'dd MMM yyyy, hh:mm a',
       ).format(DateTime.now());
 
-      final widths = <double>[22, 24, 28, 18, 10, 10, 13, 15, 15, 16, 15];
+      final widths = <double>[22, 26, 36, 20, 10, 10, 13, 15, 15, 16, 15];
       for (var index = 0; index < widths.length; index++) {
         sheet.setColumnWidth(index, widths[index]);
       }
@@ -500,11 +500,15 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
         bold: true,
         fontColorHex: 'FF54657A'.excelColor,
         backgroundColorHex: 'FFF7FAF8'.excelColor,
+        verticalAlign: VerticalAlign.Center,
+        textWrapping: TextWrapping.WrapText,
       );
       final metaValueStyle = CellStyle(
         bold: true,
         fontColorHex: 'FF10241D'.excelColor,
         backgroundColorHex: 'FFF7FAF8'.excelColor,
+        verticalAlign: VerticalAlign.Center,
+        textWrapping: TextWrapping.WrapText,
       );
       final summaryLabelStyle = CellStyle(
         bold: true,
@@ -624,18 +628,24 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
         TextCellValue('Generated At'),
         metaLabelStyle,
       );
-      _setStyledCell(sheet, 3, 3, TextCellValue(generatedAt), metaValueStyle);
-      _setStyledCell(
+      _mergeAndStyle(
         sheet,
-        3,
-        5,
+        'D4',
+        'F4',
+        TextCellValue(generatedAt),
+        metaValueStyle,
+      );
+      _mergeAndStyle(
+        sheet,
+        'G4',
+        'H4',
         TextCellValue('Payroll Month'),
         metaLabelStyle,
       );
-      _setStyledCell(
+      _mergeAndStyle(
         sheet,
-        3,
-        6,
+        'I4',
+        'K4',
         TextCellValue(_monthLabel(_month)),
         metaValueStyle,
       );
