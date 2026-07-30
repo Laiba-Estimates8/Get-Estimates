@@ -1275,7 +1275,7 @@ export default function DraftModule() {
               <div>
                 <h2 className="text-xl font-bold text-[var(--admin-text)]">Review & Refine Design</h2>
                 <p className="text-xs text-[var(--admin-text-muted)] mt-1">
-                  Adjust metadata, categories, and tags before making this design live.
+                  Adjust metadata, categories, and search keywords before making this design live.
                 </p>
               </div>
               <button
@@ -1533,10 +1533,10 @@ export default function DraftModule() {
                 />
               </div>
 
-              {/* Tags Field */}
+              {/* Search Keywords Field */}
               <div className="space-y-1.5">
                 <label className="block text-xs font-bold text-[var(--admin-text-muted)] uppercase tracking-wider">
-                  Tags (comma-separated)
+                  Search keywords
                 </label>
                 <input
                   type="text"
@@ -1546,7 +1546,7 @@ export default function DraftModule() {
                   placeholder="modern gate, 2 kanal, steel, fluted"
                 />
                 <span className="text-[11px] text-[var(--admin-text-muted)] block">
-                  Separate tags with commas. These help users search and filter designs.
+                  Separate search keywords with commas. These help users search and filter designs.
                 </span>
               </div>
 
