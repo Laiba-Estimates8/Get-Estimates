@@ -332,16 +332,19 @@ class HrPayrollService {
     final startMinute = (timing['startMinute'] as num?)?.toInt() ?? 0;
     final endHour = (timing['endHour'] as num?)?.toInt() ?? 18;
     final endMinute = (timing['endMinute'] as num?)?.toInt() ?? 0;
+    final graceMinutes = (timing['graceMinutes'] as num?)?.toInt() ?? 15;
 
     Timestamp checkInTs;
     Timestamp? checkOutTs;
-    if (status == AttendanceStatus.present) {
+    if (status == AttendanceStatus.present || status == AttendanceStatus.late) {
       final checkIn = DateTime(
         date.year,
         date.month,
         date.day,
         startHour,
-        startMinute,
+        status == AttendanceStatus.late
+            ? startMinute + graceMinutes + 1
+            : startMinute,
       );
       final checkOut = DateTime(
         date.year,
@@ -356,6 +359,14 @@ class HrPayrollService {
       checkInTs = Timestamp.fromDate(dayStart);
       checkOutTs = null;
     }
+    final isLateStatus = status == AttendanceStatus.late;
+    final lateFields = <String, Object?>{
+      'lateArrival': isLateStatus,
+      'lateCheckIn': isLateStatus,
+      'isLate': isLateStatus,
+      'lateArrivalFineAmount': isLateStatus ? 450 : 0,
+      'lateArrivalFineReason': isLateStatus ? 'Marked late by HR' : null,
+    };
 
     if (existing.docs.isEmpty) {
       await _db.collection('attendance').add({
@@ -366,6 +377,7 @@ class HrPayrollService {
         'status': status,
         'latitude': null,
         'longitude': null,
+        ...lateFields,
       });
       OfficeSuiteLogger.hr(
         'HrPayrollService upsertAttendanceByDate created userId=$userId date=$date status=$status',
@@ -399,6 +411,7 @@ class HrPayrollService {
       'checkIn': checkInTs,
       'checkOut': checkOutTs,
       'status': status,
+      ...lateFields,
     });
     OfficeSuiteLogger.hr(
       'HrPayrollService upsertAttendanceByDate updated docId=${docs.first.id} userId=$userId date=$date status=$status',
