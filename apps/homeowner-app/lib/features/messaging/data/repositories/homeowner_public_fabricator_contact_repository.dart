@@ -97,6 +97,9 @@ class HomeownerPublicFabricatorContactRepository {
                     senderId: (doc.data()['senderId'] ?? '').toString(),
                     text: (doc.data()['text'] ?? '').toString(),
                     createdAt: _dateTimeFromAny(doc.data()['createdAt']),
+                    messageType: (doc.data()['messageType'] ?? 'text')
+                        .toString(),
+                    imageBase64: (doc.data()['imageBase64'] ?? '').toString(),
                   ),
                 )
                 .toList(growable: false);
@@ -118,15 +121,21 @@ class HomeownerPublicFabricatorContactRepository {
     required String text,
     required String source,
     String sourceProjectId = '',
+    String messageType = 'text',
+    String imageBase64 = '',
   }) async {
     final homeowner = _auth.currentUser;
     final homeownerId = homeowner?.uid.trim() ?? '';
     final normalizedFabricatorId = fabricatorId.trim();
     final trimmedText = text.trim();
+    final normalizedImageBase64 = imageBase64.trim();
+    final normalizedType = messageType.trim().isEmpty
+        ? 'text'
+        : messageType.trim();
     if (homeownerId.isEmpty || normalizedFabricatorId.isEmpty) {
       throw StateError('Sign in again to continue.');
     }
-    if (trimmedText.isEmpty) {
+    if (trimmedText.isEmpty && normalizedImageBase64.isEmpty) {
       throw StateError('Write your message first.');
     }
 
@@ -205,7 +214,7 @@ class HomeownerPublicFabricatorContactRepository {
       'subscriptionContactAdminRequired':
           _boolFromAny(fabricatorData['subscriptionContactAdminRequired']) ??
           false,
-      'lastMessage': trimmedText,
+      'lastMessage': trimmedText.isNotEmpty ? trimmedText : 'Photo',
       'lastMessageSenderId': homeownerId,
       'lastMessageSenderRole': 'homeowner',
       'lastMessageAt': FieldValue.serverTimestamp(),
@@ -216,8 +225,11 @@ class HomeownerPublicFabricatorContactRepository {
       'threadId': threadId,
       'senderId': homeownerId,
       'senderRole': 'homeowner',
-      'text': trimmedText,
-      'messageType': 'text',
+      'text': trimmedText.isNotEmpty ? trimmedText : 'Photo',
+      'messageType': normalizedType,
+      if (normalizedImageBase64.isNotEmpty)
+        'imageBase64': normalizedImageBase64,
+      if (normalizedImageBase64.isNotEmpty) 'imageMime': 'image/jpeg',
       'createdAt': FieldValue.serverTimestamp(),
     });
     await batch.commit();

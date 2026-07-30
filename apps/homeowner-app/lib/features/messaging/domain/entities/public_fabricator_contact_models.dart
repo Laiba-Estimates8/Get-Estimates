@@ -4,12 +4,16 @@ class PublicFabricatorContactMessage {
     required this.senderId,
     required this.text,
     required this.createdAt,
+    required this.messageType,
+    required this.imageBase64,
   });
 
   final String id;
   final String senderId;
   final String text;
   final DateTime? createdAt;
+  final String messageType;
+  final String imageBase64;
 }
 
 class PublicFabricatorContactThreadView {

@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
@@ -6,10 +8,12 @@ import 'package:app/features/auth/application/use_cases/homeowner_auth_session_u
 import 'package:app/features/ai_chat/data/services/home_owner_ai_chat_client.dart';
 import 'package:app/features/messaging/data/repositories/homeowner_messaging_center.dart';
 import 'package:app/features/messaging/data/repositories/homeowner_support_chat_repository.dart';
+import 'package:app/features/messaging/data/support/bid_chat_image_encode.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
 /// Support chat backed by [support_threads] / [homeownerEnsureSupportThread].
@@ -40,6 +44,7 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
   List<HomeownerSupportChatMessage> _messages = [];
   bool _primed = false;
   bool _awaitingAiReply = false;
+  bool _sendingPhoto = false;
 
   String _threadId = '';
   String _chatTitle = 'Support';
@@ -126,6 +131,9 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
   List<HomeOwnerAiChatMessage> _historyForAi(String uid) {
     return _messages
         .map((message) {
+          if (message.messageType == kBidChatMessageTypeImage) {
+            return null;
+          }
           final senderId = message.senderId;
           final text = message.text.trim();
           if (text.isEmpty) return null;
@@ -164,6 +172,52 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
 
   Future<void> _send() async {
     await _sendText(_messageController.text);
+  }
+
+  Future<void> _pickAndSendPhoto() async {
+    if (_sendingPhoto || _threadId.isEmpty) return;
+    final uid = HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid;
+    if (uid == null || uid.isEmpty) return;
+
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 100,
+    );
+    if (picked == null || !mounted) return;
+
+    setState(() => _sendingPhoto = true);
+    try {
+      final b64 = await compressImageFileToBase64Jpeg(picked.path);
+      if (!mounted) return;
+      if (b64 == null) {
+        await AppMessagePopup.show(
+          context,
+          message:
+              'Image is still too large after compression. Try a smaller photo.',
+          isError: true,
+        );
+        return;
+      }
+      await _supportChatRepository.sendUserMessage(
+        threadId: _threadId,
+        senderId: uid,
+        text: kBidChatImagePlaceholderText,
+        messageType: kBidChatMessageTypeImage,
+        imageBase64: b64,
+      );
+    } catch (e) {
+      if (mounted) {
+        await AppMessagePopup.show(
+          context,
+          message: 'Could not send photo: $e',
+          isError: true,
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _sendingPhoto = false);
+      }
+    }
   }
 
   Future<void> _sendText(String rawText) async {
@@ -272,17 +326,33 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
                         final senderId = message.senderId;
                         final text = message.text;
                         final designSuggestions = message.designSuggestions;
+                        final isImage =
+                            message.messageType == kBidChatMessageTypeImage &&
+                            message.imageBase64.trim().isNotEmpty;
+                        Uint8List? imageBytes;
+                        if (isImage) {
+                          try {
+                            imageBytes = base64Decode(message.imageBase64);
+                          } catch (_) {}
+                        }
+                        final visibleText =
+                            isImage &&
+                                text.trim() == kBidChatImagePlaceholderText
+                            ? ''
+                            : text;
                         final isMe = senderId == uid;
                         return isMe
                             ? _rightBubble(
                                 data,
-                                text,
+                                visibleText,
                                 _timeLabel(message.createdAt),
+                                imageBytes: imageBytes,
                               )
                             : _leftSupportBubble(
                                 data,
-                                message: text,
+                                message: visibleText,
                                 time: _timeLabel(message.createdAt),
+                                imageBytes: imageBytes,
                                 designSuggestions: designSuggestions,
                               );
                       })(),
@@ -507,6 +577,7 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
     ResponsivePageData data, {
     required String message,
     required String time,
+    Uint8List? imageBytes,
     List<HomeownerSupportChatDesignSuggestion> designSuggestions =
         const <HomeownerSupportChatDesignSuggestion>[],
   }) {
@@ -560,9 +631,12 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
                       bottomRight: Radius.circular(data.sr(22)),
                     ),
                   ),
-                  child: Text(
-                    message,
-                    style: TextStyle(
+                  child: _bubbleBody(
+                    context,
+                    data,
+                    message: message,
+                    imageBytes: imageBytes,
+                    textStyle: TextStyle(
                       color: isDark
                           ? AppColors.darkText
                           : const Color(0xFF32433B),
@@ -597,7 +671,12 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
     );
   }
 
-  Widget _rightBubble(ResponsivePageData data, String text, String time) {
+  Widget _rightBubble(
+    ResponsivePageData data,
+    String text,
+    String time, {
+    Uint8List? imageBytes,
+  }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Align(
       alignment: Alignment.centerRight,
@@ -620,9 +699,12 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
                   bottomRight: Radius.circular(data.sr(22)),
                 ),
               ),
-              child: Text(
-                text,
-                style: TextStyle(
+              child: _bubbleBody(
+                context,
+                data,
+                message: text,
+                imageBytes: imageBytes,
+                textStyle: TextStyle(
                   color: Colors.white,
                   fontSize: data.sp(13).clamp(12.0, 13.0),
                   fontWeight: FontWeight.w600,
@@ -646,6 +728,45 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
           ],
         ],
       ),
+    );
+  }
+
+  Widget _bubbleBody(
+    BuildContext context,
+    ResponsivePageData data, {
+    required String message,
+    Uint8List? imageBytes,
+    required TextStyle textStyle,
+  }) {
+    final bytes = imageBytes;
+    final hasImage = bytes != null && bytes.isNotEmpty;
+    final hasText = message.trim().isNotEmpty;
+    if (!hasImage && !hasText) {
+      return Text('…', style: textStyle);
+    }
+    final maxWidth = data.sx(220).clamp(160.0, 280.0);
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final cacheSide = (maxWidth * 2 * dpr).round().clamp(1, 4096);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (hasImage)
+          ClipRRect(
+            borderRadius: BorderRadius.circular(data.sr(12)),
+            child: Image.memory(
+              bytes,
+              width: maxWidth,
+              fit: BoxFit.cover,
+              cacheWidth: cacheSide,
+              cacheHeight: cacheSide,
+              gaplessPlayback: true,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            ),
+          ),
+        if (hasImage && hasText) SizedBox(height: data.sy(8)),
+        if (hasText) Text(message, style: textStyle),
+      ],
     );
   }
 
@@ -685,6 +806,32 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
         ),
         child: Row(
           children: [
+            InkWell(
+              onTap: _sendingPhoto ? null : _pickAndSendPhoto,
+              borderRadius: BorderRadius.circular(data.sr(999)),
+              child: Padding(
+                padding: EdgeInsets.all(data.sr(7)),
+                child: _sendingPhoto
+                    ? SizedBox(
+                        width: data.sr(18),
+                        height: data.sr(18),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: isDark
+                              ? AppColors.darkMutedText
+                              : AppColors.primaryGrStart,
+                        ),
+                      )
+                    : Icon(
+                        Icons.attach_file_rounded,
+                        color: isDark
+                            ? AppColors.darkMutedText
+                            : AppColors.primaryGrStart,
+                        size: data.sr(20),
+                      ),
+              ),
+            ),
+            SizedBox(width: data.sx(4)),
             Expanded(
               child: TextField(
                 controller: _messageController,

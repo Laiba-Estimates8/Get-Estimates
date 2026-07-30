@@ -83,6 +83,9 @@ class PublicLeadChatRepository {
                     senderId: (doc.data()['senderId'] ?? '').toString(),
                     text: (doc.data()['text'] ?? '').toString(),
                     createdAt: _dateTimeFromAny(doc.data()['createdAt']),
+                    messageType: (doc.data()['messageType'] ?? 'text')
+                        .toString(),
+                    imageBase64: (doc.data()['imageBase64'] ?? '').toString(),
                   ),
                 )
                 .toList(growable: false);

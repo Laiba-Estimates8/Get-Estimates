@@ -85,12 +85,16 @@ class HomeownerSupportChatMessage {
     required this.senderId,
     required this.text,
     required this.createdAt,
+    required this.messageType,
+    required this.imageBase64,
     this.designSuggestions = const <HomeownerSupportChatDesignSuggestion>[],
   });
 
   final String senderId;
   final String text;
   final DateTime? createdAt;
+  final String messageType;
+  final String imageBase64;
   final List<HomeownerSupportChatDesignSuggestion> designSuggestions;
 
   factory HomeownerSupportChatMessage.fromFirestore(Map<String, dynamic> map) {
@@ -99,6 +103,8 @@ class HomeownerSupportChatMessage {
       senderId: (map['senderId'] ?? '').toString(),
       text: (map['text'] ?? '').toString(),
       createdAt: (map['createdAt'] as Timestamp?)?.toDate(),
+      messageType: (map['messageType'] ?? 'text').toString(),
+      imageBase64: (map['imageBase64'] ?? '').toString(),
       designSuggestions: rawSuggestions is! List
           ? const <HomeownerSupportChatDesignSuggestion>[]
           : rawSuggestions
@@ -140,13 +146,23 @@ class HomeownerSupportChatRepository {
     required String threadId,
     required String senderId,
     required String text,
+    String messageType = 'text',
+    String imageBase64 = '',
   }) async {
     final threadRef = _firestore.collection('support_threads').doc(threadId);
     final msgRef = threadRef.collection('messages').doc();
+    final normalizedType = messageType.trim().isEmpty
+        ? 'text'
+        : messageType.trim();
+    final normalizedImageBase64 = imageBase64.trim();
     final batch = _firestore.batch();
     batch.set(msgRef, {
       'senderId': senderId,
       'text': text,
+      'messageType': normalizedType,
+      if (normalizedImageBase64.isNotEmpty)
+        'imageBase64': normalizedImageBase64,
+      if (normalizedImageBase64.isNotEmpty) 'imageMime': 'image/jpeg',
       'createdAt': FieldValue.serverTimestamp(),
     });
     batch.set(threadRef, {

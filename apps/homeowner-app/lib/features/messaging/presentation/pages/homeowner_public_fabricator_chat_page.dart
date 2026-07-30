@@ -1,14 +1,18 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/features/messaging/data/repositories/homeowner_public_fabricator_contact_repository.dart';
+import 'package:app/features/messaging/data/support/bid_chat_image_encode.dart';
 import 'package:app/features/messaging/domain/entities/public_fabricator_contact_models.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
 class HomeownerPublicFabricatorChatPage extends StatefulWidget {
@@ -38,6 +42,7 @@ class _HomeownerPublicFabricatorChatPageState
   Stream<PublicFabricatorContactThreadView?>? _threadStream;
   bool _routeParsed = false;
   bool _sending = false;
+  bool _sendingPhoto = false;
 
   @override
   void didChangeDependencies() {
@@ -83,7 +88,7 @@ class _HomeownerPublicFabricatorChatPageState
     final homeownerId =
         HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid ?? '';
     final text = _controller.text.trim();
-    if (_sending || homeownerId.isEmpty || text.isEmpty) {
+    if (_sending || _sendingPhoto || homeownerId.isEmpty || text.isEmpty) {
       return;
     }
     setState(() => _sending = true);
@@ -110,6 +115,64 @@ class _HomeownerPublicFabricatorChatPageState
     } finally {
       if (mounted) {
         setState(() => _sending = false);
+      }
+    }
+  }
+
+  Future<void> _pickAndSendPhoto() async {
+    final homeownerId =
+        HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid ?? '';
+    if (_sending || _sendingPhoto || homeownerId.isEmpty) {
+      return;
+    }
+
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 100,
+    );
+    if (picked == null || !mounted) {
+      return;
+    }
+
+    setState(() => _sendingPhoto = true);
+    try {
+      final b64 = await compressImageFileToBase64Jpeg(picked.path);
+      if (!mounted) {
+        return;
+      }
+      if (b64 == null) {
+        await AppMessagePopup.show(
+          context,
+          title: 'Photo not sent',
+          message:
+              'Image is still too large after compression. Try a smaller photo.',
+          isError: true,
+        );
+        return;
+      }
+      await _repository.sendMessage(
+        fabricatorId: _fabricatorId,
+        fabricatorName: _fabricatorName,
+        companyName: _companyName,
+        avatarUrl: _avatarUrl,
+        text: kBidChatImagePlaceholderText,
+        source: _source,
+        sourceProjectId: _sourceProjectId,
+        messageType: kBidChatMessageTypeImage,
+        imageBase64: b64,
+      );
+    } catch (error) {
+      if (mounted) {
+        await AppMessagePopup.show(
+          context,
+          title: 'Photo not sent',
+          message: '$error',
+          isError: true,
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _sendingPhoto = false);
       }
     }
   }
@@ -174,8 +237,6 @@ class _HomeownerPublicFabricatorChatPageState
             if (messages.isNotEmpty) {
               _scrollToBottom();
             }
-            final fabricatorReplyEnabled =
-                thread?.fabricatorReplyEnabled ?? false;
             return Column(
               children: [
                 _buildHeader(
@@ -184,33 +245,6 @@ class _HomeownerPublicFabricatorChatPageState
                   title: thread?.fabricatorName ?? _fabricatorName,
                   avatarUrl: thread?.avatarUrl ?? _avatarUrl,
                 ),
-                if (!fabricatorReplyEnabled)
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      data.sx(20),
-                      data.sy(12),
-                      data.sx(20),
-                      0,
-                    ),
-                    child: Container(
-                      width: double.infinity,
-                      padding: EdgeInsets.all(data.sx(12)),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFF7E6),
-                        borderRadius: BorderRadius.circular(data.sr(14)),
-                        border: Border.all(color: const Color(0xFFF6C453)),
-                      ),
-                      child: Text(
-                        'You can send the first message. The fabricator can read it now, but replies may stay locked until their subscription is active.',
-                        style: TextStyle(
-                          color: const Color(0xFF7A5A00),
-                          fontSize: data.sp(12.5).clamp(11.5, 13.0),
-                          height: 1.35,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
                 Expanded(
                   child: messages.isEmpty
                       ? Center(
@@ -239,23 +273,41 @@ class _HomeownerPublicFabricatorChatPageState
                           itemBuilder: (context, index) {
                             final message = messages[index];
                             final isMe = message.senderId == currentUserId;
+                            final isImage =
+                                message.messageType ==
+                                    kBidChatMessageTypeImage &&
+                                message.imageBase64.trim().isNotEmpty;
+                            Uint8List? imageBytes;
+                            if (isImage) {
+                              try {
+                                imageBytes = base64Decode(message.imageBase64);
+                              } catch (_) {}
+                            }
+                            final visibleText =
+                                isImage &&
+                                    message.text.trim() ==
+                                        kBidChatImagePlaceholderText
+                                ? ''
+                                : message.text;
                             return Padding(
                               padding: EdgeInsets.only(bottom: data.sy(16)),
                               child: isMe
                                   ? _rightBubble(
                                       data,
-                                      text: message.text,
+                                      text: visibleText,
                                       time: _timeLabel(message.createdAt),
+                                      imageBytes: imageBytes,
                                     )
                                   : _leftBubble(
                                       data,
                                       peerTitle:
                                           thread?.fabricatorName ??
                                           _fabricatorName,
-                                      message: message.text,
+                                      message: visibleText,
                                       time: _timeLabel(message.createdAt),
                                       avatarUrl:
                                           thread?.avatarUrl ?? _avatarUrl,
+                                      imageBytes: imageBytes,
                                     ),
                             );
                           },
@@ -366,6 +418,7 @@ class _HomeownerPublicFabricatorChatPageState
     required String message,
     required String time,
     required String avatarUrl,
+    Uint8List? imageBytes,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Row(
@@ -424,9 +477,12 @@ class _HomeownerPublicFabricatorChatPageState
                     bottomRight: Radius.circular(data.sr(20)),
                   ),
                 ),
-                child: Text(
-                  message,
-                  style: TextStyle(
+                child: _bubbleBody(
+                  context,
+                  data,
+                  message: message,
+                  imageBytes: imageBytes,
+                  textStyle: TextStyle(
                     color: isDark
                         ? AppColors.darkText
                         : const Color(0xFF646464),
@@ -457,6 +513,7 @@ class _HomeownerPublicFabricatorChatPageState
     ResponsivePageData data, {
     required String text,
     required String time,
+    Uint8List? imageBytes,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Align(
@@ -477,9 +534,12 @@ class _HomeownerPublicFabricatorChatPageState
                 bottomRight: Radius.circular(data.sr(20)),
               ),
             ),
-            child: Text(
-              text,
-              style: TextStyle(
+            child: _bubbleBody(
+              context,
+              data,
+              message: text,
+              imageBytes: imageBytes,
+              textStyle: TextStyle(
                 color: isDark ? AppColors.darkText : const Color(0xFF646464),
                 fontSize: data.sp(14).clamp(13.0, 14.0),
                 fontWeight: FontWeight.w500,
@@ -500,8 +560,49 @@ class _HomeownerPublicFabricatorChatPageState
     );
   }
 
+  Widget _bubbleBody(
+    BuildContext context,
+    ResponsivePageData data, {
+    required String message,
+    Uint8List? imageBytes,
+    required TextStyle textStyle,
+  }) {
+    final bytes = imageBytes;
+    final hasImage = bytes != null && bytes.isNotEmpty;
+    final hasText = message.trim().isNotEmpty;
+    if (!hasImage && !hasText) {
+      return Text('...', style: textStyle);
+    }
+    final maxWidth = data.sx(220).clamp(160.0, 280.0);
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final cacheSide = (maxWidth * 2 * dpr).round().clamp(1, 4096);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (hasImage)
+          ClipRRect(
+            borderRadius: BorderRadius.circular(data.sr(12)),
+            child: Image.memory(
+              bytes,
+              width: maxWidth,
+              fit: BoxFit.cover,
+              cacheWidth: cacheSide,
+              cacheHeight: cacheSide,
+              gaplessPlayback: true,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            ),
+          ),
+        if (hasImage && hasText) SizedBox(height: data.sy(8)),
+        if (hasText) Text(message, style: textStyle),
+      ],
+    );
+  }
+
   Widget _buildComposer(ResponsivePageData data) {
-    final canSend = _controller.text.trim().isNotEmpty && !_sending;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final canSend =
+        _controller.text.trim().isNotEmpty && !_sending && !_sendingPhoto;
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
@@ -510,9 +611,9 @@ class _HomeownerPublicFabricatorChatPageState
         data.sx(20),
         data.bottomOffset + data.sy(12),
       ),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkSurface : Colors.white,
+        boxShadow: const [
           BoxShadow(
             color: Color(0x1A224630),
             blurRadius: 7.7,
@@ -528,10 +629,35 @@ class _HomeownerPublicFabricatorChatPageState
               padding: EdgeInsets.symmetric(horizontal: data.sx(12)),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(data.sr(24)),
-                border: Border.all(color: const Color(0xFFE6E6E6)),
+                border: Border.all(
+                  color: isDark
+                      ? AppColors.darkBorder
+                      : const Color(0xFFE6E6E6),
+                ),
               ),
               child: Row(
                 children: [
+                  InkWell(
+                    onTap: _sendingPhoto ? null : _pickAndSendPhoto,
+                    borderRadius: BorderRadius.circular(data.sr(999)),
+                    child: Padding(
+                      padding: EdgeInsets.only(right: data.sx(8)),
+                      child: _sendingPhoto
+                          ? SizedBox(
+                              width: data.sr(18),
+                              height: data.sr(18),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: AppColors.primaryGrStart,
+                              ),
+                            )
+                          : Icon(
+                              Icons.attach_file_rounded,
+                              size: data.sr(19),
+                              color: AppColors.primaryGrStart,
+                            ),
+                    ),
+                  ),
                   Expanded(
                     child: TextField(
                       controller: _controller,
@@ -539,7 +665,9 @@ class _HomeownerPublicFabricatorChatPageState
                       textInputAction: TextInputAction.send,
                       onSubmitted: (_) => _send(),
                       style: TextStyle(
-                        color: const Color(0xFF646464),
+                        color: isDark
+                            ? AppColors.darkText
+                            : const Color(0xFF646464),
                         fontSize: data.sp(12).clamp(11.0, 12.0),
                         fontWeight: FontWeight.w500,
                       ),

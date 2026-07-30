@@ -122,117 +122,56 @@ class _HomeOwnerHelpPageState extends State<HomeOwnerHelpPage> {
                   children: [
                     _buildTopBar(context, data),
                     SizedBox(height: data.sy(28)),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: InkWell(
-                            onTap: () => AppRouter.push(
-                              context,
-                              AppRouter.homeOwnerAiChat,
+                    InkWell(
+                      onTap: () async {
+                        if (!HomeownerAuthGate.isAuthenticated) {
+                          await HomeownerAuthGate.requireAuth(
+                            context,
+                            intent: const HomeownerAuthIntent(
+                              routeName: AppRouter.homeOwnerLiveChat,
+                              fallbackRouteName: AppRouter.homeOwnerHelp,
                             ),
-                            borderRadius: BorderRadius.circular(data.sr(14)),
-                            child: Container(
-                              height: data.sy(50).clamp(46.0, 52.0),
-                              decoration: BoxDecoration(
-                                color: isDark
-                                    ? AppColors.darkSurface
-                                    : Colors.white,
-                                borderRadius: BorderRadius.circular(
-                                  data.sr(14),
-                                ),
-                              ),
-                              child: Center(
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.smart_toy_outlined,
-                                      color: AppColors.primaryGrStart,
-                                      size: data.sr(16),
-                                    ),
-                                    SizedBox(width: data.sx(6)),
-                                    Flexible(
-                                      child: Text(
-                                        'AI assistant',
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: AppColors.primaryGrStart,
-                                          fontWeight: FontWeight.w600,
-                                          fontSize: data
-                                              .sp(13)
-                                              .clamp(11.0, 13.0),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
+                            message:
+                                'Enter your phone number to chat with live support.',
+                          );
+                          return;
+                        }
+                        if (!context.mounted) return;
+                        AppRouter.push(context, AppRouter.homeOwnerLiveChat);
+                      },
+                      borderRadius: BorderRadius.circular(data.sr(14)),
+                      child: Container(
+                        width: double.infinity,
+                        height: data.sy(50).clamp(46.0, 52.0),
+                        decoration: BoxDecoration(
+                          color: isDark ? AppColors.darkSurface : Colors.white,
+                          borderRadius: BorderRadius.circular(data.sr(14)),
                         ),
-                        SizedBox(width: data.sx(10)),
-                        Expanded(
-                          child: InkWell(
-                            onTap: () async {
-                              if (!HomeownerAuthGate.isAuthenticated) {
-                                await HomeownerAuthGate.requireAuth(
-                                  context,
-                                  intent: const HomeownerAuthIntent(
-                                    routeName: AppRouter.homeOwnerLiveChat,
-                                    fallbackRouteName: AppRouter.homeOwnerHelp,
+                        child: Center(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.headset_mic_outlined,
+                                color: AppColors.primaryGrStart,
+                                size: data.sr(16),
+                              ),
+                              SizedBox(width: data.sx(6)),
+                              Flexible(
+                                child: Text(
+                                  'Live support chat',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: AppColors.primaryGrStart,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: data.sp(13).clamp(11.0, 13.0),
                                   ),
-                                  message:
-                                      'Enter your phone number to chat with live support.',
-                                );
-                                return;
-                              }
-                              if (!context.mounted) return;
-                              AppRouter.push(
-                                context,
-                                AppRouter.homeOwnerLiveChat,
-                              );
-                            },
-                            borderRadius: BorderRadius.circular(data.sr(14)),
-                            child: Container(
-                              height: data.sy(50).clamp(46.0, 52.0),
-                              decoration: BoxDecoration(
-                                color: isDark
-                                    ? AppColors.darkSurface
-                                    : Colors.white,
-                                borderRadius: BorderRadius.circular(
-                                  data.sr(14),
                                 ),
                               ),
-                              child: Center(
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.headset_mic_outlined,
-                                      color: AppColors.primaryGrStart,
-                                      size: data.sr(16),
-                                    ),
-                                    SizedBox(width: data.sx(6)),
-                                    Flexible(
-                                      child: Text(
-                                        'Live support chat',
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: AppColors.primaryGrStart,
-                                          fontWeight: FontWeight.w600,
-                                          fontSize: data
-                                              .sp(13)
-                                              .clamp(11.0, 13.0),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
+                            ],
                           ),
                         ),
-                      ],
+                      ),
                     ),
                     SizedBox(height: data.sy(28)),
                     Text(
