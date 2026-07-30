@@ -155,7 +155,9 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
         parseNum: _num,
       );
       final commission = canHaveCommission ? _num(log['commission']) : 0.0;
-      final lateFee = resolvedLateFine(lateCount: attendanceMetrics.late);
+      final lateFee = log.containsKey('lateFee')
+          ? _num(log['lateFee'])
+          : resolvedLateFine(lateCount: attendanceMetrics.late);
       final leaveFine = _num(log['leaveFine']);
       final breakFine = log.containsKey('breakFine')
           ? _num(log['breakFine'])
@@ -204,16 +206,16 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
       final excel = Excel.createExcel();
       excel.rename('Sheet1', 'Salary Report');
       final sheet = excel['Salary Report'];
-      sheet.setColumnWidth(0, 24);
-      sheet.setColumnWidth(1, 22);
-      sheet.setColumnWidth(2, 10);
-      sheet.setColumnWidth(3, 10);
-      sheet.setColumnWidth(4, 13);
-      sheet.setColumnWidth(5, 15);
-      sheet.setColumnWidth(6, 15);
-      sheet.setColumnWidth(7, 16);
-      sheet.setColumnWidth(8, 26);
-      sheet.setColumnWidth(9, 18);
+      sheet.setColumnWidth(0, 22);
+      sheet.setColumnWidth(1, 24);
+      sheet.setColumnWidth(2, 28);
+      sheet.setColumnWidth(3, 18);
+      sheet.setColumnWidth(4, 10);
+      sheet.setColumnWidth(5, 10);
+      sheet.setColumnWidth(6, 13);
+      sheet.setColumnWidth(7, 15);
+      sheet.setColumnWidth(8, 15);
+      sheet.setColumnWidth(9, 16);
       sheet.setColumnWidth(10, 15);
       sheet.setRowHeight(0, 28);
       sheet.setRowHeight(1, 24);
@@ -349,16 +351,16 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
       ]);
       sheet.appendRow([]);
       sheet.appendRow([
-        TextCellValue('Employee Name'),
         TextCellValue('Employee ID'),
+        TextCellValue('Employee Name'),
+        TextCellValue('Department'),
+        TextCellValue('CNIC'),
         TextCellValue('Late'),
         TextCellValue('Absent'),
         TextCellValue('Attendance'),
         TextCellValue('Base Salary'),
         TextCellValue('Fine'),
         TextCellValue('Deduction'),
-        TextCellValue('Department'),
-        TextCellValue('CNIC'),
         TextCellValue('Net Pay'),
       ]);
       _styleCells(sheet, 2, [0, 2, 4], metaLabelStyle);
@@ -367,23 +369,23 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
 
       for (final row in rows) {
         sheet.appendRow([
-          TextCellValue(row.employeeName),
           TextCellValue(row.employeeId),
+          TextCellValue(row.employeeName),
+          TextCellValue(row.department),
+          TextCellValue(row.cnic.isEmpty ? '-' : row.cnic),
           IntCellValue(row.late),
           IntCellValue(row.absent),
           IntCellValue(row.attendance),
           DoubleCellValue(row.baseSalary),
           DoubleCellValue(row.fine),
           DoubleCellValue(row.deduction),
-          TextCellValue(row.department),
-          TextCellValue(row.cnic.isEmpty ? '-' : row.cnic),
           DoubleCellValue(row.netPay),
         ]);
       }
       for (var rowIndex = 5; rowIndex < rows.length + 5; rowIndex++) {
-        _styleCells(sheet, rowIndex, [0, 1, 8, 9], textStyle);
-        _styleCells(sheet, rowIndex, [2, 3, 4], numberStyle);
-        _styleCells(sheet, rowIndex, [5, 6, 7, 10], moneyStyle);
+        _styleCells(sheet, rowIndex, [0, 1, 2, 3], textStyle);
+        _styleCells(sheet, rowIndex, [4, 5, 6], numberStyle);
+        _styleCells(sheet, rowIndex, [7, 8, 9, 10], moneyStyle);
       }
 
       final totalBaseSalary = rows.fold<double>(
@@ -407,16 +409,16 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
         TextCellValue(''),
         TextCellValue(''),
         TextCellValue(''),
+        TextCellValue(''),
+        TextCellValue(''),
         DoubleCellValue(totalBaseSalary),
         DoubleCellValue(totalFine),
         DoubleCellValue(totalDeduction),
-        TextCellValue(''),
-        TextCellValue(''),
         DoubleCellValue(totalNetPay),
       ]);
       sheet.setRowHeight(totalRowIndex, 24);
-      _styleCells(sheet, totalRowIndex, [0, 1, 2, 3, 4, 8, 9], totalStyle);
-      _styleCells(sheet, totalRowIndex, [5, 6, 7, 10], totalMoneyStyle);
+      _styleCells(sheet, totalRowIndex, [0, 1, 2, 3, 4, 5, 6], totalStyle);
+      _styleCells(sheet, totalRowIndex, [7, 8, 9, 10], totalMoneyStyle);
 
       excel.save(
         fileName: 'salary_report_${_safeFileName(_monthLabel(_month))}.xlsx',
@@ -455,7 +457,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
         'dd MMM yyyy, hh:mm a',
       ).format(DateTime.now());
 
-      final widths = <double>[24, 22, 10, 10, 13, 15, 15, 16, 26, 18, 15];
+      final widths = <double>[22, 24, 28, 18, 10, 10, 13, 15, 15, 16, 15];
       for (var index = 0; index < widths.length; index++) {
         sheet.setColumnWidth(index, widths[index]);
       }
@@ -719,16 +721,16 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
 
       const tableHeaderRow = 9;
       final headers = [
-        'Employee Name',
         'Employee ID',
+        'Employee Name',
+        'Department',
+        'CNIC',
         'Late',
         'Absent',
         'Attendance',
         'Base Salary',
         'Fine',
         'Deduction',
-        'Department',
-        'CNIC',
         'Net Pay',
       ];
       for (var columnIndex = 0; columnIndex < headers.length; columnIndex++) {
@@ -750,65 +752,65 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
           sheet,
           rowIndex,
           0,
-          TextCellValue(row.employeeName),
+          TextCellValue(row.employeeId),
           textStyle,
         );
         _setStyledCell(
           sheet,
           rowIndex,
           1,
-          TextCellValue(row.employeeId),
+          TextCellValue(row.employeeName),
           textStyle,
         );
-        _setStyledCell(sheet, rowIndex, 2, IntCellValue(row.late), numberStyle);
         _setStyledCell(
           sheet,
           rowIndex,
-          3,
-          IntCellValue(row.absent),
-          numberStyle,
-        );
-        _setStyledCell(
-          sheet,
-          rowIndex,
-          4,
-          IntCellValue(row.attendance),
-          numberStyle,
-        );
-        _setStyledCell(
-          sheet,
-          rowIndex,
-          5,
-          DoubleCellValue(row.baseSalary),
-          moneyStyle,
-        );
-        _setStyledCell(
-          sheet,
-          rowIndex,
-          6,
-          DoubleCellValue(row.fine),
-          moneyStyle,
-        );
-        _setStyledCell(
-          sheet,
-          rowIndex,
-          7,
-          DoubleCellValue(row.deduction),
-          moneyStyle,
-        );
-        _setStyledCell(
-          sheet,
-          rowIndex,
-          8,
+          2,
           TextCellValue(row.department),
           textStyle,
         );
         _setStyledCell(
           sheet,
           rowIndex,
-          9,
+          3,
           TextCellValue(row.cnic.isEmpty ? '-' : row.cnic),
           textStyle,
+        );
+        _setStyledCell(sheet, rowIndex, 4, IntCellValue(row.late), numberStyle);
+        _setStyledCell(
+          sheet,
+          rowIndex,
+          5,
+          IntCellValue(row.absent),
+          numberStyle,
+        );
+        _setStyledCell(
+          sheet,
+          rowIndex,
+          6,
+          IntCellValue(row.attendance),
+          numberStyle,
+        );
+        _setStyledCell(
+          sheet,
+          rowIndex,
+          7,
+          DoubleCellValue(row.baseSalary),
+          moneyStyle,
+        );
+        _setStyledCell(
+          sheet,
+          rowIndex,
+          8,
+          DoubleCellValue(row.fine),
+          moneyStyle,
+        );
+        _setStyledCell(
+          sheet,
+          rowIndex,
+          9,
+          DoubleCellValue(row.deduction),
+          moneyStyle,
         );
         _setStyledCell(
           sheet,
@@ -835,25 +837,25 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
         TextCellValue('${rows.length} employees'),
         totalStyle,
       );
-      _styleCells(sheet, totalRowIndex, [2, 3, 4, 8, 9], totalStyle);
+      _styleCells(sheet, totalRowIndex, [2, 3, 4, 5, 6], totalStyle);
       _setStyledCell(
         sheet,
         totalRowIndex,
-        5,
+        7,
         DoubleCellValue(totalBaseSalary),
         totalMoneyStyle,
       );
       _setStyledCell(
         sheet,
         totalRowIndex,
-        6,
+        8,
         DoubleCellValue(totalFine),
         totalMoneyStyle,
       );
       _setStyledCell(
         sheet,
         totalRowIndex,
-        7,
+        9,
         DoubleCellValue(totalDeduction),
         totalMoneyStyle,
       );
@@ -1549,11 +1551,13 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                                       ? _num(log['commission'])
                                                       : 0.0;
                                                   final lateFee =
-                                                      resolvedLateFine(
-                                                        lateCount:
-                                                            attendanceMetrics
-                                                                .late,
-                                                      );
+                                                      log.containsKey('lateFee')
+                                                      ? _num(log['lateFee'])
+                                                      : resolvedLateFine(
+                                                          lateCount:
+                                                              attendanceMetrics
+                                                                  .late,
+                                                        );
                                                   final leaveFine = _num(
                                                     log['leaveFine'],
                                                   );
@@ -2003,6 +2007,11 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                     color: Color(0xFF2E7D32),
                                   ),
                                   _AttendanceStatusOption(
+                                    status: AttendanceStatus.late,
+                                    label: 'Late',
+                                    color: Color(0xFFE06A1B),
+                                  ),
+                                  _AttendanceStatusOption(
                                     status: AttendanceStatus.absent,
                                     label: 'Absent',
                                     color: Color(0xFFC62828),
@@ -2193,9 +2202,8 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                           _numField(
                             controller: lateFeeCtrl,
                             label: 'Late Fees',
-                            enabled: false,
                             helperText:
-                                'Auto-calculated from backend late attendance: PKR 450 per late day.',
+                                'Editable. Default is PKR 450 per late day from attendance.',
                           ),
                           const SizedBox(height: 10),
                           _numField(
@@ -2340,6 +2348,10 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                               const Color(
                                                 0xFF2E7D32,
                                               ).withValues(alpha: 0.2),
+                                            AttendanceStatus.late =>
+                                              const Color(
+                                                0xFFE06A1B,
+                                              ).withValues(alpha: 0.18),
                                             AttendanceStatus.absent =>
                                               const Color(
                                                 0xFFC62828,
@@ -2355,6 +2367,8 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                         : switch (st) {
                                             AttendanceStatus.present =>
                                               const Color(0xFF2E7D32),
+                                            AttendanceStatus.late =>
+                                              const Color(0xFFE06A1B),
                                             AttendanceStatus.absent =>
                                               const Color(0xFFC62828),
                                             AttendanceStatus.leave =>
@@ -2366,11 +2380,23 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                         : switch (st) {
                                             AttendanceStatus.present =>
                                               const Color(0xFF2E7D32),
+                                            AttendanceStatus.late =>
+                                              const Color(0xFFE06A1B),
                                             AttendanceStatus.absent =>
                                               const Color(0xFFC62828),
                                             AttendanceStatus.leave =>
                                               const Color(0xFF1565C0),
                                             _ => AppColors.textSecondary,
+                                          };
+                                    final statusLabel = isOffDay
+                                        ? 'Off day'
+                                        : switch (st) {
+                                            AttendanceStatus.present =>
+                                              'Present',
+                                            AttendanceStatus.late => 'Late',
+                                            AttendanceStatus.absent => 'Absent',
+                                            AttendanceStatus.leave => 'Leave',
+                                            _ => 'Tap to mark',
                                           };
                                     final hasStatus = st != null || isOffDay;
                                     return TweenAnimationBuilder<double>(
@@ -2456,7 +2482,42 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                                       color: text,
                                                     ),
                                               ),
-                                              if (st != null) ...[
+                                              const SizedBox(height: 5),
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 6,
+                                                      vertical: 3,
+                                                    ),
+                                                decoration: BoxDecoration(
+                                                  color: Colors.white
+                                                      .withValues(alpha: 0.76),
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                        999,
+                                                      ),
+                                                  border: Border.all(
+                                                    color: text.withValues(
+                                                      alpha: 0.18,
+                                                    ),
+                                                  ),
+                                                ),
+                                                child: Text(
+                                                  statusLabel,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: AppText.label.copyWith(
+                                                    fontSize: 9,
+                                                    height: 1,
+                                                    color: text,
+                                                    fontWeight: FontWeight.w800,
+                                                  ),
+                                                ),
+                                              ),
+                                              if (pendingUpdates.containsKey(
+                                                day,
+                                              )) ...[
                                                 const SizedBox(height: 4),
                                                 Container(
                                                   width: 18,
@@ -2491,6 +2552,10 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                     _LegendItem(
                                       label: 'Present',
                                       color: Color(0xFF2E7D32),
+                                    ),
+                                    _LegendItem(
+                                      label: 'Late',
+                                      color: Color(0xFFE06A1B),
                                     ),
                                     _LegendItem(
                                       label: 'Absent',
@@ -2729,6 +2794,9 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
     if (s == AttendanceStatus.present.toLowerCase() ||
         s == AttendanceStatus.onDuty.toLowerCase()) {
       return AttendanceStatus.present;
+    }
+    if (s == AttendanceStatus.late.toLowerCase() || s == 'latearrival') {
+      return AttendanceStatus.late;
     }
     if (s == AttendanceStatus.absent.toLowerCase()) {
       return AttendanceStatus.absent;

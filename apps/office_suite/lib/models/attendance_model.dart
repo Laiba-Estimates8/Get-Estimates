@@ -4,10 +4,11 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 abstract class AttendanceStatus {
   static const onDuty = 'OnDuty'; // auto on login — currently working
   static const present = 'Present'; // checked out / day complete
+  static const late = 'Late'; // HR/manual or late check-in
   static const absent = 'Absent'; // HR marks or no login
   static const leave = 'Leave'; // HR marks leave
 
-  static const all = [onDuty, present, absent, leave];
+  static const all = [onDuty, present, late, absent, leave];
 }
 
 class AttendanceModel {
