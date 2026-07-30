@@ -41,7 +41,7 @@ class PayslipPdfService {
         build: (context) => pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.stretch,
           children: [
-            _header(logo, _payPeriodLabel(month)),
+            _header(logo, _payMonthLabel(month)),
             pw.SizedBox(height: 22),
             _employeeCard(employeeName, employeeId, _departmentLabel(role)),
             pw.SizedBox(height: 18),
@@ -381,7 +381,7 @@ class PayslipPdfService {
       .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
       .replaceAll(RegExp(r'^_+|_+$'), '');
 
-  String _payPeriodLabel(String monthKey) {
+  String _payMonthLabel(String monthKey) {
     final parts = monthKey.split('-');
     if (parts.length != 2) return monthKey;
     final year = int.tryParse(parts[0]);
@@ -389,12 +389,7 @@ class PayslipPdfService {
     if (year == null || month == null || month < 1 || month > 12) {
       return monthKey;
     }
-    final start = DateTime(year, month, 1);
-    final monthEnd = DateTime(year, month + 1, 0);
-    final today = DateTime.now();
-    final end = today.year == year && today.month == month ? today : monthEnd;
-    final formatter = DateFormat('dd MMM yyyy');
-    return '${formatter.format(start)} - ${formatter.format(end)}';
+    return DateFormat('MMMM yyyy').format(DateTime(year, month));
   }
 
   String _departmentLabel(String role) {

@@ -11,7 +11,7 @@ import 'package:office_suite/utils/payroll_attendance_backend.dart';
 import 'package:office_suite/utils/payroll_attendance_metrics.dart';
 import 'package:office_suite/utils/salary_calculation.dart';
 
-String _payPeriodLabel(String monthKey, {DateTime? asOf}) {
+String _payMonthLabel(String monthKey) {
   final parts = monthKey.split('-');
   if (parts.length != 2) return monthKey;
   final year = int.tryParse(parts[0]);
@@ -19,13 +19,7 @@ String _payPeriodLabel(String monthKey, {DateTime? asOf}) {
   if (year == null || month == null || month < 1 || month > 12) {
     return monthKey;
   }
-  final start = DateTime(year, month, 1);
-  final monthEnd = DateTime(year, month + 1, 0);
-  final today = asOf ?? DateTime.now();
-  final isCurrentMonth = today.year == year && today.month == month;
-  final end = isCurrentMonth ? today : monthEnd;
-  final formatter = DateFormat('dd MMM yyyy');
-  return '${formatter.format(start)} - ${formatter.format(end)}';
+  return DateFormat('MMMM yyyy').format(DateTime(year, month));
 }
 
 String _departmentLabel(String role) {
@@ -947,7 +941,7 @@ class _PayslipDetailsDialog extends StatelessWidget {
                               Expanded(
                                 child: Text(
                                   'System-generated payroll statement • '
-                                  'Get Estimates HR • ${_payPeriodLabel(data.month)}',
+                                  'Get Estimates HR • ${_payMonthLabel(data.month)}',
                                   style: AppText.bodySmall.copyWith(
                                     color: AppColors.textSecondary,
                                     fontWeight: FontWeight.w600,
@@ -1020,7 +1014,7 @@ class _MonthBadge extends StatelessWidget {
           ),
           const SizedBox(width: 7),
           Text(
-            _payPeriodLabel(month),
+            _payMonthLabel(month),
             style: AppText.label.copyWith(
               color: AppColors.primary,
               fontWeight: FontWeight.w800,
