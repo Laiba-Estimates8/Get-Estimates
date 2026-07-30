@@ -30,6 +30,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
   late final AnimationController _ambientController;
   DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
   bool _exportingExcel = false;
+  final Set<String> _selectedSalaryUserIds = <String>{};
 
   @override
   void initState() {
@@ -1084,6 +1085,15 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                             final exportRowsByUserId = {
                               for (final row in exportRows) row.userId: row,
                             };
+                            final selectedExportRows = exportRows
+                                .where(
+                                  (row) => _selectedSalaryUserIds.contains(
+                                    row.userId,
+                                  ),
+                                )
+                                .toList(growable: false);
+                            final hasSelection = selectedExportRows.isNotEmpty;
+                            final selectedCount = selectedExportRows.length;
                             return Container(
                               decoration: BoxDecoration(
                                 color: Colors.white,
@@ -1245,49 +1255,123 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                             ),
                                           ],
                                         ),
-                                        FilledButton.icon(
-                                          style: FilledButton.styleFrom(
-                                            backgroundColor: const Color(
-                                              0xFF155A46,
-                                            ),
-                                            foregroundColor: Colors.white,
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 16,
-                                              vertical: 13,
-                                            ),
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(14),
-                                            ),
-                                          ),
-                                          onPressed: _exportingExcel
-                                              ? null
-                                              : () =>
-                                                    _downloadPayslipStyleSalaryExcel(
-                                                      exportRows,
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            if (hasSelection) ...[
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 11,
+                                                      vertical: 9,
                                                     ),
-                                          icon: _exportingExcel
-                                              ? const SizedBox(
-                                                  width: 17,
-                                                  height: 17,
-                                                  child:
-                                                      CircularProgressIndicator(
-                                                        strokeWidth: 2,
-                                                        color: Colors.white,
-                                                      ),
-                                                )
-                                              : const Icon(
-                                                  Icons.download_rounded,
-                                                  size: 18,
+                                                decoration: BoxDecoration(
+                                                  color: const Color(
+                                                    0xFFE8F6EE,
+                                                  ),
+                                                  borderRadius:
+                                                      BorderRadius.circular(12),
+                                                  border: Border.all(
+                                                    color: const Color(
+                                                      0xFFCDE8D8,
+                                                    ),
+                                                  ),
                                                 ),
-                                          label: Text(
-                                            _exportingExcel
-                                                ? 'Preparing Excel...'
-                                                : 'Download Excel',
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.w800,
+                                                child: Row(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    const Icon(
+                                                      Icons.check_circle,
+                                                      size: 16,
+                                                      color: AppColors.success,
+                                                    ),
+                                                    const SizedBox(width: 6),
+                                                    Text(
+                                                      '$selectedCount selected',
+                                                      style: AppText.label
+                                                          .copyWith(
+                                                            color: AppColors
+                                                                .success,
+                                                            fontWeight:
+                                                                FontWeight.w900,
+                                                          ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              TextButton(
+                                                onPressed: _exportingExcel
+                                                    ? null
+                                                    : () => setState(
+                                                        _selectedSalaryUserIds
+                                                            .clear,
+                                                      ),
+                                                child: const Text('Clear'),
+                                              ),
+                                              const SizedBox(width: 8),
+                                            ],
+                                            FilledButton.icon(
+                                              style: FilledButton.styleFrom(
+                                                backgroundColor: const Color(
+                                                  0xFF155A46,
+                                                ),
+                                                foregroundColor: Colors.white,
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 16,
+                                                      vertical: 13,
+                                                    ),
+                                                shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(14),
+                                                ),
+                                              ),
+                                              onPressed: _exportingExcel
+                                                  ? null
+                                                  : () => _downloadPayslipStyleSalaryExcel(
+                                                      hasSelection
+                                                          ? selectedExportRows
+                                                          : exportRows,
+                                                      reportTitle: hasSelection
+                                                          ? 'SELECTED SALARY REPORT'
+                                                          : 'COMPLETE SALARY REPORT',
+                                                      fileNamePrefix:
+                                                          hasSelection
+                                                          ? 'selected_salary_report'
+                                                          : 'salary_report',
+                                                      successMessage:
+                                                          hasSelection
+                                                          ? '$selectedCount selected salary Excel downloaded'
+                                                          : 'Branded salary Excel report downloaded',
+                                                    ),
+                                              icon: _exportingExcel
+                                                  ? const SizedBox(
+                                                      width: 17,
+                                                      height: 17,
+                                                      child:
+                                                          CircularProgressIndicator(
+                                                            strokeWidth: 2,
+                                                            color: Colors.white,
+                                                          ),
+                                                    )
+                                                  : const Icon(
+                                                      Icons.download_rounded,
+                                                      size: 18,
+                                                    ),
+                                              label: Text(
+                                                _exportingExcel
+                                                    ? 'Preparing Excel...'
+                                                    : hasSelection
+                                                    ? 'Download Selected'
+                                                    : 'Download Excel',
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.w800,
+                                                ),
+                                              ),
                                             ),
-                                          ),
+                                          ],
                                         ),
                                       ],
                                     ),
@@ -1316,6 +1400,22 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                                 dataRowMaxHeight: 104,
                                                 columnSpacing: 22,
                                                 horizontalMargin: 18,
+                                                onSelectAll: (selected) {
+                                                  setState(() {
+                                                    if (selected ?? false) {
+                                                      _selectedSalaryUserIds
+                                                        ..clear()
+                                                        ..addAll(
+                                                          exportRows.map(
+                                                            (row) => row.userId,
+                                                          ),
+                                                        );
+                                                    } else {
+                                                      _selectedSalaryUserIds
+                                                          .clear();
+                                                    }
+                                                  });
+                                                },
                                                 headingRowColor:
                                                     WidgetStateProperty.all(
                                                       const Color(0xFF104F3A),
@@ -1495,8 +1595,31 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                                           .toString();
                                                   final exportRow =
                                                       exportRowsByUserId[userId];
+                                                  final isSelected =
+                                                      _selectedSalaryUserIds
+                                                          .contains(userId);
 
                                                   return DataRow(
+                                                    selected: isSelected,
+                                                    onSelectChanged:
+                                                        exportRow == null
+                                                        ? null
+                                                        : (selected) {
+                                                            setState(() {
+                                                              if (selected ??
+                                                                  false) {
+                                                                _selectedSalaryUserIds
+                                                                    .add(
+                                                                      userId,
+                                                                    );
+                                                              } else {
+                                                                _selectedSalaryUserIds
+                                                                    .remove(
+                                                                      userId,
+                                                                    );
+                                                              }
+                                                            });
+                                                          },
                                                     color:
                                                         WidgetStateProperty.resolveWith((
                                                           states,
