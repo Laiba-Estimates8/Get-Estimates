@@ -4,7 +4,7 @@ This folder tracks day-wise changes for `apps/website`.
 
 ## Latest Entries
 
-- [2026-07-29](./2026-07-29.md) - Increased the desktop website header logo image height to 120px with responsive tablet and mobile sizing.
+- [2026-07-29](./2026-07-29.md) - Strengthened Inspiration Gallery SEO link signals and kept the desktop website header logo prominent.
 - [2026-07-28](./2026-07-28.md) - Updated all website logo placements, restored scroll-aware contrast, and increased the header logo size.
 - [2026-07-23](./2026-07-23.md) - Published the square SVG Tiny PS brand logo required for BIMI.
 - [2026-07-15](./2026-07-15.md) - Added inspiration gallery `descriptionHtml` fallbacks for plain-text-only records.

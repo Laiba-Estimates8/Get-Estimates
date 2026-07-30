@@ -10,9 +10,8 @@ import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.da
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:get_estimates_stories/get_estimates_stories.dart';
 import 'package:go_router/go_router.dart';
-// Deferred for future release: fabricator story deep-link package is temporarily disabled.
-// import 'package:get_estimates_stories/get_estimates_stories.dart';
 
 class FabricatorNotificationPage extends StatelessWidget {
   const FabricatorNotificationPage({
@@ -160,12 +159,10 @@ class _NotificationCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(data.sr(20)),
       onTap: () {
         if (item.action == 'story_reply' || item.action == 'story_reaction') {
-          // Deferred for future release: fabricator story deep-link launch is disabled
-          // while story UI/package wiring stays out of the app build.
-          // PendingStoryLaunch.schedule(
-          //   storyId: item.storyId,
-          //   ownerId: item.ownerId,
-          // );
+          PendingStoryLaunch.schedule(
+            storyId: item.storyId,
+            ownerId: item.ownerId,
+          );
           context.goNamed(AppRouter.fabricatorInterface);
         }
       },

@@ -59,6 +59,9 @@ Future<void> main() async {
       // Let Flutter draw from the first pixel under the notch / status bar. Without this,
       // iOS can keep a system-colored band above content even when the hero is full-bleed.
       if (!kIsWeb) {
+        await SystemChrome.setPreferredOrientations([
+          DeviceOrientation.portraitUp,
+        ]);
         await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
       }
       if (!kIsWeb) {

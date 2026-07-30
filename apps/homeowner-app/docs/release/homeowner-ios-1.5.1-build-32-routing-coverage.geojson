@@ -1,0 +1,1050 @@
+{
+  "type": "FeatureCollection",
+  "name": "homeowner-ios-1.5.1-build-32-routing-coverage",
+  "metadata": {
+    "artifactType": "appRoutingCoverage",
+    "app": "Homeowner app",
+    "platform": "iOS",
+    "bundleId": "app.getestimates.hw",
+    "releaseVersion": "1.5.1",
+    "releaseBuild": "32",
+    "coverageDate": "2026-07-29",
+    "routeSource": "apps/homeowner-app/lib/app/router/app_router.dart",
+    "releaseEvidence": "changelogs/homeowner/2026-07-27.md Entry 13",
+    "notes": [
+      "GeoJSON geometries are null because this artifact documents application routes, not physical map locations.",
+      "Routes are based on the centralized Homeowner GoRouter coverage for iOS release 1.5.1 build 32.",
+      "Protected routes are expected to open the Homeowner OTP gate for guest users and resume the intended route after authentication."
+    ]
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "id": "release-identity",
+      "geometry": null,
+      "properties": {
+        "featureType": "releaseIdentity",
+        "app": "Homeowner app",
+        "platform": "iOS",
+        "bundleId": "app.getestimates.hw",
+        "releaseVersion": "1.5.1",
+        "releaseBuild": "32",
+        "coverageDate": "2026-07-29",
+        "coverageStatus": "documented"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "router-model",
+      "geometry": null,
+      "properties": {
+        "featureType": "routerModel",
+        "router": "GoRouter",
+        "rootPath": "/",
+        "legacyCatchAllPath": "/:legacyPath(.*)",
+        "screenResolver": "AppRouter._buildRouteChild",
+        "transitionModel": "zero-duration custom transitions",
+        "protectedRouteGate": "HomeownerProtectedRouteGate",
+        "routeLogging": "HomeownerRouteLoggingCoordinator"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "summary-public-startup-browsing",
+      "geometry": null,
+      "properties": {
+        "featureType": "coverageSummary",
+        "routeArea": "Public startup and browsing routes",
+        "count": 11,
+        "notes": "Splash, onboarding, Home, gallery, product details, helper flows"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "summary-protected-homeowner-account",
+      "geometry": null,
+      "properties": {
+        "featureType": "coverageSummary",
+        "routeArea": "Protected homeowner account routes",
+        "count": 16,
+        "notes": "Build Boards, saved estimates, projects, profile, notifications, checkout, chats"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "summary-estimate-summary",
+      "geometry": null,
+      "properties": {
+        "featureType": "coverageSummary",
+        "routeArea": "Estimate and summary routes",
+        "count": 13,
+        "notes": "Main Gate, Safety Grills, Ceilings, Windows, Wardrobe/Aluminum Panels"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "summary-fabricator-compatibility",
+      "geometry": null,
+      "properties": {
+        "featureType": "coverageSummary",
+        "routeArea": "Fabricator compatibility routes",
+        "count": 5,
+        "notes": "Legacy/embedded fabricator entry points inside the Homeowner app"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-splash",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/",
+        "screen": "SplashPage",
+        "access": "Public",
+        "coverageExpectation": "App launch resolves startup state without auth prompts."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-debug-test-watermark",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/debug/test-watermark",
+        "screen": "TestWatermarkScreen",
+        "access": "Debug only",
+        "coverageExpectation": "Returns Splash in release mode."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-onboarding-2",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/onboarding-2",
+        "screen": "OnboardingPageTwo",
+        "access": "Public",
+        "coverageExpectation": "Second onboarding screen opens directly."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-onboarding-3",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/onboarding-3",
+        "screen": "OnboardingPageThree",
+        "access": "Public",
+        "coverageExpectation": "Third onboarding screen opens directly."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-home",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner",
+        "screen": "HomeOwnerMainShell(initialTabIndex: 0)",
+        "access": "Public / guest aware",
+        "coverageExpectation": "Home tab opens with category grid, gallery shortcut, fabricator slider, build cards, and bottom nav."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-lets-calculate",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/page-2",
+        "screen": "HomeOwnerLetsCalculatePage",
+        "access": "Public",
+        "coverageExpectation": "Legacy estimate-category landing route remains available."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-doors-gate",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/page-2-doors-gate",
+        "screen": "HomeOwnerLetsCalculateDoorsGatePage",
+        "access": "Public",
+        "coverageExpectation": "Main Gate/door estimate input flow can open from category routes."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-wardrobe-panels",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/page-2-wardrobe-panels",
+        "screen": "HomeOwnerWardrobePanelsPage",
+        "access": "Public",
+        "coverageExpectation": "Wardrobe Panels route starts its gallery-to-dimensions estimate path."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-aluminum-panels",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/page-2-aluminum-panels",
+        "screen": "HomeOwnerAluminumPanelsPage",
+        "access": "Public",
+        "coverageExpectation": "Aluminum/Wardrobe Panel estimate selector opens."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-aluminum-panels-details",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/page-2-aluminum-panels-details",
+        "screen": "HomeOwnerAluminumPanelsDetailsPage",
+        "access": "Public",
+        "coverageExpectation": "Aluminum Panel dimensions/details page opens."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-aluminum-panels-design",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/page-2-aluminum-panels-design",
+        "screen": "HomeOwnerAluminumPanelsDesignPage",
+        "access": "Public",
+        "coverageExpectation": "Aluminum Panel design selection page opens."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-aluminum-panels-summary",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/page-2-aluminum-panels-summary",
+        "screen": "HomeOwnerAluminumPanelsSummaryPage",
+        "access": "Public",
+        "coverageExpectation": "Summary consumes route args for design, image, dimensions, saved-estimate, and board-estimate state."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-space-designer",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/page-2-space-designer",
+        "screen": "HomeOwnerSpaceDesignerPage",
+        "access": "Public",
+        "coverageExpectation": "Space Designer inspiration-only route opens."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-exterior-plot-sizes",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/page-2-exterior-plot-sizes",
+        "screen": "HomeOwnerExteriorPlotSizesPage",
+        "access": "Public",
+        "coverageExpectation": "Architecture plot-size route opens."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-ceilings",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/page-2-ceilings",
+        "screen": "HomeOwnerCeilingsPage",
+        "access": "Public",
+        "coverageExpectation": "Ceilings flow opens and preserves Build Board estimate mode when provided."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-ceilings-dimensions",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/page-2-ceilings-dimensions",
+        "screen": "HomeOwnerCeilingsDimensionsPage",
+        "access": "Public",
+        "coverageExpectation": "Ceilings dimensions page opens."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-ceilings-estimate",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/page-2-ceilings-estimate",
+        "screen": "HomeOwnerCeilingsEstimatePage",
+        "access": "Public",
+        "coverageExpectation": "Ceilings summary consumes dimensions, selected design, material rate, saved-estimate, and board-estimate args."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-safety-grills",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/page-2-safety-grills",
+        "screen": "HomeOwnerSafetyGrillsPage",
+        "access": "Public",
+        "coverageExpectation": "Safety Grills estimate start page opens."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-safety-grills-dimensions",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/page-2-safety-grills-dimensions",
+        "screen": "HomeOwnerSafetyGrillsDimensionsPage",
+        "access": "Public",
+        "coverageExpectation": "Safety Grills/Railing dimensions page opens."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-safety-grills-estimate",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/page-2-safety-grills-estimate",
+        "screen": "HomeOwnerSafetyGrillsEstimatePage",
+        "access": "Public",
+        "coverageExpectation": "Safety Grills/Railing summary consumes dimensions, product rate, selected design, saved-estimate, and board-estimate args."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-main-gate-estimate",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/page-2-main-gate-estimate",
+        "screen": "HomeOwnerMainGateEstimatePage",
+        "access": "Public",
+        "coverageExpectation": "Main Gate/Entrance Door/Room Door summary consumes dimensions, pillar/automation options, product rate, saved-estimate, and board-estimate args."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-inspiration-gallery",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/page-2-inspiration-gallery",
+        "screen": "HomeOwnerInspirationGalleryPage",
+        "access": "Public",
+        "coverageExpectation": "Gallery opens from Home and category routes with filters handled by route arguments/state."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-inspiration-product-details",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/page-2-inspiration-product-details",
+        "screen": "HomeOwnerInspirationProductDetailsPage",
+        "access": "Public",
+        "coverageExpectation": "Product details opens with gallery/design route arguments and can continue to estimate routes where supported."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-build-boards",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/build-boards",
+        "screen": "HomeownerBuildBoardsPage",
+        "access": "Protected",
+        "coverageExpectation": "Guest users see OTP prompt; signed-in users can manage Build Boards."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-build-boards-categories",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/build-boards/categories",
+        "screen": "HomeownerBuildCategoriesPage",
+        "access": "Public route, mode aware",
+        "coverageExpectation": "Build and Renovation modes open from route args; existing folder state is preserved through route args."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-build-boards-category-folder",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/build-boards/category-folder",
+        "screen": "Not switched in router",
+        "access": "Not covered",
+        "coverageExpectation": "Constant exists, but no case is registered in _buildRouteChild; this path falls back to Splash if navigated directly."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-window-estimate",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/page-2-window-estimate",
+        "screen": "HomeOwnerWindowEstimatePage",
+        "access": "Public",
+        "coverageExpectation": "Window estimate design entry opens."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-window-estimate-details",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/page-2-window-estimate-details",
+        "screen": "HomeOwnerWindowEstimateDetailsPage",
+        "access": "Public",
+        "coverageExpectation": "Window dimensions/details page opens."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-window-estimate-type",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/page-2-window-estimate-type",
+        "screen": "HomeOwnerWindowEstimateTypePage",
+        "access": "Public",
+        "coverageExpectation": "Window aesthetics/type page opens."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-window-estimate-summary",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/page-2-window-estimate-summary",
+        "screen": "HomeOwnerWindowEstimateSummaryPage",
+        "access": "Public",
+        "coverageExpectation": "Window summary consumes design, multi-window estimates, material, selected index, saved-estimate, and board-estimate args."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-estimate-preview",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/estimates/preview",
+        "screen": "HomeOwnerEstimatePreviewPage",
+        "access": "Public",
+        "coverageExpectation": "Saved estimate preview opens with design, title, image, and date args."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-notification",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/notification",
+        "screen": "HomeownerNotificationPage",
+        "access": "Protected",
+        "coverageExpectation": "Guest users see OTP prompt; signed-in users see notifications."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-estimates",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/estimates",
+        "screen": "HomeOwnerMainShell(initialTabIndex: 1)",
+        "access": "Protected",
+        "coverageExpectation": "Saved tab opens with optional highlighted estimate and saved-tab argument."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-projects",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/projects",
+        "screen": "HomeOwnerMainShell(initialTabIndex: 2)",
+        "access": "Protected",
+        "coverageExpectation": "Projects tab opens after auth."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-profile",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/profile",
+        "screen": "HomeOwnerMainShell(initialTabIndex: 3)",
+        "access": "Protected",
+        "coverageExpectation": "Profile tab opens after auth and supports profile/settings flows."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-profile-edit",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/profile/edit",
+        "screen": "HomeownerEditProfilePage",
+        "access": "Protected",
+        "coverageExpectation": "Edit Profile opens after auth."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-profile-my-profile",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/profile/my-profile",
+        "screen": "HomeownerMyProfilePage",
+        "access": "Protected",
+        "coverageExpectation": "My Profile opens after auth."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-profile-subscription",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/profile/subscription",
+        "screen": "HomeownerSubscriptionPlansPage",
+        "access": "Protected",
+        "coverageExpectation": "Subscription plans open after auth."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-help",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/help",
+        "screen": "HomeOwnerHelpPage",
+        "access": "Public",
+        "coverageExpectation": "Help page opens without account gate."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-help-ai-chat",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/help/ai-chat",
+        "screen": "HomeOwnerAiChatPage",
+        "access": "Public",
+        "coverageExpectation": "AI chat page opens without account gate."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-help-live-chat",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/help/live-chat",
+        "screen": "HomeOwnerLiveChatPage",
+        "access": "Protected",
+        "coverageExpectation": "Live support chat requires OTP auth."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-messages",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/messages",
+        "screen": "HomeOwnerChatThreadsPage",
+        "access": "Protected",
+        "coverageExpectation": "Messages list requires OTP auth."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-project-bids",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/projects/bids",
+        "screen": "HomeOwnerProjectBidsPage",
+        "access": "Protected",
+        "coverageExpectation": "Bid list requires OTP auth."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-project-bids-vendor-chat",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/projects/bids/vendor-chat",
+        "screen": "HomeOwnerBidVendorChatPage",
+        "access": "Protected",
+        "coverageExpectation": "Vendor bid chat requires OTP auth."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-fabricator-profile",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/fabricators/profile",
+        "screen": "FabricatorProfilePage",
+        "access": "Protected",
+        "coverageExpectation": "Fabricator profile requires OTP auth and supports back/button gesture fallback."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-project-bids-fabricator-profile",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/projects/bids/fabricator-profile",
+        "screen": "FabricatorProfilePage",
+        "access": "Protected legacy alias",
+        "coverageExpectation": "Legacy fabricator profile route still resolves to the current profile page."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-verified-fabricators",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/fabricators/verified",
+        "screen": "HomeownerVerifiedFabricatorsPage",
+        "access": "Public",
+        "coverageExpectation": "Verified Fabricators directory opens with search/filter UI."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-fabricator-past-project",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/fabricators/past-project",
+        "screen": "FabricatorPastProjectDetailsPage",
+        "access": "Protected",
+        "coverageExpectation": "Fabricator portfolio detail requires OTP auth."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-fabricator-chat",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/fabricators/chat",
+        "screen": "HomeownerPublicFabricatorChatPage",
+        "access": "Protected",
+        "coverageExpectation": "Fabricator public chat requires OTP auth."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-checkout",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/checkout",
+        "screen": "HomeOwnerCheckoutPage",
+        "access": "Protected",
+        "coverageExpectation": "Checkout requires OTP auth."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-checkout-payment-proof",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/home-owner/checkout/payment-proof",
+        "screen": "HomeOwnerCheckoutPaymentProofPage",
+        "access": "Protected",
+        "coverageExpectation": "Payment proof upload requires OTP auth and route args."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-fabricator-interface",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/fabricator",
+        "screen": "FabricatorInterfacePage",
+        "access": "Compatibility",
+        "coverageExpectation": "Embedded fabricator interface route remains available inside Homeowner router."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-fabricator-main-gate",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/fabricator/main-gate",
+        "screen": "HomeOwnerInspirationGalleryPage",
+        "access": "Compatibility",
+        "coverageExpectation": "Fabricator Main Gate route maps to Homeowner gallery."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-fabricator-windows-estimate",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/fabricator/windows-estimate",
+        "screen": "HomeOwnerWindowEstimatePage",
+        "access": "Compatibility",
+        "coverageExpectation": "Fabricator Windows route maps to Window estimate entry."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-fabricator-safety-grills",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/fabricator/safety-grills",
+        "screen": "HomeOwnerSafetyGrillsPage",
+        "access": "Compatibility",
+        "coverageExpectation": "Fabricator Safety Grills route maps to Safety Grills entry."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-fabricator-wardrobe-panels",
+      "geometry": null,
+      "properties": {
+        "featureType": "route",
+        "route": "/role/fabricator/wardrobe-panels",
+        "screen": "HomeOwnerWardrobePanelsPage",
+        "access": "Compatibility",
+        "coverageExpectation": "Fabricator Wardrobe Panels route maps to Wardrobe Panels entry."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "category-main-gates",
+      "geometry": null,
+      "properties": {
+        "featureType": "mainCategory",
+        "homeCategory": "Main Gates",
+        "expectedEntry": "Home category tile",
+        "productBrowsing": "Inspiration Gallery filtered by home_category:main_gate",
+        "estimatePath": "Product Details -> Main Gate dimensions -> Main Gate summary",
+        "pricingNotes": "Uses Main Gate product-specific price slots when supplied."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "category-entrance-doors",
+      "geometry": null,
+      "properties": {
+        "featureType": "mainCategory",
+        "homeCategory": "Entrance Doors",
+        "expectedEntry": "Home category tile",
+        "productBrowsing": "Inspiration Gallery filtered by home_category:entrance_door",
+        "estimatePath": "Product Details -> dimensions -> Main Gate summary engine",
+        "pricingNotes": "Uses product-specific square-foot pricing."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "category-room-doors",
+      "geometry": null,
+      "properties": {
+        "featureType": "mainCategory",
+        "homeCategory": "Room Doors",
+        "expectedEntry": "Home category tile",
+        "productBrowsing": "Inspiration Gallery filtered by home_category:room_door",
+        "estimatePath": "Product Details -> dimensions -> Main Gate summary engine",
+        "pricingNotes": "Uses product-specific square-foot pricing."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "category-windows",
+      "geometry": null,
+      "properties": {
+        "featureType": "mainCategory",
+        "homeCategory": "Windows",
+        "expectedEntry": "Home category tile",
+        "productBrowsing": "Inspiration Gallery using window_type:* and related Window tags",
+        "estimatePath": "Product Details -> Window details/type -> Window summary",
+        "pricingNotes": "No home_category:* tag required for Windows."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "category-railings",
+      "geometry": null,
+      "properties": {
+        "featureType": "mainCategory",
+        "homeCategory": "Railings",
+        "expectedEntry": "Home category tile",
+        "productBrowsing": "Inspiration Gallery filtered by home_category:railings",
+        "estimatePath": "Product Details -> dimensions -> Safety Grills/Railing summary",
+        "pricingNotes": "Uses product-specific square-foot pricing."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "category-safety-grills",
+      "geometry": null,
+      "properties": {
+        "featureType": "mainCategory",
+        "homeCategory": "Safety Grills",
+        "expectedEntry": "Home category tile",
+        "productBrowsing": "Inspiration Gallery filtered by home_category:safety_grills",
+        "estimatePath": "Product Details -> dimensions -> Safety Grills summary",
+        "pricingNotes": "Uses product-specific square-foot pricing."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "category-kitchen-cabinets",
+      "geometry": null,
+      "properties": {
+        "featureType": "mainCategory",
+        "homeCategory": "Kitchen Cabinets",
+        "expectedEntry": "Home category tile",
+        "productBrowsing": "Inspiration Gallery filtered by home_category:kitchen_cabinets",
+        "estimatePath": "Design browsing only in build 32 route coverage",
+        "pricingNotes": "Excluded from Manage Pricing when no estimate model applies."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "category-clothing-wardrobe",
+      "geometry": null,
+      "properties": {
+        "featureType": "mainCategory",
+        "homeCategory": "Clothing Wardrobe",
+        "expectedEntry": "Home category tile",
+        "productBrowsing": "Inspiration Gallery filtered by home_category:clothing_wardrobe",
+        "estimatePath": "Design browsing unless product-specific flow is enabled",
+        "pricingNotes": "Must not inherit Wardrobe Panel uploads."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "category-wardrobe-panels",
+      "geometry": null,
+      "properties": {
+        "featureType": "mainCategory",
+        "homeCategory": "Wardrobe Panels",
+        "expectedEntry": "Home category tile",
+        "productBrowsing": "Inspiration Gallery filtered by home_category:wardrobe_panels",
+        "estimatePath": "Product Details -> dimensions -> Aluminum/Wardrobe Panel summary",
+        "pricingNotes": "Product-specific per-square-foot pricing managed in Inspiration Gallery."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "category-space-designer",
+      "geometry": null,
+      "properties": {
+        "featureType": "mainCategory",
+        "homeCategory": "Space Designer",
+        "expectedEntry": "Home category tile",
+        "productBrowsing": "Inspiration Gallery using space_room:*",
+        "estimatePath": "Design save only",
+        "pricingNotes": "No home_category:* tag required."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "category-ceilings",
+      "geometry": null,
+      "properties": {
+        "featureType": "mainCategory",
+        "homeCategory": "Ceilings",
+        "expectedEntry": "Home category tile",
+        "productBrowsing": "Inspiration Gallery using ceiling_room:*",
+        "estimatePath": "Product Details -> dimensions -> Ceilings summary",
+        "pricingNotes": "Uses product-specific square-foot pricing."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "category-architecture",
+      "geometry": null,
+      "properties": {
+        "featureType": "mainCategory",
+        "homeCategory": "Architecture",
+        "expectedEntry": "Home category tile",
+        "productBrowsing": "Inspiration Gallery using exterior_plot:*",
+        "estimatePath": "Design save / architecture flow",
+        "pricingNotes": "Architecture is not shown from the generic Home gallery button."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "flow-fresh-launch",
+      "geometry": null,
+      "properties": {
+        "featureType": "criticalFlow",
+        "flow": "Fresh launch",
+        "routeChain": "/ -> onboarding or /role/home-owner",
+        "expectedResult": "App starts without blank screen and routes to the correct first screen."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "flow-guest-category-browse",
+      "geometry": null,
+      "properties": {
+        "featureType": "criticalFlow",
+        "flow": "Guest category browse",
+        "routeChain": "/role/home-owner -> gallery -> product details",
+        "expectedResult": "Guest can browse designs without forced login."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "flow-protected-account-action",
+      "geometry": null,
+      "properties": {
+        "featureType": "criticalFlow",
+        "flow": "Protected account action",
+        "routeChain": "Any protected route",
+        "expectedResult": "OTP bottom sheet appears and resumes the intended route after successful auth."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "flow-build-board-estimate",
+      "geometry": null,
+      "properties": {
+        "featureType": "criticalFlow",
+        "flow": "Build Board estimate",
+        "routeChain": "Build Boards -> categories -> product/dimensions -> summary",
+        "expectedResult": "Board-mode summaries do not write to My Estimates and hide the app nav on summary."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "flow-renovation-designs",
+      "geometry": null,
+      "properties": {
+        "featureType": "criticalFlow",
+        "flow": "Renovation & Designs",
+        "routeChain": "Build categories with mode=renovation -> gallery/detail",
+        "expectedResult": "Designs can be saved inside Renovation only and do not write to My Designs."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "flow-window-multi-item-estimate",
+      "geometry": null,
+      "properties": {
+        "featureType": "criticalFlow",
+        "flow": "Window multi-item estimate",
+        "routeChain": "Window product -> details -> type/aesthetics -> summary",
+        "expectedResult": "Window 2+ can continue without reselecting design."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "flow-fabricator-browse",
+      "geometry": null,
+      "properties": {
+        "featureType": "criticalFlow",
+        "flow": "Fabricator browse",
+        "routeChain": "Home -> Verified Fabricators -> Fabricator profile",
+        "expectedResult": "Directory opens publicly; profile details require auth."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "flow-checkout-proof",
+      "geometry": null,
+      "properties": {
+        "featureType": "criticalFlow",
+        "flow": "Checkout proof",
+        "routeChain": "Checkout -> payment proof",
+        "expectedResult": "Auth gate appears for guests; signed-in users can upload proof."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "flow-legacy-route-recovery",
+      "geometry": null,
+      "properties": {
+        "featureType": "criticalFlow",
+        "flow": "Legacy route recovery",
+        "routeChain": "/:legacyPath(.*)",
+        "expectedResult": "Known legacy paths map through the same route switch; unknown paths fall back to Splash instead of showing a blank page."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "known-note-build-category-folder",
+      "geometry": null,
+      "properties": {
+        "featureType": "knownCoverageNote",
+        "note": "homeOwnerBuildCategoryFolder is declared as a constant but is not currently handled in _buildRouteChild; direct navigation to that path falls back to SplashPage."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "known-note-test-watermark",
+      "geometry": null,
+      "properties": {
+        "featureType": "knownCoverageNote",
+        "note": "testWatermark is intentionally debug-only and must not expose debug UI in release builds."
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "known-note-public-gallery",
+      "geometry": null,
+      "properties": {
+        "featureType": "knownCoverageNote",
+        "note": "Public gallery and product detail pages are guest-accessible by design; downstream actions that require an account must use the Homeowner auth gate."
+      }
+    }
+  ]
+}

@@ -101,6 +101,29 @@ function breadcrumbSchema(items) {
   };
 }
 
+function siteNavigationSchema() {
+  const navigationItems = [
+    ["Home", "/"],
+    ["Inspiration Gallery", "/inspiration-gallery/"],
+    ["Blog", "/blog"],
+    ["FAQs", "/faqs"],
+    ["Privacy Policy", "/privacy-policy/"],
+    ["Terms and Conditions", "/terms-conditions/"],
+  ];
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name: "Get Estimates primary website links",
+    itemListElement: navigationItems.map(([name, itemPath], index) => ({
+      "@type": "SiteNavigationElement",
+      position: index + 1,
+      name,
+      url: absoluteUrl(itemPath),
+    })),
+  };
+}
+
 function replaceTag(html, pattern, replacement) {
   return pattern.test(html) ? html.replace(pattern, replacement) : html.replace("</head>", `    ${replacement}\n  </head>`);
 }
@@ -170,6 +193,7 @@ const homeRoute = {
   ...HOME_SEO,
   structuredData: [
     webPageSchema({ ...HOME_SEO, type: "WebPage" }),
+    siteNavigationSchema(),
     {
       "@context": "https://schema.org",
       "@type": "WebSite",

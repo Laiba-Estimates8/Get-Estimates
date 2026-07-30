@@ -15,11 +15,14 @@ import 'package:app/features/profile/domain/entities/fabricator_review_models.da
 import 'package:app/features/profile/presentation/cubit/profile_cubit.dart';
 import 'package:app/features/profile/presentation/widgets/fabricator_profile_photo_widgets.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_back_title_header_row.dart';
+import 'package:app/features/stories/presentation/cubit/fabricator_active_story_cubit.dart';
+import 'package:app/features/stories/presentation/widgets/fabricator_active_story_avatar_ring.dart';
 import 'package:app/features/subscription/domain/entities/fabricator_subscription_view_data.dart';
 import 'package:app/features/subscription/presentation/cubit/fabricator_subscription_cubit.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:get_estimates_stories/get_estimates_stories.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
@@ -211,6 +214,9 @@ class _ProfilePageState extends State<ProfilePage> {
         BlocProvider(
           create: (_) => getIt<FabricatorSubscriptionCubit>()..start(),
         ),
+        BlocProvider(
+          create: (_) => getIt<FabricatorActiveStoryCubit>()..start(),
+        ),
       ],
       child: BlocListener<ProfileCubit, ProfileState>(
         listener: (context, state) {
@@ -227,6 +233,10 @@ class _ProfilePageState extends State<ProfilePage> {
             final subscriptionState = context
                 .watch<FabricatorSubscriptionCubit>()
                 .state;
+            final activeStoryGroup = context
+                .watch<FabricatorActiveStoryCubit>()
+                .state
+                .activeGroup;
             final profile = _profileDataFromRemote(
               state.profile,
               pastProjectsCount: projectsState.loading
@@ -289,6 +299,29 @@ class _ProfilePageState extends State<ProfilePage> {
                                           subscriptionState.viewData,
                                         ),
                                     onAvatarTap: () {
+                                      if (activeStoryGroup != null) {
+                                        Navigator.of(context).push(
+                                          PageRouteBuilder<void>(
+                                            opaque: false,
+                                            pageBuilder:
+                                                (
+                                                  _,
+                                                  animation,
+                                                  secondaryAnimation,
+                                                ) => StoryViewerSheet(
+                                                  repository:
+                                                      getIt<
+                                                        StoriesRepository
+                                                      >(),
+                                                  groups: <StoryGroup>[
+                                                    activeStoryGroup,
+                                                  ],
+                                                  initialGroupIndex: 0,
+                                                ),
+                                          ),
+                                        );
+                                        return;
+                                      }
                                       showFabricatorProfilePhotoViewer(
                                         context,
                                         title: 'Profile Photo',
@@ -488,6 +521,9 @@ class ProfileAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = AppColors.isDark(context);
+    final hasActiveStory = context.select(
+      (FabricatorActiveStoryCubit cubit) => cubit.state.hasActiveStory,
+    );
     return Semantics(
       label: 'Profile photo. Double tap to preview.',
       button: true,
@@ -515,13 +551,19 @@ class ProfileAvatar extends StatelessWidget {
                   child: InkWell(
                     onTap: onTap,
                     customBorder: const CircleBorder(),
-                    child: FabricatorProfileAvatarImage(
-                      initials: initials,
-                      imageUrl: imageUrl,
+                    child: FabricatorActiveStoryAvatarRing(
+                      active: hasActiveStory,
                       size: 132,
-                      backgroundColor: AppColors.softSurfaceFor(context),
-                      textColor: AppColors.mutedFor(context),
-                      placeholderIconColor: AppColors.mutedFor(context),
+                      ringWidth: 4,
+                      avatarBuilder: (avatarSize) =>
+                          FabricatorProfileAvatarImage(
+                            initials: initials,
+                            imageUrl: imageUrl,
+                            size: avatarSize,
+                            backgroundColor: AppColors.softSurfaceFor(context),
+                            textColor: AppColors.mutedFor(context),
+                            placeholderIconColor: AppColors.mutedFor(context),
+                          ),
                     ),
                   ),
                 ),
