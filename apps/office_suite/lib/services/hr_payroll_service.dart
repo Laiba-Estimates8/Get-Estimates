@@ -192,6 +192,8 @@ class HrPayrollService {
     required double breakFine,
     required double leaveFine,
     required double absentDeduction,
+    required double tamperedDataFine,
+    String? tamperedDataFineAppliedByRole,
     String? traceId,
   }) {
     final docId = '${userId}_$monthKey';
@@ -224,6 +226,15 @@ class HrPayrollService {
           'breakFine': breakFine,
           'leaveFine': leaveFine,
           'absentDeduction': absentDeduction,
+          'tamperedDataFine': tamperedDataFine,
+          if (tamperedDataFine > 0)
+            'tamperedDataFineAppliedByRole': tamperedDataFineAppliedByRole,
+          if (tamperedDataFine <= 0)
+            'tamperedDataFineAppliedByRole': FieldValue.delete(),
+          if (tamperedDataFine > 0)
+            'tamperedDataFineAppliedAt': FieldValue.serverTimestamp(),
+          if (tamperedDataFine <= 0)
+            'tamperedDataFineAppliedAt': FieldValue.delete(),
           'updatedAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true))
         .then((_) {
