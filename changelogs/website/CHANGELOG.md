@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/website`.
 
 ## Latest Entries
 
+- [2026-07-31](./2026-07-31.md) - Connected desktop, mobile, and floating website entry points to the two-mode Estimate Audit Assistant.
 - [2026-07-29](./2026-07-29.md) - Strengthened Inspiration Gallery SEO link signals and kept the desktop website header logo prominent.
 - [2026-07-28](./2026-07-28.md) - Updated all website logo placements, restored scroll-aware contrast, and increased the header logo size.
 - [2026-07-23](./2026-07-23.md) - Published the square SVG Tiny PS brand logo required for BIMI.
