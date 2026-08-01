@@ -5316,20 +5316,14 @@
 }
 .inspiration-page__chip-row {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
   gap: 14px;
-  overflow-x: auto;
-  overflow-y: hidden;
+  overflow: visible;
   min-height: 66px;
   padding: 11px clamp(18px, 3vw, 32px);
   margin: 0;
-  cursor: grab;
-  scroll-padding-inline: clamp(18px, 3vw, 32px);
-  scroll-snap-type: x proximity;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-  overscroll-behavior-inline: contain;
+  cursor: default;
   border-radius: 22px;
   background: rgba(255, 255, 255, 0.76);
   backdrop-filter: blur(16px) saturate(1.08);
@@ -5339,12 +5333,6 @@
     0 -8px 18px rgba(255, 255, 255, 0.36),
     0 16px 28px rgba(40, 52, 46, 0.08);
   box-sizing: border-box;
-}
-.inspiration-page__chip-row:active {
-  cursor: grabbing;
-}
-.inspiration-page__chip-row::-webkit-scrollbar {
-  display: none;
 }
 .inspiration-page__chip {
   display: inline-flex;
@@ -5367,7 +5355,6 @@
   letter-spacing: 0;
   white-space: nowrap;
   overflow: visible;
-  scroll-snap-align: start;
   box-shadow: none;
   transition:
     transform var(--t-fast),
@@ -5410,7 +5397,6 @@
     min-height: 60px;
     padding: 9px 16px;
     gap: 12px;
-    scroll-padding-inline: 16px;
   }
 
   .inspiration-page__chip {
