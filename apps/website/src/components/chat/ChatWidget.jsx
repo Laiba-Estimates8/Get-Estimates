@@ -34,7 +34,12 @@ export function ChatWidget() {
         {open ? (
           <span className="gechat__close-mark" aria-hidden="true">×</span>
         ) : (
-          <span className="gechat__ai-mark" aria-hidden="true">AI</span>
+          <img
+            src="/ai-assistant-robot-original.png?v=1"
+            alt=""
+            className="gechat__robot-icon"
+            aria-hidden="true"
+          />
         )}
         {!open && <span className="gechat__launcher-ping" aria-hidden="true" />}
         {!open && <span className="gechat__launcher-caption">Ask AI · اردو / Eng</span>}
