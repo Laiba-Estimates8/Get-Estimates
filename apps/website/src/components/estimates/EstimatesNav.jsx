@@ -17,11 +17,6 @@ const LINKS = [
   { href: "/blog",     label: "Blog", isRoute: true },
   { href: "#faqs",     label: "FAQs" },
   { href: "#contact",  label: "Contact" },
-  {
-    href: "#ai-assistant",
-    label: "AI Assistant",
-    isAssistant: true,
-  },
 ];
 
 function readGallerySearchQuery() {
@@ -30,13 +25,11 @@ function readGallerySearchQuery() {
 }
 
 function buildLinkHref(link, currentPath) {
-  if (link.isAssistant) return link.href;
   if (link.isRoute) return link.href;
   return currentPath === "/" ? link.href : `/${link.href}`;
 }
 
 function isLinkActive(link, currentPath) {
-  if (link.isAssistant) return false;
   if (currentPath === "/blog") {
     return link.isRoute && link.href === "/blog";
   }
@@ -106,13 +99,6 @@ export function EstimatesNav({ currentPath = "/" }) {
   };
 
   const handleLinkClick = (e, link) => {
-    if (link.isAssistant) {
-      e.preventDefault();
-      window.dispatchEvent(new CustomEvent("gechat:open"));
-      closeMobileMenu();
-      return;
-    }
-
     const nextHref = buildLinkHref(link, currentPath);
 
     if (nextHref.startsWith("/")) {
