@@ -47,9 +47,7 @@ async function sendContactEmail({ contactEmail, formData }) {
       _template: "table",
       _captcha: "false",
       fullName: formData.name,
-      email: formData.email,
-      phone: formData.phone || "Not provided",
-      whatsapp: formData.whatsapp || "Not provided",
+      whatsapp: formData.whatsapp,
       message: formData.message || "No additional details provided.",
     }),
   });
@@ -71,8 +69,6 @@ export function ContactSection() {
   const messageFieldRef = useRef(null);
   const [formData, setFormData] = useState({
     name: "",
-    email: "",
-    phone: "",
     whatsapp: "",
     message: ""
   });
@@ -134,8 +130,6 @@ export function ContactSection() {
 
       setFormData({
         name: "",
-        email: "",
-        phone: "",
         whatsapp: "",
         message: "",
       });
@@ -267,43 +261,10 @@ export function ContactSection() {
                   />
                 </div>
 
-                {/* Email */}
-                <div className="form-field">
-                  <label className="form-field__label" htmlFor="email">
-                    Email address *
-                  </label>
-                  <input
-                    type="email"
-                    id="email" 
-                    name="email"
-                    value={formData.email}
-                    onChange={handleInputChange}
-                    className="form-field__input"
-                    placeholder="Enter your email"
-                    required
-                  />
-                </div>
-
-                {/* Phone */}
-                <div className="form-field">
-                  <label className="form-field__label" htmlFor="phone">
-                    Phone number
-                  </label>
-                  <input
-                    type="tel"
-                    id="phone"
-                    name="phone" 
-                    value={formData.phone}
-                    onChange={handleInputChange}
-                    className="form-field__input"
-                    placeholder="+92 300 1234567"
-                  />
-                </div>
-
                 {/* WhatsApp */}
                 <div className="form-field">
                   <label className="form-field__label" htmlFor="whatsapp">
-                    WhatsApp number
+                    WhatsApp number *
                   </label>
                   <input
                     type="tel"
@@ -313,6 +274,7 @@ export function ContactSection() {
                     onChange={handleInputChange}
                     className="form-field__input"
                     placeholder="+92 300 1234567"
+                    required
                   />
                 </div>
 
