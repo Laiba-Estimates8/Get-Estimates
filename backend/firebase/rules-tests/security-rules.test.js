@@ -20,6 +20,7 @@ const {
 
 const ROOT = path.resolve(__dirname, "../../..");
 const OWNER = "fabricator-owner";
+const NEW_FABRICATOR = "new-fabricator";
 const OTHER = "other-user";
 const OFFICE = "office-reviewer";
 const HOMEOWNER = "homeowner-owner";
@@ -40,6 +41,11 @@ async function main() {
         role: "fabricator",
         roles: ["fabricator"],
         verificationStatus: "approved",
+      });
+      await setDoc(doc(db, "users", NEW_FABRICATOR), {
+        role: "fabricator",
+        roles: ["fabricator"],
+        verificationStatus: "not_submitted",
       });
       await setDoc(doc(db, "users", OFFICE), {
         role: "financeaccounts",
@@ -105,6 +111,7 @@ async function main() {
 
     const guestDb = testEnv.unauthenticatedContext().firestore();
     const ownerDb = testEnv.authenticatedContext(OWNER).firestore();
+    const newFabricatorDb = testEnv.authenticatedContext(NEW_FABRICATOR).firestore();
     const otherDb = testEnv.authenticatedContext(OTHER).firestore();
     const officeDb = testEnv.authenticatedContext(OFFICE).firestore();
     const homeownerDb = testEnv.authenticatedContext(HOMEOWNER).firestore();
@@ -199,6 +206,39 @@ async function main() {
     await assertFails(getDoc(doc(guestDb, "fabricators_verification", OWNER)));
     await assertSucceeds(getDoc(doc(ownerDb, "fabricators_verification", OWNER)));
     await assertFails(getDoc(doc(otherDb, "fabricators_verification", OWNER)));
+    await assertSucceeds(setDoc(doc(newFabricatorDb, "fabricators_verification", NEW_FABRICATOR), {
+      uid: NEW_FABRICATOR,
+      fabricatorId: NEW_FABRICATOR,
+      companyName: "Aluminium Works",
+      companyPersonName: "Ali Ahmed",
+      ntnNumber: "123456",
+      workCategoryCode: "FWC-1",
+      contactPersonName: "Ali Ahmed",
+      contactPersonMobileNumber: "+923000000001",
+      businessLocation: "Lahore",
+      licenseStoragePath: `fabricators/licenses/${NEW_FABRICATOR}/registration.png`,
+      licenseFileName: "registration.png",
+      registrationDocuments: [
+        {
+          storagePath: `fabricators/licenses/${NEW_FABRICATOR}/registration.png`,
+          fileName: "registration.png",
+          contentType: "image/png",
+          byteLength: 845000,
+          uploadedAt: "2026-07-31T08:00:00.000Z",
+        },
+      ],
+      status: "pending",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      source: "fabricator_app",
+    }, {merge: true}));
+    await assertFails(setDoc(doc(otherDb, "fabricators_verification", NEW_FABRICATOR), {
+      uid: NEW_FABRICATOR,
+      fabricatorId: NEW_FABRICATOR,
+      companyName: "Cross User",
+      status: "pending",
+      source: "fabricator_app",
+    }, {merge: true}));
 
     await assertFails(setDoc(doc(ownerDb, "fabricators", "unsafe-profile"), {
       uid: OWNER,
