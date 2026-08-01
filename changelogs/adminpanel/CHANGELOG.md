@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/admin-panel`.
 
 ## Latest Entries
 
+- [2026-08-01](./2026-08-01.md) - Added confirmed bulk deletion for selected drafts.
 - [2026-07-30](./2026-07-30.md) - Kept Search keywords internal and normalized missing or plain-text description section headings.
 - [2026-07-24](./2026-07-24.md) - Enforced canonical Homeowner category metadata at the Admin Firebase upload boundary.
 - [2026-07-23](./2026-07-23.md) - Unified canonical Homeowner category tags and operation-specific Window filter metadata.

@@ -765,6 +765,44 @@ export default function DraftModule() {
     }
   };
 
+  const handleBulkDelete = async () => {
+    const rows = selectedDrafts;
+    if (!rows.length) return;
+    const label = rows.length === 1 ? "selected draft" : `${rows.length} selected drafts`;
+    if (!window.confirm(`Permanently delete ${label}? This action cannot be undone.`)) {
+      return;
+    }
+    setError("");
+    setSuccessMsg("");
+    setSaving(true);
+    try {
+      let ok = 0;
+      let fail = 0;
+      const concurrency = 3;
+      for (let i = 0; i < rows.length; i += concurrency) {
+        const chunk = rows.slice(i, i + concurrency);
+        const results = await Promise.allSettled(
+          chunk.map((row) => deleteProductDraft(row.sourceDocId, row.storagePath)),
+        );
+        for (const result of results) {
+          if (result.status === "fulfilled") ok += 1;
+          else fail += 1;
+        }
+      }
+      clearSelection();
+      await loadDrafts();
+      setSuccessMsg(
+        fail > 0
+          ? `Deleted ${ok} draft${ok === 1 ? "" : "s"}. ${fail} failed.`
+          : `Deleted ${ok} draft${ok === 1 ? "" : "s"} successfully.`,
+      );
+    } catch (err) {
+      setError(toFriendlyError(err, "Bulk delete failed."));
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleDeleteClick = async (item) => {
     if (!window.confirm(`Are you sure you want to discard/delete "${item.title || "Untitled"}"? This action cannot be undone.`)) {
       return;
@@ -967,6 +1005,14 @@ export default function DraftModule() {
                 </button>
                 <button
                   type="button"
+                  className="btn border border-red-200 bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-700 hover:bg-red-100"
+                  onClick={handleBulkDelete}
+                  disabled={saving}
+                >
+                  {saving ? "Working…" : "Delete selected"}
+                </button>
+                <button
+                  type="button"
                   className="btn btn-primary px-3 py-1.5 text-sm"
                   onClick={handleBulkPublish}
                   disabled={saving}
@@ -975,7 +1021,7 @@ export default function DraftModule() {
                 </button>
               </>
             ) : (
-              <span className="text-sm text-[var(--admin-text-muted)]">Select rows for bulk publish or review cards one by one</span>
+              <span className="text-sm text-[var(--admin-text-muted)]">Select rows for bulk publish or deletion</span>
             )}
           </div>
         </div>
