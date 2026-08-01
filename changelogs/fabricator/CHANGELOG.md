@@ -4,7 +4,6 @@ This folder tracks day-wise changes for `apps/fabricator-app`.
 
 ## Latest Entries
 
-- [2026-08-01](./2026-08-01.md) - Replaced manual profile location entry with a consistent city dropdown.
 - [2026-07-30](./2026-07-30.md) - Added public lead chat images, a role-scoped app-review login, Homeowner-aligned empty gallery previews, and swipe or compact floating-button Fabricator status capture.
 - [2026-07-27](./2026-07-27.md) - Updated the Fabricator homepage Bids action icon with the provided gavel artwork.
 - [2026-07-25](./2026-07-25.md) - Aligned shared WhatsApp OTP delivery with the Meta authentication template.

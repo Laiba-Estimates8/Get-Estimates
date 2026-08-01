@@ -39,6 +39,8 @@ class FabricatorProfilePage extends StatelessWidget {
     final fallbackCompany = RouteArgs.string(args, 'companyName') ?? '';
     final fallbackAvatarUrl = RouteArgs.string(args, 'avatarUrl') ?? '';
     final fallbackBidProjectId = RouteArgs.string(args, 'bidProjectId') ?? '';
+    final openStoryOnLoad =
+        RouteArgs.boolValue(args, 'openStoryOnLoad') ?? false;
     final fabricatorProfileStream = _repository.watchFabricatorProfile(
       vendorId: vendorId,
       fallbackName: fallbackName,
@@ -185,6 +187,7 @@ class FabricatorProfilePage extends StatelessWidget {
                                 fallbackAvatarUrl: avatarUrl,
                                 fallbackBidProjectId: fallbackBidProjectId,
                                 publishedProjects: publishedProjects,
+                                openStoryOnLoad: openStoryOnLoad,
                               ),
                             ],
                           );
@@ -217,6 +220,7 @@ class FabricatorProfilePage extends StatelessWidget {
     required String fallbackAvatarUrl,
     required String fallbackBidProjectId,
     required List<FabricatorPublicPastProject> publishedProjects,
+    required bool openStoryOnLoad,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final companyText = company.trim();
@@ -252,6 +256,7 @@ class FabricatorProfilePage extends StatelessWidget {
               size: data.sr(78),
               borderWidth: 0,
             ),
+            openStoryOnLoad: openStoryOnLoad,
           ),
           SizedBox(height: data.sy(8)),
           Container(
@@ -836,6 +841,7 @@ class _FabricatorStoryAvatar extends StatefulWidget {
     required this.side,
     required this.idleAvatar,
     required this.activeAvatar,
+    this.openStoryOnLoad = false,
   });
 
   final StoriesRepository repository;
@@ -844,6 +850,7 @@ class _FabricatorStoryAvatar extends StatefulWidget {
   final double side;
   final Widget idleAvatar;
   final Widget activeAvatar;
+  final bool openStoryOnLoad;
 
   @override
   State<_FabricatorStoryAvatar> createState() => _FabricatorStoryAvatarState();
@@ -851,6 +858,7 @@ class _FabricatorStoryAvatar extends StatefulWidget {
 
 class _FabricatorStoryAvatarState extends State<_FabricatorStoryAvatar> {
   late Stream<List<StoryGroup>> _storyFeed;
+  bool _didOpenStory = false;
 
   @override
   void initState() {
@@ -883,6 +891,23 @@ class _FabricatorStoryAvatarState extends State<_FabricatorStoryAvatar> {
         }
         if (activeGroup == null) return widget.idleAvatar;
         final group = activeGroup;
+        if (widget.openStoryOnLoad && !_didOpenStory) {
+          _didOpenStory = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            Navigator.of(context).push(
+              PageRouteBuilder<void>(
+                opaque: false,
+                pageBuilder: (_, animation, secondaryAnimation) =>
+                    StoryViewerSheet(
+                      repository: widget.repository,
+                      groups: <StoryGroup>[group],
+                      initialGroupIndex: 0,
+                    ),
+              ),
+            );
+          });
+        }
         return Semantics(
           button: true,
           label: 'View ${widget.name} story',

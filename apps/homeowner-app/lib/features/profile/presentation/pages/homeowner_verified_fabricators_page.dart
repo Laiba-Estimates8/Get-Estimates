@@ -104,6 +104,23 @@ class _HomeownerVerifiedFabricatorsPageState
     );
   }
 
+  void _openStatus(
+    BuildContext context,
+    HomeownerVerifiedFabricatorRecord fabricator,
+  ) {
+    AppRouter.push(
+      context,
+      AppRouter.homeOwnerFabricatorProfile,
+      arguments: {
+        'vendorId': fabricator.vendorId,
+        'vendorName': fabricator.name,
+        'companyName': fabricator.companyName,
+        'avatarUrl': fabricator.avatarUrl,
+        'openStoryOnLoad': true,
+      },
+    );
+  }
+
   Future<void> _showCategoryFilters(
     BuildContext context,
     ResponsivePageData data,
@@ -444,7 +461,8 @@ class _HomeownerVerifiedFabricatorsPageState
                 fabricator: fabricator,
                 width: cardSize.width,
                 height: cardSize.height,
-                onOpen: () => _openProfile(context, fabricator),
+                onOpenStatus: () => _openStatus(context, fabricator),
+                onOpenProfile: () => _openProfile(context, fabricator),
               ),
           ],
         ),
@@ -537,48 +555,105 @@ class _DirectoryFabricatorCard extends StatelessWidget {
     required this.fabricator,
     required this.width,
     required this.height,
-    required this.onOpen,
+    required this.onOpenStatus,
+    required this.onOpenProfile,
   });
 
   final ResponsivePageData data;
   final HomeownerVerifiedFabricatorRecord fabricator;
   final double width;
   final double height;
-  final VoidCallback onOpen;
+  final VoidCallback onOpenStatus;
+  final VoidCallback onOpenProfile;
 
   @override
   Widget build(BuildContext context) {
     final radius = data.sr(20).clamp(16.0, 24.0);
     final content = _cardContent(context, radius);
     if (fabricator.hasActiveStory) {
-      return AnimatedStoryRing(
-        side: width,
-        width: width,
-        height: height,
-        radius: radius,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(math.max(0, radius - 4)),
-          child: content,
+      return _tappableCard(
+        child: AnimatedStoryRing(
+          side: width,
+          width: width,
+          height: height,
+          radius: radius,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(math.max(0, radius - 4)),
+            child: content,
+          ),
         ),
       );
     }
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        color: const Color(0xFFF0F5F3),
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: const Color(0xFFE0E3E1)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x12000000),
-            blurRadius: 4,
-            offset: Offset(0, 2),
-          ),
-        ],
+    return _tappableCard(
+      child: Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          color: const Color(0xFFF0F5F3),
+          borderRadius: BorderRadius.circular(radius),
+          border: Border.all(color: const Color(0xFFE0E3E1)),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x12000000),
+              blurRadius: 4,
+              offset: Offset(0, 2),
+            ),
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: content,
       ),
-      clipBehavior: Clip.antiAlias,
-      child: content,
+    );
+  }
+
+  Widget _tappableCard({required Widget child}) {
+    return Semantics(
+      button: true,
+      label: 'View ${fabricator.name} status',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(data.sr(20).clamp(16.0, 24.0)),
+          onTap: onOpenStatus,
+          child: child,
+        ),
+      ),
+    );
+  }
+
+  Widget _profileButton() {
+    return InkWell(
+      borderRadius: BorderRadius.circular(999),
+      onTap: onOpenProfile,
+      child: Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: data.sx(10).clamp(8.0, 12.0),
+          vertical: data.sy(6).clamp(5.0, 7.0),
+        ),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.person_rounded,
+              size: data.sr(14).clamp(13.0, 15.0),
+              color: const Color(0xFF111827),
+            ),
+            SizedBox(width: data.sx(4)),
+            Text(
+              'Profile',
+              style: TextStyle(
+                color: const Color(0xFF111827),
+                fontSize: data.sp(11).clamp(10.0, 12.0),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -586,117 +661,76 @@ class _DirectoryFabricatorCard extends StatelessWidget {
     final devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
     final cacheWidth = (width * devicePixelRatio).round();
     final cacheHeight = (height * devicePixelRatio).round();
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onOpen,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            FirestoreImage(
-              uri: fabricator.avatarUrl,
-              fit: BoxFit.cover,
-              memCacheWidth: cacheWidth,
-              memCacheHeight: cacheHeight,
-              placeholder: _avatarFallback(),
-              progressPlaceholder: const ColoredBox(color: Color(0xFFE9EFEC)),
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        FirestoreImage(
+          uri: fabricator.avatarUrl,
+          fit: BoxFit.cover,
+          memCacheWidth: cacheWidth,
+          memCacheHeight: cacheHeight,
+          placeholder: _avatarFallback(),
+          progressPlaceholder: const ColoredBox(color: Color(0xFFE9EFEC)),
+        ),
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0x05000000), Color(0x05000000), Color(0x99000000)],
+              stops: [0, 0.45, 1],
             ),
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Color(0x05000000),
-                    Color(0x05000000),
-                    Color(0x99000000),
-                  ],
-                  stops: [0, 0.45, 1],
-                ),
-              ),
-            ),
-            Positioned(
-              left: data.sx(10).clamp(8.0, 12.0),
-              right: data.sx(10).clamp(8.0, 12.0),
-              bottom: data.sy(10).clamp(8.0, 12.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
+          ),
+        ),
+        Positioned(
+          left: data.sx(10).clamp(8.0, 12.0),
+          right: data.sx(10).clamp(8.0, 12.0),
+          bottom: data.sy(10).clamp(8.0, 12.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
                 children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          fabricator.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: data.sp(13).clamp(12.0, 14.0),
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      SizedBox(width: data.sx(4)),
-                      const Icon(
-                        Icons.verified_rounded,
-                        size: 15,
-                        color: Color(0xFF37D67A),
-                      ),
-                    ],
-                  ),
-                  if (fabricator.companyName.isNotEmpty) ...[
-                    SizedBox(height: data.sy(2)),
-                    Text(
-                      fabricator.companyName,
+                  Flexible(
+                    child: Text(
+                      fabricator.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: const Color(0xFFE8F0EA),
-                        fontSize: data.sp(10).clamp(9.0, 11.0),
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                  SizedBox(height: data.sy(8).clamp(6.0, 9.0)),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: data.sx(10).clamp(8.0, 12.0),
-                        vertical: data.sy(6).clamp(5.0, 7.0),
-                      ),
-                      decoration: BoxDecoration(
                         color: Colors.white,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.person_rounded,
-                            size: data.sr(14).clamp(13.0, 15.0),
-                            color: const Color(0xFF111827),
-                          ),
-                          SizedBox(width: data.sx(4)),
-                          Text(
-                            'Profile',
-                            style: TextStyle(
-                              color: const Color(0xFF111827),
-                              fontSize: data.sp(11).clamp(10.0, 12.0),
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
+                        fontSize: data.sp(13).clamp(12.0, 14.0),
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
+                  SizedBox(width: data.sx(4)),
+                  const Icon(
+                    Icons.verified_rounded,
+                    size: 15,
+                    color: Color(0xFF37D67A),
+                  ),
                 ],
               ),
-            ),
-          ],
+              if (fabricator.companyName.isNotEmpty) ...[
+                SizedBox(height: data.sy(2)),
+                Text(
+                  fabricator.companyName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: const Color(0xFFE8F0EA),
+                    fontSize: data.sp(10).clamp(9.0, 11.0),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+              SizedBox(height: data.sy(8).clamp(6.0, 9.0)),
+              Align(alignment: Alignment.centerRight, child: _profileButton()),
+            ],
+          ),
         ),
-      ),
+      ],
     );
   }
 
