@@ -243,6 +243,8 @@ export function InspirationGalleryPage() {
     typeof window === "undefined" ? "" : `${window.location.pathname}${window.location.search}`,
   );
   const filterMenuRef = useRef(null);
+  const chipRowRef = useRef(null);
+  const chipDragRef = useRef({ active: false, moved: false, startX: 0, scrollLeft: 0 });
   const recognitionRef = useRef(null);
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -383,6 +385,53 @@ export function InspirationGalleryPage() {
   }, [filterMenuOpen]);
 
   const filters = useMemo(() => buildFilterChips(), []);
+
+  const handleChipPointerDown = (event) => {
+    if (event.button !== 0) return;
+
+    const row = chipRowRef.current;
+    if (!row) return;
+
+    chipDragRef.current = {
+      active: true,
+      moved: false,
+      startX: event.clientX,
+      scrollLeft: row.scrollLeft,
+    };
+    row.setPointerCapture?.(event.pointerId);
+  };
+
+  const handleChipPointerMove = (event) => {
+    const row = chipRowRef.current;
+    const drag = chipDragRef.current;
+    if (!row || !drag.active) return;
+
+    const distance = event.clientX - drag.startX;
+    if (Math.abs(distance) > 5) drag.moved = true;
+    row.scrollLeft = drag.scrollLeft - distance;
+  };
+
+  const handleChipPointerEnd = (event) => {
+    const row = chipRowRef.current;
+    chipDragRef.current.active = false;
+    if (row?.hasPointerCapture?.(event.pointerId)) {
+      row.releasePointerCapture(event.pointerId);
+    }
+    if (chipDragRef.current.moved) {
+      window.setTimeout(() => {
+        chipDragRef.current.moved = false;
+      }, 0);
+    }
+  };
+
+  const selectQuickFilter = (filterId) => {
+    if (chipDragRef.current.moved) {
+      chipDragRef.current.moved = false;
+      return;
+    }
+    setActiveFilter(filterId);
+  };
+
   const advancedFilterCount =
     (filterCategoryId ? 1 : 0) +
     (filterSubCategoryId ? 1 : 0) +
@@ -783,7 +832,14 @@ export function InspirationGalleryPage() {
           </div>
 
           <div className="inspiration-page__filters" aria-label="Gallery filters">
-            <div className="inspiration-page__chip-row">
+            <div
+              className="inspiration-page__chip-row"
+              ref={chipRowRef}
+              onPointerDown={handleChipPointerDown}
+              onPointerMove={handleChipPointerMove}
+              onPointerUp={handleChipPointerEnd}
+              onPointerCancel={handleChipPointerEnd}
+            >
               {filters.map((filter) => (
                 <button
                   key={filter.id}
@@ -791,7 +847,7 @@ export function InspirationGalleryPage() {
                   className={`inspiration-page__chip inspiration-page__chip--tag${
                     activeFilter === filter.id ? " inspiration-page__chip--active-light" : ""
                   }`}
-                  onClick={() => setActiveFilter(filter.id)}
+                  onClick={() => selectQuickFilter(filter.id)}
                 >
                   {filter.label}
                 </button>
