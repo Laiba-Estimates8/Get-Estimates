@@ -1005,8 +1005,9 @@ class _ReviewSourceTabs extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: const Color(0xFFF0F3F2),
+        color: AppColors.softSurfaceFor(context),
         borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.borderFor(context)),
       ),
       child: Row(
         children: [
@@ -1047,8 +1048,9 @@ class _ReviewSourceTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
     return Material(
-      color: selected ? AppPalette.white : Colors.transparent,
+      color: selected ? AppColors.surfaceFor(context) : Colors.transparent,
       borderRadius: BorderRadius.circular(11),
       child: InkWell(
         onTap: onTap,
@@ -1082,7 +1084,9 @@ class _ReviewSourceTab extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.poppins(
-                    color: selected ? AppPalette.greenRight : AppPalette.muted,
+                    color: selected
+                        ? (isDark ? AppColors.darkText : AppPalette.greenRight)
+                        : AppColors.mutedFor(context),
                     fontSize: 12.5,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   ),
@@ -1094,13 +1098,15 @@ class _ReviewSourceTab extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: selected
                       ? AppPalette.greenLeft.withValues(alpha: 0.12)
-                      : const Color(0xFFE2E6E4),
+                      : AppColors.borderFor(context),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
                   '$count',
                   style: GoogleFonts.poppins(
-                    color: selected ? AppPalette.greenRight : AppPalette.muted,
+                    color: selected
+                        ? (isDark ? AppColors.darkText : AppPalette.greenRight)
+                        : AppColors.mutedFor(context),
                     fontSize: 10.5,
                     fontWeight: FontWeight.w700,
                   ),
@@ -1139,9 +1145,9 @@ class _ReviewTabContent extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFB),
+        color: AppColors.elevatedSurfaceFor(context),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppPalette.cardBorder),
+        border: Border.all(color: AppColors.borderFor(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1149,7 +1155,7 @@ class _ReviewTabContent extends StatelessWidget {
           Text(
             title,
             style: GoogleFonts.poppins(
-              color: AppPalette.strongText,
+              color: AppColors.textFor(context),
               fontSize: 15.5,
               fontWeight: FontWeight.w700,
             ),
@@ -1158,7 +1164,7 @@ class _ReviewTabContent extends StatelessWidget {
           Text(
             description,
             style: GoogleFonts.poppins(
-              color: AppPalette.muted,
+              color: AppColors.mutedFor(context),
               fontSize: 12,
               height: 1.4,
             ),
@@ -1176,7 +1182,7 @@ class _ReviewTabContent extends StatelessWidget {
                 child: Text(
                   'Review details',
                   style: GoogleFonts.poppins(
-                    color: AppPalette.strongText,
+                    color: AppColors.textFor(context),
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
                   ),
@@ -1185,7 +1191,7 @@ class _ReviewTabContent extends StatelessWidget {
               Text(
                 stats.countLabel,
                 style: GoogleFonts.poppins(
-                  color: AppPalette.muted,
+                  color: AppColors.mutedFor(context),
                   fontSize: 11.5,
                   fontWeight: FontWeight.w500,
                 ),
@@ -1234,7 +1240,7 @@ class _ReviewRatingOverview extends StatelessWidget {
               Text(
                 stats.hasReviews ? stats.averageRating.toStringAsFixed(1) : '—',
                 style: GoogleFonts.poppins(
-                  color: AppPalette.strongText,
+                  color: AppColors.textFor(context),
                   fontSize: 30,
                   height: 1,
                   fontWeight: FontWeight.w500,
@@ -1246,7 +1252,7 @@ class _ReviewRatingOverview extends StatelessWidget {
               Text(
                 stats.countLabel,
                 style: GoogleFonts.poppins(
-                  color: AppPalette.muted,
+                  color: AppColors.mutedFor(context),
                   fontSize: 10.5,
                 ),
               ),
@@ -1269,7 +1275,7 @@ class _ReviewRatingOverview extends StatelessWidget {
                       child: Text(
                         '$rating',
                         style: GoogleFonts.poppins(
-                          color: AppPalette.muted,
+                          color: AppColors.mutedFor(context),
                           fontSize: 9.5,
                         ),
                       ),
@@ -1281,7 +1287,7 @@ class _ReviewRatingOverview extends StatelessWidget {
                         child: LinearProgressIndicator(
                           minHeight: 4,
                           value: progress,
-                          backgroundColor: const Color(0xFFE6E9E8),
+                          backgroundColor: AppColors.borderFor(context),
                           valueColor: const AlwaysStoppedAnimation<Color>(
                             Color(0xFFFFB800),
                           ),
@@ -1318,9 +1324,9 @@ class _ProfileReviewTile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: AppPalette.white,
+        color: AppColors.surfaceFor(context),
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: const Color(0xFFE8EBEA)),
+        border: Border.all(color: AppColors.borderFor(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1342,7 +1348,7 @@ class _ProfileReviewTile extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.poppins(
-                              color: AppPalette.strongText,
+                              color: AppColors.textFor(context),
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,
                             ),
@@ -1365,7 +1371,7 @@ class _ProfileReviewTile extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.poppins(
-                          color: AppPalette.muted,
+                          color: AppColors.mutedFor(context),
                           fontSize: 10.5,
                         ),
                       ),
@@ -1381,7 +1387,7 @@ class _ProfileReviewTile extends StatelessWidget {
           Text(
             review.displayReviewText,
             style: GoogleFonts.poppins(
-              color: AppPalette.text,
+              color: AppColors.textFor(context),
               fontSize: 12,
               height: 1.5,
             ),
@@ -1427,8 +1433,10 @@ class _ReviewerAvatar extends StatelessWidget {
       width: 36,
       height: 36,
       alignment: Alignment.center,
-      decoration: const BoxDecoration(
-        color: Color(0xFFE4F2EB),
+      decoration: BoxDecoration(
+        color: AppColors.isDark(context)
+            ? AppPalette.greenLeft.withValues(alpha: 0.22)
+            : const Color(0xFFE4F2EB),
         shape: BoxShape.circle,
       ),
       child: Text(
@@ -1453,7 +1461,9 @@ class _ReviewCountPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-        color: const Color(0xFFE4F2EB),
+        color: AppColors.isDark(context)
+            ? AppPalette.greenLeft.withValues(alpha: 0.22)
+            : const Color(0xFFE4F2EB),
         borderRadius: BorderRadius.circular(30),
       ),
       child: Text(
@@ -1477,9 +1487,9 @@ class _EmptyReviews extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 22),
       decoration: BoxDecoration(
-        color: AppPalette.white,
+        color: AppColors.surfaceFor(context),
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: const Color(0xFFE8EBEA)),
+        border: Border.all(color: AppColors.borderFor(context)),
       ),
       child: Column(
         children: [
@@ -1492,7 +1502,7 @@ class _EmptyReviews extends StatelessWidget {
           Text(
             'No reviews published yet',
             style: GoogleFonts.poppins(
-              color: AppPalette.strongText,
+              color: AppColors.textFor(context),
               fontSize: 12.5,
               fontWeight: FontWeight.w600,
             ),
@@ -1513,7 +1523,9 @@ class _ReviewNotice extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF7DF),
+        color: AppColors.isDark(context)
+            ? const Color(0xFF3B3421)
+            : const Color(0xFFFFF7DF),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
@@ -1528,7 +1540,9 @@ class _ReviewNotice extends StatelessWidget {
             child: Text(
               message,
               style: GoogleFonts.poppins(
-                color: const Color(0xFF805B18),
+                color: AppColors.isDark(context)
+                    ? const Color(0xFFFFD77A)
+                    : const Color(0xFF805B18),
                 fontSize: 10.5,
                 height: 1.4,
               ),

@@ -414,6 +414,7 @@ class ProfileRemoteDataSource {
     final fullName = input.fullName.trim();
     final email = input.email.trim();
     final about = input.about.trim();
+    final city = input.city.trim();
     if (fullName.isNotEmpty) {
       try {
         await activeUser.updateDisplayName(fullName);
@@ -439,6 +440,7 @@ class ProfileRemoteDataSource {
       'phone': phoneNumber,
       'email': email,
       'about': about,
+      'city': city,
       'updatedAt': FieldValue.serverTimestamp(),
     };
     await _firestore
