@@ -427,48 +427,7 @@ class _CeilingRoomCardState extends State<_CeilingRoomCard> {
                   SizedBox(
                     width: data.sr(72).clamp(64.0, 74.0),
                     height: data.sr(72).clamp(64.0, 74.0),
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        Container(
-                          width: data.sr(62),
-                          height: data.sr(62),
-                          decoration: BoxDecoration(
-                            gradient: selected
-                                ? LinearGradient(
-                                    colors: [
-                                      Colors.white.withValues(alpha: 0.24),
-                                      Colors.white.withValues(alpha: 0.08),
-                                    ],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                  )
-                                : LinearGradient(
-                                    colors: [
-                                      item.iconColor.withValues(alpha: 0.30),
-                                      const Color(
-                                        0xFFF97316,
-                                      ).withValues(alpha: 0.20),
-                                      const Color(
-                                        0xFF8B5CF6,
-                                      ).withValues(alpha: 0.20),
-                                    ],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                  ),
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: item.iconColor.withValues(alpha: 0.16),
-                                blurRadius: 12,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                        ),
-                        _localRoomIcon(data, item),
-                      ],
-                    ),
+                    child: _localRoomIcon(data, item),
                   ),
                   SizedBox(
                     width: isTablet
@@ -526,20 +485,20 @@ class _CeilingRoomCardState extends State<_CeilingRoomCard> {
 
   static String _localRoomAsset(String id) {
     const assets = <String, String>{
-      'kitchen': 'assets/images/space_room_kitchen_colorful_3d.png',
-      'living_room': 'assets/images/space_room_living_room_colorful_3d.png',
-      'bedroom': 'assets/images/space_room_bedroom_colorful_3d.png',
-      'home_office': 'assets/images/space_room_home_office_colorful_3d.png',
-      'bathroom': 'assets/images/space_room_bathroom_colorful_3d.png',
-      'dining_room': 'assets/images/space_room_dining_room_colorful_3d.png',
-      'study_room': 'assets/images/space_room_study_room_colorful_3d.png',
-      'restaurant': 'assets/images/space_room_restaurant_colorful_3d.png',
-      'gaming_room': 'assets/images/space_room_gaming_room_colorful_3d.png',
-      'office': 'assets/images/space_room_office_colorful_3d.png',
-      'attic': 'assets/images/space_room_attic_colorful_3d.png',
-      'toilet': 'assets/images/space_room_toilet_colorful_3d.png',
+      'kitchen': 'assets/images/space_room_kitchen_3d.png',
+      'living_room': 'assets/images/space_room_living_room_3d.png',
+      'bedroom': 'assets/images/space_room_bedroom_3d.png',
+      'home_office': 'assets/images/space_room_home_office_3d.png',
+      'bathroom': 'assets/images/space_room_bathroom_3d.png',
+      'dining_room': 'assets/images/space_room_dining_room_3d.png',
+      'study_room': 'assets/images/space_room_study_room_3d.png',
+      'restaurant': 'assets/images/space_room_restaurant_3d.png',
+      'gaming_room': 'assets/images/space_room_gaming_room_3d.png',
+      'office': 'assets/images/space_room_office_3d.png',
+      'attic': 'assets/images/space_room_attic_3d.png',
+      'toilet': 'assets/images/space_room_toilet_3d.png',
     };
-    return assets[id] ?? 'assets/images/space_room_living_room_colorful_3d.png';
+    return assets[id] ?? 'assets/images/space_room_living_room_3d.png';
   }
 
   /// Same as Space Designer: Firestore image wins; else embedded SVG; else Material.

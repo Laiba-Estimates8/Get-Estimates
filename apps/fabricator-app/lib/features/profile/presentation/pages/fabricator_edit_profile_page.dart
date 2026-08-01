@@ -12,6 +12,7 @@ import 'package:app/features/subscription/presentation/cubit/fabricator_subscrip
 import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:app/shared/widgets/app_status_snackbar.dart';
+import 'package:app/shared/constants/pakistan_cities.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -39,6 +40,7 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
   late final TextEditingController _retypePasswordController;
 
   bool _obscureCurrent = true;
+  String? _selectedCity;
   String? _loadedProfileId;
   String? _pendingProfileImagePath;
   bool _pendingPhotoRemoval = false;
@@ -77,6 +79,7 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
     _phoneController.text = profile.phoneNumber;
     _emailController.text = profile.email;
     _aboutController.text = profile.about;
+    _selectedCity = profile.city.trim().isEmpty ? null : profile.city.trim();
   }
 
   String get _initials {
@@ -102,6 +105,7 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
         phoneNumber: _phoneController.text.trim(),
         email: _emailController.text.trim(),
         about: _aboutController.text.trim(),
+        city: (_selectedCity ?? '').trim(),
         currentPassword: _currentPasswordController.text,
         newPassword: _newPasswordController.text.trim(),
         confirmPassword: _retypePasswordController.text.trim(),
@@ -446,14 +450,15 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
                                                 'Not selected',
                                           ),
                                           SizedBox(height: data.sy(25)),
-                                          _infoField(
+                                          _cityDropdownField(
                                             context: context,
                                             data: data,
-                                            label: 'City',
-                                            icon: Icons.location_city_outlined,
-                                            value:
-                                                profile?.displayCity ??
-                                                'Not added',
+                                            selectedCity: _selectedCity,
+                                            onChanged: state.saving
+                                                ? null
+                                                : (value) => setState(
+                                                    () => _selectedCity = value,
+                                                  ),
                                           ),
                                           if (hasPasswordProvider) ...[
                                             SizedBox(height: data.sy(25)),
@@ -997,6 +1002,94 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
               ),
             ],
           ),
+        ),
+      ],
+    );
+  }
+
+  Widget _cityDropdownField({
+    required BuildContext context,
+    required ResponsivePageData data,
+    required String? selectedCity,
+    required ValueChanged<String?>? onChanged,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final normalizedCity = selectedCity?.trim();
+    final cities = <String>[
+      ...pakistanCities,
+      if (normalizedCity != null &&
+          normalizedCity.isNotEmpty &&
+          !pakistanCities.contains(normalizedCity))
+        normalizedCity,
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'City',
+          style: TextStyle(
+            color: isDark ? AppColors.darkText : Colors.black,
+            fontWeight: FontWeight.w600,
+            fontSize: data.sp(12).clamp(11.0, 12.0),
+          ),
+        ),
+        SizedBox(height: data.sy(8)),
+        DropdownButtonFormField<String>(
+          initialValue: normalizedCity?.isEmpty ?? true ? null : normalizedCity,
+          isExpanded: true,
+          menuMaxHeight: data.sy(260).clamp(220.0, 320.0),
+          borderRadius: BorderRadius.circular(data.sr(14)),
+          dropdownColor: isDark ? AppColors.darkSurfaceElevated : Colors.white,
+          icon: Icon(
+            Icons.keyboard_arrow_down_rounded,
+            color: isDark
+                ? AppColors.darkMutedText
+                : const Color.fromRGBO(0, 0, 0, 0.75),
+          ),
+          hint: Text(
+            'Select your city',
+            style: TextStyle(
+              color: isDark
+                  ? AppColors.darkMutedText
+                  : const Color.fromRGBO(0, 0, 0, 0.6),
+              fontSize: data.sp(13).clamp(11.0, 13.0),
+            ),
+          ),
+          decoration: InputDecoration(
+            isDense: true,
+            prefixIcon: Icon(
+              Icons.location_city_outlined,
+              color: isDark
+                  ? AppColors.darkMutedText
+                  : const Color.fromRGBO(0, 0, 0, 0.75),
+              size: data.sr(16).clamp(14.0, 16.0),
+            ),
+            contentPadding: EdgeInsets.symmetric(
+              horizontal: data.sx(12),
+              vertical: data.sy(12),
+            ),
+            filled: true,
+            fillColor: isDark
+                ? AppColors.darkSurfaceElevated
+                : const Color.fromRGBO(255, 255, 255, 0.9),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(data.sr(14)),
+              borderSide: BorderSide(
+                color: isDark
+                    ? AppColors.darkBorder
+                    : const Color.fromRGBO(0, 0, 0, 0.08),
+              ),
+            ),
+          ),
+          items: cities
+              .map(
+                (city) => DropdownMenuItem<String>(
+                  value: city,
+                  child: Text(city, overflow: TextOverflow.ellipsis),
+                ),
+              )
+              .toList(),
+          onChanged: onChanged,
         ),
       ],
     );

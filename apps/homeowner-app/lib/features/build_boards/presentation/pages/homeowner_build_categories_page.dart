@@ -1333,27 +1333,14 @@ class _BuildCategoryFolderCard extends StatelessWidget {
               SizedBox(
                 width: data.sr(62).clamp(56.0, 64.0),
                 height: data.sr(62).clamp(56.0, 64.0),
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Container(
-                      width: data.sr(48),
-                      height: data.sr(48),
-                      decoration: BoxDecoration(
-                        color: item.color.withValues(alpha: 0.09),
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    Image.asset(
-                      item.imageAsset,
-                      width: data.sr(62).clamp(56.0, 64.0),
-                      height: data.sr(62).clamp(56.0, 64.0),
-                      fit: BoxFit.contain,
-                      filterQuality: FilterQuality.high,
-                      errorBuilder: (_, _, _) =>
-                          Icon(item.icon, color: item.color, size: data.sr(25)),
-                    ),
-                  ],
+                child: Image.asset(
+                  item.imageAsset,
+                  width: data.sr(62).clamp(56.0, 64.0),
+                  height: data.sr(62).clamp(56.0, 64.0),
+                  fit: BoxFit.contain,
+                  filterQuality: FilterQuality.high,
+                  errorBuilder: (_, _, _) =>
+                      Icon(item.icon, color: item.color, size: data.sr(25)),
                 ),
               ),
               SizedBox(width: data.sx(16)),
