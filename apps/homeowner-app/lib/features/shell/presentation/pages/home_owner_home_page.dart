@@ -4184,6 +4184,19 @@ class _VerifiedFabricatorsSectionState
                           data: data,
                           fabricator: records[index],
                           side: cardSide,
+                          onTap: () {
+                            AppRouter.push(
+                              context,
+                              AppRouter.homeOwnerFabricatorProfile,
+                              arguments: {
+                                'vendorId': records[index].vendorId,
+                                'vendorName': records[index].name,
+                                'companyName': records[index].companyName,
+                                'avatarUrl': records[index].avatarUrl,
+                                'openStoryOnLoad': true,
+                              },
+                            );
+                          },
                         );
                       },
                     ),
@@ -4280,11 +4293,13 @@ class _VerifiedFabricatorCard extends StatelessWidget {
     required this.data,
     required this.fabricator,
     required this.side,
+    required this.onTap,
   });
 
   final ResponsivePageData data;
   final HomeownerVerifiedFabricatorRecord fabricator;
   final double side;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -4296,33 +4311,52 @@ class _VerifiedFabricatorCard extends StatelessWidget {
       radius: radius,
     );
     if (!fabricator.hasActiveStory) {
-      return Container(
-        width: side,
-        height: side,
-        decoration: BoxDecoration(
-          color: const Color(0xFFF0F5F3),
-          borderRadius: BorderRadius.circular(radius),
-          border: Border.all(color: const Color(0xFFE0E3E1)),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x12000000),
-              blurRadius: 4,
-              offset: Offset(0, 2),
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(radius),
-          child: content,
+      return _tappableCard(
+        child: Container(
+          width: side,
+          height: side,
+          decoration: BoxDecoration(
+            color: const Color(0xFFF0F5F3),
+            borderRadius: BorderRadius.circular(radius),
+            border: Border.all(color: const Color(0xFFE0E3E1)),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x12000000),
+                blurRadius: 4,
+                offset: Offset(0, 2),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(radius),
+            child: content,
+          ),
         ),
       );
     }
-    return AnimatedStoryRing(
-      side: side,
-      radius: radius,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(radius - 4),
-        child: content,
+    return _tappableCard(
+      child: AnimatedStoryRing(
+        side: side,
+        radius: radius,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(radius - 4),
+          child: content,
+        ),
+      ),
+    );
+  }
+
+  Widget _tappableCard({required Widget child}) {
+    return Semantics(
+      button: true,
+      label: 'View ${fabricator.name} status',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(data.sr(20).clamp(16.0, 24.0)),
+          onTap: onTap,
+          child: child,
+        ),
       ),
     );
   }

@@ -1393,7 +1393,8 @@ class _FabricatorQuickActions extends StatelessWidget {
             subtitle: 'Review and bid on new projects',
             imageAsset: 'assets/images/fabricator_bids_action_icon.png',
             imageSize: 70,
-            imageTopOffset: -17,
+            imageLeftOffset: 8,
+            imageTopOffset: -24,
             onTap: onBidsTap,
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
@@ -1409,8 +1410,9 @@ class _FabricatorQuickActions extends StatelessWidget {
             title: "Let's Calculate",
             subtitle: 'Estimate tools coming soon',
             imageAsset: 'assets/images/fabricator_calculate_action_icon.png',
-            imageSize: 74,
-            imageTopOffset: -18,
+            imageSize: 116,
+            imageLeftOffset: -12,
+            imageTopOffset: -44,
             onTap: onCalculateTap,
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
@@ -1431,6 +1433,7 @@ class _TexturedActionButton extends StatelessWidget {
     required this.subtitle,
     required this.imageAsset,
     required this.imageSize,
+    required this.imageLeftOffset,
     required this.imageTopOffset,
     required this.gradient,
     required this.onTap,
@@ -1441,6 +1444,7 @@ class _TexturedActionButton extends StatelessWidget {
   final String subtitle;
   final String imageAsset;
   final double imageSize;
+  final double imageLeftOffset;
   final double imageTopOffset;
   final Gradient gradient;
   final VoidCallback onTap;
@@ -1527,7 +1531,7 @@ class _TexturedActionButton extends StatelessWidget {
               ),
             ),
             Positioned(
-              left: data.sx(8),
+              left: data.sx(imageLeftOffset),
               top: data.sy(imageTopOffset),
               child: IgnorePointer(
                 child: Image.asset(
