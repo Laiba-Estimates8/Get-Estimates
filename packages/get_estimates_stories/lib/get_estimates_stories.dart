@@ -449,6 +449,9 @@ class FirebaseStoriesRepository implements StoriesRepository {
     final user = _currentUser;
     if (user.uid == story.ownerId) return;
     final profile = await _resolveProfile(user.uid);
+    final storyOwnerProfile = story.ownerType == StoryOwnerType.fabricator
+        ? await _resolveFabricatorProfile(story.ownerId)
+        : null;
     await _firestore.collection('storyReplies').add({
       'storyId': story.id,
       'storyOwnerId': story.ownerId,
@@ -459,6 +462,14 @@ class FirebaseStoriesRepository implements StoriesRepository {
       'read': false,
       'createdAt': FieldValue.serverTimestamp(),
     });
+    if (story.ownerType == StoryOwnerType.fabricator) {
+      await _sendFabricatorPublicThreadReply(
+        story: story,
+        homeownerProfile: profile,
+        fabricatorProfile: storyOwnerProfile,
+        message: text,
+      );
+    }
   }
 
   @override
@@ -588,10 +599,13 @@ class FirebaseStoriesRepository implements StoriesRepository {
         .collection('fabricators')
         .doc(uid)
         .get();
-    final fabricatorData = fabricatorSnap.data() ?? const <String, dynamic>{};
+    var fabricatorData = fabricatorSnap.data() ?? const <String, dynamic>{};
     final fallback =
         userData ??
         (await _firestore.collection('users').doc(uid).get()).data();
+    if (fabricatorData.isEmpty) {
+      fabricatorData = await _lookupFabricatorData(uid, fallback: fallback);
+    }
     return _ResolvedStoryProfile(
       ownerType: StoryOwnerType.fabricator,
       displayName: _fabricatorDisplayNameFromData(
@@ -600,6 +614,139 @@ class FirebaseStoriesRepository implements StoriesRepository {
       ),
       avatarUrl: _avatarUrlFromData(fabricatorData, fallback: fallback),
     );
+  }
+
+  Future<Map<String, dynamic>> _lookupFabricatorData(
+    String ownerId, {
+    Map<String, dynamic>? fallback,
+  }) async {
+    final phoneCandidates = <String>{
+      _normalizePhone(ownerId),
+      _normalizePhone(fallback?['phoneNumber']),
+      _normalizePhone(fallback?['phone']),
+      _normalizePhone(fallback?['phoneE164']),
+    }..removeWhere((value) => value.isEmpty);
+    for (final key in const ['uid', 'userId']) {
+      try {
+        final snapshot = await _firestore
+            .collection('fabricators')
+            .where(key, isEqualTo: ownerId)
+            .limit(1)
+            .get();
+        if (snapshot.docs.isNotEmpty) {
+          return snapshot.docs.first.data();
+        }
+      } catch (_) {}
+    }
+    for (final phone in phoneCandidates) {
+      for (final key in const ['phoneNumber', 'phone', 'phoneE164']) {
+        try {
+          final snapshot = await _firestore
+              .collection('fabricators')
+              .where(key, isEqualTo: phone)
+              .limit(1)
+              .get();
+          if (snapshot.docs.isNotEmpty) {
+            return snapshot.docs.first.data();
+          }
+        } catch (_) {}
+      }
+    }
+    return const <String, dynamic>{};
+  }
+
+  Future<String> _resolveFabricatorMessageId(String ownerId) async {
+    final normalizedOwnerId = ownerId.trim();
+    if (normalizedOwnerId.isEmpty) return '';
+    try {
+      final directSnap = await _firestore
+          .collection('fabricators')
+          .doc(normalizedOwnerId)
+          .get();
+      if (directSnap.exists) return directSnap.id;
+    } catch (_) {}
+    for (final key in const ['uid', 'userId']) {
+      try {
+        final snapshot = await _firestore
+            .collection('fabricators')
+            .where(key, isEqualTo: normalizedOwnerId)
+            .limit(1)
+            .get();
+        if (snapshot.docs.isNotEmpty) return snapshot.docs.first.id;
+      } catch (_) {}
+    }
+    final phone = _normalizePhone(normalizedOwnerId);
+    if (phone.isNotEmpty) {
+      for (final key in const ['phoneNumber', 'phone', 'phoneE164']) {
+        try {
+          final snapshot = await _firestore
+              .collection('fabricators')
+              .where(key, isEqualTo: phone)
+              .limit(1)
+              .get();
+          if (snapshot.docs.isNotEmpty) return snapshot.docs.first.id;
+        } catch (_) {}
+      }
+    }
+    return normalizedOwnerId;
+  }
+
+  Future<void> _sendFabricatorPublicThreadReply({
+    required StoryItem story,
+    required _ResolvedStoryProfile homeownerProfile,
+    required _ResolvedStoryProfile? fabricatorProfile,
+    required String message,
+  }) async {
+    final user = _currentUser;
+    final fabricatorId = await _resolveFabricatorMessageId(story.ownerId);
+    if (fabricatorId.isEmpty) return;
+    final threadId = 'public_contact_${user.uid}_$fabricatorId';
+    final threadRef = _firestore
+        .collection('fabricator_public_threads')
+        .doc(threadId);
+    final messageRef = threadRef.collection('messages').doc();
+    final fabricatorName = _firstNonEmpty([
+      fabricatorProfile?.displayName,
+      story.ownerName,
+      'Fabricator',
+    ]);
+    final fabricatorAvatar = _firstNonEmpty([
+      fabricatorProfile?.avatarUrl,
+      story.ownerAvatarUrl,
+    ]);
+    final batch = _firestore.batch();
+    batch.set(threadRef, <String, Object?>{
+      'threadId': threadId,
+      'homeownerId': user.uid,
+      'fabricatorId': fabricatorId,
+      'participants': <String>[user.uid, fabricatorId],
+      'source': 'story_reply',
+      'sourceProjectId': story.id,
+      'storyId': story.id,
+      'homeownerName': homeownerProfile.displayName,
+      'homeownerAvatarUrl': homeownerProfile.avatarUrl,
+      'fabricatorName': fabricatorName,
+      'companyName': fabricatorName,
+      'fabricatorAvatarUrl': fabricatorAvatar,
+      'lastMessage': message,
+      'lastMessageSenderId': user.uid,
+      'lastMessageSenderRole': 'homeowner',
+      'lastMessageAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+      'createdAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+    batch.set(messageRef, <String, Object?>{
+      'threadId': threadId,
+      'senderId': user.uid,
+      'senderRole': 'homeowner',
+      'text': message,
+      'messageType': 'text',
+      'source': 'story_reply',
+      'storyId': story.id,
+      'storyMediaUrl': story.mediaUrl,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    await batch.commit();
   }
 
   Future<int> _resolveVideoDurationMs(File file) async {
@@ -1858,11 +2005,14 @@ String _fabricatorDisplayNameFromData(
     for (final key in const [
       'companyName',
       'businessName',
+      'businessTitle',
+      'shopName',
+      'brandName',
+      'tradingName',
       'displayName',
       'fullName',
       'name',
       'companyPersonName',
-      'phoneNumber',
     ]) {
       final value = source[key]?.toString().trim() ?? '';
       if (value.isNotEmpty) return value;
@@ -1878,17 +2028,39 @@ String _avatarUrlFromData(
   for (final source in [data, ?fallback]) {
     for (final key in const [
       'profileImageUrl',
+      'profilePictureUrl',
+      'profilePhotoUrl',
       'photoUrl',
       'photoURL',
       'profileImage',
       'avatarUrl',
       'imageUrl',
+      'logoUrl',
+      'companyLogoUrl',
+      'businessLogoUrl',
     ]) {
       final value = source[key]?.toString().trim() ?? '';
       if (value.isNotEmpty) return value;
     }
   }
   return '';
+}
+
+String _firstNonEmpty(List<Object?> values) {
+  for (final value in values) {
+    final text = (value ?? '').toString().trim();
+    if (text.isNotEmpty) return text;
+  }
+  return '';
+}
+
+String _normalizePhone(Object? value) {
+  final text = (value ?? '').toString().trim();
+  if (text.isEmpty) return '';
+  final hasPlus = text.startsWith('+');
+  final digits = text.replaceAll(RegExp(r'[^0-9]'), '');
+  if (digits.isEmpty) return '';
+  return hasPlus ? '+$digits' : digits;
 }
 
 String _normalizedRole(Map<String, dynamic> data) {
