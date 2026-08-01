@@ -43,9 +43,50 @@ const DESCRIPTION_SECTION_LABELS = new Set([
 function normalizedSectionLabel(value) {
   return String(value ?? "")
     .trim()
+    .replace(/^#{1,6}\s*/, "")
+    .replace(/^(?:\*\*|__)([\s\S]*?)(?:\*\*|__)$/, "$1")
     .replace(/:$/, "")
     .trim()
     .toLowerCase();
+}
+
+function cleanSectionHeadingText(value) {
+  return String(value ?? "")
+    .trim()
+    .replace(/^#{1,6}\s*/, "")
+    .replace(/:$/, "")
+    .trim();
+}
+
+function promoteMarkdownEmphasis(doc) {
+  const textNodes = [];
+  const collectTextNodes = (node) => {
+    [...node.childNodes].forEach((child) => {
+      if (child.nodeType === 3) textNodes.push(child);
+      else collectTextNodes(child);
+    });
+  };
+  collectTextNodes(doc.body);
+
+  textNodes.forEach((textNode) => {
+    const value = textNode.nodeValue || "";
+    const pattern = /(\*\*|__)(.+?)\1/g;
+    if (!pattern.test(value)) return;
+
+    pattern.lastIndex = 0;
+    const replacement = doc.createDocumentFragment();
+    let cursor = 0;
+    let match;
+    while ((match = pattern.exec(value)) !== null) {
+      if (match.index > cursor) replacement.appendChild(doc.createTextNode(value.slice(cursor, match.index)));
+      const strong = doc.createElement("strong");
+      strong.textContent = match[2];
+      replacement.appendChild(strong);
+      cursor = pattern.lastIndex;
+    }
+    if (cursor < value.length) replacement.appendChild(doc.createTextNode(value.slice(cursor)));
+    textNode.replaceWith(replacement);
+  });
 }
 
 function promoteEmbeddedSectionLabels(doc, paragraph) {
@@ -71,11 +112,7 @@ function promoteEmbeddedSectionLabels(doc, paragraph) {
     if (DESCRIPTION_SECTION_LABELS.has(label)) {
       contentParagraph = null;
       const heading = doc.createElement("h4");
-      heading.textContent = line
-        .map((node) => node.textContent)
-        .join("")
-        .trim()
-        .replace(/:$/, "");
+      heading.textContent = cleanSectionHeadingText(line.map((node) => node.textContent).join(""));
       replacement.appendChild(heading);
       return;
     }
@@ -112,6 +149,8 @@ function sanitizeDescriptionHtml(html) {
     [...node.attributes].forEach((attr) => node.removeAttribute(attr.name));
   });
 
+  promoteMarkdownEmphasis(doc);
+
   doc.body.querySelectorAll("p").forEach((paragraph) => {
     if (promoteEmbeddedSectionLabels(doc, paragraph)) return;
 
@@ -119,7 +158,7 @@ function sanitizeDescriptionHtml(html) {
     if (!DESCRIPTION_SECTION_LABELS.has(label)) return;
 
     const heading = doc.createElement("h4");
-    heading.textContent = paragraph.textContent.trim().replace(/:$/, "");
+    heading.textContent = cleanSectionHeadingText(paragraph.textContent);
     paragraph.replaceWith(heading);
   });
 
