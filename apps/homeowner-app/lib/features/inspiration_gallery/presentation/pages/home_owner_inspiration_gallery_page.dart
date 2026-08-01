@@ -657,28 +657,10 @@ class _HomeOwnerInspirationGalleryPageState
   }
 
   List<_FilterOption> _subCategoryOptionsFor(String categoryId) {
-    final taxonomyOptions = InspirationFilterTaxonomy.subcategoriesFor(
-      categoryId,
-    );
-    if (taxonomyOptions.isNotEmpty) {
-      return taxonomyOptions
-          .map((label) => _FilterOption(id: label, label: label))
-          .toList(growable: false);
-    }
     switch (categoryId) {
-      case 'windows':
-        return const [
-          _FilterOption(id: 'sliding_window', label: 'Sliding'),
-          _FilterOption(id: 'open_hinged_window', label: 'Open Hinged'),
-          _FilterOption(id: 'fixed_window', label: 'Fixed'),
-        ];
       case 'space_designer':
       case 'ceilings':
         return _kRoomGallerySubCategoryOptions;
-      case 'architecture':
-        return HomeOwnerCategoryMap.architectureSubCategories
-            .map((item) => _FilterOption(id: item.id, label: item.label))
-            .toList(growable: false);
       default:
         return const [];
     }

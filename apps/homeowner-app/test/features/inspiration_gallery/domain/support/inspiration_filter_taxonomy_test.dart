@@ -21,4 +21,14 @@ void main() {
     expect(tags, containsAll(<String>['Modern', 'Classic', 'Neo-Classic']));
     expect(tags.toSet().length, tags.length);
   });
+
+  test('includes style group names in a category-wide tag list', () {
+    final tags = InspirationFilterTaxonomy.tagsFor('main_gate', '');
+    expect(tags, containsAll(<String>['Modern Gate', 'Classic Gate']));
+  });
+
+  test('ceilings keeps its tags when a room subcategory is selected', () {
+    final tags = InspirationFilterTaxonomy.tagsFor('ceilings', 'bedroom');
+    expect(tags, containsAll(<String>['Cove', 'Layered', 'Curvilinear']));
+  });
 }

@@ -52,6 +52,9 @@ const CEILING_TAGS = [
 ];
 
 const TAXONOMY = {
+  main_gate: { all: MAIN_GATE_TAGS },
+  room_door: { all: ROOM_DOOR_TAGS },
+  entrance_door: { all: ENTRANCE_DOOR_TAGS },
   doors_gate: {
     main_gate: MAIN_GATE_TAGS,
     room_door: ROOM_DOOR_TAGS,
@@ -62,6 +65,9 @@ const TAXONOMY = {
     kitchen_wardrobes: ["Kitchen Cabinets", "Modern", "Cabinets", "Luxury", "Contemporary", "Simple", "Handle less", "Conceal", "Push-to-open", "Recessed", "Glass Front", "Fluted", "Pantry"],
     aluminium_panels: ["Wardrobe Panels", "Aluminum", "Wardrobe Door", "Closet Door", "Almirah Door", "Cupboard Door", "Panel Design", "Minimal", "Modern", "Luxury", "Handle less Panel", "Wooden Panel", "MDF", "Fluted", "Carved", "Molding", "Slated", "Tinted Glass", "Smoked Glass", "Textured Glass", "Frosted Glass", "Mirror", "Sliding"],
   },
+  clothing_wardrobe: { all: ["Clothing Wardrobe", "Closet", "Walk-in", "Built-in", "Sliding Wardrobe", "Modern", "Luxury", "Almirah", "Cupboard", "Wooden", "Aluminum"] },
+  kitchen_wardrobe: { all: ["Kitchen Cabinets", "Modern", "Cabinets", "Luxury", "Contemporary", "Simple", "Handle less", "Conceal", "Push-to-open", "Recessed", "Glass Front", "Fluted", "Pantry"] },
+  aluminum_panel: { all: ["Wardrobe Panels", "Aluminum", "Wardrobe Door", "Closet Door", "Almirah Door", "Cupboard Door", "Panel Design", "Minimal", "Modern", "Luxury", "Handle less Panel", "Wooden Panel", "MDF", "Fluted", "Carved", "Molding", "Slated", "Tinted Glass", "Smoked Glass", "Textured Glass", "Frosted Glass", "Mirror", "Sliding"] },
   space_designer: SPACE_TAGS,
   ceilings: { all: CEILING_TAGS },
   architecture: {
@@ -73,7 +79,9 @@ export function getInspirationFilterTags(categoryId = "", subCategoryId = "") {
   const category = TAXONOMY[categoryId];
   if (!category) return [];
   const selected = category[subCategoryId] ?? category.all;
-  const labels = selected ?? Object.values(category).flat();
+  const labels = selected ?? Object.entries(category).flatMap(([group, tags]) =>
+    group === "all" ? tags : [group, ...tags]
+  );
   return unique(labels).map((label) => ({
     id: label.trim().toLowerCase().replace(/[\s-]+/g, "_"),
     label,

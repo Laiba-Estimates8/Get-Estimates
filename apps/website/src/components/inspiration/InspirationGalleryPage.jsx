@@ -13,10 +13,18 @@ import { EstimatesNav } from "../estimates/EstimatesNav";
 
 const GALLERY_SEARCH_EVENT = "get-estimates:gallery-search";
 const CATEGORY_OPTIONS = [
-  { id: "doors_gate", label: "Doors & Gates" },
+  { id: "doors_gate", label: "Doors & Gates", hidden: true },
+  { id: "main_gate", label: "Main Gates" },
+  { id: "entrance_door", label: "Entrance Doors" },
+  { id: "room_door", label: "Room Doors" },
   { id: "windows", label: "Windows" },
-  { id: "railings_and_grills", label: "Railings & Grills" },
-  { id: "wardrobe_panels", label: "Wardrobes & Panels" },
+  { id: "railings_and_grills", label: "Railings & Grills", hidden: true },
+  { id: "railings", label: "Railings" },
+  { id: "safety_grills", label: "Safety Grills" },
+  { id: "wardrobe_panels", label: "Wardrobes & Panels", hidden: true },
+  { id: "kitchen_wardrobe", label: "Kitchen Cabinets" },
+  { id: "clothing_wardrobe", label: "Clothing Wardrobe" },
+  { id: "aluminum_panel", label: "Wardrobe Panels" },
   { id: "space_designer", label: "Space Designer" },
   { id: "ceilings", label: "Ceilings" },
   { id: "architecture", label: "Architecture" },
@@ -111,6 +119,27 @@ const ROOM_GALLERY_FILTERS = [
 
 function normalizeFilterKey(value) {
   return value?.toString().trim().toLowerCase().replace(/[\s-]+/g, "_") ?? "";
+}
+
+function itemMatchesMainCategory(item, selectedCategoryId) {
+  if (!selectedCategoryId) return true;
+  const categoryId = normalizeFilterKey(item.categoryId);
+  const subCategoryId = normalizeFilterKey(item.subCategoryId);
+  if (categoryId === selectedCategoryId) return true;
+
+  const promotedParents = {
+    main_gate: ["doors_gate", "main_gate"],
+    entrance_door: ["doors_gate", "entrance_door"],
+    room_door: ["doors_gate", "room_door"],
+    railings: ["railings_and_grills", "railings"],
+    safety_grills: ["railings_and_grills", "safety_grills"],
+    kitchen_wardrobe: ["wardrobe_panels", "kitchen_wardrobes"],
+    clothing_wardrobe: ["wardrobe_panels", "clothing_wardrobes"],
+    aluminum_panel: ["wardrobe_panels", "aluminium_panels"],
+  };
+  const parent = promotedParents[selectedCategoryId];
+  if (!parent) return false;
+  return categoryId === parent[0] && subCategoryId === parent[1];
 }
 
 function buildFilterChips() {
@@ -438,16 +467,16 @@ export function InspirationGalleryPage() {
     (filterSubCategoryId ? 1 : 0) +
     filterSelectedTags.length;
 
-  const availableCategoryOptions = useMemo(() => CATEGORY_OPTIONS, []);
+  const availableCategoryOptions = useMemo(
+    () => CATEGORY_OPTIONS.filter((option) => !option.hidden),
+    [],
+  );
 
   const availableSubCategoryOptions = useMemo(() => {
-    if (draftCategoryId) {
+    if (draftCategoryId === "space_designer" || draftCategoryId === "ceilings") {
       return CATEGORY_SUBCATEGORY_OPTIONS[draftCategoryId] ?? [];
     }
-
-    return Object.values(CATEGORY_SUBCATEGORY_OPTIONS)
-      .flat()
-      .filter((option, index, collection) => collection.findIndex((entry) => entry.id === option.id) === index);
+    return [];
   }, [draftCategoryId]);
 
   const availableTagOptions = useMemo(() => {
@@ -469,8 +498,7 @@ export function InspirationGalleryPage() {
           .map(normalizeFilterKey)
           .some((value) => value === activeFilter);
 
-      const matchesCategory =
-        !filterCategoryId || normalizeFilterKey(item.categoryId) === filterCategoryId;
+      const matchesCategory = itemMatchesMainCategory(item, filterCategoryId);
 
       const matchesSubCategory =
         !filterSubCategoryId || normalizeFilterKey(item.subCategoryId) === filterSubCategoryId;
@@ -771,10 +799,11 @@ export function InspirationGalleryPage() {
                   </div>
                 </div>
 
-                <div className="inspiration-page__filter-group">
-                  <p className="inspiration-page__filter-label">Subcategory</p>
-                  <div className="inspiration-page__filter-chip-set">
-                    {availableSubCategoryOptions.length > 0 ? availableSubCategoryOptions.map((option) => (
+                {availableSubCategoryOptions.length > 0 ? (
+                  <div className="inspiration-page__filter-group">
+                    <p className="inspiration-page__filter-label">Subcategory</p>
+                    <div className="inspiration-page__filter-chip-set">
+                      {availableSubCategoryOptions.map((option) => (
                       <button
                         key={option.id}
                         type="button"
@@ -788,11 +817,10 @@ export function InspirationGalleryPage() {
                       >
                         {option.label}
                       </button>
-                    )) : (
-                      <p className="inspiration-page__filter-empty">No sub-categories available yet.</p>
-                    )}
+                      ))}
+                    </div>
                   </div>
-                </div>
+                ) : null}
 
                 <div className="inspiration-page__filter-group">
                   <p className="inspiration-page__filter-label">Tags</p>
