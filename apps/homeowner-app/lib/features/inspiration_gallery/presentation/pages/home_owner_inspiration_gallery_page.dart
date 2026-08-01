@@ -13,6 +13,7 @@ import 'package:app/features/inspiration_gallery/data/stores/design_wishlist_sto
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_item.dart';
 import 'package:app/features/inspiration_gallery/domain/support/homeowner_category_tag_contract.dart';
 import 'package:app/features/inspiration_gallery/domain/support/inspiration_user_visible_tags.dart';
+import 'package:app/features/inspiration_gallery/domain/support/inspiration_filter_taxonomy.dart';
 import 'package:app/features/inspiration_gallery/presentation/support/homeowner_inspiration_gallery_feature_access.dart';
 import 'package:app/features/inspiration_gallery/presentation/support/homeowner_inspiration_feature_access.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_bottom_nav.dart';
@@ -656,6 +657,14 @@ class _HomeOwnerInspirationGalleryPageState
   }
 
   List<_FilterOption> _subCategoryOptionsFor(String categoryId) {
+    final taxonomyOptions = InspirationFilterTaxonomy.subcategoriesFor(
+      categoryId,
+    );
+    if (taxonomyOptions.isNotEmpty) {
+      return taxonomyOptions
+          .map((label) => _FilterOption(id: label, label: label))
+          .toList(growable: false);
+    }
     switch (categoryId) {
       case 'windows':
         return const [
@@ -710,6 +719,22 @@ class _HomeOwnerInspirationGalleryPageState
     subCategoryId: item.subCategoryId,
     tags: item.allTags,
   );
+
+  bool _matchesFilterSubcategory(_GalleryItemData item, String selected) {
+    String normalized(String value) => value
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'[_-]+'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ');
+
+    final needle = normalized(selected);
+    if (needle.isEmpty) return true;
+    if (normalized(item.subCategoryId) == needle ||
+        normalized(item.subCategory) == needle) {
+      return true;
+    }
+    return item.allTags.any((tag) => normalized(tag) == needle);
+  }
 
   ({String categoryId, String subCategoryId, Set<String> tags})
   _routePresetFilters(
@@ -1262,6 +1287,7 @@ class _HomeOwnerInspirationGalleryPageState
     final isDark = Theme.of(context).brightness == Brightness.dark;
     var tempCatId = _filterCategoryId;
     var tempSubCatId = _filterSubCategoryId;
+    final tempTags = Set<String>.from(_filterSelectedTags);
 
     showModalBottomSheet<void>(
       context: context,
@@ -1271,6 +1297,10 @@ class _HomeOwnerInspirationGalleryPageState
         builder: (ctx, setSheet) {
           final categories = _categoryOptions;
           final subCategories = _subCategoryOptionsFor(tempCatId);
+          final tags = InspirationFilterTaxonomy.tagsFor(
+            tempCatId,
+            tempSubCatId,
+          );
           return DraggableScrollableSheet(
             initialChildSize: 0.62,
             minChildSize: 0.4,
@@ -1322,6 +1352,7 @@ class _HomeOwnerInspirationGalleryPageState
                           onPressed: () => setSheet(() {
                             tempCatId = '';
                             tempSubCatId = '';
+                            tempTags.clear();
                           }),
                           style: TextButton.styleFrom(
                             foregroundColor: const Color(0xFF4E8F70),
@@ -1356,7 +1387,7 @@ class _HomeOwnerInspirationGalleryPageState
                       ),
                       children: [
                         if (categories.isNotEmpty) ...[
-                          _filterLabel('Category', data),
+                          _filterLabel('Main Category', data),
                           SizedBox(height: data.sy(10)),
                           Wrap(
                             spacing: data.sx(8),
@@ -1370,6 +1401,7 @@ class _HomeOwnerInspirationGalleryPageState
                                 onTap: () => setSheet(() {
                                   tempCatId = sel ? '' : cat.id;
                                   tempSubCatId = '';
+                                  tempTags.clear();
                                 }),
                               );
                             }).toList(),
@@ -1377,7 +1409,7 @@ class _HomeOwnerInspirationGalleryPageState
                           SizedBox(height: data.sy(20)),
                         ],
                         if (subCategories.isNotEmpty) ...[
-                          _filterLabel('Sub-category', data),
+                          _filterLabel('Subcategory', data),
                           SizedBox(height: data.sy(10)),
                           Wrap(
                             spacing: data.sx(8),
@@ -1388,9 +1420,30 @@ class _HomeOwnerInspirationGalleryPageState
                                 label: sub.label,
                                 selected: sel,
                                 data: data,
-                                onTap: () => setSheet(
-                                  () => tempSubCatId = sel ? '' : sub.id,
-                                ),
+                                onTap: () => setSheet(() {
+                                  tempSubCatId = sel ? '' : sub.id;
+                                  tempTags.clear();
+                                }),
+                              );
+                            }).toList(),
+                          ),
+                          SizedBox(height: data.sy(20)),
+                        ],
+                        if (tags.isNotEmpty) ...[
+                          _filterLabel('Tags', data),
+                          SizedBox(height: data.sy(10)),
+                          Wrap(
+                            spacing: data.sx(8),
+                            runSpacing: data.sy(8),
+                            children: tags.map((tag) {
+                              final selected = tempTags.contains(tag);
+                              return _filterChip(
+                                label: tag,
+                                selected: selected,
+                                data: data,
+                                onTap: () => setSheet(() {
+                                  if (!tempTags.add(tag)) tempTags.remove(tag);
+                                }),
                               );
                             }).toList(),
                           ),
@@ -1432,10 +1485,9 @@ class _HomeOwnerInspirationGalleryPageState
                           setState(() {
                             _filterCategoryId = tempCatId;
                             _filterSubCategoryId = tempSubCatId;
-                            // Tags are still part of gallery metadata and search,
-                            // but homeowners should not see or carry forward the
-                            // huge tag list from this filter sheet.
-                            _filterSelectedTags.clear();
+                            _filterSelectedTags
+                              ..clear()
+                              ..addAll(tempTags);
                             if (_activeFilter != 'All' &&
                                 !_filters.contains(_activeFilter)) {
                               _activeFilter = 'All';
@@ -1812,7 +1864,7 @@ class _HomeOwnerInspirationGalleryPageState
               if (!catOk) return false;
             }
             if (_filterSubCategoryId.isNotEmpty &&
-                item.subCategoryId != _filterSubCategoryId) {
+                !_matchesFilterSubcategory(item, _filterSubCategoryId)) {
               return false;
             }
             if (_filterSelectedTags.isNotEmpty &&
