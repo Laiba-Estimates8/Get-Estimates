@@ -473,9 +473,23 @@ class InspirationFilterTaxonomy {
   static List<String> tagsFor(String categoryId, String subcategory) {
     final groups = values[categoryId];
     if (groups == null) return const [];
-    if (subcategory.isNotEmpty) return groups[subcategory] ?? const [];
+    String normalized(String value) => value
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'[_-]+'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ');
+    if (subcategory.isNotEmpty) {
+      final needle = normalized(subcategory);
+      for (final entry in groups.entries) {
+        if (normalized(entry.key) == needle) return entry.value;
+      }
+    }
     final combined = <String>{};
-    for (final tags in groups.values) {
+    for (final entry in groups.entries) {
+      if (categoryId != 'space_designer' && categoryId != 'ceilings') {
+        combined.add(entry.key);
+      }
+      final tags = entry.value;
       combined.addAll(tags);
     }
     return combined.toList()..sort();
