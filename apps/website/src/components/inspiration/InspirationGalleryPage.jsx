@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchInspirationGallery } from "../../lib/inspirationGalleryApi";
 import { getGalleryRouteSeo } from "../../data/seoMetadata";
+import { getInspirationFilterTags } from "../../data/inspirationFilterTaxonomy";
 import {
   canonicalPath,
   getBreadcrumbStructuredData,
@@ -450,15 +451,8 @@ export function InspirationGalleryPage() {
   }, [draftCategoryId]);
 
   const availableTagOptions = useMemo(() => {
-    const baseTags = ROOM_GALLERY_FILTERS.filter((filter) => filter.id !== "all");
-
-    if (draftCategoryId) {
-      const categoryTags = CATEGORY_SUBCATEGORY_OPTIONS[draftCategoryId] ?? [];
-      return categoryTags.length > 0 ? categoryTags : baseTags;
-    }
-
-    return baseTags;
-  }, [draftCategoryId]);
+    return getInspirationFilterTags(draftCategoryId, draftSubCategoryId);
+  }, [draftCategoryId, draftSubCategoryId]);
 
   const filteredItems = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -755,7 +749,7 @@ export function InspirationGalleryPage() {
                 </div>
 
                 <div className="inspiration-page__filter-group">
-                  <p className="inspiration-page__filter-label">Category</p>
+                  <p className="inspiration-page__filter-label">Main Category</p>
                   <div className="inspiration-page__filter-chip-set">
                     {availableCategoryOptions.map((option) => (
                       <button
@@ -768,6 +762,7 @@ export function InspirationGalleryPage() {
                           const isSame = draftCategoryId === option.id;
                           setDraftCategoryId(isSame ? "" : option.id);
                           setDraftSubCategoryId("");
+                          setDraftSelectedTags([]);
                         }}
                       >
                         {option.label}
@@ -777,7 +772,7 @@ export function InspirationGalleryPage() {
                 </div>
 
                 <div className="inspiration-page__filter-group">
-                  <p className="inspiration-page__filter-label">Sub-category</p>
+                  <p className="inspiration-page__filter-label">Subcategory</p>
                   <div className="inspiration-page__filter-chip-set">
                     {availableSubCategoryOptions.length > 0 ? availableSubCategoryOptions.map((option) => (
                       <button
@@ -786,9 +781,10 @@ export function InspirationGalleryPage() {
                         className={`inspiration-page__filter-chip${
                           draftSubCategoryId === option.id ? " inspiration-page__filter-chip--selected" : ""
                         }`}
-                        onClick={() =>
-                          setDraftSubCategoryId((current) => (current === option.id ? "" : option.id))
-                        }
+                        onClick={() => {
+                          setDraftSubCategoryId((current) => (current === option.id ? "" : option.id));
+                          setDraftSelectedTags([]);
+                        }}
                       >
                         {option.label}
                       </button>
