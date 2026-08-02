@@ -89,6 +89,16 @@ function promoteMarkdownEmphasis(doc) {
   });
 }
 
+function isBoldOnlySectionLine(line) {
+  const meaningfulNodes = line.filter(
+    (node) => node.nodeType !== 3 || Boolean(node.textContent.trim()),
+  );
+  if (meaningfulNodes.length !== 1) return false;
+  const node = meaningfulNodes[0];
+  const text = node.textContent.trim();
+  return (node.nodeName === "STRONG" || node.nodeName === "B") && text.length > 0 && text.length <= 80;
+}
+
 function promoteEmbeddedSectionLabels(doc, paragraph) {
   const lines = [[]];
   [...paragraph.childNodes].forEach((node) => {
@@ -102,14 +112,16 @@ function promoteEmbeddedSectionLabels(doc, paragraph) {
   const labels = lines.map((line) =>
     normalizedSectionLabel(line.map((node) => node.textContent).join("")),
   );
-  if (!labels.some((label) => DESCRIPTION_SECTION_LABELS.has(label))) return false;
+  const headingLines = lines.map(
+    (line, index) => DESCRIPTION_SECTION_LABELS.has(labels[index]) || isBoldOnlySectionLine(line),
+  );
+  if (!headingLines.some(Boolean)) return false;
 
   const replacement = doc.createDocumentFragment();
   let contentParagraph = null;
 
   lines.forEach((line, index) => {
-    const label = labels[index];
-    if (DESCRIPTION_SECTION_LABELS.has(label)) {
+    if (headingLines[index]) {
       contentParagraph = null;
       const heading = doc.createElement("h4");
       heading.textContent = cleanSectionHeadingText(line.map((node) => node.textContent).join(""));
@@ -155,7 +167,7 @@ function sanitizeDescriptionHtml(html) {
     if (promoteEmbeddedSectionLabels(doc, paragraph)) return;
 
     const label = normalizedSectionLabel(paragraph.textContent);
-    if (!DESCRIPTION_SECTION_LABELS.has(label)) return;
+    if (!DESCRIPTION_SECTION_LABELS.has(label) && !isBoldOnlySectionLine([...paragraph.childNodes])) return;
 
     const heading = doc.createElement("h4");
     heading.textContent = cleanSectionHeadingText(paragraph.textContent);
