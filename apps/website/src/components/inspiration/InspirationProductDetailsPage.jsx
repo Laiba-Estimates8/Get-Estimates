@@ -48,6 +48,27 @@ const ALLOWED_DESCRIPTION_TAGS = new Set([
   "SPAN",
 ]);
 
+const DESCRIPTION_SECTION_LABELS = new Set([
+  "description",
+  "recommendation",
+  "feature",
+  "features",
+  "material specification",
+  "materials specification",
+  "material",
+  "materials",
+  "finish",
+  "finishes",
+  "specification",
+  "specifications",
+  "dimension",
+  "dimensions",
+  "application",
+  "applications",
+  "benefit",
+  "benefits",
+]);
+
 function repairLegacyDescriptionMarkup(html) {
   return String(html ?? "")
     .replace(
@@ -58,6 +79,111 @@ function repairLegacyDescriptionMarkup(html) {
       },
     )
     .replace(/<\/?h>/gi, (tag) => (tag.startsWith("</") ? "</h4>" : "<h4>"));
+}
+
+function normalizedSectionLabel(value) {
+  return String(value ?? "")
+    .trim()
+    .replace(/^#{1,6}\s*/, "")
+    .replace(/^(?:\*\*|__)([\s\S]*?)(?:\*\*|__)$/, "$1")
+    .replace(/:$/, "")
+    .trim()
+    .toLowerCase();
+}
+
+function promoteMarkdownEmphasis(doc) {
+  const textNodes = [];
+  const collectTextNodes = (node) => {
+    [...node.childNodes].forEach((child) => {
+      if (child.nodeType === 3) textNodes.push(child);
+      else collectTextNodes(child);
+    });
+  };
+  collectTextNodes(doc.body);
+
+  textNodes.forEach((textNode) => {
+    const value = textNode.nodeValue || "";
+    const pattern = /(\*\*|__)(.+?)\1/g;
+    if (!pattern.test(value)) return;
+    pattern.lastIndex = 0;
+    const replacement = doc.createDocumentFragment();
+    let cursor = 0;
+    let match;
+    while ((match = pattern.exec(value)) !== null) {
+      if (match.index > cursor) replacement.appendChild(doc.createTextNode(value.slice(cursor, match.index)));
+      const strong = doc.createElement("strong");
+      strong.textContent = match[2];
+      replacement.appendChild(strong);
+      cursor = pattern.lastIndex;
+    }
+    if (cursor < value.length) replacement.appendChild(doc.createTextNode(value.slice(cursor)));
+    textNode.replaceWith(replacement);
+  });
+}
+
+function isHeadingLine(line) {
+  const meaningful = line.filter((node) => node.nodeType !== 3 || Boolean(node.textContent.trim()));
+  if (meaningful.length !== 1) return false;
+  const node = meaningful[0];
+  const label = normalizedSectionLabel(node.textContent);
+  return DESCRIPTION_SECTION_LABELS.has(label) ||
+    ((node.nodeName === "STRONG" || node.nodeName === "B") && node.textContent.trim().length <= 80);
+}
+
+function appendLegacyContentLine(doc, fragment, state, line) {
+  const text = line.map((node) => node.textContent).join("").trim();
+  if (!text) {
+    state.paragraph = null;
+    state.list = null;
+    return;
+  }
+
+  if (/^[-•]\s+/.test(text)) {
+    state.paragraph = null;
+    if (!state.list) {
+      state.list = doc.createElement("ul");
+      fragment.appendChild(state.list);
+    }
+    const item = doc.createElement("li");
+    item.textContent = text.replace(/^[-•]\s+/, "");
+    state.list.appendChild(item);
+    return;
+  }
+
+  state.list = null;
+  if (!state.paragraph) {
+    state.paragraph = doc.createElement("p");
+    fragment.appendChild(state.paragraph);
+  } else {
+    state.paragraph.appendChild(doc.createElement("br"));
+  }
+  line.forEach((node) => state.paragraph.appendChild(node));
+}
+
+function promoteLegacyParagraphStructure(doc, paragraph) {
+  const lines = [[]];
+  [...paragraph.childNodes].forEach((node) => {
+    if (node.nodeName === "BR") lines.push([]);
+    else lines[lines.length - 1].push(node);
+  });
+  if (!lines.some((line) => isHeadingLine(line) || /^[-•]\s+/.test(line.map((node) => node.textContent).join("").trim()))) {
+    return;
+  }
+
+  const fragment = doc.createDocumentFragment();
+  const state = { paragraph: null, list: null };
+  lines.forEach((line) => {
+    if (isHeadingLine(line)) {
+      state.paragraph = null;
+      state.list = null;
+      const heading = doc.createElement("h4");
+      heading.textContent = line.map((node) => node.textContent).join("").trim().replace(/:$/, "");
+      fragment.appendChild(heading);
+      return;
+    }
+    appendLegacyContentLine(doc, fragment, state, line);
+  });
+  paragraph.replaceWith(fragment);
 }
 
 function sanitizeDescriptionHtml(html) {
@@ -71,6 +197,8 @@ function sanitizeDescriptionHtml(html) {
     }
     [...node.attributes].forEach((attr) => node.removeAttribute(attr.name));
   });
+  promoteMarkdownEmphasis(doc);
+  doc.body.querySelectorAll("p").forEach((paragraph) => promoteLegacyParagraphStructure(doc, paragraph));
   return doc.body.innerHTML.trim();
 }
 
