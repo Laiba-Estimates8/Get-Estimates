@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/admin-panel`.
 
 ## Latest Entries
 
+- [2026-08-03](./2026-08-03.md) - Added category-specific display-tag selectors from the approved tag document.
 - [2026-08-02](./2026-08-02.md) - Standardized all bold description section headings to one preview style.
 - [2026-08-01](./2026-08-01.md) - Added bulk draft deletion and complete HTML description rendering without Markdown asterisks.
 - [2026-07-30](./2026-07-30.md) - Kept Search keywords internal and normalized missing or plain-text description section headings.

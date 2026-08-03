@@ -18,6 +18,13 @@ import {
   rowMatchesHomeownerPromotedCategory,
   withHomeownerCategoryContractTags,
 } from "../data/homeownerPromotedCategories.js";
+import {
+  draftCategoryDisplayTagGroups,
+  hasDraftCategoryTag,
+  removeManagedDraftCategoryTags,
+  retainDraftTagsForCategory,
+  toggleDraftCategoryTag,
+} from "../data/draftCategoryDisplayTags.js";
 import { toFriendlyError } from "../utils/format";
 import {
   WINDOW_DRAFT_GEORGIAN_DESIGNS,
@@ -43,6 +50,15 @@ function firstDraftTextValue(...values) {
     if (text) return text;
   }
   return "";
+}
+
+function parseDraftTagsText(value) {
+  return [...new Set(
+    String(value ?? "")
+      .split(/[,;\n]/)
+      .map((tag) => tag.trim())
+      .filter(Boolean),
+  )];
 }
 
 function normalizeDraftFilterText(value) {
@@ -564,9 +580,13 @@ export default function DraftModule() {
           windowGeorgianBarDesign: "",
           windowPanelCount: null,
           windowMesh: "",
+          tagsText: removeManagedDraftCategoryTags(parseDraftTagsText(prev.tagsText)).join(", "),
         };
       }
       const next = { ...prev, [field]: value };
+      if (field === "subCategoryId" && prev.promotedCategoryId === "space_designer") {
+        next.tagsText = removeManagedDraftCategoryTags(parseDraftTagsText(prev.tagsText)).join(", ");
+      }
       if (field === "subCategoryId" && value === "fixed_window") {
         next.windowPanelCount = null;
         next.windowMesh = "";
@@ -580,6 +600,14 @@ export default function DraftModule() {
       }
       return next;
     });
+    setEditValidationError("");
+  };
+
+  const handleCategoryDisplayTagToggle = (tag) => {
+    setEditForm((prev) => ({
+      ...prev,
+      tagsText: toggleDraftCategoryTag(parseDraftTagsText(prev.tagsText), tag).join(", "),
+    }));
     setEditValidationError("");
   };
 
@@ -605,10 +633,7 @@ export default function DraftModule() {
     setSuccessMsg("");
 
     try {
-      let parsedTags = editForm.tagsText
-        .split(/[,;\n]/)
-        .map((t) => t.trim())
-        .filter(Boolean);
+      let parsedTags = parseDraftTagsText(editForm.tagsText);
       const promotedCategory = homeownerPromotedCategory(editForm.promotedCategoryId);
       if (editingWindows) {
         parsedTags = buildWindowDraftTags(parsedTags, {
@@ -623,11 +648,6 @@ export default function DraftModule() {
 
       const categoryId = String(editForm.categoryId ?? "").trim();
       const subCategoryId = String(editForm.subCategoryId ?? "").trim();
-      parsedTags = withHomeownerCategoryContractTags(parsedTags, {
-        promotedId: promotedCategory?.id,
-        categoryId,
-        subCategoryId,
-      });
       const mainCategoryLabel = firstDraftTextValue(
         taxonomy?.mainCategories?.find((c) => c.id === categoryId)?.label,
         editItem.category,
@@ -639,6 +659,17 @@ export default function DraftModule() {
         editItem.subCategory,
         editItem.subCategoryLabel,
       );
+      parsedTags = retainDraftTagsForCategory(
+        parsedTags,
+        promotedCategory?.id,
+        subCategoryId,
+        subCategoryLabel,
+      );
+      parsedTags = withHomeownerCategoryContractTags(parsedTags, {
+        promotedId: promotedCategory?.id,
+        categoryId,
+        subCategoryId,
+      });
       const canonicalStorage = homeownerCanonicalStorageFields(
         promotedCategory?.id,
         { subCategoryId, subCategoryLabel },
@@ -835,6 +866,25 @@ export default function DraftModule() {
   const selectedPromotedCategory = useMemo(
     () => homeownerPromotedCategory(editForm.promotedCategoryId),
     [editForm.promotedCategoryId],
+  );
+
+  const selectedSubCategoryLabel = useMemo(
+    () => activeSubCategories.find((item) => item.id === editForm.subCategoryId)?.label || "",
+    [activeSubCategories, editForm.subCategoryId],
+  );
+
+  const categoryDisplayTagGroups = useMemo(
+    () => draftCategoryDisplayTagGroups(
+      editForm.promotedCategoryId,
+      editForm.subCategoryId,
+      selectedSubCategoryLabel,
+    ),
+    [editForm.promotedCategoryId, editForm.subCategoryId, selectedSubCategoryLabel],
+  );
+
+  const selectedEditTags = useMemo(
+    () => parseDraftTagsText(editForm.tagsText),
+    [editForm.tagsText],
   );
 
   const windowPublishMissing = useMemo(() => {
@@ -1528,6 +1578,54 @@ export default function DraftModule() {
                       Window classification is ready to publish.
                     </p>
                   )}
+                </section>
+              ) : null}
+
+              {editForm.categoryId !== "windows" && categoryDisplayTagGroups.length ? (
+                <section className="space-y-5 rounded-2xl border border-[rgba(79,150,114,0.28)] bg-[rgba(79,150,114,0.06)] p-4">
+                  <div>
+                    <h3 className="m-0 text-sm font-bold text-[var(--admin-text)]">
+                      {selectedPromotedCategory?.label || "Category"} tags
+                    </h3>
+                    <p className="m-0 mt-1 text-xs text-[var(--admin-text-muted)]">
+                      Choose every tag that describes this design. Selected tags are shown in the website and apps.
+                    </p>
+                  </div>
+
+                  {categoryDisplayTagGroups.map((tagGroup) => (
+                    <div key={tagGroup.label} className="space-y-2">
+                      <span className="block text-xs font-bold uppercase tracking-wider text-[var(--admin-text-muted)]">
+                        {tagGroup.label}
+                      </span>
+                      <div className="flex flex-wrap gap-2" role="group" aria-label={`${tagGroup.label} tags`}>
+                        {tagGroup.options.map((tag) => {
+                          const selected = hasDraftCategoryTag(selectedEditTags, tag);
+                          return (
+                            <button
+                              key={tag}
+                              type="button"
+                              className={[
+                                "min-h-9 rounded-full border px-3 py-1.5 text-xs font-semibold transition",
+                                selected
+                                  ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-white"
+                                  : "border-[var(--admin-border)] bg-white text-[var(--admin-text)] hover:border-[var(--admin-accent)]",
+                              ].join(" ")}
+                              onClick={() => handleCategoryDisplayTagToggle(tag)}
+                              aria-pressed={selected}
+                            >
+                              {tag}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+
+                  <p className="m-0 text-xs font-medium text-[var(--admin-text-muted)]">
+                    {selectedEditTags.filter((tag) => categoryDisplayTagGroups.some(
+                      (tagGroup) => tagGroup.options.some((option) => option.toLowerCase() === tag.toLowerCase()),
+                    )).length} category tag(s) selected.
+                  </p>
                 </section>
               ) : null}
 

@@ -1,0 +1,51 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  draftCategoryDisplayTagGroups,
+  hasDraftCategoryTag,
+  removeManagedDraftCategoryTags,
+  retainDraftTagsForCategory,
+  toggleDraftCategoryTag,
+} from "./draftCategoryDisplayTags.js";
+
+test("DOCX tag groups are scoped to the selected promoted category", () => {
+  const gateTags = draftCategoryDisplayTagGroups("main_gate").flatMap((group) => group.options);
+  const roomDoorTags = draftCategoryDisplayTagGroups("room_door").flatMap((group) => group.options);
+
+  assert.equal(gateTags.includes("CNC Design"), true);
+  assert.equal(roomDoorTags.includes("CNC Design"), false);
+  assert.equal(roomDoorTags.includes("Interior French"), true);
+});
+
+test("Space Designer tags follow the selected room", () => {
+  const gamingTags = draftCategoryDisplayTagGroups("space_designer", "gaming_room")
+    .flatMap((group) => group.options);
+  const bedroomTags = draftCategoryDisplayTagGroups("space_designer", "bedroom")
+    .flatMap((group) => group.options);
+
+  assert.equal(gamingTags.includes("Cyberpunk"), true);
+  assert.equal(bedroomTags.includes("Cyberpunk"), false);
+  assert.equal(bedroomTags.includes("Marble Flooring"), true);
+});
+
+test("category changes remove managed display tags but preserve custom and routing tags", () => {
+  assert.deepEqual(
+    removeManagedDraftCategoryTags(["CNC Design", "custom search", "home_category:main_gate"]),
+    ["custom search", "home_category:main_gate"],
+  );
+});
+
+test("save normalization keeps only display tags allowed by the active category", () => {
+  assert.deepEqual(
+    retainDraftTagsForCategory(["CNC Design", "Interior French", "custom search"], "main_gate"),
+    ["CNC Design", "custom search"],
+  );
+});
+
+test("category tag toggles are case-insensitive", () => {
+  const selected = toggleDraftCategoryTag(["modern"], "Modern");
+  assert.deepEqual(selected, []);
+  const added = toggleDraftCategoryTag(selected, "Modern");
+  assert.equal(hasDraftCategoryTag(added, "modern"), true);
+});
