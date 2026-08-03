@@ -27,6 +27,9 @@ type CustomerLanguage = "english" | "urdu" | "roman_urdu";
 
 const JSON_HEADERS = {
   "content-type": "application/json; charset=utf-8",
+  "access-control-allow-origin": "*",
+  "access-control-allow-methods": "GET,POST,OPTIONS",
+  "access-control-allow-headers": "content-type,authorization",
 };
 
 const PRICE_HANDOFF_REPLY =
@@ -239,12 +242,14 @@ function localizedReplies(language: CustomerLanguage) {
 }
 
 function jsonResponse(body: unknown, init: ResponseInit = {}) {
+  const headers = new Headers(init.headers);
+  for (const [key, value] of Object.entries(JSON_HEADERS)) {
+    headers.set(key, value);
+  }
+
   return new Response(JSON.stringify(body), {
     ...init,
-    headers: {
-      ...JSON_HEADERS,
-      ...(init.headers ?? {}),
-    },
+    headers,
   });
 }
 
