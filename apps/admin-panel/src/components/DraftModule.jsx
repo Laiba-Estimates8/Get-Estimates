@@ -537,16 +537,23 @@ export default function DraftModule() {
     setEditReplaceFile(null);
     setEditReplacePreviewUrl("");
     setEditValidationError("");
-    const existingDisplayTags = Array.isArray(item.displayTags) ? item.displayTags : [];
+    const existingCategoryTags = Array.isArray(item.categoryTags)
+      ? item.categoryTags
+      : Array.isArray(item.displayTags)
+        ? item.displayTags
+        : [];
+    const existingSearchKeywords = Array.isArray(item.searchKeywords)
+      ? item.searchKeywords
+      : removeManagedDraftCategoryTags(tags).filter((tag) => !String(tag).includes(":"));
     setEditForm({
       title: item.title || "",
       description: item.descriptionText || item.description || "",
       promotedCategoryId: promotedCategory?.id || "",
       categoryId,
       subCategoryId: promotedCategory?.subCategoryId || item.subCategoryId || "",
-      tagsText: tags.join(", "),
-      displayTagsText: (existingDisplayTags.length
-        ? existingDisplayTags
+      tagsText: existingSearchKeywords.join(", "),
+      displayTagsText: (existingCategoryTags.length
+        ? existingCategoryTags
         : selectedDraftCategoryTags(tags, promotedCategory?.id, promotedCategory?.subCategoryId || item.subCategoryId || "", item.subCategory || item.subCategoryLabel || "")
       ).join(", "),
       windowGlazingAvailability: windowOptions.glazingAvailability,
@@ -710,6 +717,8 @@ export default function DraftModule() {
         subCategoryLabel:
           canonicalStorage?.subCategoryLabel ?? subCategoryLabel,
         tags: parsedTags,
+        searchKeywords: parseDraftTagsText(editForm.tagsText),
+        categoryTags: displayTags,
         displayTags,
         tag: parsedTags[0] || "",
         status: publishImmediate ? "active" : "draft",

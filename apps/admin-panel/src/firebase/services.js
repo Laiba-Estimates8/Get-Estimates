@@ -2998,6 +2998,8 @@ export async function updateProductDraft(itemId, fields, options = {}) {
   if (Object.prototype.hasOwnProperty.call(fields, "status")) patch.status = fields.status;
   if (Object.prototype.hasOwnProperty.call(fields, "tags")) patch.tags = fields.tags;
   if (Object.prototype.hasOwnProperty.call(fields, "displayTags")) patch.displayTags = fields.displayTags;
+  if (Object.prototype.hasOwnProperty.call(fields, "categoryTags")) patch.categoryTags = fields.categoryTags;
+  if (Object.prototype.hasOwnProperty.call(fields, "searchKeywords")) patch.searchKeywords = fields.searchKeywords;
   if (Object.prototype.hasOwnProperty.call(fields, "tag")) patch.tag = fields.tag;
   if (Object.prototype.hasOwnProperty.call(fields, "imageUrls")) patch.imageUrls = fields.imageUrls;
   if (Object.prototype.hasOwnProperty.call(fields, "galleryImageUrls")) patch.galleryImageUrls = fields.galleryImageUrls;
@@ -3179,6 +3181,8 @@ export async function updateInspirationGalleryItem(itemId, fields, options = {})
     if (Object.prototype.hasOwnProperty.call(fields, "status")) patch.status = fields.status;
     if (Object.prototype.hasOwnProperty.call(fields, "tags")) patch.tags = fields.tags;
     if (Object.prototype.hasOwnProperty.call(fields, "displayTags")) patch.displayTags = fields.displayTags;
+    if (Object.prototype.hasOwnProperty.call(fields, "categoryTags")) patch.categoryTags = fields.categoryTags;
+    if (Object.prototype.hasOwnProperty.call(fields, "searchKeywords")) patch.searchKeywords = fields.searchKeywords;
     if (
       !Object.prototype.hasOwnProperty.call(fields, "tags") &&
       Object.prototype.hasOwnProperty.call(fields, "tag")
@@ -3213,6 +3217,8 @@ export async function updateInspirationGalleryItem(itemId, fields, options = {})
     "tag",
     "tags",
     "displayTags",
+    "categoryTags",
+    "searchKeywords",
     "targetApps",
     "status",
     "imageUrl",

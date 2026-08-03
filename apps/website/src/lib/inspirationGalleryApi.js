@@ -38,6 +38,9 @@ const GALLERY_FIELD_MASKS = [
   "descriptionText",
   "descriptionHtml",
   "tags",
+  "searchKeywords",
+  "categoryTags",
+  "displayTags",
   "tag",
   "categoryId",
   "subCategoryId",
@@ -569,10 +572,14 @@ function mapFirestoreDocument(doc, index) {
   if (!hero.displayUri) return null;
 
   const rawTags = readStringList(fields.tags);
-  const storedDisplayTags = readStringList(fields.displayTags).filter(isUserVisibleTag);
-  const visibleTags = storedDisplayTags.length
-    ? storedDisplayTags
-    : legacyAdminSelectedTags(rawTags);
+  const searchKeywords = readStringList(fields.searchKeywords);
+  const storedCategoryTags = readStringList(fields.categoryTags).filter(isUserVisibleTag);
+  const compatibilityDisplayTags = readStringList(fields.displayTags).filter(isUserVisibleTag);
+  const visibleTags = storedCategoryTags.length
+    ? storedCategoryTags
+    : compatibilityDisplayTags.length
+      ? compatibilityDisplayTags
+      : legacyAdminSelectedTags(rawTags);
   const categoryId = fields.categoryId?.toString().trim() ?? "";
   const subCategoryId = fields.subCategoryId?.toString().trim() ?? "";
   const category = fields.category?.toString().trim() ?? "";
@@ -587,6 +594,8 @@ function mapFirestoreDocument(doc, index) {
   ]);
   const allTags = [...new Set([
     ...rawTags,
+    ...searchKeywords,
+    ...visibleTags,
     (fields.tag ?? "").toString().trim(),
     category,
     subCategory,
@@ -637,10 +646,14 @@ function mapProductGalleryDocument(doc, index) {
   if (galleryImageUrls.length === 0) return null;
 
   const rawTags = readStringList(fields.tags);
-  const storedDisplayTags = readStringList(fields.displayTags).filter(isUserVisibleTag);
-  const visibleTags = storedDisplayTags.length
-    ? storedDisplayTags
-    : legacyAdminSelectedTags(rawTags);
+  const searchKeywords = readStringList(fields.searchKeywords);
+  const storedCategoryTags = readStringList(fields.categoryTags).filter(isUserVisibleTag);
+  const compatibilityDisplayTags = readStringList(fields.displayTags).filter(isUserVisibleTag);
+  const visibleTags = storedCategoryTags.length
+    ? storedCategoryTags
+    : compatibilityDisplayTags.length
+      ? compatibilityDisplayTags
+      : legacyAdminSelectedTags(rawTags);
   const categoryId = fields.categoryId?.toString().trim() ?? "";
   const subCategoryId = fields.subCategoryId?.toString().trim() ?? "";
   const category = fields.category?.toString().trim() ?? "";
@@ -649,6 +662,8 @@ function mapProductGalleryDocument(doc, index) {
   const subCategoryLabel = firstNonEmpty([subCategory, slugToLabel(subCategoryId)]);
   const allTags = [...new Set([
     ...rawTags,
+    ...searchKeywords,
+    ...visibleTags,
     (fields.tag ?? "").toString().trim(),
     category,
     subCategory,
@@ -705,9 +720,12 @@ function mapProductDocument(doc, fallbackId = "") {
     descriptionText,
     descriptionHtml: normalizeDescriptionHtml(fields.descriptionHtml, descriptionText),
     tags: (() => {
-      const displayTags = normalizeTags(fields.displayTags).filter(isUserVisibleTag);
-      return displayTags.length
-        ? displayTags
+      const categoryTags = normalizeTags(fields.categoryTags).filter(isUserVisibleTag);
+      const compatibilityDisplayTags = normalizeTags(fields.displayTags).filter(isUserVisibleTag);
+      return categoryTags.length
+        ? categoryTags
+        : compatibilityDisplayTags.length
+          ? compatibilityDisplayTags
         : legacyAdminSelectedTags(fields.tags);
     })(),
     imageUrls,

@@ -29,6 +29,9 @@
 - published `blog_posts`
 - selected auth/session state through Firebase Auth
 
+For `inspiration_gallery`, render public tag chips from `categoryTags` only.
+Use `searchKeywords` for discovery, never for customer-facing tag chips.
+
 ## Main Shared Collections Write
 
 - `support_threads/messages` when website support chat is enabled
