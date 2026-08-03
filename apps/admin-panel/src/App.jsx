@@ -24,6 +24,7 @@ const UsersPage = lazy(() => import("./pages/UsersPage"));
 const BlogPostsPage = lazy(() => import("./pages/BlogPostsPage"));
 const CategoryImageMigrationPage = lazy(() => import("./pages/CategoryImageMigrationPage"));
 const DraftModule = lazy(() => import("./components/DraftModule"));
+const TrashPage = lazy(() => import("./pages/TrashPage"));
 const HomeownerPurchaseOrdersPage = lazy(() => import("./pages/HomeownerPurchaseOrdersPage"));
 
 const PROJECT_OWNER_UID = "s2agUHKHhqgYRK8RVCRP60Axqvk2";
@@ -203,6 +204,14 @@ function App() {
           element={
             <FullAdminRoute user={user} userProfile={userProfile}>
               <DraftModule />
+            </FullAdminRoute>
+          }
+        />
+        <Route
+          path="trash"
+          element={
+            <FullAdminRoute user={user} userProfile={userProfile}>
+              <TrashPage />
             </FullAdminRoute>
           }
         />

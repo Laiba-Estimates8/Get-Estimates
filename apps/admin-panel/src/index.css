@@ -348,6 +348,14 @@
       0 4px 10px -4px rgba(47, 106, 79, 0.45);
   }
 
+  .draft-publish-button:disabled {
+    border-color: rgb(203 213 225);
+    background: rgb(226 232 240);
+    color: rgb(100 116 139);
+    box-shadow: none;
+    opacity: 1;
+  }
+
   .row-spread {
     @apply flex items-center justify-between gap-2;
   }

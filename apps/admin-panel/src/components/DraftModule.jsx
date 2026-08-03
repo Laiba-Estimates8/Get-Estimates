@@ -3,7 +3,7 @@ import {
   listProductDrafts,
   countProductDrafts,
   updateProductDraft,
-  deleteProductDraft,
+  moveProductDraftToTrash,
   publishProductDraft,
   getHomeownerCategoriesAdminView,
   uploadProductDraftImage,
@@ -84,14 +84,19 @@ function draftPublishCategoryId(item) {
   const promotedCategory =
     homeownerPromotedCategoryForRow(item) ||
     homeownerPromotedCategoryForStorage(storedCategoryId, item?.subCategoryId || "");
-  return promotedCategory?.categoryId || storedCategoryId;
+  return promotedCategory?.id || promotedCategory?.categoryId || storedCategoryId;
 }
 
-function draftPublishSubcategoryMissing(item) {
-  return validateDraftPublishSubcategory({
-    categoryId: draftPublishCategoryId(item),
-    subCategoryId: item?.subCategoryId,
-  });
+function draftPublishSubcategoryMissing(item, taxonomy) {
+  const categoryId = draftPublishCategoryId(item);
+  const subCategoryId = String(item?.subCategoryId ?? "").trim();
+  const basicValidation = validateDraftPublishSubcategory({ categoryId, subCategoryId });
+  if (basicValidation.length) return basicValidation;
+  if (!draftCategoryRequiresSubcategory(categoryId)) return [];
+  const configured = categoryId === "windows"
+    ? WINDOW_DRAFT_SUBCATEGORIES
+    : taxonomy?.subCategoriesByMain?.[categoryId] || [];
+  return configured.some((option) => option.id === subCategoryId) ? [] : ["Subcategory"];
 }
 
 function draftCategoryTokens(...values) {
@@ -693,10 +698,12 @@ export default function DraftModule() {
   const handleSave = async (publishImmediate = false) => {
     if (!editItem) return;
     const editingWindows = editForm.categoryId === "windows";
-    const subcategoryValidation = validateDraftPublishSubcategory({
-      categoryId: editForm.categoryId,
-      subCategoryId: editForm.subCategoryId,
-    });
+    const publishCategoryId = editForm.promotedCategoryId || editForm.categoryId;
+    const subcategoryValidation =
+      draftCategoryRequiresSubcategory(publishCategoryId) &&
+      !activeSubCategories.some((option) => option.id === editForm.subCategoryId)
+        ? ["Subcategory"]
+        : [];
     const windowValidation = editingWindows
       ? validateWindowDraftOptions({
           subCategoryId: editForm.subCategoryId,
@@ -849,7 +856,7 @@ export default function DraftModule() {
   };
 
   const handlePublishDirect = async (item) => {
-    if (draftPublishSubcategoryMissing(item).length) {
+    if (draftPublishSubcategoryMissing(item, taxonomy).length) {
       handleEditClick(item);
       setEditValidationError("Select a subcategory before approving and publishing this design.");
       return;
@@ -878,7 +885,7 @@ export default function DraftModule() {
   const handleBulkPublish = async () => {
     const rows = selectedDrafts;
     if (!rows.length) return;
-    const missingSubcategoryDraft = rows.find((row) => draftPublishSubcategoryMissing(row).length);
+    const missingSubcategoryDraft = rows.find((row) => draftPublishSubcategoryMissing(row, taxonomy).length);
     if (missingSubcategoryDraft) {
       handleEditClick(missingSubcategoryDraft);
       setEditValidationError("Select a subcategory before approving and publishing this design.");
@@ -935,7 +942,7 @@ export default function DraftModule() {
     const rows = selectedDrafts;
     if (!rows.length) return;
     const label = rows.length === 1 ? "selected draft" : `${rows.length} selected drafts`;
-    if (!window.confirm(`Permanently delete ${label}? This action cannot be undone.`)) {
+    if (!window.confirm(`Move ${label} to Trash? You can restore ${rows.length === 1 ? "it" : "them"} later.`)) {
       return;
     }
     setError("");
@@ -944,58 +951,58 @@ export default function DraftModule() {
     try {
       let ok = 0;
       let fail = 0;
-      const deletedIds = [];
+      const trashedIds = [];
       const concurrency = 3;
       for (let i = 0; i < rows.length; i += concurrency) {
         const chunk = rows.slice(i, i + concurrency);
         const results = await Promise.allSettled(
-          chunk.map((row) => deleteProductDraft(row.sourceDocId, row.storagePath)),
+          chunk.map((row) => moveProductDraftToTrash(row.sourceDocId, { previousStatus: row.status || "draft" })),
         );
         for (let resultIndex = 0; resultIndex < results.length; resultIndex += 1) {
           const result = results[resultIndex];
           if (result.status === "fulfilled") {
             ok += 1;
-            deletedIds.push(chunk[resultIndex].sourceDocId);
+            trashedIds.push(chunk[resultIndex].sourceDocId);
           } else {
             fail += 1;
           }
         }
       }
       clearSelection();
-      if (deletedIds.length) {
+      if (trashedIds.length) {
         draftLoadGenerationRef.current += 1;
-        const deletedIdSet = new Set(deletedIds);
-        setItems((current) => current.filter((row) => !deletedIdSet.has(row.sourceDocId)));
+        const trashedIdSet = new Set(trashedIds);
+        setItems((current) => current.filter((row) => !trashedIdSet.has(row.sourceDocId)));
         setTotalDraftCount((count) =>
-          typeof count === "number" ? Math.max(0, count - deletedIds.length) : count,
+          typeof count === "number" ? Math.max(0, count - trashedIds.length) : count,
         );
       }
       setSuccessMsg(
         fail > 0
-          ? `Deleted ${ok} draft${ok === 1 ? "" : "s"}. ${fail} failed.`
-          : `Deleted ${ok} draft${ok === 1 ? "" : "s"} successfully.`,
+          ? `Moved ${ok} draft${ok === 1 ? "" : "s"} to Trash. ${fail} failed.`
+          : `Moved ${ok} draft${ok === 1 ? "" : "s"} to Trash.`,
       );
     } catch (err) {
-      setError(toFriendlyError(err, "Bulk delete failed."));
+      setError(toFriendlyError(err, "Failed to move selected drafts to Trash."));
     } finally {
       setSaving(false);
     }
   };
 
   const handleDeleteClick = async (item) => {
-    if (!window.confirm(`Are you sure you want to discard/delete "${item.title || "Untitled"}"? This action cannot be undone.`)) {
+    if (!window.confirm(`Move "${item.title || "Untitled"}" to Trash? You can restore it later.`)) {
       return;
     }
     setError("");
     setSuccessMsg("");
     try {
-      await deleteProductDraft(item.sourceDocId, item.storagePath);
+      await moveProductDraftToTrash(item.sourceDocId, { previousStatus: item.status || "draft" });
       draftLoadGenerationRef.current += 1;
       setItems((current) => current.filter((row) => row.sourceDocId !== item.sourceDocId));
       setTotalDraftCount((count) => (typeof count === "number" ? Math.max(0, count - 1) : count));
-      setSuccessMsg(`"${item.title || "Untitled"}" deleted successfully.`);
+      setSuccessMsg(`"${item.title || "Untitled"}" moved to Trash.`);
     } catch (err) {
-      setError(toFriendlyError(err, "Failed to delete item."));
+      setError(toFriendlyError(err, "Failed to move item to Trash."));
     }
   };
 
@@ -1050,11 +1057,13 @@ export default function DraftModule() {
   }, [editForm]);
 
   const subcategoryPublishMissing = useMemo(
-    () => validateDraftPublishSubcategory({
-      categoryId: editForm.categoryId,
-      subCategoryId: editForm.subCategoryId,
-    }),
-    [editForm.categoryId, editForm.subCategoryId],
+    () => (
+      draftCategoryRequiresSubcategory(editForm.promotedCategoryId || editForm.categoryId) &&
+      !activeSubCategories.some((option) => option.id === editForm.subCategoryId)
+        ? ["Subcategory"]
+        : []
+    ),
+    [activeSubCategories, editForm.categoryId, editForm.promotedCategoryId, editForm.subCategoryId],
   );
 
   const editPublishMissing = useMemo(
@@ -1211,7 +1220,7 @@ export default function DraftModule() {
                   onClick={handleBulkDelete}
                   disabled={saving}
                 >
-                  {saving ? "Working…" : "Delete selected"}
+                  {saving ? "Working…" : "Move selected to Trash"}
                 </button>
                 <button
                   type="button"
@@ -1378,9 +1387,9 @@ export default function DraftModule() {
                     type="button"
                     onClick={() => handleDeleteClick(item)}
                     className="draft-luxury-action py-2 text-xs font-semibold bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 transition text-center"
-                    title={`Delete ${item.title || "draft design"}`}
+                    title={`Move ${item.title || "draft design"} to Trash`}
                   >
-                    Delete
+                    <span aria-hidden="true">🗑</span> Trash
                   </button>
                 </div>
               </div>
@@ -1546,9 +1555,10 @@ export default function DraftModule() {
 
                 <div className="space-y-1.5">
                   <label className="block text-xs font-bold text-[var(--admin-text-muted)] uppercase tracking-wider">
-                    Subcategory {draftCategoryRequiresSubcategory(editForm.categoryId) ? <span className="text-red-600">*</span> : null}
+                    Subcategory {draftCategoryRequiresSubcategory(editForm.promotedCategoryId || editForm.categoryId) ? <span className="text-red-600">*</span> : null}
                   </label>
                   <select
+                    data-testid="draft-subcategory-select"
                     value={editForm.subCategoryId}
                     onChange={(e) => handleFormChange("subCategoryId", e.target.value)}
                     className="w-full px-4 py-3 rounded-xl border border-[var(--admin-border)] bg-[var(--admin-bg-glass-strong)] text-[var(--admin-text)] focus:border-[var(--admin-accent)] outline-none transition"
@@ -1905,10 +1915,13 @@ export default function DraftModule() {
                 {saving && !editForm.status ? "Saving..." : "Save Draft"}
               </button>
               <button
+                data-testid="draft-approve-publish-button"
                 type="button"
                 onClick={() => handleSave(true)}
-                className="btn btn-accent px-6 py-2.5 font-bold transition order-1 text-center"
+                className="btn btn-accent draft-publish-button px-6 py-2.5 font-bold transition order-1 text-center"
                 disabled={saving || editPublishMissing.length > 0}
+                aria-disabled={saving || editPublishMissing.length > 0}
+                title={editPublishMissing.length ? `Complete before publishing: ${editPublishMissing.join(", ")}.` : undefined}
               >
                 {saving ? "Publishing..." : "Approve & Publish Live"}
               </button>

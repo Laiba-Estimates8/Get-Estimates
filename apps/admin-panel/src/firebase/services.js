@@ -2404,13 +2404,23 @@ async function batchFetchFirestoreDocsById(collectionName, ids) {
  * @param {number} maxItems
  * @param {{ includeProducts?: boolean }} [options]
  */
-export async function listProductDrafts(maxItems = 500) {
+export async function listProductDrafts(maxItems = 500, options = {}) {
   const cap = Math.max(1, Number(maxItems) || 500);
+  const trashOnly = options.status === "trash";
   const pageSize = 500;
   const docs = [];
   let lastDoc = null;
 
-  while (docs.length < cap) {
+  if (trashOnly) {
+    const trashSnapshot = await getDocs(query(
+      collection(db, PRODUCT_DRAFTS_COLLECTION),
+      where("status", "==", "trash"),
+      limit(cap),
+    ));
+    docs.push(...trashSnapshot.docs);
+  }
+
+  while (!trashOnly && docs.length < cap) {
     const pageLimit = Math.min(pageSize, cap - docs.length);
     const draftsQuery = lastDoc
       ? query(
@@ -2426,7 +2436,7 @@ export async function listProductDrafts(maxItems = 500) {
         );
     const draftsRes = await getDocs(draftsQuery);
     if (draftsRes.empty) break;
-    docs.push(...draftsRes.docs);
+    docs.push(...draftsRes.docs.filter((draftDoc) => draftDoc.data()?.status !== "trash"));
     lastDoc = draftsRes.docs[draftsRes.docs.length - 1] ?? null;
     if (draftsRes.docs.length < pageLimit || !lastDoc) break;
   }
@@ -2471,6 +2481,8 @@ export async function listProductDrafts(maxItems = 500) {
       galleryImageUrls,
       storagePath: data.storagePath ?? "",
       status: data.status ?? "draft",
+      previousStatus: data.previousStatus ?? "draft",
+      trashedAtMs: typeof data.trashedAt?.toMillis === "function" ? data.trashedAt.toMillis() : 0,
       source: data.source ?? "",
       productId: data.productId ?? "",
       materialId: data.materialId ?? "",
@@ -2491,12 +2503,17 @@ export async function listProductDrafts(maxItems = 500) {
     };
   });
  
-  return draftItems;
+  return draftItems.sort((a, b) => b.updatedAtMs - a.updatedAtMs);
 }
 
-export async function countProductDrafts() {
-  const snapshot = await getCountFromServer(collection(db, PRODUCT_DRAFTS_COLLECTION));
-  return snapshot.data().count ?? 0;
+export async function countProductDrafts(options = {}) {
+  const [allSnapshot, trashSnapshot] = await Promise.all([
+    getCountFromServer(collection(db, PRODUCT_DRAFTS_COLLECTION)),
+    getDocs(query(collection(db, PRODUCT_DRAFTS_COLLECTION), where("status", "==", "trash"))),
+  ]);
+  const allCount = allSnapshot.data().count ?? 0;
+  const trashCount = trashSnapshot.size;
+  return options.status === "trash" ? trashCount : Math.max(0, allCount - trashCount);
 }
 
 export async function countInspirationGalleryItems() {
@@ -3088,6 +3105,28 @@ export async function deleteProductDraft(itemId, storagePath, options = {}) {
 
   // Delete the draft document
   await deleteDoc(doc(db, PRODUCT_DRAFTS_COLLECTION, sourceDocId));
+}
+
+export async function moveProductDraftToTrash(itemId, options = {}) {
+  const sourceDocId = options.sourceDocId || itemId;
+  if (!sourceDocId) throw new Error("Missing draft item id.");
+  await updateDoc(doc(db, PRODUCT_DRAFTS_COLLECTION, sourceDocId), {
+    status: "trash",
+    previousStatus: options.previousStatus || "draft",
+    trashedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function restoreProductDraft(itemId, options = {}) {
+  const sourceDocId = options.sourceDocId || itemId;
+  if (!sourceDocId) throw new Error("Missing draft item id.");
+  await updateDoc(doc(db, PRODUCT_DRAFTS_COLLECTION, sourceDocId), {
+    status: options.status || "draft",
+    previousStatus: deleteField(),
+    trashedAt: deleteField(),
+    updatedAt: serverTimestamp(),
+  });
 }
 
 export async function publishProductDraft(itemId, options = {}) {
