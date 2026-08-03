@@ -41,6 +41,7 @@ const ALLOWED_DESCRIPTION_TAGS = new Set([
   "B",
   "EM",
   "I",
+  "U",
   "UL",
   "OL",
   "LI",
