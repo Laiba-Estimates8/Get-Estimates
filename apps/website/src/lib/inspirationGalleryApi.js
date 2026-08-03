@@ -57,6 +57,7 @@ let galleryFetchInFlight = null;
 let galleryRefreshInFlight = null;
 let productHydrationInFlight = null;
 let productsHydratedAt = 0;
+let cachedProductDocs = [];
 const gallerySubscribers = new Set();
 
 function readEnv(name) {
@@ -763,14 +764,13 @@ async function loadInspirationGallery(includeProducts = false) {
     };
   }
 
-  // 1. Fetch every `inspiration_gallery` and `products` page with no hard cap.
-  // 2. Sort newest-first by updatedAt.
-  // 3. Keep each Firestore document as one gallery card; details pages still
-  //    receive the document's full image list for the carousel.
+  // The authoritative gallery collection is loaded first. The much larger
+  // legacy products collection is merged only after first content is visible.
   const galleryDocs = await fetchActiveGalleryDocuments(projectId, apiKey);
-  const productDocs = includeProducts
-    ? await fetchActiveProductDocuments(projectId, apiKey).catch(() => [])
-    : [];
+  if (includeProducts) {
+    cachedProductDocs = await fetchActiveProductDocuments(projectId, apiKey).catch(() => cachedProductDocs);
+  }
+  const productDocs = cachedProductDocs;
   const rawDocs = sortGalleryDocs(galleryDocs);
   const rawProductDocs = sortGalleryDocs(productDocs);
 
@@ -803,15 +803,26 @@ async function loadInspirationGallery(includeProducts = false) {
 function publishGalleryResult(result) {
   cachedGalleryResult = result;
   cachedGalleryAt = Date.now();
-  gallerySubscribers.forEach((subscriber) => subscriber(result));
+  gallerySubscribers.forEach((subscriber) => {
+    try {
+      subscriber(result);
+    } catch {
+      // One detached consumer must not block cache publication for others.
+    }
+  });
   return result;
 }
 
 function hydrateLegacyProductsInBackground() {
   if (productHydrationInFlight || Date.now() - productsHydratedAt < ACTIVE_DOCS_CACHE_TTL_MS) return;
+  const galleryVersionAtStart = cachedGalleryAt;
   productHydrationInFlight = loadInspirationGallery(true)
     .then((result) => {
       productsHydratedAt = Date.now();
+      if (cachedGalleryAt !== galleryVersionAtStart) {
+        revalidateGalleryInBackground();
+        return cachedGalleryResult;
+      }
       return publishGalleryResult(result);
     })
     .catch(() => cachedGalleryResult)
