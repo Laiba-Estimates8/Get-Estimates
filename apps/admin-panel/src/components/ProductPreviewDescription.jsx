@@ -20,6 +20,7 @@ const ALLOWED_DESCRIPTION_TAGS = new Set([
 
 const DESCRIPTION_SECTION_LABELS = new Set([
   "description",
+  "recommendation",
   "feature",
   "features",
   "key feature",
@@ -28,6 +29,8 @@ const DESCRIPTION_SECTION_LABELS = new Set([
   "design features",
   "material",
   "materials",
+  "material specification",
+  "materials specification",
   "finish",
   "finishes",
   "specification",
@@ -128,14 +131,17 @@ function promoteEmbeddedSectionLabels(doc, paragraph) {
   const headingLines = lines.map(
     (line, index) => DESCRIPTION_SECTION_LABELS.has(labels[index]) || isBoldOnlySectionLine(line),
   );
-  if (!headingLines.some(Boolean)) return false;
+  const listLines = lines.map((line) => /^[-•]\s+/.test(line.map((node) => node.textContent).join("").trim()));
+  if (!headingLines.some(Boolean) && !listLines.some(Boolean)) return false;
 
   const replacement = doc.createDocumentFragment();
   let contentParagraph = null;
+  let contentList = null;
 
   lines.forEach((line, index) => {
     if (headingLines[index]) {
       contentParagraph = null;
+      contentList = null;
       const heading = doc.createElement("h4");
       heading.textContent = cleanSectionHeadingText(line.map((node) => node.textContent).join(""));
       replacement.appendChild(heading);
@@ -145,9 +151,23 @@ function promoteEmbeddedSectionLabels(doc, paragraph) {
     const hasContent = line.some((node) => node.textContent.trim() || node.nodeType === Node.ELEMENT_NODE);
     if (!hasContent) {
       contentParagraph = null;
+      contentList = null;
       return;
     }
 
+    if (listLines[index]) {
+      contentParagraph = null;
+      if (!contentList) {
+        contentList = doc.createElement("ul");
+        replacement.appendChild(contentList);
+      }
+      const item = doc.createElement("li");
+      item.textContent = line.map((node) => node.textContent).join("").trim().replace(/^[-•]\s+/, "");
+      contentList.appendChild(item);
+      return;
+    }
+
+    contentList = null;
     if (!contentParagraph) {
       contentParagraph = doc.createElement("p");
       replacement.appendChild(contentParagraph);
