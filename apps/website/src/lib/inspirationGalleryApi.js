@@ -162,6 +162,12 @@ function isUserVisibleTag(raw) {
   return !hiddenPrefixes.some((prefix) => lower === prefix || lower.startsWith(`${prefix}:`));
 }
 
+function legacyAdminSelectedTags(tags) {
+  return normalizeTags(tags).filter((tag) =>
+    isUserVisibleTag(tag) && /[A-Z]/.test(tag),
+  );
+}
+
 function readStringList(value) {
   if (!Array.isArray(value)) return [];
   return value.map((item) => item?.toString().trim()).filter(Boolean);
@@ -566,7 +572,7 @@ function mapFirestoreDocument(doc, index) {
   const storedDisplayTags = readStringList(fields.displayTags).filter(isUserVisibleTag);
   const visibleTags = storedDisplayTags.length
     ? storedDisplayTags
-    : rawTags.filter(isUserVisibleTag);
+    : legacyAdminSelectedTags(rawTags);
   const categoryId = fields.categoryId?.toString().trim() ?? "";
   const subCategoryId = fields.subCategoryId?.toString().trim() ?? "";
   const category = fields.category?.toString().trim() ?? "";
@@ -634,7 +640,7 @@ function mapProductGalleryDocument(doc, index) {
   const storedDisplayTags = readStringList(fields.displayTags).filter(isUserVisibleTag);
   const visibleTags = storedDisplayTags.length
     ? storedDisplayTags
-    : rawTags.filter(isUserVisibleTag);
+    : legacyAdminSelectedTags(rawTags);
   const categoryId = fields.categoryId?.toString().trim() ?? "";
   const subCategoryId = fields.subCategoryId?.toString().trim() ?? "";
   const category = fields.category?.toString().trim() ?? "";
@@ -702,7 +708,7 @@ function mapProductDocument(doc, fallbackId = "") {
       const displayTags = normalizeTags(fields.displayTags).filter(isUserVisibleTag);
       return displayTags.length
         ? displayTags
-        : normalizeTags(fields.tags).filter(isUserVisibleTag);
+        : legacyAdminSelectedTags(fields.tags);
     })(),
     imageUrls,
     markupImageUrlsByImage: collectMarkupUris(fields, imageUrls),
