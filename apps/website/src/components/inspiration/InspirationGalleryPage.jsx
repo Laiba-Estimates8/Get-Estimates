@@ -536,6 +536,8 @@ export function InspirationGalleryPage() {
       const quickFilterMatches =
         activeFilter === "all" ||
         [
+          item.categoryId,
+          item.categoryLabel,
           item.subCategoryId,
           item.subCategoryLabel,
           ...(item.tags ?? []),
