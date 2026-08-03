@@ -1,6 +1,7 @@
 import { INSPIRATION_GALLERY as FALLBACK_GALLERY } from "../data/furnitureDemo";
 
 const ACTIVE_DOCS_CACHE_TTL_MS = 10 * 60 * 1000;
+const GALLERY_REVALIDATE_INTERVAL_MS = 3 * 1000;
 const GALLERY_SCAN_PAGE_SIZE = 1000;
 const DEFAULT_FIREBASE_PROJECT_ID = "get-estimates-pk";
 const DEFAULT_FIREBASE_WEB_API_KEY = "AIzaSyBX7GXW_JgTvpFjNcbnLi0OTCQGdozXJgM";
@@ -53,6 +54,10 @@ const GALLERY_FIELD_MASKS = [
 let cachedGalleryResult = null;
 let cachedGalleryAt = 0;
 let galleryFetchInFlight = null;
+let galleryRefreshInFlight = null;
+let productHydrationInFlight = null;
+let productsHydratedAt = 0;
+const gallerySubscribers = new Set();
 
 function readEnv(name) {
   return import.meta.env?.[name]?.toString().trim() ?? "";
@@ -747,7 +752,7 @@ export function getInspirationGalleryConfig() {
   };
 }
 
-async function loadInspirationGallery() {
+async function loadInspirationGallery(includeProducts = false) {
   const { projectId, apiKey } = getInspirationGalleryConfig();
 
   if (!projectId || !apiKey) {
@@ -762,10 +767,10 @@ async function loadInspirationGallery() {
   // 2. Sort newest-first by updatedAt.
   // 3. Keep each Firestore document as one gallery card; details pages still
   //    receive the document's full image list for the carousel.
-  const [galleryDocs, productDocs] = await Promise.all([
-    fetchActiveGalleryDocuments(projectId, apiKey),
-    fetchActiveProductDocuments(projectId, apiKey).catch(() => []),
-  ]);
+  const galleryDocs = await fetchActiveGalleryDocuments(projectId, apiKey);
+  const productDocs = includeProducts
+    ? await fetchActiveProductDocuments(projectId, apiKey).catch(() => [])
+    : [];
   const rawDocs = sortGalleryDocs(galleryDocs);
   const rawProductDocs = sortGalleryDocs(productDocs);
 
@@ -795,9 +800,51 @@ async function loadInspirationGallery() {
   };
 }
 
+function publishGalleryResult(result) {
+  cachedGalleryResult = result;
+  cachedGalleryAt = Date.now();
+  gallerySubscribers.forEach((subscriber) => subscriber(result));
+  return result;
+}
+
+function hydrateLegacyProductsInBackground() {
+  if (productHydrationInFlight || Date.now() - productsHydratedAt < ACTIVE_DOCS_CACHE_TTL_MS) return;
+  productHydrationInFlight = loadInspirationGallery(true)
+    .then((result) => {
+      productsHydratedAt = Date.now();
+      return publishGalleryResult(result);
+    })
+    .catch(() => cachedGalleryResult)
+    .finally(() => {
+      productHydrationInFlight = null;
+    });
+}
+
+function revalidateGalleryInBackground() {
+  if (galleryRefreshInFlight) return;
+  galleryRefreshInFlight = loadInspirationGallery(false)
+    .then((result) => {
+      publishGalleryResult(result);
+      hydrateLegacyProductsInBackground();
+      return result;
+    })
+    .catch(() => cachedGalleryResult)
+    .finally(() => {
+      galleryRefreshInFlight = null;
+    });
+}
+
+export function subscribeInspirationGallery(subscriber) {
+  gallerySubscribers.add(subscriber);
+  return () => gallerySubscribers.delete(subscriber);
+}
+
 export async function fetchInspirationGallery() {
   const now = Date.now();
-  if (cachedGalleryResult && now - cachedGalleryAt < ACTIVE_DOCS_CACHE_TTL_MS) {
+  if (cachedGalleryResult) {
+    if (now - cachedGalleryAt >= GALLERY_REVALIDATE_INTERVAL_MS) {
+      revalidateGalleryInBackground();
+    }
     return cachedGalleryResult;
   }
 
@@ -806,11 +853,11 @@ export async function fetchInspirationGallery() {
     return galleryFetchInFlight;
   }
 
-  galleryFetchInFlight = loadInspirationGallery()
+  galleryFetchInFlight = loadInspirationGallery(false)
     .then((result) => {
-      cachedGalleryResult = result;
-      cachedGalleryAt = Date.now();
+      publishGalleryResult(result);
       galleryFetchInFlight = null;
+      hydrateLegacyProductsInBackground();
       return result;
     })
     .catch((error) => {

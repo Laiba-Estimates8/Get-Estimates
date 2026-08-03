@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 class HomeOwnerAiChatConfig {
   HomeOwnerAiChatConfig._();
 
-  // API key is no longer used in this app - it's handled by the backend Cloud Function
+  // API key is no longer used in this app - chat policy is handled by Cloudflare.
   // This getter is kept for backward compatibility only
   static const String _apiKey = String.fromEnvironment('GROQ_API_KEY');
 
@@ -12,14 +12,17 @@ class HomeOwnerAiChatConfig {
     defaultValue: 'llama-3.1-8b-instant',
   );
 
-  static const String endpoint =
-      'https://api.groq.com/openai/v1/chat/completions';
+  static const String endpoint = String.fromEnvironment(
+    'GET_ESTIMATES_CHAT_API_URL',
+    defaultValue:
+        'https://get-estimates-whatchimp-bot.laiba-getestimates-pk.workers.dev/api/chat',
+  );
 
   static String get apiKey => _apiKey.trim();
   static String get model =>
       _model.trim().isEmpty ? 'llama-3.1-8b-instant' : _model.trim();
 
-  // Chat is always configured - API key is handled by backend Cloud Function
+  // Chat is always configured - the public Worker endpoint enforces bot policy.
   static bool get isConfigured => true;
 
   static String get missingKeyMessage => kDebugMode

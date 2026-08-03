@@ -5,6 +5,8 @@ import 'package:office_suite/models/finance_transaction_model.dart';
 import 'package:office_suite/services/finance_service.dart';
 import 'package:office_suite/services/auth_service.dart';
 import 'package:office_suite/services/hr_payroll_service.dart';
+import 'package:office_suite/services/user_management_service.dart'
+    show userRolesFromDoc;
 import 'package:office_suite/theme/app_theme.dart';
 import 'package:office_suite/theme/breakpoints.dart';
 import 'package:office_suite/utils/payroll_attendance_backend.dart';
@@ -39,6 +41,7 @@ class _FinanceLedgerScreenState extends State<FinanceLedgerScreen>
   String _typeFilter = 'all'; // 'all' | 'incoming' | 'outgoing'
   String? _categoryFilter;
   DateTime _month = DateTime.now();
+  bool _canEditSalaryPaymentStatus = false;
 
   String get _monthKey =>
       '${_month.year}-${_month.month.toString().padLeft(2, '0')}';
@@ -54,6 +57,22 @@ class _FinanceLedgerScreenState extends State<FinanceLedgerScreen>
       vsync: this,
       duration: const Duration(seconds: 7),
     )..repeat(reverse: true);
+    _loadSalaryPaymentPermission();
+  }
+
+  Future<void> _loadSalaryPaymentPermission() async {
+    final uid = AuthService().currentUser?.uid;
+    if (uid == null || uid.isEmpty) return;
+    final user = await FirebaseFirestore.instance
+        .collection('users')
+        .doc(uid)
+        .get();
+    if (!mounted) return;
+    final roles = userRolesFromDoc(user.data());
+    setState(() {
+      _canEditSalaryPaymentStatus =
+          roles.contains('cto') || roles.contains('superadmin');
+    });
   }
 
   @override
@@ -177,6 +196,9 @@ class _FinanceLedgerScreenState extends State<FinanceLedgerScreen>
                         onEdit: _openEditDialog,
                         onDelete: _confirmDelete,
                         onMarkPaid: _markPaid,
+                        canEditSalaryPaymentStatus: _canEditSalaryPaymentStatus,
+                        onSalaryPaymentStatusChanged:
+                            _updateSalaryPaymentStatus,
                         payrollWarning:
                             'Salary records could not load right now.',
                       );
@@ -285,6 +307,10 @@ class _FinanceLedgerScreenState extends State<FinanceLedgerScreen>
                                   onEdit: _openEditDialog,
                                   onDelete: _confirmDelete,
                                   onMarkPaid: _markPaid,
+                                  canEditSalaryPaymentStatus:
+                                      _canEditSalaryPaymentStatus,
+                                  onSalaryPaymentStatusChanged:
+                                      _updateSalaryPaymentStatus,
                                   payrollWarning: warnings.isEmpty
                                       ? null
                                       : warnings.join(' '),
@@ -365,6 +391,23 @@ class _FinanceLedgerScreenState extends State<FinanceLedgerScreen>
         content: Text('Transaction marked as Paid'),
         backgroundColor: _kInColor,
       ),
+    );
+  }
+
+  Future<void> _updateSalaryPaymentStatus(
+    _LedgerEntry entry,
+    String paymentStatus,
+  ) async {
+    if (!_canEditSalaryPaymentStatus || !entry.isPayroll) return;
+    await _payrollSvc.updateSalaryPaymentStatus(
+      docId: entry.payrollLogId!,
+      userId: entry.payrollUserId!,
+      monthKey: _monthKey,
+      paymentStatus: paymentStatus,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Salary payment marked $paymentStatus')),
     );
   }
 
@@ -463,12 +506,6 @@ class _FinanceLedgerScreenState extends State<FinanceLedgerScreen>
   }) {
     final log = salaryLog?.data() ?? const <String, dynamic>{};
     final userData = user ?? const <String, dynamic>{};
-    final salary = resolvedMonthlySalary(
-      user: userData,
-      log: log,
-      month: _month,
-      parseNum: _num,
-    );
     final attendanceMetrics = calculatePayrollAttendanceMetrics(
       month: _month,
       user: userData,
@@ -476,25 +513,19 @@ class _FinanceLedgerScreenState extends State<FinanceLedgerScreen>
       roleTiming: roleTiming,
       parseNum: _num,
     );
-    final commission = _num(log['commission']);
-    final lateFee = resolvedLateFine(lateCount: attendanceMetrics.late);
-    final breakFine = log.containsKey('breakFine')
-        ? _num(log['breakFine'])
-        : attendanceMetrics.recordedBreakFine;
-    final leaveFine = _num(log['leaveFine']);
-    final absentDeduction = resolvedAbsentDeduction(
+    final payroll = resolvePayrollAmounts(
+      user: userData,
       log: log,
-      monthlySalary: salary,
-      absentCount: attendanceMetrics.absent,
       month: _month,
-      joined: joiningDateFromUser(userData),
+      lateCount: attendanceMetrics.late,
+      absentCount: attendanceMetrics.absent,
+      recordedBreakFine: attendanceMetrics.recordedBreakFine,
       parseNum: _num,
-      hasSavedOverride: log.containsKey('absentDeduction'),
     );
-    final netPay =
-        salary + commission - lateFee - breakFine - leaveFine - absentDeduction;
-    final amount = netPay <= 0 ? 0.0 : netPay;
-    if (salary <= 0 && commission <= 0 && amount <= 0) return null;
+    final amount = payroll.netPay <= 0 ? 0.0 : payroll.netPay;
+    if (payroll.salary <= 0 && payroll.commission <= 0 && amount <= 0) {
+      return null;
+    }
 
     final name = _employeeDisplayName(user, userId);
     final role = ((user?['role'] ?? log['role'] ?? '') as Object).toString();
@@ -507,13 +538,19 @@ class _FinanceLedgerScreenState extends State<FinanceLedgerScreen>
       if (salaryLog == null) 'Live from employee profile base salary',
       if (role.trim().isNotEmpty) 'Department: ${_financeRoleLabel(role)}',
       'Attendance P${attendanceMetrics.present} A${attendanceMetrics.absent} L${attendanceMetrics.late} Leave${attendanceMetrics.leave}',
-      'Base PKR ${_fmt.format(salary)}',
-      if (commission > 0) 'Commission PKR ${_fmt.format(commission)}',
-      if (lateFee > 0) 'Late fine PKR ${_fmt.format(lateFee)}',
-      if (breakFine > 0) 'Break fine PKR ${_fmt.format(breakFine)}',
-      if (leaveFine > 0) 'Leave fine PKR ${_fmt.format(leaveFine)}',
-      if (absentDeduction > 0)
-        'Absent deduction PKR ${_fmt.format(absentDeduction)}',
+      'Base PKR ${_fmt.format(payroll.salary)}',
+      if (payroll.commission > 0)
+        'Commission PKR ${_fmt.format(payroll.commission)}',
+      if (payroll.lateFine > 0)
+        'Late fine PKR ${_fmt.format(payroll.lateFine)}',
+      if (payroll.breakFine > 0)
+        'Break fine PKR ${_fmt.format(payroll.breakFine)}',
+      if (payroll.leaveFine > 0)
+        'Leave fine PKR ${_fmt.format(payroll.leaveFine)}',
+      if (payroll.absentDeduction > 0)
+        'Absent deduction PKR ${_fmt.format(payroll.absentDeduction)}',
+      if (payroll.tamperedDataFine > 0)
+        'Tampered data fine PKR ${_fmt.format(payroll.tamperedDataFine)}',
     ].join(' • ');
 
     return _LedgerEntry.salary(
@@ -529,24 +566,43 @@ class _FinanceLedgerScreenState extends State<FinanceLedgerScreen>
         createdAt: updatedAt,
         createdBy: salaryLog == null ? 'employee_profiles' : 'salary_logs',
         createdByName: sourceName,
-        paymentStatus: FinancePaymentStatus.paid,
-        paidAt: updatedAt,
+        paymentStatus: log['paymentStatus'] == FinancePaymentStatus.paid
+            ? FinancePaymentStatus.paid
+            : FinancePaymentStatus.due,
+        paidAt: _asDate(log['paidAt']),
       ),
+      payrollLogId: salaryLog?.id ?? '${userId}_$_monthKey',
+      payrollUserId: userId,
     );
   }
 }
 
 class _LedgerEntry {
-  const _LedgerEntry._({required this.txn, required this.isPayroll});
+  const _LedgerEntry._({
+    required this.txn,
+    required this.isPayroll,
+    this.payrollLogId,
+    this.payrollUserId,
+  });
 
   factory _LedgerEntry.transaction(FinanceTransactionModel txn) =>
       _LedgerEntry._(txn: txn, isPayroll: false);
 
-  factory _LedgerEntry.salary(FinanceTransactionModel txn) =>
-      _LedgerEntry._(txn: txn, isPayroll: true);
+  factory _LedgerEntry.salary(
+    FinanceTransactionModel txn, {
+    required String payrollLogId,
+    required String payrollUserId,
+  }) => _LedgerEntry._(
+    txn: txn,
+    isPayroll: true,
+    payrollLogId: payrollLogId,
+    payrollUserId: payrollUserId,
+  );
 
   final FinanceTransactionModel txn;
   final bool isPayroll;
+  final String? payrollLogId;
+  final String? payrollUserId;
 }
 
 class _FinanceLedgerBody extends StatelessWidget {
@@ -558,6 +614,8 @@ class _FinanceLedgerBody extends StatelessWidget {
     required this.onEdit,
     required this.onDelete,
     required this.onMarkPaid,
+    required this.canEditSalaryPaymentStatus,
+    required this.onSalaryPaymentStatusChanged,
     this.payrollWarning,
   });
 
@@ -568,6 +626,9 @@ class _FinanceLedgerBody extends StatelessWidget {
   final void Function(FinanceTransactionModel txn) onEdit;
   final void Function(FinanceTransactionModel txn) onDelete;
   final void Function(FinanceTransactionModel txn) onMarkPaid;
+  final bool canEditSalaryPaymentStatus;
+  final void Function(_LedgerEntry entry, String paymentStatus)
+  onSalaryPaymentStatusChanged;
   final String? payrollWarning;
 
   @override
@@ -602,6 +663,8 @@ class _FinanceLedgerBody extends StatelessWidget {
                     final entry = entries[i];
                     return _TxnCard(
                       txn: entry.txn,
+                      isPayroll: entry.isPayroll,
+                      canEditSalaryPaymentStatus: canEditSalaryPaymentStatus,
                       readOnly: entry.isPayroll,
                       sourceLabel: entry.isPayroll
                           ? 'Auto from Salary Logs'
@@ -609,6 +672,8 @@ class _FinanceLedgerBody extends StatelessWidget {
                       onEdit: () => onEdit(entry.txn),
                       onDelete: () => onDelete(entry.txn),
                       onMarkPaid: () => onMarkPaid(entry.txn),
+                      onSalaryPaymentStatusChanged: (status) =>
+                          onSalaryPaymentStatusChanged(entry, status),
                     );
                   },
                 ),
@@ -1110,12 +1175,18 @@ class _TxnCard extends StatelessWidget {
     required this.onEdit,
     required this.onDelete,
     required this.onMarkPaid,
+    required this.onSalaryPaymentStatusChanged,
     this.readOnly = false,
+    this.isPayroll = false,
+    this.canEditSalaryPaymentStatus = false,
     this.sourceLabel,
   });
   final FinanceTransactionModel txn;
   final VoidCallback onEdit, onDelete, onMarkPaid;
+  final void Function(String paymentStatus) onSalaryPaymentStatusChanged;
   final bool readOnly;
+  final bool isPayroll;
+  final bool canEditSalaryPaymentStatus;
   final String? sourceLabel;
 
   Color get _typeColor => txn.isIncoming ? _kInColor : _kOutColor;
@@ -1190,7 +1261,12 @@ class _TxnCard extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        '${txn.isIncoming ? '+' : '−'} PKR ${_fmt.format(txn.amount)}',
+                        '${isPayroll
+                            ? ''
+                            : txn.isIncoming
+                            ? '+ '
+                            : '− '}'
+                        'PKR ${_fmt.format(txn.amount)}',
                         style: AppText.h3.copyWith(
                           color: _typeColor,
                           fontWeight: FontWeight.w800,
@@ -1204,7 +1280,9 @@ class _TxnCard extends StatelessWidget {
                       _SmallChip(txn.category, _typeColor),
                       const SizedBox(width: 8),
                       _SmallChip(
-                        txn.paymentStatus,
+                        txn.paymentStatus == FinancePaymentStatus.paid
+                            ? 'Paid'
+                            : 'Pending',
                         txn.paymentStatus == FinancePaymentStatus.due
                             ? AppColors.warning
                             : _kInColor,
@@ -1251,7 +1329,29 @@ class _TxnCard extends StatelessWidget {
             const SizedBox(width: 4),
 
             // Actions
-            if (readOnly)
+            if (isPayroll && canEditSalaryPaymentStatus)
+              PopupMenuButton<String>(
+                tooltip: 'Edit salary payment status',
+                icon: const Icon(
+                  Icons.edit_outlined,
+                  size: 18,
+                  color: _kCardBg,
+                ),
+                onSelected: onSalaryPaymentStatusChanged,
+                itemBuilder: (_) => [
+                  if (txn.paymentStatus != FinancePaymentStatus.paid)
+                    const PopupMenuItem(
+                      value: FinancePaymentStatus.paid,
+                      child: Text('Mark as Paid'),
+                    ),
+                  if (txn.paymentStatus == FinancePaymentStatus.paid)
+                    const PopupMenuItem(
+                      value: FinancePaymentStatus.due,
+                      child: Text('Mark as Pending'),
+                    ),
+                ],
+              )
+            else if (readOnly)
               Tooltip(
                 message: 'Managed from Salary Logs',
                 child: Container(

@@ -1,5 +1,4 @@
 import 'dart:async' show StreamSubscription, unawaited;
-import 'dart:convert' show HtmlEscape;
 
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/logging/homeowner_logger.dart';
@@ -14,6 +13,7 @@ import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gal
 import 'package:app/features/inspiration_gallery/domain/support/homeowner_category_tag_contract.dart';
 import 'package:app/features/inspiration_gallery/domain/support/inspiration_user_visible_tags.dart';
 import 'package:app/features/inspiration_gallery/domain/support/inspiration_filter_taxonomy.dart';
+import 'package:app/features/inspiration_gallery/domain/support/inspiration_description_html.dart';
 import 'package:app/features/inspiration_gallery/presentation/support/homeowner_inspiration_gallery_feature_access.dart';
 import 'package:app/features/inspiration_gallery/presentation/support/homeowner_inspiration_feature_access.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_bottom_nav.dart';
@@ -25,17 +25,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 
 String _descriptionHtmlFallback(String html, String text) {
-  final sourceHtml = html.trim();
-  if (sourceHtml.isNotEmpty) return sourceHtml;
-  final sourceText = text.trim();
-  if (sourceText.isEmpty) return '';
-  const escaper = HtmlEscape();
-  return sourceText
-      .split(RegExp(r'\n{2,}'))
-      .map((part) => part.trim())
-      .where((part) => part.isNotEmpty)
-      .map((part) => '<p>${escaper.convert(part).replaceAll('\n', '<br>')}</p>')
-      .join();
+  return adaptiveInspirationDescriptionHtml(html: html, text: text);
 }
 
 String? _defaultFlowKindForPromotedCategory(String rawCategoryId) {

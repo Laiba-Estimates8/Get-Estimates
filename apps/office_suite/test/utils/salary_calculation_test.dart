@@ -26,6 +26,45 @@ void main() {
     });
 
     test(
+      'saved absent deduction overrides the calculated attendance value',
+      () {
+        final deduction = resolvedAbsentDeduction(
+          log: const <String, dynamic>{'absentDeduction': 2750},
+          monthlySalary: 45000,
+          absentCount: 6,
+          month: DateTime(2026, 7),
+          parseNum: (value) => value is num ? value.toDouble() : 0,
+          hasSavedOverride: true,
+        );
+
+        expect(deduction, 2750);
+      },
+    );
+
+    test('shared payroll amounts include every saved deduction in net pay', () {
+      final payroll = resolvePayrollAmounts(
+        user: const <String, dynamic>{'baseSalary': 50000},
+        log: const <String, dynamic>{
+          'salary': 50000,
+          'commission': 5000,
+          'breakFine': 700,
+          'leaveFine': 900,
+          'absentDeduction': 2500,
+          'tamperedDataFine': 5000,
+        },
+        month: DateTime(2026, 8),
+        lateCount: 2,
+        absentCount: 1,
+        recordedBreakFine: 300,
+        parseNum: (value) => value is num ? value.toDouble() : 0,
+      );
+
+      expect(payroll.lateFine, 900);
+      expect(payroll.totalDeductions, 10000);
+      expect(payroll.netPay, 45000);
+    });
+
+    test(
       'joined employee divisor starts from join date and excludes Sundays',
       () {
         // From 10 Jul 2026 to 31 Jul 2026 there are 19 non-Sunday days.

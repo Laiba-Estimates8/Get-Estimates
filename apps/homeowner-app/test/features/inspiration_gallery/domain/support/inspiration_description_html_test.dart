@@ -1,0 +1,51 @@
+import 'package:app/features/inspiration_gallery/domain/support/inspiration_description_html.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  group('adaptiveInspirationDescriptionHtml', () {
+    test('keeps an existing HTML description unchanged', () {
+      const html = '<h2>Description</h2><p>Existing content.</p>';
+
+      expect(
+        adaptiveInspirationDescriptionHtml(html: html, text: 'Fallback'),
+        html,
+      );
+    });
+
+    test('converts Markdown headings, paragraphs, and lists to HTML', () {
+      const text = '''**Description**
+Premium **wardrobe** design.
+
+**Material Specification**
+- Plywood carcass
+- Aluminum trim''';
+
+      expect(
+        adaptiveInspirationDescriptionHtml(text: text),
+        '<h3>Description</h3>'
+        '<p>Premium <strong>wardrobe</strong> design.</p>'
+        '<h3>Material Specification</h3>'
+        '<ul><li>Plywood carcass</li><li>Aluminum trim</li></ul>',
+      );
+    });
+
+    test('escapes unsafe plain text before creating HTML', () {
+      expect(
+        adaptiveInspirationDescriptionHtml(
+          text: 'Use 5 < 10 & "premium" materials.',
+        ),
+        '<p>Use 5 &lt; 10 &amp; &quot;premium&quot; materials.</p>',
+      );
+    });
+
+    test('adapts a non-HTML value supplied in the HTML field', () {
+      expect(
+        adaptiveInspirationDescriptionHtml(
+          html: '# Recommendation\nUse moisture-resistant board.',
+        ),
+        '<h3>Recommendation</h3>'
+        '<p>Use moisture-resistant board.</p>',
+      );
+    });
+  });
+}

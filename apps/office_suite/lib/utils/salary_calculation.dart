@@ -116,6 +116,7 @@ double resolvedAbsentDeduction({
   required double Function(dynamic value) parseNum,
   bool hasSavedOverride = false,
 }) {
+  if (hasSavedOverride) return parseNum(log['absentDeduction']);
   if (absentCount <= 0 || monthlySalary <= 0) return 0;
   return dailySalaryRate(
         monthlySalary: monthlySalary,
@@ -123,4 +124,67 @@ double resolvedAbsentDeduction({
         joined: joined,
       ) *
       absentCount;
+}
+
+class PayrollAmounts {
+  const PayrollAmounts({
+    required this.salary,
+    required this.commission,
+    required this.lateFine,
+    required this.breakFine,
+    required this.leaveFine,
+    required this.absentDeduction,
+    required this.tamperedDataFine,
+  });
+
+  final double salary;
+  final double commission;
+  final double lateFine;
+  final double breakFine;
+  final double leaveFine;
+  final double absentDeduction;
+  final double tamperedDataFine;
+
+  double get totalDeductions =>
+      lateFine + breakFine + leaveFine + absentDeduction + tamperedDataFine;
+
+  double get netPay => salary + commission - totalDeductions;
+}
+
+/// Resolves the single payroll amount contract shared by payslips and finance.
+PayrollAmounts resolvePayrollAmounts({
+  required Map<String, dynamic> user,
+  required Map<String, dynamic> log,
+  required DateTime month,
+  required int lateCount,
+  required int absentCount,
+  required double recordedBreakFine,
+  required double Function(dynamic value) parseNum,
+}) {
+  final salary = resolvedMonthlySalary(
+    user: user,
+    log: log,
+    month: month,
+    parseNum: parseNum,
+  );
+
+  return PayrollAmounts(
+    salary: salary,
+    commission: parseNum(log['commission']),
+    lateFine: resolvedLateFine(lateCount: lateCount),
+    breakFine: log.containsKey('breakFine')
+        ? parseNum(log['breakFine'])
+        : recordedBreakFine,
+    leaveFine: parseNum(log['leaveFine']),
+    absentDeduction: resolvedAbsentDeduction(
+      log: log,
+      monthlySalary: salary,
+      absentCount: absentCount,
+      month: month,
+      joined: joiningDateFromUser(user),
+      parseNum: parseNum,
+      hasSavedOverride: log.containsKey('absentDeduction'),
+    ),
+    tamperedDataFine: parseNum(log['tamperedDataFine']),
+  );
 }

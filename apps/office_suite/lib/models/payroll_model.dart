@@ -25,14 +25,21 @@ class PayrollModel {
     final baseSalary = (data['baseSalary'] as num?)?.toDouble();
     final commission = (data['commission'] as num?)?.toDouble() ?? 0;
     final lateFee = (data['lateFee'] as num?)?.toDouble();
+    final breakFine = (data['breakFine'] as num?)?.toDouble();
+    final leaveFine = (data['leaveFine'] as num?)?.toDouble();
     final absentDeduction = (data['absentDeduction'] as num?)?.toDouble();
+    final tamperedDataFine = (data['tamperedDataFine'] as num?)?.toDouble();
     final deductionsRaw = (data['deductions'] as num?)?.toDouble();
     final totalDeductionsRaw = (data['totalDeductions'] as num?)?.toDouble();
     final resolvedBase = salary ?? baseSalary ?? 0;
     final resolvedDeductions =
         deductionsRaw ??
         totalDeductionsRaw ??
-        (lateFee ?? 0) + (absentDeduction ?? 0);
+        (lateFee ?? 0) +
+            (breakFine ?? 0) +
+            (leaveFine ?? 0) +
+            (absentDeduction ?? 0) +
+            (tamperedDataFine ?? 0);
     final resolvedNet =
         (data['netSalary'] as num?)?.toDouble() ??
         (resolvedBase + commission - resolvedDeductions);
