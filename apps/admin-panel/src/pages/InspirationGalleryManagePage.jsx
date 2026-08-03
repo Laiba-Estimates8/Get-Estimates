@@ -30,6 +30,12 @@ import {
   rowMatchesHomeownerPromotedCategory,
   withHomeownerCategoryContractTags,
 } from "../data/homeownerPromotedCategories.js";
+import {
+  draftCategoryDisplayTagGroups,
+  hasDraftCategoryTag,
+  selectedDraftCategoryTags,
+  toggleDraftCategoryTag,
+} from "../data/draftCategoryDisplayTags.js";
 
 const INITIAL_GALLERY_FETCH_ITEMS = 120;
 
@@ -1032,6 +1038,23 @@ function InspirationGalleryManagePage() {
       ),
     [editForm.mainCategoryId, editForm.subCategoryId],
   );
+  const editSubCategoryLabel = useMemo(
+    () => subCategories.find((item) => item.id === editForm.subCategoryId)?.label ?? editItem?.subCategory ?? "",
+    [editForm.subCategoryId, editItem?.subCategory, subCategories],
+  );
+  const editCategoryTagGroups = useMemo(
+    () =>
+      draftCategoryDisplayTagGroups(
+        editPromotedCategory?.id,
+        editForm.subCategoryId,
+        editSubCategoryLabel,
+      ),
+    [editForm.subCategoryId, editPromotedCategory?.id, editSubCategoryLabel],
+  );
+  const selectedEditCategoryTags = useMemo(
+    () => parseTagsInput(editForm.categoryTagsText),
+    [editForm.categoryTagsText],
+  );
 
   /** Sub-categories for the gallery filter row (driven by selected main category). */
   const filterSubCategoryOptions = useMemo(() => {
@@ -1276,6 +1299,16 @@ function InspirationGalleryManagePage() {
 
     const mainId = row.categoryId || "";
     const subId = row.subCategoryId || "";
+    const promoted = homeownerPromotedCategoryForStorage(mainId, subId);
+    const savedCategoryTags = Array.isArray(row.categoryTags) ? row.categoryTags : [];
+    const categoryTags = savedCategoryTags.length
+      ? savedCategoryTags
+      : selectedDraftCategoryTags(
+          row.tags,
+          promoted?.id,
+          subId,
+          row.subCategory || "",
+        );
     setEditArchLockByUrl({});
     editArchLockBaselineRef.current = {};
     setEditForm({
@@ -1284,7 +1317,7 @@ function InspirationGalleryManagePage() {
       descriptionHtml: row.descriptionHtml || "",
       mainCategoryId: mainId,
       subCategoryId: subId,
-      categoryTagsText: (row.categoryTags ?? []).join(", "),
+      categoryTagsText: categoryTags.join(", "),
       searchKeywordsText: (row.searchKeywords ?? row.tags ?? []).join(", "),
       status: row.status || "active",
       targetHomeowner: row.targetApps.length === 0 || row.targetApps.includes("homeowner"),
@@ -2286,6 +2319,7 @@ function InspirationGalleryManagePage() {
                       ...f,
                       mainCategoryId: promoted?.categoryId ?? e.target.value,
                       subCategoryId: promoted?.subCategoryId ?? "",
+                      categoryTagsText: "",
                     }));
                   }}
                 >
@@ -2303,7 +2337,11 @@ function InspirationGalleryManagePage() {
                 <select
                   className={igEditFieldClass}
                   value={editForm.subCategoryId}
-                  onChange={(e) => setEditForm((f) => ({ ...f, subCategoryId: e.target.value }))}
+                  onChange={(e) => setEditForm((f) => ({
+                    ...f,
+                    subCategoryId: e.target.value,
+                    categoryTagsText: "",
+                  }))}
                   disabled={!subCategories.length}
                 >
                   <option value="">—</option>
@@ -2315,15 +2353,65 @@ function InspirationGalleryManagePage() {
                 </select>
                 </label>
               ) : null}
-              <label className="grid w-full gap-1.5">
-                <span className={igEditLabelClass}>Category tags (shown on website)</span>
-                <input
-                  className={igEditFieldClass}
-                  value={editForm.categoryTagsText}
-                  onChange={(e) => setEditForm((f) => ({ ...f, categoryTagsText: e.target.value }))}
-                  placeholder="e.g. Sliding, Aluminum"
-                />
-              </label>
+              {editCategoryTagGroups.length ? (
+                <section className="space-y-5 rounded-2xl border border-[rgba(79,150,114,0.28)] bg-[rgba(79,150,114,0.06)] p-4">
+                  <div>
+                    <h3 className="m-0 text-sm font-bold text-[var(--admin-text)]">
+                      {editPromotedCategory?.label || "Category"} tags
+                    </h3>
+                    <p className="m-0 mt-1 text-xs text-[var(--admin-text-muted)]">
+                      Choose every tag that describes this design. Selected tags are shown on the website only.
+                    </p>
+                  </div>
+                  {editCategoryTagGroups.map((tagGroup) => (
+                    <div key={tagGroup.label} className="space-y-2">
+                      <span className="block text-xs font-bold uppercase tracking-wider text-[var(--admin-text-muted)]">
+                        {tagGroup.label}
+                      </span>
+                      <div className="flex flex-wrap gap-2" role="group" aria-label={`${tagGroup.label} tags`}>
+                        {tagGroup.options.map((tag) => {
+                          const selected = hasDraftCategoryTag(selectedEditCategoryTags, tag);
+                          return (
+                            <button
+                              key={tag}
+                              type="button"
+                              className={[
+                                "min-h-9 rounded-full border px-3 py-1.5 text-xs font-semibold transition",
+                                selected
+                                  ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-white"
+                                  : "border-[var(--admin-border)] bg-white text-[var(--admin-text)] hover:border-[var(--admin-accent)]",
+                              ].join(" ")}
+                              onClick={() => setEditForm((form) => ({
+                                ...form,
+                                categoryTagsText: toggleDraftCategoryTag(
+                                  parseTagsInput(form.categoryTagsText),
+                                  tag,
+                                ).join(", "),
+                              }))}
+                              aria-pressed={selected}
+                            >
+                              {tag}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                  <p className="m-0 text-xs font-medium text-[var(--admin-text-muted)]">
+                    {selectedEditCategoryTags.length} category tag(s) selected.
+                  </p>
+                </section>
+              ) : (
+                <label className="grid w-full gap-1.5">
+                  <span className={igEditLabelClass}>Category tags (shown on website)</span>
+                  <input
+                    className={igEditFieldClass}
+                    value={editForm.categoryTagsText}
+                    onChange={(e) => setEditForm((f) => ({ ...f, categoryTagsText: e.target.value }))}
+                    placeholder="e.g. Sliding, Aluminum"
+                  />
+                </label>
+              )}
               <label className="grid w-full gap-1.5">
                 <span className={igEditLabelClass}>Search keywords (not displayed)</span>
                 <input
