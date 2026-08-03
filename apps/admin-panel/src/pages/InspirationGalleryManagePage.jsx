@@ -21,6 +21,7 @@ import {
   updateInspirationGalleryItem,
 } from "../firebase/services";
 import { formatDate, toFriendlyError } from "../utils/format";
+import RichDescriptionEditor from "../components/RichDescriptionEditor.jsx";
 import {
   HOMEOWNER_PROMOTED_CATEGORIES,
   homeownerCanonicalStorageFields,
@@ -31,101 +32,6 @@ import {
 } from "../data/homeownerPromotedCategories.js";
 
 const INITIAL_GALLERY_FETCH_ITEMS = 120;
-
-const ALLOWED_DESCRIPTION_TAGS = new Set([
-  "H1",
-  "H2",
-  "H3",
-  "H4",
-  "H5",
-  "H6",
-  "P",
-  "BR",
-  "STRONG",
-  "B",
-  "EM",
-  "I",
-  "UL",
-  "OL",
-  "LI",
-  "SPAN",
-]);
-
-function sanitizeDescriptionHtml(html) {
-  if (typeof html !== "string" || !html.trim()) return "";
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(html, "text/html");
-  doc.body.querySelectorAll("*").forEach((node) => {
-    if (!ALLOWED_DESCRIPTION_TAGS.has(node.tagName)) {
-      node.replaceWith(...node.childNodes);
-      return;
-    }
-    [...node.attributes].forEach((attr) => node.removeAttribute(attr.name));
-  });
-  return doc.body.innerHTML.trim();
-}
-
-function plainTextToDescriptionHtml(text) {
-  const value = String(text ?? "").trim();
-  if (!value) return "";
-  const doc = document.implementation.createHTMLDocument("");
-  const parts = value.split(/\n{2,}/).map((part) => part.trim()).filter(Boolean);
-  return parts
-    .map((part) => {
-      const p = doc.createElement("p");
-      p.textContent = part;
-      return p.outerHTML;
-    })
-    .join("");
-}
-
-function readEditableDescriptionText(element) {
-  return String(element?.innerText ?? "")
-    .replace(/\u00a0/g, " ")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-}
-
-function RichDescriptionEditor({ html, text, className, onChange }) {
-  const ref = useRef(null);
-  const lastSourceRef = useRef("");
-  const sourceHtml = sanitizeDescriptionHtml(html) || plainTextToDescriptionHtml(text);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (lastSourceRef.current === sourceHtml) return;
-    el.innerHTML = sourceHtml;
-    lastSourceRef.current = sourceHtml;
-  }, [sourceHtml]);
-
-  const emitChange = useCallback(() => {
-    const el = ref.current;
-    if (!el) return;
-    const nextHtml = sanitizeDescriptionHtml(el.innerHTML);
-    if (nextHtml !== el.innerHTML.trim()) {
-      el.innerHTML = nextHtml;
-    }
-    lastSourceRef.current = nextHtml;
-    onChange({
-      description: readEditableDescriptionText(el),
-      descriptionHtml: nextHtml,
-    });
-  }, [onChange]);
-
-  return (
-    <div
-      ref={ref}
-      className={`${className} admin-rich-description-editor min-h-[116px] overflow-auto`}
-      contentEditable
-      role="textbox"
-      aria-multiline="true"
-      onInput={emitChange}
-      onBlur={emitChange}
-      suppressContentEditableWarning
-    />
-  );
-}
 
 function parseTagsInput(value) {
   return String(value ?? "")
@@ -2346,10 +2252,9 @@ function InspirationGalleryManagePage() {
                   required
                 />
               </label>
-              <label className="grid w-full gap-1.5">
+              <div className="grid w-full gap-1.5">
                 <span className={igEditLabelClass}>Description</span>
                 <RichDescriptionEditor
-                  className={igEditFieldClass}
                   text={editForm.description}
                   html={editForm.descriptionHtml || editItem?.descriptionHtml || ""}
                   onChange={(next) =>
@@ -2360,7 +2265,7 @@ function InspirationGalleryManagePage() {
                     }))
                   }
                 />
-              </label>
+              </div>
               <label className="grid w-full gap-1.5">
                 <span className={igEditLabelClass}>Main category</span>
                 <select

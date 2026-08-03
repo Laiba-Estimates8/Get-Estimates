@@ -9,6 +9,7 @@ import {
   uploadProductDraftImage,
 } from "../firebase/services";
 import ProductPreviewDescription from "./ProductPreviewDescription.jsx";
+import RichDescriptionEditor from "./RichDescriptionEditor.jsx";
 import {
   HOMEOWNER_PROMOTED_CATEGORIES,
   homeownerCanonicalStorageFields,
@@ -310,6 +311,7 @@ export default function DraftModule() {
   const [editForm, setEditForm] = useState({
     title: "",
     description: "",
+    descriptionHtml: "",
     promotedCategoryId: "",
     categoryId: "",
     subCategoryId: "",
@@ -548,6 +550,7 @@ export default function DraftModule() {
     setEditForm({
       title: item.title || "",
       description: item.descriptionText || item.description || "",
+      descriptionHtml: item.descriptionHtml || "",
       promotedCategoryId: promotedCategory?.id || "",
       categoryId,
       subCategoryId: promotedCategory?.subCategoryId || item.subCategoryId || "",
@@ -703,12 +706,11 @@ export default function DraftModule() {
       );
 
       const nextDescription = editForm.description.trim();
-      const originalDescription = (editItem.descriptionText || editItem.description || "").trim();
       const patch = {
         title: editForm.title.trim(),
         description: nextDescription,
         descriptionText: nextDescription,
-        descriptionHtml: nextDescription === originalDescription ? editItem.descriptionHtml || "" : "",
+        descriptionHtml: editForm.descriptionHtml || "",
         categoryId: canonicalStorage?.categoryId ?? categoryId,
         category: canonicalStorage?.category ?? mainCategoryLabel,
         categoryLabel: canonicalStorage?.categoryLabel ?? mainCategoryLabel,
@@ -1670,12 +1672,14 @@ export default function DraftModule() {
                 <label className="block text-xs font-bold text-[var(--admin-text-muted)] uppercase tracking-wider">
                   Description
                 </label>
-                <textarea
-                  value={editForm.description}
-                  onChange={(e) => handleFormChange("description", e.target.value)}
-                  rows={4}
-                  className="w-full px-4 py-3 rounded-xl border border-[var(--admin-border)] bg-[var(--admin-bg-glass-strong)] text-[var(--admin-text)] focus:border-[var(--admin-accent)] outline-none transition resize-none"
-                  placeholder="Describe the key features, materials, and suitability of the design..."
+                <RichDescriptionEditor
+                  text={editForm.description}
+                  html={editForm.descriptionHtml}
+                  onChange={(next) => setEditForm((form) => ({
+                    ...form,
+                    description: next.description,
+                    descriptionHtml: next.descriptionHtml,
+                  }))}
                 />
               </div>
 
