@@ -719,6 +719,7 @@ What changed:
 - defined `categoryTags` as the shared visible-tag contract for Admin, Website, Homeowner, and Fabricator
 - retained `displayTags` only as a compatibility fallback and `searchKeywords` as search-only metadata
 - added the approved Railings and Safety Grills vocabularies
+- added `CNC` to the approved Railings vocabulary
 - defined `grill` and `grills` as aliases of `safety_grills`
 
 Why:

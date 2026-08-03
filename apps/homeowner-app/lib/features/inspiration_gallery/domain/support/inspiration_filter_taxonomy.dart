@@ -485,6 +485,7 @@ class InspirationFilterTaxonomy {
         'Glass Stair Railing',
         'Glass Terrace Railing',
         'Glass Railing',
+        'CNC',
       ],
     },
     'safety_grills': {

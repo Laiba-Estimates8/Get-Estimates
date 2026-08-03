@@ -66,6 +66,7 @@ test("Railings and Safety Grills use separate synchronized tag lists", () => {
   const grillTags = draftCategoryDisplayTagGroups("grills").flatMap((group) => group.options);
 
   assert.equal(railingTags.includes("Glass Terrace Railing"), true);
+  assert.equal(railingTags.includes("CNC"), true);
   assert.equal(railingTags.includes("Safety Grill"), false);
   assert.equal(grillTags.includes("Safety Grill"), true);
   assert.equal(grillTags.includes("CNC Safety Grill"), true);

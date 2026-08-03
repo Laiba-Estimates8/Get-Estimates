@@ -44,7 +44,7 @@ const CATEGORY_TAG_GROUPS = Object.freeze({
     group("Classic", "Classic|Traditional|Luxury|Spanish|Imperial|Neo-Classic|Colonial|Victorian|Arches|Mouldings|House|Elevation|Villa|Bungalow|Royal|Façade|Exterior Design|House Front|Double heighted Entrance|Sandstone"),
   ]),
   railings: Object.freeze([
-    group("Railings", "Modern Railing|Minimalist Railing|MS Railing|Wrought Iron Railing|Staircase Design|Terrace Railing|Balcony Railing|Glass Stair Railing|Glass Terrace Railing|Glass Railing"),
+    group("Railings", "Modern Railing|Minimalist Railing|MS Railing|Wrought Iron Railing|Staircase Design|Terrace Railing|Balcony Railing|Glass Stair Railing|Glass Terrace Railing|Glass Railing|CNC"),
   ]),
   safety_grills: Object.freeze([
     group("Safety Grills", "Safety Grill|Window Grill|Iron Grill|Metal Grill|Modern Grill|Safety Grill Design|Window Safety Grill|Safety Grill Pakistan|CNC Safety Grill|Wrought Iron Grill"),
