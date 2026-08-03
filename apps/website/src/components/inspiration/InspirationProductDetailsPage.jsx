@@ -48,10 +48,22 @@ const ALLOWED_DESCRIPTION_TAGS = new Set([
   "SPAN",
 ]);
 
+function repairLegacyDescriptionMarkup(html) {
+  return String(html ?? "")
+    .replace(
+      /&lt;(\/?)(h|h[1-6]|p|br|strong|b|em|i|u|ul|ol|li)(?:\s*\/?)&gt;/gi,
+      (_, closing, tag) => {
+        const normalizedTag = tag.toLowerCase() === "h" ? "h4" : tag.toLowerCase();
+        return `<${closing}${normalizedTag}>`;
+      },
+    )
+    .replace(/<\/?h>/gi, (tag) => (tag.startsWith("</") ? "</h4>" : "<h4>"));
+}
+
 function sanitizeDescriptionHtml(html) {
   if (typeof html !== "string" || !html.trim()) return "";
   const parser = new DOMParser();
-  const doc = parser.parseFromString(html, "text/html");
+  const doc = parser.parseFromString(repairLegacyDescriptionMarkup(html), "text/html");
   doc.body.querySelectorAll("*").forEach((node) => {
     if (!ALLOWED_DESCRIPTION_TAGS.has(node.tagName)) {
       node.replaceWith(...node.childNodes);

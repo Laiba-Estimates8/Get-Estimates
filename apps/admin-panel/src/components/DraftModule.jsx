@@ -38,6 +38,8 @@ import {
   validateWindowDraftOptions,
 } from "../utils/windowDraftMetadata";
 
+const INITIAL_DRAFT_FETCH_ITEMS = 120;
+
 function moveDraftImageOrder(list, fromIndex, toIndex) {
   if (fromIndex === toIndex) return list;
   const next = [...list];
@@ -297,6 +299,7 @@ export default function DraftModule() {
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [taxonomy, setTaxonomy] = useState(null);
   const selectAllFilteredRef = useRef(null);
+  const draftLoadGenerationRef = useRef(0);
   const [selectedIds, setSelectedIds] = useState({});
   const [editItem, setEditItem] = useState(null);
   const [previewItem, setPreviewItem] = useState(null);
@@ -331,17 +334,33 @@ export default function DraftModule() {
   }, []);
 
   const loadDrafts = async () => {
+    const loadGeneration = ++draftLoadGenerationRef.current;
     setLoading(true);
     setError("");
     try {
-      const draftCount = await countProductDrafts();
-      const drafts = await listProductDrafts(Math.max(500, draftCount));
-      setItems(drafts);
+      const [draftCount, initialDrafts] = await Promise.all([
+        countProductDrafts(),
+        listProductDrafts(INITIAL_DRAFT_FETCH_ITEMS),
+      ]);
+      if (loadGeneration !== draftLoadGenerationRef.current) return;
+      setItems(initialDrafts);
       setTotalDraftCount(draftCount);
+      setLoading(false);
+
+      if (draftCount > initialDrafts.length) {
+        listProductDrafts(draftCount)
+          .then((drafts) => {
+            if (loadGeneration === draftLoadGenerationRef.current) setItems(drafts);
+          })
+          .catch(() => {
+            // Keep the usable first batch visible if background loading fails.
+          });
+      }
     } catch (err) {
+      if (loadGeneration !== draftLoadGenerationRef.current) return;
       setError(toFriendlyError(err, "Failed to load drafts."));
     } finally {
-      setLoading(false);
+      if (loadGeneration === draftLoadGenerationRef.current) setLoading(false);
     }
   };
 
@@ -762,8 +781,20 @@ export default function DraftModule() {
           : `Changes to "${patch.title}" saved successfully.`
       );
 
+      draftLoadGenerationRef.current += 1;
       closeEdit();
-      await loadDrafts();
+      if (publishImmediate) {
+        setItems((current) => current.filter((row) => row.sourceDocId !== editItem.sourceDocId));
+        setTotalDraftCount((count) => (typeof count === "number" ? Math.max(0, count - 1) : count));
+      } else {
+        setItems((current) =>
+          current.map((row) =>
+            row.sourceDocId === editItem.sourceDocId
+              ? { ...row, ...patch, updatedAtMs: Date.now() }
+              : row,
+          ),
+        );
+      }
     } catch (err) {
       setError(toFriendlyError(err, "Failed to save design details."));
     } finally {
@@ -784,8 +815,10 @@ export default function DraftModule() {
     setSuccessMsg("");
     try {
       await publishProductDraft(item.sourceDocId);
+      draftLoadGenerationRef.current += 1;
+      setItems((current) => current.filter((row) => row.sourceDocId !== item.sourceDocId));
+      setTotalDraftCount((count) => (typeof count === "number" ? Math.max(0, count - 1) : count));
       setSuccessMsg(`"${item.title || "Untitled"}" published successfully!`);
-      await loadDrafts();
     } catch (err) {
       setError(toFriendlyError(err, "Failed to publish draft."));
     }
@@ -809,17 +842,30 @@ export default function DraftModule() {
     try {
       let ok = 0;
       let fail = 0;
+      const publishedIds = [];
       const concurrency = 3;
       for (let i = 0; i < rows.length; i += concurrency) {
         const chunk = rows.slice(i, i + concurrency);
         const results = await Promise.allSettled(chunk.map((row) => publishProductDraft(row.sourceDocId)));
-        for (const result of results) {
-          if (result.status === "fulfilled") ok += 1;
-          else fail += 1;
+        for (let resultIndex = 0; resultIndex < results.length; resultIndex += 1) {
+          const result = results[resultIndex];
+          if (result.status === "fulfilled") {
+            ok += 1;
+            publishedIds.push(chunk[resultIndex].sourceDocId);
+          } else {
+            fail += 1;
+          }
         }
       }
       clearSelection();
-      await loadDrafts();
+      if (publishedIds.length) {
+        draftLoadGenerationRef.current += 1;
+        const publishedIdSet = new Set(publishedIds);
+        setItems((current) => current.filter((row) => !publishedIdSet.has(row.sourceDocId)));
+        setTotalDraftCount((count) =>
+          typeof count === "number" ? Math.max(0, count - publishedIds.length) : count,
+        );
+      }
       setSuccessMsg(fail > 0 ? "Published " + ok + " draft" + (ok === 1 ? "" : "s") + ". " + fail + " failed." : "Published " + ok + " draft" + (ok === 1 ? "" : "s") + " successfully.");
     } catch (err) {
       setError(toFriendlyError(err, "Bulk publish failed."));
@@ -841,19 +887,32 @@ export default function DraftModule() {
     try {
       let ok = 0;
       let fail = 0;
+      const deletedIds = [];
       const concurrency = 3;
       for (let i = 0; i < rows.length; i += concurrency) {
         const chunk = rows.slice(i, i + concurrency);
         const results = await Promise.allSettled(
           chunk.map((row) => deleteProductDraft(row.sourceDocId, row.storagePath)),
         );
-        for (const result of results) {
-          if (result.status === "fulfilled") ok += 1;
-          else fail += 1;
+        for (let resultIndex = 0; resultIndex < results.length; resultIndex += 1) {
+          const result = results[resultIndex];
+          if (result.status === "fulfilled") {
+            ok += 1;
+            deletedIds.push(chunk[resultIndex].sourceDocId);
+          } else {
+            fail += 1;
+          }
         }
       }
       clearSelection();
-      await loadDrafts();
+      if (deletedIds.length) {
+        draftLoadGenerationRef.current += 1;
+        const deletedIdSet = new Set(deletedIds);
+        setItems((current) => current.filter((row) => !deletedIdSet.has(row.sourceDocId)));
+        setTotalDraftCount((count) =>
+          typeof count === "number" ? Math.max(0, count - deletedIds.length) : count,
+        );
+      }
       setSuccessMsg(
         fail > 0
           ? `Deleted ${ok} draft${ok === 1 ? "" : "s"}. ${fail} failed.`
