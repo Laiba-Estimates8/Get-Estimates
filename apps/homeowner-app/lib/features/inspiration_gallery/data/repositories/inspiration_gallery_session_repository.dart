@@ -5,6 +5,7 @@ import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/images/firestore_image_uris.dart';
 import 'package:app/features/inspiration_gallery/data/datasources/inspiration_gallery_remote_data_source.dart';
 import 'package:app/features/inspiration_gallery/domain/support/homeowner_category_tag_contract.dart';
+import 'package:app/features/inspiration_gallery/domain/support/inspiration_user_visible_tags.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// Homeowner-facing inspiration row for search, routing, and gallery session cache.
@@ -137,11 +138,17 @@ class InspirationRepository {
     String subCategoryId = '',
   }) {
     final fromList = readStringList(data['tags']);
+    final searchKeywords = readStringList(data['searchKeywords']);
+    final categoryTags = readStringList(data['categoryTags']);
+    final displayTags = readStringList(data['displayTags']);
     final singleTag = (data['tag'] ?? '').toString().trim();
     final category = (data['category'] ?? '').toString().trim();
     final sub = (data['subCategory'] ?? '').toString().trim();
     return {
       ...fromList,
+      ...searchKeywords,
+      ...categoryTags,
+      ...displayTags,
       if (singleTag.isNotEmpty) singleTag,
       if (category.isNotEmpty) category,
       if (sub.isNotEmpty) sub,
@@ -150,6 +157,19 @@ class InspirationRepository {
         subCategoryId: subCategoryId,
       ),
     }.toList();
+  }
+
+  static List<String> readDisplayTags(Map<String, dynamic> data) {
+    final categoryTags = readStringList(data['categoryTags']);
+    final compatibilityTags = readStringList(data['displayTags']);
+    final legacyTags = readStringList(data['tags']);
+    return inspirationUserVisibleTags(
+      categoryTags.isNotEmpty
+          ? categoryTags
+          : compatibilityTags.isNotEmpty
+          ? compatibilityTags
+          : legacyTags,
+    );
   }
 
   static String slugifyFirestoreValue(String raw) {
@@ -167,6 +187,11 @@ class InspirationRepository {
     final rawCategory = (data['category'] ?? '').toString().trim();
     final id = slugifyFirestoreValue(rawId);
     final category = slugifyFirestoreValue(rawCategory);
+
+    if (const {'grill', 'grills'}.contains(id) ||
+        const {'grill', 'grills'}.contains(category)) {
+      return 'safety_grills';
+    }
 
     if (HomeOwnerCategoryMap.isRailingsGrillsHubCategoryId(id) ||
         HomeOwnerCategoryMap.isRailingsGrillsHubCategoryId(category) ||
@@ -286,7 +311,7 @@ class InspirationRepository {
         subCategoryId: subCategoryId,
         allTags: allTags,
         tag: subCategory.isNotEmpty ? subCategory : category,
-        displayTags: const <String>[],
+        displayTags: readDisplayTags(data),
         description: (data['descriptionText'] ?? data['description'] ?? '')
             .toString()
             .trim(),

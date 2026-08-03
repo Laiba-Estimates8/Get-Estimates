@@ -7,8 +7,11 @@ function options(value) {
   )];
 }
 
-function group(label, value) {
-  return Object.freeze({ label, options: Object.freeze(options(value)) });
+function group(label, value, includeLabel = true) {
+  return Object.freeze({
+    label,
+    options: Object.freeze(options(includeLabel ? `${label}|${value}` : value)),
+  });
 }
 
 const CATEGORY_TAG_GROUPS = Object.freeze({
@@ -31,30 +34,36 @@ const CATEGORY_TAG_GROUPS = Object.freeze({
     group("Clothing Wardrobe", "Closet|Walk-in|Built-in|Sliding Wardrobe|Modern|Luxury|Almirah|Cupboard|Wooden|Aluminum"),
   ]),
   kitchen_wardrobe: Object.freeze([
-    group("Kitchen Cabinets", "Modern|Cabinets|Luxury|Contemporary|Simple|Handleless|Concealed|Push-to-open|Recessed|Glass Front|Fluted|Pantry"),
+    group("Kitchen Cabinets", "Modern|Cabinets|Luxury|Contemporary|Simple|Handle less|Conceal|Push-to-open|Recessed|Glass Front|Fluted|Pantry"),
   ]),
   aluminum_panel: Object.freeze([
-    group("Wardrobe Panels", "Aluminum|Wardrobe Door|Closet Door|Almirah Door|Cupboard Door|Panel Design|Minimal|Modern|Luxury|Handleless Panel|Wooden Panel|MDF|Fluted|Carved|Molding|Slatted|Tinted Glass|Smoked Glass|Textured Glass|Frosted Glass|Mirror|Sliding"),
+    group("Wardrobe Panels", "Aluminum|Wardrobe Door|Closet Door|Almirah Door|Cupboard Door|Panel Design|Minimal|Modern|Luxury|Handle less Panel|Wooden Panel|MDF|Fluted|Carved|Molding|Slated|Tinted Glass|Smoked Glass|Textured Glass|Frosted Glass|Mirror|Sliding"),
   ]),
   architecture: Object.freeze([
-    group("Modern", "Modern|Minimal|Minimalistic|Contemporary|Luxury|House|Elevation|Villa|Bungalow|Facade|Exterior Design|House Front|Double-Height Entrance|Sandstone"),
-    group("Classic", "Classic|Traditional|Luxury|Spanish|Imperial|Neo-Classic|Colonial|Victorian|Arches|Mouldings|House|Elevation|Villa|Bungalow|Royal|Facade|Exterior Design|House Front|Double-Height Entrance|Sandstone"),
+    group("Modern", "Modern|Minimal|Minimalistic|Contemporary|Luxury|House|Elevation|Villa|Bungalow|Façade|Exterior Design|House Front|Double heighted Entrance|Sandstone"),
+    group("Classic", "Classic|Traditional|Luxury|Spanish|Imperial|Neo-Classic|Colonial|Victorian|Arches|Mouldings|House|Elevation|Villa|Bungalow|Royal|Façade|Exterior Design|House Front|Double heighted Entrance|Sandstone"),
+  ]),
+  railings: Object.freeze([
+    group("Railings", "Modern Railing|Minimalist Railing|MS Railing|Wrought Iron Railing|Staircase Design|Terrace Railing|Balcony Railing|Glass Stair Railing|Glass Terrace Railing|Glass Railing"),
+  ]),
+  safety_grills: Object.freeze([
+    group("Safety Grills", "Safety Grill|Window Grill|Iron Grill|Metal Grill|Modern Grill|Safety Grill Design|Window Safety Grill|Safety Grill Pakistan|CNC Safety Grill|Wrought Iron Grill"),
   ]),
   ceilings: Object.freeze([
-    group("Ceiling Tags", "Slatted|Modern|Contemporary|Cove|Linear|Layered|Luxury|Classic|Multi-tiered|Linear Profile|Minimal Design|Minimalistic|Gypsum|POP|Paneled|Circular Tray|Flat|Recessed|Drop|Border|Floating|Double Layered|Magnetic Track Light|Rope Light|Round Panel|Curvilinear"),
+    group("Ceiling Tags", "Slatted|Modern|Contemporary|Cove|Linear|Layered|Luxury|Classic|Multi-tiered|Linear Profile|Minimal Design|Minimalistic|Gypsum|POP|Paneled|Circular Tray|Flat|Recessed|Drop|Border|Floating|Double Layered|Magnetic Track Light|Rope Light|Round Panel|Curvilinear", false),
   ]),
 });
 
 const SPACE_DESIGNER_TAG_GROUPS = Object.freeze({
-  bedroom: Object.freeze([group("Bedroom", "Modern|Minimalist|Luxury|Contemporary|Classic|Elegant|Cozy|Neutral|Paneled|Marble Flooring|Spacious|Compact|Artistic|Glamorous|Serene")]),
-  living_room: Object.freeze([group("Living Room", "Modern|Contemporary|Minimalist|Luxury|Classic|Traditional|Victorian|Sophisticated|Cozy|Monochrome|Spacious|Compact|Open Plan|Textured|Feature Wall|Interior")]),
-  dining_room: Object.freeze([group("Dining Room", "Modern|Minimalist|Luxury|Classic|Industrial|Contemporary|Traditional|Compact|Open Plan|Formal|Cozy|Wooden|Paneling|Wallpaper|Centerpiece|Modular|Marble|Elegant|Spacious|Bright|Artistic|Glamorous|Serene")]),
-  kitchen: Object.freeze([group("Kitchen", "Modern|Minimalist|Luxury|Contemporary|Classic|Modular|Marble|Wooden|Elegant|Cozy|Spacious|Compact|Bright|Artistic|Glamorous|Serene")]),
-  study_room: Object.freeze([group("Study Room", "Modern|Minimalist|Contemporary|Luxury|Classic|Scandinavian|Compact|Cozy|Workspace|Library|Desk|Shelving|Ergonomic|Organized|Functional|Lighting")]),
-  home_office: Object.freeze([group("Home Office", "Modern|Minimalist|Luxury|Compact|Cozy|Functional|Organized|Workspace|Bookshelf|Shelving|Lighting")]),
-  office_room: Object.freeze([group("Office Room", "Executive|Corporate|Modern|Minimalist|Luxury|Professional|Ergonomic|Compact|Spacious|Functional|Organized|Workspace|Conference")]),
-  gaming_room: Object.freeze([group("Gaming Room", "Futuristic|Neon|Cyberpunk|Arcade|Esports|Console|Streaming|Battle Station|Dark|Compact|Luxury|Themed|Multiplayer")]),
-  restaurant: Object.freeze([group("Restaurant", "Modern|Luxury|Minimalist|Vintage|Cafe|Fine Dining|Rooftop|Themed|Elegant|Cozy|Urban|Tropical|Mediterranean|Traditional")]),
+  bedroom: Object.freeze([group("Bedroom", "Modern|Minimalist|Luxury|Contemporary|Classic|Elegant|Cozy|Neutral|Paneled|Marble Flooring|Spacious|Compact|Artistic|Glamorous|Serene", false)]),
+  living_room: Object.freeze([group("Living Room", "Modern|Contemporary|Minimalist|Luxury|Classic|Traditional|Victorian|Sophisticated|Cozy|Monochrome|Spacious|Compact|Open Plan|Textured|Feature Wall|Interior", false)]),
+  dining_room: Object.freeze([group("Dining Room", "Modern|Minimalist|Luxury|Classic|Industrial|Contemporary|Traditional|Compact|Open Plan|Formal|Cozy|Wooden|Paneling|Wallpaper|Centerpiece|Modular|Marble|Elegant|Spacious|Bright|Artistic|Glamorous|Serene", false)]),
+  kitchen: Object.freeze([group("Kitchen", "Modern|Minimalist|Luxury|Contemporary|Classic|Modular|Marble|Wooden|Elegant|Cozy|Spacious|Compact|Bright|Artistic|Glamorous|Serene", false)]),
+  study_room: Object.freeze([group("Study Room", "Modern|Minimalist|Contemporary|Luxury|Classic|Scandinavian|Compact|Cozy|Workspace|Library|Desk|Shelving|Ergonomic|Organized|Functional|Lighting", false)]),
+  home_office: Object.freeze([group("Home Office", "Modern|Minimalist|Luxury|Compact|Cozy|Functional|Organized|Workspace|Bookshelf|Shelving|Lighting", false)]),
+  office_room: Object.freeze([group("Office Room", "Executive|Corporate|Modern|Minimalist|Luxury|Professional|Ergonomic|Compact|Spacious|Functional|Organized|Workspace|Conference", false)]),
+  gaming_room: Object.freeze([group("Gaming Room", "Futuristic|Neon|Cyberpunk|Arcade|Esports|Console|Streaming|Battle Station|Dark|Compact|Luxury|Themed|Multiplayer", false)]),
+  restaurant: Object.freeze([group("Restaurant", "Modern|Luxury|Minimalist|Vintage|Cafe|Fine Dining|Rooftop|Themed|Elegant|Cozy|Urban|Tropical|Mediterranean|Traditional", false)]),
 });
 
 function key(value) {
@@ -95,8 +104,12 @@ const ALL_MANAGED_TAG_KEYS = new Set(
 );
 
 export function draftCategoryDisplayTagGroups(promotedCategoryId, subCategoryId = "", subCategoryLabel = "") {
-  if (promotedCategoryId !== "space_designer") {
-    return CATEGORY_TAG_GROUPS[promotedCategoryId] ?? [];
+  const normalizedCategoryId = key(promotedCategoryId);
+  if (normalizedCategoryId === "grill" || normalizedCategoryId === "grills") {
+    return CATEGORY_TAG_GROUPS.safety_grills;
+  }
+  if (normalizedCategoryId !== "space_designer") {
+    return CATEGORY_TAG_GROUPS[normalizedCategoryId] ?? [];
   }
 
   const roomKey = SPACE_DESIGNER_ALIASES[key(subCategoryId)] || SPACE_DESIGNER_ALIASES[key(subCategoryLabel)];

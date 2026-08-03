@@ -338,6 +338,14 @@ class InspirationFilterTaxonomy {
         'Paneling',
         'Wallpaper',
         'Centerpiece',
+        'Modular',
+        'Marble',
+        'Elegant',
+        'Spacious',
+        'Bright',
+        'Artistic',
+        'Glamorous',
+        'Serene',
       ],
       'Kitchen': [
         'Modern',
@@ -465,13 +473,53 @@ class InspirationFilterTaxonomy {
         'Curvilinear',
       ],
     },
+    'railings': {
+      'Railings': [
+        'Modern Railing',
+        'Minimalist Railing',
+        'MS Railing',
+        'Wrought Iron Railing',
+        'Staircase Design',
+        'Terrace Railing',
+        'Balcony Railing',
+        'Glass Stair Railing',
+        'Glass Terrace Railing',
+        'Glass Railing',
+      ],
+    },
+    'safety_grills': {
+      'Safety Grills': [
+        'Safety Grill',
+        'Window Grill',
+        'Iron Grill',
+        'Metal Grill',
+        'Modern Grill',
+        'Safety Grill Design',
+        'Window Safety Grill',
+        'Safety Grill Pakistan',
+        'CNC Safety Grill',
+        'Wrought Iron Grill',
+      ],
+    },
   };
 
+  static String canonicalCategoryId(String categoryId) {
+    final normalized = categoryId.trim().toLowerCase().replaceAll(
+      RegExp(r'[\s-]+'),
+      '_',
+    );
+    return const {'grill', 'grills'}.contains(normalized)
+        ? 'safety_grills'
+        : normalized;
+  }
+
   static List<String> subcategoriesFor(String categoryId) =>
-      values[categoryId]?.keys.toList(growable: false) ?? const [];
+      values[canonicalCategoryId(categoryId)]?.keys.toList(growable: false) ??
+      const [];
 
   static List<String> tagsFor(String categoryId, String subcategory) {
-    final groups = values[categoryId];
+    final canonicalId = canonicalCategoryId(categoryId);
+    final groups = values[canonicalId];
     if (groups == null) return const [];
     String normalized(String value) => value
         .trim()
@@ -486,7 +534,7 @@ class InspirationFilterTaxonomy {
     }
     final combined = <String>{};
     for (final entry in groups.entries) {
-      if (categoryId != 'space_designer' && categoryId != 'ceilings') {
+      if (canonicalId != 'space_designer' && canonicalId != 'ceilings') {
         combined.add(entry.key);
       }
       final tags = entry.value;

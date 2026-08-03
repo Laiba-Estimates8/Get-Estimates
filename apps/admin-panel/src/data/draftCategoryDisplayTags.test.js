@@ -60,3 +60,13 @@ test("display tags contain only approved choices for the active category", () =>
     ["sliding", "classic"],
   );
 });
+
+test("Railings and Safety Grills use separate synchronized tag lists", () => {
+  const railingTags = draftCategoryDisplayTagGroups("railings").flatMap((group) => group.options);
+  const grillTags = draftCategoryDisplayTagGroups("grills").flatMap((group) => group.options);
+
+  assert.equal(railingTags.includes("Glass Terrace Railing"), true);
+  assert.equal(railingTags.includes("Safety Grill"), false);
+  assert.equal(grillTags.includes("Safety Grill"), true);
+  assert.equal(grillTags.includes("CNC Safety Grill"), true);
+});

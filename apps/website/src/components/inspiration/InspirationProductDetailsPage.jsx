@@ -506,7 +506,7 @@ export function InspirationProductDetailsPage() {
                   </div>
 
                   <div className="inspiration-detail__tags">
-                    {detailTags.slice(0, 6).map((tag, index) => (
+                    {detailTags.map((tag, index) => (
                       <span
                         key={tag}
                         className={`inspiration-detail__tag${index === 0 ? " inspiration-detail__tag--primary" : ""}`}

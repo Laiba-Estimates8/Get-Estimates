@@ -28,6 +28,8 @@ class FabricatorCategoryTagContract {
     final category = categoryId.trim().toLowerCase();
     final subCategory = subCategoryId.trim().toLowerCase();
 
+    if (const {'grill', 'grills'}.contains(category)) return 'safety_grills';
+
     if (category == 'doors_gate' &&
         const {
           'main_gate',

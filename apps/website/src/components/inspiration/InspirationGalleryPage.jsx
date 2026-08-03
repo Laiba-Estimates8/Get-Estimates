@@ -127,6 +127,9 @@ function itemMatchesMainCategory(item, selectedCategoryId) {
   if (!selectedCategoryId) return true;
   const categoryId = normalizeFilterKey(item.categoryId);
   const subCategoryId = normalizeFilterKey(item.subCategoryId);
+  if (selectedCategoryId === "safety_grills" && ["grill", "grills"].includes(categoryId)) {
+    return true;
+  }
   if (categoryId === selectedCategoryId) return true;
 
   const promotedParents = {

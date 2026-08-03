@@ -46,5 +46,27 @@ void main() {
       expect(item!.allTags, contains('exterior_plot:5_marla'));
       expect(item.categoryId, 'architecture');
     });
+
+    test('reads category tags separately from search keywords', () {
+      final item = mapInspirationGalleryDocument(
+        const {
+          'title': 'Modern Window Safety Grill',
+          'category': 'Grills',
+          'categoryId': 'grills',
+          'imageUrl': 'https://example.com/grill.jpg',
+          'categoryTags': ['Safety Grill', 'CNC Safety Grill'],
+          'searchKeywords': ['secure window design'],
+          'targetApps': ['fabricator'],
+        },
+        documentId: 'grill-1',
+        isProductDocument: false,
+      );
+
+      expect(item, isNotNull);
+      expect(item!.displayTags, ['Safety Grill', 'CNC Safety Grill']);
+      expect(item.allTags, contains('secure window design'));
+      expect(item.allTags, contains('home_category:safety_grills'));
+      expect(item.displayTags, isNot(contains('secure window design')));
+    });
   });
 }
