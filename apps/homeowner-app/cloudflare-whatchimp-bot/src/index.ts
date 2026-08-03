@@ -214,13 +214,13 @@ function localizedReplies(language: CustomerLanguage) {
       ceiling:
         "Ceiling work ke liye room size, ceiling type, lighting requirement, design reference aur city share karein. Main estimate steps guide kar dunga; real price Support Team confirm karegi.",
       room:
-        "Main is space ki planning mein help kar sakta hoon. Please apna preferred style batayein: Modern, Luxury, Minimal, Classic, ya Warm wood. Agar room size, city, timeline ya reference image hai to woh bhi share karein; real price Support Team confirm karegi.",
+        "Main aapko space planning, layout direction, style selection aur estimate-ready details prepare karne mein professionally guide kar sakta hoon. Please space type, measurements, city, preferred style, material/finish aur koi reference image share karein. Inspiration Gallery se reference dekh kar direction choose kar sakte hain; real price Support Team confirm karegi.",
       style:
-        "Great choice. Please batayein ye style kis space/category ke liye chahiye, jaise ceiling, kitchen cabinets, wardrobe, gate, door, safety grill, ya room design. Measurements, city aur reference image bhi share kar sakte hain; real price Support Team confirm karegi.",
+        "Great choice. Main aapko Inspiration Gallery ke reference ke hisaab se style direction, material feel, color mood aur required measurements organize karne mein help karunga. Please batayein ye design kis category/space ke liye chahiye, jaise ceiling, kitchen, wardrobe, room design, architecture/house map, gate, door ya safety grill. Real price Support Team confirm karegi.",
       fabrication:
         "Please width, height, material, design reference, finish aur city share karein. Main request prepare karne mein help karunga, aur confirmed price Support Team degi.",
       onTopic:
-        "Main aapki project details collect karne aur estimate process samjhane mein help kar sakta hoon. Please category, measurements, material preference, design reference, city aur timeline share karein. Real price Support Team confirm karegi.",
+        "Main aapko design guidance, interior planning, architecture/house maps aur estimate requirements professionally organize karne mein help kar sakta hoon. Please category, measurements, material/finish preference, city, timeline aur Inspiration Gallery reference share karein. Real price Support Team confirm karegi.",
     };
   }
 
@@ -237,13 +237,13 @@ function localizedReplies(language: CustomerLanguage) {
     ceiling:
       "For ceiling work, please share room size, ceiling type, lighting needs, design reference, and city. I can guide the estimate steps; the Support Team will confirm the real price.",
     room:
-      "I can help plan this space. Please share the style you prefer, such as Modern, Luxury, Minimal, Classic, or Warm wood. If you know the room size, city, timeline, and any reference image, I can organize the details; the Support Team will confirm the real price.",
+      "I can professionally guide the space planning, layout direction, style selection, and estimate-ready details. Please share the space type, measurements, city, preferred style, material/finish, and any reference image. You can use the Inspiration Gallery reference for visual direction; the Support Team will confirm the real price.",
     style:
-      "Great choice. Please share the space or category you want in this style, like ceiling, kitchen cabinets, wardrobe, gate, door, safety grill, or room design. If you have measurements, city, and a reference image, I can organize the request; the Support Team will confirm the real price.",
+      "Great choice. I can guide the style direction, material feel, color mood, and required measurements using an Inspiration Gallery reference. Please share which space/category this is for, such as ceiling, kitchen, wardrobe, room design, architecture / house map, gate, door, or safety grill. The Support Team will confirm the real price.",
     fabrication:
       "Please share width, height, material, design reference, finish, and city. I can help prepare the request, and the Support Team will give the confirmed price.",
     onTopic:
-      "I can help collect your project details and explain the estimate process. Please share the category, measurements, material preference, design reference, city, and timeline. The Support Team will confirm the real price.",
+      "I can professionally guide you with design direction, interior planning, architecture / house maps, and estimate requirements. Please share the category, measurements, material/finish preference, city, timeline, and an Inspiration Gallery reference if you like. The Support Team will confirm the real price.",
   };
 }
 
@@ -364,7 +364,11 @@ function getFallbackGuidance(message: string): string {
   return replies.supportHandoff;
 }
 
-async function getAiGuidance(message: string, env: Env): Promise<string | null> {
+async function getAiGuidance(
+  message: string,
+  env: Env,
+  extraContext = "",
+): Promise<string | null> {
   if (!env.AI) return null;
   const language = detectLanguage(message);
   const languageInstruction =
@@ -378,11 +382,16 @@ async function getAiGuidance(message: string, env: Env): Promise<string | null> 
     "You are the Get Estimates AI Assistant.",
     "You support homeowners with project estimate preparation.",
     "Never give exact, final, confirmed, or real prices.",
-    "If exact price is requested, say the Support Team will confirm.",
+    "Never give price ranges, budget ranges, rates, package prices, or market estimates.",
+    "If any price, quote, rate, discount, cost, or budget is requested, say the Support Team will confirm.",
+    "When Inspiration Gallery context is supplied, use it only as a visual/style reference and do not invent pricing.",
     languageInstruction,
     "Ask for category, measurements, material, city, design reference, and timeline when useful.",
+    extraContext ? `Website context:\n${extraContext}` : "",
     `Customer message: ${message}`,
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 
   try {
     const result = await env.AI.run("@cf/meta/llama-3.1-8b-instruct", {
@@ -390,7 +399,7 @@ async function getAiGuidance(message: string, env: Env): Promise<string | null> 
         {
           role: "system",
           content:
-            "Follow Get Estimates policy. AI Assistant gives guidance only. Support Team gives real prices. Always reply in the same language/script the customer used.",
+            "Follow Get Estimates policy. AI Assistant gives support and guidance only. Support Team gives real prices. Always reply in the same language/script the customer used. If a gallery reference is provided, mention it briefly as visual inspiration.",
         },
         { role: "user", content: prompt },
       ],
@@ -404,7 +413,11 @@ async function getAiGuidance(message: string, env: Env): Promise<string | null> 
   }
 }
 
-async function decideReply(message: string, env: Env): Promise<ChatDecision> {
+async function decideReply(
+  message: string,
+  env: Env,
+  extraContext = "",
+): Promise<ChatDecision> {
   const trimmed = message.trim();
   const replies = localizedReplies(detectLanguage(trimmed));
 
@@ -462,7 +475,7 @@ async function decideReply(message: string, env: Env): Promise<ChatDecision> {
     };
   }
 
-  const aiReply = await getAiGuidance(trimmed, env);
+  const aiReply = await getAiGuidance(trimmed, env, extraContext);
 
   return {
     mode: "AI Assistant",
@@ -822,9 +835,11 @@ async function handleChatApi(request: Request, env: Env) {
     userMessage?: unknown;
     message?: unknown;
     history?: ChatMessage[];
+    extraContext?: unknown;
   };
   const message = normalizeText(payload.userMessage) || normalizeText(payload.message);
-  const decision = await decideReply(message, env);
+  const extraContext = normalizeText(payload.extraContext);
+  const decision = await decideReply(message, env, extraContext);
   const firstContact =
     !Array.isArray(payload.history) || payload.history.length === 0;
   if (firstContact) {

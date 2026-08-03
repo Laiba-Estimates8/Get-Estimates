@@ -17,6 +17,23 @@ const SUGGESTIONS = [
   "Talk to Support Team",
 ];
 
+function DesignReferenceCard({ design }) {
+  if (!design) return null;
+
+  return (
+    <a className="gechat__design-card" href={design.link} target="_self">
+      {design.imageUrl ? (
+        <img className="gechat__design-img" src={design.imageUrl} alt={design.title} />
+      ) : null}
+      <span className="gechat__design-info">
+        <span className="gechat__design-cat">{design.categoryLabel}</span>
+        <span className="gechat__design-title">{design.title}</span>
+        <span className="gechat__design-link">Open Inspiration Gallery</span>
+      </span>
+    </a>
+  );
+}
+
 export function ChatWidget() {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState(INITIAL_MESSAGES);
@@ -49,20 +66,22 @@ export function ChatWidget() {
     if (!text || sending) return;
 
     const userMessage = { role: "user", content: text };
-    setMessages((current) => [...current, userMessage]);
+    const historyForApi = [...messages, userMessage];
+    setMessages(historyForApi);
     setInput("");
     setSending(true);
     setError("");
 
     try {
-      const reply = await sendChatMessage(messages, text);
+      const reply = await sendChatMessage(historyForApi, text);
       setMessages((current) => [
         ...current,
         {
           role: "assistant",
           content:
-            reply ||
+            reply?.content ||
             "I want to make sure you get the right help. Please talk to our Support Team so they can review your details properly.",
+          design: reply?.design || null,
         },
       ]);
     } catch {
@@ -135,12 +154,19 @@ export function ChatWidget() {
           <div className="gechat__body" ref={bodyRef}>
             {messages.map((message, index) => (
               <div
-                className={`gechat__msg gechat__msg--${
+                className={`gechat__row gechat__row--${
                   message.role === "user" ? "user" : "bot"
                 }`}
                 key={`${message.role}-${index}`}
               >
-                {message.content}
+                <div
+                  className={`gechat__msg gechat__msg--${
+                    message.role === "user" ? "user" : "bot"
+                  }`}
+                >
+                  {message.content}
+                </div>
+                <DesignReferenceCard design={message.design} />
               </div>
             ))}
             {sending ? (
@@ -183,7 +209,7 @@ export function ChatWidget() {
               disabled={sending}
             />
             <button className="gechat__send" type="submit" disabled={sending || !input.trim()}>
-              ➜
+              →
             </button>
           </form>
           <p className="gechat__footnote">
