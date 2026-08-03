@@ -35,7 +35,7 @@ void main() {
   test('railings and grills use their synchronized category lists', () {
     expect(
       InspirationFilterTaxonomy.tagsFor('railings', ''),
-      containsAll(<String>['MS Railing', 'Glass Terrace Railing']),
+      containsAll(<String>['MS Railing', 'Glass Terrace Railing', 'CNC']),
     );
     expect(
       InspirationFilterTaxonomy.tagsFor('grills', ''),

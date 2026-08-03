@@ -54,7 +54,7 @@ const CEILING_TAGS = [
 const RAILING_TAGS = [
   "Railings", "Modern Railing", "Minimalist Railing", "MS Railing", "Wrought Iron Railing",
   "Staircase Design", "Terrace Railing", "Balcony Railing", "Glass Stair Railing",
-  "Glass Terrace Railing", "Glass Railing",
+  "Glass Terrace Railing", "Glass Railing", "CNC",
 ];
 
 const SAFETY_GRILL_TAGS = [

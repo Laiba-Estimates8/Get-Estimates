@@ -129,7 +129,7 @@ Safety Grills additionally use these approved lists:
 - Railings: `Modern Railing`, `Minimalist Railing`, `MS Railing`,
   `Wrought Iron Railing`, `Staircase Design`, `Terrace Railing`,
   `Balcony Railing`, `Glass Stair Railing`, `Glass Terrace Railing`,
-  `Glass Railing`.
+  `Glass Railing`, `CNC`.
 - Safety Grills: `Safety Grill`, `Window Grill`, `Iron Grill`, `Metal Grill`,
   `Modern Grill`, `Safety Grill Design`, `Window Safety Grill`,
   `Safety Grill Pakistan`, `CNC Safety Grill`, `Wrought Iron Grill`.
