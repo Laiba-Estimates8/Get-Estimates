@@ -78,6 +78,9 @@ function escapeDescriptionHtml(text) {
 function plainTextToDescriptionHtml(text) {
   const value = String(text ?? "").trim();
   if (!value) return "";
+  if (/<\/?(?:h|h[1-6]|p|br|strong|b|em|i|u|ul|ol|li)\b[^>]*>/i.test(value)) {
+    return value.replace(/<\/?h>/gi, (tag) => (tag.startsWith("</") ? "</h4>" : "<h4>"));
+  }
   return value
     .split(/\n{2,}/)
     .map((part) => part.trim())
@@ -2450,6 +2453,18 @@ export async function listProductDrafts(maxItems = 500) {
       subCategoryId: data.subCategoryId ?? "",
       tag: data.tag ?? data.tags?.[0] ?? "",
       tags: Array.isArray(data.tags) ? data.tags : data.tag ? [data.tag] : [],
+      categoryTags: Array.isArray(data.categoryTags)
+        ? data.categoryTags
+        : Array.isArray(data.displayTags)
+          ? data.displayTags
+          : [],
+      searchKeywords: Array.isArray(data.searchKeywords)
+        ? data.searchKeywords
+        : Array.isArray(data.tags)
+          ? data.tags
+          : data.tag
+            ? [data.tag]
+            : [],
       targetApps: Array.isArray(data.targetApps) ? data.targetApps : [],
       imageUrl: primaryImg ?? "",
       thumbnailUrl: String(data.thumbnailUrl ?? primaryImg ?? "").trim(),
@@ -2636,6 +2651,18 @@ export async function listInspirationGalleryItems(maxItems = 500, options = {}) 
       subCategoryId: data.subCategoryId ?? "",
       tag: data.tag ?? "",
       tags: Array.isArray(data.tags) ? data.tags : data.tag ? [data.tag] : [],
+      categoryTags: Array.isArray(data.categoryTags)
+        ? data.categoryTags
+        : Array.isArray(data.displayTags)
+          ? data.displayTags
+          : [],
+      searchKeywords: Array.isArray(data.searchKeywords)
+        ? data.searchKeywords
+        : Array.isArray(data.tags)
+          ? data.tags
+          : data.tag
+            ? [data.tag]
+            : [],
       targetApps: Array.isArray(data.targetApps) ? data.targetApps : [],
       imageUrl: primaryImg,
       thumbnailUrl: String(data.thumbnailUrl ?? primaryImg ?? "").trim(),
@@ -2702,6 +2729,12 @@ export async function listInspirationGalleryItems(maxItems = 500, options = {}) 
         subCategoryId: data.subCategoryId ?? "",
         tag: tags[0] ?? "",
         tags,
+        categoryTags: Array.isArray(data.categoryTags)
+          ? data.categoryTags
+          : Array.isArray(data.displayTags)
+            ? data.displayTags
+            : [],
+        searchKeywords: Array.isArray(data.searchKeywords) ? data.searchKeywords : tags,
         targetApps: ["homeowner"],
         imageUrl: firstImage ?? "",
         thumbnailUrl: String(data.thumbnailUrl ?? firstImage ?? "").trim(),

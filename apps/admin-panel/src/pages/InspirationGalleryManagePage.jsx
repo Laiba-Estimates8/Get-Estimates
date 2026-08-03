@@ -94,8 +94,7 @@ function inspirationArchLocksFingerprint(map) {
 function collectTagsFromRows(rows) {
   const set = new Set();
   rows.forEach((row) => {
-    (row.tags ?? []).forEach((t) => set.add(t));
-    if (row.tag) set.add(row.tag);
+    (row.categoryTags ?? []).forEach((t) => set.add(t));
   });
   return set;
 }
@@ -219,8 +218,7 @@ function resolveGalleryFilterTagOptions({
       if (Array.isArray(arr)) arr.forEach((t) => set.add(t));
     });
     items.forEach((row) => {
-      (row.tags ?? []).forEach((t) => set.add(t));
-      if (row.tag) set.add(row.tag);
+      (row.categoryTags ?? []).forEach((t) => set.add(t));
     });
     return [...set].sort((a, b) => a.localeCompare(b));
   }
@@ -871,7 +869,8 @@ function InspirationGalleryManagePage() {
     descriptionHtml: "",
     mainCategoryId: "",
     subCategoryId: "",
-    tagsText: "",
+    categoryTagsText: "",
+    searchKeywordsText: "",
     status: "active",
     targetHomeowner: true,
     targetFabricator: false,
@@ -1120,7 +1119,7 @@ function InspirationGalleryManagePage() {
       if (!rowMatchesGallerySubCategoryFilter(row, categoryFilter, subCategoryFilter, filterSubCategoryOptions))
         return false;
       if (tagFilters.length) {
-        const rowTags = new Set([...(row.tags ?? []), row.tag].filter(Boolean));
+        const rowTags = new Set((row.categoryTags ?? []).filter(Boolean));
         const hasAny = tagFilters.some((selectedTag) => rowTags.has(selectedTag));
         if (!hasAny) return false;
       }
@@ -1128,8 +1127,8 @@ function InspirationGalleryManagePage() {
       if (row.title.toLowerCase().includes(q)) return true;
       if (row.category.toLowerCase().includes(q)) return true;
       if (row.subCategory.toLowerCase().includes(q)) return true;
-      if (row.tags.some((t) => t.toLowerCase().includes(q))) return true;
-      if (row.tag.toLowerCase().includes(q)) return true;
+      if ((row.categoryTags ?? []).some((t) => t.toLowerCase().includes(q))) return true;
+      if ((row.searchKeywords ?? row.tags ?? []).some((t) => t.toLowerCase().includes(q))) return true;
       return false;
     });
   }, [items, deferredSearch, categoryFilter, subCategoryFilter, filterSubCategoryOptions, tagFilters]);
@@ -1285,7 +1284,8 @@ function InspirationGalleryManagePage() {
       descriptionHtml: row.descriptionHtml || "",
       mainCategoryId: mainId,
       subCategoryId: subId,
-      tagsText: row.tags.length ? row.tags.join(", ") : row.tag,
+      categoryTagsText: (row.categoryTags ?? []).join(", "),
+      searchKeywordsText: (row.searchKeywords ?? row.tags ?? []).join(", "),
       status: row.status || "active",
       targetHomeowner: row.targetApps.length === 0 || row.targetApps.includes("homeowner"),
       targetFabricator: row.targetApps.includes("fabricator"),
@@ -1362,7 +1362,8 @@ function InspirationGalleryManagePage() {
       descriptionHtml: "",
       mainCategoryId: "",
       subCategoryId: "",
-      tagsText: "",
+      categoryTagsText: "",
+      searchKeywordsText: "",
       status: "active",
       targetHomeowner: true,
       targetFabricator: false,
@@ -1393,7 +1394,9 @@ function InspirationGalleryManagePage() {
           subCategoryLabel: sub?.label ?? editItem.subCategory ?? "",
         },
       );
-      const tags = withHomeownerCategoryContractTags(parseTagsInput(editForm.tagsText), {
+      const categoryTags = parseTagsInput(editForm.categoryTagsText);
+      const searchKeywords = parseTagsInput(editForm.searchKeywordsText);
+      const tags = withHomeownerCategoryContractTags(searchKeywords, {
         promotedId: promoted?.id,
         categoryId: editForm.mainCategoryId,
         subCategoryId: editForm.subCategoryId,
@@ -1510,6 +1513,9 @@ function InspirationGalleryManagePage() {
           editItem.subCategoryLabel ??
           "",
         tags,
+        categoryTags,
+        displayTags: categoryTags,
+        searchKeywords,
         tag: tags[0] ?? editItem.tag ?? "General",
         status: editForm.status,
         targetApps,
@@ -2167,7 +2173,7 @@ function InspirationGalleryManagePage() {
                   SKU: <span className="text-[var(--admin-text)]">{row.sku || "—"}</span>
                 </p>
                 <div className="flex flex-wrap gap-1.5">
-                  {((row.tags ?? []).length ? row.tags : [row.tag, row.subCategory, row.category, "General"]).filter(Boolean).map((t) => (
+                  {(row.categoryTags ?? []).map((t) => (
                     <span
                       className="max-w-full truncate rounded-full bg-[rgba(63,127,98,0.10)] px-2 py-1 text-[11px] text-[var(--admin-text)]"
                       key={`${row.id}-${t}`}
@@ -2175,6 +2181,9 @@ function InspirationGalleryManagePage() {
                       {t}
                     </span>
                   ))}
+                  {(row.categoryTags ?? []).length === 0 ? (
+                    <span className="text-[11px] text-[var(--admin-text-muted)]">No category tags selected</span>
+                  ) : null}
                 </div>
                 <div className="mt-1 flex gap-2">
                   <button
@@ -2307,12 +2316,21 @@ function InspirationGalleryManagePage() {
                 </label>
               ) : null}
               <label className="grid w-full gap-1.5">
-                <span className={igEditLabelClass}>Tags (comma-separated)</span>
+                <span className={igEditLabelClass}>Category tags (shown on website)</span>
                 <input
                   className={igEditFieldClass}
-                  value={editForm.tagsText}
-                  onChange={(e) => setEditForm((f) => ({ ...f, tagsText: e.target.value }))}
+                  value={editForm.categoryTagsText}
+                  onChange={(e) => setEditForm((f) => ({ ...f, categoryTagsText: e.target.value }))}
                   placeholder="e.g. Sliding, Aluminum"
+                />
+              </label>
+              <label className="grid w-full gap-1.5">
+                <span className={igEditLabelClass}>Search keywords (not displayed)</span>
+                <input
+                  className={igEditFieldClass}
+                  value={editForm.searchKeywordsText}
+                  onChange={(e) => setEditForm((f) => ({ ...f, searchKeywordsText: e.target.value }))}
+                  placeholder="Keywords used only for search"
                 />
               </label>
               {editItem && canEditMaterialPriceOnRow(editItem, editForm.mainCategoryId, editForm.subCategoryId) ? (

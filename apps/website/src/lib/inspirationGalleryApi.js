@@ -125,6 +125,9 @@ function escapeDescriptionHtml(text) {
 function plainTextToDescriptionHtml(text) {
   const value = String(text ?? "").trim();
   if (!value) return "";
+  if (/<\/?(?:h|h[1-6]|p|br|strong|b|em|i|u|ul|ol|li)\b[^>]*>/i.test(value)) {
+    return value.replace(/<\/?h>/gi, (tag) => (tag.startsWith("</") ? "</h4>" : "<h4>"));
+  }
   return value
     .split(/\n{2,}/)
     .map((part) => part.trim())
