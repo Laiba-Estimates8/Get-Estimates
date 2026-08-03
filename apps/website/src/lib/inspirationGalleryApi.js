@@ -563,7 +563,7 @@ function mapFirestoreDocument(doc, index) {
   if (!hero.displayUri) return null;
 
   const rawTags = readStringList(fields.tags);
-  const visibleTags = rawTags.filter(isUserVisibleTag);
+  const visibleTags = readStringList(fields.displayTags).filter(isUserVisibleTag);
   const categoryId = fields.categoryId?.toString().trim() ?? "";
   const subCategoryId = fields.subCategoryId?.toString().trim() ?? "";
   const category = fields.category?.toString().trim() ?? "";
@@ -606,7 +606,6 @@ function mapFirestoreDocument(doc, index) {
     allTags,
     primaryTag: firstNonEmpty([
       visibleTags[0],
-      (fields.tag ?? "").toString().trim(),
       subCategoryLabel,
       categoryLabel,
       "Design",
@@ -629,7 +628,7 @@ function mapProductGalleryDocument(doc, index) {
   if (galleryImageUrls.length === 0) return null;
 
   const rawTags = readStringList(fields.tags);
-  const visibleTags = rawTags.filter(isUserVisibleTag);
+  const visibleTags = readStringList(fields.displayTags).filter(isUserVisibleTag);
   const categoryId = fields.categoryId?.toString().trim() ?? "";
   const subCategoryId = fields.subCategoryId?.toString().trim() ?? "";
   const category = fields.category?.toString().trim() ?? "";
@@ -665,7 +664,6 @@ function mapProductGalleryDocument(doc, index) {
     allTags,
     primaryTag: firstNonEmpty([
       visibleTags[0],
-      (fields.tag ?? "").toString().trim(),
       subCategoryLabel,
       categoryLabel,
       "Product",
@@ -694,7 +692,7 @@ function mapProductDocument(doc, fallbackId = "") {
     description: descriptionText,
     descriptionText,
     descriptionHtml: normalizeDescriptionHtml(fields.descriptionHtml, descriptionText),
-    tags: normalizeTags(fields.tags),
+    tags: normalizeTags(fields.displayTags),
     imageUrls,
     markupImageUrlsByImage: collectMarkupUris(fields, imageUrls),
   };

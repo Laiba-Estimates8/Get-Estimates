@@ -116,6 +116,12 @@ export function retainDraftTagsForCategory(tags, promotedCategoryId, subCategory
   );
 }
 
+export function selectedDraftCategoryTags(tags, promotedCategoryId, subCategoryId = "", subCategoryLabel = "") {
+  const groups = draftCategoryDisplayTagGroups(promotedCategoryId, subCategoryId, subCategoryLabel);
+  const allowed = new Set(groups.flatMap((item) => item.options).map((item) => key(item)));
+  return (Array.isArray(tags) ? tags : []).filter((tag) => allowed.has(key(tag)));
+}
+
 export function toggleDraftCategoryTag(tags, selectedTag) {
   const values = Array.isArray(tags) ? tags : [];
   const selectedKey = key(selectedTag);

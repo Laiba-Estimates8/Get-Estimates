@@ -134,8 +134,6 @@ export function InspirationProductDetailsPage() {
     "";
   const detailTags = useMemo(
     () => [...new Set([
-      displayItem?.categoryLabel,
-      displayItem?.primaryTag,
       ...(displayItem?.tags ?? []),
       ...(product?.tags ?? []),
     ].filter(Boolean))],

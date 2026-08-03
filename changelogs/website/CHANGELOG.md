@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/website`.
 
 ## Latest Entries
 
+- [2026-08-03](./2026-08-03.md) - Separated visible category tags from search-only inspiration keywords.
 - [2026-08-01](./2026-08-01.md) - Simplified the contact form, improved gallery filters, and replaced the AI launcher badge with an original robot mascot.
 - [2026-07-31](./2026-07-31.md) - Connected desktop, mobile, and floating website entry points to the two-mode Estimate Audit Assistant.
 - [2026-07-29](./2026-07-29.md) - Strengthened Inspiration Gallery SEO link signals and kept the desktop website header logo prominent.

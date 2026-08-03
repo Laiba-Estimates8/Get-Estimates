@@ -6,6 +6,7 @@ import {
   hasDraftCategoryTag,
   removeManagedDraftCategoryTags,
   retainDraftTagsForCategory,
+  selectedDraftCategoryTags,
   toggleDraftCategoryTag,
 } from "./draftCategoryDisplayTags.js";
 
@@ -48,4 +49,14 @@ test("category tag toggles are case-insensitive", () => {
   assert.deepEqual(selected, []);
   const added = toggleDraftCategoryTag(selected, "Modern");
   assert.equal(hasDraftCategoryTag(added, "modern"), true);
+});
+
+test("display tags contain only approved choices for the active category", () => {
+  assert.deepEqual(
+    selectedDraftCategoryTags(
+      ["sliding", "classic", "search-only phrase", "home_category:main_gate"],
+      "main_gate",
+    ),
+    ["sliding", "classic"],
+  );
 });
