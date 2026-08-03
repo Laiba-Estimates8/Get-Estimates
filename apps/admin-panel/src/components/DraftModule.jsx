@@ -23,6 +23,7 @@ import {
   hasDraftCategoryTag,
   removeManagedDraftCategoryTags,
   retainDraftTagsForCategory,
+  selectedDraftCategoryTags,
   toggleDraftCategoryTag,
 } from "../data/draftCategoryDisplayTags.js";
 import { toFriendlyError } from "../utils/format";
@@ -313,6 +314,7 @@ export default function DraftModule() {
     categoryId: "",
     subCategoryId: "",
     tagsText: "",
+    displayTagsText: "",
     windowGlazingAvailability: "",
     windowGeorgianBar: "",
     windowGeorgianBarDesign: "",
@@ -535,6 +537,7 @@ export default function DraftModule() {
     setEditReplaceFile(null);
     setEditReplacePreviewUrl("");
     setEditValidationError("");
+    const existingDisplayTags = Array.isArray(item.displayTags) ? item.displayTags : [];
     setEditForm({
       title: item.title || "",
       description: item.descriptionText || item.description || "",
@@ -542,6 +545,10 @@ export default function DraftModule() {
       categoryId,
       subCategoryId: promotedCategory?.subCategoryId || item.subCategoryId || "",
       tagsText: tags.join(", "),
+      displayTagsText: (existingDisplayTags.length
+        ? existingDisplayTags
+        : selectedDraftCategoryTags(tags, promotedCategory?.id, promotedCategory?.subCategoryId || item.subCategoryId || "", item.subCategory || item.subCategoryLabel || "")
+      ).join(", "),
       windowGlazingAvailability: windowOptions.glazingAvailability,
       windowGeorgianBar: windowOptions.georgianBar,
       windowGeorgianBarDesign: windowOptions.georgianBarDesign,
@@ -581,11 +588,13 @@ export default function DraftModule() {
           windowPanelCount: null,
           windowMesh: "",
           tagsText: removeManagedDraftCategoryTags(parseDraftTagsText(prev.tagsText)).join(", "),
+          displayTagsText: "",
         };
       }
       const next = { ...prev, [field]: value };
       if (field === "subCategoryId" && prev.promotedCategoryId === "space_designer") {
         next.tagsText = removeManagedDraftCategoryTags(parseDraftTagsText(prev.tagsText)).join(", ");
+        next.displayTagsText = "";
       }
       if (field === "subCategoryId" && value === "fixed_window") {
         next.windowPanelCount = null;
@@ -606,7 +615,7 @@ export default function DraftModule() {
   const handleCategoryDisplayTagToggle = (tag) => {
     setEditForm((prev) => ({
       ...prev,
-      tagsText: toggleDraftCategoryTag(parseDraftTagsText(prev.tagsText), tag).join(", "),
+      displayTagsText: toggleDraftCategoryTag(parseDraftTagsText(prev.displayTagsText), tag).join(", "),
     }));
     setEditValidationError("");
   };
@@ -634,16 +643,19 @@ export default function DraftModule() {
 
     try {
       let parsedTags = parseDraftTagsText(editForm.tagsText);
+      let displayTags = parseDraftTagsText(editForm.displayTagsText);
       const promotedCategory = homeownerPromotedCategory(editForm.promotedCategoryId);
       if (editingWindows) {
-        parsedTags = buildWindowDraftTags(parsedTags, {
+        const windowTagOptions = {
           subCategoryId: editForm.subCategoryId,
           glazingAvailability: editForm.windowGlazingAvailability,
           georgianBar: editForm.windowGeorgianBar,
           georgianBarDesign: editForm.windowGeorgianBarDesign,
           panelCount: editForm.windowPanelCount,
           meshAvailability: editForm.windowMesh,
-        });
+        };
+        parsedTags = buildWindowDraftTags(parsedTags, windowTagOptions);
+        displayTags = buildWindowDraftTags([], windowTagOptions).filter((tag) => !tag.includes(":"));
       }
 
       const categoryId = String(editForm.categoryId ?? "").trim();
@@ -665,6 +677,14 @@ export default function DraftModule() {
         subCategoryId,
         subCategoryLabel,
       );
+      if (!editingWindows) {
+        displayTags = selectedDraftCategoryTags(
+          displayTags,
+          promotedCategory?.id,
+          subCategoryId,
+          subCategoryLabel,
+        );
+      }
       parsedTags = withHomeownerCategoryContractTags(parsedTags, {
         promotedId: promotedCategory?.id,
         categoryId,
@@ -690,6 +710,7 @@ export default function DraftModule() {
         subCategoryLabel:
           canonicalStorage?.subCategoryLabel ?? subCategoryLabel,
         tags: parsedTags,
+        displayTags,
         tag: parsedTags[0] || "",
         status: publishImmediate ? "active" : "draft",
       };
@@ -883,8 +904,8 @@ export default function DraftModule() {
   );
 
   const selectedEditTags = useMemo(
-    () => parseDraftTagsText(editForm.tagsText),
-    [editForm.tagsText],
+    () => parseDraftTagsText(editForm.displayTagsText),
+    [editForm.displayTagsText],
   );
 
   const windowPublishMissing = useMemo(() => {

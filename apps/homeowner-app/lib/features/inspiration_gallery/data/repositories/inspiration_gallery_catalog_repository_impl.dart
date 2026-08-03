@@ -251,7 +251,6 @@ class InspirationGalleryCatalogRepositoryImpl
       categoryId: categoryId,
       subCategoryId: subCategoryId,
     );
-    final rawTags = InspirationRepository.readStringList(data['tags']);
     final productId = productIdFromDoc(data).trim();
     return HomeownerInspirationGalleryLocalModel(
       localId: localId,
@@ -260,9 +259,14 @@ class InspirationGalleryCatalogRepositoryImpl
       title: title.isEmpty
           ? '$fallbackLabel ${doc.id.length >= 6 ? doc.id.substring(0, 6) : doc.id}'
           : title,
-      tag: _extractPrimaryTag(data, allTags),
+      tag: _extractPrimaryTag(
+        data,
+        InspirationRepository.readStringList(data['displayTags']),
+      ),
       allTags: allTags,
-      displayTags: inspirationUserVisibleTags(rawTags),
+      displayTags: inspirationUserVisibleTags(
+        InspirationRepository.readStringList(data['displayTags']),
+      ),
       description: (data['descriptionText'] ?? data['description'] ?? '')
           .toString()
           .trim(),
@@ -317,15 +321,16 @@ class InspirationGalleryCatalogRepositoryImpl
     return image;
   }
 
-  String _extractPrimaryTag(Map<String, dynamic> data, List<String> allTags) {
-    for (final tag in allTags) {
+  String _extractPrimaryTag(
+    Map<String, dynamic> data,
+    List<String> displayTags,
+  ) {
+    for (final tag in displayTags) {
       if (isInspirationUserVisibleTag(tag)) {
         return tag;
       }
     }
-    final visible = inspirationUserVisibleTags(
-      InspirationRepository.readStringList(data['tags']),
-    );
+    final visible = inspirationUserVisibleTags(displayTags);
     if (visible.isNotEmpty) {
       return visible.first;
     }
