@@ -992,7 +992,12 @@ export function InspirationGalleryPage() {
                 </div>
               )}
               {visibleCount < filteredItems.length ? (
-                <div ref={loadMoreRef} className="inspiration-page__load-more" aria-hidden="true" />
+                <div
+                  ref={loadMoreRef}
+                  className="inspiration-page__load-more"
+                  style={{ minHeight: "1px" }}
+                  aria-hidden="true"
+                />
               ) : null}
             </>
           )}
