@@ -25,11 +25,12 @@ This document describes the current shared Firestore contract exposed by the roo
 | `app_config/material_pricing` | Shared estimate pricing for Windows and area-based estimate categories | homeowner, admin-panel | stable | direct | no | Admin-managed singleton; public client reads |
 | `categories/{categoryId}` | Shared product/category taxonomy | homeowner, fabricator, admin-panel | stable | direct | no | Shared category id |
 | `products/{productId}` | Product catalog | homeowner, fabricator, admin-panel | stable | direct | no | Shared product id |
-| `product_drafts/{draftId}` | Admin-side product drafting | admin-panel | transitional | direct | no | Draft id; elevated roles only |
+| `product_drafts/{draftId}` | Admin-side product drafting and recoverable Trash | admin-panel | transitional | direct | no | Draft id; elevated roles only; `status` is `draft` or `trash` |
 
 Important fields:
 
 - `users`: `role`, `roles`, app-facing profile fields, admin flags
+- `product_drafts`: `status`; trashed rows also carry `previousStatus` and server timestamps in `trashedAt` and `updatedAt`. Restoring removes Trash metadata and returns the row to `draft`.
 - `app_config`: app-level config fragments. `material_pricing` includes
   `meshSlidingPkrSqft` and `meshZigzagHingedPkrSqft` as PKR-per-square-foot
   rates for Sliding Mesh and Open Hinged Zigzag Fly Mesh respectively, plus

@@ -726,3 +726,19 @@ Why:
 
 - every client must display and filter with the same admin-selected taxonomy
 - safety-grill products must not be classified as Railings
+
+## 2026-08-03 - Recoverable Admin Design Trash
+
+- `schema_version`: `2026.08.03.2`
+- no Firestore rule, index, or Storage policy change
+
+What changed:
+
+- defined `product_drafts.status = "trash"` as the recoverable deletion state
+- added `previousStatus` and `trashedAt` lifecycle metadata
+- retained permanent document and Storage deletion only inside the Admin Trash module
+
+Why:
+
+- admins need to recover designs removed accidentally from the review queue
+- destructive deletion should require a separate, explicit action
