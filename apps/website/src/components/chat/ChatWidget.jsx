@@ -6,15 +6,15 @@ const INITIAL_MESSAGES = [
   {
     role: "assistant",
     content:
-      "Hi, I am the Get Estimates AI Assistant. I can help with estimate steps, measurements, design categories, and support guidance. For real prices, our Support Team will confirm after reviewing your details.",
+      "Assalam-o-Alaikum and welcome to Get Estimates.\n\nI can guide you about designs, measurements, architecture / house maps, interior planning, and estimate requirements.\n\nFor prices, quotes, rates, discounts, or budget concerns, our Support Team will confirm the real amount.",
   },
 ];
 
 const SUGGESTIONS = [
-  "I need exact price",
-  "How to get estimate?",
-  "Ceiling design help",
-  "Talk to support",
+  "Design guidance",
+  "Interior designing",
+  "House maps",
+  "Talk to Support Team",
 ];
 
 export function ChatWidget() {
@@ -49,8 +49,7 @@ export function ChatWidget() {
     if (!text || sending) return;
 
     const userMessage = { role: "user", content: text };
-    const nextMessages = [...messages, userMessage];
-    setMessages(nextMessages);
+    setMessages((current) => [...current, userMessage]);
     setInput("");
     setSending(true);
     setError("");
@@ -96,12 +95,9 @@ export function ChatWidget() {
             ×
           </span>
         ) : (
-          <img
-            src="/ai-assistant-robot-original.png?v=1"
-            alt=""
-            className="gechat__robot-icon"
-            aria-hidden="true"
-          />
+          <span className="gechat__launcher-symbol" aria-hidden="true">
+            AI
+          </span>
         )}
         {!open && <span className="gechat__launcher-ping" aria-hidden="true" />}
         {!open && <span className="gechat__launcher-caption">Ask AI · Support</span>}
@@ -119,10 +115,11 @@ export function ChatWidget() {
               AI
             </div>
             <div className="gechat__header-info">
-              <h2 className="gechat__header-title">Get Estimates Assistant</h2>
+              <span className="gechat__eyebrow">Get Estimates</span>
+              <h2 className="gechat__header-title">AI Assistant</h2>
               <p className="gechat__header-status">
                 <span className="gechat__status-dot" />
-                AI support now · real prices by Support Team
+                AI guidance only · prices by Support Team
               </p>
             </div>
             <button
@@ -186,7 +183,7 @@ export function ChatWidget() {
               disabled={sending}
             />
             <button className="gechat__send" type="submit" disabled={sending || !input.trim()}>
-              ➤
+              ➜
             </button>
           </form>
           <p className="gechat__footnote">
