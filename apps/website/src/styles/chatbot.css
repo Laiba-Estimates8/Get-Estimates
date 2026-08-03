@@ -550,36 +550,36 @@
 
 /* ---------- Clean Get Estimates themed UI ---------- */
 .gechat {
-  --gechat-primary: #3e350e;
-  --gechat-primary-light: #79792e;
-  --gechat-accent: #daad29;
-  --gechat-bg: #eae9e7;
-  --gechat-user: #794515;
-  --gechat-bot: #fbfaf6;
-  --gechat-text: #252313;
-  --gechat-muted: #6f6a55;
+  --gechat-primary: var(--color-primary, #2d6a4f);
+  --gechat-primary-light: var(--color-primary-light, #40916c);
+  --gechat-accent: var(--color-accent, #68e1a1);
+  --gechat-bg: var(--color-bg, #fafaf9);
+  --gechat-user: var(--color-primary, #2d6a4f);
+  --gechat-bot: var(--color-white, #ffffff);
+  --gechat-text: var(--color-dark, #1b1b1b);
+  --gechat-muted: var(--color-gray, #666666);
 }
 
 .gechat__launcher {
   width: 64px;
   height: 64px;
-  border: 2px solid rgba(242, 221, 108, 0.82);
+  border: 2px solid rgba(104, 225, 161, 0.8);
   background:
-    radial-gradient(circle at 32% 24%, #f2dd6c 0 13%, transparent 14%),
-    linear-gradient(145deg, #3e350e, #79792e);
+    radial-gradient(circle at 32% 24%, var(--gechat-accent) 0 13%, transparent 14%),
+    linear-gradient(145deg, var(--gechat-primary), var(--gechat-primary-light));
   box-shadow:
-    0 16px 34px rgba(62, 53, 14, 0.32),
-    0 4px 12px rgba(121, 69, 21, 0.22);
+    0 16px 34px rgba(45, 106, 79, 0.32),
+    0 4px 12px rgba(27, 27, 27, 0.16);
 }
 
 .gechat__launcher:hover {
   box-shadow:
-    0 18px 38px rgba(62, 53, 14, 0.38),
-    0 4px 14px rgba(121, 69, 21, 0.26);
+    0 18px 38px rgba(45, 106, 79, 0.4),
+    0 4px 14px rgba(27, 27, 27, 0.18);
 }
 
 .gechat__launcher--open {
-  background: linear-gradient(145deg, #3e350e, #794515);
+  background: linear-gradient(145deg, var(--color-dark, #1b1b1b), var(--gechat-primary));
 }
 
 .gechat__launcher-symbol {
@@ -588,23 +588,23 @@
   display: grid;
   place-items: center;
   border-radius: 18px;
-  background: rgba(234, 233, 231, 0.14);
-  color: #fff7c8;
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--color-white, #ffffff);
   font-size: 19px;
   font-weight: 800;
   letter-spacing: -0.04em;
 }
 
 .gechat__launcher-caption {
-  border-color: rgba(218, 173, 41, 0.34);
-  background: rgba(234, 233, 231, 0.96);
-  color: #3e350e;
-  box-shadow: 0 10px 24px rgba(62, 53, 14, 0.16);
+  border-color: rgba(45, 106, 79, 0.18);
+  background: rgba(255, 255, 255, 0.96);
+  color: var(--gechat-primary);
+  box-shadow: 0 10px 24px rgba(45, 106, 79, 0.16);
 }
 
 .gechat__launcher-ping {
-  background: #f2dd6c;
-  border-color: #eae9e7;
+  background: var(--gechat-accent);
+  border-color: var(--color-white, #ffffff);
 }
 
 .gechat__panel {
@@ -612,29 +612,29 @@
   height: 610px;
   border-radius: 22px;
   background:
-    linear-gradient(180deg, rgba(242, 221, 108, 0.14), transparent 26%),
+    linear-gradient(180deg, rgba(104, 225, 161, 0.12), transparent 26%),
     var(--gechat-bg);
-  border: 1px solid rgba(218, 173, 41, 0.34);
+  border: 1px solid rgba(45, 106, 79, 0.18);
   box-shadow:
-    0 28px 72px rgba(30, 26, 8, 0.28),
+    0 28px 72px rgba(27, 27, 27, 0.24),
     0 0 0 1px rgba(255, 255, 255, 0.36) inset;
 }
 
 .gechat__header {
   padding: 16px 18px;
   background:
-    linear-gradient(135deg, rgba(62, 53, 14, 0.97), rgba(121, 121, 46, 0.96)),
-    #3e350e;
-  border-bottom: 1px solid rgba(242, 221, 108, 0.25);
+    linear-gradient(135deg, var(--gechat-primary), var(--gechat-primary-light)),
+    var(--gechat-primary);
+  border-bottom: 1px solid rgba(104, 225, 161, 0.25);
 }
 
 .gechat__header-avatar {
   width: 48px;
   height: 48px;
   border-radius: 18px;
-  background: rgba(242, 221, 108, 0.16);
-  color: #f2dd6c;
-  border: 1px solid rgba(242, 221, 108, 0.25);
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--color-white, #ffffff);
+  border: 1px solid rgba(255, 255, 255, 0.24);
   font-size: 20px;
   letter-spacing: -0.04em;
 }
@@ -642,7 +642,7 @@
 .gechat__eyebrow {
   display: block;
   margin-bottom: 1px;
-  color: #f2dd6c;
+  color: var(--gechat-accent);
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.18em;
@@ -662,15 +662,15 @@
 }
 
 .gechat__status-dot {
-  background: #f2dd6c;
-  box-shadow: 0 0 0 0 rgba(242, 221, 108, 0.68);
+  background: var(--gechat-accent);
+  box-shadow: 0 0 0 0 rgba(104, 225, 161, 0.68);
 }
 
 .gechat__header-close {
   width: 32px;
   height: 32px;
-  border: 1px solid rgba(242, 221, 108, 0.18);
-  background: rgba(234, 233, 231, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
   font-size: 20px;
 }
 
@@ -678,8 +678,8 @@
   padding: 18px;
   gap: 12px;
   background:
-    radial-gradient(circle at 100% 0, rgba(242, 221, 108, 0.18), transparent 34%),
-    #eae9e7;
+    radial-gradient(circle at 100% 0, rgba(104, 225, 161, 0.16), transparent 34%),
+    var(--color-bg, #fafaf9);
 }
 
 .gechat__msg {
@@ -688,70 +688,70 @@
   border-radius: 17px;
   font-size: 14px;
   line-height: 1.52;
-  box-shadow: 0 8px 22px rgba(62, 53, 14, 0.07);
+  box-shadow: 0 8px 22px rgba(45, 106, 79, 0.07);
 }
 
 .gechat__msg--bot {
-  background: rgba(251, 250, 246, 0.96);
-  border: 1px solid rgba(62, 53, 14, 0.08);
-  color: #252313;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(45, 106, 79, 0.08);
+  color: var(--color-dark, #1b1b1b);
   border-bottom-left-radius: 6px;
 }
 
 .gechat__msg--user {
-  background: linear-gradient(135deg, #794515, #3e350e);
-  color: #fff8dc;
+  background: linear-gradient(135deg, var(--gechat-primary), var(--gechat-primary-light));
+  color: var(--color-white, #ffffff);
   border-bottom-right-radius: 6px;
 }
 
 .gechat__chip {
-  border: 1px solid rgba(121, 121, 46, 0.26);
+  border: 1px solid rgba(45, 106, 79, 0.2);
   background: rgba(255, 255, 255, 0.75);
-  color: #3e350e;
+  color: var(--gechat-primary);
   font-weight: 700;
 }
 
 .gechat__chip:hover {
-  background: #daad29;
-  color: #252313;
+  background: var(--gechat-primary);
+  color: var(--color-white, #ffffff);
 }
 
 .gechat__inputbar {
   padding: 14px 16px 10px;
-  background: #eae9e7;
-  border-top: 1px solid rgba(62, 53, 14, 0.08);
+  background: var(--color-bg, #fafaf9);
+  border-top: 1px solid rgba(45, 106, 79, 0.08);
 }
 
 .gechat__inputbar input {
-  border: 1px solid rgba(62, 53, 14, 0.18);
+  border: 1px solid rgba(45, 106, 79, 0.18);
   background: rgba(255, 255, 255, 0.82);
-  color: #252313;
-  box-shadow: 0 7px 18px rgba(62, 53, 14, 0.08) inset;
+  color: var(--color-dark, #1b1b1b);
+  box-shadow: 0 7px 18px rgba(45, 106, 79, 0.06) inset;
 }
 
 .gechat__inputbar input:focus {
-  border-color: #daad29;
+  border-color: var(--gechat-primary-light);
   box-shadow:
-    0 0 0 3px rgba(218, 173, 41, 0.16),
-    0 7px 18px rgba(62, 53, 14, 0.08) inset;
+    0 0 0 3px rgba(64, 145, 108, 0.16),
+    0 7px 18px rgba(45, 106, 79, 0.06) inset;
 }
 
 .gechat__send {
-  background: linear-gradient(135deg, #79792e, #3e350e);
-  color: #f2dd6c;
+  background: linear-gradient(135deg, var(--gechat-primary), var(--gechat-primary-light));
+  color: var(--color-white, #ffffff);
   font-size: 19px;
   font-weight: 800;
-  box-shadow: 0 10px 20px rgba(62, 53, 14, 0.18);
+  box-shadow: 0 10px 20px rgba(45, 106, 79, 0.18);
 }
 
 .gechat__send:hover:not(:disabled) {
-  background: linear-gradient(135deg, #daad29, #79792e);
-  color: #252313;
+  background: linear-gradient(135deg, var(--gechat-primary-light), var(--color-primary-lightest, #52b788));
+  color: var(--color-white, #ffffff);
 }
 
 .gechat__footnote {
   padding: 0 16px 14px;
-  background: #eae9e7;
-  color: #6f6a55;
+  background: var(--color-bg, #fafaf9);
+  color: var(--color-gray, #666666);
   font-weight: 600;
 }
