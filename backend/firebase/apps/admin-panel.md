@@ -35,6 +35,10 @@ Shared Firebase deployment authority is only:
 - social planner and social reporting collections
 - selected office-support and bug-report collections
 
+Inspiration writes keep admin-selected website chips in `categoryTags` and
+search-only discovery phrases in `searchKeywords`. The legacy `tags` field is
+retained temporarily for routing compatibility.
+
 ## Main Shared Collections Write
 
 - `app_config`

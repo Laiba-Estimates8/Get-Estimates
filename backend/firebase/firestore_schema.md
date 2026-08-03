@@ -64,6 +64,9 @@ Important fields:
 
 - visibility and target-app metadata
 - category and status
+- `categoryTags`: admin-selected website display chips
+- `searchKeywords`: search-only discovery phrases that must not render as chips
+- `tags`: legacy routing and compatibility metadata during migration
 - product/gallery media references
 - updated and created timestamps
 
