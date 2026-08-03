@@ -7,7 +7,6 @@ import 'package:app/features/inspiration_gallery/data/repositories/inspiration_g
 import 'package:app/features/inspiration_gallery/data/support/inspiration_gallery_presentation_support.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_item.dart';
 import 'package:app/features/inspiration_gallery/domain/repositories/inspiration_gallery_catalog_repository.dart';
-import 'package:app/features/inspiration_gallery/domain/support/inspiration_user_visible_tags.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class InspirationGalleryCatalogRepositoryImpl
@@ -259,14 +258,9 @@ class InspirationGalleryCatalogRepositoryImpl
       title: title.isEmpty
           ? '$fallbackLabel ${doc.id.length >= 6 ? doc.id.substring(0, 6) : doc.id}'
           : title,
-      tag: _extractPrimaryTag(
-        data,
-        InspirationRepository.readStringList(data['displayTags']),
-      ),
+      tag: _extractPrimaryTag(data),
       allTags: allTags,
-      displayTags: inspirationUserVisibleTags(
-        InspirationRepository.readStringList(data['displayTags']),
-      ),
+      displayTags: const <String>[],
       description: (data['descriptionText'] ?? data['description'] ?? '')
           .toString()
           .trim(),
@@ -321,19 +315,7 @@ class InspirationGalleryCatalogRepositoryImpl
     return image;
   }
 
-  String _extractPrimaryTag(
-    Map<String, dynamic> data,
-    List<String> displayTags,
-  ) {
-    for (final tag in displayTags) {
-      if (isInspirationUserVisibleTag(tag)) {
-        return tag;
-      }
-    }
-    final visible = inspirationUserVisibleTags(displayTags);
-    if (visible.isNotEmpty) {
-      return visible.first;
-    }
+  String _extractPrimaryTag(Map<String, dynamic> data) {
     final subCategory = (data['subCategory'] ?? '').toString().trim();
     if (subCategory.isNotEmpty) {
       return subCategory;

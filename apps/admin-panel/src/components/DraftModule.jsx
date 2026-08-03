@@ -1609,7 +1609,7 @@ export default function DraftModule() {
                       {selectedPromotedCategory?.label || "Category"} tags
                     </h3>
                     <p className="m-0 mt-1 text-xs text-[var(--admin-text-muted)]">
-                      Choose every tag that describes this design. Selected tags are shown in the website and apps.
+                      Choose every tag that describes this design. Selected tags are shown on the website only.
                     </p>
                   </div>
 
