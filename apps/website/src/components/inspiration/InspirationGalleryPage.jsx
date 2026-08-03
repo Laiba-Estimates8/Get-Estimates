@@ -275,6 +275,7 @@ export function InspirationGalleryPage() {
   const [loadedImageIds, setLoadedImageIds] = useState(() => new Set());
   const [imageRatios, setImageRatios] = useState({});
   const [visibleCount, setVisibleCount] = useState(INITIAL_RENDER_COUNT);
+  const [chipScrollState, setChipScrollState] = useState({ canScrollBack: false, canScrollForward: false });
   const loadMoreRef = useRef(null);
   const [locationSignature, setLocationSignature] = useState(() =>
     typeof window === "undefined" ? "" : `${window.location.pathname}${window.location.search}`,
@@ -429,8 +430,39 @@ export function InspirationGalleryPage() {
 
   const filters = useMemo(() => buildFilterChips(), []);
 
+  useEffect(() => {
+    const row = chipRowRef.current;
+    if (!row) return undefined;
+
+    const updateChipScrollState = () => {
+      const maxScrollLeft = Math.max(0, row.scrollWidth - row.clientWidth);
+      setChipScrollState({
+        canScrollBack: row.scrollLeft > 2,
+        canScrollForward: row.scrollLeft < maxScrollLeft - 2,
+      });
+    };
+
+    updateChipScrollState();
+    row.addEventListener("scroll", updateChipScrollState, { passive: true });
+    const resizeObserver = typeof ResizeObserver === "undefined"
+      ? null
+      : new ResizeObserver(updateChipScrollState);
+    resizeObserver?.observe(row);
+
+    return () => {
+      row.removeEventListener("scroll", updateChipScrollState);
+      resizeObserver?.disconnect();
+    };
+  }, [filters]);
+
+  const scrollChipRow = (direction) => {
+    const row = chipRowRef.current;
+    if (!row) return;
+    row.scrollBy({ left: direction * Math.max(260, row.clientWidth * 0.7), behavior: "smooth" });
+  };
+
   const handleChipPointerDown = (event) => {
-    if (event.button !== 0) return;
+    if (event.pointerType !== "mouse" || event.button !== 0) return;
 
     const row = chipRowRef.current;
     if (!row) return;
@@ -445,6 +477,7 @@ export function InspirationGalleryPage() {
   };
 
   const handleChipPointerMove = (event) => {
+    if (event.pointerType !== "mouse") return;
     const row = chipRowRef.current;
     const drag = chipDragRef.current;
     if (!row || !drag.active) return;
@@ -892,7 +925,23 @@ export function InspirationGalleryPage() {
             ) : null}
           </div>
 
-          <div className="inspiration-page__filters" aria-label="Gallery filters">
+          <div
+            className={`inspiration-page__filters${
+              chipScrollState.canScrollBack ? " inspiration-page__filters--can-scroll-back" : ""
+            }${
+              chipScrollState.canScrollForward ? " inspiration-page__filters--can-scroll-forward" : ""
+            }`}
+            aria-label="Gallery filters"
+          >
+            <button
+              type="button"
+              className="inspiration-page__chip-scroll inspiration-page__chip-scroll--back"
+              aria-label="Show previous gallery filters"
+              onClick={() => scrollChipRow(-1)}
+              disabled={!chipScrollState.canScrollBack}
+            >
+              <span aria-hidden="true">‹</span>
+            </button>
             <div
               className="inspiration-page__chip-row"
               ref={chipRowRef}
@@ -914,6 +963,15 @@ export function InspirationGalleryPage() {
                 </button>
               ))}
             </div>
+            <button
+              type="button"
+              className="inspiration-page__chip-scroll inspiration-page__chip-scroll--forward"
+              aria-label="Show more gallery filters"
+              onClick={() => scrollChipRow(1)}
+              disabled={!chipScrollState.canScrollForward}
+            >
+              <span aria-hidden="true">›</span>
+            </button>
           </div>
 
           {loading ? (
