@@ -12,6 +12,23 @@ Record a new entry whenever one or more of these change:
 - Storage policy
 - hosting-backed backend contract that changes app/backend behavior
 
+## 2026-08-03 - Salary Payment Settlement Authority
+
+- `schema_version`: `2026.08.03.1`
+- `firestore_rules_version`: `2026.08.03.1`
+- Firestore indexes and Storage policy unchanged
+
+What changed:
+
+- documented `salary_logs.paymentStatus` and optional `salary_logs.paidAt`
+- restricted creation or mutation of salary settlement fields to CTO and Super Admin
+- retained salary and deduction editing access for existing authorized payroll roles
+
+Why:
+
+- salary ledger rows must distinguish pending salary from confirmed payment
+- payment confirmation is a finance-control action requiring explicit elevated authority
+
 ## 2026-07-23 - Payroll Break-Fine Override
 
 - `schema_version`: `2026.07.23.4`

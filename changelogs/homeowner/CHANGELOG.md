@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/homeowner-app`.
 
 ## Latest Entries
 
+- [2026-08-03](./2026-08-03.md) - Added the WhatChimp connector and separated visible inspiration tags from search-only keywords.
 - [2026-08-01](./2026-08-01.md) - Replaced bright Ceiling and Space Designer room subcategory artwork with the approved warm architectural palette.
 - [2026-07-30](./2026-07-30.md) - Updated Homeowner category artwork for Architecture, Railings, and Wardrobe Panels, and removed the home Inspiration Gallery carousel fallback image set.
 - [2026-07-29](./2026-07-29.md) - Fixed Fabricator Profile back navigation, added review OTP support, reduced Inspiration Gallery memory pressure, suppressed transient Firebase Storage image-load noise in Crashlytics, and added iOS build 32 routing coverage GeoJSON.

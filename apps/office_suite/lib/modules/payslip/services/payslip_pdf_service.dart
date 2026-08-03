@@ -22,6 +22,7 @@ class PayslipPdfService {
     required double breakFine,
     required double leaveFine,
     required double absentDeduction,
+    required double tamperedDataFine,
     required double netPay,
   }) async {
     final logoBytes = await rootBundle.load('assets/images/app_logo.png');
@@ -31,7 +32,8 @@ class PayslipPdfService {
       creator: 'Get Estimates Payroll System',
     );
     final logo = pw.MemoryImage(logoBytes.buffer.asUint8List());
-    final deductions = lateFine + breakFine + leaveFine + absentDeduction;
+    final deductions =
+        lateFine + breakFine + leaveFine + absentDeduction + tamperedDataFine;
     final gross = baseSalary + commission;
 
     document.addPage(
@@ -97,6 +99,12 @@ class PayslipPdfService {
                     -absentDeduction,
                     deduction: true,
                   ),
+                  if (tamperedDataFine > 0)
+                    _moneyRow(
+                      'Tampered data fine',
+                      -tamperedDataFine,
+                      deduction: true,
+                    ),
                   _moneyRow(
                     'Total deductions',
                     -deductions,

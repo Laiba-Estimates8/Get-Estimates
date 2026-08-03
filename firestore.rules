@@ -2210,9 +2210,16 @@ service cloud.firestore {
         (resource != null && resource.data.userId == request.auth.uid)
       );
       allow list: if canManageSalaryLogsDirect();
-      allow create, update, delete: if isSignedIn() && (
-        canManageSalaryLogsDirect()
+      allow create: if canManageSalaryLogsDirect() && (
+        isOfficeSuperAdmin() ||
+        !request.resource.data.keys().hasAny(['paymentStatus', 'paidAt'])
       );
+      allow update: if canManageSalaryLogsDirect() && (
+        isOfficeSuperAdmin() ||
+        !request.resource.data.diff(resource.data).affectedKeys()
+          .hasAny(['paymentStatus', 'paidAt'])
+      );
+      allow delete: if canManageSalaryLogsDirect();
     }
 
     match /finance_transactions/{docId} {

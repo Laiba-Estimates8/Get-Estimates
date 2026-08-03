@@ -276,6 +276,23 @@ class HrPayrollService {
         });
   }
 
+  Future<void> updateSalaryPaymentStatus({
+    required String docId,
+    required String userId,
+    required String monthKey,
+    required String paymentStatus,
+  }) {
+    return _db.collection('salary_logs').doc(docId).set({
+      'userId': userId,
+      'month': monthKey,
+      'paymentStatus': paymentStatus,
+      'paidAt': paymentStatus == 'Paid'
+          ? FieldValue.serverTimestamp()
+          : FieldValue.delete(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+  }
+
   Future<Map<String, dynamic>> loadOfficeTimingForRoleKey(
     String roleKey,
   ) async {

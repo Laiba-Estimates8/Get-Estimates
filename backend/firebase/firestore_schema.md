@@ -316,6 +316,12 @@ saves a `salary_logs.breakFine` override. Late-arrival fines similarly prefer
 recorded `attendance.lateArrivalFineAmount` unless payroll saves an explicit
 `salary_logs.lateFee` override.
 
+Salary payment settlement is stored on the same monthly document through
+`paymentStatus` (`Paid` or `Due`) and optional `paidAt`. The Office Suite labels
+`Due` as `Pending`. Only CTO and Super Admin roles may create or change these
+settlement fields; other authorized payroll roles retain access to salary and
+deduction fields without payment-settlement authority.
+
 ## Fabricator Subscription And Public Lead Messaging
 
 | Path | Business Area | Apps | Status | Rule Ownership | Indexed | Identity / Ownership |

@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/office_suite`.
 
 ## Latest Entries
 
+- [2026-08-03](./2026-08-03.md) - Synchronized Finance Ledger salary outgoings with payslip net pay and every saved payroll deduction.
 - [2026-07-30](./2026-07-30.md) - Standardized late payroll handling, added selected-employee salary Excel downloads, split rounded salary export deductions by fine type, and limited tampered fine charges to authorized payroll edits.
 - [2026-07-27](./2026-07-27.md) - Fabricator subscription records now show company/profile names instead of raw account UIDs.
 - [2026-07-25](./2026-07-25.md) - Added automatic 5 PM absent marking and required late check-in reasons after 9:15 AM.

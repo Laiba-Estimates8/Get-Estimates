@@ -12,6 +12,7 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/inspiration_gallery/data/stores/design_wishlist_store.dart';
 import 'package:app/features/inspiration_gallery/data/support/inspiration_gallery_presentation_support.dart';
 import 'package:app/features/inspiration_gallery/domain/support/inspiration_user_visible_tags.dart';
+import 'package:app/features/inspiration_gallery/domain/support/inspiration_description_html.dart';
 import 'package:app/features/inspiration_gallery/presentation/support/homeowner_inspiration_feature_access.dart';
 import 'package:app/shared/presentation/home_owner_nav_bar_metrics.dart';
 import 'package:app/shared/widgets/summary/home_owner_full_screen_image_gallery.dart';
@@ -213,6 +214,11 @@ class _InspirationProductDetailsViewModel {
             ?.map((e) => e == true || e == 1 || e == 'true' || e == '1')
             .toList() ??
         const <bool>[];
+    final description = RouteArgs.string(args, 'description') ?? '';
+    final descriptionHtml = adaptiveInspirationDescriptionHtml(
+      html: RouteArgs.string(args, 'descriptionHtml') ?? '',
+      text: description,
+    );
     return _InspirationProductDetailsViewModel(
       designId: RouteArgs.string(args, 'designId') ?? 'metallic-silver-gate',
       productId: RouteArgs.string(args, 'productId'),
@@ -225,8 +231,8 @@ class _InspirationProductDetailsViewModel {
       galleryImageUrls: galleryImageUrls,
       architectureImageKinds: architectureImageKinds,
       architectureLayoutLocked: architectureLayoutLocked,
-      description: RouteArgs.string(args, 'description') ?? '',
-      descriptionHtml: RouteArgs.string(args, 'descriptionHtml') ?? '',
+      description: description,
+      descriptionHtml: descriptionHtml,
       displayTags: displayTags,
       technicalTags: technicalTags,
       materialType: RouteArgs.string(args, 'materialType') ?? 'Aluminum',
@@ -1466,9 +1472,7 @@ class _HomeOwnerInspirationProductDetailsPageState
 
   TextSpan _buildDescriptionTextSpan(String text, TextStyle textStyle) {
     final html = w.descriptionHtml.trim();
-    if (html.isEmpty) {
-      return TextSpan(text: text, style: textStyle);
-    }
+    final source = html.isEmpty ? text.replaceAll('\n', '<br>') : html;
 
     final headingStyle = _descriptionHeadingStyle(textStyle);
     final boldStyle = textStyle.copyWith(fontWeight: FontWeight.w800);
@@ -1495,7 +1499,54 @@ class _HomeOwnerInspirationProductDetailsPageState
       return textStyle;
     }
 
-    for (final match in RegExp(r'<[^>]+>|[^<]+').allMatches(html)) {
+    void addTextWithMarkdown(String value) {
+      final markdownHeading = RegExp(
+        r'^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$',
+      ).firstMatch(value);
+      if (markdownHeading != null) {
+        children.add(
+          TextSpan(text: markdownHeading.group(1), style: headingStyle),
+        );
+        return;
+      }
+
+      final boldPattern = RegExp(r'(\*\*|__)(.+?)\1');
+      final matches = boldPattern.allMatches(value).toList(growable: false);
+      if (matches.isEmpty) {
+        children.add(TextSpan(text: value, style: activeStyle()));
+        return;
+      }
+
+      final isStandaloneBoldHeading =
+          matches.length == 1 &&
+          value.substring(0, matches.first.start).trim().isEmpty &&
+          value.substring(matches.first.end).trim().isEmpty;
+      var cursor = 0;
+      for (final match in matches) {
+        if (match.start > cursor) {
+          children.add(
+            TextSpan(
+              text: value.substring(cursor, match.start),
+              style: activeStyle(),
+            ),
+          );
+        }
+        children.add(
+          TextSpan(
+            text: match.group(2),
+            style: isStandaloneBoldHeading ? headingStyle : boldStyle,
+          ),
+        );
+        cursor = match.end;
+      }
+      if (cursor < value.length) {
+        children.add(
+          TextSpan(text: value.substring(cursor), style: activeStyle()),
+        );
+      }
+    }
+
+    for (final match in RegExp(r'<[^>]+>|[^<]+').allMatches(source)) {
       final token = match.group(0) ?? '';
       if (token.startsWith('<')) {
         final raw = token
@@ -1538,7 +1589,7 @@ class _HomeOwnerInspirationProductDetailsPageState
         token,
       ).replaceAll(RegExp(r'\s+'), ' ');
       if (value.trim().isNotEmpty) {
-        children.add(TextSpan(text: value, style: activeStyle()));
+        addTextWithMarkdown(value);
       }
     }
     if (children.isEmpty) {

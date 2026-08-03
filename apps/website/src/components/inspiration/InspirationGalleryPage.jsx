@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { fetchInspirationGallery } from "../../lib/inspirationGalleryApi";
+import { fetchInspirationGallery, subscribeInspirationGallery } from "../../lib/inspirationGalleryApi";
 import { getGalleryRouteSeo } from "../../data/seoMetadata";
 import { getInspirationFilterTags } from "../../data/inspirationFilterTaxonomy";
 import {
@@ -12,6 +12,8 @@ import {
 import { EstimatesNav } from "../estimates/EstimatesNav";
 
 const GALLERY_SEARCH_EVENT = "get-estimates:gallery-search";
+const INITIAL_RENDER_COUNT = 48;
+const RENDER_BATCH_SIZE = 48;
 const CATEGORY_OPTIONS = [
   { id: "doors_gate", label: "Doors & Gates", hidden: true },
   { id: "main_gate", label: "Main Gates" },
@@ -269,6 +271,8 @@ export function InspirationGalleryPage() {
   const [voiceListening, setVoiceListening] = useState(false);
   const [loadedImageIds, setLoadedImageIds] = useState(() => new Set());
   const [imageRatios, setImageRatios] = useState({});
+  const [visibleCount, setVisibleCount] = useState(INITIAL_RENDER_COUNT);
+  const loadMoreRef = useRef(null);
   const [locationSignature, setLocationSignature] = useState(() =>
     typeof window === "undefined" ? "" : `${window.location.pathname}${window.location.search}`,
   );
@@ -343,12 +347,17 @@ export function InspirationGalleryPage() {
 
   useEffect(() => {
     let cancelled = false;
+    const applyResult = (result) => {
+      if (cancelled) return;
+      setItems(result.items ?? []);
+      setLoading(false);
+    };
+    const unsubscribe = subscribeInspirationGallery(applyResult);
 
     const load = async () => {
       try {
         const result = await fetchInspirationGallery();
-        if (cancelled) return;
-        setItems(result.items);
+        applyResult(result);
       } catch {
         if (!cancelled) {
           setItems([]);
@@ -361,6 +370,7 @@ export function InspirationGalleryPage() {
     load();
     return () => {
       cancelled = true;
+      unsubscribe();
     };
   }, []);
 
@@ -534,6 +544,30 @@ export function InspirationGalleryPage() {
       );
     });
   }, [activeFilter, filterCategoryId, filterSelectedTags, filterSubCategoryId, items, searchQuery]);
+
+  const visibleItems = useMemo(
+    () => filteredItems.slice(0, visibleCount),
+    [filteredItems, visibleCount],
+  );
+
+  useEffect(() => {
+    setVisibleCount(INITIAL_RENDER_COUNT);
+  }, [activeFilter, filterCategoryId, filterSelectedTags, filterSubCategoryId, searchQuery]);
+
+  useEffect(() => {
+    const target = loadMoreRef.current;
+    if (!target || visibleCount >= filteredItems.length || typeof IntersectionObserver === "undefined") return undefined;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisibleCount((count) => Math.min(filteredItems.length, count + RENDER_BATCH_SIZE));
+        }
+      },
+      { rootMargin: "800px 0px" },
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [filteredItems.length, visibleCount]);
 
   const hasAppliedFilters =
     activeFilter !== "all" || Boolean(searchQuery.trim()) || advancedFilterCount > 0;
@@ -910,7 +944,7 @@ export function InspirationGalleryPage() {
                 </div>
               ) : (
                 <div className="inspiration-page__grid">
-                  {filteredItems.map((item, index) => {
+                  {visibleItems.map((item, index) => {
                     const imageKey = item.documentId ?? item.id;
                     const imageLoaded = loadedImageIds.has(imageKey);
                     return (
@@ -957,6 +991,9 @@ export function InspirationGalleryPage() {
                   })}
                 </div>
               )}
+              {visibleCount < filteredItems.length ? (
+                <div ref={loadMoreRef} className="inspiration-page__load-more" aria-hidden="true" />
+              ) : null}
             </>
           )}
         </div>

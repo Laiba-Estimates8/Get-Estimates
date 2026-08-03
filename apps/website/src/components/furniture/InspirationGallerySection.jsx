@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { INSPIRATION_GALLERY } from "../../data/furnitureDemo";
 import { useScrollRevealProgress } from "../../hooks/useScrollRevealProgress";
-import { fetchInspirationGallery } from "../../lib/inspirationGalleryApi";
+import { fetchInspirationGallery, subscribeInspirationGallery } from "../../lib/inspirationGalleryApi";
 
 const PREVIEW_LIMIT = 6;
 
@@ -30,13 +30,15 @@ export function InspirationGallerySection() {
 
   useEffect(() => {
     let cancelled = false;
+    const applyResult = (result) => {
+      if (cancelled) return;
+      setLiveItems(result.items ?? []);
+      setSource(result.source ?? "fallback");
+    };
+    const unsubscribe = subscribeInspirationGallery(applyResult);
 
     fetchInspirationGallery()
-      .then((result) => {
-        if (cancelled) return;
-        setLiveItems(result.items ?? []);
-        setSource(result.source ?? "fallback");
-      })
+      .then(applyResult)
       .catch(() => {
         if (!cancelled) {
           setLiveItems([]);
@@ -46,6 +48,7 @@ export function InspirationGallerySection() {
 
     return () => {
       cancelled = true;
+      unsubscribe();
     };
   }, []);
 

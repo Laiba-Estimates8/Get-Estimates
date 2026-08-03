@@ -320,7 +320,6 @@ class _PayslipScreenState extends State<PayslipScreen> {
                             final user = u.data();
                             final userId = u.id;
                             final role = (user['role'] ?? '').toString();
-                            final joined = joiningDateFromUser(user);
                             final attendance =
                                 attendanceByUser[userId] ?? const [];
                             final timing =
@@ -335,38 +334,16 @@ class _PayslipScreenState extends State<PayslipScreen> {
                                 );
 
                             final log = logsByUserId[userId] ?? const {};
-                            final salary = resolvedMonthlySalary(
+                            final payroll = resolvePayrollAmounts(
                               user: user,
                               log: log,
                               month: _month,
-                              parseNum: _num,
-                            );
-                            final commission = _num(log['commission']);
-                            final lateFee = resolvedLateFine(
                               lateCount: attendanceMetrics.late,
-                            );
-                            final leaveFine = _num(log['leaveFine']);
-                            final breakFine = log.containsKey('breakFine')
-                                ? _num(log['breakFine'])
-                                : attendanceMetrics.recordedBreakFine;
-                            final absentDeduction = resolvedAbsentDeduction(
-                              log: log,
-                              monthlySalary: salary,
                               absentCount: attendanceMetrics.absent,
-                              month: _month,
-                              joined: joined,
+                              recordedBreakFine:
+                                  attendanceMetrics.recordedBreakFine,
                               parseNum: _num,
-                              hasSavedOverride: log.containsKey(
-                                'absentDeduction',
-                              ),
                             );
-                            final net =
-                                salary +
-                                commission -
-                                lateFee -
-                                breakFine -
-                                leaveFine -
-                                absentDeduction;
 
                             slips.add(
                               _PayslipRowData(
@@ -379,13 +356,14 @@ class _PayslipScreenState extends State<PayslipScreen> {
                                 absent: attendanceMetrics.absent,
                                 leave: attendanceMetrics.leave,
                                 late: attendanceMetrics.late,
-                                salary: salary,
-                                commission: commission,
-                                lateFee: lateFee,
-                                breakFine: breakFine,
-                                leaveFine: leaveFine,
-                                absentDeduction: absentDeduction,
-                                netPay: net,
+                                salary: payroll.salary,
+                                commission: payroll.commission,
+                                lateFee: payroll.lateFine,
+                                breakFine: payroll.breakFine,
+                                leaveFine: payroll.leaveFine,
+                                absentDeduction: payroll.absentDeduction,
+                                tamperedDataFine: payroll.tamperedDataFine,
+                                netPay: payroll.netPay,
                               ),
                             );
                           }
@@ -567,6 +545,7 @@ class _PayslipScreenState extends State<PayslipScreen> {
         breakFine: data.breakFine,
         leaveFine: data.leaveFine,
         absentDeduction: data.absentDeduction,
+        tamperedDataFine: data.tamperedDataFine,
         netPay: data.netPay,
       );
       OfficeSuiteLogger.hr(
@@ -600,7 +579,11 @@ class _PayslipDetailsDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final deductions =
-        data.lateFee + data.breakFine + data.leaveFine + data.absentDeduction;
+        data.lateFee +
+        data.breakFine +
+        data.leaveFine +
+        data.absentDeduction +
+        data.tamperedDataFine;
     final gross = data.salary + data.commission;
     final role = _departmentLabel(data.role);
 
@@ -857,6 +840,14 @@ class _PayslipDetailsDialog extends StatelessWidget {
                                     ? AppColors.error
                                     : AppColors.textPrimary,
                               ),
+                              if (data.tamperedDataFine > 0)
+                                _SalaryLine(
+                                  label: 'Tampered data fine',
+                                  value:
+                                      '- PKR ${money.format(data.tamperedDataFine)}',
+                                  icon: Icons.policy_outlined,
+                                  valueColor: AppColors.error,
+                                ),
                             ],
                           ),
                         ),
@@ -1260,6 +1251,7 @@ class _PayslipRowData {
     required this.breakFine,
     required this.leaveFine,
     required this.absentDeduction,
+    required this.tamperedDataFine,
     required this.netPay,
   });
 
@@ -1278,6 +1270,7 @@ class _PayslipRowData {
   final double breakFine;
   final double leaveFine;
   final double absentDeduction;
+  final double tamperedDataFine;
   final double netPay;
 }
 
