@@ -23,6 +23,8 @@ interface ChatDecision {
   reason: string;
 }
 
+type CustomerLanguage = "english" | "urdu" | "roman_urdu";
+
 const JSON_HEADERS = {
   "content-type": "application/json; charset=utf-8",
 };
@@ -42,6 +44,8 @@ const PRICE_PATTERNS = [
   /\b(price|prices|pricing|cost|costs|rate|rates|quote|quotes|quotation|quotations|amount|amounts|budget|estimate price|estimated price)\b/i,
   /\bhow much\b/i,
   /\bkitna\b/i,
+  /\b(kitni|kitne|qeemat|keemat|paisa|paise|rupees|rupay|rs|charges|kharcha|lagat|budget|andaza)\b/i,
+  /(قیمت|لاگت|ریٹ|بجٹ|خرچہ|پیسے|روپے|کتنا|کتنی|کتنے|کوٹ|ڈسکاؤنٹ)/i,
   /\bdiscount\b/i,
   /\bnegotiat/i,
 ];
@@ -54,6 +58,8 @@ const HUMAN_PATTERNS = [
   /\btalk to\b/i,
   /\bcall\b/i,
   /\bwhatsapp\b/i,
+  /\b(insan|banday|support team|team se|call kar|rabta|baat kar)\b/i,
+  /(سپورٹ|ٹیم|انسان|رابطہ|کال|بات)/i,
 ];
 
 const UNCLEAR_PATTERNS = [
@@ -62,6 +68,8 @@ const UNCLEAR_PATTERNS = [
   /\bconfus/i,
   /\bunclear\b/i,
   /\bwrong\b/i,
+  /\b(samajh|samjh|confuse|galat|clear nahi)\b/i,
+  /(سمجھ|غلط|کنفیوز|واضح)/i,
 ];
 
 const TOPIC_KEYWORDS = [
@@ -103,7 +111,132 @@ const TOPIC_KEYWORDS = [
   "height",
   "sqft",
   "square feet",
+  "map",
+  "maps",
+  "architecture",
+  "architect",
+  "ghar",
+  "gahr",
+  "makaan",
+  "makan",
+  "naqsha",
+  "naksha",
+  "designing",
+  "andaza",
+  "rahnamai",
+  "madad",
+  "kamra",
+  "kitchen",
+  "chhat",
+  "darwaza",
+  "khirki",
+  "lohay",
+  "lohe",
+  "جگہ",
+  "گھر",
+  "نقشہ",
+  "ڈیزائن",
+  "انٹیریئر",
+  "آرکیٹیکچر",
+  "اندازہ",
+  "رہنمائی",
+  "کچن",
+  "کمرہ",
+  "چھت",
+  "دروازہ",
+  "کھڑکی",
 ];
+
+function detectLanguage(message: string): CustomerLanguage {
+  const text = message.toLowerCase();
+  if (/[\u0600-\u06ff]/.test(message)) return "urdu";
+  if (
+    /\b(assalam|salam|kia|kya|kiya|mujhe|mujhy|mera|meri|mere|hum|ham|aap|ap|apka|apki|batao|batain|chahiye|chaiye|chahta|chahti|kitna|kitni|kitne|qeemat|keemat|paisa|paise|rate|naqsha|naksha|ghar|gahr|makaan|makan|kamra|chhat|darwaza|khirki|madad|rahnamai|andaza|banwana|karwana)\b/i.test(
+      text,
+    )
+  ) {
+    return "roman_urdu";
+  }
+  return "english";
+}
+
+function localizedReplies(language: CustomerLanguage) {
+  if (language === "urdu") {
+    return {
+      priceHandoff:
+        "قیمت، لاگت، ریٹ، کوٹ، ڈسکاؤنٹ یا بجٹ کے لیے براہِ کرم ہماری سپورٹ ٹیم سے بات کریں۔ وہ آپ کی تفصیلات دیکھ کر کنفرم رقم بتائیں گے۔",
+      supportHandoff:
+        "میں چاہتا ہوں کہ آپ کو درست رہنمائی ملے۔ براہِ کرم ہماری سپورٹ ٹیم سے بات کریں تاکہ وہ آپ کی تفصیلات اچھی طرح دیکھ سکیں۔",
+      humanHandoff:
+        "جی ضرور۔ براہِ کرم سپورٹ ٹیم سے بات کریں، وہ آپ کی درخواست خود دیکھ کر رہنمائی کریں گے۔",
+      welcome:
+        "السلام علیکم، Get Estimates میں خوش آمدید۔\n\nمیں AI Assistant ہوں۔ میں آپ کو سروسز، مطلوبہ تفصیلات، ڈیزائن کیٹیگریز، انٹیریئر ڈیزائننگ، آرکیٹیکچر / گھر کے نقشے، اور ایسٹیمیٹ کی تیاری کے بارے میں رہنمائی دے سکتا ہوں۔\n\nبراہِ کرم بتائیں آپ کو کس چیز میں مدد چاہیے:\n1. ڈیزائن رہنمائی\n2. انٹیریئر ڈیزائننگ\n3. آرکیٹیکچر / گھر کے نقشے\n4. ایسٹیمیٹ کی ضروریات\n5. سپورٹ ٹیم سے بات\n\nقیمت، لاگت، کوٹ، ریٹ، ڈسکاؤنٹ یا بجٹ کے لیے ہماری سپورٹ ٹیم کنفرم رقم بتائے گی۔",
+      measurement:
+        "براہِ کرم کیٹیگری، width، height، material preference، city اور design reference شیئر کریں۔ میں details organize کر دوں گا، اور اصل قیمت سپورٹ ٹیم confirm کرے گی۔",
+      kitchen:
+        "Kitchen cabinets کے لیے براہِ کرم kitchen size، cabinet layout، material preference، hardware preference اور city شیئر کریں۔ میں checklist guide کر دوں گا؛ اصل قیمت سپورٹ ٹیم confirm کرے گی۔",
+      ceiling:
+        "Ceiling work کے لیے room size، ceiling type، lighting requirement، design reference اور city شیئر کریں۔ میں estimate steps guide کر دوں گا؛ اصل قیمت سپورٹ ٹیم confirm کرے گی۔",
+      room:
+        "میں اس space کی planning میں مدد کر سکتا ہوں۔ براہِ کرم اپنا preferred style بتائیں: Modern، Luxury، Minimal، Classic یا Warm wood۔ اگر room size، city، timeline یا reference image ہے تو وہ بھی شیئر کریں؛ اصل قیمت سپورٹ ٹیم confirm کرے گی۔",
+      style:
+        "بہت اچھا choice ہے۔ براہِ کرم بتائیں یہ style کس space/category کے لیے چاہیے، جیسے ceiling، kitchen cabinets، wardrobe، gate، door، safety grill یا room design۔ Measurements، city اور reference image بھی شیئر کر سکتے ہیں؛ اصل قیمت سپورٹ ٹیم confirm کرے گی۔",
+      fabrication:
+        "براہِ کرم width، height، material، design reference، finish اور city شیئر کریں۔ میں request prepare کرنے میں مدد کروں گا، اور confirmed price سپورٹ ٹیم دے گی۔",
+      onTopic:
+        "میں آپ کی project details collect کرنے اور estimate process سمجھانے میں مدد کر سکتا ہوں۔ براہِ کرم category، measurements، material preference، design reference، city اور timeline شیئر کریں۔ اصل قیمت سپورٹ ٹیم confirm کرے گی۔",
+    };
+  }
+
+  if (language === "roman_urdu") {
+    return {
+      priceHandoff:
+        "Price, cost, rate, quote, discount ya budget ke liye please hamari Support Team se baat karein. Woh aapki details review karke confirmed amount share karegi.",
+      supportHandoff:
+        "Main chahta hoon ke aapko sahi help mile. Please hamari Support Team se baat karein taake woh aapki details properly review kar sakein.",
+      humanHandoff:
+        "Bilkul. Please Support Team se baat karein, woh aapki request personally review karke guide karenge.",
+      welcome:
+        "Assalam-o-Alaikum aur Get Estimates mein welcome.\n\nMain AI Assistant hoon. Main aapko services, required details, design categories, interior designing, architecture / house maps, aur estimate preparation ke baare mein guide kar sakta hoon.\n\nPlease batayein aapko kis cheez mein help chahiye:\n1. Design guidance\n2. Interior designing\n3. Architecture / house maps\n4. Estimate requirements\n5. Support Team se baat\n\nPrice, cost, quote, rate, discount ya budget ke liye hamari Support Team confirmed amount share karegi.",
+      measurement:
+        "Please category, width, height, material preference, city aur design reference share karein. Main details organize kar dunga, aur real price Support Team confirm karegi.",
+      kitchen:
+        "Kitchen cabinets ke liye please kitchen size, cabinet layout, material preference, hardware preference aur city share karein. Main checklist guide kar dunga; real price Support Team confirm karegi.",
+      ceiling:
+        "Ceiling work ke liye room size, ceiling type, lighting requirement, design reference aur city share karein. Main estimate steps guide kar dunga; real price Support Team confirm karegi.",
+      room:
+        "Main is space ki planning mein help kar sakta hoon. Please apna preferred style batayein: Modern, Luxury, Minimal, Classic, ya Warm wood. Agar room size, city, timeline ya reference image hai to woh bhi share karein; real price Support Team confirm karegi.",
+      style:
+        "Great choice. Please batayein ye style kis space/category ke liye chahiye, jaise ceiling, kitchen cabinets, wardrobe, gate, door, safety grill, ya room design. Measurements, city aur reference image bhi share kar sakte hain; real price Support Team confirm karegi.",
+      fabrication:
+        "Please width, height, material, design reference, finish aur city share karein. Main request prepare karne mein help karunga, aur confirmed price Support Team degi.",
+      onTopic:
+        "Main aapki project details collect karne aur estimate process samjhane mein help kar sakta hoon. Please category, measurements, material preference, design reference, city aur timeline share karein. Real price Support Team confirm karegi.",
+    };
+  }
+
+  return {
+    priceHandoff: PRICE_HANDOFF_REPLY,
+    supportHandoff: SUPPORT_HANDOFF_REPLY,
+    humanHandoff:
+      "Sure. Please talk to our Support Team so they can review your request and guide you personally.",
+    welcome: WELCOME_REPLY,
+    measurement:
+      "Please share the category, width, height, material preference, city, and any design reference. I can help organize these details, and the Support Team will confirm the real price.",
+    kitchen:
+      "For kitchen cabinets, please share your kitchen size, cabinet layout, material preference, hardware preference, and city. I can guide the checklist; the Support Team will confirm the real price.",
+    ceiling:
+      "For ceiling work, please share room size, ceiling type, lighting needs, design reference, and city. I can guide the estimate steps; the Support Team will confirm the real price.",
+    room:
+      "I can help plan this space. Please share the style you prefer, such as Modern, Luxury, Minimal, Classic, or Warm wood. If you know the room size, city, timeline, and any reference image, I can organize the details; the Support Team will confirm the real price.",
+    style:
+      "Great choice. Please share the space or category you want in this style, like ceiling, kitchen cabinets, wardrobe, gate, door, safety grill, or room design. If you have measurements, city, and a reference image, I can organize the request; the Support Team will confirm the real price.",
+    fabrication:
+      "Please share width, height, material, design reference, finish, and city. I can help prepare the request, and the Support Team will give the confirmed price.",
+    onTopic:
+      "I can help collect your project details and explain the estimate process. Please share the category, measurements, material preference, design reference, city, and timeline. The Support Team will confirm the real price.",
+  };
+}
 
 function jsonResponse(body: unknown, init: ResponseInit = {}) {
   return new Response(JSON.stringify(body), {
@@ -123,14 +256,19 @@ function includesPattern(message: string, patterns: RegExp[]) {
   return patterns.some((pattern) => pattern.test(message));
 }
 
-function withFirstTimeWelcome(reply: string): string {
+function withFirstTimeWelcome(reply: string, message = ""): string {
+  const welcomeReply = getWelcomeReplyForMessage(message);
   const trimmedReply = reply.trim();
-  if (!trimmedReply || trimmedReply === WELCOME_REPLY) return WELCOME_REPLY;
-  return `${WELCOME_REPLY}\n\n${trimmedReply}`;
+  if (!trimmedReply || trimmedReply === welcomeReply) return welcomeReply;
+  return `${welcomeReply}\n\n${trimmedReply}`;
+}
+
+function getWelcomeReplyForMessage(message: string): string {
+  return localizedReplies(detectLanguage(message)).welcome;
 }
 
 function isGreeting(message: string) {
-  return /^(hi|hello|hey|salam|assalam|help|thanks?|thank you|ok|okay)\b/i.test(
+  return /^(hi|hello|hey|salam|assalam|help|thanks?|thank you|ok|okay|aoa|asalam|اسلام|السلام|سلام|مدد)\b/i.test(
     message.trim(),
   );
 }
@@ -142,19 +280,32 @@ function isOnTopic(message: string) {
 
 function getFallbackGuidance(message: string): string {
   const text = message.toLowerCase();
+  const replies = localizedReplies(detectLanguage(message));
 
-  if (isGreeting(text)) return WELCOME_REPLY;
+  if (isGreeting(text)) return replies.welcome;
 
-  if (text.includes("measurement") || text.includes("size") || text.includes("sqft")) {
-    return "Please share the category, width, height, material preference, city, and any design reference. I can help organize these details, and the Support Team will confirm the real price.";
+  if (
+    text.includes("measurement") ||
+    text.includes("size") ||
+    text.includes("sqft") ||
+    text.includes("nap") ||
+    text.includes("measurement") ||
+    /ناپ|سائز|فٹ|پیمائش/.test(message)
+  ) {
+    return replies.measurement;
   }
 
-  if (text.includes("kitchen") || text.includes("cabinet")) {
-    return "For kitchen cabinets, please share your kitchen size, cabinet layout, material preference, hardware preference, and city. I can guide the checklist; the Support Team will confirm the real price.";
+  if (
+    text.includes("kitchen") ||
+    text.includes("cabinet") ||
+    text.includes("kitchen cabinet") ||
+    /کچن|کیبنٹ/.test(message)
+  ) {
+    return replies.kitchen;
   }
 
-  if (text.includes("ceiling")) {
-    return "For ceiling work, please share room size, ceiling type, lighting needs, design reference, and city. I can guide the estimate steps; the Support Team will confirm the real price.";
+  if (text.includes("ceiling") || text.includes("chhat") || /چھت|سیلنگ/.test(message)) {
+    return replies.ceiling;
   }
 
   if (
@@ -164,8 +315,10 @@ function getFallbackGuidance(message: string): string {
     text.includes("dining") ||
     text.includes("office") ||
     text.includes("room design")
+    || text.includes("kamra")
+    || /کمرہ|روم|بیڈروم|لیونگ روم/.test(message)
   ) {
-    return "I can help plan this space. Please share the style you prefer, such as Modern, Luxury, Minimal, Classic, or Warm wood. If you know the room size, city, timeline, and any reference image, I can organize the details; the Support Team will confirm the real price.";
+    return replies.room;
   }
 
   if (
@@ -175,29 +328,47 @@ function getFallbackGuidance(message: string): string {
     text.includes("classic") ||
     text.includes("warm wood") ||
     text.includes("style")
+    || text.includes("andaaz")
+    || text.includes("design")
+    || /انداز|اسٹائل|ڈیزائن/.test(message)
   ) {
-    return "Great choice. Please share the space or category you want in this style, like ceiling, kitchen cabinets, wardrobe, gate, door, safety grill, or room design. If you have measurements, city, and a reference image, I can organize the request; the Support Team will confirm the real price.";
+    return replies.style;
   }
 
-  if (text.includes("gate") || text.includes("door") || text.includes("grill")) {
-    return "Please share width, height, material, design reference, finish, and city. I can help prepare the request, and the Support Team will give the confirmed price.";
+  if (
+    text.includes("gate") ||
+    text.includes("door") ||
+    text.includes("grill") ||
+    text.includes("darwaza") ||
+    text.includes("khirki") ||
+    /گیٹ|دروازہ|گرل|کھڑکی/.test(message)
+  ) {
+    return replies.fabrication;
   }
 
   if (isOnTopic(text)) {
-    return "I can help collect your project details and explain the estimate process. Please share the category, measurements, material preference, design reference, city, and timeline. The Support Team will confirm the real price.";
+    return replies.onTopic;
   }
 
-  return SUPPORT_HANDOFF_REPLY;
+  return replies.supportHandoff;
 }
 
 async function getAiGuidance(message: string, env: Env): Promise<string | null> {
   if (!env.AI) return null;
+  const language = detectLanguage(message);
+  const languageInstruction =
+    language === "urdu"
+      ? "Reply in Urdu script because the customer used Urdu."
+      : language === "roman_urdu"
+        ? "Reply in Roman Urdu because the customer used Roman Urdu."
+        : "Reply in English because the customer used English.";
 
   const prompt = [
     "You are the Get Estimates AI Assistant.",
     "You support homeowners with project estimate preparation.",
     "Never give exact, final, confirmed, or real prices.",
     "If exact price is requested, say the Support Team will confirm.",
+    languageInstruction,
     "Ask for category, measurements, material, city, design reference, and timeline when useful.",
     `Customer message: ${message}`,
   ].join("\n");
@@ -208,7 +379,7 @@ async function getAiGuidance(message: string, env: Env): Promise<string | null> 
         {
           role: "system",
           content:
-            "Follow Get Estimates policy. AI Assistant gives guidance only. Support Team gives real prices.",
+            "Follow Get Estimates policy. AI Assistant gives guidance only. Support Team gives real prices. Always reply in the same language/script the customer used.",
         },
         { role: "user", content: prompt },
       ],
@@ -224,11 +395,12 @@ async function getAiGuidance(message: string, env: Env): Promise<string | null> 
 
 async function decideReply(message: string, env: Env): Promise<ChatDecision> {
   const trimmed = message.trim();
+  const replies = localizedReplies(detectLanguage(trimmed));
 
   if (!trimmed) {
     return {
       mode: "Support Team",
-      reply: SUPPORT_HANDOFF_REPLY,
+      reply: replies.supportHandoff,
       handoff: true,
       reason: "empty_message",
     };
@@ -237,7 +409,7 @@ async function decideReply(message: string, env: Env): Promise<ChatDecision> {
   if (includesPattern(trimmed, PRICE_PATTERNS)) {
     return {
       mode: "Support Team",
-      reply: PRICE_HANDOFF_REPLY,
+      reply: replies.priceHandoff,
       handoff: true,
       reason: "real_price_requested",
     };
@@ -246,7 +418,7 @@ async function decideReply(message: string, env: Env): Promise<ChatDecision> {
   if (includesPattern(trimmed, HUMAN_PATTERNS)) {
     return {
       mode: "Support Team",
-      reply: "Sure. Please talk to our Support Team so they can review your request and guide you personally.",
+      reply: replies.humanHandoff,
       handoff: true,
       reason: "human_requested",
     };
@@ -255,7 +427,7 @@ async function decideReply(message: string, env: Env): Promise<ChatDecision> {
   if (includesPattern(trimmed, UNCLEAR_PATTERNS)) {
     return {
       mode: "Support Team",
-      reply: SUPPORT_HANDOFF_REPLY,
+      reply: replies.supportHandoff,
       handoff: true,
       reason: "understanding_failed",
     };
@@ -264,7 +436,7 @@ async function decideReply(message: string, env: Env): Promise<ChatDecision> {
   if (isGreeting(trimmed)) {
     return {
       mode: "AI Assistant",
-      reply: WELCOME_REPLY,
+      reply: replies.welcome,
       handoff: false,
       reason: "greeting",
     };
@@ -273,7 +445,7 @@ async function decideReply(message: string, env: Env): Promise<ChatDecision> {
   if (!isGreeting(trimmed) && !isOnTopic(trimmed)) {
     return {
       mode: "Support Team",
-      reply: SUPPORT_HANDOFF_REPLY,
+      reply: replies.supportHandoff,
       handoff: true,
       reason: "off_topic_or_low_confidence",
     };
@@ -601,7 +773,7 @@ async function handleWhatChimpWebhook(request: Request, env: Env) {
   const decision = await decideReply(incoming.text, env);
   const firstContact = await isFirstWhatChimpContact(incoming);
   if (firstContact) {
-    decision.reply = withFirstTimeWelcome(decision.reply);
+    decision.reply = withFirstTimeWelcome(decision.reply, incoming.text);
     decision.reason = `first_contact_${decision.reason}`;
   }
   const assignment = await assignWhatChimpSupportTeam(env, incoming, decision);
@@ -645,7 +817,7 @@ async function handleChatApi(request: Request, env: Env) {
   const firstContact =
     !Array.isArray(payload.history) || payload.history.length === 0;
   if (firstContact) {
-    decision.reply = withFirstTimeWelcome(decision.reply);
+    decision.reply = withFirstTimeWelcome(decision.reply, message);
     decision.reason = `first_contact_${decision.reason}`;
   }
 

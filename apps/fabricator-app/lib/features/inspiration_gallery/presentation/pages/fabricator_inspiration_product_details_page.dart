@@ -7,6 +7,7 @@ import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/images/firestore_preview_aspect_ratio.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_product_details.dart';
+import 'package:app/features/inspiration_gallery/domain/support/inspiration_description_html.dart';
 import 'package:app/features/inspiration_gallery/presentation/cubit/inspiration_product_details_cubit.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_back_title_header_row.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
@@ -488,7 +489,10 @@ class _FabricatorInspirationProductDetailsPageState
   }
 
   TextSpan _buildDescriptionTextSpan(String text, TextStyle textStyle) {
-    final html = w.descriptionHtml.trim();
+    final html = adaptiveInspirationDescriptionHtml(
+      html: w.descriptionHtml,
+      text: text,
+    ).trim();
     if (html.isEmpty) {
       return TextSpan(
         style: textStyle,

@@ -47,5 +47,17 @@ Premium **wardrobe** design.
         '<p>Use moisture-resistant board.</p>',
       );
     });
+
+    test('repairs legacy headings and escaped HTML', () {
+      expect(
+        adaptiveInspirationDescriptionHtml(
+          html:
+              '&lt;h&gt;Description&lt;/h&gt;'
+              '<p>Body copy.</p><p>**Recommendation**</p>',
+        ),
+        '<h3>Description</h3><p>Body copy.</p>'
+        '<h3>Recommendation</h3>',
+      );
+    });
   });
 }
