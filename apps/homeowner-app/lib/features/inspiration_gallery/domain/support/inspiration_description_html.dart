@@ -8,7 +8,7 @@ String adaptiveInspirationDescriptionHtml({
   String html = '',
   String text = '',
 }) {
-  final htmlCandidate = html.trim();
+  final htmlCandidate = _repairLegacyDescriptionHtml(html.trim());
   if (_containsHtmlElement(htmlCandidate)) return htmlCandidate;
 
   final source = htmlCandidate.isNotEmpty ? htmlCandidate : text.trim();
@@ -74,6 +74,39 @@ String adaptiveInspirationDescriptionHtml({
   flushParagraph();
   flushList();
   return blocks.join();
+}
+
+String _repairLegacyDescriptionHtml(String value) {
+  if (value.isEmpty) return value;
+  var repaired = value.replaceAllMapped(
+    RegExp(
+      r'&lt;\s*(/?)\s*(h|h[1-6]|p|ul|ol|li|strong|b|em|i|u|br)(\s+[^&]*?)?\s*/?\s*&gt;',
+      caseSensitive: false,
+    ),
+    (match) =>
+        '<${match.group(1) ?? ''}${match.group(2) ?? ''}${match.group(3) ?? ''}>',
+  );
+  repaired = repaired
+      .replaceAll(RegExp(r'<\s*h\s*>', caseSensitive: false), '<h3>')
+      .replaceAll(RegExp(r'<\s*/\s*h\s*>', caseSensitive: false), '</h3>');
+  if (!_containsHtmlElement(repaired)) return repaired;
+  repaired = repaired.replaceAllMapped(
+    RegExp(
+      r'<p\b[^>]*>\s*(?:\*\*|__)(.+?)(?:\*\*|__)\s*</p>',
+      caseSensitive: false,
+      dotAll: true,
+    ),
+    (match) => '<h3>${match.group(1)!.trim()}</h3>',
+  );
+  repaired = repaired.replaceAllMapped(
+    RegExp(r'^\s*#{1,6}\s+(.+?)\s*#*\s*$', multiLine: true),
+    (match) => '<h3>${match.group(1)!.trim()}</h3>',
+  );
+  repaired = repaired.replaceAllMapped(
+    RegExp(r'^\s*(?:\*\*|__)(.+?)(?:\*\*|__)\s*$', multiLine: true),
+    (match) => '<h3>${match.group(1)!.trim()}</h3>',
+  );
+  return repaired;
 }
 
 bool _containsHtmlElement(String value) {
