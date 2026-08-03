@@ -266,7 +266,6 @@ class InspirationRepository {
         categoryId: categoryId,
         subCategoryId: subCategoryId,
       );
-      final displayTags = readStringList(data['displayTags']);
       if (skipArchitectureRows &&
           inspirationRowIsArchitectureCategory(
             categoryId: categoryId,
@@ -286,12 +285,8 @@ class InspirationRepository {
         categoryId: categoryId,
         subCategoryId: subCategoryId,
         allTags: allTags,
-        tag: displayTags.isNotEmpty
-            ? displayTags.first
-            : subCategory.isNotEmpty
-            ? subCategory
-            : category,
-        displayTags: displayTags,
+        tag: subCategory.isNotEmpty ? subCategory : category,
+        displayTags: const <String>[],
         description: (data['descriptionText'] ?? data['description'] ?? '')
             .toString()
             .trim(),

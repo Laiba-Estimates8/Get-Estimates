@@ -255,7 +255,6 @@ InspirationGalleryItemModel? mapInspirationGalleryDocument(
   final categoryId = (data['categoryId'] ?? '').toString().trim();
   final subCategory = (data['subCategory'] ?? '').toString().trim();
   final subCategoryId = (data['subCategoryId'] ?? '').toString().trim();
-  final rawDisplayTags = readStringList(data['displayTags']);
   final allTags = collectAllTags(data);
 
   return InspirationGalleryItemModel(
@@ -263,9 +262,9 @@ InspirationGalleryItemModel? mapInspirationGalleryDocument(
     title: title.isEmpty
         ? '${isProductDocument ? 'Product' : 'Design'} ${documentId.substring(0, documentId.length >= 6 ? 6 : documentId.length)}'
         : title,
-    tag: extractPrimaryTag(rawDisplayTags, rawDisplayTags),
+    tag: extractPrimaryTag(const <String>[], const <String>[]),
     allTags: allTags,
-    displayTags: inspirationUserVisibleTags(rawDisplayTags),
+    displayTags: const <String>[],
     description: (data['description'] ?? '').toString().trim(),
     descriptionHtml:
         (data['descriptionHtml'] ??

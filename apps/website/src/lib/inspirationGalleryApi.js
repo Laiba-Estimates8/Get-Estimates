@@ -563,7 +563,10 @@ function mapFirestoreDocument(doc, index) {
   if (!hero.displayUri) return null;
 
   const rawTags = readStringList(fields.tags);
-  const visibleTags = readStringList(fields.displayTags).filter(isUserVisibleTag);
+  const storedDisplayTags = readStringList(fields.displayTags).filter(isUserVisibleTag);
+  const visibleTags = storedDisplayTags.length
+    ? storedDisplayTags
+    : rawTags.filter(isUserVisibleTag);
   const categoryId = fields.categoryId?.toString().trim() ?? "";
   const subCategoryId = fields.subCategoryId?.toString().trim() ?? "";
   const category = fields.category?.toString().trim() ?? "";
@@ -628,7 +631,10 @@ function mapProductGalleryDocument(doc, index) {
   if (galleryImageUrls.length === 0) return null;
 
   const rawTags = readStringList(fields.tags);
-  const visibleTags = readStringList(fields.displayTags).filter(isUserVisibleTag);
+  const storedDisplayTags = readStringList(fields.displayTags).filter(isUserVisibleTag);
+  const visibleTags = storedDisplayTags.length
+    ? storedDisplayTags
+    : rawTags.filter(isUserVisibleTag);
   const categoryId = fields.categoryId?.toString().trim() ?? "";
   const subCategoryId = fields.subCategoryId?.toString().trim() ?? "";
   const category = fields.category?.toString().trim() ?? "";
@@ -692,7 +698,12 @@ function mapProductDocument(doc, fallbackId = "") {
     description: descriptionText,
     descriptionText,
     descriptionHtml: normalizeDescriptionHtml(fields.descriptionHtml, descriptionText),
-    tags: normalizeTags(fields.displayTags),
+    tags: (() => {
+      const displayTags = normalizeTags(fields.displayTags).filter(isUserVisibleTag);
+      return displayTags.length
+        ? displayTags
+        : normalizeTags(fields.tags).filter(isUserVisibleTag);
+    })(),
     imageUrls,
     markupImageUrlsByImage: collectMarkupUris(fields, imageUrls),
   };
