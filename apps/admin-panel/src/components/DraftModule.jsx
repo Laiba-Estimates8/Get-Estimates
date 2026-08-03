@@ -328,7 +328,6 @@ export default function DraftModule() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [taxonomy, setTaxonomy] = useState(null);
-  const selectAllFilteredRef = useRef(null);
   const draftLoadGenerationRef = useRef(0);
   const draftLoadMoreRef = useRef(null);
   const [visibleDraftCount, setVisibleDraftCount] = useState(INITIAL_DRAFT_RENDER_ITEMS);
@@ -537,12 +536,6 @@ export default function DraftModule() {
     return filteredDrafts.filter((item) => set.has(item.id));
   }, [filteredDrafts, selectedIds]);
 
-  const filteredSelectedCount = useMemo(() =>
-    filteredDrafts.reduce((acc, item) => acc + (selectedIds[item.id] ? 1 : 0), 0),
-    [filteredDrafts, selectedIds],
-  );
-
-  const allFilteredSelected = filteredDrafts.length > 0 && filteredSelectedCount === filteredDrafts.length;
   const selectionCount = selectedDrafts.length;
   const hasActiveFilters = searchQuery.trim() || selectedCategory !== "all";
 
@@ -565,12 +558,6 @@ export default function DraftModule() {
   }, [filteredDrafts.length, items, selectionCount, totalDraftCount]);
 
   useEffect(() => {
-    const el = selectAllFilteredRef.current;
-    if (!el) return;
-    el.indeterminate = filteredSelectedCount > 0 && filteredSelectedCount < filteredDrafts.length;
-  }, [filteredSelectedCount, filteredDrafts.length]);
-
-  useEffect(() => {
     const valid = new Set(items.map((item) => item.id));
     setSelectedIds((prev) => {
       let changed = false;
@@ -586,17 +573,6 @@ export default function DraftModule() {
   }, [items]);
 
   const clearSelection = useCallback(() => setSelectedIds({}), []);
-
-  const toggleSelectAllFiltered = useCallback((checked) => {
-    setSelectedIds((prev) => {
-      const next = { ...prev };
-      for (const item of filteredDrafts) {
-        if (checked) next[item.id] = true;
-        else delete next[item.id];
-      }
-      return next;
-    });
-  }, [filteredDrafts]);
 
   const toggleRowSelected = useCallback((rowId, checked) => {
     setSelectedIds((prev) => {
@@ -1222,18 +1198,7 @@ export default function DraftModule() {
       </div>
 
       {filteredDrafts.length > 0 ? (
-        <div className="draft-luxury-selection mt-4 flex flex-col gap-3 rounded-2xl border px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-          <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-[var(--admin-text)]">
-            <input
-              ref={selectAllFilteredRef}
-              type="checkbox"
-              className="h-4 w-4 shrink-0 rounded border-[var(--admin-border)]"
-              checked={allFilteredSelected}
-              onChange={(e) => toggleSelectAllFiltered(e.target.checked)}
-            />
-            <span>Select all in view ({filteredDrafts.length})</span>
-          </label>
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="draft-luxury-selection mt-4 flex flex-wrap items-center justify-end gap-2 rounded-2xl border px-4 py-3">
             {selectionCount > 0 ? (
               <>
                 <span className="text-sm text-[var(--admin-text-muted)]">{selectionCount} selected</span>
@@ -1260,7 +1225,6 @@ export default function DraftModule() {
             ) : (
               <span className="text-sm text-[var(--admin-text-muted)]">Select rows for bulk publish or deletion</span>
             )}
-          </div>
         </div>
       ) : null}
 
