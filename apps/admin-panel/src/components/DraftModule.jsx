@@ -29,6 +29,10 @@ import {
 } from "../data/draftCategoryDisplayTags.js";
 import { toFriendlyError } from "../utils/format";
 import {
+  draftCategoryRequiresSubcategory,
+  validateDraftPublishSubcategory,
+} from "../utils/draftPublishValidation";
+import {
   WINDOW_DRAFT_GEORGIAN_DESIGNS,
   WINDOW_DRAFT_GLAZING_OPTIONS,
   WINDOW_DRAFT_SUBCATEGORIES,
@@ -72,6 +76,22 @@ function parseDraftTagsText(value) {
 
 function normalizeDraftFilterText(value) {
   return String(value ?? "").trim().toLowerCase();
+}
+
+function draftPublishCategoryId(item) {
+  if (isWindowsDraft(item)) return "windows";
+  const storedCategoryId = String(item?.categoryId ?? "").trim();
+  const promotedCategory =
+    homeownerPromotedCategoryForRow(item) ||
+    homeownerPromotedCategoryForStorage(storedCategoryId, item?.subCategoryId || "");
+  return promotedCategory?.categoryId || storedCategoryId;
+}
+
+function draftPublishSubcategoryMissing(item) {
+  return validateDraftPublishSubcategory({
+    categoryId: draftPublishCategoryId(item),
+    subCategoryId: item?.subCategoryId,
+  });
 }
 
 function draftCategoryTokens(...values) {
@@ -697,6 +717,10 @@ export default function DraftModule() {
   const handleSave = async (publishImmediate = false) => {
     if (!editItem) return;
     const editingWindows = editForm.categoryId === "windows";
+    const subcategoryValidation = validateDraftPublishSubcategory({
+      categoryId: editForm.categoryId,
+      subCategoryId: editForm.subCategoryId,
+    });
     const windowValidation = editingWindows
       ? validateWindowDraftOptions({
           subCategoryId: editForm.subCategoryId,
@@ -707,8 +731,9 @@ export default function DraftModule() {
           meshAvailability: editForm.windowMesh,
         })
       : [];
-    if (publishImmediate && windowValidation.length) {
-      setEditValidationError(`Complete before publishing: ${windowValidation.join(", ")}.`);
+    const publishValidation = [...new Set([...subcategoryValidation, ...windowValidation])];
+    if (publishImmediate && publishValidation.length) {
+      setEditValidationError(`Complete before publishing: ${publishValidation.join(", ")}.`);
       return;
     }
     setSaving(true);
@@ -848,6 +873,11 @@ export default function DraftModule() {
   };
 
   const handlePublishDirect = async (item) => {
+    if (draftPublishSubcategoryMissing(item).length) {
+      handleEditClick(item);
+      setEditValidationError("Select a subcategory before approving and publishing this design.");
+      return;
+    }
     if (isWindowsDraft(item)) {
       handleEditClick(item);
       setEditValidationError("Review and complete the required Window options before publishing.");
@@ -872,6 +902,12 @@ export default function DraftModule() {
   const handleBulkPublish = async () => {
     const rows = selectedDrafts;
     if (!rows.length) return;
+    const missingSubcategoryDraft = rows.find((row) => draftPublishSubcategoryMissing(row).length);
+    if (missingSubcategoryDraft) {
+      handleEditClick(missingSubcategoryDraft);
+      setEditValidationError("Select a subcategory before approving and publishing this design.");
+      return;
+    }
     const windowDraft = rows.find(isWindowsDraft);
     if (windowDraft) {
       handleEditClick(windowDraft);
@@ -1036,6 +1072,19 @@ export default function DraftModule() {
       meshAvailability: editForm.windowMesh,
     });
   }, [editForm]);
+
+  const subcategoryPublishMissing = useMemo(
+    () => validateDraftPublishSubcategory({
+      categoryId: editForm.categoryId,
+      subCategoryId: editForm.subCategoryId,
+    }),
+    [editForm.categoryId, editForm.subCategoryId],
+  );
+
+  const editPublishMissing = useMemo(
+    () => [...new Set([...subcategoryPublishMissing, ...windowPublishMissing])],
+    [subcategoryPublishMissing, windowPublishMissing],
+  );
 
   const previewImages = useMemo(() => {
     if (!previewItem) return [];
@@ -1533,7 +1582,7 @@ export default function DraftModule() {
 
                 <div className="space-y-1.5">
                   <label className="block text-xs font-bold text-[var(--admin-text-muted)] uppercase tracking-wider">
-                    Subcategory {editForm.categoryId === "windows" ? <span className="text-red-600">*</span> : null}
+                    Subcategory {draftCategoryRequiresSubcategory(editForm.categoryId) ? <span className="text-red-600">*</span> : null}
                   </label>
                   <select
                     value={editForm.subCategoryId}
@@ -1554,6 +1603,12 @@ export default function DraftModule() {
                   </select>
                 </div>
               </div>
+
+              {editForm.categoryId !== "windows" && subcategoryPublishMissing.length ? (
+                <p className="m-0 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+                  Required before publishing: Subcategory.
+                </p>
+              ) : null}
 
               {editForm.categoryId === "windows" ? (
                 <section className="space-y-5 rounded-2xl border border-[rgba(79,150,114,0.28)] bg-[rgba(79,150,114,0.06)] p-4">
@@ -1889,7 +1944,7 @@ export default function DraftModule() {
                 type="button"
                 onClick={() => handleSave(true)}
                 className="btn btn-accent px-6 py-2.5 font-bold transition order-1 text-center"
-                disabled={saving || (editForm.categoryId === "windows" && windowPublishMissing.length > 0)}
+                disabled={saving || editPublishMissing.length > 0}
               >
                 {saving ? "Publishing..." : "Approve & Publish Live"}
               </button>
