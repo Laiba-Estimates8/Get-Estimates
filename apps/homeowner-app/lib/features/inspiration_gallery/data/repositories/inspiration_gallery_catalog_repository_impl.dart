@@ -260,7 +260,7 @@ class InspirationGalleryCatalogRepositoryImpl
           : title,
       tag: _extractPrimaryTag(data),
       allTags: allTags,
-      displayTags: const <String>[],
+      displayTags: InspirationRepository.readDisplayTags(data),
       description: (data['descriptionText'] ?? data['description'] ?? '')
           .toString()
           .trim(),

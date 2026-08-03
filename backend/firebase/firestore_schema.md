@@ -116,6 +116,27 @@ Grouped parent tags, `wardrobe_subcat:*`, `wardrobe_flow:*`, and
 `railings_line:*` must not be written by current publishers. Legacy records
 containing them remain readable during migration.
 
+### Inspiration Gallery visible-tag vocabulary
+
+`categoryTags` is the shared visible-tag list selected in Admin and consumed
+unchanged by the Website, Homeowner app, and Fabricator app. `displayTags` is a
+read-only compatibility fallback. `searchKeywords` participates in discovery
+but must never be rendered as a visible chip.
+
+The maintained vocabulary follows the supplied `tags.docx`. Railings and
+Safety Grills additionally use these approved lists:
+
+- Railings: `Modern Railing`, `Minimalist Railing`, `MS Railing`,
+  `Wrought Iron Railing`, `Staircase Design`, `Terrace Railing`,
+  `Balcony Railing`, `Glass Stair Railing`, `Glass Terrace Railing`,
+  `Glass Railing`.
+- Safety Grills: `Safety Grill`, `Window Grill`, `Iron Grill`, `Metal Grill`,
+  `Modern Grill`, `Safety Grill Design`, `Window Safety Grill`,
+  `Safety Grill Pakistan`, `CNC Safety Grill`, `Wrought Iron Grill`.
+
+The legacy category inputs `grill` and `grills` always canonicalize to
+`safety_grills`; they must never resolve to the Railings category.
+
 Required indexes:
 
 - `inspiration_gallery(category, createdAt desc)`

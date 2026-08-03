@@ -708,3 +708,20 @@ What changed:
 Why:
 
 - a new environment must be able to persist the complete Material Pricing V2 document without requiring a manually seeded record
+
+## 2026-08-03 - Cross-App Inspiration Tag Vocabulary
+
+- `schema_version`: `2026.08.03.1`
+- no Firestore rule, index, or Storage policy change
+
+What changed:
+
+- defined `categoryTags` as the shared visible-tag contract for Admin, Website, Homeowner, and Fabricator
+- retained `displayTags` only as a compatibility fallback and `searchKeywords` as search-only metadata
+- added the approved Railings and Safety Grills vocabularies
+- defined `grill` and `grills` as aliases of `safety_grills`
+
+Why:
+
+- every client must display and filter with the same admin-selected taxonomy
+- safety-grill products must not be classified as Railings

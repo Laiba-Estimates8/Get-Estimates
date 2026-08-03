@@ -39,6 +39,11 @@ import {
 } from "../utils/windowDraftMetadata";
 
 const INITIAL_DRAFT_FETCH_ITEMS = 120;
+const INITIAL_DRAFT_RENDER_ITEMS = 36;
+const DRAFT_RENDER_BATCH_SIZE = 36;
+const DRAFT_CACHE_TTL_MS = 5 * 60 * 1000;
+
+let draftListCache = { items: [], total: null, cachedAt: 0 };
 
 function moveDraftImageOrder(list, fromIndex, toIndex) {
   if (fromIndex === toIndex) return list;
@@ -290,9 +295,14 @@ function DraftEditImageThumbnails({ urls, disabled, onReorder }) {
 }
 
 export default function DraftModule() {
-  const [items, setItems] = useState([]);
-  const [totalDraftCount, setTotalDraftCount] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const hasFreshDraftCacheRef = useRef(
+    draftListCache.items.length > 0 && Date.now() - draftListCache.cachedAt < DRAFT_CACHE_TTL_MS,
+  );
+  const [items, setItems] = useState(() => (hasFreshDraftCacheRef.current ? draftListCache.items : []));
+  const [totalDraftCount, setTotalDraftCount] = useState(() =>
+    hasFreshDraftCacheRef.current ? draftListCache.total : null,
+  );
+  const [loading, setLoading] = useState(() => !hasFreshDraftCacheRef.current);
   const [error, setError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
@@ -300,6 +310,8 @@ export default function DraftModule() {
   const [taxonomy, setTaxonomy] = useState(null);
   const selectAllFilteredRef = useRef(null);
   const draftLoadGenerationRef = useRef(0);
+  const draftLoadMoreRef = useRef(null);
+  const [visibleDraftCount, setVisibleDraftCount] = useState(INITIAL_DRAFT_RENDER_ITEMS);
   const [selectedIds, setSelectedIds] = useState({});
   const [editItem, setEditItem] = useState(null);
   const [previewItem, setPreviewItem] = useState(null);
@@ -329,13 +341,14 @@ export default function DraftModule() {
 
   // Fetch all drafts and taxonomy on mount
   useEffect(() => {
-    loadDrafts();
+    loadDrafts({ showLoading: !hasFreshDraftCacheRef.current });
     loadTaxonomy();
   }, []);
 
-  const loadDrafts = async () => {
+  const loadDrafts = async (options = {}) => {
+    const showLoading = options?.showLoading !== false;
     const loadGeneration = ++draftLoadGenerationRef.current;
-    setLoading(true);
+    if (showLoading) setLoading(true);
     setError("");
     try {
       const [draftCount, initialDrafts] = await Promise.all([
@@ -363,6 +376,10 @@ export default function DraftModule() {
       if (loadGeneration === draftLoadGenerationRef.current) setLoading(false);
     }
   };
+
+  useEffect(() => {
+    draftListCache = { items, total: totalDraftCount, cachedAt: Date.now() };
+  }, [items, totalDraftCount]);
 
   const loadTaxonomy = async () => {
     try {
@@ -433,6 +450,34 @@ export default function DraftModule() {
       return matchesCategory && matchesSearch;
     });
   }, [items, selectedCategory, searchQuery, taxonomy]);
+
+  const visibleDrafts = useMemo(
+    () => filteredDrafts.slice(0, visibleDraftCount),
+    [filteredDrafts, visibleDraftCount],
+  );
+
+  useEffect(() => {
+    setVisibleDraftCount(INITIAL_DRAFT_RENDER_ITEMS);
+  }, [searchQuery, selectedCategory]);
+
+  useEffect(() => {
+    const target = draftLoadMoreRef.current;
+    if (!target || visibleDraftCount >= filteredDrafts.length || typeof IntersectionObserver === "undefined") {
+      return undefined;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisibleDraftCount((count) =>
+            Math.min(filteredDrafts.length, count + DRAFT_RENDER_BATCH_SIZE),
+          );
+        }
+      },
+      { rootMargin: "700px 0px" },
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [filteredDrafts.length, visibleDraftCount]);
 
   const categoryFilterOptions = useMemo(() => {
     const options = [];
@@ -933,8 +978,10 @@ export default function DraftModule() {
     setSuccessMsg("");
     try {
       await deleteProductDraft(item.sourceDocId, item.storagePath);
+      draftLoadGenerationRef.current += 1;
+      setItems((current) => current.filter((row) => row.sourceDocId !== item.sourceDocId));
+      setTotalDraftCount((count) => (typeof count === "number" ? Math.max(0, count - 1) : count));
       setSuccessMsg(`"${item.title || "Untitled"}" deleted successfully.`);
-      await loadDrafts();
     } catch (err) {
       setError(toFriendlyError(err, "Failed to delete item."));
     }
@@ -1184,7 +1231,7 @@ export default function DraftModule() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredDrafts.map((item, index) => (
+          {visibleDrafts.map((item, index) => (
             <div
               key={item.id}
               className={[
@@ -1326,6 +1373,9 @@ export default function DraftModule() {
               </div>
             </div>
           ))}
+          {visibleDraftCount < filteredDrafts.length ? (
+            <div ref={draftLoadMoreRef} className="col-span-full min-h-px" aria-hidden="true" />
+          ) : null}
         </div>
       )}
 

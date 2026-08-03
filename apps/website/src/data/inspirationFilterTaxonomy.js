@@ -34,7 +34,7 @@ const ENTRANCE_DOOR_TAGS = [
 const SPACE_TAGS = {
   bedroom: ["Modern", "Minimalist", "Luxury", "Contemporary", "Classic", "Elegant", "Cozy", "Neutral", "Paneled", "Marble Flooring", "Spacious", "Compact", "Artistic", "Glamorous", "Serene"],
   living_room: ["Modern", "Contemporary", "Minimalist", "Luxury", "Classic", "Traditional", "Victorian", "Sophisticated", "Cozy", "Monochrome", "Spacious", "Compact", "Open Plan", "Textured", "Feature Wall", "Interior"],
-  dining_room: ["Modern", "Minimalist", "Luxury", "Classic", "Industrial", "Contemporary", "Traditional", "Compact", "Open Plan", "Formal", "Cozy", "Wooden", "Paneling", "Wallpaper", "Centerpiece"],
+  dining_room: ["Modern", "Minimalist", "Luxury", "Classic", "Industrial", "Contemporary", "Traditional", "Compact", "Open Plan", "Formal", "Cozy", "Wooden", "Paneling", "Wallpaper", "Centerpiece", "Modular", "Marble", "Elegant", "Spacious", "Bright", "Artistic", "Glamorous", "Serene"],
   kitchen: ["Modern", "Minimalist", "Luxury", "Contemporary", "Classic", "Modular", "Marble", "Wooden", "Elegant", "Cozy", "Spacious", "Compact", "Bright", "Artistic", "Glamorous", "Serene"],
   study_room: ["Modern", "Minimalist", "Contemporary", "Luxury", "Classic", "Scandinavian", "Compact", "Cozy", "Workspace", "Library", "Desk", "Shelving", "Ergonomic", "Organized", "Functional", "Lighting"],
   home_office: ["Modern", "Minimalist", "Luxury", "Compact", "Cozy", "Functional", "Organized", "Workspace", "Bookshelf", "Shelving", "Lighting"],
@@ -49,6 +49,18 @@ const CEILING_TAGS = [
   "Gypsum", "POP", "Paneled", "Circular Tray", "Flat", "Recessed", "Drop",
   "Border", "Floating", "Double Layered", "Magnetic Track Light", "Rope Light",
   "Round Panel", "Curvilinear",
+];
+
+const RAILING_TAGS = [
+  "Railings", "Modern Railing", "Minimalist Railing", "MS Railing", "Wrought Iron Railing",
+  "Staircase Design", "Terrace Railing", "Balcony Railing", "Glass Stair Railing",
+  "Glass Terrace Railing", "Glass Railing",
+];
+
+const SAFETY_GRILL_TAGS = [
+  "Safety Grills", "Safety Grill", "Window Grill", "Iron Grill", "Metal Grill", "Modern Grill",
+  "Safety Grill Design", "Window Safety Grill", "Safety Grill Pakistan",
+  "CNC Safety Grill", "Wrought Iron Grill",
 ];
 
 const TAXONOMY = {
@@ -70,13 +82,17 @@ const TAXONOMY = {
   aluminum_panel: { all: ["Wardrobe Panels", "Aluminum", "Wardrobe Door", "Closet Door", "Almirah Door", "Cupboard Door", "Panel Design", "Minimal", "Modern", "Luxury", "Handle less Panel", "Wooden Panel", "MDF", "Fluted", "Carved", "Molding", "Slated", "Tinted Glass", "Smoked Glass", "Textured Glass", "Frosted Glass", "Mirror", "Sliding"] },
   space_designer: SPACE_TAGS,
   ceilings: { all: CEILING_TAGS },
+  railings: { all: RAILING_TAGS },
+  safety_grills: { all: SAFETY_GRILL_TAGS },
+  grills: { all: SAFETY_GRILL_TAGS },
   architecture: {
     all: ["Modern", "Minimal", "Minimalistic", "Contemporary", "Luxury", "House", "Elevation", "Villa", "Bungalow", "Façade", "Exterior Design", "House Front", "Double heighted Entrance", "Sandstone", "Classic", "Traditional", "Spanish", "Imperial", "Neo-Classic", "Colonial", "Victorian", "Arches", "Mouldings", "Royal"],
   },
 };
 
 export function getInspirationFilterTags(categoryId = "", subCategoryId = "") {
-  const category = TAXONOMY[categoryId];
+  const normalizedCategoryId = categoryId.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  const category = TAXONOMY[normalizedCategoryId];
   if (!category) return [];
   const selected = category[subCategoryId] ?? category.all;
   const labels = selected ?? Object.entries(category).flatMap(([group, tags]) =>

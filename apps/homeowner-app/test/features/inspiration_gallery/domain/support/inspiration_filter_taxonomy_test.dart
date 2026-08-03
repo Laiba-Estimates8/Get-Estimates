@@ -31,4 +31,19 @@ void main() {
     final tags = InspirationFilterTaxonomy.tagsFor('ceilings', 'bedroom');
     expect(tags, containsAll(<String>['Cove', 'Layered', 'Curvilinear']));
   });
+
+  test('railings and grills use their synchronized category lists', () {
+    expect(
+      InspirationFilterTaxonomy.tagsFor('railings', ''),
+      containsAll(<String>['MS Railing', 'Glass Terrace Railing']),
+    );
+    expect(
+      InspirationFilterTaxonomy.tagsFor('grills', ''),
+      containsAll(<String>['Safety Grill', 'CNC Safety Grill']),
+    );
+    expect(
+      InspirationFilterTaxonomy.tagsFor('grills', ''),
+      isNot(contains('Glass Railing')),
+    );
+  });
 }

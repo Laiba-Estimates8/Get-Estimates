@@ -201,11 +201,17 @@ InspirationGalleryItemModel? mapInspirationGalleryDocument(
 
   List<String> collectAllTags(Map<String, dynamic> row) {
     final fromList = readStringList(row['tags']);
+    final searchKeywords = readStringList(row['searchKeywords']);
+    final categoryTags = readStringList(row['categoryTags']);
+    final displayTags = readStringList(row['displayTags']);
     final singleTag = (row['tag'] ?? '').toString().trim();
     final category = (row['category'] ?? '').toString().trim();
     final sub = (row['subCategory'] ?? '').toString().trim();
     final merged = <String>{
       ...fromList,
+      ...searchKeywords,
+      ...categoryTags,
+      ...displayTags,
       if (singleTag.isNotEmpty) singleTag,
       if (category.isNotEmpty) category,
       if (sub.isNotEmpty) sub,
@@ -252,19 +258,33 @@ InspirationGalleryItemModel? mapInspirationGalleryDocument(
   }
 
   final category = (data['category'] ?? '').toString().trim();
-  final categoryId = (data['categoryId'] ?? '').toString().trim();
+  final rawCategoryId = (data['categoryId'] ?? '').toString().trim();
   final subCategory = (data['subCategory'] ?? '').toString().trim();
   final subCategoryId = (data['subCategoryId'] ?? '').toString().trim();
+  final categoryId = FabricatorCategoryTagContract.promotedRouteId(
+    rawCategoryId,
+    subCategoryId,
+  );
   final allTags = collectAllTags(data);
+  final categoryTags = readStringList(data['categoryTags']);
+  final compatibilityDisplayTags = readStringList(data['displayTags']);
+  final legacyDisplayTags = readStringList(data['tags']);
+  final displayTags = inspirationUserVisibleTags(
+    categoryTags.isNotEmpty
+        ? categoryTags
+        : compatibilityDisplayTags.isNotEmpty
+        ? compatibilityDisplayTags
+        : legacyDisplayTags,
+  );
 
   return InspirationGalleryItemModel(
     id: isProductDocument ? 'product:$documentId' : documentId,
     title: title.isEmpty
         ? '${isProductDocument ? 'Product' : 'Design'} ${documentId.substring(0, documentId.length >= 6 ? 6 : documentId.length)}'
         : title,
-    tag: extractPrimaryTag(const <String>[], const <String>[]),
+    tag: extractPrimaryTag(allTags, displayTags),
     allTags: allTags,
-    displayTags: const <String>[],
+    displayTags: displayTags,
     description: (data['description'] ?? '').toString().trim(),
     descriptionHtml:
         (data['descriptionHtml'] ??
