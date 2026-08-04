@@ -34,6 +34,8 @@ Important fields:
 - `app_config`: app-level config fragments. `material_pricing` includes
   `meshSlidingPkrSqft` and `meshZigzagHingedPkrSqft` as PKR-per-square-foot
   rates for Sliding Mesh and Open Hinged Zigzag Fly Mesh respectively, plus
+  `georgianBarPkrSqft` as the PKR-per-square-foot Aluminum-window add-on when
+  Georgian Bar is enabled, plus
   `lines[]` entries for `main_gates.default`, `railings.default`,
   `safety_grills.default`, `railings_grills.default` (legacy fallback),
   `ceilings.default`, and `wardrobe_panels.aluminum`.

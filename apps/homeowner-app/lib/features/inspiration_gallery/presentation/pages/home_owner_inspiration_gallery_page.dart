@@ -417,10 +417,24 @@ class _HomeOwnerInspirationGalleryPageState
     _GalleryItemData item,
     String wardrobeSubCategoryId,
   ) {
-    if (item.categoryId.toLowerCase() == 'wardrobe_panels' &&
-        item.subCategoryId.trim().isEmpty) {
+    final categoryId = item.categoryId.trim().toLowerCase();
+    final subCategoryId = item.subCategoryId.trim().toLowerCase();
+
+    // Category metadata is the source of truth for the Wardrobe Panels route.
+    // Do this before scanning search/display tags: many valid uploads have
+    // descriptive tags but no `wardrobe_subcat:*` tag at all.
+    if (categoryId == 'wardrobe_panels' || categoryId == 'aluminum_panel') {
+      return subCategoryId != 'kitchen_wardrobe' &&
+          subCategoryId != 'clothing_wardrobe';
+    }
+    if (categoryId.isEmpty &&
+        item.category.trim().toLowerCase() == 'wardrobe panels') {
       return true;
     }
+
+    // Tag matching remains a compatibility fallback only for legacy rows
+    // that do not carry a usable category ID.
+    if (categoryId.isNotEmpty) return false;
     final id = wardrobeSubCategoryId.trim().isEmpty
         ? 'aluminum_panel'
         : wardrobeSubCategoryId.trim();

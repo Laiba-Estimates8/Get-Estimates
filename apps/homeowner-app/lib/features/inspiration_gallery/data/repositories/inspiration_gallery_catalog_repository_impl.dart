@@ -1,5 +1,3 @@
-import 'dart:async' show unawaited;
-
 import 'package:app/features/inspiration_gallery/data/datasources/inspiration_gallery_remote_data_source.dart';
 import 'package:app/features/inspiration_gallery/data/datasources/inspiration_gallery_local_datasource.dart';
 import 'package:app/features/inspiration_gallery/data/local_models/homeowner_inspiration_gallery_local_model.dart';
@@ -89,17 +87,9 @@ class InspirationGalleryCatalogRepositoryImpl
       return;
     }
 
-    final previewDocs = await fetchActiveInspirationGalleryPreviewDocuments();
-    await _replaceCachedSources((
-      galleryDocs: previewDocs,
-      productDocs: const <QueryDocumentSnapshot<Map<String, dynamic>>>[],
-    ));
-
-    unawaited(
-      _refreshCompleteCatalog(forceRefresh: false).catchError((_) {
-        // The preview remains usable when background completion is unavailable.
-      }),
-    );
+    // Render the complete catalog once. Replacing a visible preview with a
+    // second full-catalog write made the grid jump during a cold load.
+    await _refreshCompleteCatalog(forceRefresh: false);
   }
 
   Future<void> _refreshCompleteCatalog({required bool forceRefresh}) async {

@@ -113,52 +113,23 @@ void main() {
       linesById: const {},
       aluminumPanelHandleProfiles: const {},
       glassPricing: const {},
-      georgianBarRateRowsV2: const [
-        {
-          'brandId': 'chawla',
-          'designId': 'grid_2x2',
-          'formulaType': 'HEIGHT_1_WIDTH_1',
-          'pricePerRft': 100,
-          'active': true,
-        },
-        {
-          'brandId': 'chawla',
-          'designId': 'grid_3x3',
-          'formulaType': 'HEIGHT_2_WIDTH_2',
-          'pricePerRft': 100,
-          'active': true,
-        },
-      ],
+      georgianBarPkrSqft: 100,
     );
 
-    test('prices each pattern from its vertical and horizontal bar length', () {
+    test('prices Georgian Bar from the window area', () {
       final twoByTwo = <String, dynamic>{
         'width': '4 ft',
         'height': '5 ft',
         'glazing_index': 1,
         'is_georgian_bar_enabled': true,
-        'georgian_bar_design_index': 0,
-      };
-      final threeByThree = <String, dynamic>{
-        ...twoByTwo,
-        'georgian_bar_design_index': 1,
       };
 
       expect(
         WindowEstimateMaterialPricing.georgianBarTotalV2(
           pricing,
           twoByTwo,
-          'chawla',
         ),
-        900,
-      );
-      expect(
-        WindowEstimateMaterialPricing.georgianBarTotalV2(
-          pricing,
-          threeByThree,
-          'chawla',
-        ),
-        1800,
+        2000,
       );
     });
 
@@ -169,8 +140,7 @@ void main() {
           'height': '5 ft',
           'glazing_index': 1,
           'is_georgian_bar_enabled': false,
-          'georgian_bar_design_index': 0,
-        }, 'chawla'),
+        }),
         0,
       );
     });

@@ -10,13 +10,6 @@ export const WINDOW_DRAFT_GLAZING_OPTIONS = Object.freeze([
   { id: "both", label: "Both" },
 ]);
 
-export const WINDOW_DRAFT_GEORGIAN_DESIGNS = Object.freeze([
-  { id: "grid_2x2", label: "2 × 2", verticalLines: 1, horizontalLines: 1 },
-  { id: "grid_3x3", label: "3 × 3", verticalLines: 2, horizontalLines: 2 },
-  { id: "grid_2x3", label: "2 × 3", verticalLines: 1, horizontalLines: 2 },
-  { id: "grid_3x2", label: "3 × 2", verticalLines: 2, horizontalLines: 1 },
-]);
-
 const MANAGED_EXACT_TAGS = new Set([
   "windows",
   "aluminum",
@@ -34,9 +27,7 @@ const MANAGED_PREFIXES = [
   "window_glazing:",
   "glazing:",
   "georgian_bar:",
-  "georgian_bar_design:",
   "georgian bar:",
-  "georgian bar design:",
   "window_panels:",
   "panels:",
   "window_mesh:",
@@ -78,10 +69,6 @@ export function parseWindowDraftOptions(tags) {
 
   const georgianTag = canonicalTagValue(values, "georgian_bar:");
   const georgianBar = georgianTag === "yes" ? "yes" : georgianTag === "no" ? "no" : "";
-  const designId = canonicalTagValue(values, "georgian_bar_design:");
-  const georgianBarDesign = WINDOW_DRAFT_GEORGIAN_DESIGNS.some((design) => design.id === designId)
-    ? designId
-    : "";
   const panelRaw = Number.parseInt(canonicalTagValue(values, "window_panels:"), 10);
   const namespacedMesh =
     canonicalTagValue(values, "window_fly_mesh:") ||
@@ -98,7 +85,6 @@ export function parseWindowDraftOptions(tags) {
   return {
     glazingAvailability,
     georgianBar,
-    georgianBarDesign,
     panelCount: Number.isInteger(panelRaw) && panelRaw >= 2 && panelRaw <= 4 ? panelRaw : null,
     meshAvailability,
   };
@@ -119,13 +105,6 @@ export function validateWindowDraftOptions(options) {
   }
   if (includesDouble && !["yes", "no"].includes(georgianBar)) {
     missing.push("Georgian bar");
-  }
-  if (
-    includesDouble &&
-    georgianBar === "yes" &&
-    !WINDOW_DRAFT_GEORGIAN_DESIGNS.some((design) => design.id === options?.georgianBarDesign)
-  ) {
-    missing.push("Georgian bar style");
   }
   if (subCategoryId && subCategoryId !== "fixed_window") {
     const panelCount = Number(options?.panelCount);
@@ -167,11 +146,6 @@ export function buildWindowDraftTags(existingTags, options) {
     const georgianYes = options.georgianBar === "yes";
     next.push(`Georgian Bar: ${georgianYes ? "Yes" : "No"}`);
     next.push(`georgian_bar:${georgianYes ? "yes" : "no"}`);
-    if (georgianYes) {
-      const design = WINDOW_DRAFT_GEORGIAN_DESIGNS.find((item) => item.id === options.georgianBarDesign);
-      if (design) next.push(`Georgian Bar Design: ${design.label}`);
-      if (design) next.push(`georgian_bar_design:${design.id}`);
-    }
   }
 
   if (subcategory && subcategory.id !== "fixed_window") {

@@ -4,6 +4,9 @@ This folder tracks day-wise changes for `apps/admin-panel`.
 
 ## Latest Entries
 
+- [2026-08-04](./2026-08-04.md) - Simplified Windows Draft editing to require only the Georgian Bar Yes/No selector.
+- [2026-08-04](./2026-08-04.md) - Removed legacy Georgian Bar style parsing and tag generation from Admin Panel Windows metadata.
+- [2026-08-04](./2026-08-04.md) - Removed retired Georgian Bar design pricing controls from Material Pricing V2 while preserving the Windows upload metadata flow.
 - [2026-08-03](./2026-08-03.md) - Added category-specific display-tag selectors from the approved tag document.
 - [2026-08-02](./2026-08-02.md) - Standardized all bold description section headings to one preview style.
 - [2026-08-01](./2026-08-01.md) - Added bulk draft deletion and complete HTML description rendering without Markdown asterisks.

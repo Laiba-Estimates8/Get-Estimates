@@ -742,3 +742,20 @@ Why:
 
 - admins need to recover designs removed accidentally from the review queue
 - destructive deletion should require a separate, explicit action
+
+## 2026-08-04 - Georgian Bar Window Area Pricing
+
+- `schema_version`: `2026.08.04.1`
+- no Firestore rule, index, or Storage policy change
+
+What changed:
+
+- added `georgianBarPkrSqft` to `app_config/material_pricing`
+- defined the field as the Aluminum-window area add-on used when
+  `is_georgian_bar_enabled` is true
+
+Why:
+
+- Georgian Bar no longer needs a design selection, but it still needs a
+  consistent price based on each window's square-foot dimensions
+- Admin and Homeowner budget calculations must resolve the same shared rate

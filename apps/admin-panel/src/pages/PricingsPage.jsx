@@ -4,7 +4,6 @@ import {
   BRAND_ROWS,
   defaultAluminumColorAddonRowsV2,
   defaultAluminumSectionPricesV2,
-  defaultGeorgianBarRateRowsV2,
   defaultGlassRateRowsV2,
   findMatchingAluminumSectionRows,
   FORMULA_TYPES,
@@ -155,7 +154,6 @@ function PricingsPage() {
   const [aluminumGauge, setAluminumGauge] = useState("0.9mm");
   const [aluminumOperation, setAluminumOperation] = useState("Sliding");
   const [addonBrandId, setAddonBrandId] = useState("chawla");
-  const [georgianBrandId, setGeorgianBrandId] = useState("chawla");
   const [glassGlazingFilter, setGlassGlazingFilter] = useState(ALL);
   const [glassTemperedFilter, setGlassTemperedFilter] = useState(ALL);
 
@@ -182,7 +180,6 @@ function PricingsPage() {
 
   const aluminumSectionPricesV2 = pricing?.aluminumSectionPricesV2 ?? defaultAluminumSectionPricesV2();
   const aluminumColorAddonRowsV2 = pricing?.aluminumColorAddonRowsV2 ?? defaultAluminumColorAddonRowsV2();
-  const georgianBarRateRowsV2 = pricing?.georgianBarRateRowsV2 ?? defaultGeorgianBarRateRowsV2();
   const glassRateRowsV2 = pricing?.glassRateRowsV2 ?? defaultGlassRateRowsV2();
 
   const activeAluminumRows = useMemo(() => {
@@ -213,11 +210,6 @@ function PricingsPage() {
       });
   }, [glassRateRowsV2, glassGlazingFilter, glassTemperedFilter]);
 
-  const activeGeorgianRows = useMemo(() => {
-    return georgianBarRateRowsV2
-      .map((row, index) => ({ ...row, __index: index }))
-      .filter((row) => String(row.brandId ?? "") === georgianBrandId);
-  }, [georgianBarRateRowsV2, georgianBrandId]);
 
   const sectionBrand = useMemo(
     () => BRAND_ROWS.find((brand) => brand.id === aluminumBrandId) ?? BRAND_ROWS[0],
@@ -278,9 +270,6 @@ function PricingsPage() {
     updateArrayRow("glassRateRowsV2", row.__index, patch);
   }
 
-  function updateSelectedGeorgianRow(row, patch) {
-    updateArrayRow("georgianBarRateRowsV2", row.__index, patch);
-  }
 
   function applyRowsAdjustment({ listKey, defaultRows, matches, priceField, fallbackField, scopeLabel }, adjustment) {
     setPricing((prev) => {
@@ -570,86 +559,25 @@ function PricingsPage() {
 
                 <section className="pricing-v2-section card flex flex-col gap-4">
                   <SectionTitle
-                    title="Georgian Bar Designs"
-                    subtitle="Each design is priced per running foot using its locked vertical and horizontal bar formula."
-                    badge={`${activeGeorgianRows.length} designs`}
+                    title="Georgian Bar Add-on"
+                    subtitle="Applied per square foot of each Aluminum window when the homeowner selects Georgian Bar: Yes."
+                    badge="Per SFT"
                   />
-
-                  <div className="pricing-v2-controls grid gap-3 md:grid-cols-4">
-                    <label className="grid gap-1">
-                      <span className="text-sm font-medium text-[var(--admin-text-muted)]">Brand</span>
-                      <select value={georgianBrandId} onChange={(e) => setGeorgianBrandId(e.target.value)} disabled={saving}>
-                        {BRAND_ROWS.map((brand) => (
-                          <option key={brand.id} value={brand.id}>{brand.label}</option>
-                        ))}
-                      </select>
-                    </label>
-                  </div>
-
-                  <PriceAdjustmentControls
-                    scopeLabel={BRAND_ROWS.find((brand) => brand.id === georgianBrandId)?.label ?? "brand"}
-                    rowCount={activeGeorgianRows.length}
-                    disabled={saving}
-                    onApply={(adjustment) =>
-                      applyRowsAdjustment(
-                        {
-                          listKey: "georgianBarRateRowsV2",
-                          defaultRows: defaultGeorgianBarRateRowsV2,
-                          matches: (row) => String(row.brandId ?? "") === georgianBrandId,
-                          priceField: "pricePerRft",
-                          fallbackField: "sourcePricePerRft",
-                          scopeLabel: `${BRAND_ROWS.find((brand) => brand.id === georgianBrandId)?.label ?? "brand"} Georgian design`,
-                        },
-                        adjustment,
-                      )
-                    }
-                  />
-
-                  <div className="pricing-v2-table-shell">
-                    <table className="table">
-                      <thead>
-                        <tr>
-                          <th>Brand</th>
-                          <th>Design</th>
-                          <th>Formula</th>
-                          <th>Price/RFT</th>
-                          <th>Active</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {activeGeorgianRows.map((row) => (
-                          <tr key={`${row.brandId}-${row.designId}-${row.__index}`}>
-                            <td>{row.brand}</td>
-                            <td>{row.designLabel}</td>
-                            <td>
-                              <div className="grid gap-1">
-                                <span className="font-medium">{row.formulaRule}</span>
-                                <span className="text-xs text-[var(--admin-text-muted)]">Locked</span>
-                              </div>
-                            </td>
-                            <td style={{ minWidth: 140 }}>
-                              <input
-                                className="input"
-                                type="number"
-                                inputMode="decimal"
-                                value={String(row.pricePerRft ?? row.sourcePricePerRft ?? 0)}
-                                onChange={(e) => updateSelectedGeorgianRow(row, { pricePerRft: clampNonNegNumber(e.target.value) })}
-                                disabled={saving}
-                              />
-                            </td>
-                            <td>
-                              <RowCheckbox
-                                checked={Boolean(row.active)}
-                                onChange={(e) => updateSelectedGeorgianRow(row, { active: e.target.checked })}
-                                disabled={saving}
-                              />
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  <label className="grid max-w-md gap-2 rounded-2xl border border-[var(--admin-border)] bg-[rgba(255,255,255,0.65)] p-5">
+                    <span className="font-semibold text-[var(--admin-text)]">Georgian Bar price</span>
+                    <span className="text-sm text-[var(--admin-text-muted)]">PKR per square foot (window area)</span>
+                    <input
+                      className="input"
+                      type="number"
+                      min="0"
+                      inputMode="decimal"
+                      value={String(pricing.georgianBarPkrSqft ?? 0)}
+                      onChange={(e) => updateScalar("georgianBarPkrSqft", e.target.value)}
+                      disabled={saving}
+                    />
+                  </label>
                 </section>
+
               </div>
             ) : null}
 

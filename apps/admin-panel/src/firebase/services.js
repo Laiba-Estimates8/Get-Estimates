@@ -29,6 +29,7 @@ import { prepareProductImageFileForUpload } from "../utils/categoryImageUpload.j
 import { computeWindowsBudgetPkrFromBidData } from "./windowBidBudget.js";
 import {
   MATERIAL_PRICING_V2_VERSION,
+  DEFAULT_GEORGIAN_BAR_PRICE_PER_SQFT,
   defaultAluminumColorAddonRowsV2,
   defaultAluminumSectionPricesV2,
   defaultGeorgianBarRateRowsV2,
@@ -5626,6 +5627,7 @@ function _defaultMaterialPricingPayload() {
     upvcPricing: defaultUpvcPricing(),
     meshSlidingPkrSqft: 750,
     meshZigzagHingedPkrSqft: 750,
+    georgianBarPkrSqft: DEFAULT_GEORGIAN_BAR_PRICE_PER_SQFT,
     updatedAt: serverTimestamp(),
   };
 }

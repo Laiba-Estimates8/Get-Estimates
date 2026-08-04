@@ -7,6 +7,7 @@ const pricing = {
   baseInstallationFeePkr: 100,
   meshSlidingPkrSqft: 400,
   meshZigzagHingedPkrSqft: 700,
+  georgianBarPkrSqft: 100,
   aluminumSectionPricesV2: [],
   aluminumColorAddonRowsV2: [],
   georgianBarRateRowsV2: [],
@@ -16,7 +17,7 @@ const pricing = {
   glassPricing: {},
 };
 
-function bidData(windowTypeId) {
+function bidData(windowTypeId, georgianBar = false, glazingIndex = 0) {
   return {
     estimatePayload: {
       materialType: "Aluminum",
@@ -26,7 +27,9 @@ function bidData(windowTypeId) {
           height: "3 ft",
           company: "Chawla",
           window_type_id: windowTypeId,
+          glazing_index: glazingIndex,
           has_mesh: true,
+          is_georgian_bar_enabled: georgianBar,
         },
       ],
     },
@@ -54,5 +57,15 @@ test("Windows budget never prices mesh for Fixed windows", () => {
   assert.equal(
     computeWindowsBudgetPkrFromBidData(pricing, bidData("fixed_window")),
     100,
+  );
+});
+
+test("Windows budget applies Georgian Bar per square foot when enabled", () => {
+  assert.equal(
+    computeWindowsBudgetPkrFromBidData(
+      pricing,
+      bidData("sliding_window", true, 1),
+    ),
+    3100,
   );
 });

@@ -28,11 +28,9 @@ bool _isActiveForGallery(Map<String, dynamic> data) {
 
 const Duration _galleryDocsCacheTtl = Duration(minutes: 10);
 const Duration _firestoreGalleryFetchTimeout = Duration(seconds: 30);
-const Duration _firestoreGalleryPreviewFetchTimeout = Duration(seconds: 8);
 const int _fallbackBroadReadLimit = 240;
-const int _completeGalleryReadLimit = 240;
+const int _completeGalleryReadPageSize = 240;
 const int _completeProductReadLimit = 160;
-const int _initialGalleryPreviewLimit = 48;
 
 List<QueryDocumentSnapshot<Map<String, dynamic>>>? _cachedGalleryDocs;
 DateTime? _cachedGalleryDocsAt;
@@ -88,20 +86,29 @@ _fetchActiveInspirationGalleryDocuments() async {
     operation: 'fetchActiveInspirationGalleryDocuments',
     fields: <String, Object?>{
       'collection': 'inspiration_gallery',
-      'queryShape': 'status==active limit($_completeGalleryReadLimit)',
+      'queryShape':
+          'status==active paginated(pageSize:$_completeGalleryReadPageSize)',
     },
   );
   try {
-    final snapshot = await col
-        .where('status', isEqualTo: 'active')
-        .limit(_completeGalleryReadLimit)
-        .get()
-        .timeout(
-          _firestoreGalleryFetchTimeout,
-          onTimeout: () =>
-              throw TimeoutException('Firestore gallery fetch timed out'),
-        );
-    var docs = snapshot.docs.toList();
+    final activeQuery = col.where('status', isEqualTo: 'active');
+    var docs = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+    DocumentSnapshot<Map<String, dynamic>>? lastDocument;
+    while (true) {
+      var pageQuery = activeQuery.limit(_completeGalleryReadPageSize);
+      if (lastDocument != null) {
+        pageQuery = pageQuery.startAfterDocument(lastDocument);
+      }
+      final snapshot = await pageQuery.get().timeout(
+        _firestoreGalleryFetchTimeout,
+        onTimeout: () =>
+            throw TimeoutException('Firestore gallery fetch timed out'),
+      );
+      if (snapshot.docs.isEmpty) break;
+      docs.addAll(snapshot.docs);
+      lastDocument = snapshot.docs.last;
+      if (snapshot.docs.length < _completeGalleryReadPageSize) break;
+    }
 
     if (docs.isEmpty) {
       final broad = await col
@@ -124,7 +131,8 @@ _fetchActiveInspirationGalleryDocuments() async {
       durationMs: DateTime.now().difference(startedAt).inMilliseconds,
       fields: <String, Object?>{
         'collection': 'inspiration_gallery',
-        'queryShape': 'status==active limit($_completeGalleryReadLimit)',
+        'queryShape':
+            'status==active paginated(pageSize:$_completeGalleryReadPageSize)',
         'documentCount': docs.length,
       },
     );
@@ -180,49 +188,6 @@ _fetchActiveInspirationGalleryDocuments() async {
       },
     );
     return docs;
-  }
-}
-
-/// Small, uncached first page used to render the Homeowner gallery immediately.
-/// The repository replaces it with the complete catalog in the background.
-Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
-fetchActiveInspirationGalleryPreviewDocuments({
-  int maxItems = _initialGalleryPreviewLimit,
-}) async {
-  final limitCount = maxItems.clamp(1, _fallbackBroadReadLimit);
-  final col = FirebaseFirestore.instance.collection('inspiration_gallery');
-  try {
-    final snapshot = await col
-        .where('status', isEqualTo: 'active')
-        .limit(limitCount)
-        .get()
-        .timeout(
-          _firestoreGalleryPreviewFetchTimeout,
-          onTimeout: () => throw TimeoutException(
-            'Firestore gallery preview fetch timed out',
-          ),
-        );
-    final docs = snapshot.docs.toList()..sort(_cmpUpdatedAtNewestFirst);
-    return docs;
-  } catch (error) {
-    if (error is FirebaseException &&
-        (error.code == 'permission-denied' ||
-            error.code == 'unauthenticated')) {
-      rethrow;
-    }
-    final snapshot = await col
-        .limit(limitCount)
-        .get()
-        .timeout(
-          _firestoreGalleryPreviewFetchTimeout,
-          onTimeout: () => throw TimeoutException(
-            'Firestore gallery preview fallback timed out',
-          ),
-        );
-    return snapshot.docs
-        .where((doc) => _isActiveForGallery(doc.data()))
-        .toList()
-      ..sort(_cmpUpdatedAtNewestFirst);
   }
 }
 

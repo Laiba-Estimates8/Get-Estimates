@@ -29,6 +29,7 @@ class MaterialPricingDoc {
     Map<String, dynamic>? upvcPricing,
     this.meshSlidingPkrSqft = 0,
     this.meshZigzagHingedPkrSqft = 0,
+    this.georgianBarPkrSqft = 0,
   }) : aluminumSectionPricesV2 =
            aluminumSectionPricesV2 ?? _defaultAluminumSectionPricesV2(),
        aluminumColorAddonRowsV2 =
@@ -77,6 +78,9 @@ class MaterialPricingDoc {
 
   /// Zigzag fly mesh add-on PKR/sq ft for hinged windows.
   final double meshZigzagHingedPkrSqft;
+
+  /// Georgian Bar add-on applied per square foot of an Aluminum window.
+  final double georgianBarPkrSqft;
 
   /// Line ids for UPVC window **legacy** sq ft rates (admin “Material pricing” module).
   /// Used when [upvcPricing] matrix lookup returns 0 (unknown profile / old data).
@@ -878,6 +882,7 @@ class MaterialPricingDoc {
       upvcPricing: _deepCopyDyn(_defaultUpvcPricing()) as Map<String, dynamic>,
       meshSlidingPkrSqft: 750,
       meshZigzagHingedPkrSqft: 750,
+      georgianBarPkrSqft: 0,
     );
   }
 
@@ -994,6 +999,13 @@ class MaterialPricingDoc {
     final slidingMesh = (slidingMeshRaw != null && slidingMeshRaw >= 0)
         ? slidingMeshRaw
         : mesh;
+    final georgianValue = data['georgianBarPkrSqft'];
+    final georgianRaw = georgianValue is num
+        ? georgianValue.toDouble()
+        : double.tryParse('$georgianValue');
+    final georgianBar = (georgianRaw != null && georgianRaw >= 0)
+        ? georgianRaw
+        : def.georgianBarPkrSqft;
 
     final versionRaw = _intOr(data['pricingStructureVersion'], 2);
     final version = versionRaw < 2 ? 2 : versionRaw;
@@ -1021,6 +1033,7 @@ class MaterialPricingDoc {
       upvcPricing: up,
       meshSlidingPkrSqft: slidingMesh,
       meshZigzagHingedPkrSqft: mesh,
+      georgianBarPkrSqft: georgianBar,
     );
   }
 

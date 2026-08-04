@@ -291,33 +291,36 @@ class _FabricatorSafetyGrillsDimensionsPageState
           child: Theme(
             data: dropdownTheme,
             child: DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
-                isExpanded: true,
-                value: _selectedPillarOption,
-                borderRadius: BorderRadius.circular(data.sr(12)),
-                icon: Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  color: const Color(0xFF090909),
-                  size: data.sr(24).clamp(20.0, 24.0),
+              child: LayoutBuilder(
+                builder: (context, constraints) => DropdownButton<String>(
+                  menuWidth: constraints.maxWidth,
+                  isExpanded: true,
+                  value: _selectedPillarOption,
+                  borderRadius: BorderRadius.circular(data.sr(12)),
+                  icon: Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    color: const Color(0xFF090909),
+                    size: data.sr(24).clamp(20.0, 24.0),
+                  ),
+                  style: TextStyle(
+                    color: const Color(0xFF646464),
+                    fontSize: data.sp(14).clamp(13.0, 14.0),
+                    fontWeight: FontWeight.w400,
+                  ),
+                  dropdownColor: Colors.white,
+                  items: _pillarOptions
+                      .map(
+                        (option) => DropdownMenuItem<String>(
+                          value: option,
+                          child: Text(option),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (value) {
+                    if (value == null) return;
+                    setState(() => _selectedPillarOption = value);
+                  },
                 ),
-                style: TextStyle(
-                  color: const Color(0xFF646464),
-                  fontSize: data.sp(14).clamp(13.0, 14.0),
-                  fontWeight: FontWeight.w400,
-                ),
-                dropdownColor: Colors.white,
-                items: _pillarOptions
-                    .map(
-                      (option) => DropdownMenuItem<String>(
-                        value: option,
-                        child: Text(option),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (value) {
-                  if (value == null) return;
-                  setState(() => _selectedPillarOption = value);
-                },
               ),
             ),
           ),

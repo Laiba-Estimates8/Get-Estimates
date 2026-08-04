@@ -4,6 +4,8 @@ This folder tracks day-wise changes for `apps/fabricator-app`.
 
 ## Latest Entries
 
+- [2026-08-04](./2026-08-04.md) - Made Fabricator estimate dropdown controls use the full field width.
+- [2026-08-04](./2026-08-04.md) - Verified Wardrobe Panels gallery filtering for direct and compatible product records.
 - [2026-08-03](./2026-08-03.md) - Separated visible inspiration tags from search-only keywords.
 - [2026-07-30](./2026-07-30.md) - Added public lead chat images, a role-scoped app-review login, Homeowner-aligned empty gallery previews, and swipe or compact floating-button Fabricator status capture.
 - [2026-07-27](./2026-07-27.md) - Updated the Fabricator homepage Bids action icon with the provided gavel artwork.

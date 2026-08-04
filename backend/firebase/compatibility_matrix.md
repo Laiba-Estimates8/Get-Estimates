@@ -4,7 +4,7 @@
 
 | Contract Area | Version | Notes |
 | --- | --- | --- |
-| `schema_version` | `2026.07.23.4` | Adds an authorized salary-log override for attendance-derived break fines |
+| `schema_version` | `2026.08.04.1` | Adds the shared Georgian Bar PKR/SFT Aluminum-window pricing field |
 | `firestore_rules_version` | `2026.07.23.1` | Adds HR/elevated read-only access to server-authored monthly report delivery status |
 | `firestore_indexes_version` | `2026.07.08.1` | Matches the city-scoped `bid_projects(homeownerCityNormalized, createdAt desc)` marketplace query |
 | `storage_policy_version` | `2026.07.15.1` | Adds owner-managed image/video story uploads with content-type and size limits |

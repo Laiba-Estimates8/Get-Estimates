@@ -8,7 +8,6 @@ import {
   evaluateFormulaType,
   findMatchingAluminumSectionRows,
   findMatchingColorAddonRow,
-  findMatchingGeorgianBarRow,
   findMatchingGlassRow,
   glassCodeFromParts,
   normalizeGlassColorId,
@@ -58,6 +57,13 @@ function hasMesh(w) {
   const raw = w.has_mesh ?? w.mesh;
   if (typeof raw === "boolean") return raw;
   const s = String(raw ?? "").toLowerCase();
+  return s === "true" || s === "yes" || s === "1";
+}
+
+function hasGeorgianBar(w) {
+  const raw = w.is_georgian_bar_enabled ?? w.isGeorgianBarEnabled ?? w.georgianBar;
+  if (typeof raw === "boolean") return raw;
+  const s = String(raw ?? "").trim().toLowerCase();
   return s === "true" || s === "yes" || s === "1";
 }
 
@@ -179,22 +185,13 @@ function isGlassTempered(glassTypeRaw) {
   return s.includes("tamper");
 }
 
-function georgianBarDesignId(estimate) {
-  if (glazingIndex(estimate) !== 1 || estimate.is_georgian_bar_enabled !== true) return null;
-  const explicit = String(estimate.georgian_bar_design_id ?? "").trim().toLowerCase();
-  if (explicit) return explicit;
-  const rawIndex = estimate.georgian_bar_design_index;
-  if (rawIndex == null || String(rawIndex).trim() === "") return null;
-  const index = Number(rawIndex);
-  return ["grid_2x2", "grid_3x3", "grid_2x3", "grid_3x2"][index] ?? null;
-}
-
 function createDocHelpers(merged) {
   const baseInstallationFeePkr = Number(merged.baseInstallationFeePkr ?? 0) || 0;
   const meshZigzagHingedPkrSqft = Number(merged.meshZigzagHingedPkrSqft ?? 750) || 0;
   const meshSlidingPkrSqft = Number(
     merged.meshSlidingPkrSqft ?? meshZigzagHingedPkrSqft,
   ) || 0;
+  const georgianBarPkrSqft = Number(merged.georgianBarPkrSqft ?? 0) || 0;
   const glassPricing = merged.glassPricing && typeof merged.glassPricing === "object" ? merged.glassPricing : {};
   const aluminumRates =
     merged.aluminumRates && typeof merged.aluminumRates === "object" ? merged.aluminumRates : {};
@@ -205,9 +202,6 @@ function createDocHelpers(merged) {
   const aluminumSectionPricesV2 = Array.isArray(merged.aluminumSectionPricesV2) ? merged.aluminumSectionPricesV2 : [];
   const aluminumColorAddonRowsV2 = Array.isArray(merged.aluminumColorAddonRowsV2)
     ? merged.aluminumColorAddonRowsV2
-    : [];
-  const georgianBarRateRowsV2 = Array.isArray(merged.georgianBarRateRowsV2)
-    ? merged.georgianBarRateRowsV2
     : [];
   const glassRateRowsV2 = Array.isArray(merged.glassRateRowsV2) ? merged.glassRateRowsV2 : [];
   const upvcPricing = merged.upvcPricing && typeof merged.upvcPricing === "object" ? merged.upvcPricing : {};
@@ -339,16 +333,9 @@ function operationLabelFromEstimate(estimate) {
     return value > 0 ? value * areaSqFtValue : 0;
   }
 
-  function georgianBarTotalV2(estimate, brandKey) {
-    const designId = georgianBarDesignId(estimate);
-    if (!designId || !georgianBarRateRowsV2.length) return 0;
-    const row = findMatchingGeorgianBarRow(georgianBarRateRowsV2, brandKey, designId);
-    if (!row) return 0;
-    const width = parseFeet(estimate.width ?? estimate.widthText ?? "");
-    const height = parseFeet(estimate.height ?? estimate.heightText ?? "");
-    const rft = evaluateFormulaType(row.formulaType, width, height, row.formulaRule);
-    const pricePerRft = Number(row.pricePerRft ?? row.sourcePricePerRft ?? 0) || 0;
-    return rft * pricePerRft;
+  function georgianBarTotalV2(estimate) {
+    if (glazingIndex(estimate) !== 1 || !hasGeorgianBar(estimate)) return 0;
+    return georgianBarPkrSqft * areaSqFt(estimate);
   }
 
   function windowClearGlassPkrSqft(materialType, w) {
@@ -429,7 +416,7 @@ function operationLabelFromEstimate(estimate) {
         ? meshZigzagHingedPkrSqft
         : meshSlidingPkrSqft;
     const meshAdd = mesh ? meshRate * area : 0;
-    const georgianAdd = materialType === "Aluminum" ? georgianBarTotalV2(estimate, brandKey) : 0;
+    const georgianAdd = materialType === "Aluminum" ? georgianBarTotalV2(estimate) : 0;
     if (area <= 0) return baseInstallationFeePkr;
     return baseInstallationFeePkr + frame + clear + meshAdd + georgianAdd;
   }

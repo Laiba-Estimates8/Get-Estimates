@@ -107,5 +107,38 @@ void main() {
         isTrue,
       );
     });
+
+    test(
+      'standalone Wardrobe Panels metadata is visible without stored tags',
+      () {
+        expect(
+          HomeownerCategoryTagContract.matchesPromotedCategory(
+            promotedCategoryId: 'aluminum_panel',
+            categoryId: 'wardrobe_panels',
+            subCategoryId: '',
+            tags: const [],
+          ),
+          isTrue,
+        );
+      expect(
+        HomeownerCategoryTagContract.matchesPromotedCategory(
+          promotedCategoryId: 'aluminum_panel',
+          categoryId: 'wardrobe_panels',
+          subCategoryId: 'modern_panel_style',
+          tags: const [],
+        ),
+        isTrue,
+        );
+        expect(
+          HomeownerCategoryTagContract.matchesPromotedCategory(
+            promotedCategoryId: 'aluminum_panel',
+            categoryId: 'wardrobe_panels',
+            subCategoryId: 'clothing_wardrobe',
+            tags: const [],
+          ),
+          isFalse,
+        );
+      },
+    );
   });
 }

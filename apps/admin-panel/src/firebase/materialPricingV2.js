@@ -1,4 +1,5 @@
 export const MATERIAL_PRICING_V2_VERSION = 2;
+export const DEFAULT_GEORGIAN_BAR_PRICE_PER_SQFT = 0;
 
 export const SIMPLE_CATEGORY_PRICING_LINES = Object.freeze([
   { id: "railings.default", label: "Railings", pricePerSqft: 2160 },

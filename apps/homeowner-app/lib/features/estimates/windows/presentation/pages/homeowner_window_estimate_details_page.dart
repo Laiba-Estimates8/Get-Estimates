@@ -245,9 +245,7 @@ class _HomeOwnerWindowEstimateDetailsPageState
     }
 
     if (g == 1) {
-      if (d.isGeorgianBarEnabled && d.georgianBarDesignIndex == null) {
-        missing.add('Georgian Bar Design');
-      }
+      // Georgian Bar is a boolean option; no design selection is required.
     }
 
     if (g != null) {
@@ -286,9 +284,7 @@ class _HomeOwnerWindowEstimateDetailsPageState
       missing.add('Glazing');
     }
     if (g == 1) {
-      if (d.isGeorgianBarEnabled && d.georgianBarDesignIndex == null) {
-        missing.add('Georgian Bar Design');
-      }
+      // Georgian Bar is a boolean option; no design selection is required.
     }
     return missing;
   }
@@ -998,7 +994,6 @@ class _HomeOwnerWindowEstimateDetailsPageState
   }
 
   Widget _buildGlazingCard(ResponsivePageData data) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isAluminumSelected = _selectedMaterial == 'Aluminum';
     return _SectionCard(
       data: data,
@@ -1039,77 +1034,17 @@ class _HomeOwnerWindowEstimateDetailsPageState
             SizedBox(height: data.sy(16)),
             Row(
               children: [
-                Expanded(child: _label(data, 'Georgian Bar Design')),
+                Expanded(child: _label(data, 'Georgian Bar')),
                 _YesNoToggle(
                   data: data,
                   value: _isGeorgianBarEnabled,
-                  onChanged: (value) =>
-                      _updateActiveDraft(() => _isGeorgianBarEnabled = value),
+                  onChanged: (value) => _updateActiveDraft(() {
+                    _isGeorgianBarEnabled = value;
+                    _selectedGeorgianBarDesignIndex = null;
+                  }),
                 ),
               ],
             ),
-            SizedBox(height: data.sy(8)),
-            SizedBox(
-              height: data.sy(56).clamp(54.0, 58.0),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(4, (index) {
-                  final selected = _selectedGeorgianBarDesignIndex == index;
-                  return Padding(
-                    padding: EdgeInsets.only(
-                      right: index == 3 ? 0 : data.sx(8),
-                    ),
-                    child: InkWell(
-                      onTap: _isGeorgianBarEnabled
-                          ? () => _updateActiveDraft(
-                              () => _selectedGeorgianBarDesignIndex = index,
-                            )
-                          : null,
-                      borderRadius: BorderRadius.circular(data.sr(8)),
-                      child: Opacity(
-                        opacity: _isGeorgianBarEnabled ? 1 : 0.5,
-                        child: Container(
-                          width: data.sx(56).clamp(52.0, 58.0),
-                          decoration: BoxDecoration(
-                            color: isDark
-                                ? AppColors.darkSurfaceElevated
-                                : Colors.white,
-                            borderRadius: BorderRadius.circular(data.sr(8)),
-                            border: Border.all(
-                              color: selected
-                                  ? const Color(0xFF4C8F70)
-                                  : (isDark
-                                        ? AppColors.darkBorder
-                                        : const Color(0xFFD7D7D7)),
-                            ),
-                            boxShadow: selected
-                                ? const [
-                                    BoxShadow(
-                                      color: Color(0x33000000),
-                                      blurRadius: 6,
-                                      offset: Offset(0, 2),
-                                    ),
-                                  ]
-                                : null,
-                          ),
-                          child: Center(
-                            child: _GeorgianBarPatternIcon(
-                              data: data,
-                              variant: index,
-                              selected: selected,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                }),
-              ),
-            ),
-            if (_isMissing('Georgian Bar Design')) ...[
-              SizedBox(height: data.sy(6)),
-              _inlineError(data, 'Georgian bar design is required'),
-            ],
           ],
           if (_selectedGlazingIndex == 0) ...[
             SizedBox(height: data.sy(12)),
@@ -1895,62 +1830,6 @@ class _WindowEstimateDraft {
       'glass_thickness': glassThickness,
       'gauge': gauge,
     };
-  }
-}
-
-class _GeorgianBarPatternIcon extends StatelessWidget {
-  const _GeorgianBarPatternIcon({
-    required this.data,
-    required this.variant,
-    required this.selected,
-  });
-
-  final ResponsivePageData data;
-  final int variant;
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) {
-    final stroke = selected ? const Color(0xFF4C8F70) : const Color(0xFF4A5565);
-    final lineThickness = data.sr(1.1).clamp(1.0, 1.2);
-    final verticalLines = switch (variant) {
-      0 => 1,
-      1 => 2,
-      2 => 1,
-      _ => 2,
-    };
-    final horizontalLines = switch (variant) {
-      0 => 1,
-      1 => 2,
-      2 => 2,
-      _ => 1,
-    };
-
-    return SizedBox(
-      width: data.sr(28).clamp(24.0, 28.0),
-      height: data.sr(28).clamp(24.0, 28.0),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(data.sr(4)),
-          border: Border.all(color: stroke, width: lineThickness),
-        ),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            for (int i = 1; i <= verticalLines; i++)
-              Align(
-                alignment: Alignment(-1 + (2 * i / (verticalLines + 1)), 0),
-                child: Container(width: lineThickness, color: stroke),
-              ),
-            for (int i = 1; i <= horizontalLines; i++)
-              Align(
-                alignment: Alignment(0, -1 + (2 * i / (horizontalLines + 1))),
-                child: Container(height: lineThickness, color: stroke),
-              ),
-          ],
-        ),
-      ),
-    );
   }
 }
 
