@@ -37,6 +37,8 @@ class MaterialEstimatePricingSubscription {
     required this.codeFallbackPerSqft,
     required this.onChanged,
     this.productPillarLabelForMaterialMap,
+    this.automationGate = false,
+    this.onAutomationPriceChanged,
     this.requireProductPrice = false,
     this.onProductPriceUnavailable,
   });
@@ -45,6 +47,10 @@ class MaterialEstimatePricingSubscription {
 
   /// When set (e.g. Main Gate flow), prefer [materialPricesByPillar] using this label.
   final String? productPillarLabelForMaterialMap;
+
+  /// When true, reads `materialPricesByPillar.automatic` as a one-time PKR add-on.
+  final bool automationGate;
+  final void Function(double fixedPricePkr)? onAutomationPriceChanged;
   final String adminPricingLineId;
   final double codeFallbackPerSqft;
   final bool requireProductPrice;
@@ -64,6 +70,7 @@ class MaterialEstimatePricingSubscription {
           .snapshots()
           .listen(_onProductSnapshot, onError: (_) => _ensureAdminStream());
     } else {
+      onAutomationPriceChanged?.call(0);
       if (requireProductPrice) {
         onProductPriceUnavailable?.call();
       } else {
@@ -73,6 +80,9 @@ class MaterialEstimatePricingSubscription {
   }
 
   void _onProductSnapshot(DocumentSnapshot<Map<String, dynamic>> snap) {
+    onAutomationPriceChanged?.call(
+      automationGate ? _fixedAutomationPrice(snap.data()) : 0,
+    );
     final fromProduct = _parseMaterialPrice(
       snap.data(),
       pillarLabel: productPillarLabelForMaterialMap,
@@ -137,6 +147,13 @@ class MaterialEstimatePricingSubscription {
     final fromLegacy = _numFromFirestore(data['materialPricePerSqft']);
     if (fromLegacy != null) return fromLegacy;
     return null;
+  }
+
+  static double _fixedAutomationPrice(Map<String, dynamic>? data) {
+    if (data == null) return 0;
+    final rawMap = data['materialPricesByPillar'];
+    if (rawMap is! Map) return 0;
+    return _numFromFirestore(rawMap['automatic']) ?? 0;
   }
 
   void dispose() {

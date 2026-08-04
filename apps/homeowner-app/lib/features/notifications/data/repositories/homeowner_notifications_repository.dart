@@ -21,19 +21,7 @@ class HomeownerNotificationsRepository {
         .collection('notifications')
         .where('targetUserId', isEqualTo: userId)
         .snapshots()
-        .map(
-          (snapshot) =>
-              snapshot.docs
-                  .map((doc) => _mapDoc(doc.id, doc.data()))
-                  .toList(growable: false)
-                ..sort((a, b) {
-                  final aTime =
-                      a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-                  final bTime =
-                      b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-                  return bTime.compareTo(aTime);
-                }),
-        )
+        .map((snapshot) => _sortedAndDeduplicated(snapshot.docs))
         .map((items) {
           HomeownerLogger.debug('firestore_stream_event', <String, Object?>{
             'feature': 'notifications',
@@ -84,17 +72,7 @@ class HomeownerNotificationsRepository {
           .collection('notifications')
           .where('targetUserId', isEqualTo: userId)
           .get();
-      final items =
-          snapshot.docs
-              .map((doc) => _mapDoc(doc.id, doc.data()))
-              .toList(growable: false)
-            ..sort((a, b) {
-              final aTime =
-                  a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-              final bTime =
-                  b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-              return bTime.compareTo(aTime);
-            });
+      final items = _sortedAndDeduplicated(snapshot.docs);
       HomeownerLogger.repositoryLoadSuccess(
         feature: 'notifications',
         route: 'homeowner_notifications',
@@ -169,8 +147,23 @@ class HomeownerNotificationsRepository {
     }
   }
 
-  Future<void> markAllRead(List<String> notificationIds) async {
-    if (notificationIds.isEmpty) return;
+  Future<void> markAllRead(
+    List<String> notificationIds, {
+    String? userId,
+  }) async {
+    var idsToUpdate = notificationIds;
+    final normalizedUserId = userId?.trim() ?? '';
+    if (normalizedUserId.isNotEmpty) {
+      final notificationSnapshot = await _firestore
+          .collection('notifications')
+          .where('targetUserId', isEqualTo: normalizedUserId)
+          .get();
+      idsToUpdate = notificationSnapshot.docs
+          .where((document) => document.data()['isRead'] != true)
+          .map((document) => document.id)
+          .toList(growable: false);
+    }
+    if (idsToUpdate.isEmpty) return;
     final startedAt = DateTime.now();
     HomeownerLogger.repositoryWriteStart(
       feature: 'notifications',
@@ -178,14 +171,14 @@ class HomeownerNotificationsRepository {
       operation: 'markAllRead',
       fields: <String, Object?>{
         'collection': 'notifications',
-        'notificationCount': notificationIds.length,
+        'notificationCount': idsToUpdate.length,
       },
     );
     const chunkSize = 500;
     try {
-      for (var index = 0; index < notificationIds.length; index += chunkSize) {
+      for (var index = 0; index < idsToUpdate.length; index += chunkSize) {
         final batch = _firestore.batch();
-        final chunk = notificationIds.skip(index).take(chunkSize);
+        final chunk = idsToUpdate.skip(index).take(chunkSize);
         for (final id in chunk) {
           batch.update(_firestore.collection('notifications').doc(id), {
             'isRead': true,
@@ -200,7 +193,7 @@ class HomeownerNotificationsRepository {
         durationMs: DateTime.now().difference(startedAt).inMilliseconds,
         fields: <String, Object?>{
           'collection': 'notifications',
-          'notificationCount': notificationIds.length,
+          'notificationCount': idsToUpdate.length,
         },
       );
     } catch (error, stackTrace) {
@@ -213,7 +206,7 @@ class HomeownerNotificationsRepository {
         stackTrace: stackTrace,
         fields: <String, Object?>{
           'collection': 'notifications',
-          'notificationCount': notificationIds.length,
+          'notificationCount': idsToUpdate.length,
         },
       );
       rethrow;
@@ -252,6 +245,37 @@ class HomeownerNotificationsRepository {
       isRead: data['isRead'] == true,
       data: Map<String, dynamic>.from(data),
     );
+  }
+
+  List<HomeownerNotificationItem> _sortedAndDeduplicated(
+    Iterable<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+  ) {
+    final items = docs.map((doc) => _mapDoc(doc.id, doc.data())).toList();
+    items.sort((a, b) {
+      final aTime = a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final bTime = b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      return bTime.compareTo(aTime);
+    });
+
+    final seenEstimateEvents = <String>{};
+    return items
+        .where((item) {
+          final isEstimateSaved =
+              item.action == 'estimate_saved' ||
+              item.title.trim().toLowerCase() == 'estimate saved';
+          if (!isEstimateSaved) return true;
+
+          final savedEstimateId = (item.data['savedEstimateDocId'] ?? '')
+              .toString()
+              .trim();
+          final designId = (item.data['designId'] ?? '').toString().trim();
+          final eventKey = savedEstimateId.isNotEmpty
+              ? savedEstimateId
+              : designId;
+          if (eventKey.isEmpty) return true;
+          return seenEstimateEvents.add(eventKey);
+        })
+        .toList(growable: false);
   }
 
   DateTime? _asDateTime(dynamic value) {

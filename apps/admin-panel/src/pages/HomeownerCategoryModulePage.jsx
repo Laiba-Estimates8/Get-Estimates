@@ -128,18 +128,16 @@ const WINDOW_TYPE_TAG_LABELS = {
 const MAIN_GATE_PILLAR_OPTIONS = [
   { id: "with_ms_pillar", label: "With MS Pillar" },
   { id: "without_ms_pillar", label: "Without MS Pillar" },
-  { id: "automatic", label: "Automatic" },
+  { id: "automatic", label: "Automatic (Fixed Add-on)" },
 ];
 
 function emptyMainGateMaterialPricesByPillar() {
   return Object.fromEntries(MAIN_GATE_PILLAR_OPTIONS.map((o) => [o.id, ""]));
 }
 
-/** Populate legacy `materialPricePerSqft`: Automatic when set; else first of With / Without with a value. */
+/** Populate legacy `materialPricePerSqft` from per-sq-ft pillar rates only. */
 function resolveMainGateLegacyMaterialPricePerSqft(by) {
   if (!by || typeof by !== "object") return null;
-  const automatic = by.automatic;
-  if (typeof automatic === "number" && !Number.isNaN(automatic) && automatic >= 0) return automatic;
   for (const o of MAIN_GATE_PILLAR_OPTIONS) {
     if (o.id === "automatic") continue;
     const v = by[o.id];
@@ -1849,11 +1847,11 @@ function HomeownerCategoryModulePage() {
     return (
       <div className="uploader-field uploader-span-2">
         <div className="uploader-label" id="main-gate-pillar-group-label">
-          Main Gate material price by pillar (PKR / sq ft)
+          Main Gate material price by pillar (PKR / sq ft) and automation add-on
         </div>
         <p className="muted small mt-0 mb-2 max-w-2xl leading-snug">
-          Set all paths that apply. The app uses <span className="font-mono text-[11px]">materialPricesByPillar</span> per
-          homeowner pillar choice. Each rate is optional; invalid numbers block save.
+          Set per-sq-ft rates for MS pillar choices and a fixed automation add-on. The automation value is added once
+          when the homeowner enables Automatic Gate.
         </p>
         <div className="main-gate-pillar-group" role="group" aria-labelledby="main-gate-pillar-group-label">
           {MAIN_GATE_PILLAR_OPTIONS.map((o) => {
@@ -1890,16 +1888,19 @@ function HomeownerCategoryModulePage() {
                       setMainGateMaterialPricesByPillar((prev) => ({ ...prev, [o.id]: next }));
                     }}
                     placeholder="Optional"
-                    aria-label={`Material price per sq ft for ${o.label}`}
+                    aria-label={`${o.id === "automatic" ? "Fixed automation add-on" : "Material price per sq ft"} for ${o.label}`}
                   />
                 </div>
-                <span className="muted small main-gate-pillar-suffix">per sqft</span>
+                <span className="muted small main-gate-pillar-suffix">
+                  {o.id === "automatic" ? "fixed add-on" : "per sqft"}
+                </span>
               </div>
             );
           })}
         </div>
         <p className="muted small mt-1 mb-0">
-          Legacy single field uses the Automatic rate when set; otherwise With MS Pillar, then Without MS Pillar.
+          Legacy single field uses With MS Pillar, then Without MS Pillar. Automatic is stored separately as a fixed
+          add-on.
         </p>
       </div>
     );
@@ -2020,7 +2021,9 @@ function HomeownerCategoryModulePage() {
         if (!t) continue;
         const mpRow = Number(t);
         if (Number.isNaN(mpRow) || mpRow <= 0) {
-          setError(`Enter a PKR/sq ft rate greater than zero for "${o.label}", or leave that row empty.`);
+          setError(
+            `Enter a valid ${o.id === "automatic" ? "fixed automation add-on" : "PKR/sq ft rate"} for "${o.label}", or leave that row empty.`,
+          );
           return;
         }
         by[o.id] = mpRow;

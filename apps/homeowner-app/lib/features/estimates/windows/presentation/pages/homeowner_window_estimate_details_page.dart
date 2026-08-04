@@ -261,10 +261,6 @@ class _HomeOwnerWindowEstimateDetailsPageState
     }
 
     final isAluminumSelected = _selectedMaterial == 'Aluminum';
-    if (isAluminumSelected && d.company.trim().isEmpty) {
-      missing.add('Company');
-    }
-
     if (isAluminumSelected && d.gauge.trim().isEmpty) {
       missing.add('Gauge Size');
     }
@@ -444,14 +440,10 @@ class _HomeOwnerWindowEstimateDetailsPageState
         d.company = resolved;
       }
     }
-    if (incomingEstimates == null && _selectedMaterial == 'Aluminum') {
-      final anyCompany = _windowDrafts.any((d) => d.company.trim().isNotEmpty);
-      if (!anyCompany) {
-        final fallback = kAluminumCompanyOptions.first;
-        _selectedCompany = fallback;
-        for (final d in _windowDrafts) {
-          d.company = fallback;
-        }
+    if (_selectedMaterial == 'Aluminum') {
+      final fallback = kAluminumCompanyOptions.first;
+      for (final d in _windowDrafts) {
+        if (d.company.trim().isEmpty) d.company = fallback;
       }
     }
     _selectedWindowIndex = selectedIndex
@@ -994,7 +986,6 @@ class _HomeOwnerWindowEstimateDetailsPageState
   }
 
   Widget _buildGlazingCard(ResponsivePageData data) {
-    final isAluminumSelected = _selectedMaterial == 'Aluminum';
     return _SectionCard(
       data: data,
       borderRadius: BorderRadius.circular(data.sr(25)),
@@ -1070,25 +1061,6 @@ class _HomeOwnerWindowEstimateDetailsPageState
                 ),
               ),
             ),
-          ],
-          if (isAluminumSelected && _selectedGlazingIndex != null) ...[
-            SizedBox(height: data.sy(16)),
-            _label(data, 'Aluminum Company'),
-            SizedBox(height: data.sy(10)),
-            _selectField(
-              data,
-              _selectedCompany,
-              kAluminumCompanyOptions,
-              (value) {
-                if (value == null) return;
-                _updateActiveDraft(() => _selectedCompany = value);
-              },
-              hint: 'Select aluminum company',
-            ),
-            if (_isMissing('Company')) ...[
-              SizedBox(height: data.sy(6)),
-              _inlineError(data, 'Aluminum company is required'),
-            ],
           ],
         ],
       ),

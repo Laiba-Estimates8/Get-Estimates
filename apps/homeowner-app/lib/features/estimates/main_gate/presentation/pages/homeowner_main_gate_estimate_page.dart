@@ -110,6 +110,7 @@ class _HomeOwnerMainGateEstimatePageState
   static const _savedDeleteFg = Color(0xFFFFFFFF);
 
   double _ratePerSqft = 0;
+  double _automationFixedPricePkr = 0;
   bool _rateReady = false;
   bool _rateUnavailable = false;
   MaterialEstimateRateSource _rateSource =
@@ -138,9 +139,7 @@ class _HomeOwnerMainGateEstimatePageState
     );
     final ex = widget.materialPricePerSqft;
     final pid = widget.productId?.trim() ?? '';
-    // Inspiration / dimensions forward a single gallery preview rate (`materialPricePerSqft`).
-    // When a `products/{id}` doc exists, pillar choice must resolve `materialPricesByPillar`;
-    // using the route arg locks all pillars to one number (typically legacy/automatic PKR rate).
+    // Product pricing resolves the selected pillar per sq ft and a separate fixed automation add-on.
     if (ex != null && ex > 0 && pid.isEmpty) {
       _ratePerSqft = ex;
       _rateReady = true;
@@ -149,9 +148,8 @@ class _HomeOwnerMainGateEstimatePageState
     }
     _pricingSub = MaterialEstimatePricingSubscription(
       productId: widget.productId,
-      productPillarLabelForMaterialMap: widget.automaticGate
-          ? 'Automatic'
-          : widget.pillarOption,
+      productPillarLabelForMaterialMap: widget.pillarOption,
+      automationGate: widget.automaticGate,
       adminPricingLineId: _adminPricingLineId,
       codeFallbackPerSqft: _defaultPricePerSqft,
       requireProductPrice: true,
@@ -161,6 +159,10 @@ class _HomeOwnerMainGateEstimatePageState
           _rateReady = false;
           _rateUnavailable = true;
         });
+      },
+      onAutomationPriceChanged: (fixedPrice) {
+        if (!mounted) return;
+        setState(() => _automationFixedPricePkr = fixedPrice);
       },
       onChanged: (rate, source) {
         if (!mounted) return;
@@ -210,7 +212,10 @@ class _HomeOwnerMainGateEstimatePageState
     final height = _parseDimension(widget.heightText);
     final areaSqft = length * height;
     final ratePerSqft = _ratePerSqft;
-    final total = _rateReady ? (areaSqft * ratePerSqft) : 0.0;
+    final total = _rateReady
+        ? (areaSqft * ratePerSqft) +
+              (widget.automaticGate ? _automationFixedPricePkr : 0)
+        : 0.0;
 
     return ResponsivePage(
       designWidth: HomeOwnerMainGateEstimatePage._designWidth,
@@ -891,7 +896,8 @@ class _HomeOwnerMainGateEstimatePageState
     final height = _parseDimension(widget.heightText);
     final areaSqft = length * height;
     final ratePerSqft = _ratePerSqft;
-    final total = areaSqft * ratePerSqft;
+    final automationAddOn = widget.automaticGate ? _automationFixedPricePkr : 0;
+    final total = (areaSqft * ratePerSqft) + automationAddOn;
 
     final payload = <String, dynamic>{
       'type': flowLabel,
@@ -902,6 +908,7 @@ class _HomeOwnerMainGateEstimatePageState
       if (widget.boardEstimateMode) 'boardEstimateMode': true,
       'total': total,
       'materialPricePerSqft': ratePerSqft,
+      'automationPriceFixedPkr': automationAddOn,
     };
     final pImg = widget.previewImageAsset?.trim();
     if (pImg != null && pImg.isNotEmpty) {
@@ -1014,7 +1021,8 @@ class _HomeOwnerMainGateEstimatePageState
     final length = _parseDimension(widget.lengthText);
     final height = _parseDimension(widget.heightText);
     final areaSqft = length * height;
-    final total = areaSqft * _ratePerSqft;
+    final automationAddOn = widget.automaticGate ? _automationFixedPricePkr : 0;
+    final total = (areaSqft * _ratePerSqft) + automationAddOn;
     final imageUris = homeOwnerCoalesceSummaryImageUris(
       previewImageAssets: widget.previewImageAssets,
       single: widget.previewImageAsset,
@@ -1067,7 +1075,8 @@ class _HomeOwnerMainGateEstimatePageState
     final height = _parseDimension(widget.heightText);
     final areaSqft = length * height;
     final ratePerSqft = _ratePerSqft;
-    final total = (areaSqft * ratePerSqft);
+    final automationAddOn = widget.automaticGate ? _automationFixedPricePkr : 0;
+    final total = (areaSqft * ratePerSqft) + automationAddOn;
 
     try {
       await MarketplaceBidService().postBidProject(
@@ -1083,6 +1092,7 @@ class _HomeOwnerMainGateEstimatePageState
           'automaticGate': widget.automaticGate,
           'areaSqFt': areaSqft,
           'ratePerSqFt': ratePerSqft,
+          'automationPriceFixedPkr': automationAddOn,
           'pricingSource': _rateSource.name,
           'folderIconId': widget.folderIconId,
           if (_usedProductOrGalleryRate()) 'usedGalleryMaterialRate': true,
