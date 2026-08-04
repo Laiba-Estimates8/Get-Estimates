@@ -95,83 +95,91 @@ class HomeownerDropdownField<T> extends StatelessWidget {
                     width: hasError ? 1.2 : 1,
                   ),
                 ),
-                child: PopupMenuButton<T>(
-                  enabled: enabled,
-                  tooltip: '',
-                  color: fillColor,
-                  surfaceTintColor: Colors.transparent,
-                  elevation: 8,
-                  constraints: BoxConstraints(maxHeight: menuMaxHeight),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: BorderSide(color: borderColor),
-                  ),
-                  position: PopupMenuPosition.under,
-                  offset: const Offset(0, 4),
-                  onSelected: onChanged,
-                  itemBuilder: (context) {
-                    return items
-                        .map(
-                          (item) => PopupMenuItem<T>(
-                            value: item.value,
-                            child: DefaultTextStyle.merge(
-                              style: TextStyle(
-                                color: textColor,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              child: item.child,
-                            ),
-                          ),
-                        )
-                        .toList();
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 4, 0),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: SizedBox(
-                            height: height,
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: ClipRect(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    return PopupMenuButton<T>(
+                      enabled: enabled,
+                      tooltip: '',
+                      color: fillColor,
+                      surfaceTintColor: Colors.transparent,
+                      elevation: 8,
+                      constraints: BoxConstraints(
+                        minWidth: constraints.maxWidth,
+                        maxWidth: constraints.maxWidth,
+                        maxHeight: menuMaxHeight,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        side: BorderSide(color: borderColor),
+                      ),
+                      position: PopupMenuPosition.under,
+                      offset: const Offset(0, 4),
+                      onSelected: onChanged,
+                      itemBuilder: (context) {
+                        return items
+                            .map(
+                              (item) => PopupMenuItem<T>(
+                                value: item.value,
                                 child: DefaultTextStyle.merge(
-                                  style: closedTextStyle,
+                                  style: TextStyle(
+                                    color: textColor,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w500,
+                                  ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  child:
-                                      selectedItem?.child ??
-                                      Text(
-                                        hintText,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
+                                  child: item.child,
+                                ),
+                              ),
+                            )
+                            .toList();
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 4, 0),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: SizedBox(
+                                height: height,
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: ClipRect(
+                                    child: DefaultTextStyle.merge(
+                                      style: closedTextStyle,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      child:
+                                          selectedItem?.child ??
+                                          Text(
+                                            hintText,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
+                            Container(
+                              width: 30,
+                              height: 30,
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? AppColors.darkSurfaceElevated
+                                    : const Color(0xFFEAF5F0),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                color: Color(0xFF4C8F70),
+                                size: 18,
+                              ),
+                            ),
+                          ],
                         ),
-                        Container(
-                          width: 30,
-                          height: 30,
-                          decoration: BoxDecoration(
-                            color: isDark
-                                ? AppColors.darkSurfaceElevated
-                                : const Color(0xFFEAF5F0),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            color: Color(0xFF4C8F70),
-                            size: 18,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                      ),
+                    );
+                  },
                 ),
               ),
               if (hasError) ...[

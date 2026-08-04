@@ -522,30 +522,33 @@ class _FabricatorAluminumPanelsDetailsPageState
           : Theme(
               data: dropdownTheme,
               child: DropdownButtonHideUnderline(
-                child: DropdownButton<String>(
-                  value: value,
-                  isExpanded: true,
-                  onChanged: onChanged,
-                  borderRadius: BorderRadius.circular(data.sr(12)),
-                  icon: Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    color: const Color(0xFF090909),
-                    size: data.sr(18).clamp(16.0, 18.0),
+                child: LayoutBuilder(
+                  builder: (context, constraints) => DropdownButton<String>(
+                    menuWidth: constraints.maxWidth,
+                    value: value,
+                    isExpanded: true,
+                    onChanged: onChanged,
+                    borderRadius: BorderRadius.circular(data.sr(12)),
+                    icon: Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      color: const Color(0xFF090909),
+                      size: data.sr(18).clamp(16.0, 18.0),
+                    ),
+                    style: TextStyle(
+                      color: const Color(0xFF646464),
+                      fontSize: data.sp(14).clamp(13.0, 14.0),
+                      fontWeight: FontWeight.w400,
+                    ),
+                    dropdownColor: Colors.white,
+                    items: options
+                        .map(
+                          (item) => DropdownMenuItem<String>(
+                            value: item,
+                            child: Text(item),
+                          ),
+                        )
+                        .toList(),
                   ),
-                  style: TextStyle(
-                    color: const Color(0xFF646464),
-                    fontSize: data.sp(14).clamp(13.0, 14.0),
-                    fontWeight: FontWeight.w400,
-                  ),
-                  dropdownColor: Colors.white,
-                  items: options
-                      .map(
-                        (item) => DropdownMenuItem<String>(
-                          value: item,
-                          child: Text(item),
-                        ),
-                      )
-                      .toList(),
                 ),
               ),
             ),

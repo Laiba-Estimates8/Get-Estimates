@@ -717,9 +717,6 @@ class _HomeOwnerMarketplaceWindowsBidCardState
     final meshYes = WindowEstimateMaterialPricing.hasMesh(est);
     final meshLabel = WindowEstimateMaterialPricing.meshLabel(est) ?? 'Mesh';
     final georgian = WindowEstimateMaterialPricing.georgianBarLabel(est);
-    final georgianDesign = WindowEstimateMaterialPricing.georgianBarDesignLabel(
-      est,
-    );
     final glassTypeRaw = (est['glass_type'] ?? '—').toString().trim();
     final glassThick = (est['glass_thickness'] ?? '—').toString().trim();
     final windowTypeLabel = _marketplaceOpeningTypeLabel(est);
@@ -741,19 +738,6 @@ class _HomeOwnerMarketplaceWindowsBidCardState
       ),
       SizedBox(height: data.sy(8)),
       infoRow(meshLabel, meshYes ? 'Yes' : 'No', 'Georgian Bar', georgian),
-      SizedBox(height: data.sy(8)),
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: _specItem(
-              data,
-              title: 'Georgian Bar Design',
-              value: georgianDesign,
-            ),
-          ),
-        ],
-      ),
     ];
   }
 

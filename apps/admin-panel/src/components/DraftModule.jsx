@@ -33,7 +33,6 @@ import {
   validateDraftPublishSubcategory,
 } from "../utils/draftPublishValidation";
 import {
-  WINDOW_DRAFT_GEORGIAN_DESIGNS,
   WINDOW_DRAFT_GLAZING_OPTIONS,
   WINDOW_DRAFT_SUBCATEGORIES,
   buildWindowDraftTags,
@@ -144,27 +143,6 @@ function shouldShowDraftSubcategoryOptions(category) {
     tokens.has("ceilings") ||
     tokens.has("ceiling") ||
     tokens.has("architecture")
-  );
-}
-
-function DraftGeorgianBarIcon({ design }) {
-  return (
-    <span className="georgian-pattern" aria-hidden="true">
-      {Array.from({ length: design.verticalLines }, (_, index) => (
-        <span
-          className="georgian-pattern-line georgian-pattern-line-vertical"
-          key={`v-${index}`}
-          style={{ left: `${((index + 1) * 100) / (design.verticalLines + 1)}%` }}
-        />
-      ))}
-      {Array.from({ length: design.horizontalLines }, (_, index) => (
-        <span
-          className="georgian-pattern-line georgian-pattern-line-horizontal"
-          key={`h-${index}`}
-          style={{ top: `${((index + 1) * 100) / (design.horizontalLines + 1)}%` }}
-        />
-      ))}
-    </span>
   );
 }
 
@@ -358,7 +336,6 @@ export default function DraftModule() {
     displayTagsText: "",
     windowGlazingAvailability: "",
     windowGeorgianBar: "",
-    windowGeorgianBarDesign: "",
     windowPanelCount: null,
     windowMesh: "",
   });
@@ -626,7 +603,6 @@ export default function DraftModule() {
       ).join(", "),
       windowGlazingAvailability: windowOptions.glazingAvailability,
       windowGeorgianBar: windowOptions.georgianBar,
-      windowGeorgianBarDesign: windowOptions.georgianBarDesign,
       windowPanelCount: windowOptions.panelCount,
       windowMesh: windowOptions.meshAvailability,
     });
@@ -659,7 +635,6 @@ export default function DraftModule() {
           subCategoryId: promotedCategory?.subCategoryId || "",
           windowGlazingAvailability: "",
           windowGeorgianBar: "",
-          windowGeorgianBarDesign: "",
           windowPanelCount: null,
           windowMesh: "",
           tagsText: removeManagedDraftCategoryTags(parseDraftTagsText(prev.tagsText)).join(", "),
@@ -677,10 +652,6 @@ export default function DraftModule() {
       }
       if (field === "windowGlazingAvailability" && value === "single") {
         next.windowGeorgianBar = "";
-        next.windowGeorgianBarDesign = "";
-      }
-      if (field === "windowGeorgianBar" && value !== "yes") {
-        next.windowGeorgianBarDesign = "";
       }
       return next;
     });
@@ -709,7 +680,6 @@ export default function DraftModule() {
           subCategoryId: editForm.subCategoryId,
           glazingAvailability: editForm.windowGlazingAvailability,
           georgianBar: editForm.windowGeorgianBar,
-          georgianBarDesign: editForm.windowGeorgianBarDesign,
           panelCount: editForm.windowPanelCount,
           meshAvailability: editForm.windowMesh,
         })
@@ -732,7 +702,6 @@ export default function DraftModule() {
           subCategoryId: editForm.subCategoryId,
           glazingAvailability: editForm.windowGlazingAvailability,
           georgianBar: editForm.windowGeorgianBar,
-          georgianBarDesign: editForm.windowGeorgianBarDesign,
           panelCount: editForm.windowPanelCount,
           meshAvailability: editForm.windowMesh,
         };
@@ -1050,7 +1019,6 @@ export default function DraftModule() {
       subCategoryId: editForm.subCategoryId,
       glazingAvailability: editForm.windowGlazingAvailability,
       georgianBar: editForm.windowGeorgianBar,
-      georgianBarDesign: editForm.windowGeorgianBarDesign,
       panelCount: editForm.windowPanelCount,
       meshAvailability: editForm.windowMesh,
     });
@@ -1649,34 +1617,6 @@ export default function DraftModule() {
                         </div>
                       </div>
 
-                      {editForm.windowGeorgianBar === "yes" ? (
-                        <div className="space-y-2">
-                          <span className="block text-xs font-bold uppercase tracking-wider text-[var(--admin-text-muted)]">
-                            Georgian bar style <span className="text-red-600">*</span>
-                          </span>
-                          <div className="grid grid-cols-4 gap-2" role="group" aria-label="Georgian bar style">
-                            {WINDOW_DRAFT_GEORGIAN_DESIGNS.map((design) => {
-                              const selected = editForm.windowGeorgianBarDesign === design.id;
-                              return (
-                                <button
-                                  key={design.id}
-                                  type="button"
-                                  className={[
-                                    "draft-georgian-option flex aspect-square w-full items-center justify-center rounded-xl border border-[var(--admin-border)] bg-white transition hover:border-[var(--admin-accent)]",
-                                    selected ? "active" : "",
-                                  ].filter(Boolean).join(" ")}
-                                  onClick={() => handleFormChange("windowGeorgianBarDesign", design.id)}
-                                  aria-label={`Georgian bar ${design.label}`}
-                                  aria-pressed={selected}
-                                  title={design.label}
-                                >
-                                  <DraftGeorgianBarIcon design={design} />
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      ) : null}
                     </div>
                   ) : null}
 

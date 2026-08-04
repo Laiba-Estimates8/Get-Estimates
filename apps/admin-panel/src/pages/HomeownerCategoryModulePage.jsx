@@ -115,34 +115,7 @@ const WINDOW_GLASS_TYPES = [
 const WINDOW_GLASS_THICKNESS_OPTS = ["2mm", "3mm", "4mm", "6mm", "8mm"];
 
 const WINDOW_GEORGIAN_BAR_OPTS = ["Yes", "No"];
-const WINDOW_GEORGIAN_BAR_DESIGNS = [
-  { id: "grid_2x2", label: "2 × 2", verticalLines: 1, horizontalLines: 1 },
-  { id: "grid_3x3", label: "3 × 3", verticalLines: 2, horizontalLines: 2 },
-  { id: "grid_2x3", label: "2 × 3", verticalLines: 1, horizontalLines: 2 },
-  { id: "grid_3x2", label: "3 × 2", verticalLines: 2, horizontalLines: 1 },
-];
 const WINDOW_MESH_OPTS = ["Yes", "No"];
-
-function GeorgianBarDesignIcon({ design }) {
-  return (
-    <span className="georgian-pattern" aria-hidden="true">
-      {Array.from({ length: design.verticalLines }, (_, index) => (
-        <span
-          className="georgian-pattern-line georgian-pattern-line-vertical"
-          key={`v-${index}`}
-          style={{ left: `${((index + 1) * 100) / (design.verticalLines + 1)}%` }}
-        />
-      ))}
-      {Array.from({ length: design.horizontalLines }, (_, index) => (
-        <span
-          className="georgian-pattern-line georgian-pattern-line-horizontal"
-          key={`h-${index}`}
-          style={{ top: `${((index + 1) * 100) / (design.horizontalLines + 1)}%` }}
-        />
-      ))}
-    </span>
-  );
-}
 
 /** Shown in Tags chips; `window_type:{id}` is appended on upload only (see combinedTags). */
 const WINDOW_TYPE_TAG_LABELS = {
@@ -484,7 +457,6 @@ function HomeownerCategoryModulePage() {
   const [windowMaterials, setWindowMaterials] = useState(() => ["aluminum"]);
   const [windowGlazing, setWindowGlazing] = useState(() => ["single"]);
   const [windowGeorgianBar, setWindowGeorgianBar] = useState("");
-  const [windowGeorgianBarDesign, setWindowGeorgianBarDesign] = useState("");
   const [windowMesh, setWindowMesh] = useState("No");
   const [windowGlassTypes, setWindowGlassTypes] = useState(() => []);
   const [windowPanelCount, setWindowPanelCount] = useState(0);
@@ -1094,7 +1066,6 @@ function HomeownerCategoryModulePage() {
     setWindowMaterials(["aluminum"]);
     setWindowGlazing(["single"]);
     setWindowGeorgianBar("");
-    setWindowGeorgianBarDesign("");
     setWindowMesh("No");
     setWindowGlassTypes([]);
     setWindowPanelCount(0);
@@ -1712,13 +1683,6 @@ function HomeownerCategoryModulePage() {
         tags.push(
           `georgian_bar:${windowGeorgianBar.toLowerCase() === "yes" ? "yes" : "no"}`,
         );
-        if (windowGeorgianBar === "Yes" && windowGeorgianBarDesign) {
-          const design = WINDOW_GEORGIAN_BAR_DESIGNS.find(
-            (item) => item.id === windowGeorgianBarDesign,
-          );
-          if (design) tags.push(`Georgian Bar Design: ${design.label}`);
-          tags.push(`georgian_bar_design:${windowGeorgianBarDesign}`);
-        }
       }
       if (activeSubCategory.id === "sliding_window") {
         tags.push(`Mesh: ${windowMesh}`);
@@ -1763,7 +1727,6 @@ function HomeownerCategoryModulePage() {
     windowMaterials,
     windowGlazing,
     windowGeorgianBar,
-    windowGeorgianBarDesign,
     windowMesh,
     windowGlassTypes,
     windowPanelCount,
@@ -1986,10 +1949,6 @@ function HomeownerCategoryModulePage() {
       }
       if (windowGlazing.includes("double") && !windowGeorgianBar) {
         setError("Select Georgian bar (Yes or No) when Double Glaze is selected.");
-        return;
-      }
-      if (windowGeorgianBar === "Yes" && !windowGeorgianBarDesign) {
-        setError("Select one Georgian bar design.");
         return;
       }
       if (!windowGlassTypes.length) {
@@ -2227,7 +2186,6 @@ function HomeownerCategoryModulePage() {
         setWindowMaterials(["aluminum"]);
         setWindowGlazing(["single"]);
         setWindowGeorgianBar("");
-        setWindowGeorgianBarDesign("");
         setWindowMesh("No");
         setWindowGlassTypes([]);
         setWindowPanelCount(0);
@@ -2701,12 +2659,10 @@ function HomeownerCategoryModulePage() {
     if (mainCategoryId !== "windows") return;
     if (!windowGlazing.includes("double")) {
       setWindowGeorgianBar("");
-      setWindowGeorgianBarDesign("");
     }
   }, [mainCategoryId, windowGlazing]);
 
   useEffect(() => {
-    if (windowGeorgianBar !== "Yes") setWindowGeorgianBarDesign("");
   }, [windowGeorgianBar]);
 
   if (!categoryMeta) {
@@ -3693,27 +3649,6 @@ function HomeownerCategoryModulePage() {
                                 </button>
                               ))}
                             </div>
-                            {windowGeorgianBar === "Yes" ? (
-                              <div className="georgian-design-grid" role="group" aria-label="Georgian bar design">
-                                {WINDOW_GEORGIAN_BAR_DESIGNS.map((design) => (
-                                  <button
-                                    key={design.id}
-                                    type="button"
-                                    className={
-                                      windowGeorgianBarDesign === design.id
-                                        ? "georgian-design-option active"
-                                        : "georgian-design-option"
-                                    }
-                                    onClick={() => setWindowGeorgianBarDesign(design.id)}
-                                    aria-label={`Georgian bar ${design.label}`}
-                                    aria-pressed={windowGeorgianBarDesign === design.id}
-                                    title={design.label}
-                                  >
-                                    <GeorgianBarDesignIcon design={design} />
-                                  </button>
-                                ))}
-                              </div>
-                            ) : null}
                           </div>
                         ) : null}
 

@@ -178,6 +178,66 @@ void main() {
       expect(result.visibleItems.map((item) => item.id), equals(['clothing']));
     });
 
+    test(
+      'Wardrobe Panels category filter includes direct and aluminum-panel records',
+      () {
+        const useCase = BuildInspirationGalleryViewUseCase();
+        final result = useCase(
+          items: [
+            InspirationGalleryItem(
+              id: 'direct-panels',
+              title: 'Direct Wardrobe Panels',
+              tag: 'Wardrobe Panels',
+              allTags: const ['home_category:wardrobe_panels'],
+              displayTags: const ['Wardrobe Panels'],
+              description: '',
+              category: 'Wardrobe Panels',
+              categoryId: 'wardrobe_panels',
+              subCategory: '',
+              subCategoryId: '',
+              imageUrl: 'https://example.com/direct-panels.jpg',
+            ),
+            InspirationGalleryItem(
+              id: 'legacy-aluminum-panel',
+              title: 'Legacy Aluminum Wardrobe Panel',
+              tag: 'Wardrobe Panels',
+              allTags: const ['home_category:wardrobe_panels'],
+              displayTags: const ['Wardrobe Panels'],
+              description: '',
+              category: 'Wardrobe Panels',
+              categoryId: 'aluminum_panel',
+              subCategory: '',
+              subCategoryId: '',
+              imageUrl: 'https://example.com/legacy-panel.jpg',
+            ),
+            InspirationGalleryItem(
+              id: 'clothing',
+              title: 'Clothing Wardrobe',
+              tag: 'Clothing Wardrobe',
+              allTags: const ['home_category:clothing_wardrobe'],
+              displayTags: const ['Clothing Wardrobe'],
+              description: '',
+              category: 'Clothing Wardrobe',
+              categoryId: 'clothing_wardrobe',
+              subCategory: '',
+              subCategoryId: '',
+              imageUrl: 'https://example.com/clothing.jpg',
+            ),
+          ],
+          availableFilters: const ['All', 'Wardrobe Panels'],
+          filters: const InspirationGalleryFilters(
+            categoryId: 'wardrobe_panels',
+          ),
+          routeContext: const InspirationGalleryRouteContext(),
+        );
+
+        expect(
+          result.visibleItems.map((item) => item.id),
+          equals(['direct-panels', 'legacy-aluminum-panel']),
+        );
+      },
+    );
+
     test('architecture filters use exterior plot tags', () {
       const useCase = BuildInspirationGalleryViewUseCase();
       const items = [

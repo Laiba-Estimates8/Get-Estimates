@@ -357,38 +357,12 @@ class WindowEstimateMaterialPricing {
   static double georgianBarTotalV2(
     MaterialPricingDoc doc,
     Map<String, dynamic> estimate,
-    String brandKey,
   ) {
-    final designId = georgianBarDesignId(estimate);
-    if (designId == null) return 0;
-    final normalizedBrand = brandKey.trim().toLowerCase();
-    for (final row in doc.georgianBarRateRowsV2) {
-      if (row['active'] == false) continue;
-      if ((row['brandId'] ?? '').toString().trim().toLowerCase() !=
-          normalizedBrand) {
-        continue;
-      }
-      if ((row['designId'] ?? '').toString().trim().toLowerCase() != designId) {
-        continue;
-      }
-      final width = parseFeet(
-        (estimate['width'] ?? estimate['widthText'] ?? '').toString(),
-      );
-      final height = parseFeet(
-        (estimate['height'] ?? estimate['heightText'] ?? '').toString(),
-      );
-      final rft = formulaValue(
-        (row['formulaType'] ?? '').toString(),
-        width,
-        height,
-      );
-      final pricePerRft =
-          (row['pricePerRft'] as num?)?.toDouble() ??
-          (row['sourcePricePerRft'] as num?)?.toDouble() ??
-          0;
-      return rft * pricePerRft;
+    if (glazingIndex(estimate) != 1 ||
+        estimate['is_georgian_bar_enabled'] != true) {
+      return 0;
     }
-    return 0;
+    return doc.georgianBarPkrSqft * areaSqFt(estimate);
   }
 
   /// PKR total for one brand profile (comparison tiles).
@@ -422,7 +396,7 @@ class WindowEstimateMaterialPricing {
         areaSqFt,
       );
       final glassTotal = glassTotalV2(doc, estimate, areaSqFt, materialType);
-      final georgianTotal = georgianBarTotalV2(doc, estimate, brandKey);
+      final georgianTotal = georgianBarTotalV2(doc, estimate);
       final meshTotal = hasMesh
           ? meshRatePkrSqft(doc, estimate) * areaSqFt
           : 0.0;

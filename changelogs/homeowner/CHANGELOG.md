@@ -4,6 +4,8 @@ This folder tracks day-wise changes for `apps/homeowner-app`.
 
 ## Latest Entries
 
+- [2026-08-04](./2026-08-04.md) - Made Homeowner dropdown menus span the full input-field width.
+- [2026-08-04](./2026-08-04.md) - Restored complete Wardrobe Panels results, paginated the active Inspiration Gallery catalog, and removed cold-load grid refresh glitches.
 - [2026-08-03](./2026-08-03.md) - Added the WhatChimp connector and separated visible inspiration tags from search-only keywords.
 - [2026-08-01](./2026-08-01.md) - Replaced bright Ceiling and Space Designer room subcategory artwork with the approved warm architectural palette.
 - [2026-07-30](./2026-07-30.md) - Updated Homeowner category artwork for Architecture, Railings, and Wardrobe Panels, and removed the home Inspiration Gallery carousel fallback image set.

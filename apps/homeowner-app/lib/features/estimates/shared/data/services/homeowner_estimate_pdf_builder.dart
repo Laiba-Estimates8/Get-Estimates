@@ -942,10 +942,6 @@ final class HomeOwnerEstimatePdfBuilder {
         label: 'Georgian Bar',
         value: WindowEstimateMaterialPricing.georgianBarLabel(est),
       ),
-      (
-        label: 'Georgian Bar Design',
-        value: WindowEstimateMaterialPricing.georgianBarDesignLabel(est),
-      ),
     ];
   }
 

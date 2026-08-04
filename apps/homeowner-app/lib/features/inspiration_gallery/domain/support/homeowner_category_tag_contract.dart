@@ -86,6 +86,18 @@ class HomeownerCategoryTagContract {
     final category = categoryId.trim().toLowerCase();
     final subCategory = subCategoryId.trim().toLowerCase();
 
+    // Wardrobe Panels is now a standalone homeowner category. Older admin and
+    // bot uploads can contain only `categoryId: wardrobe_panels` (without a
+    // canonical tag or the legacy `aluminum_panel` subcategory). Treat that
+    // explicit metadata as Wardrobe Panels while keeping the sibling wardrobe
+    // routes isolated by their subcategory IDs.
+    if (promoted == 'aluminum_panel' &&
+        category == 'wardrobe_panels' &&
+        subCategory != 'kitchen_wardrobe' &&
+        subCategory != 'clothing_wardrobe') {
+      return true;
+    }
+
     if (category.isNotEmpty) {
       final routeId = promotedRouteId(category, subCategory);
       final groupedParentWithoutRecognizedChild =
