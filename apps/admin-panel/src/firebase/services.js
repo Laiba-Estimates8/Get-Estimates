@@ -2037,15 +2037,11 @@ export function normalizeMaterialPricesByPillar(raw) {
 }
 
 /**
- * Match homeowner upload: Automatic when set, else first of With / Without.
+ * Match homeowner upload: first per-sq-ft rate of With / Without. Automatic is a fixed add-on.
  * @param {Record<string, number>} map
  */
 function resolveMainGateLegacyMaterialPricePerSqftFromMap(map) {
   if (!map || typeof map !== "object") return null;
-  const automatic = normalizeMaterialPricePerSqft(map.automatic);
-  if (automatic != null) {
-    return automatic;
-  }
   for (const key of MAIN_GATE_MATERIAL_PRICE_KEYS) {
     if (key === "automatic") continue;
     const n = normalizeMaterialPricePerSqft(map[key]);
@@ -2522,10 +2518,19 @@ export async function countInspirationGalleryItems() {
   return snapshot.data().count ?? 0;
 }
 
-export async function listProductsForPriceManagement(maxItems = 5000) {
+export async function listProductsForPriceManagement(maxItems = 5000, options = {}) {
   const cap = Math.max(1, Math.min(Number(maxItems) || 5000, 5000));
-  const productsSnap = await getDocs(query(collection(db, "products"), limit(cap)));
-  return productsSnap.docs.map((productDoc) => {
+  const pageSize = Math.min(250, cap);
+  const allItems = [];
+  let lastDoc = null;
+  while (allItems.length < cap) {
+    const remaining = cap - allItems.length;
+    const productsQuery = lastDoc
+      ? query(collection(db, "products"), orderBy("updatedAt", "desc"), startAfter(lastDoc), limit(Math.min(pageSize, remaining)))
+      : query(collection(db, "products"), orderBy("updatedAt", "desc"), limit(Math.min(pageSize, remaining)));
+    const productsSnap = await getDocs(productsQuery);
+    if (productsSnap.empty) break;
+    const pageItems = productsSnap.docs.map((productDoc) => {
     const data = productDoc.data() ?? {};
     const tags = Array.isArray(data.tags) ? data.tags : data.tag ? [data.tag] : [];
     const galleryImageUrls = productGalleryRefsFromDoc(data);
@@ -2555,7 +2560,13 @@ export async function listProductsForPriceManagement(maxItems = 5000) {
       createdByName: String(data.createdByName ?? "").trim(),
       sku: String(data.sku ?? "").trim(),
     };
-  });
+    });
+    allItems.push(...pageItems);
+    if (typeof options?.onBatch === "function") options.onBatch(pageItems, allItems.length);
+    lastDoc = productsSnap.docs[productsSnap.docs.length - 1] ?? null;
+    if (productsSnap.docs.length < Math.min(pageSize, remaining) || !lastDoc) break;
+  }
+  return allItems;
 }
 
 /**

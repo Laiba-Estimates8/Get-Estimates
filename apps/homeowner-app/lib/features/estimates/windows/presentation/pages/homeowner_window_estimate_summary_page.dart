@@ -663,13 +663,6 @@ class _HomeOwnerWindowEstimateSummaryPageState
   }
 
   Widget _buildPreviewCard(ResponsivePageData data) {
-    final n = _windowNames.length;
-    final i = n == 0 ? 0 : _selectedWindowIndex.clamp(0, n - 1);
-    final selectedWindowName = n == 0
-        ? 'Window 1'
-        : (_windowNames[i].trim().isEmpty
-              ? 'Window ${i + 1}'
-              : _windowNames[i].trim());
     // [LayoutBuilder] + fixed square height: under a [SingleChildScrollView] the column
     // has an unbounded max height; a bare [Stack]/[AspectRatio] can resolve to 0
     // height on some devices, hiding the image and everything below the fold in the scroll.
@@ -697,29 +690,6 @@ class _HomeOwnerWindowEstimateSummaryPageState
                 fallbackAsset: _fallbackPreviewAsset,
                 title: widget.title,
                 showOuterFrame: false,
-              ),
-              Positioned(
-                left: homeOwnerTabletInset(data),
-                top: data.sy(14),
-                right: homeOwnerTabletInset(data),
-                child: Text(
-                  selectedWindowName,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: data.sp(16).clamp(14.0, 18.0),
-                    fontWeight: FontWeight.w600,
-                    height: 1.2,
-                    shadows: const [
-                      Shadow(
-                        offset: Offset(0, 1),
-                        blurRadius: 8,
-                        color: Color(0xB0000000),
-                      ),
-                    ],
-                  ),
-                ),
               ),
             ],
           ),
@@ -788,74 +758,56 @@ class _HomeOwnerWindowEstimateSummaryPageState
                     materialType: widget.materialType,
                     windowEstimates: _windowEstimatesData,
                   );
-              final previewRows = allRows.take(3).toList();
-              final extraRows = allRows.length > 3
-                  ? allRows.sublist(3)
-                  : const <({String label, double total})>[];
+              final hasCollapsedRows = allRows.length > 4;
+              final visibleRows = (_showAllCompanyPrices || !hasCollapsedRows)
+                  ? allRows
+                  : allRows.take(4).toList();
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (int i = 0; i < previewRows.length; i++) ...[
-                        if (i > 0) SizedBox(height: data.sy(10)),
-                        _priceTile(
-                          data,
-                          name: previewRows[i].label,
-                          amount: _formatEstimatePkr(previewRows[i].total),
-                        ),
-                      ],
-                    ],
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: visibleRows.length,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      crossAxisSpacing: data.sx(10),
+                      mainAxisSpacing: data.sy(10),
+                      mainAxisExtent: data.sy(72).clamp(64.0, 78.0),
+                    ),
+                    itemBuilder: (context, index) {
+                      final row = visibleRows[index];
+                      return _priceTile(
+                        data,
+                        name: row.label,
+                        amount: _formatEstimatePkr(row.total),
+                      );
+                    },
                   ),
-                  if (extraRows.isNotEmpty) ...[
-                    SizedBox(height: data.sy(10)),
-                    AnimatedSize(
-                      duration: const Duration(milliseconds: 220),
-                      curve: Curves.easeInOut,
-                      alignment: Alignment.topCenter,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (_showAllCompanyPrices) ...[
-                            for (int j = 0; j < extraRows.length; j++) ...[
-                              if (j > 0) SizedBox(height: data.sy(10)),
-                              _priceTile(
-                                data,
-                                name: extraRows[j].label,
-                                amount: _formatEstimatePkr(extraRows[j].total),
-                              ),
-                            ],
-                            SizedBox(height: data.sy(10)),
-                          ],
-                          Center(
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(data.sr(14)),
-                              onTap: () => setState(
-                                () => _showAllCompanyPrices =
-                                    !_showAllCompanyPrices,
-                              ),
-                              child: Padding(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: data.sx(8),
-                                  vertical: data.sy(6),
-                                ),
-                                child: AnimatedRotation(
-                                  turns: _showAllCompanyPrices ? 0.5 : 0,
-                                  duration: const Duration(milliseconds: 220),
-                                  child: Icon(
-                                    Icons.keyboard_arrow_down_rounded,
-                                    color: Colors.white.withValues(alpha: 0.95),
-                                    size: data.sr(22),
-                                  ),
-                                ),
-                              ),
+                  if (hasCollapsedRows) ...[
+                    SizedBox(height: data.sy(4)),
+                    Center(
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(data.sr(14)),
+                        onTap: () => setState(
+                          () => _showAllCompanyPrices = !_showAllCompanyPrices,
+                        ),
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: data.sx(8),
+                            vertical: data.sy(6),
+                          ),
+                          child: AnimatedRotation(
+                            turns: _showAllCompanyPrices ? 0.5 : 0,
+                            duration: const Duration(milliseconds: 220),
+                            child: Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              color: Colors.white.withValues(alpha: 0.95),
+                              size: data.sr(22),
                             ),
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ],
@@ -903,44 +855,53 @@ class _HomeOwnerWindowEstimateSummaryPageState
       width: double.infinity,
       padding: EdgeInsets.symmetric(
         horizontal: data.sx(14),
-        vertical: data.sy(12),
+        vertical: data.sy(10),
       ),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(data.sr(16)),
       ),
-      child: Row(
+      child: Stack(
         children: [
-          Expanded(
+          Positioned(
+            left: 0,
+            top: 0,
+            right: data.sx(8),
             child: Text(
               name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: Colors.white,
-                fontSize: data.sp(16).clamp(14.0, 16.0),
+                fontSize: data.sp(13).clamp(11.0, 14.0),
                 fontWeight: FontWeight.w500,
               ),
             ),
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                'APPROX',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: data.sp(8).clamp(7.0, 8.0),
-                  fontWeight: FontWeight.w800,
+          Positioned(
+            right: 0,
+            bottom: 0,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  'APPROX',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: data.sp(7).clamp(6.0, 8.0),
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
-              ),
-              Text(
-                amount,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: data.sp(14).clamp(12.0, 14.0),
-                  fontWeight: FontWeight.w700,
+                Text(
+                  amount,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: data.sp(11).clamp(10.0, 12.0),
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
