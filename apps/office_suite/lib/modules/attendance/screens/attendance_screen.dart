@@ -376,7 +376,7 @@ class _OverallCheckedInPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+    return StreamBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
       stream: UserManagementService().getOfficeStaffStream(),
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting) {
@@ -393,7 +393,8 @@ class _OverallCheckedInPanel extends StatelessWidget {
           );
         }
 
-        final checkedIn = (snap.data?.docs ?? const []).where((doc) {
+        final checkedIn = (snap.data ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[])
+            .where((doc) {
           final data = doc.data();
           final status = (data['activeAttendanceStatus'] ?? '')
               .toString()
@@ -1608,7 +1609,7 @@ class _TeamTodaySummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+    return StreamBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
       stream: UserManagementService().getOfficeStaffStream(),
       builder: (context, staffSnap) {
         return StreamBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
@@ -1620,7 +1621,7 @@ class _TeamTodaySummary extends StatelessWidget {
               );
             }
 
-            final staffDocs = staffSnap.data?.docs ?? const [];
+            final staffDocs = staffSnap.data ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
             final todayDocs = attendanceSnap.data ?? const [];
             final totalEmployees = staffDocs.length;
             final checkedInStaff = staffDocs.where((doc) {

@@ -1518,7 +1518,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
               ),
             ),
             const SizedBox(height: 12),
-            StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            StreamBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
               stream: usersStream,
               builder: (context, usersSnap) {
                 if (usersSnap.connectionState == ConnectionState.waiting) {
@@ -1534,7 +1534,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                   return _ErrorCard(message: usersSnap.error.toString());
                 }
 
-                final users = usersSnap.data?.docs ?? const [];
+                final users = usersSnap.data ?? const [];
                 OfficeSuiteLogger.hr(
                   'SalaryLogsScreen users snapshot monthKey=$_monthKey docs=${users.length}',
                 );

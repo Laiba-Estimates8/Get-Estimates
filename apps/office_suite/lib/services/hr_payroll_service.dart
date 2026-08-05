@@ -20,22 +20,17 @@ class HrPayrollService {
     };
   }
 
-  Stream<QuerySnapshot<Map<String, dynamic>>> streamOfficeStaffUsers() {
+  Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>> streamOfficeStaffUsers() {
     OfficeSuiteLogger.hr('HrPayrollService streamOfficeStaffUsers subscribe');
     OfficeSuiteLogger.firestore(
       'users query start for payroll where role in officeStaffRoles',
     );
-    return _db
-        .collection('users')
-        .where('role', whereIn: kOfficeStaffRoles.toList())
-        .snapshots()
-        .map((snap) {
-          OfficeSuiteLogger.hr(
-            'HrPayrollService streamOfficeStaffUsers docs=${snap.docs.length}',
-          );
-          return snap;
-        })
-        .handleError((error, stackTrace) {
+    return UserManagementService().getOfficeStaffStream().map((users) {
+      OfficeSuiteLogger.hr(
+        'HrPayrollService streamOfficeStaffUsers docs=${users.length}',
+      );
+      return users;
+    }).handleError((error, stackTrace) {
           OfficeSuiteLogger.hr(
             'HrPayrollService streamOfficeStaffUsers error=$error',
           );

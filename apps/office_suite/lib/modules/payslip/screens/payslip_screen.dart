@@ -186,7 +186,7 @@ class _PayslipScreenState extends State<PayslipScreen> {
             }),
           ),
           const SizedBox(height: 16),
-          StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          StreamBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
             stream: usersStream,
             builder: (context, usersSnap) {
               if (usersSnap.connectionState == ConnectionState.waiting) {
@@ -201,7 +201,7 @@ class _PayslipScreenState extends State<PayslipScreen> {
                 );
                 return _ErrorCard(message: usersSnap.error.toString());
               }
-              final users = usersSnap.data?.docs ?? const [];
+              final users = usersSnap.data ?? const [];
               OfficeSuiteLogger.hr(
                 'PayslipScreen users snapshot monthKey=$_monthKey docs=${users.length}',
               );

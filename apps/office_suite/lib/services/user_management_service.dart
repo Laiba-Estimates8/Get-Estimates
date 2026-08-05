@@ -248,19 +248,32 @@ String officeRoleDisplayName(String role) {
 class UserManagementService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
 
+  bool _isOfficeStaffDoc(Map<String, dynamic>? data) {
+    final roles = userRolesFromDoc(data);
+    if (roles.isEmpty) return false;
+
+    for (final role in roles) {
+      if (kOfficeStaffRoles.contains(role)) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
   /// Returns a stream of **all** user documents (homeowners, fabricators,
   /// admin-panel users, office staff). Prefer [getOfficeStaffStream] for any
   /// Office Suite employee directory or KPI.
   Stream<QuerySnapshot<Map<String, dynamic>>> getUsersStream() =>
       _db.collection('users').snapshots();
 
-  /// Returns a stream of user documents whose `role` is one of the Office
-  /// Suite [kOfficeStaffRoles]. This is the canonical query for the
-  /// "Employees" directory, payroll, and any office-side KPI.
-  Stream<QuerySnapshot<Map<String, dynamic>>> getOfficeStaffStream() => _db
-      .collection('users')
-      .where('role', whereIn: kOfficeStaffRoles.toList())
-      .snapshots();
+  /// Returns office-staff user documents, supporting both legacy single `role`
+  /// storage and multi-role `roles` arrays with inconsistent casing.
+  Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>> getOfficeStaffStream() =>
+      _db
+          .collection('users')
+          .snapshots()
+          .map((snap) => snap.docs.where((doc) => _isOfficeStaffDoc(doc.data())).toList(growable: false));
 
   /// Fetches a single user document by uid.
   Future<DocumentSnapshot<Map<String, dynamic>>> getUser(String uid) =>
