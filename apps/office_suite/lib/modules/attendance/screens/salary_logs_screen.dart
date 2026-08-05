@@ -1,4 +1,4 @@
-﻿import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:excel/excel.dart' hide Border, TextSpan;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -2216,11 +2216,10 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                                         month: _month,
                                                         joined: joined,
                                                         parseNum: _num,
-                                                        hasSavedOverride:
-                                                            log
-                                                                .containsKey(
-                                                                  'absentDeduction',
-                                                                ),
+                                                        hasSavedOverride: log
+                                                            .containsKey(
+                                                              'absentDeduction',
+                                                            ),
                                                       );
                                                   final tamperedDataFine = _num(
                                                     log['tamperedDataFine'],
@@ -2510,6 +2509,10 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                                                         leaveFine,
                                                                     absentDeduction:
                                                                         absentDeduction,
+                                                                    hasAbsentDeductionOverride:
+                                                                        log.containsKey(
+                                                                          'absentDeduction',
+                                                                        ),
                                                                     tamperedDataFine:
                                                                         tamperedDataFine,
                                                                     canEditCommission:
@@ -2562,6 +2565,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
     required double breakFine,
     required double leaveFine,
     required double absentDeduction,
+    required bool hasAbsentDeductionOverride,
     required double tamperedDataFine,
     required bool canEditCommission,
     required List<Map<String, dynamic>> attendanceForMonth,
@@ -2610,12 +2614,21 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
     }
     final editedDayStatus = <int, String>{...originalDayStatus};
     final pendingUpdates = <int, String>{};
+    final joined = joiningDateFromUser(user);
     const lateFeePerDay = 450.0;
     var lateFeeManuallyEdited = false;
     var updatingLateFeeFromCalendar = false;
+    var absentDeductionManuallyEdited = hasAbsentDeductionOverride;
+    var updatingAbsentDeductionFromFormula = false;
     int editedLateCount() {
       return editedDayStatus.values
           .where((status) => status == AttendanceStatus.late)
+          .length;
+    }
+
+    int editedAbsentCount() {
+      return editedDayStatus.values
+          .where((status) => status == AttendanceStatus.absent)
           .length;
     }
 
@@ -2626,7 +2639,24 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
       updatingLateFeeFromCalendar = false;
     }
 
-    final joined = joiningDateFromUser(user);
+    void syncAbsentDeductionFromFormula({bool force = false}) {
+      if (!force && absentDeductionManuallyEdited) return;
+      updatingAbsentDeductionFromFormula = true;
+      final salaryValue = double.tryParse(salaryCtrl.text.trim()) ?? 0;
+      final absentDays = editedAbsentCount();
+      if (salaryValue <= 0 || absentDays <= 0) {
+        absentCtrl.text = '0';
+      } else {
+        final rate = dailySalaryRate(
+          monthlySalary: salaryValue,
+          month: _month,
+          joined: joined,
+        );
+        absentCtrl.text = (rate * absentDays).toStringAsFixed(0);
+      }
+      updatingAbsentDeductionFromFormula = false;
+    }
+
     final cutoff = payrollAttendanceCutoffDateForMonth(_month);
     final monthStart = DateTime(_month.year, _month.month);
     final monthEnd = DateTime(_month.year, _month.month + 1, 0);
@@ -2724,6 +2754,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                   pendingUpdates[day] = selected;
                 }
                 syncLateFeeFromCalendar();
+                syncAbsentDeductionFromFormula();
               });
             }
 
@@ -2866,7 +2897,14 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                             ],
                           ),
                           const SizedBox(height: 12),
-                          _numField(controller: salaryCtrl, label: 'Salary'),
+                          _numField(
+                            controller: salaryCtrl,
+                            label: 'Salary',
+                            onChanged: (_) {
+                              absentDeductionManuallyEdited = false;
+                              syncAbsentDeductionFromFormula();
+                            },
+                          ),
                           const SizedBox(height: 10),
                           if (canEditCommission) ...[
                             _numField(
@@ -2901,6 +2939,10 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                             label: 'Absent Deduction',
                             helperText:
                                 'Editable. Default is salary / non-Sunday working days x absent days.',
+                            onChanged: (_) {
+                              if (updatingAbsentDeductionFromFormula) return;
+                              absentDeductionManuallyEdited = true;
+                            },
                           ),
                           if (_canApplyTamperedDataFine) ...[
                             const SizedBox(height: 10),
@@ -4749,4 +4791,3 @@ void _styleCells(
         style;
   }
 }
-
