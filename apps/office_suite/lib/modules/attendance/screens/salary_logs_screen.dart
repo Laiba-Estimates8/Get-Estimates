@@ -175,6 +175,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
         log: log,
         month: _month,
         parseNum: _num,
+        hasSavedOverride: log['salaryManualOverride'] == true,
       );
       final commission = canHaveCommission ? _num(log['commission']) : 0.0;
       final lateFee = log.containsKey('lateFee')
@@ -2183,6 +2184,9 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                                         log: log,
                                                         month: _month,
                                                         parseNum: _num,
+                                                        hasSavedOverride:
+                                                            log['salaryManualOverride'] ==
+                                                            true,
                                                       );
                                                   final commission =
                                                       canHaveCommission
@@ -2614,6 +2618,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
     var updatingLateFeeFromCalendar = false;
     var absentDeductionManuallyEdited = false;
     var updatingAbsentDeductionFromFormula = false;
+    var salaryManuallyEdited = false;
     int editedLateCount() {
       return editedDayStatus.values
           .where((status) => status == AttendanceStatus.late)
@@ -2896,6 +2901,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                             controller: salaryCtrl,
                             label: 'Salary',
                             onChanged: (_) {
+                              salaryManuallyEdited = true;
                               absentDeductionManuallyEdited = false;
                               syncAbsentDeductionFromFormula();
                             },
@@ -3364,6 +3370,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                           role: role,
                           monthKey: monthKey,
                           salary: s,
+                          salaryManualOverride: salaryManuallyEdited,
                           commission: canEditCommission ? c : 0,
                           lateFee: l,
                           breakFine: breakAmount,
