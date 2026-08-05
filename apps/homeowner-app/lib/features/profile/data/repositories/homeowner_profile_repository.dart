@@ -224,6 +224,7 @@ class HomeownerProfileRepository implements HomeownerProfileRepositoryContract {
         'profileImageUrl': profileImageUrl,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
+      await HomeownerAuthSessionUseCase.instance.synchronizeWithCurrentUser();
       HomeownerLogger.repositoryWriteSuccess(
         feature: 'profile',
         route: AppRouter.homeOwnerEditProfile,

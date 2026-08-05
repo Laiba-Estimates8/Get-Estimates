@@ -57,32 +57,24 @@ class HomeownerDashboardSupport {
     String userId,
   ) {
     return _firestore.collection('users').doc(userId).snapshots().map((snap) {
-      if (!snap.exists) return null;
       final userData = snap.data();
-      if (userData == null) return null;
-      final displayName =
-          (userData['fullName'] ?? userData['name'] ?? userData['firstName'])
-              ?.toString();
-      final photoUrl =
-          (userData['photoUrl'] ??
-                  userData['profileImageUrl'] ??
-                  userData['photoURL'] ??
-                  userData['profileImage'] ??
-                  userData['avatarUrl'])
-              ?.toString()
-              .trim() ??
-          '';
-      if (displayName == null || displayName.trim().isEmpty) {
-        if (photoUrl.isEmpty) {
-          return null;
-        }
-        return HomeownerDashboardHeaderProfile(
-          displayName: 'User',
-          photoUrl: photoUrl,
-        );
-      }
+      final authUser = HomeownerAuthSessionUseCase.instance.authenticatedUser;
+      final docName = (userData?['fullName'] ?? userData?['name'] ?? userData?['firstName'])?.toString().trim() ?? '';
+      final docPhoto = (userData?['photoUrl'] ??
+              userData?['profileImageUrl'] ??
+              userData?['photoURL'] ??
+              userData?['profileImage'] ??
+              userData?['avatarUrl'])?.toString().trim() ?? '';
+
+      final displayName = docName.isNotEmpty
+          ? docName
+          : (authUser?.displayName?.trim().isNotEmpty == true ? authUser!.displayName!.trim() : '');
+      final photoUrl = docPhoto.isNotEmpty
+          ? docPhoto
+          : (authUser?.photoURL?.trim().isNotEmpty == true ? authUser!.photoURL!.trim() : '');
+
       return HomeownerDashboardHeaderProfile(
-        displayName: displayName.trim(),
+        displayName: displayName.isEmpty ? 'User' : displayName,
         photoUrl: photoUrl,
       );
     });

@@ -50,12 +50,30 @@ const CATEGORY_TAG_GROUPS = Object.freeze({
     group("Safety Grills", "Safety Grill|Window Grill|Iron Grill|Metal Grill|Modern Grill|Safety Grill Design|Window Safety Grill|Safety Grill Pakistan|CNC Safety Grill|Wrought Iron Grill"),
   ]),
   ceilings: Object.freeze([
-    group("Ceiling Tags", "Slatted|Modern|Contemporary|Cove|Linear|Layered|Luxury|Classic|Multi-tiered|Linear Profile|Minimal Design|Minimalistic|Gypsum|POP|Paneled|Circular Tray|Flat|Recessed|Drop|Border|Floating|Double Layered|Magnetic Track Light|Rope Light|Round Panel|Curvilinear", false),
+    group(
+      "Ceiling Tags",
+      "Slatted|Modern|Contemporary|Cove|Linear|Layered|Luxury|Classic|Multi-tiered|Linear Profile|Minimal Design|Minimalistic|Gypsum|POP|Paneled|Circular Tray|Flat|Recessed|Drop|Border|Floating|Double Layered|Magnetic Track Light|Rope Light|Round Panel|Curvilinear|Wood False Ceiling|Floating Wood Ceiling|Coffered Ceiling|Tray Ceiling|Geometric Ceiling",
+      false,
+    ),
   ]),
 });
 
 const SPACE_DESIGNER_TAG_GROUPS = Object.freeze({
   bedroom: Object.freeze([group("Bedroom", "Modern|Minimalist|Luxury|Contemporary|Classic|Elegant|Cozy|Neutral|Paneled|Marble Flooring|Spacious|Compact|Artistic|Glamorous|Serene", false)]),
+  bathroom: Object.freeze([
+    group(
+      "Bathroom",
+      "Modern|Minimalist|Luxury|Contemporary|Classic|Compact|Spa|Wet room|Marble|Vanity|Bathtub|Shower|Sanitaryware|Tiles|Monochrome|Biophilic|Accessible|Powder room|Cloakroom|Floating",
+      false,
+    ),
+  ]),
+  toilet: Object.freeze([
+    group(
+      "Toilet",
+      "Modern|Minimalist|Luxury|Contemporary|Classic|Scandinavian|Compact|Spa|Wet room|Marble|Vanity|Sanitaryware|Tiles|Monochrome|Biophilic|Accessible",
+      false,
+    ),
+  ]),
   living_room: Object.freeze([group("Living Room", "Modern|Contemporary|Minimalist|Luxury|Classic|Traditional|Victorian|Sophisticated|Cozy|Monochrome|Spacious|Compact|Open Plan|Textured|Feature Wall|Interior", false)]),
   dining_room: Object.freeze([group("Dining Room", "Modern|Minimalist|Luxury|Classic|Industrial|Contemporary|Traditional|Compact|Open Plan|Formal|Cozy|Wooden|Paneling|Wallpaper|Centerpiece|Modular|Marble|Elegant|Spacious|Bright|Artistic|Glamorous|Serene", false)]),
   kitchen: Object.freeze([group("Kitchen", "Modern|Minimalist|Luxury|Contemporary|Classic|Modular|Marble|Wooden|Elegant|Cozy|Spacious|Compact|Bright|Artistic|Glamorous|Serene", false)]),
@@ -77,6 +95,7 @@ function key(value) {
 
 const SPACE_DESIGNER_ALIASES = Object.freeze({
   bedroom: "bedroom",
+  bathroom: "bathroom",
   living: "living_room",
   living_room: "living_room",
   dining: "dining_room",
@@ -90,6 +109,7 @@ const SPACE_DESIGNER_ALIASES = Object.freeze({
   gaming: "gaming_room",
   gaming_room: "gaming_room",
   restaurant: "restaurant",
+  toilet: "toilet",
 });
 
 function allGroups() {

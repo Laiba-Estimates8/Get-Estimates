@@ -494,7 +494,19 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
 
   void _onAuthChanged(dynamic user) {
     final nextUid = user?.uid;
-    if (nextUid == _uid) return;
+    if (nextUid == _uid) {
+      if (mounted && user != null) {
+        setState(() {
+          if (user.displayName != null && user.displayName.trim().isNotEmpty) {
+            _userDocDisplayName = user.displayName.trim();
+          }
+          if (user.photoURL != null && user.photoURL.trim().isNotEmpty) {
+            _userDocPhotoUrl = user.photoURL.trim();
+          }
+        });
+      }
+      return;
+    }
     _estimatesSub?.cancel();
     _estimatesSub = null;
     _userProfileSub?.cancel();
