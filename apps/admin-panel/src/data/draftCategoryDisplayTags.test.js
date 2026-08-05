@@ -24,10 +24,18 @@ test("Space Designer tags follow the selected room", () => {
     .flatMap((group) => group.options);
   const bedroomTags = draftCategoryDisplayTagGroups("space_designer", "bedroom")
     .flatMap((group) => group.options);
+  const bathroomTags = draftCategoryDisplayTagGroups("space_designer", "bathroom")
+    .flatMap((group) => group.options);
+  const toiletTags = draftCategoryDisplayTagGroups("space_designer", "toilet")
+    .flatMap((group) => group.options);
 
   assert.equal(gamingTags.includes("Cyberpunk"), true);
   assert.equal(bedroomTags.includes("Cyberpunk"), false);
   assert.equal(bedroomTags.includes("Marble Flooring"), true);
+  assert.equal(bathroomTags.includes("Wet room"), true);
+  assert.equal(bathroomTags.includes("Powder room"), true);
+  assert.equal(toiletTags.includes("Scandinavian"), true);
+  assert.equal(toiletTags.includes("Powder room"), false);
 });
 
 test("category changes remove managed display tags but preserve custom and routing tags", () => {
@@ -59,6 +67,16 @@ test("display tags contain only approved choices for the active category", () =>
     ),
     ["sliding", "classic"],
   );
+});
+
+test("ceiling tags expose the requested ceiling styles", () => {
+  const ceilingTags = draftCategoryDisplayTagGroups("ceilings").flatMap((group) => group.options);
+
+  assert.equal(ceilingTags.includes("Wood False Ceiling"), true);
+  assert.equal(ceilingTags.includes("Floating Wood Ceiling"), true);
+  assert.equal(ceilingTags.includes("Coffered Ceiling"), true);
+  assert.equal(ceilingTags.includes("Tray Ceiling"), true);
+  assert.equal(ceilingTags.includes("Geometric Ceiling"), true);
 });
 
 test("Railings and Safety Grills use separate synchronized tag lists", () => {

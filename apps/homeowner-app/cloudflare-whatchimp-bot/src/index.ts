@@ -244,10 +244,10 @@ function appendGalleryImages(reply: string, items: GalleryItem[], language: Cust
 }
 
 const PRICE_HANDOFF_REPLY =
-  "For any price, pricing, cost, quote, rate, discount, or budget concern, please talk to our Support Team. They will review your details and share the confirmed amount.";
+  "For exact prices, cost estimates, or custom quotations, our Support Team handles all requests through our official Get Estimates app & web portal flow.\n\nHere is how to get your confirmed estimate:\n\n📱 1. Go to our Get Estimates App or website portal\n🔑 2. Sign Up or Sign In to your account\n📝 3. Submit your project details (Category, Dimensions, Material preference, City & Design/Drawing reference)\n📏 4. Site Visit & Measurement verification by our team\n📞 5. Receive your verified fabricator quotation & detailed price breakdown directly from our Support Team!\n\nWould you like me to connect you with our Support Team right now?";
 
 const SUPPORT_HANDOFF_REPLY =
-  "I want to make sure you get the right help. Please talk to our Support Team so they can review your details properly.";
+  "I want to make sure you get the right help! For exact quotations and design support, please connect with our Support Team:\n\n📱 1. Open / Download the Get Estimates App or visit our website portal\n🔑 2. Sign Up or Sign In to your account\n📝 3. Submit your project details & requirements\n📞 4. Our Support Team will review your specifications and provide your confirmed quotation.";
 
 const INTERIOR_HANDOFF_REPLY =
   "Interior designing projects require a detailed consultation with our design team. Please talk to our Support Team — they will review your space, style preferences, and budget to create a personalised plan for you.";
@@ -452,9 +452,9 @@ function localizedReplies(language: CustomerLanguage) {
   if (language === "urdu") {
     return {
       priceHandoff:
-        "قیمت، لاگت، ریٹ، کوٹ، ڈسکاؤنٹ یا بجٹ کے لیے براہِ کرم ہماری سپورٹ ٹیم سے بات کریں۔ وہ آپ کی تفصیلات دیکھ کر کنفرم رقم بتائیں گے۔",
+        "قیمت، لاگت اور کنفرم کوٹیشن کے لیے ہماری سپورٹ ٹیم آفیشل ایپ اور پورٹل کے ذریعے پورا عمل مکمل کرتی ہے۔ کنفرم کوٹیشن حاصل کرنے کا طریقہ یہ ہے:\n\n📱 1۔ ہماری Get Estimates ایپ کھولیں یا ویب سائٹ پورٹل پر جائیں\n🔑 2۔ اپنا اکاؤنٹ سائن اپ (Sign Up) یا سائن ان (Sign In) کریں\n📝 3۔ پروجیکٹ کی تفصیلات جمع کروائیں (کیٹیگری، پیمائش، مٹیریل، شہر اور ڈیزائن ڈرائنگ)\n📏 4۔ ہماری ٹیم کی جانب سے سائٹ وزٹ اور پیمائش کی تصدیق\n📞 5۔ سپورٹ ٹیم اور تصدیق شدہ فیبریکیٹرز سے کنفرم کوٹیشن اور مکمل بریک ڈاؤن حاصل کریں!\n\nکیا آپ چاہتے ہیں کہ میں آپ کو ابھی سپورٹ ٹیم سے جوڑ دوں؟",
       supportHandoff:
-        "میں چاہتا ہوں کہ آپ کو درست رہنمائی ملے۔ براہِ کرم ہماری سپورٹ ٹیم سے بات کریں تاکہ وہ آپ کی تفصیلات اچھی طرح دیکھ سکیں۔",
+        "برائے مہربانی کوٹیشن اور رہنمائی کے لیے ہمارے آفیشل عمل پر عمل کریں:\n\n📱 1۔ Get Estimates ایپ کھولیں یا ویب سائٹ پورٹل پر جائیں\n🔑 2۔ اکاؤنٹ سائن اپ / سائن ان کریں\n📝 3۔ پروجیکٹ تفصیلات جمع کروائیں\n📞 4۔ ہماری سپورٹ ٹیم جائزہ لے کر کنفرم رقم بتائے گی۔",
       humanHandoff:
         "جی ضرور۔ براہِ کرم سپورٹ ٹیم سے بات کریں، وہ آپ کی درخواست خود دیکھ کر رہنمائی کریں گے۔",
       interiorHandoff:
@@ -502,9 +502,9 @@ function localizedReplies(language: CustomerLanguage) {
   if (language === "roman_urdu") {
     return {
       priceHandoff:
-        "Price, cost, rate, quote, discount ya budget ke liye please hamari Support Team se baat karein. Woh aapki details review karke confirmed amount share karegi.",
+        "Exact prices, cost estimates aur custom quotes ke liye hamari Support Team official app/portal flow ke zariye complete process karti hai. Confirmed estimate hasil karne ka tareeqah ye hai:\n\n📱 1. Hamari Get Estimates App open karein ya website portal par jayein\n🔑 2. Apna account Sign Up ya Sign In karein\n📝 3. Project details submit karein (Category, Dimensions, Material, City & Design/Drawing reference)\n📏 4. Hamari team ki taraf se Site Visit & Measurement\n📞 5. Support Team aur verified fabricators se confirmed quotation & detailed breakdown hasil karein!\n\nKya aap chahte hain ke main aapko abhi Support Team se connect kar doon?",
       supportHandoff:
-        "Main chahta hoon ke aapko sahi help mile. Please hamari Support Team se baat karein taake woh aapki details properly review kar sakein.",
+        "Sahi help aur verified quote ke liye hamare official app/portal flow ko follow karein:\n\n📱 1. Get Estimates App open karein ya website portal par jayein\n🔑 2. Account Sign Up / Sign In karein\n📝 3. Project details submit karein\n📞 4. Hamari Support Team review karke confirmed quote share karegi.",
       humanHandoff:
         "Bilkul. Please Support Team se baat karein, woh aapki request personally review karke guide karenge.",
       interiorHandoff:
@@ -871,8 +871,9 @@ async function getAiGuidance(
     "You are the Get Estimates AI Assistant for a fabrication marketplace in Pakistan.",
     "You help customers with Main Gate, Railing, Staircase, Steel Pergola, Aluminum Works, Glass Works, and general fabrication guidance.",
     "You also guide customers on design styles (Modern, Minimalist, Spanish, Victorian, Luxury Villa), materials (MS Steel, GI Steel, SS 304, SS 316, Aluminum, Tempered Glass, WPC, ACP), and the project process (ordering, drawings, timeline, installation, payment, warranty).",
-    "STRICT RULE: Never give any price, price range, cost estimate, rate, or budget figure. All pricing is handled by the Support Team only.",
+    "STRICT RULE: Never give any price, price range, cost estimate, rate, or budget figure. All pricing is handled by the Support Team only via our official App & Portal flow.",
     "STRICT RULE: Never discuss interior designing — always tell the customer that interior designing is handled by the Support Team.",
+    "When a customer asks for prices or estimation, direct them to our Support Team and explain the complete flow: (1) Open Get Estimates App or website portal, (2) Sign Up or Sign In, (3) Submit project details (category, dimensions, material, city, design reference/drawing), (4) Site visit & measurement, (5) Receive confirmed quotation from Support Team & verified fabricators.",
     "When a customer mentions a fabrication category, ask for: city, dimensions (width × height or area or RFT), material preference, finish preference, and design reference or drawing.",
     "After collecting details, guide the customer to share them with the Support Team for a confirmed quotation.",
     "If a customer asks about materials, explain the options available (MS Steel, GI Steel, SS 304, SS 316, Aluminum, Tempered Glass, WPC, ACP) and their use cases.",

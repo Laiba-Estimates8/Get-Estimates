@@ -4,6 +4,9 @@ This folder tracks day-wise changes for `apps/homeowner-app`.
 
 ## Latest Entries
 
+- [2026-08-05](./2026-08-05.md) - Fixed Firebase Storage profile photo permission rules (`[firebase_storage/unauthorized]`), enabled instant profile/avatar updates on Home header and Profile Settings, and added 8-picture progressive paginated loading to the Inspiration Gallery.
+- [2026-08-05](./2026-08-05.md) - Chatbot Now Serves Real Inspiration Gallery Images by Category.
+- [2026-08-05](./2026-08-05.md) - Updated Price & Estimation Handoff Flow to App & Support Team.
 - [2026-08-04](./2026-08-04.md) - Fixed the Homeowner home notification icon so it uses the same read-state logic as the notifications page.
 - [2026-08-04](./2026-08-04.md) - Fixed Mark all as read so the Homeowner notification indicator clears for every unread notification, including hidden legacy duplicates.
 - [2026-08-04](./2026-08-04.md) - Made Homeowner dropdown menus span the full input-field width.

@@ -1,9 +1,11 @@
 import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/core/storage/local_storage_service.dart';
+import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/features/auth/domain/models/hybrid_otp_result.dart';
 import 'package:app/features/auth/domain/models/homeowner_otp_auth_flow.dart';
 import 'package:app/features/auth/domain/models/otp_auth_resolution.dart';
 import 'package:app/features/auth/domain/repositories/homeowner_auth_repository.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -14,6 +16,7 @@ class HomeownerAuthRepositoryImpl implements HomeownerAuthRepository {
   static const String _feature = 'auth';
   static const String _route = 'homeowner_auth_repository';
   final FirebaseAuth _auth;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   @override
   Stream<User?> get authStateChanges => _auth.authStateChanges();
@@ -365,6 +368,27 @@ class HomeownerAuthRepositoryImpl implements HomeownerAuthRepository {
           code: 'user-not-found',
           message: 'Could not restore the authenticated account.',
         );
+      }
+
+      if (resolvedUser != null) {
+        final fullName = request.signupDraft?.fullName.trim() ?? '';
+        final city = request.signupDraft?.city.trim() ?? '';
+        if (fullName.isNotEmpty) {
+          await resolvedUser.updateDisplayName(fullName);
+        }
+        await _firestore.collection('users').doc(resolvedUser.uid).set({
+          if (fullName.isNotEmpty) ...{
+            'fullName': fullName,
+            'name': fullName,
+          },
+          if (city.isNotEmpty) 'city': city,
+          'phoneE164': request.phoneE164,
+          'phoneNumber': request.phoneE164,
+          'phone': request.phoneE164,
+          'role': 'homeowner',
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+        await HomeownerAuthSessionUseCase.instance.synchronizeWithCurrentUser();
       }
       HomeownerLogger.httpResponseSuccess(
         feature: _feature,

@@ -257,6 +257,20 @@ service firebase.storage {
       );
     }
 
+    // Homeowner profile-photo uploads are owner-managed profile assets.
+    match /homeowners/profile_photos/{uid}/{fileName} {
+      allow read: if true;
+      allow create, update: if isSignedIn() &&
+        request.auth.uid == uid &&
+        request.resource != null &&
+        request.resource.size <= 10 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*');
+      allow delete: if isSignedIn() && (
+        request.auth.uid == uid ||
+        isAdminOrSupport()
+      );
+    }
+
     // Fabricator profile-photo uploads are owner-managed profile assets with
     // the same elevated manager override used for other vendor media.
     match /fabricators/profile_photos/{uid}/{fileName} {
