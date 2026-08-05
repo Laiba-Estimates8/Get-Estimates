@@ -2509,10 +2509,6 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                                                         leaveFine,
                                                                     absentDeduction:
                                                                         absentDeduction,
-                                                                    hasAbsentDeductionOverride:
-                                                                        log.containsKey(
-                                                                          'absentDeduction',
-                                                                        ),
                                                                     tamperedDataFine:
                                                                         tamperedDataFine,
                                                                     canEditCommission:
@@ -2565,7 +2561,6 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
     required double breakFine,
     required double leaveFine,
     required double absentDeduction,
-    required bool hasAbsentDeductionOverride,
     required double tamperedDataFine,
     required bool canEditCommission,
     required List<Map<String, dynamic>> attendanceForMonth,
@@ -2618,7 +2613,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
     const lateFeePerDay = 450.0;
     var lateFeeManuallyEdited = false;
     var updatingLateFeeFromCalendar = false;
-    var absentDeductionManuallyEdited = hasAbsentDeductionOverride;
+    var absentDeductionManuallyEdited = false;
     var updatingAbsentDeductionFromFormula = false;
     int editedLateCount() {
       return editedDayStatus.values
@@ -2677,6 +2672,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
     if (lateFee <= 0 && editedLateCount() > 0) {
       syncLateFeeFromCalendar(force: true);
     }
+    syncAbsentDeductionFromFormula(force: true);
 
     await showDialog<void>(
       context: context,
