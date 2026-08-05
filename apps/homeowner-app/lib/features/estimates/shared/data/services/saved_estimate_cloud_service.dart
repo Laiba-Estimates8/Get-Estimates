@@ -261,7 +261,13 @@ class SavedEstimateCloudService {
     required String title,
     required String savedEstimateDocId,
   }) {
-    return firestore.collection('notifications').add({
+    // A normal save is written immediately and then retried by the offline
+    // sync handler. Use a stable event id so both paths update one record.
+    final notificationId = _estimateSavedNotificationId(
+      userId: userId,
+      savedEstimateDocId: savedEstimateDocId,
+    );
+    return firestore.collection('notifications').doc(notificationId).set({
       'targetUserId': userId,
       'title': 'Estimate Saved',
       'message': 'Your estimate "$title" has been saved to My Estimates.',
@@ -274,6 +280,15 @@ class SavedEstimateCloudService {
       'savedEstimateDocId': savedEstimateDocId,
       'designId': designId,
     });
+  }
+
+  String _estimateSavedNotificationId({
+    required String userId,
+    required String savedEstimateDocId,
+  }) {
+    final safeUserId = userId.replaceAll('/', '_');
+    final safeEstimateId = savedEstimateDocId.replaceAll('/', '_');
+    return 'estimate_saved_${safeUserId}_$safeEstimateId';
   }
 
   Future<void> notifyProjectPosted({

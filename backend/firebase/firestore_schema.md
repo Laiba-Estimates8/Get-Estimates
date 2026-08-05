@@ -72,6 +72,11 @@ Important fields:
 - `tags`: legacy routing and compatibility metadata during migration
 - product/gallery media references
 - updated and created timestamps
+- Main Gate product pricing may include `materialPricesByPillar.with_ms_pillar` and
+  `materialPricesByPillar.without_ms_pillar` as PKR/SFT rates, plus
+  `materialPricesByPillar.automatic` as a fixed PKR automation add-on applied once
+  when Automatic Gate is selected. The legacy `materialPricePerSqft` field remains
+  a per-SFT fallback and must not be populated from the fixed automation value.
 
 Homeowner catalog routing uses a direct main-category `categoryId` as its
 primary identity. New writes must not store grouped parent IDs or labels such

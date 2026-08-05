@@ -179,7 +179,7 @@ class HomeownerNotificationsCubit extends Cubit<HomeownerNotificationsState> {
         'traceId': HomeownerLogger.ensureTraceId('notify'),
         'notificationCount': unreadIds.length,
       });
-      await _repository.markAllRead(unreadIds);
+      await _repository.markAllRead(unreadIds, userId: _activeUserId);
       emit(state.copyWith(markingRead: false, clearError: true));
     } catch (error, stackTrace) {
       HomeownerLogger.error(
