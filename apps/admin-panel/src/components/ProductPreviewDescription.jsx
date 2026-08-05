@@ -112,7 +112,10 @@ function isBoldOnlySectionLine(line) {
   if (meaningfulNodes.length !== 1) return false;
   const node = meaningfulNodes[0];
   const text = node.textContent.trim();
-  return (node.nodeName === "STRONG" || node.nodeName === "B") && text.length > 0 && text.length <= 80;
+  return (
+    (node.nodeName === "STRONG" || node.nodeName === "B") &&
+    DESCRIPTION_SECTION_LABELS.has(normalizedSectionLabel(text))
+  );
 }
 
 function promoteEmbeddedSectionLabels(doc, paragraph) {

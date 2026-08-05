@@ -25,6 +25,10 @@ interface ChatDecision {
 
 type CustomerLanguage = "english" | "urdu" | "roman_urdu";
 
+// ---------------------------------------------------------------------------
+// Constants
+// ---------------------------------------------------------------------------
+
 const JSON_HEADERS = {
   "content-type": "application/json; charset=utf-8",
   "access-control-allow-origin": "*",
@@ -38,9 +42,17 @@ const PRICE_HANDOFF_REPLY =
 const SUPPORT_HANDOFF_REPLY =
   "I want to make sure you get the right help. Please talk to our Support Team so they can review your details properly.";
 
-const WELCOME_REPLY =
-  "Assalam-o-Alaikum and welcome to Get Estimates. 👋\n\nWe are happy to help you plan your home with care. I am the AI Assistant, and I can guide you about services, required details, design categories, interior designing, architecture / house maps, and estimate preparation.\n\nPlease choose what you need:\n1. Design guidance\n2. Interior designing\n3. Architecture / house maps\n4. Estimate requirements\n5. Talk to Support Team\n\nFor any price, pricing, cost, quote, rate, discount, or budget concern, our Support Team will review your details and confirm the amount.";
+const INTERIOR_HANDOFF_REPLY =
+  "Interior designing projects require a detailed consultation with our design team. Please talk to our Support Team — they will review your space, style preferences, and budget to create a personalised plan for you.";
 
+const WELCOME_REPLY =
+  "Welcome to Get Estimates! 👋\n\nI can help you with:\n💰 Price guidance (Main Gate, Railing, Staircase, Pergola & more)\n🚪 Fabrication advice\n🏗️ Material recommendations (MS Steel, GI, Aluminum, Glass, WPC)\n📐 Design styles (Modern, Minimalist, Spanish, Victorian, Luxury)\n⏱️ Project process & timelines\n📄 What drawings/documents are required\n📞 Connecting you with our Support Team for exact quotes\n\nHow can I help you today?";
+
+// ---------------------------------------------------------------------------
+// Pattern matchers
+// ---------------------------------------------------------------------------
+
+/** All price / cost / quote mentions → Support Team, no exceptions. */
 const PRICE_PATTERNS = [
   /\b(exact|final|confirmed|real)\s+(price|cost|rate|quote|amount)\b/i,
   /\b(price|cost|rate|quote|amount)\s+(exact|final|confirmed|real)\b/i,
@@ -53,6 +65,7 @@ const PRICE_PATTERNS = [
   /\bnegotiat/i,
 ];
 
+/** Human/support handoff requests. */
 const HUMAN_PATTERNS = [
   /\bhuman\b/i,
   /\bagent\b/i,
@@ -65,6 +78,37 @@ const HUMAN_PATTERNS = [
   /(سپورٹ|ٹیم|انسان|رابطہ|کال|بات)/i,
 ];
 
+/** Interior designing → always Support Team. */
+const INTERIOR_PATTERNS = [
+  /\binterior\b/i,
+  /\binterior\s+design(ing|er)?\b/i,
+  /\bspace\s+design(ing)?\b/i,
+  /\bhome\s+interior\b/i,
+  /\binterior\s+decor\b/i,
+  /\binterior\s+plan\b/i,
+  /\binterior\s+work\b/i,
+  /\binterior\s+finish\b/i,
+  /\b(انٹیریئر|اندرونی ڈیزائن)\b/i,
+  /\b(interior karna|interior karwana|interior chahiye|interior design karna|ghar ka interior)\b/i,
+];
+
+/** Commercial, complex, or negotiation triggers → always Support Team. */
+const COMMERCIAL_PATTERNS = [
+  /\bcommercial\b/i,
+  /\bfactory\b/i,
+  /\bwarehouse\b/i,
+  /\bplaza\b/i,
+  /\bshopping\b/i,
+  /\bmall\b/i,
+  /\bbulk\s+order\b/i,
+  /\blarge\s+project\b/i,
+  /\bcustom\s+design\b/i,
+  /\binstallation\s+schedul/i,
+  /\b(tijarat|dukan|bulk|factory|warehouse)\b/i,
+  /(تجارت|دکان|پلازہ|فیکٹری|بلک)/i,
+];
+
+/** Confusion / misunderstanding. */
 const UNCLEAR_PATTERNS = [
   /\bnot understand\b/i,
   /\bdon'?t understand\b/i,
@@ -75,92 +119,115 @@ const UNCLEAR_PATTERNS = [
   /(سمجھ|غلط|کنفیوز|واضح)/i,
 ];
 
-const TOPIC_KEYWORDS = [
-  "estimate",
-  "measurement",
-  "measurements",
-  "gate",
-  "door",
-  "window",
-  "ceiling",
-  "kitchen",
-  "cabinet",
-  "wardrobe",
-  "aluminium",
-  "aluminum",
-  "railing",
-  "safety grill",
-  "grill",
-  "space designer",
-  "living room",
-  "bedroom",
-  "bathroom",
-  "office",
-  "design",
-  "style",
-  "modern",
-  "luxury",
-  "minimal",
-  "classic",
-  "warm wood",
-  "color",
-  "colour",
-  "support",
-  "installation",
-  "delivery",
-  "material",
-  "size",
-  "width",
-  "height",
-  "sqft",
-  "square feet",
-  "map",
-  "maps",
-  "architecture",
-  "architect",
-  "ghar",
-  "gahr",
-  "makaan",
-  "makan",
-  "naqsha",
-  "naksha",
-  "designing",
-  "andaza",
-  "rahnamai",
-  "guidance",
-  "guide",
-  "help",
-  "chahiye",
-  "chaiye",
-  "mjhe",
-  "madad",
-  "kamra",
-  "kitchen",
-  "chhat",
-  "darwaza",
-  "khirki",
-  "lohay",
-  "lohe",
-  "جگہ",
-  "گھر",
-  "نقشہ",
-  "ڈیزائن",
-  "انٹیریئر",
-  "آرکیٹیکچر",
-  "اندازہ",
-  "رہنمائی",
-  "کچن",
-  "کمرہ",
-  "چھت",
-  "دروازہ",
-  "کھڑکی",
+// ---------------------------------------------------------------------------
+// Topic keyword banks
+// ---------------------------------------------------------------------------
+
+/** Fabrication-specific words that trigger fabrication guidance. */
+const FABRICATION_KEYWORDS = [
+  "gate", "main gate", "driveway gate", "entrance gate",
+  "railing", "handrail", "balcony railing", "stair railing",
+  "staircase", "stairs", "seerhian", "seerhi",
+  "pergola", "steel pergola", "shade structure",
+  "aluminum works", "aluminium works", "alum work", "alum window", "alum door",
+  "glass work", "glass works", "tempered glass", "frosted glass", "tinted glass",
+  "glass panel", "glass door",
+  "ms steel", "gi steel", "mild steel", "galvanized steel",
+  "fabrication", "fabricate", "weld", "welding",
+  "grill", "safety grill", "window grill", "door grill",
+  "powder coat", "powder coating", "powder coated",
+  "wpc", "wood plastic composite",
+  "acp", "acp panel", "aluminum composite",
+  "darwaza", "main darwaza",
+  "جالی", "گیٹ", "ریلنگ", "زینہ", "پرگولا", "گرل", "سیڑھی",
+  "لوہے", "لوہا", "فولاد", "ایلومینیم", "شیشہ", "پاؤڈر کوٹ",
 ];
+
+/** Material-specific words. */
+const MATERIAL_KEYWORDS = [
+  "ms steel", "gi steel", "mild steel", "galvanized steel",
+  "stainless steel", "ss 304", "ss 316", "stainless",
+  "powder coat", "powder coating",
+  "wood finish", "wooden finish", "walnut", "oak",
+  "aluminum", "aluminium",
+  "glass type", "tempered glass", "frosted glass", "tinted glass",
+  "wpc", "wood plastic",
+  "acp panel", "acp",
+  "material choice", "material recommendation",
+  "konsa material", "kaunsa material", "best material",
+  "کونسا مٹیریل", "مٹیریل", "اسٹیل", "شیشہ کی قسم",
+];
+
+/** Process / how-to / ordering keywords. */
+const PROCESS_KEYWORDS = [
+  "how to order", "how do i order", "place order", "order process",
+  "drawing", "drawings required", "autocad", "cad file", "elevation",
+  "site measurement", "measurement visit", "measurement process",
+  "design approval", "approval process",
+  "how long", "delivery time", "manufacturing time", "production time",
+  "installation process", "how is it installed",
+  "payment schedule", "advance payment", "payment terms",
+  "warranty", "guarantee", "after sale",
+  "procedure", "steps to",
+  "order karna", "drawings chahiye", "drawing ki zaroorat",
+  "kitna waqt lagega", "timeline kya hai",
+  "کیسے آرڈر", "ڈرائنگ کی ضرورت", "ٹائم لائن", "ادائیگی", "وارنٹی",
+];
+
+/** Design style keywords (styles only, not interior designing). */
+const DESIGN_STYLE_KEYWORDS = [
+  "modern design", "modern style", "modern look",
+  "minimalist", "minimalist design",
+  "spanish style", "spanish design",
+  "victorian style", "victorian design",
+  "luxury villa", "luxury design", "luxury style",
+  "classic design", "classic style",
+  "design style", "which design", "what style",
+  "design guidance", "design advice",
+  "موڈرن ڈیزائن", "منیملسٹ", "سپینش", "وکٹورین", "لگژری",
+  "design kaunsa", "design chahiye", "style chahiye",
+  "konsa design", "kaun sa design",
+];
+
+/** General topic keywords for broad on-topic detection. */
+const TOPIC_KEYWORDS = [
+  "estimate", "measurement", "measurements",
+  "gate", "door", "window", "ceiling", "kitchen", "cabinet", "wardrobe",
+  "aluminium", "aluminum", "railing", "safety grill", "grill",
+  "living room", "bedroom", "bathroom", "office",
+  "design", "style", "modern", "luxury", "minimal", "classic", "warm wood",
+  "color", "colour", "support", "installation", "delivery",
+  "material", "size", "width", "height", "sqft", "square feet",
+  "map", "maps", "architecture", "architect",
+  "ghar", "gahr", "makaan", "makan", "naqsha", "naksha",
+  "designing", "andaza", "rahnamai", "guidance", "guide", "help",
+  "chahiye", "chaiye", "mjhe", "madad", "kamra", "chhat",
+  "darwaza", "khirki", "lohay", "lohe",
+  // Fabrication additions
+  "main gate", "staircase", "stair", "seerhian", "pergola",
+  "steel", "ms steel", "gi steel", "stainless", "ss 304", "ss 316",
+  "fabrication", "fabricate", "welding", "weld",
+  "powder coat", "powder coating", "wpc", "acp", "acp panel",
+  "tempered glass", "frosted glass",
+  // Process additions
+  "how to order", "place order", "drawing", "timeline",
+  "warranty", "guarantee", "payment schedule",
+  // Urdu / Roman Urdu
+  "جگہ", "گھر", "نقشہ", "ڈیزائن", "انٹیریئر", "آرکیٹیکچر", "اندازہ",
+  "رہنمائی", "کچن", "کمرہ", "چھت", "دروازہ", "کھڑکی",
+  "گیٹ", "ریلنگ", "زینہ", "پرگولا", "گرل", "سیڑھی",
+  "لوہے", "لوہا", "فولاد", "ایلومینیم", "شیشہ",
+];
+
+// ---------------------------------------------------------------------------
+// Language detection
+// ---------------------------------------------------------------------------
 
 function detectLanguage(message: string): CustomerLanguage {
   const text = message.toLowerCase();
   if (/[\u0600-\u06ff]/.test(message)) return "urdu";
   if (
-    /\b(assalam|salam|kia|kya|kiya|mujhe|mujhy|mera|meri|mere|hum|ham|aap|ap|apka|apki|batao|batain|chahiye|chaiye|chahta|chahti|kitna|kitni|kitne|qeemat|keemat|paisa|paise|rate|naqsha|naksha|ghar|gahr|makaan|makan|kamra|chhat|darwaza|khirki|madad|rahnamai|andaza|banwana|karwana)\b/i.test(
+    /\b(assalam|salam|kia|kya|kiya|mujhe|mujhy|mera|meri|mere|hum|ham|aap|ap|apka|apki|batao|batain|chahiye|chaiye|chahta|chahti|kitna|kitni|kitne|qeemat|keemat|paisa|paise|rate|naqsha|naksha|ghar|gahr|makaan|makan|kamra|chhat|darwaza|khirki|madad|rahnamai|andaza|banwana|karwana|seerhian|seerhi|lohay|lohe|welding|fabrication|pergola|railing|staircase|powder|coating|material)\b/i.test(
       text,
     )
   ) {
@@ -169,7 +236,12 @@ function detectLanguage(message: string): CustomerLanguage {
   return "english";
 }
 
+// ---------------------------------------------------------------------------
+// Localised reply sets
+// ---------------------------------------------------------------------------
+
 function localizedReplies(language: CustomerLanguage) {
+  // ── URDU ──────────────────────────────────────────────────────────────────
   if (language === "urdu") {
     return {
       priceHandoff:
@@ -178,8 +250,12 @@ function localizedReplies(language: CustomerLanguage) {
         "میں چاہتا ہوں کہ آپ کو درست رہنمائی ملے۔ براہِ کرم ہماری سپورٹ ٹیم سے بات کریں تاکہ وہ آپ کی تفصیلات اچھی طرح دیکھ سکیں۔",
       humanHandoff:
         "جی ضرور۔ براہِ کرم سپورٹ ٹیم سے بات کریں، وہ آپ کی درخواست خود دیکھ کر رہنمائی کریں گے۔",
+      interiorHandoff:
+        "انٹیریئر ڈیزائننگ کے پروجیکٹس کے لیے ہماری ڈیزائن ٹیم سے تفصیلی مشاورت ضروری ہے۔ براہِ کرم ہماری سپورٹ ٹیم سے بات کریں — وہ آپ کی جگہ، ڈیزائن پسند اور بجٹ دیکھ کر آپ کے لیے ذاتی منصوبہ بنائیں گے۔",
+      commercialHandoff:
+        "آپ کے پروجیکٹ کو تفصیلی جائزے کی ضرورت ہے۔ میں آپ کو سپورٹ ٹیم سے جوڑتا ہوں — وہ آپ کی ضروریات، ڈرائنگ اور ٹائم لائن کو مدِّنظر رکھ کر مکمل رہنمائی کریں گے۔",
       welcome:
-        "السلام علیکم، Get Estimates میں خوش آمدید۔\n\nمیں AI Assistant ہوں۔ میں آپ کو سروسز، مطلوبہ تفصیلات، ڈیزائن کیٹیگریز، انٹیریئر ڈیزائننگ، آرکیٹیکچر / گھر کے نقشے، اور ایسٹیمیٹ کی تیاری کے بارے میں رہنمائی دے سکتا ہوں۔\n\nبراہِ کرم بتائیں آپ کو کس چیز میں مدد چاہیے:\n1. ڈیزائن رہنمائی\n2. انٹیریئر ڈیزائننگ\n3. آرکیٹیکچر / گھر کے نقشے\n4. ایسٹیمیٹ کی ضروریات\n5. سپورٹ ٹیم سے بات\n\nقیمت، لاگت، کوٹ، ریٹ، ڈسکاؤنٹ یا بجٹ کے لیے ہماری سپورٹ ٹیم کنفرم رقم بتائے گی۔",
+        "Get Estimates میں خوش آمدید! 👋\n\nمیں آپ کی مدد کر سکتا ہوں:\n💰 قیمت کی رہنمائی (مین گیٹ، ریلنگ، زینہ، پرگولا وغیرہ)\n🚪 فیبریکیشن مشورہ\n🏗️ مٹیریل سفارش (MS Steel، GI، Aluminum، Glass، WPC)\n📐 ڈیزائن اسٹائل (Modern، Minimalist، Spanish، Victorian، Luxury)\n⏱️ پروجیکٹ پروسیس اور ٹائم لائن\n📄 درکار ڈرائنگ اور دستاویزات\n📞 صحیح کوٹیشن کے لیے سپورٹ ٹیم سے رابطہ\n\nآج میں آپ کی کس چیز میں مدد کروں؟",
       measurement:
         "براہِ کرم کیٹیگری، width، height، material preference، city اور design reference شیئر کریں۔ میں details organize کر دوں گا، اور اصل قیمت سپورٹ ٹیم confirm کرے گی۔",
       kitchen:
@@ -189,14 +265,33 @@ function localizedReplies(language: CustomerLanguage) {
       room:
         "میں اس space کی planning میں مدد کر سکتا ہوں۔ براہِ کرم اپنا preferred style بتائیں: Modern، Luxury، Minimal، Classic یا Warm wood۔ اگر room size، city، timeline یا reference image ہے تو وہ بھی شیئر کریں؛ اصل قیمت سپورٹ ٹیم confirm کرے گی۔",
       style:
-        "بہت اچھا choice ہے۔ براہِ کرم بتائیں یہ style کس space/category کے لیے چاہیے، جیسے ceiling، kitchen cabinets، wardrobe، gate، door، safety grill یا room design۔ Measurements، city اور reference image بھی شیئر کر سکتے ہیں؛ اصل قیمت سپورٹ ٹیم confirm کرے گی۔",
+        "بہت اچھا choice ہے۔ براہِ کرم بتائیں یہ style کس space/category کے لیے چاہیے، جیسے gate، door، railing، staircase یا pergola۔ Measurements، city اور reference image بھی شیئر کر سکتے ہیں؛ اصل قیمت سپورٹ ٹیم confirm کرے گی۔",
       fabrication:
-        "براہِ کرم width، height، material، design reference، finish اور city شیئر کریں۔ میں request prepare کرنے میں مدد کروں گا، اور confirmed price سپورٹ ٹیم دے گی۔",
+        "براہِ کرم width، height، material preference، design reference، finish اور city شیئر کریں۔ میں آپ کی request تیار کرنے میں مدد کروں گا — confirmed price اور final quote سپورٹ ٹیم دے گی۔",
       onTopic:
         "میں آپ کی project details collect کرنے اور estimate process سمجھانے میں مدد کر سکتا ہوں۔ براہِ کرم category، measurements، material preference، design reference، city اور timeline شیئر کریں۔ اصل قیمت سپورٹ ٹیم confirm کرے گی۔",
+      mainGate:
+        "مین گیٹ کے لیے یہ معلومات شیئر کریں:\n\n📏 Width اور Height (فٹ میں)\n🏙️ City\n🔩 Material (MS Steel، GI Steel، Aluminum)\n🎨 Finish (Powder Coat، Polish، Paint)\n📋 Design reference یا drawing (اگر ہو)\n\nیہ تفصیلات ہماری سپورٹ ٹیم کے ساتھ شیئر کریں — وہ آپ کو confirmed quotation دیں گے۔",
+      railing:
+        "ریلنگ کے لیے یہ معلومات شیئر کریں:\n\n📏 کل لمبائی (RFT میں)\n📐 Height (فٹ میں)\n🏙️ City\n🔩 Material (MS Steel، SS 304، SS 316، Aluminum)\n🎨 Finish (Powder Coat، Polish)\n📋 Design reference\n\nیہ تفصیلات ہماری سپورٹ ٹیم کے ساتھ شیئر کریں — وہ آپ کو confirmed quotation دیں گے۔",
+      staircase:
+        "زینے / سیڑھی کے لیے یہ معلومات شیئر کریں:\n\n🔢 Steps کی تعداد\n📏 Width (فٹ میں)\n🏙️ City\n🔩 Material (MS Steel، SS 304، Wood Finish)\n🎨 Finish\n📋 Design reference یا drawing\n\nیہ تفصیلات ہماری سپورٹ ٹیم کے ساتھ شیئر کریں — وہ آپ کو confirmed quotation دیں گے۔",
+      pergola:
+        "Steel Pergola کے لیے یہ معلومات شیئر کریں:\n\n📏 Area (Length × Width، فٹ میں)\n🏙️ City\n🔩 Material (MS Steel، GI Steel)\n🎨 Finish (Powder Coat، Paint)\n📋 Design reference\n\nیہ تفصیلات ہماری سپورٹ ٹیم کے ساتھ شیئر کریں — وہ آپ کو confirmed quotation دیں گے۔",
+      aluminumWorks:
+        "Aluminum Works کے لیے یہ معلومات شیئر کریں:\n\n📏 Area یا dimensions (فٹ میں)\n🏙️ City\n🔩 Series (Regular، Heavy Duty)\n🎨 Finish (Anodized، Powder Coat)\n📋 Design reference یا drawing\n\nیہ تفصیلات ہماری سپورٹ ٹیم کے ساتھ شیئر کریں — وہ آپ کو confirmed quotation دیں گے۔",
+      glassWorks:
+        "Glass Works کے لیے یہ معلومات شیئر کریں:\n\n📏 Area (Length × Width، فٹ میں)\n🏙️ City\n🔩 Glass Type (Tempered، Frosted، Tinted، Clear)\n🔩 Thickness (6mm، 8mm، 10mm، 12mm)\n📋 Design reference یا drawing\n\nیہ تفصیلات ہماری سپورٹ ٹیم کے ساتھ شیئر کریں — وہ آپ کو confirmed quotation دیں گے۔",
+      material:
+        "Get Estimates پر دستیاب مٹیریلز:\n\n🔩 MS Steel (Mild Steel) — سب سے عام، مضبوط، powder coat کے ساتھ بہترین\n🔩 GI Steel (Galvanized) — زنگ سے محفوظ، outdoors کے لیے بہتر\n🔩 Stainless Steel 304 — semi-corrosion resistant، indoor/outdoor\n🔩 Stainless Steel 316 — marine grade، پانی کے قریب بہترین\n🔩 Aluminum — ہلکا، زنگ نہیں لگتا، windows/doors کے لیے مثالی\n🔩 Tempered Glass — مضبوط اور محفوظ\n🔩 WPC (Wood Plastic Composite) — لکڑی جیسی ظاہری شکل، weatherproof\n🔩 ACP Panel — باہری دیواروں کے لیے، lightweight\n\nکسی بھی مٹیریل کے بارے میں مزید جاننا ہو تو بتائیں!",
+      process:
+        "Get Estimates پر پروجیکٹ کا عمل:\n\n1️⃣ آرڈر کریں — WhatsApp یا website پر project details شیئر کریں\n2️⃣ ڈرائنگ — House elevation، AutoCAD، sketch یا photo شیئر کریں\n3️⃣ Site Measurement — ہماری ٹیم site visit کرے گی\n4️⃣ Design Approval — آپ کی منظوری کے بعد manufacturing شروع\n5️⃣ Manufacturing — 7–21 کاری دن (project size پر منحصر)\n6️⃣ Installation — ہماری ٹیم professional installation کرے گی\n7️⃣ Payment — Advance on confirmation، remaining on completion\n8️⃣ Warranty — ہر project پر warranty دی جاتی ہے\n\nDetailed timeline اور payment schedule کے لیے سپورٹ ٹیم سے بات کریں۔",
+      design:
+        "Get Estimates پر دستیاب ڈیزائن اسٹائلز:\n\n🏛️ Modern — صاف لائنیں، minimalist look، dark یا matte finishes\n🌿 Minimalist — سادہ، functional، کم سجاوٹ\n🏰 Spanish — curved elements، wrought iron feel، کلاسیک details\n👑 Victorian — ornate، decorative، intricate patterns\n💎 Luxury Villa — premium materials، custom design، high-end finish\n\nکسی بھی اسٹائل کے لیے reference image بھیج سکتے ہیں — اس سے سپورٹ ٹیم کو آپ کی پسند سمجھنے میں آسانی ہوگی اور quotation بھی بہتر بنے گی۔",
     };
   }
 
+  // ── ROMAN URDU ────────────────────────────────────────────────────────────
   if (language === "roman_urdu") {
     return {
       priceHandoff:
@@ -205,8 +300,12 @@ function localizedReplies(language: CustomerLanguage) {
         "Main chahta hoon ke aapko sahi help mile. Please hamari Support Team se baat karein taake woh aapki details properly review kar sakein.",
       humanHandoff:
         "Bilkul. Please Support Team se baat karein, woh aapki request personally review karke guide karenge.",
+      interiorHandoff:
+        "Interior designing ke liye detailed consultation zaroori hai. Please hamari Support Team se baat karein — woh aapki space, design pasand aur budget dekh ke aapke liye personalized plan banayenge.",
+      commercialHandoff:
+        "Aapke project ko detailed review ki zaroorat hai. Main aapko Support Team se jor raha hoon — woh aapki zarooriyat, drawings aur timeline ko madde-nazar rakh ke mukammal guidance denge.",
       welcome:
-        "Assalam-o-Alaikum aur Get Estimates mein welcome.\n\nMain AI Assistant hoon. Main aapko services, required details, design categories, interior designing, architecture / house maps, aur estimate preparation ke baare mein guide kar sakta hoon.\n\nPlease batayein aapko kis cheez mein help chahiye:\n1. Design guidance\n2. Interior designing\n3. Architecture / house maps\n4. Estimate requirements\n5. Support Team se baat\n\nPrice, cost, quote, rate, discount ya budget ke liye hamari Support Team confirmed amount share karegi.",
+        "Get Estimates mein khush amdeed! 👋\n\nMain aapki madad kar sakta hoon:\n💰 Price guidance (Main Gate, Railing, Staircase, Pergola wagera)\n🚪 Fabrication mashwara\n🏗️ Material sifarish (MS Steel, GI, Aluminum, Glass, WPC)\n📐 Design styles (Modern, Minimalist, Spanish, Victorian, Luxury)\n⏱️ Project process aur timeline\n📄 Zaruri drawings aur documents\n📞 Exact quote ke liye Support Team se rabta\n\nAaj main aapki kya madad karun?",
       measurement:
         "Please category, width, height, material preference, city aur design reference share karein. Main details organize kar dunga, aur real price Support Team confirm karegi.",
       kitchen:
@@ -214,21 +313,43 @@ function localizedReplies(language: CustomerLanguage) {
       ceiling:
         "Ceiling work ke liye room size, ceiling type, lighting requirement, design reference aur city share karein. Main estimate steps guide kar dunga; real price Support Team confirm karegi.",
       room:
-        "Main aapko space planning, layout direction, style selection aur estimate-ready details prepare karne mein professionally guide kar sakta hoon. Please space type, measurements, city, preferred style, material/finish aur koi reference image share karein. Inspiration Gallery se reference dekh kar direction choose kar sakte hain; real price Support Team confirm karegi.",
+        "Main aapko space planning, layout direction, style selection aur estimate-ready details prepare karne mein professionally guide kar sakta hoon. Please space type, measurements, city, preferred style, material/finish aur koi reference image share karein. Real price Support Team confirm karegi.",
       style:
-        "Great choice. Main aapko Inspiration Gallery ke reference ke hisaab se style direction, material feel, color mood aur required measurements organize karne mein help karunga. Please batayein ye design kis category/space ke liye chahiye, jaise ceiling, kitchen, wardrobe, room design, architecture/house map, gate, door ya safety grill. Real price Support Team confirm karegi.",
+        "Great choice. Main aapko style direction, material feel, color mood aur required measurements organize karne mein help karunga. Please batayein ye design kis category/space ke liye chahiye, jaise gate, door, railing, staircase ya pergola. Real price Support Team confirm karegi.",
       fabrication:
-        "Please width, height, material, design reference, finish aur city share karein. Main request prepare karne mein help karunga, aur confirmed price Support Team degi.",
+        "Please width, height, material preference, design reference, finish aur city share karein. Main request prepare karne mein help karunga — confirmed price aur final quote Support Team degi.",
       onTopic:
-        "Main aapko design guidance, interior planning, architecture/house maps aur estimate requirements professionally organize karne mein help kar sakta hoon. Please category, measurements, material/finish preference, city, timeline aur Inspiration Gallery reference share karein. Real price Support Team confirm karegi.",
+        "Main aapko fabrication advice, design direction aur estimate requirements professionally organize karne mein help kar sakta hoon. Please category, measurements, material/finish preference, city aur timeline share karein. Real price Support Team confirm karegi.",
+      mainGate:
+        "Main Gate ke liye ye information share karein:\n\n📏 Width aur Height (feet mein)\n🏙️ City\n🔩 Material (MS Steel, GI Steel, Aluminum)\n🎨 Finish (Powder Coat, Polish, Paint)\n📋 Design reference ya drawing (agar ho)\n\nYe details hamari Support Team ke saath share karein — woh aapko confirmed quotation denge.",
+      railing:
+        "Railing ke liye ye information share karein:\n\n📏 Total length (RFT mein)\n📐 Height (feet mein)\n🏙️ City\n🔩 Material (MS Steel, SS 304, SS 316, Aluminum)\n🎨 Finish (Powder Coat, Polish)\n📋 Design reference\n\nYe details hamari Support Team ke saath share karein — woh aapko confirmed quotation denge.",
+      staircase:
+        "Staircase / seerhian ke liye ye information share karein:\n\n🔢 Steps ki tadaad\n📏 Width (feet mein)\n🏙️ City\n🔩 Material (MS Steel, SS 304, Wood Finish)\n🎨 Finish\n📋 Design reference ya drawing\n\nYe details hamari Support Team ke saath share karein — woh aapko confirmed quotation denge.",
+      pergola:
+        "Steel Pergola ke liye ye information share karein:\n\n📏 Area (Length × Width, feet mein)\n🏙️ City\n🔩 Material (MS Steel, GI Steel)\n🎨 Finish (Powder Coat, Paint)\n📋 Design reference\n\nYe details hamari Support Team ke saath share karein — woh aapko confirmed quotation denge.",
+      aluminumWorks:
+        "Aluminum Works ke liye ye information share karein:\n\n📏 Area ya dimensions (feet mein)\n🏙️ City\n🔩 Series (Regular Aluminum, Heavy Duty)\n🎨 Finish (Anodized, Powder Coat)\n📋 Design reference ya drawing\n\nYe details hamari Support Team ke saath share karein — woh aapko confirmed quotation denge.",
+      glassWorks:
+        "Glass Works ke liye ye information share karein:\n\n📏 Area (Length × Width, feet mein)\n🏙️ City\n🔩 Glass Type (Tempered, Frosted, Tinted, Clear)\n🔩 Thickness (6mm, 8mm, 10mm, 12mm)\n📋 Design reference ya drawing\n\nYe details hamari Support Team ke saath share karein — woh aapko confirmed quotation denge.",
+      material:
+        "Get Estimates par available materials:\n\n🔩 MS Steel (Mild Steel) — sabse common, mazboot, powder coat ke saath behtareen\n🔩 GI Steel (Galvanized) — zang se mehfooz, outdoors ke liye behtar\n🔩 Stainless Steel 304 — semi-corrosion resistant, indoor/outdoor\n🔩 Stainless Steel 316 — marine grade, paani ke qareeb behtareen\n🔩 Aluminum — halka, zang nahi lagta, windows/doors ke liye ideal\n🔩 Tempered Glass — mazboot aur mehfooz\n🔩 WPC (Wood Plastic Composite) — lakdi jaisi shakal, weatherproof\n🔩 ACP Panel — bahari diwaroon ke liye, lightweight\n\nKisi bhi material ke baare mein mazeed jaanna ho to batayein!",
+      process:
+        "Get Estimates par project ka amal:\n\n1️⃣ Order karein — WhatsApp ya website par project details share karein\n2️⃣ Drawing — House elevation, AutoCAD, sketch ya photo share karein\n3️⃣ Site Measurement — hamari team site visit karegi\n4️⃣ Design Approval — aapki manzuri ke baad manufacturing shuru\n5️⃣ Manufacturing — 7–21 working days (project size par mabni)\n6️⃣ Installation — hamari team professional installation karegi\n7️⃣ Payment — Advance on confirmation, remaining on completion\n8️⃣ Warranty — har project par warranty di jati hai\n\nDetailed timeline aur payment schedule ke liye Support Team se baat karein.",
+      design:
+        "Get Estimates par available design styles:\n\n🏛️ Modern — saaf lines, minimalist look, dark ya matte finishes\n🌿 Minimalist — sadha, functional, kam sajawat\n🏰 Spanish — curved elements, wrought iron feel, classic details\n👑 Victorian — ornate, decorative, intricate patterns\n💎 Luxury Villa — premium materials, custom design, high-end finish\n\nKisi bhi style ke liye reference image bhi bhej sakte hain — is se Support Team ko aapki pasand samajhne mein asani hogi aur quotation bhi behtar banega.",
     };
   }
 
+  // ── ENGLISH (default) ─────────────────────────────────────────────────────
   return {
     priceHandoff: PRICE_HANDOFF_REPLY,
     supportHandoff: SUPPORT_HANDOFF_REPLY,
     humanHandoff:
       "Sure. Please talk to our Support Team so they can review your request and guide you personally.",
+    interiorHandoff: INTERIOR_HANDOFF_REPLY,
+    commercialHandoff:
+      "Your project requires a detailed review. I'll connect you with our Support Team for an accurate quotation and design consultation.",
     welcome: WELCOME_REPLY,
     measurement:
       "Please share the category, width, height, material preference, city, and any design reference. I can help organize these details, and the Support Team will confirm the real price.",
@@ -237,26 +358,44 @@ function localizedReplies(language: CustomerLanguage) {
     ceiling:
       "For ceiling work, please share room size, ceiling type, lighting needs, design reference, and city. I can guide the estimate steps; the Support Team will confirm the real price.",
     room:
-      "I can professionally guide the space planning, layout direction, style selection, and estimate-ready details. Please share the space type, measurements, city, preferred style, material/finish, and any reference image. You can use the Inspiration Gallery reference for visual direction; the Support Team will confirm the real price.",
+      "I can guide the space planning, layout direction, and style selection. Please share the space type, measurements, city, preferred style, material/finish, and any reference image. The Support Team will confirm the real price.",
     style:
-      "Great choice. I can guide the style direction, material feel, color mood, and required measurements using an Inspiration Gallery reference. Please share which space/category this is for, such as ceiling, kitchen, wardrobe, room design, architecture / house map, gate, door, or safety grill. The Support Team will confirm the real price.",
+      "Great choice. Please share which space or category this style is for — such as gate, door, railing, staircase, pergola, ceiling, or kitchen. Add measurements, city, and a reference image if you have one. The Support Team will confirm the real price.",
     fabrication:
-      "Please share width, height, material, design reference, finish, and city. I can help prepare the request, and the Support Team will give the confirmed price.",
+      "Please share width, height, material preference, design reference, finish, and city. I can help prepare the request, and the Support Team will give the confirmed price and final quote.",
     onTopic:
-      "I can professionally guide you with design direction, interior planning, architecture / house maps, and estimate requirements. Please share the category, measurements, material/finish preference, city, timeline, and an Inspiration Gallery reference if you like. The Support Team will confirm the real price.",
+      "I can guide you with fabrication advice, design direction, and estimate requirements. Please share the category, measurements, material/finish preference, city, and timeline. The Support Team will confirm the real price.",
+    mainGate:
+      "For a Main Gate, please share:\n\n📏 Width and Height (in feet)\n🏙️ City\n🔩 Material (MS Steel, GI Steel, Aluminum)\n🎨 Finish (Powder Coat, Polish, Paint)\n📋 Design reference or drawing (if available)\n\nShare these details with our Support Team — they will provide your confirmed quotation.",
+    railing:
+      "For Railing, please share:\n\n📏 Total Length (in RFT)\n📐 Height (in feet)\n🏙️ City\n🔩 Material (MS Steel, SS 304, SS 316, Aluminum)\n🎨 Finish (Powder Coat, Polish)\n📋 Design reference\n\nShare these details with our Support Team — they will provide your confirmed quotation.",
+    staircase:
+      "For a Staircase, please share:\n\n🔢 Number of steps\n📏 Width (in feet)\n🏙️ City\n🔩 Material (MS Steel, SS 304, Wood Finish)\n🎨 Finish\n📋 Design reference or drawing\n\nShare these details with our Support Team — they will provide your confirmed quotation.",
+    pergola:
+      "For a Steel Pergola, please share:\n\n📏 Area (Length × Width, in feet)\n🏙️ City\n🔩 Material (MS Steel, GI Steel)\n🎨 Finish (Powder Coat, Paint)\n📋 Design reference\n\nShare these details with our Support Team — they will provide your confirmed quotation.",
+    aluminumWorks:
+      "For Aluminum Works, please share:\n\n📏 Area or dimensions (in feet)\n🏙️ City\n🔩 Series (Regular Aluminum, Heavy Duty)\n🎨 Finish (Anodized, Powder Coat)\n📋 Design reference or drawing\n\nShare these details with our Support Team — they will provide your confirmed quotation.",
+    glassWorks:
+      "For Glass Works, please share:\n\n📏 Area (Length × Width, in feet)\n🏙️ City\n🔩 Glass Type (Tempered, Frosted, Tinted, Clear)\n🔩 Thickness (6mm, 8mm, 10mm, 12mm)\n📋 Design reference or drawing\n\nShare these details with our Support Team — they will provide your confirmed quotation.",
+    material:
+      "Materials available at Get Estimates:\n\n🔩 MS Steel (Mild Steel) — most common, strong, ideal with powder coat\n🔩 GI Steel (Galvanized) — rust-resistant, better for outdoor use\n🔩 Stainless Steel 304 — semi-corrosion resistant, indoor/outdoor\n🔩 Stainless Steel 316 — marine grade, ideal near water\n🔩 Aluminum — lightweight, rust-free, ideal for windows/doors\n🔩 Tempered Glass — strong and safe\n🔩 WPC (Wood Plastic Composite) — wood appearance, weatherproof\n🔩 ACP Panel — lightweight exterior cladding\n\nAsk me about any specific material for more details!",
+    process:
+      "Here is how a project works at Get Estimates:\n\n1️⃣ Place Order — share project details on WhatsApp or the website\n2️⃣ Drawings — upload house elevation, AutoCAD, sketch, or photo\n3️⃣ Site Measurement — our team visits for accurate dimensions\n4️⃣ Design Approval — manufacturing begins after your approval\n5️⃣ Manufacturing — 7–21 working days depending on project size\n6️⃣ Installation — our team handles professional installation\n7️⃣ Payment — advance on confirmation, remaining on completion\n8️⃣ Warranty — provided on every project\n\nFor a detailed timeline and payment schedule, please talk to our Support Team.",
+    design:
+      "Design styles available at Get Estimates:\n\n🏛️ Modern — clean lines, minimalist look, dark or matte finishes\n🌿 Minimalist — simple, functional, less ornamentation\n🏰 Spanish — curved elements, wrought iron feel, classic details\n👑 Victorian — ornate, decorative, intricate patterns\n💎 Luxury Villa — premium materials, custom design, high-end finish\n\nYou can also send a reference image — it helps our Support Team understand your taste and create an accurate quotation.",
   };
 }
+
+// ---------------------------------------------------------------------------
+// Utility helpers
+// ---------------------------------------------------------------------------
 
 function jsonResponse(body: unknown, init: ResponseInit = {}) {
   const headers = new Headers(init.headers);
   for (const [key, value] of Object.entries(JSON_HEADERS)) {
     headers.set(key, value);
   }
-
-  return new Response(JSON.stringify(body), {
-    ...init,
-    headers,
-  });
+  return new Response(JSON.stringify(body), { ...init, headers });
 }
 
 function normalizeText(value: unknown): string {
@@ -289,63 +428,202 @@ function isOnTopic(message: string) {
   return TOPIC_KEYWORDS.some((keyword) => text.includes(keyword));
 }
 
+function isFabricationTopic(message: string): boolean {
+  const text = message.toLowerCase();
+  return FABRICATION_KEYWORDS.some((kw) => text.includes(kw));
+}
+
+function isMaterialTopic(message: string): boolean {
+  const text = message.toLowerCase();
+  // Avoid matching "material" alone when it's part of a price/quote query
+  if (includesPattern(text, PRICE_PATTERNS)) return false;
+  return MATERIAL_KEYWORDS.some((kw) => text.includes(kw));
+}
+
+function isProcessTopic(message: string): boolean {
+  const text = message.toLowerCase();
+  return PROCESS_KEYWORDS.some((kw) => text.includes(kw));
+}
+
+function isDesignStyleTopic(message: string): boolean {
+  const text = message.toLowerCase();
+  return DESIGN_STYLE_KEYWORDS.some((kw) => text.includes(kw));
+}
+
+/**
+ * Returns the most appropriate fabrication category reply based on what the
+ * customer mentioned, falling back to the generic fabrication reply.
+ */
+function getSpecificFabricationReply(
+  message: string,
+  replies: ReturnType<typeof localizedReplies>,
+): string {
+  const text = message.toLowerCase();
+
+  if (
+    text.includes("main gate") ||
+    text.includes("main darwaza") ||
+    /مین گیٹ|مین دروازہ/.test(message)
+  ) {
+    return replies.mainGate;
+  }
+  if (
+    text.includes("railing") ||
+    text.includes("handrail") ||
+    /ریلنگ/.test(message)
+  ) {
+    return replies.railing;
+  }
+  if (
+    text.includes("staircase") ||
+    text.includes("stairs") ||
+    text.includes("seerhian") ||
+    text.includes("seerhi") ||
+    /سیڑھی|زینہ/.test(message)
+  ) {
+    return replies.staircase;
+  }
+  if (text.includes("pergola") || /پرگولا/.test(message)) {
+    return replies.pergola;
+  }
+  if (
+    (text.includes("aluminum") || text.includes("aluminium")) &&
+    !text.includes("glass")
+  ) {
+    return replies.aluminumWorks;
+  }
+  if (text.includes("glass") || /شیشہ/.test(message)) {
+    return replies.glassWorks;
+  }
+  if (
+    text.includes("gate") ||
+    text.includes("darwaza") ||
+    /گیٹ|دروازہ/.test(message)
+  ) {
+    return replies.mainGate;
+  }
+  if (
+    text.includes("grill") ||
+    text.includes("safety grill") ||
+    /گرل|جالی/.test(message)
+  ) {
+    return replies.fabrication;
+  }
+
+  return replies.fabrication;
+}
+
+// ---------------------------------------------------------------------------
+// Fallback deterministic guidance
+// ---------------------------------------------------------------------------
+
 function getFallbackGuidance(message: string): string {
   const text = message.toLowerCase();
   const replies = localizedReplies(detectLanguage(message));
 
   if (isGreeting(text)) return replies.welcome;
 
+  // Fabrication categories (most specific first)
   if (
-    text.includes("measurement") ||
-    text.includes("size") ||
-    text.includes("sqft") ||
-    text.includes("nap") ||
-    text.includes("measurement") ||
-    /ناپ|سائز|فٹ|پیمائش/.test(message)
+    text.includes("main gate") ||
+    text.includes("main darwaza") ||
+    /مین گیٹ|مین دروازہ/.test(message)
   ) {
-    return replies.measurement;
+    return replies.mainGate;
+  }
+  if (text.includes("railing") || text.includes("handrail") || /ریلنگ/.test(message)) {
+    return replies.railing;
+  }
+  if (
+    text.includes("staircase") ||
+    text.includes("stairs") ||
+    text.includes("seerhian") ||
+    text.includes("seerhi") ||
+    /سیڑھی|زینہ/.test(message)
+  ) {
+    return replies.staircase;
+  }
+  if (text.includes("pergola") || /پرگولا/.test(message)) {
+    return replies.pergola;
+  }
+  if (
+    (text.includes("aluminum") || text.includes("aluminium")) &&
+    text.includes("work")
+  ) {
+    return replies.aluminumWorks;
+  }
+  if (text.includes("glass") || text.includes("tempered") || /شیشہ/.test(message)) {
+    return replies.glassWorks;
   }
 
+  // Material guidance
+  if (isMaterialTopic(text)) {
+    return replies.material;
+  }
+
+  // Process guidance
+  if (isProcessTopic(text)) {
+    return replies.process;
+  }
+
+  // Design style guidance
+  if (isDesignStyleTopic(text)) {
+    return replies.design;
+  }
+
+  // Kitchen
   if (
     text.includes("kitchen") ||
     text.includes("cabinet") ||
-    text.includes("kitchen cabinet") ||
     /کچن|کیبنٹ/.test(message)
   ) {
     return replies.kitchen;
   }
 
+  // Ceiling
   if (text.includes("ceiling") || text.includes("chhat") || /چھت|سیلنگ/.test(message)) {
     return replies.ceiling;
   }
 
+  // Room / space
   if (
     text.includes("living room") ||
     text.includes("bedroom") ||
     text.includes("bathroom") ||
     text.includes("dining") ||
     text.includes("office") ||
-    text.includes("room design")
-    || text.includes("kamra")
-    || /کمرہ|روم|بیڈروم|لیونگ روم/.test(message)
+    text.includes("room design") ||
+    text.includes("kamra") ||
+    /کمرہ|روم|بیڈروم|لیونگ روم/.test(message)
   ) {
     return replies.room;
   }
 
+  // Measurements / size
+  if (
+    text.includes("measurement") ||
+    text.includes("size") ||
+    text.includes("sqft") ||
+    text.includes("nap") ||
+    /ناپ|سائز|فٹ|پیمائش/.test(message)
+  ) {
+    return replies.measurement;
+  }
+
+  // Style (design style)
   if (
     text.includes("modern") ||
     text.includes("luxury") ||
     text.includes("minimal") ||
     text.includes("classic") ||
-    text.includes("warm wood") ||
-    text.includes("style")
-    || text.includes("andaaz")
-    || text.includes("design")
-    || /انداز|اسٹائل|ڈیزائن/.test(message)
+    text.includes("style") ||
+    text.includes("design") ||
+    /انداز|اسٹائل|ڈیزائن/.test(message)
   ) {
     return replies.style;
   }
 
+  // Generic gate/door/grill
   if (
     text.includes("gate") ||
     text.includes("door") ||
@@ -364,6 +642,10 @@ function getFallbackGuidance(message: string): string {
   return replies.supportHandoff;
 }
 
+// ---------------------------------------------------------------------------
+// Workers AI guidance
+// ---------------------------------------------------------------------------
+
 async function getAiGuidance(
   message: string,
   env: Env,
@@ -379,14 +661,17 @@ async function getAiGuidance(
         : "Reply in English because the customer used English.";
 
   const prompt = [
-    "You are the Get Estimates AI Assistant.",
-    "You support homeowners with project estimate preparation.",
-    "Never give exact, final, confirmed, or real prices.",
-    "Never give price ranges, budget ranges, rates, package prices, or market estimates.",
-    "If any price, quote, rate, discount, cost, or budget is requested, say the Support Team will confirm.",
-    "When Inspiration Gallery context is supplied, use it only as a visual/style reference and do not invent pricing.",
+    "You are the Get Estimates AI Assistant for a fabrication marketplace in Pakistan.",
+    "You help customers with Main Gate, Railing, Staircase, Steel Pergola, Aluminum Works, Glass Works, and general fabrication guidance.",
+    "You also guide customers on design styles (Modern, Minimalist, Spanish, Victorian, Luxury Villa), materials (MS Steel, GI Steel, SS 304, SS 316, Aluminum, Tempered Glass, WPC, ACP), and the project process (ordering, drawings, timeline, installation, payment, warranty).",
+    "STRICT RULE: Never give any price, price range, cost estimate, rate, or budget figure. All pricing is handled by the Support Team only.",
+    "STRICT RULE: Never discuss interior designing — always tell the customer that interior designing is handled by the Support Team.",
+    "When a customer mentions a fabrication category, ask for: city, dimensions (width × height or area or RFT), material preference, finish preference, and design reference or drawing.",
+    "After collecting details, guide the customer to share them with the Support Team for a confirmed quotation.",
+    "If a customer asks about materials, explain the options available (MS Steel, GI Steel, SS 304, SS 316, Aluminum, Tempered Glass, WPC, ACP) and their use cases.",
+    "If a customer asks about the process, explain the 8 steps: order → drawings → site measurement → design approval → manufacturing → installation → payment → warranty.",
+    "If a customer asks about design styles, explain Modern, Minimalist, Spanish, Victorian, Luxury Villa and suggest they send a reference image.",
     languageInstruction,
-    "Ask for category, measurements, material, city, design reference, and timeline when useful.",
     extraContext ? `Website context:\n${extraContext}` : "",
     `Customer message: ${message}`,
   ]
@@ -399,11 +684,11 @@ async function getAiGuidance(
         {
           role: "system",
           content:
-            "Follow Get Estimates policy. AI Assistant gives support and guidance only. Support Team gives real prices. Always reply in the same language/script the customer used. If a gallery reference is provided, mention it briefly as visual inspiration.",
+            "Follow Get Estimates policy strictly. Give fabrication guidance, material guidance, process guidance, and design style guidance only. Never give prices or discuss interior designing — both go to the Support Team. Always reply in the same language/script the customer used.",
         },
         { role: "user", content: prompt },
       ],
-      max_tokens: 220,
+      max_tokens: 280,
     });
 
     const response = result as { response?: string };
@@ -413,6 +698,10 @@ async function getAiGuidance(
   }
 }
 
+// ---------------------------------------------------------------------------
+// Core decision engine
+// ---------------------------------------------------------------------------
+
 async function decideReply(
   message: string,
   env: Env,
@@ -421,6 +710,7 @@ async function decideReply(
   const trimmed = message.trim();
   const replies = localizedReplies(detectLanguage(trimmed));
 
+  // ── Empty message ──────────────────────────────────────────────────────────
   if (!trimmed) {
     return {
       mode: "Support Team",
@@ -430,6 +720,7 @@ async function decideReply(
     };
   }
 
+  // ── Price / quote / budget → always Support Team ───────────────────────────
   if (includesPattern(trimmed, PRICE_PATTERNS)) {
     return {
       mode: "Support Team",
@@ -439,6 +730,27 @@ async function decideReply(
     };
   }
 
+  // ── Interior designing → always Support Team ───────────────────────────────
+  if (includesPattern(trimmed, INTERIOR_PATTERNS)) {
+    return {
+      mode: "Support Team",
+      reply: replies.interiorHandoff,
+      handoff: true,
+      reason: "interior_designing",
+    };
+  }
+
+  // ── Commercial / complex project → always Support Team ────────────────────
+  if (includesPattern(trimmed, COMMERCIAL_PATTERNS)) {
+    return {
+      mode: "Support Team",
+      reply: replies.commercialHandoff,
+      handoff: true,
+      reason: "commercial_or_complex",
+    };
+  }
+
+  // ── Human / support agent requested ───────────────────────────────────────
   if (includesPattern(trimmed, HUMAN_PATTERNS)) {
     return {
       mode: "Support Team",
@@ -448,6 +760,7 @@ async function decideReply(
     };
   }
 
+  // ── Confusion / unclear ────────────────────────────────────────────────────
   if (includesPattern(trimmed, UNCLEAR_PATTERNS)) {
     return {
       mode: "Support Team",
@@ -457,6 +770,7 @@ async function decideReply(
     };
   }
 
+  // ── Greeting ───────────────────────────────────────────────────────────────
   if (isGreeting(trimmed)) {
     return {
       mode: "AI Assistant",
@@ -466,24 +780,73 @@ async function decideReply(
     };
   }
 
-  if (!isGreeting(trimmed) && !isOnTopic(trimmed)) {
+  // ── Fabrication category topic (Main Gate, Railing, Staircase, etc.) ──────
+  if (isFabricationTopic(trimmed)) {
+    const aiReply = await getAiGuidance(trimmed, env, extraContext);
     return {
-      mode: "Support Team",
-      reply: replies.supportHandoff,
-      handoff: true,
-      reason: "off_topic_or_low_confidence",
+      mode: "AI Assistant",
+      reply: aiReply ?? getSpecificFabricationReply(trimmed, replies),
+      handoff: false,
+      reason: aiReply ? "workers_ai_fabrication" : "fabrication_guidance",
     };
   }
 
-  const aiReply = await getAiGuidance(trimmed, env, extraContext);
+  // ── Material guidance ──────────────────────────────────────────────────────
+  if (isMaterialTopic(trimmed)) {
+    const aiReply = await getAiGuidance(trimmed, env, extraContext);
+    return {
+      mode: "AI Assistant",
+      reply: aiReply ?? replies.material,
+      handoff: false,
+      reason: aiReply ? "workers_ai_material" : "material_guidance",
+    };
+  }
 
+  // ── Process / how-to guidance ──────────────────────────────────────────────
+  if (isProcessTopic(trimmed)) {
+    const aiReply = await getAiGuidance(trimmed, env, extraContext);
+    return {
+      mode: "AI Assistant",
+      reply: aiReply ?? replies.process,
+      handoff: false,
+      reason: aiReply ? "workers_ai_process" : "process_guidance",
+    };
+  }
+
+  // ── Design style guidance ──────────────────────────────────────────────────
+  if (isDesignStyleTopic(trimmed)) {
+    const aiReply = await getAiGuidance(trimmed, env, extraContext);
+    return {
+      mode: "AI Assistant",
+      reply: aiReply ?? replies.design,
+      handoff: false,
+      reason: aiReply ? "workers_ai_design" : "design_guidance",
+    };
+  }
+
+  // ── General on-topic (existing keyword match) ──────────────────────────────
+  if (isOnTopic(trimmed)) {
+    const aiReply = await getAiGuidance(trimmed, env, extraContext);
+    return {
+      mode: "AI Assistant",
+      reply: aiReply ?? getFallbackGuidance(trimmed),
+      handoff: false,
+      reason: aiReply ? "workers_ai" : "deterministic_guidance",
+    };
+  }
+
+  // ── Off-topic / low confidence → Support Team ─────────────────────────────
   return {
-    mode: "AI Assistant",
-    reply: aiReply ?? getFallbackGuidance(trimmed),
-    handoff: false,
-    reason: aiReply ? "workers_ai" : "deterministic_guidance",
+    mode: "Support Team",
+    reply: replies.supportHandoff,
+    handoff: true,
+    reason: "off_topic_or_low_confidence",
   };
 }
+
+// ---------------------------------------------------------------------------
+// Payload extraction helpers (unchanged)
+// ---------------------------------------------------------------------------
 
 function pickFirstString(payload: Record<string, unknown>, keys: string[]): string {
   for (const key of keys) {
@@ -547,106 +910,53 @@ function extractWebhookMessage(payload: unknown) {
 
   const text =
     pickFirstString(record, [
-      "text",
-      "body",
-      "message",
-      "messageText",
-      "message_body",
-      "message_text",
-      "content",
-      "last_message",
-      "lastMessage",
+      "text", "body", "message", "messageText", "message_body",
+      "message_text", "content", "last_message", "lastMessage",
     ]) ||
     pickFirstString(nestedMessage, [
-      "text",
-      "body",
-      "messageText",
-      "message_text",
-      "message_body",
-      "content",
+      "text", "body", "messageText", "message_text", "message_body", "content",
     ]) ||
     pickFirstStringDeep(payload, [
-      "text",
-      "body",
-      "messageText",
-      "message_text",
-      "message_body",
-      "content",
-      "last_message",
-      "lastMessage",
+      "text", "body", "messageText", "message_text", "message_body",
+      "content", "last_message", "lastMessage",
     ]);
 
   const rawPhone =
     pickFirstString(record, [
-      "phone",
-      "phone_number",
-      "phoneNumber",
-      "mobile",
-      "mobile_number",
-      "mobileNumber",
-      "wa_id",
-      "whatsapp",
-      "from",
-      "from_phone",
-      "subscriber_phone",
-      "subscriber_id",
-      "subscriberId",
-      "recipient",
+      "phone", "phone_number", "phoneNumber", "mobile", "mobile_number",
+      "mobileNumber", "wa_id", "whatsapp", "from", "from_phone",
+      "subscriber_phone", "subscriber_id", "subscriberId", "recipient",
       "recipient_phone",
     ]) ||
     pickFirstString(nestedMessage, [
-      "from",
-      "phone",
-      "phone_number",
-      "phoneNumber",
-      "mobile",
-      "mobile_number",
-      "wa_id",
+      "from", "phone", "phone_number", "phoneNumber", "mobile",
+      "mobile_number", "wa_id",
     ]) ||
     pickFirstString(subscriber, [
-      "phone",
-      "phone_number",
-      "phoneNumber",
-      "mobile",
-      "mobile_number",
-      "mobileNumber",
-      "whatsapp",
-      "wa_id",
-      "subscriber_id",
-      "subscriberId",
+      "phone", "phone_number", "phoneNumber", "mobile", "mobile_number",
+      "mobileNumber", "whatsapp", "wa_id", "subscriber_id", "subscriberId",
     ]) ||
     pickFirstStringDeep(payload, [
-      "phone",
-      "phone_number",
-      "phoneNumber",
-      "mobile",
-      "mobile_number",
-      "mobileNumber",
-      "wa_id",
-      "whatsapp",
-      "from",
-      "from_phone",
-      "subscriber_phone",
-      "subscriber_id",
-      "subscriberId",
-      "recipient_phone",
+      "phone", "phone_number", "phoneNumber", "mobile", "mobile_number",
+      "mobileNumber", "wa_id", "whatsapp", "from", "from_phone",
+      "subscriber_phone", "subscriber_id", "subscriberId", "recipient_phone",
     ]);
 
   const subscriberId =
     pickFirstString(record, ["subscriberId", "subscriber_id", "contactId"]) ||
     pickFirstString(subscriber, ["id", "subscriberId", "subscriber_id"]) ||
     pickFirstStringDeep(payload, [
-      "subscriberId",
-      "subscriber_id",
-      "contactId",
-      "contact_id",
-      "subscriber_id",
+      "subscriberId", "subscriber_id", "contactId", "contact_id", "subscriber_id",
     ]);
 
   const phone = rawPhone || derivePhoneFromSubscriberId(subscriberId);
 
   return { text, phone, subscriberId };
 }
+
+// ---------------------------------------------------------------------------
+// WhatChimp delivery helpers (unchanged)
+// ---------------------------------------------------------------------------
 
 async function sendWhatChimpReply(
   env: Env,
@@ -674,9 +984,7 @@ async function sendWhatChimpReply(
 
   const response = await fetch(env.WHATCHIMP_SEND_URL, {
     method: "POST",
-    headers: {
-      "content-type": "application/x-www-form-urlencoded",
-    },
+    headers: { "content-type": "application/x-www-form-urlencoded" },
     body,
   });
   const responseText = await response.text().catch(() => "");
@@ -744,9 +1052,7 @@ async function assignWhatChimpSupportTeam(
 
       const response = await fetch(endpoint, {
         method: "POST",
-        headers: {
-          "content-type": "application/x-www-form-urlencoded",
-        },
+        headers: { "content-type": "application/x-www-form-urlencoded" },
         body,
       });
       const responseText = await response.text().catch(() => "");
@@ -783,13 +1089,15 @@ async function isFirstWhatChimpContact(target: {
   await cache.put(
     cacheKey,
     new Response("seen", {
-      headers: {
-        "cache-control": "public, max-age=2592000",
-      },
+      headers: { "cache-control": "public, max-age=2592000" },
     }),
   );
   return true;
 }
+
+// ---------------------------------------------------------------------------
+// Request handlers
+// ---------------------------------------------------------------------------
 
 async function handleWhatChimpWebhook(request: Request, env: Env) {
   const payload = await request.json().catch(() => null);
@@ -855,6 +1163,10 @@ async function handleChatApi(request: Request, env: Env) {
     firstContact,
   });
 }
+
+// ---------------------------------------------------------------------------
+// Worker entrypoint
+// ---------------------------------------------------------------------------
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
