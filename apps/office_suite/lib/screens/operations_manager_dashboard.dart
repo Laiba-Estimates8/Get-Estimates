@@ -436,14 +436,18 @@ class _LiveStatCard extends StatelessWidget {
   final String title;
   final IconData icon;
   final Color color;
-  final Stream<QuerySnapshot> stream;
+  final Stream<dynamic> stream;
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot>(
+    return StreamBuilder<dynamic>(
       stream: stream,
       builder: (context, snap) {
-        final count = snap.hasData ? snap.data!.docs.length : 0;
+        final count = switch (snap.data) {
+          QuerySnapshot<Map<String, dynamic>> snap => snap.docs.length,
+          List<QueryDocumentSnapshot<Map<String, dynamic>>> docs => docs.length,
+          _ => 0,
+        };
         return AnimatedStatCard(
           title: title,
           value: '$count',

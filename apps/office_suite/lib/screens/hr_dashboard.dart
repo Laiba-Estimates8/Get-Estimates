@@ -108,10 +108,10 @@ class _HrInsightsGrid extends StatelessWidget {
     final width = MediaQuery.of(context).size.width - 32 - ((columns - 1) * 12);
     final cardWidth = (width / columns).clamp(250.0, 420.0);
 
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+    return StreamBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
       stream: _payrollService.streamOfficeStaffUsers(),
       builder: (context, userSnap) {
-        final users = (userSnap.data?.docs ?? const []).where((d) {
+        final users = (userSnap.data ?? const []).where((d) {
           final data = d.data();
           return (data['isActive'] as bool?) ?? true;
         }).toList();
@@ -167,11 +167,13 @@ class _PayrollLedgerCard extends StatelessWidget {
             );
           }
 
-          return StreamBuilder<QuerySnapshot>(
+          return StreamBuilder<
+            List<QueryDocumentSnapshot<Map<String, dynamic>>>
+          >(
             stream: UserManagementService().getOfficeStaffStream(),
             builder: (context, userSnap) {
               final nameByUid = <String, String>{};
-              for (final d in userSnap.data?.docs ?? const []) {
+              for (final d in userSnap.data ?? const []) {
                 final data = d.data() as Map<String, dynamic>;
                 final fullName = (data['fullName'] as String?)?.trim() ?? '';
                 final name = (data['name'] as String?)?.trim() ?? '';
@@ -407,11 +409,11 @@ class _CalendarAttendanceCardState extends State<_CalendarAttendanceCard> {
       1,
     ).weekday; // 1 = Monday
 
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+    return StreamBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
       stream: _payrollService.streamOfficeStaffUsers(),
       builder: (context, usersSnap) {
         final users =
-            (usersSnap.data?.docs ?? const [])
+            (usersSnap.data ?? const [])
                 .where((d) {
                   final m = d.data();
                   return (m['isActive'] as bool?) ?? true;

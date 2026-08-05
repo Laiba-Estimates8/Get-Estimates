@@ -6,7 +6,7 @@ import 'package:office_suite/services/finance_service.dart';
 import 'package:office_suite/services/auth_service.dart';
 import 'package:office_suite/services/hr_payroll_service.dart';
 import 'package:office_suite/services/user_management_service.dart'
-    show userRolesFromDoc;
+    show isOfficeStaffRole, userRolesFromDoc;
 import 'package:office_suite/theme/app_theme.dart';
 import 'package:office_suite/theme/breakpoints.dart';
 import 'package:office_suite/utils/payroll_attendance_backend.dart';
@@ -215,7 +215,9 @@ class _FinanceLedgerScreenState extends State<FinanceLedgerScreen>
                         ),
                       );
                     }
-                    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                    return StreamBuilder<
+                      List<QueryDocumentSnapshot<Map<String, dynamic>>>
+                    >(
                       stream: _payrollSvc.streamOfficeStaffUsers(),
                       builder: (context, usersSnap) {
                         if (usersSnap.connectionState ==
@@ -275,7 +277,7 @@ class _FinanceLedgerScreenState extends State<FinanceLedgerScreen>
 
                                 final salaryEntries =
                                     _activeEmployeeSalaryEntries(
-                                      usersSnap.data?.docs ?? const [],
+                                      usersSnap.data ?? const [],
                                       salarySnap.data?.docs ?? const [],
                                       attendanceSnap.data ??
                                           const <
@@ -435,6 +437,7 @@ class _FinanceLedgerScreenState extends State<FinanceLedgerScreen>
   ) {
     final logByUserId = <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
     final userIdByAlias = <String, String>{};
+    final userIds = <String>{for (final doc in userDocs) doc.id};
     for (final userDoc in userDocs) {
       for (final alias in payrollUserAttendanceAliases(
         userDoc.id,
@@ -484,6 +487,15 @@ class _FinanceLedgerScreenState extends State<FinanceLedgerScreen>
     for (final salaryLog in salaryDocs) {
       if (usedLogIds.contains(salaryLog.id)) continue;
       final userId = (salaryLog.data()['userId'] ?? '').toString().trim();
+      final logRole = (salaryLog.data()['role'] ?? '').toString().trim();
+      if (logRole.isNotEmpty && !isOfficeStaffRole(logRole)) {
+        continue;
+      }
+      if (logRole.isEmpty && userId.isNotEmpty && !userIds.contains(userId)) {
+        // If role is missing, keep backward-compatible behavior and show only if the
+        // user can be resolved from the current staff stream.
+        continue;
+      }
       final entry = _employeeSalaryToLedgerEntry(
         userId: userId.isEmpty ? salaryLog.id : userId,
         user: null,

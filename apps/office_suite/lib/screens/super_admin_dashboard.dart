@@ -148,7 +148,7 @@ class _StreamStatCard extends StatefulWidget {
   final String title;
   final IconData icon;
   final Color color;
-  final Stream<QuerySnapshot> stream;
+  final Stream<dynamic> stream;
   final String? targetRoute;
 
   Widget _wrap(Widget child) {
@@ -205,7 +205,7 @@ class _StreamStatCardState extends State<_StreamStatCard> {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot>(
+    return StreamBuilder<dynamic>(
       stream: widget.stream,
       builder: (context, snap) {
         if (snap.hasError) {
@@ -238,7 +238,17 @@ class _StreamStatCardState extends State<_StreamStatCard> {
             ),
           );
         }
-        final count = snap.hasData ? snap.data!.docs.length : 0;
+        final int count;
+        if (snap.data is QuerySnapshot) {
+          count = (snap.data as QuerySnapshot).docs.length;
+        } else if (snap.data
+            is List<QueryDocumentSnapshot<Map<String, dynamic>>>) {
+          count =
+              (snap.data as List<QueryDocumentSnapshot<Map<String, dynamic>>>)
+                  .length;
+        } else {
+          count = 0;
+        }
         _logState(count == 0 ? 'empty' : 'success', count);
         return widget._wrap(
           AnimatedStatCard(

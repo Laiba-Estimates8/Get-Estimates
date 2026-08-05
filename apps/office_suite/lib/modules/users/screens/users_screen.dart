@@ -227,133 +227,140 @@ class _UsersScreenState extends State<UsersScreen>
 
           // ── Employee list ─────────────────────────────────────────────────
           Expanded(
-            child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-              stream: _service.getOfficeStaffStream(),
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (snapshot.hasError) {
-                  return Center(child: Text('Error: ${snapshot.error}'));
-                }
+            child:
+                StreamBuilder<
+                  List<QueryDocumentSnapshot<Map<String, dynamic>>>
+                >(
+                  stream: _service.getOfficeStaffStream(),
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                    if (snapshot.hasError) {
+                      return Center(child: Text('Error: ${snapshot.error}'));
+                    }
 
-                final isSuperAdmin = _isExecutiveRole(widget.viewerRole);
-                final canEdit = _canEditRole(widget.viewerRole);
-                var docs = snapshot.data?.docs ?? [];
-                if (canEdit) _queueEmployeeIdRepairs(docs);
+                    final isSuperAdmin = _isExecutiveRole(widget.viewerRole);
+                    final canEdit = _canEditRole(widget.viewerRole);
+                    var docs = snapshot.data ?? [];
+                    if (canEdit) _queueEmployeeIdRepairs(docs);
 
-                final legacyDocs = isSuperAdmin
-                    ? docs
-                          .where(
-                            (d) => UserManagementService.isLegacyDemoEmployee(
-                              d.data(),
+                    final legacyDocs = isSuperAdmin
+                        ? docs
+                              .where(
+                                (d) =>
+                                    UserManagementService.isLegacyDemoEmployee(
+                                      d.data(),
+                                    ),
+                              )
+                              .toList()
+                        : const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+
+                    // Client-side filter by search
+                    if (_search.isNotEmpty) {
+                      docs = docs.where((doc) {
+                        final d = doc.data();
+                        final name = (d['name'] as String? ?? '').toLowerCase();
+                        final empId = (d['employeeId'] as String? ?? '')
+                            .toLowerCase();
+                        return name.contains(_search) ||
+                            empId.contains(_search);
+                      }).toList();
+                    }
+
+                    if (docs.isEmpty) {
+                      return Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.search_off,
+                              size: 56,
+                              color: Colors.grey[300],
                             ),
-                          )
-                          .toList()
-                    : const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
-
-                // Client-side filter by search
-                if (_search.isNotEmpty) {
-                  docs = docs.where((doc) {
-                    final d = doc.data();
-                    final name = (d['name'] as String? ?? '').toLowerCase();
-                    final empId = (d['employeeId'] as String? ?? '')
-                        .toLowerCase();
-                    return name.contains(_search) || empId.contains(_search);
-                  }).toList();
-                }
-
-                if (docs.isEmpty) {
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.search_off,
-                          size: 56,
-                          color: Colors.grey[300],
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          _search.isNotEmpty
-                              ? 'No employees match "$_search"'
-                              : 'No employees yet.',
-                          style: AppText.h3.copyWith(
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                        if (_search.isEmpty) ...[
-                          const SizedBox(height: 8),
-                          FilledButton.icon(
-                            onPressed: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const CreateUserScreen(),
+                            const SizedBox(height: 12),
+                            Text(
+                              _search.isNotEmpty
+                                  ? 'No employees match "$_search"'
+                                  : 'No employees yet.',
+                              style: AppText.h3.copyWith(
+                                color: AppColors.textSecondary,
                               ),
                             ),
-                            icon: const Icon(Icons.person_add),
-                            label: const Text('Create first employee'),
-                          ),
-                        ],
-                      ],
-                    ),
-                  );
-                }
-                final canDelete = isSuperAdmin;
-                return LayoutBuilder(
-                  builder: (context, constraints) {
-                    final columns = constraints.maxWidth >= 1180 ? 2 : 1;
-                    return GridView.builder(
-                      padding: EdgeInsets.all(adaptivePagePadding(context)),
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: columns,
-                        crossAxisSpacing: 18,
-                        mainAxisSpacing: 18,
-                        childAspectRatio: columns == 2
-                            ? 4.9
-                            : constraints.maxWidth >= 700
-                            ? 6.6
-                            : 3.25,
-                      ),
-                      itemCount: docs.length + (legacyDocs.isNotEmpty ? 1 : 0),
-                      itemBuilder: (context, index) {
-                        if (legacyDocs.isNotEmpty && index == 0) {
-                          return _LegacyCleanupBanner(
-                            count: legacyDocs.length,
-                            onPressed: () =>
-                                _confirmLegacyCleanup(context, legacyDocs),
-                          );
-                        }
-                        final adjusted = legacyDocs.isNotEmpty
-                            ? index - 1
-                            : index;
-                        final doc = docs[adjusted];
-                        final start = (adjusted * 0.055).clamp(0.0, 0.68);
-                        final animation = CurvedAnimation(
-                          parent: _entranceController,
-                          curve: Interval(
-                            start,
-                            (start + 0.34).clamp(0.0, 1.0),
-                            curve: Curves.easeOutCubic,
-                          ),
-                        );
-                        return _UserTile(
-                          data: doc.data(),
-                          docId: doc.id,
-                          service: _service,
-                          animation: animation,
-                          canEdit: canEdit,
-                          canEditJoinDate: canEditEmployeeJoinDate(
-                            widget.viewerRole,
-                          ),
-                          canDelete: canDelete,
+                            if (_search.isEmpty) ...[
+                              const SizedBox(height: 8),
+                              FilledButton.icon(
+                                onPressed: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => const CreateUserScreen(),
+                                  ),
+                                ),
+                                icon: const Icon(Icons.person_add),
+                                label: const Text('Create first employee'),
+                              ),
+                            ],
+                          ],
+                        ),
+                      );
+                    }
+                    final canDelete = isSuperAdmin;
+                    return LayoutBuilder(
+                      builder: (context, constraints) {
+                        final columns = constraints.maxWidth >= 1180 ? 2 : 1;
+                        return GridView.builder(
+                          padding: EdgeInsets.all(adaptivePagePadding(context)),
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: columns,
+                                crossAxisSpacing: 18,
+                                mainAxisSpacing: 18,
+                                childAspectRatio: columns == 2
+                                    ? 4.9
+                                    : constraints.maxWidth >= 700
+                                    ? 6.6
+                                    : 3.25,
+                              ),
+                          itemCount:
+                              docs.length + (legacyDocs.isNotEmpty ? 1 : 0),
+                          itemBuilder: (context, index) {
+                            if (legacyDocs.isNotEmpty && index == 0) {
+                              return _LegacyCleanupBanner(
+                                count: legacyDocs.length,
+                                onPressed: () =>
+                                    _confirmLegacyCleanup(context, legacyDocs),
+                              );
+                            }
+                            final adjusted = legacyDocs.isNotEmpty
+                                ? index - 1
+                                : index;
+                            final doc = docs[adjusted];
+                            final start = (adjusted * 0.055).clamp(0.0, 0.68);
+                            final animation = CurvedAnimation(
+                              parent: _entranceController,
+                              curve: Interval(
+                                start,
+                                (start + 0.34).clamp(0.0, 1.0),
+                                curve: Curves.easeOutCubic,
+                              ),
+                            );
+                            return _UserTile(
+                              data: doc.data(),
+                              docId: doc.id,
+                              service: _service,
+                              animation: animation,
+                              canEdit: canEdit,
+                              canEditJoinDate: canEditEmployeeJoinDate(
+                                widget.viewerRole,
+                              ),
+                              canDelete: canDelete,
+                            );
+                          },
                         );
                       },
                     );
                   },
-                );
-              },
-            ),
+                ),
           ),
         ],
       ),

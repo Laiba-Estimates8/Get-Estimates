@@ -72,10 +72,10 @@ class _FinanceHomeView extends StatelessWidget {
             .where((id) => id.isNotEmpty)
             .toSet()
             .length;
-        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        return StreamBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
           stream: userService.getOfficeStaffStream(),
           builder: (context, userSnap) {
-            final users = userSnap.data?.docs ?? const [];
+            final users = userSnap.data ?? const [];
             final activeUsers = users.where((u) {
               final data = u.data();
               return (data['isActive'] as bool?) ?? true;
@@ -186,13 +186,15 @@ class _FinanceHomeView extends StatelessWidget {
                                 ),
                               ),
                             )
-                          : StreamBuilder<QuerySnapshot>(
+                          : StreamBuilder<
+                              List<QueryDocumentSnapshot<Map<String, dynamic>>>
+                            >(
                               stream: userService.getOfficeStaffStream(),
                               builder: (context, userSnap) {
                                 final nameByUid = <String, String>{};
-                                for (final d
-                                    in userSnap.data?.docs ?? const []) {
-                                  final data = d.data() as Map<String, dynamic>;
+                                final users = userSnap.data ?? const [];
+                                for (final d in users) {
+                                  final data = d.data();
                                   final fullName =
                                       (data['fullName'] as String?)?.trim() ??
                                       '';
