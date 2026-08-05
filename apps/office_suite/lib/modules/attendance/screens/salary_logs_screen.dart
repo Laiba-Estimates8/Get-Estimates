@@ -191,7 +191,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
         month: _month,
         joined: joined,
         parseNum: _num,
-        hasSavedOverride: _num(log['absentDeduction']) > 0,
+        hasSavedOverride: log.containsKey('absentDeduction'),
       );
       final totalFine = lateFee + breakFine + leaveFine;
       final expectedLateFine = resolvedLateFine(
@@ -2217,10 +2217,10 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                                         joined: joined,
                                                         parseNum: _num,
                                                         hasSavedOverride:
-                                                            _num(
-                                                              log['absentDeduction'],
-                                                            ) >
-                                                            0,
+                                                            log
+                                                                .containsKey(
+                                                                  'absentDeduction',
+                                                                ),
                                                       );
                                                   final tamperedDataFine = _num(
                                                     log['tamperedDataFine'],
