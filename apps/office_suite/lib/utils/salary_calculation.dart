@@ -96,9 +96,12 @@ double resolvedMonthlySalary({
   required Map<String, dynamic> log,
   required DateTime month,
   required double Function(dynamic value) parseNum,
+  bool hasSavedOverride = false,
 }) {
   final manual = parseNum(log['salary']);
-  if (manual > 0) return manual;
+  final hasManualOverride =
+      hasSavedOverride || _toBool(log['salaryManualOverride']);
+  if (hasManualOverride && manual > 0) return manual;
 
   return proratedMonthlySalary(
     baseSalary: parseNum(user['baseSalary']),
@@ -186,6 +189,7 @@ PayrollAmounts resolvePayrollAmounts({
     log: log,
     month: month,
     parseNum: parseNum,
+    hasSavedOverride: log['salaryManualOverride'] == true,
   );
 
   final commission = parseNum(log['commission']);

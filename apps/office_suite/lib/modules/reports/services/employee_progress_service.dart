@@ -173,6 +173,7 @@ class EmployeeProgressService {
         log: salary,
         month: month,
         parseNum: _number,
+        hasSavedOverride: salary['salaryManualOverride'] == true,
       );
       final lateFine = resolvedLateFine(lateCount: metrics.late);
       final breakFine = salary.containsKey('breakFine')
