@@ -2,6 +2,32 @@ import 'dart:convert' show HtmlEscape;
 
 const HtmlEscape _descriptionHtmlEscaper = HtmlEscape();
 
+const Set<String> _descriptionSectionLabels = {
+  'description',
+  'recommendation',
+  'feature',
+  'features',
+  'key feature',
+  'key features',
+  'design feature',
+  'design features',
+  'material',
+  'materials',
+  'material specification',
+  'materials specification',
+  'finish',
+  'finishes',
+  'specification',
+  'specifications',
+  'dimension',
+  'dimensions',
+  'application',
+  'applications',
+  'suitability',
+  'benefit',
+  'benefits',
+};
+
 /// Keeps real HTML unchanged and converts plain text or lightweight Markdown
 /// into safe, structured HTML for the Inspiration Gallery details renderer.
 String adaptiveInspirationDescriptionHtml({
@@ -48,10 +74,13 @@ String adaptiveInspirationDescriptionHtml({
     final standaloneBold = RegExp(
       r'^(?:\*\*|__)(.+?)(?:\*\*|__)$',
     ).firstMatch(line);
-    if (heading != null || standaloneBold != null) {
+    final boldSectionLabel = standaloneBold?.group(1);
+    if (heading != null ||
+        (boldSectionLabel != null &&
+            isInspirationDescriptionSectionLabel(boldSectionLabel))) {
       flushParagraph();
       flushList();
-      final value = heading?.group(1) ?? standaloneBold!.group(1)!;
+      final value = heading?.group(1) ?? boldSectionLabel!;
       blocks.add('<h3>${_inlineMarkdownToHtml(value)}</h3>');
       continue;
     }
@@ -96,7 +125,12 @@ String _repairLegacyDescriptionHtml(String value) {
       caseSensitive: false,
       dotAll: true,
     ),
-    (match) => '<h3>${match.group(1)!.trim()}</h3>',
+    (match) {
+      final label = match.group(1)!.trim();
+      return isInspirationDescriptionSectionLabel(label)
+          ? '<h3>$label</h3>'
+          : match.group(0)!;
+    },
   );
   repaired = repaired.replaceAllMapped(
     RegExp(r'^\s*#{1,6}\s+(.+?)\s*#*\s*$', multiLine: true),
@@ -104,9 +138,19 @@ String _repairLegacyDescriptionHtml(String value) {
   );
   repaired = repaired.replaceAllMapped(
     RegExp(r'^\s*(?:\*\*|__)(.+?)(?:\*\*|__)\s*$', multiLine: true),
-    (match) => '<h3>${match.group(1)!.trim()}</h3>',
+    (match) {
+      final label = match.group(1)!.trim();
+      return isInspirationDescriptionSectionLabel(label)
+          ? '<h3>$label</h3>'
+          : match.group(0)!;
+    },
   );
   return repaired;
+}
+
+bool isInspirationDescriptionSectionLabel(String value) {
+  final normalized = value.trim().replaceFirst(RegExp(r':$'), '').toLowerCase();
+  return _descriptionSectionLabels.contains(normalized);
 }
 
 bool _containsHtmlElement(String value) {

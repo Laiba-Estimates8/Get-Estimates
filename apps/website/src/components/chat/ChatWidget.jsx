@@ -6,7 +6,7 @@ const INITIAL_MESSAGES = [
   {
     role: "assistant",
     content:
-      "Assalam-o-Alaikum and welcome to Get Estimates.\n\nI can guide you about designs, measurements, architecture / house maps, interior planning, and estimate requirements.\n\nFor prices, quotes, rates, discounts, or budget concerns, our Support Team will confirm the real amount.",
+      "Assalam-o-Alaikum, welcome to Get Estimates.\n\nI can guide you with design ideas, interior planning, house maps, measurements, and estimate requirements.\n\nFor real prices, our Support Team will confirm after reviewing your details.",
   },
 ];
 
