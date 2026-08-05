@@ -2937,6 +2937,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                           _numField(
                             controller: absentCtrl,
                             label: 'Absent Deduction',
+                            enabled: true,
                             helperText:
                                 'Editable. Default is salary / non-Sunday working days x absent days.',
                             onChanged: (_) {
