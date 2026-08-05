@@ -66,6 +66,10 @@ String roleToPrefix(String role) {
       return 'HR';
     case 'financeaccounts':
       return 'FA';
+    case 'finance':
+      return 'FA';
+    case 'finace':
+      return 'FA';
     case 'technologydevelopment':
       return 'TD';
     default:
@@ -176,6 +180,8 @@ const Set<String> kOfficeStaffRoles = {
   'vettingofficer',
   'cx',
   'hr',
+  'finance',
+  'finace',
   'financeaccounts',
   'technologydevelopment',
 };
@@ -228,6 +234,8 @@ String officeRoleDisplayName(String role) {
       return 'Customer Experience';
     case 'hr':
       return 'Human Resources';
+    case 'finance':
+    case 'finace':
     case 'financeaccounts':
       return 'Finance & Accounts';
     case 'technologydevelopment':
