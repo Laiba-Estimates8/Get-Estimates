@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+﻿import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:excel/excel.dart' hide Border, TextSpan;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -391,7 +391,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
       if (legacyWorkbookStyles.isEmpty) return;
 
       sheet.appendRow([
-        TextCellValue('Complete Salary Report • ${_monthLabel(_month)}'),
+        TextCellValue('Complete Salary Report â€¢ ${_monthLabel(_month)}'),
       ]);
       sheet.merge(CellIndex.indexByString('A2'), CellIndex.indexByString('Q2'));
       sheet.setMergedCellStyle(CellIndex.indexByString('A2'), subtitleStyle);
@@ -748,7 +748,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
         sheet,
         'A1',
         'B3',
-        TextCellValue('▦\nGET ESTIMATES'),
+        TextCellValue('â–¦\nGET ESTIMATES'),
         logoStyle,
       );
       _mergeAndStyle(
@@ -1763,7 +1763,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                                 ),
                                                 const SizedBox(height: 3),
                                                 Text(
-                                                  '${rows.length} active employees • Attendance-linked salary records',
+                                                  '${rows.length} active employees â€¢ Attendance-linked salary records',
                                                   style: AppText.bodySmall
                                                       .copyWith(
                                                         color: AppColors
@@ -2820,7 +2820,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              '$userName  •  ${_monthLabel(_month)}',
+                              '$userName  â€¢  ${_monthLabel(_month)}',
                               style: AppText.bodySmall.copyWith(
                                 color: Colors.white70,
                               ),
@@ -2899,9 +2899,8 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                           _numField(
                             controller: absentCtrl,
                             label: 'Absent Deduction',
-                            enabled: false,
                             helperText:
-                                'Auto: salary divided by non-Sunday working days × absent days.',
+                                'Editable. Default is salary / non-Sunday working days x absent days.',
                           ),
                           if (_canApplyTamperedDataFine) ...[
                             const SizedBox(height: 10),
@@ -3298,7 +3297,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                           double.tryParse(breakFineCtrl.text.trim()) ?? 0;
                       final leave =
                           double.tryParse(leaveFineCtrl.text.trim()) ?? 0;
-                      final a = absentDeduction;
+                      final a = double.tryParse(absentCtrl.text.trim()) ?? 0;
                       final tamperedFine = _canApplyTamperedDataFine
                           ? double.tryParse(tamperedFineCtrl.text.trim()) ?? 0
                           : tamperedDataFine;
@@ -4116,7 +4115,7 @@ class DeductionsGroupCell extends StatelessWidget {
                   ),
                 ),
                 child: Text(
-                  '${item.key} −${formatter.format(item.value)}',
+                  '${item.key} âˆ’${formatter.format(item.value)}',
                   style: AppText.label.copyWith(
                     color: AppColors.error,
                     fontWeight: FontWeight.w800,
@@ -4750,3 +4749,4 @@ void _styleCells(
         style;
   }
 }
+
