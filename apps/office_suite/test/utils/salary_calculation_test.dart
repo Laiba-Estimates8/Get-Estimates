@@ -60,8 +60,9 @@ void main() {
       );
 
       expect(payroll.lateFine, 900);
-      expect(payroll.totalDeductions, 10000);
-      expect(payroll.netPay, 45000);
+      expect(payroll.incomeTax, 50);
+      expect(payroll.totalDeductions, 10050);
+      expect(payroll.netPay, 44950);
     });
 
     test(
