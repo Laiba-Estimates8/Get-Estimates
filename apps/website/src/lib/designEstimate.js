@@ -1,4 +1,5 @@
 import { fetchInspirationGallery } from "./inspirationGalleryApi";
+import { INSPIRATION_GALLERY as FALLBACK_GALLERY } from "../data/furnitureDemo";
 
 const DESIGN_REFERENCE_REGEX =
   /\b(design\w*|interior\w*|architecture|architect|house\s*maps?|home\s*maps?|maps?|room|living\s*room|bedroom|kitchen|bathroom|ceiling|space\s*designer|gallery|inspiration|decor|d[eé]cor|estimate\w*|guidance|planning|style|renovation|makeover|ghar|gahr|naksha|naqsha|kamra|chhat|andaza|andazah|rehnumai|mashwara)\b|[\u0600-\u06ff]*(ڈیزائن|انٹیریئر|آرکیٹیکچر|نقشہ|گھر|کمرہ|کچن|چھت|تخمینہ|اندازہ|رہنمائی|مشورہ)[\u0600-\u06ff]*/i;
@@ -9,6 +10,15 @@ export function isDesignReferenceRequest(message) {
 
 // Backwards-compatible export name used by older imports/tests.
 export const isDesignEstimateRequest = isDesignReferenceRequest;
+
+function withTimeout(promise, timeoutMs, fallback) {
+  return Promise.race([
+    promise,
+    new Promise((resolve) => {
+      window.setTimeout(() => resolve(fallback), timeoutMs);
+    }),
+  ]);
+}
 
 function pickBestMatch(items, message) {
   const text = String(message || "").toLowerCase();
@@ -48,12 +58,12 @@ function pickBestMatch(items, message) {
 }
 
 export async function buildDesignReference(message) {
-  let items = [];
+  let items = FALLBACK_GALLERY;
   try {
-    const result = await fetchInspirationGallery();
-    items = result?.items ?? [];
+    const result = await withTimeout(fetchInspirationGallery(), 1000, null);
+    items = result?.items?.length ? result.items : FALLBACK_GALLERY;
   } catch {
-    items = [];
+    items = FALLBACK_GALLERY;
   }
 
   if (!items.length) return null;
@@ -82,7 +92,7 @@ RULES
       id: design.id,
       title: design.title,
       categoryLabel,
-      imageUrl: design.imageUrl || "",
+      imageUrl: design.imageUrl || design.image || "",
       link,
     },
   };

@@ -1477,10 +1477,14 @@ class _HomeOwnerInspirationProductDetailsPageState
     final headingStyle = _descriptionHeadingStyle(textStyle);
     final boldStyle = textStyle.copyWith(fontWeight: FontWeight.w800);
     final italicStyle = textStyle.copyWith(fontStyle: FontStyle.italic);
+    final underlineStyle = textStyle.copyWith(
+      decoration: TextDecoration.underline,
+    );
     final children = <TextSpan>[];
     var isHeading = false;
     var isBold = false;
     var isItalic = false;
+    var isUnderline = false;
 
     void addLineBreak({bool doubleBreak = false}) {
       if (children.isEmpty) return;
@@ -1496,6 +1500,7 @@ class _HomeOwnerInspirationProductDetailsPageState
       if (isHeading) return headingStyle;
       if (isBold) return boldStyle;
       if (isItalic) return italicStyle;
+      if (isUnderline) return underlineStyle;
       return textStyle;
     }
 
@@ -1520,7 +1525,8 @@ class _HomeOwnerInspirationProductDetailsPageState
       final isStandaloneBoldHeading =
           matches.length == 1 &&
           value.substring(0, matches.first.start).trim().isEmpty &&
-          value.substring(matches.first.end).trim().isEmpty;
+          value.substring(matches.first.end).trim().isEmpty &&
+          isInspirationDescriptionSectionLabel(matches.first.group(2) ?? '');
       var cursor = 0;
       for (final match in matches) {
         if (match.start > cursor) {
@@ -1549,14 +1555,14 @@ class _HomeOwnerInspirationProductDetailsPageState
     for (final match in RegExp(r'<[^>]+>|[^<]+').allMatches(source)) {
       final token = match.group(0) ?? '';
       if (token.startsWith('<')) {
-        final raw = token
-            .replaceAll(RegExp(r'[<>/]'), '')
-            .trim()
-            .split(RegExp(r'\s+'))
-            .first
-            .toLowerCase();
-        final closing = token.startsWith('</');
-        if (RegExp(r'^h[1-6]$').hasMatch(raw)) {
+        final tagMatch = RegExp(
+          r'^<\s*(/?)\s*([a-z][a-z0-9-]*)',
+          caseSensitive: false,
+        ).firstMatch(token);
+        if (tagMatch == null) continue;
+        final raw = tagMatch.group(2)!.toLowerCase();
+        final closing = tagMatch.group(1)!.isNotEmpty;
+        if (raw == 'h' || RegExp(r'^h[1-6]$').hasMatch(raw)) {
           if (closing) {
             isHeading = false;
             addLineBreak(doubleBreak: true);
@@ -1565,15 +1571,25 @@ class _HomeOwnerInspirationProductDetailsPageState
             isHeading = true;
           }
         } else if (raw == 'p') {
-          if (closing) addLineBreak(doubleBreak: true);
+          if (!closing) {
+            isHeading = false;
+            isBold = false;
+            isItalic = false;
+            isUnderline = false;
+          } else {
+            addLineBreak(doubleBreak: true);
+          }
         } else if (raw == 'br') {
           addLineBreak();
         } else if (raw == 'strong' || raw == 'b') {
           isBold = !closing;
         } else if (raw == 'em' || raw == 'i') {
           isItalic = !closing;
+        } else if (raw == 'u') {
+          isUnderline = !closing;
         } else if (raw == 'li') {
           if (!closing) {
+            isHeading = false;
             addLineBreak();
             children.add(TextSpan(text: '• ', style: textStyle));
           } else {

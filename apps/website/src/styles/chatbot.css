@@ -755,3 +755,300 @@
   color: var(--color-gray, #666666);
   font-weight: 600;
 }
+
+/* ---------- Premium Get Estimates override ---------- */
+.gechat {
+  --gechat-olive-dark: #3e350e;
+  --gechat-gold: #daad29;
+  --gechat-cream: #eae9e7;
+  --gechat-walnut: #794515;
+  --gechat-olive: #79792e;
+  --gechat-soft-yellow: #f2dd6c;
+  --gechat-primary: #3e350e;
+  --gechat-primary-light: #79792e;
+  --gechat-accent: #daad29;
+  --gechat-bg: #f6f3eb;
+  --gechat-user: #3e350e;
+  --gechat-bot: #fffdf7;
+  --gechat-text: #201d13;
+  --gechat-muted: #706a5d;
+  right: 28px;
+  bottom: 24px;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+}
+
+.gechat__launcher {
+  width: 60px;
+  height: 60px;
+  border: 1px solid rgba(242, 221, 108, 0.55);
+  background:
+    radial-gradient(circle at 32% 22%, rgba(242, 221, 108, 0.95) 0 8%, transparent 9%),
+    linear-gradient(145deg, #3e350e 0%, #79792e 100%);
+  box-shadow:
+    0 20px 44px rgba(62, 53, 14, 0.34),
+    0 0 0 8px rgba(234, 233, 231, 0.18);
+}
+
+.gechat__launcher:hover {
+  transform: translateY(-2px) scale(1.02);
+  box-shadow:
+    0 24px 52px rgba(62, 53, 14, 0.42),
+    0 0 0 8px rgba(218, 173, 41, 0.14);
+}
+
+.gechat__launcher--open {
+  background: linear-gradient(145deg, #3e350e 0%, #794515 100%);
+}
+
+.gechat__launcher-symbol {
+  width: 42px;
+  height: 42px;
+  border-radius: 16px;
+  border: 1px solid rgba(234, 233, 231, 0.22);
+  background: rgba(234, 233, 231, 0.13);
+  font-size: 18px;
+}
+
+.gechat__launcher-caption {
+  right: 70px;
+  padding: 9px 13px;
+  border-color: rgba(218, 173, 41, 0.3);
+  background: rgba(234, 233, 231, 0.96);
+  color: #3e350e;
+  box-shadow: 0 14px 30px rgba(62, 53, 14, 0.18);
+}
+
+.gechat__launcher-ping {
+  top: 4px;
+  right: 4px;
+  width: 11px;
+  height: 11px;
+  background: #f2dd6c;
+  border-color: #eae9e7;
+}
+
+.gechat__panel {
+  width: 390px;
+  height: 585px;
+  bottom: 78px;
+  border-radius: 28px;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(242, 221, 108, 0.24), transparent 32%),
+    linear-gradient(180deg, #fbfaf5 0%, #f1eee5 100%);
+  border: 1px solid rgba(218, 173, 41, 0.32);
+  box-shadow:
+    0 30px 75px rgba(12, 10, 5, 0.28),
+    0 0 0 1px rgba(255, 255, 255, 0.48) inset;
+}
+
+.gechat__header {
+  min-height: 84px;
+  padding: 16px 18px;
+  background:
+    linear-gradient(135deg, rgba(62, 53, 14, 0.98) 0%, rgba(121, 121, 46, 0.98) 100%);
+  border-bottom: 1px solid rgba(242, 221, 108, 0.28);
+}
+
+.gechat__header-avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 17px;
+  border: 1px solid rgba(242, 221, 108, 0.38);
+  background:
+    linear-gradient(145deg, rgba(234, 233, 231, 0.18), rgba(234, 233, 231, 0.06));
+  color: #fff8da;
+}
+
+.gechat__eyebrow {
+  color: #f2dd6c;
+  font-size: 9.5px;
+  letter-spacing: 0.22em;
+}
+
+.gechat__header-title {
+  color: #fffdf7;
+  font-size: 20px;
+  line-height: 1.05;
+}
+
+.gechat__header-status {
+  margin-top: 5px;
+  color: rgba(255, 253, 247, 0.84);
+  font-size: 11.5px;
+  line-height: 1.25;
+}
+
+.gechat__status-dot {
+  width: 8px;
+  height: 8px;
+  background: #f2dd6c;
+  box-shadow: 0 0 0 0 rgba(242, 221, 108, 0.55);
+}
+
+.gechat__header-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  border-color: rgba(242, 221, 108, 0.24);
+  background: rgba(234, 233, 231, 0.1);
+  color: #fffdf7;
+}
+
+.gechat__body {
+  padding: 18px 18px 16px;
+  gap: 12px;
+  background:
+    radial-gradient(circle at 100% 16%, rgba(218, 173, 41, 0.12), transparent 34%),
+    linear-gradient(180deg, #f7f5ed 0%, #eeeae0 100%);
+}
+
+.gechat__row {
+  gap: 9px;
+}
+
+.gechat__row--user {
+  align-items: flex-end;
+}
+
+.gechat__row--bot {
+  align-items: flex-start;
+}
+
+.gechat__msg {
+  max-width: 84%;
+  padding: 13px 15px;
+  border-radius: 20px;
+  font-size: 13.5px;
+  line-height: 1.48;
+  box-shadow: 0 12px 26px rgba(62, 53, 14, 0.08);
+}
+
+.gechat__msg--bot {
+  background: rgba(255, 253, 247, 0.96);
+  border: 1px solid rgba(218, 173, 41, 0.16);
+  color: #201d13;
+  border-bottom-left-radius: 8px;
+}
+
+.gechat__msg--user {
+  background: linear-gradient(135deg, #3e350e 0%, #79792e 100%);
+  color: #fffdf7;
+  border: 1px solid rgba(242, 221, 108, 0.18);
+  border-bottom-right-radius: 8px;
+}
+
+.gechat__suggestions {
+  gap: 9px;
+}
+
+.gechat__chip {
+  padding: 8px 12px;
+  border: 1px solid rgba(121, 121, 46, 0.28);
+  background: rgba(255, 253, 247, 0.84);
+  color: #3e350e;
+  font-size: 12px;
+  font-weight: 800;
+  box-shadow: 0 8px 20px rgba(62, 53, 14, 0.06);
+}
+
+.gechat__chip:hover {
+  background: #daad29;
+  border-color: #daad29;
+  color: #201d13;
+}
+
+.gechat__design-card {
+  max-width: 88%;
+  border-radius: 18px;
+  border: 1px solid rgba(218, 173, 41, 0.26);
+  background: #fffdf7;
+  box-shadow: 0 14px 30px rgba(62, 53, 14, 0.1);
+}
+
+.gechat__design-card:hover {
+  box-shadow: 0 18px 38px rgba(62, 53, 14, 0.16);
+}
+
+.gechat__design-img {
+  width: 92px;
+  min-height: 92px;
+}
+
+.gechat__design-info {
+  padding: 11px 13px;
+}
+
+.gechat__design-cat {
+  color: #794515;
+  letter-spacing: 0.08em;
+  font-size: 10px;
+}
+
+.gechat__design-title {
+  color: #201d13;
+  font-size: 13.5px;
+}
+
+.gechat__design-link {
+  color: #79792e;
+}
+
+.gechat__inputbar {
+  gap: 10px;
+  padding: 14px 16px 10px;
+  background: #f1eee5;
+  border-top: 1px solid rgba(218, 173, 41, 0.18);
+}
+
+.gechat__inputbar input {
+  height: 44px;
+  border: 1px solid rgba(121, 121, 46, 0.22);
+  background: rgba(255, 253, 247, 0.9);
+  color: #201d13;
+  box-shadow: 0 8px 18px rgba(62, 53, 14, 0.05) inset;
+}
+
+.gechat__inputbar input::placeholder {
+  color: rgba(32, 29, 19, 0.5);
+}
+
+.gechat__inputbar input:focus {
+  border-color: #daad29;
+  box-shadow:
+    0 0 0 3px rgba(218, 173, 41, 0.18),
+    0 8px 18px rgba(62, 53, 14, 0.05) inset;
+}
+
+.gechat__send {
+  width: 44px;
+  height: 44px;
+  background: linear-gradient(135deg, #daad29 0%, #79792e 100%);
+  color: #fffdf7;
+  box-shadow: 0 12px 24px rgba(121, 121, 46, 0.22);
+}
+
+.gechat__send:hover:not(:disabled) {
+  background: linear-gradient(135deg, #f2dd6c 0%, #daad29 100%);
+  color: #3e350e;
+}
+
+.gechat__footnote {
+  padding: 0 16px 15px;
+  background: #f1eee5;
+  color: rgba(32, 29, 19, 0.62);
+  font-size: 10px;
+  letter-spacing: 0.01em;
+}
+
+@media (max-width: 480px) {
+  .gechat {
+    right: 14px;
+    bottom: 14px;
+  }
+
+  .gechat__panel {
+    width: calc(100vw - 24px);
+    height: calc(100vh - 96px);
+    border-radius: 24px;
+  }
+}
