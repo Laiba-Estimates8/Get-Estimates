@@ -108,6 +108,16 @@ double resolvedMonthlySalary({
 }
 
 /// Saved absent deduction, otherwise daily rate × absent days in payable period.
+bool _toBool(dynamic value) {
+  if (value is bool) return value;
+  if (value is num) return value != 0;
+  if (value is String) {
+    final normalized = value.trim().toLowerCase();
+    return normalized == 'true' || normalized == '1' || normalized == 'yes';
+  }
+  return false;
+}
+
 double resolvedAbsentDeduction({
   required Map<String, dynamic> log,
   required double monthlySalary,
@@ -117,7 +127,9 @@ double resolvedAbsentDeduction({
   required double Function(dynamic value) parseNum,
   bool hasSavedOverride = false,
 }) {
-  if (hasSavedOverride) return parseNum(log['absentDeduction']);
+  final hasManualOverride =
+      hasSavedOverride || _toBool(log['absentDeductionManualOverride']);
+  if (hasManualOverride) return parseNum(log['absentDeduction']);
   if (absentCount <= 0 || monthlySalary <= 0) return 0;
   return dailySalaryRate(
         monthlySalary: monthlySalary,
@@ -192,7 +204,7 @@ PayrollAmounts resolvePayrollAmounts({
       month: month,
       joined: joiningDateFromUser(user),
       parseNum: parseNum,
-      hasSavedOverride: log.containsKey('absentDeduction'),
+      hasSavedOverride: log['absentDeductionManualOverride'] == true,
     ),
     tamperedDataFine: parseNum(log['tamperedDataFine']),
     incomeTax: monthlySalariedIncomeTax(salary + commission),
