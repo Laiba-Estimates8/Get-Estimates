@@ -92,10 +92,47 @@ class HomeownerDashboardSupport {
     return _firestore
         .collection('notifications')
         .where('targetUserId', isEqualTo: userId)
-        .where('isRead', isEqualTo: false)
-        .limit(1)
         .snapshots()
-        .map((snap) => snap.docs.isNotEmpty);
+        .map((snap) {
+          final docs = snap.docs.toList(growable: false)
+            ..sort(
+              (a, b) => _notificationDate(b).compareTo(_notificationDate(a)),
+            );
+          final seenEstimateEvents = <String>{};
+          final unreadCount = docs.where((doc) {
+            final data = doc.data();
+            final eventKey = _estimateNotificationKey(data);
+            if (eventKey != null && !seenEstimateEvents.add(eventKey)) {
+              return false;
+            }
+            return data['isRead'] != true;
+          }).length;
+          return unreadCount > 0;
+        });
+  }
+
+  DateTime _notificationDate(
+    QueryDocumentSnapshot<Map<String, dynamic>> document,
+  ) {
+    final value = document.data()['createdAt'];
+    if (value is Timestamp) return value.toDate();
+    if (value is DateTime) return value;
+    return DateTime.fromMillisecondsSinceEpoch(0);
+  }
+
+  String? _estimateNotificationKey(Map<String, dynamic> data) {
+    final action = (data['action'] ?? '').toString().trim().toLowerCase();
+    final title = (data['title'] ?? '').toString().trim().toLowerCase();
+    final isEstimateSaved =
+        action == 'estimate_saved' || title == 'estimate saved';
+    if (!isEstimateSaved) return null;
+
+    final savedEstimateId = (data['savedEstimateDocId'] ?? '')
+        .toString()
+        .trim();
+    if (savedEstimateId.isNotEmpty) return savedEstimateId;
+    final designId = (data['designId'] ?? '').toString().trim();
+    return designId.isEmpty ? null : designId;
   }
 
   Stream<List<HomeownerVerifiedFabricatorRecord>> watchVerifiedFabricators({

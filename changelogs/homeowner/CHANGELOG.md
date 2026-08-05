@@ -4,7 +4,15 @@ This folder tracks day-wise changes for `apps/homeowner-app`.
 
 ## Latest Entries
 
+- [2026-08-04](./2026-08-04.md) - Fixed the Homeowner home notification icon so it uses the same read-state logic as the notifications page.
+- [2026-08-04](./2026-08-04.md) - Fixed Mark all as read so the Homeowner notification indicator clears for every unread notification, including hidden legacy duplicates.
 - [2026-08-04](./2026-08-04.md) - Made Homeowner dropdown menus span the full input-field width.
+- [2026-08-04](./2026-08-04.md) - Prevented duplicate Estimate Saved notifications across immediate cloud writes and offline sync.
+- [2026-08-04](./2026-08-04.md) - Removed the unnecessary Aluminum Company input from Windows estimates while preserving internal pricing defaults.
+- [2026-08-04](./2026-08-04.md) - Changed Windows summary brand prices to a compact two-column expandable grid.
+- [2026-08-04](./2026-08-04.md) - Removed internal window-name overlays from Windows summary preview images.
+- [2026-08-04](./2026-08-04.md) - Aligned Windows brand names top-left and prices bottom-right in the summary grid.
+- [2026-08-04](./2026-08-04.md) - Removed excess spacing between Windows brand prices and the collapse control.
 - [2026-08-04](./2026-08-04.md) - Restored complete Wardrobe Panels results, paginated the active Inspiration Gallery catalog, and removed cold-load grid refresh glitches.
 - [2026-08-03](./2026-08-03.md) - Added the WhatChimp connector and separated visible inspiration tags from search-only keywords.
 - [2026-08-01](./2026-08-01.md) - Replaced bright Ceiling and Space Designer room subcategory artwork with the approved warm architectural palette.

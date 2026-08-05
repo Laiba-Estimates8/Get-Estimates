@@ -5,7 +5,6 @@ import 'package:app/shared/widgets/estimate_folder_icons.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/estimates/shared/presentation/widgets/estimate_folder_icon_anchor_menu.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
-import 'package:app/shared/widgets/homeowner_dropdown_field.dart';
 import 'package:app/features/estimates/shared/presentation/widgets/home_owner_progress_chrome_footer.dart';
 import 'package:app/features/estimates/shared/presentation/widgets/home_owner_wizard_next_button.dart';
 import 'package:app/features/estimates/shared/presentation/widgets/home_owner_wizard_progress_stepper.dart';
@@ -33,7 +32,7 @@ class _HomeOwnerWindowEstimatePageState
 
   static const _selectedMaterial = 'Aluminum';
   int _windowCount = 1;
-  String? _selectedCompany;
+  final String _selectedCompany = kAluminumCompanyOptions.first;
   String _selectedFolderIconId = EstimateFolderIcons.defaultId;
   final GlobalKey _folderIconButtonKey = GlobalKey();
   final TextEditingController _estimateNameController = TextEditingController();
@@ -100,18 +99,11 @@ class _HomeOwnerWindowEstimatePageState
       if (folderIconId.isNotEmpty) {
         _selectedFolderIconId = folderIconId;
       }
-      final company = (payload['company'] ?? '').toString().trim();
-      if (company.isNotEmpty) {
-        _selectedCompany = company;
-      }
       _restoredWindowEstimates = restoredRows;
     });
   }
 
   bool _canProceedToDetails() {
-    if (_selectedCompany == null || _selectedCompany!.trim().isEmpty) {
-      return false;
-    }
     if (_windowCount < 1) return false;
     return true;
   }
@@ -277,34 +269,6 @@ class _HomeOwnerWindowEstimatePageState
           ),
           SizedBox(height: data.sy(16)),
           Text(
-            'Company',
-            style: TextStyle(
-              color: isDark ? AppColors.darkText : const Color(0xFF1F1F39),
-              fontSize: data.sp(12).clamp(11.0, 12.0),
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          SizedBox(height: data.sy(4)),
-          HomeownerDropdownField<String>(
-            key: ValueKey<String>(_selectedCompany ?? 'company'),
-            initialValue: _selectedCompany,
-            menuMaxHeight: data.sy(240).clamp(180.0, 260.0),
-            hintText: 'Select company',
-            items: kAluminumCompanyOptions
-                .map(
-                  (entry) => DropdownMenuItem<String>(
-                    value: entry,
-                    child: Text(entry),
-                  ),
-                )
-                .toList(),
-            onChanged: (value) {
-              if (value == null) return;
-              setState(() => _selectedCompany = value);
-            },
-          ),
-          SizedBox(height: data.sy(16)),
-          Text(
             'Number of windows',
             style: TextStyle(
               color: isDark ? AppColors.darkText : const Color(0xFF4A5565),
@@ -444,7 +408,7 @@ class _HomeOwnerWindowEstimatePageState
                   'materialType': _selectedMaterial,
                   if (_restoredWindowEstimates.isNotEmpty)
                     'windowEstimates': _restoredWindowEstimates,
-                  'company': _selectedCompany!,
+                  'company': _selectedCompany,
                   'estimateName': _estimateNameController.text.trim(),
                   'folderIconId': _selectedFolderIconId,
                 },

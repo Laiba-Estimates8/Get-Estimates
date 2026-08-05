@@ -759,3 +759,18 @@ Why:
 - Georgian Bar no longer needs a design selection, but it still needs a
   consistent price based on each window's square-foot dimensions
 - Admin and Homeowner budget calculations must resolve the same shared rate
+
+## 2026-08-04 - Main Gate Automation Fixed Add-on
+
+- `schema_version`: `2026.08.04.2`
+- no Firestore rule, index, or Storage policy change
+
+What changed:
+
+- defined `products.materialPricesByPillar.automatic` as a fixed PKR add-on
+- retained `with_ms_pillar` and `without_ms_pillar` as PKR/SFT base rates
+- clarified that `materialPricePerSqft` is never derived from the automation add-on
+
+Why:
+
+- Automatic Gate pricing must be added once, independently of the gate dimensions
