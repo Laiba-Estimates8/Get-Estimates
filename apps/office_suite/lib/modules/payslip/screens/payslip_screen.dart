@@ -363,6 +363,7 @@ class _PayslipScreenState extends State<PayslipScreen> {
                                 leaveFine: payroll.leaveFine,
                                 absentDeduction: payroll.absentDeduction,
                                 tamperedDataFine: payroll.tamperedDataFine,
+                                incomeTax: payroll.incomeTax,
                                 netPay: payroll.netPay,
                               ),
                             );
@@ -546,6 +547,7 @@ class _PayslipScreenState extends State<PayslipScreen> {
         leaveFine: data.leaveFine,
         absentDeduction: data.absentDeduction,
         tamperedDataFine: data.tamperedDataFine,
+        incomeTax: data.incomeTax,
         netPay: data.netPay,
       );
       OfficeSuiteLogger.hr(
@@ -583,7 +585,8 @@ class _PayslipDetailsDialog extends StatelessWidget {
         data.breakFine +
         data.leaveFine +
         data.absentDeduction +
-        data.tamperedDataFine;
+        data.tamperedDataFine +
+        data.incomeTax;
     final gross = data.salary + data.commission;
     final role = _departmentLabel(data.role);
 
@@ -846,6 +849,14 @@ class _PayslipDetailsDialog extends StatelessWidget {
                                   value:
                                       '- PKR ${money.format(data.tamperedDataFine)}',
                                   icon: Icons.policy_outlined,
+                                  valueColor: AppColors.error,
+                                ),
+                              if (data.incomeTax > 0)
+                                _SalaryLine(
+                                  label: 'FBR income tax',
+                                  value:
+                                      '- PKR ${money.format(data.incomeTax)}',
+                                  icon: Icons.account_balance_outlined,
                                   valueColor: AppColors.error,
                                 ),
                             ],
@@ -1252,6 +1263,7 @@ class _PayslipRowData {
     required this.leaveFine,
     required this.absentDeduction,
     required this.tamperedDataFine,
+    required this.incomeTax,
     required this.netPay,
   });
 
@@ -1271,6 +1283,7 @@ class _PayslipRowData {
   final double leaveFine;
   final double absentDeduction;
   final double tamperedDataFine;
+  final double incomeTax;
   final double netPay;
 }
 

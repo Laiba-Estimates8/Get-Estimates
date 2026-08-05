@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:office_suite/utils/fbr_salary_tax.dart';
 
 class PayrollModel {
   final String id;
@@ -32,6 +33,7 @@ class PayrollModel {
     final deductionsRaw = (data['deductions'] as num?)?.toDouble();
     final totalDeductionsRaw = (data['totalDeductions'] as num?)?.toDouble();
     final resolvedBase = salary ?? baseSalary ?? 0;
+    final incomeTax = monthlySalariedIncomeTax(resolvedBase + commission);
     final resolvedDeductions =
         deductionsRaw ??
         totalDeductionsRaw ??
@@ -39,7 +41,8 @@ class PayrollModel {
             (breakFine ?? 0) +
             (leaveFine ?? 0) +
             (absentDeduction ?? 0) +
-            (tamperedDataFine ?? 0);
+            (tamperedDataFine ?? 0) +
+            incomeTax;
     final resolvedNet =
         (data['netSalary'] as num?)?.toDouble() ??
         (resolvedBase + commission - resolvedDeductions);

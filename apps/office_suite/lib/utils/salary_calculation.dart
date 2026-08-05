@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:office_suite/utils/fbr_salary_tax.dart';
 
 /// Reads the employee join date (`joinedAt`, falling back to `createdAt`).
 DateTime? joiningDateFromUser(Map<String, dynamic> user) {
@@ -135,6 +136,7 @@ class PayrollAmounts {
     required this.leaveFine,
     required this.absentDeduction,
     required this.tamperedDataFine,
+    required this.incomeTax,
   });
 
   final double salary;
@@ -144,9 +146,15 @@ class PayrollAmounts {
   final double leaveFine;
   final double absentDeduction;
   final double tamperedDataFine;
+  final double incomeTax;
 
   double get totalDeductions =>
-      lateFine + breakFine + leaveFine + absentDeduction + tamperedDataFine;
+      lateFine +
+      breakFine +
+      leaveFine +
+      absentDeduction +
+      tamperedDataFine +
+      incomeTax;
 
   double get netPay => salary + commission - totalDeductions;
 }
@@ -168,9 +176,10 @@ PayrollAmounts resolvePayrollAmounts({
     parseNum: parseNum,
   );
 
+  final commission = parseNum(log['commission']);
   return PayrollAmounts(
     salary: salary,
-    commission: parseNum(log['commission']),
+    commission: commission,
     lateFine: resolvedLateFine(lateCount: lateCount),
     breakFine: log.containsKey('breakFine')
         ? parseNum(log['breakFine'])
@@ -186,5 +195,6 @@ PayrollAmounts resolvePayrollAmounts({
       hasSavedOverride: log.containsKey('absentDeduction'),
     ),
     tamperedDataFine: parseNum(log['tamperedDataFine']),
+    incomeTax: monthlySalariedIncomeTax(salary + commission),
   );
 }

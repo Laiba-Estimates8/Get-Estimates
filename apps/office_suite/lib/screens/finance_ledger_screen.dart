@@ -551,6 +551,8 @@ class _FinanceLedgerScreenState extends State<FinanceLedgerScreen>
         'Absent deduction PKR ${_fmt.format(payroll.absentDeduction)}',
       if (payroll.tamperedDataFine > 0)
         'Tampered data fine PKR ${_fmt.format(payroll.tamperedDataFine)}',
+      if (payroll.incomeTax > 0)
+        'FBR income tax PKR ${_fmt.format(payroll.incomeTax)}',
     ].join(' • ');
 
     return _LedgerEntry.salary(

@@ -11,6 +11,7 @@ import 'package:office_suite/theme/breakpoints.dart';
 import 'package:office_suite/utils/payroll_attendance_backend.dart';
 import 'package:office_suite/utils/pakistan_calendar.dart';
 import 'package:office_suite/utils/payroll_attendance_metrics.dart';
+import 'package:office_suite/utils/fbr_salary_tax.dart';
 import 'package:office_suite/utils/salary_calculation.dart';
 
 class SalaryLogsScreen extends StatefulWidget {
@@ -203,8 +204,14 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
       final hasTamperedRisk = hasMissingLateFine || hasMissingBreakFine;
       final savedTamperedFine = _num(log['tamperedDataFine']);
       final tamperedDataFine = savedTamperedFine > 0 ? savedTamperedFine : 0.0;
+      final incomeTax = monthlySalariedIncomeTax(salary + commission);
       final netPay =
-          salary + commission - totalFine - absentDeduction - tamperedDataFine;
+          salary +
+          commission -
+          totalFine -
+          absentDeduction -
+          tamperedDataFine -
+          incomeTax;
 
       return _SalaryExcelRow(
         userId: userId,
@@ -234,6 +241,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
           'iban',
         ]),
         tamperedDataFine: tamperedDataFine,
+        incomeTax: incomeTax,
         tamperedDataRisk: hasTamperedRisk,
         netPay: netPay,
       );
@@ -1125,6 +1133,352 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
     }
   }
 
+  Future<void> _downloadBankPayableExcel(
+    List<_SalaryExcelRow> rows, {
+    String fileNamePrefix = 'bank_payable_salary',
+    String successMessage = 'Bank payable Excel downloaded',
+  }) async {
+    if (_exportingExcel) return;
+    setState(() => _exportingExcel = true);
+    try {
+      final excel = Excel.createExcel();
+      excel.rename('Sheet1', 'Bank Payable');
+      final sheet = excel['Bank Payable'];
+      final periodLabel = _salaryReportPeriodLabel(_month);
+      final generatedAt = DateFormat(
+        'dd MMM yyyy, hh:mm a',
+      ).format(DateTime.now());
+      final totalNetPay = rows.fold<double>(
+        0,
+        (total, row) => total + row.netPay,
+      );
+
+      sheet.setColumnWidth(0, 32);
+      sheet.setColumnWidth(1, 22);
+      sheet.setColumnWidth(2, 30);
+      sheet.setColumnWidth(3, 28);
+      sheet.setColumnWidth(4, 26);
+      for (final rowIndex in const [0, 1, 2]) {
+        sheet.setRowHeight(rowIndex, 26);
+      }
+      sheet.setRowHeight(4, 22);
+      sheet.setRowHeight(5, 28);
+      sheet.setRowHeight(7, 24);
+      sheet.setRowHeight(8, 30);
+
+      final logoStyle = CellStyle(
+        bold: true,
+        fontSize: 12,
+        fontColorHex: 'FFFFFFFF'.excelColor,
+        backgroundColorHex: 'FF0D4635'.excelColor,
+        horizontalAlign: HorizontalAlign.Center,
+        verticalAlign: VerticalAlign.Center,
+        textWrapping: TextWrapping.WrapText,
+      );
+      final titleStyle = CellStyle(
+        bold: true,
+        fontSize: 18,
+        fontColorHex: 'FFFFFFFF'.excelColor,
+        backgroundColorHex: 'FF0D4635'.excelColor,
+        horizontalAlign: HorizontalAlign.Center,
+        verticalAlign: VerticalAlign.Center,
+        textWrapping: TextWrapping.WrapText,
+      );
+      final periodStyle = CellStyle(
+        bold: true,
+        fontSize: 12,
+        fontColorHex: 'FFFFFFFF'.excelColor,
+        backgroundColorHex: 'FF2B765C'.excelColor,
+        horizontalAlign: HorizontalAlign.Center,
+        verticalAlign: VerticalAlign.Center,
+        textWrapping: TextWrapping.WrapText,
+      );
+      final metaStyle = CellStyle(
+        bold: true,
+        fontColorHex: 'FF104F3A'.excelColor,
+        backgroundColorHex: 'FFE8F6EE'.excelColor,
+        horizontalAlign: HorizontalAlign.Center,
+        verticalAlign: VerticalAlign.Center,
+        textWrapping: TextWrapping.WrapText,
+      );
+      final metaValueStyle = CellStyle(
+        bold: true,
+        fontColorHex: 'FF10241D'.excelColor,
+        backgroundColorHex: 'FFF7FAF8'.excelColor,
+        horizontalAlign: HorizontalAlign.Center,
+        verticalAlign: VerticalAlign.Center,
+        textWrapping: TextWrapping.WrapText,
+      );
+      final summaryLabelStyle = CellStyle(
+        bold: true,
+        fontColorHex: 'FF4F6459'.excelColor,
+        backgroundColorHex: 'FFF7FAF8'.excelColor,
+        horizontalAlign: HorizontalAlign.Center,
+        verticalAlign: VerticalAlign.Center,
+      );
+      final summaryValueStyle = CellStyle(
+        bold: true,
+        fontSize: 15,
+        fontColorHex: 'FF104F3A'.excelColor,
+        backgroundColorHex: 'FFE8F6EE'.excelColor,
+        horizontalAlign: HorizontalAlign.Center,
+        verticalAlign: VerticalAlign.Center,
+      );
+      final headerStyle = CellStyle(
+        bold: true,
+        fontColorHex: 'FFFFFFFF'.excelColor,
+        backgroundColorHex: 'FF155A46'.excelColor,
+        horizontalAlign: HorizontalAlign.Center,
+        verticalAlign: VerticalAlign.Center,
+        textWrapping: TextWrapping.WrapText,
+      );
+      final textStyle = CellStyle(
+        fontColorHex: 'FF10241D'.excelColor,
+        verticalAlign: VerticalAlign.Center,
+        textWrapping: TextWrapping.WrapText,
+      );
+      final alternateTextStyle = CellStyle(
+        fontColorHex: 'FF10241D'.excelColor,
+        backgroundColorHex: 'FFF7FAF8'.excelColor,
+        verticalAlign: VerticalAlign.Center,
+        textWrapping: TextWrapping.WrapText,
+      );
+      final moneyStyle = CellStyle(
+        fontColorHex: 'FF10241D'.excelColor,
+        horizontalAlign: HorizontalAlign.Right,
+        verticalAlign: VerticalAlign.Center,
+      );
+      final alternateMoneyStyle = CellStyle(
+        fontColorHex: 'FF10241D'.excelColor,
+        backgroundColorHex: 'FFF7FAF8'.excelColor,
+        horizontalAlign: HorizontalAlign.Right,
+        verticalAlign: VerticalAlign.Center,
+      );
+      final totalStyle = CellStyle(
+        bold: true,
+        fontColorHex: 'FF104F3A'.excelColor,
+        backgroundColorHex: 'FFE8F6EE'.excelColor,
+        verticalAlign: VerticalAlign.Center,
+      );
+      final totalMoneyStyle = CellStyle(
+        bold: true,
+        fontColorHex: 'FF104F3A'.excelColor,
+        backgroundColorHex: 'FFE8F6EE'.excelColor,
+        horizontalAlign: HorizontalAlign.Right,
+        verticalAlign: VerticalAlign.Center,
+      );
+
+      _mergeAndStyle(
+        sheet,
+        'A1',
+        'A3',
+        TextCellValue('GET\nESTIMATES'),
+        logoStyle,
+      );
+      _mergeAndStyle(
+        sheet,
+        'B1',
+        'C3',
+        TextCellValue('BANK PAYABLE SALARY'),
+        titleStyle,
+      );
+      _mergeAndStyle(
+        sheet,
+        'D1',
+        'E3',
+        TextCellValue(periodLabel),
+        periodStyle,
+      );
+
+      _setStyledCell(sheet, 4, 0, TextCellValue('Generated At'), metaStyle);
+      _mergeAndStyle(
+        sheet,
+        'B5',
+        'B5',
+        TextCellValue(generatedAt),
+        metaValueStyle,
+      );
+      _setStyledCell(sheet, 4, 2, TextCellValue('Payroll Month'), metaStyle);
+      _mergeAndStyle(
+        sheet,
+        'D5',
+        'E5',
+        TextCellValue(_monthLabel(_month)),
+        metaValueStyle,
+      );
+
+      _mergeAndStyle(
+        sheet,
+        'A6',
+        'A6',
+        TextCellValue('Employees'),
+        summaryLabelStyle,
+      );
+      _mergeAndStyle(
+        sheet,
+        'B6',
+        'C6',
+        TextCellValue('Total Payable'),
+        summaryLabelStyle,
+      );
+      _setStyledCell(
+        sheet,
+        5,
+        3,
+        TextCellValue('Tax Basis'),
+        summaryLabelStyle,
+      );
+      _setStyledCell(sheet, 5, 4, TextCellValue('Status'), summaryLabelStyle);
+      _mergeAndStyle(
+        sheet,
+        'A7',
+        'A7',
+        IntCellValue(rows.length),
+        summaryValueStyle,
+      );
+      _mergeAndStyle(
+        sheet,
+        'B7',
+        'C7',
+        IntCellValue(totalNetPay.round()),
+        summaryValueStyle,
+      );
+      _setStyledCell(
+        sheet,
+        6,
+        3,
+        TextCellValue('After FBR income tax'),
+        summaryValueStyle,
+      );
+      _setStyledCell(sheet, 6, 4, TextCellValue('Ready'), summaryValueStyle);
+
+      _mergeAndStyle(
+        sheet,
+        'A8',
+        'E8',
+        TextCellValue(
+          'Payable amount is net pay after FBR income tax and payroll deductions.',
+        ),
+        metaStyle,
+      );
+
+      const tableHeaderRow = 8;
+      final headers = [
+        'Employee Name',
+        'CNIC',
+        'Bank Name',
+        'Bank Account Number',
+        'Payable After Income Tax',
+      ];
+      for (var columnIndex = 0; columnIndex < headers.length; columnIndex++) {
+        _setStyledCell(
+          sheet,
+          tableHeaderRow,
+          columnIndex,
+          TextCellValue(headers[columnIndex]),
+          headerStyle,
+        );
+      }
+
+      const dataStartRow = 9;
+      for (var index = 0; index < rows.length; index++) {
+        final row = rows[index];
+        final rowIndex = dataStartRow + index;
+        final rowTextStyle = index.isEven ? textStyle : alternateTextStyle;
+        final rowMoneyStyle = index.isEven ? moneyStyle : alternateMoneyStyle;
+        sheet.setRowHeight(rowIndex, 24);
+        _setStyledCell(
+          sheet,
+          rowIndex,
+          0,
+          TextCellValue(row.employeeName),
+          rowTextStyle,
+        );
+        _setStyledCell(
+          sheet,
+          rowIndex,
+          1,
+          TextCellValue(row.cnic.isEmpty ? '-' : row.cnic),
+          rowTextStyle,
+        );
+        _setStyledCell(
+          sheet,
+          rowIndex,
+          2,
+          TextCellValue(row.bankName.isEmpty ? '-' : row.bankName),
+          rowTextStyle,
+        );
+        _setStyledCell(
+          sheet,
+          rowIndex,
+          3,
+          TextCellValue(row.accountNumber.isEmpty ? '-' : row.accountNumber),
+          rowTextStyle,
+        );
+        _setStyledCell(
+          sheet,
+          rowIndex,
+          4,
+          IntCellValue(row.netPay.round()),
+          rowMoneyStyle,
+        );
+      }
+
+      final totalRowIndex = dataStartRow + rows.length;
+      sheet.setRowHeight(totalRowIndex, 26);
+      _setStyledCell(
+        sheet,
+        totalRowIndex,
+        0,
+        TextCellValue('TOTAL'),
+        totalStyle,
+      );
+      _setStyledCell(
+        sheet,
+        totalRowIndex,
+        1,
+        TextCellValue('${rows.length} employees'),
+        totalStyle,
+      );
+      _styleCells(sheet, totalRowIndex, [0, 1, 2, 3], totalStyle);
+      _setStyledCell(
+        sheet,
+        totalRowIndex,
+        4,
+        IntCellValue(totalNetPay.round()),
+        totalMoneyStyle,
+      );
+
+      final footerRowIndex = totalRowIndex + 2;
+      _mergeAndStyle(
+        sheet,
+        'A${footerRowIndex + 1}',
+        'E${footerRowIndex + 1}',
+        TextCellValue('Prepared by Office Suite Payroll'),
+        metaValueStyle,
+      );
+
+      excel.save(
+        fileName:
+            '${_safeFileName(fileNamePrefix)}_${_safeFileName(_monthLabel(_month))}.xlsx',
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(successMessage)));
+    } catch (error, stackTrace) {
+      OfficeSuiteLogger.hr(
+        'SalaryLogsScreen bank payable export failed monthKey=$_monthKey error=$error stack=$stackTrace',
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Excel export failed: $error')));
+    } finally {
+      if (mounted) setState(() => _exportingExcel = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     OfficeSuiteLogger.page(
@@ -1551,6 +1905,53 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                               ),
                                               const SizedBox(width: 8),
                                             ],
+                                            OutlinedButton.icon(
+                                              style: OutlinedButton.styleFrom(
+                                                foregroundColor: const Color(
+                                                  0xFF155A46,
+                                                ),
+                                                side: const BorderSide(
+                                                  color: Color(0xFF155A46),
+                                                ),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 16,
+                                                      vertical: 13,
+                                                    ),
+                                                shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(14),
+                                                ),
+                                              ),
+                                              onPressed: _exportingExcel
+                                                  ? null
+                                                  : () => _downloadBankPayableExcel(
+                                                      hasSelection
+                                                          ? selectedExportRows
+                                                          : exportRows,
+                                                      fileNamePrefix:
+                                                          hasSelection
+                                                          ? 'selected_bank_payable_salary'
+                                                          : 'bank_payable_salary',
+                                                      successMessage:
+                                                          hasSelection
+                                                          ? '$selectedCount selected bank payable Excel downloaded'
+                                                          : 'Bank payable Excel downloaded',
+                                                    ),
+                                              icon: const Icon(
+                                                Icons.account_balance_rounded,
+                                                size: 18,
+                                              ),
+                                              label: Text(
+                                                hasSelection
+                                                    ? 'Download Bank Selected'
+                                                    : 'Download Bank Payable',
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.w800,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
                                             FilledButton.icon(
                                               style: FilledButton.styleFrom(
                                                 backgroundColor: const Color(
@@ -1824,6 +2225,10 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                                   final tamperedDataFine = _num(
                                                     log['tamperedDataFine'],
                                                   );
+                                                  final incomeTax =
+                                                      monthlySalariedIncomeTax(
+                                                        salary + commission,
+                                                      );
                                                   final netPay =
                                                       salary +
                                                       commission -
@@ -1831,7 +2236,8 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                                       breakFine -
                                                       leaveFine -
                                                       absentDeduction -
-                                                      tamperedDataFine;
+                                                      tamperedDataFine -
+                                                      incomeTax;
 
                                                   final name =
                                                       (user['name'] ??
@@ -1946,6 +2352,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                                               absentDeduction,
                                                           tamperedDataFine:
                                                               tamperedDataFine,
+                                                          incomeTax: incomeTax,
                                                           formatter:
                                                               moneyFormat,
                                                         ),
@@ -3115,6 +3522,7 @@ class _SalaryExcelRow {
     required this.bankName,
     required this.accountNumber,
     required this.tamperedDataFine,
+    required this.incomeTax,
     required this.tamperedDataRisk,
     required this.netPay,
   });
@@ -3135,12 +3543,14 @@ class _SalaryExcelRow {
   final String bankName;
   final String accountNumber;
   final double tamperedDataFine;
+  final double incomeTax;
   final bool tamperedDataRisk;
   final double netPay;
 
   double get payrollFine => lateFine + breakFine + leaveFine;
 
-  double get totalDeductions => payrollFine + deduction + tamperedDataFine;
+  double get totalDeductions =>
+      payrollFine + deduction + tamperedDataFine + incomeTax;
 }
 
 class _LegendItem extends StatelessWidget {
@@ -3727,6 +4137,7 @@ class _CleanDeductionsGroupCell extends StatelessWidget {
     required this.leaveFine,
     required this.absentDeduction,
     required this.tamperedDataFine,
+    required this.incomeTax,
     required this.formatter,
   });
 
@@ -3735,6 +4146,7 @@ class _CleanDeductionsGroupCell extends StatelessWidget {
   final double leaveFine;
   final double absentDeduction;
   final double tamperedDataFine;
+  final double incomeTax;
   final NumberFormat formatter;
 
   @override
@@ -3745,6 +4157,7 @@ class _CleanDeductionsGroupCell extends StatelessWidget {
       MapEntry('Leave', leaveFine),
       MapEntry('Absent', absentDeduction),
       MapEntry('Tampered', tamperedDataFine),
+      MapEntry('Income tax', incomeTax),
     ].where((item) => item.value > 0).toList();
 
     if (items.isEmpty) {

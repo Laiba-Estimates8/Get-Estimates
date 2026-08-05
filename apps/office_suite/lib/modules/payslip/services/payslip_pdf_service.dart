@@ -23,6 +23,7 @@ class PayslipPdfService {
     required double leaveFine,
     required double absentDeduction,
     required double tamperedDataFine,
+    required double incomeTax,
     required double netPay,
   }) async {
     final logoBytes = await rootBundle.load('assets/images/app_logo.png');
@@ -33,7 +34,12 @@ class PayslipPdfService {
     );
     final logo = pw.MemoryImage(logoBytes.buffer.asUint8List());
     final deductions =
-        lateFine + breakFine + leaveFine + absentDeduction + tamperedDataFine;
+        lateFine +
+        breakFine +
+        leaveFine +
+        absentDeduction +
+        tamperedDataFine +
+        incomeTax;
     final gross = baseSalary + commission;
 
     document.addPage(
@@ -105,6 +111,8 @@ class PayslipPdfService {
                       -tamperedDataFine,
                       deduction: true,
                     ),
+                  if (incomeTax > 0)
+                    _moneyRow('FBR income tax', -incomeTax, deduction: true),
                   _moneyRow(
                     'Total deductions',
                     -deductions,

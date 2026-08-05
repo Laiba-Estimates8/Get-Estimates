@@ -7,6 +7,8 @@ export interface Env {
   WHATCHIMP_PHONE_NUMBER_ID?: string;
   WHATCHIMP_SEND_URL?: string;
   WHATCHIMP_SUPPORT_TEAM_MEMBER_IDS?: string;
+  FIREBASE_PROJECT_ID?: string;
+  FIREBASE_WEB_API_KEY?: string;
 }
 
 type ChatRole = "user" | "assistant" | "system";
@@ -35,6 +37,211 @@ const JSON_HEADERS = {
   "access-control-allow-methods": "GET,POST,OPTIONS",
   "access-control-allow-headers": "content-type,authorization",
 };
+
+const DEFAULT_FIREBASE_PROJECT_ID = "get-estimates-pk";
+const DEFAULT_FIREBASE_WEB_API_KEY = "AIzaSyBX7GXW_JgTvpFjNcbnLi0OTCQGdozXJgM";
+
+// ---------------------------------------------------------------------------
+// Gallery image fetching from Firestore REST API
+// ---------------------------------------------------------------------------
+
+/**
+ * Maps the bot's internal category label to the Firestore `categoryId` used
+ * in the `inspiration_gallery` collection.
+ */
+function mapBotCategoryToGalleryId(botCategory: string): string {
+  const map: Record<string, string> = {
+    main_gate:    "main_gate",
+    gate:         "main_gate",
+    railing:      "railings",
+    railings:     "railings",
+    staircase:    "staircase",
+    stairs:       "staircase",
+    pergola:      "architecture",
+    aluminum:     "wardrobe_panels",
+    aluminium:    "wardrobe_panels",
+    glass:        "main_gate",
+    grill:        "safety_grills",
+    safety_grill: "safety_grills",
+    ceiling:      "ceilings",
+    kitchen:      "space_designer",
+    door:         "room_door",
+    entrance:     "entrance_door",
+    window:       "windows",
+    wardrobe:     "clothing_wardrobe",
+    design:       "main_gate",
+    modern:       "main_gate",
+    luxury:       "main_gate",
+    minimalist:   "main_gate",
+    spanish:      "main_gate",
+    victorian:    "main_gate",
+  };
+  return map[botCategory.toLowerCase()] ?? "";
+}
+
+/**
+ * Extracts the most likely gallery categoryId from the user message text.
+ */
+function detectGalleryCategory(message: string): string {
+  const text = message.toLowerCase();
+
+  if (text.includes("main gate") || text.includes("main darwaza") || /مین گیٹ/.test(message)) return "main_gate";
+  if (text.includes("railing") || text.includes("handrail") || /ریلنگ/.test(message)) return "railings";
+  if (text.includes("staircase") || text.includes("stairs") || text.includes("seerhian") || /سیڑھی|زینہ/.test(message)) return "staircase";
+  if (text.includes("safety grill") || text.includes("window grill") || /گرل|جالی/.test(message)) return "safety_grills";
+  if (text.includes("ceiling") || text.includes("chhat") || /چھت|سیلنگ/.test(message)) return "ceilings";
+  if (text.includes("kitchen") || /کچن/.test(message)) return "space_designer";
+  if ((text.includes("entrance") && text.includes("door")) || /مین دروازہ/.test(message)) return "entrance_door";
+  if (text.includes("room door") || text.includes("bedroom door")) return "room_door";
+  if (text.includes("window") || /کھڑکی/.test(message)) return "windows";
+  if (text.includes("wardrobe") || text.includes("closet") || /الماری/.test(message)) return "clothing_wardrobe";
+  if (text.includes("pergola") || /پرگولا/.test(message)) return "architecture";
+  if (text.includes("gate") || text.includes("darwaza") || /گیٹ|دروازہ/.test(message)) return "main_gate";
+  if (text.includes("grill") || /گرل/.test(message)) return "safety_grills";
+  if (text.includes("modern") || text.includes("luxury") || text.includes("minimalist") ||
+      text.includes("spanish") || text.includes("victorian") || text.includes("design style")) return "main_gate";
+  return "";
+}
+
+interface GalleryItem {
+  imageUrl: string;
+  title: string;
+  categoryId: string;
+}
+
+/** Resolves Firestore gs:// URLs to public HTTPS URLs. */
+function normalizeGsUrl(value: string): string {
+  if (!value || !value.startsWith("gs://")) return value;
+  const withoutScheme = value.slice(5);
+  const slashIndex = withoutScheme.indexOf("/");
+  if (slashIndex === -1) return value;
+  const bucket = withoutScheme.slice(0, slashIndex);
+  const objectPath = withoutScheme.slice(slashIndex + 1);
+  return `https://firebasestorage.googleapis.com/v0/b/${bucket}/o/${encodeURIComponent(objectPath)}?alt=media`;
+}
+
+/** Picks the best image URL from a Firestore document's fields. */
+function pickImageUrl(fields: Record<string, unknown>): string {
+  const keys = ["mainViewUrl", "main_view", "mainImageUrl", "primaryImageUrl",
+    "imageCode", "imageUrl", "photoUrl", "thumbnailUrl", "url", "image", "src", "previewUrl"];
+  for (const key of keys) {
+    const val = (fields[key] as { stringValue?: string } | undefined)?.stringValue?.trim();
+    if (val) return normalizeGsUrl(val);
+  }
+  // Also check imageUrls array
+  const imageUrls = (fields.imageUrls as { arrayValue?: { values?: Array<{ stringValue?: string }> } } | undefined)
+    ?.arrayValue?.values;
+  if (imageUrls?.length) {
+    const first = imageUrls[0]?.stringValue?.trim();
+    if (first) return normalizeGsUrl(first);
+  }
+  return "";
+}
+
+/**
+ * Fetches up to `limit` active inspiration gallery items for the given
+ * Firestore `categoryId` using the Firestore REST API.
+ */
+async function fetchGalleryImages(
+  categoryId: string,
+  env: Env,
+  limit = 5,
+): Promise<GalleryItem[]> {
+  if (!categoryId) return [];
+  try {
+    const projectId = env.FIREBASE_PROJECT_ID ?? DEFAULT_FIREBASE_PROJECT_ID;
+    const apiKey = env.FIREBASE_WEB_API_KEY ?? DEFAULT_FIREBASE_WEB_API_KEY;
+    const fieldMasks = [
+      "status", "categoryId", "subCategoryId", "category", "title", "name",
+      "imageCode", "imageUrl", "photoUrl", "thumbnailUrl", "url", "image", "src",
+      "previewUrl", "primaryImageUrl", "mainImageUrl", "mainViewUrl", "main_view",
+      "imageUrls", "galleryImageUrls",
+    ]
+      .map((f) => `mask.fieldPaths=${encodeURIComponent(f)}`)
+      .join("&");
+
+    const endpoint =
+      `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/inspiration_gallery` +
+      `?pageSize=60&${fieldMasks}&key=${apiKey}`;
+
+    const response = await fetch(endpoint, { signal: AbortSignal.timeout(8000) });
+    if (!response.ok) return [];
+
+    const payload = (await response.json()) as {
+      documents?: Array<{ fields?: Record<string, unknown> }>;
+    };
+
+    const docs = payload.documents ?? [];
+    const items: GalleryItem[] = [];
+
+    for (const doc of docs) {
+      const fields = doc.fields ?? {};
+      // Filter by status
+      const status = (fields.status as { stringValue?: string } | undefined)?.stringValue?.toLowerCase().trim() ?? "";
+      if (status && status !== "active") continue;
+
+      // Filter by categoryId
+      const docCategoryId = (fields.categoryId as { stringValue?: string } | undefined)?.stringValue?.toLowerCase().trim() ?? "";
+      const docSubCategoryId = (fields.subCategoryId as { stringValue?: string } | undefined)?.stringValue?.toLowerCase().trim() ?? "";
+      const docCategory = (fields.category as { stringValue?: string } | undefined)?.stringValue?.toLowerCase().trim() ?? "";
+
+      const normalizedTarget = categoryId.toLowerCase();
+      const matchesCat =
+        docCategoryId === normalizedTarget ||
+        docSubCategoryId === normalizedTarget ||
+        docCategory === normalizedTarget ||
+        docCategoryId.includes(normalizedTarget) ||
+        normalizedTarget.includes(docCategoryId);
+
+      if (!matchesCat) continue;
+
+      const imageUrl = pickImageUrl(fields);
+      if (!imageUrl) continue;
+
+      const title =
+        (fields.title as { stringValue?: string } | undefined)?.stringValue?.trim() ||
+        (fields.name as { stringValue?: string } | undefined)?.stringValue?.trim() ||
+        "";
+
+      items.push({ imageUrl, title, categoryId: docCategoryId });
+      if (items.length >= limit) break;
+    }
+
+    return items;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Appends a gallery images block to a reply message.
+ * Returns the original reply unchanged when no images are found.
+ */
+function appendGalleryImages(reply: string, items: GalleryItem[], language: CustomerLanguage): string {
+  if (!items.length) return reply;
+
+  let header: string;
+  if (language === "urdu") {
+    header = "\n\n🖼️ ہماری Inspiration Gallery سے اسی کیٹیگری کے ڈیزائن:\n";
+  } else if (language === "roman_urdu") {
+    header = "\n\n🖼️ Hamari Inspiration Gallery se isi category ke designs:\n";
+  } else {
+    header = "\n\n🖼️ Real designs from our Inspiration Gallery for this category:\n";
+  }
+
+  const lines = items.map((item, i) => {
+    const label = item.title ? `${i + 1}. ${item.title}` : `${i + 1}.`;
+    return `${label}\n${item.imageUrl}`;
+  });
+
+  const websiteLink = language === "urdu"
+    ? "\n\n🌐 مزید ڈیزائن دیکھیں: https://getestimates.pk/inspiration-gallery/"
+    : language === "roman_urdu"
+      ? "\n\n🌐 Mazeed designs dekhein: https://getestimates.pk/inspiration-gallery/"
+      : "\n\n🌐 Browse all designs: https://getestimates.pk/inspiration-gallery/";
+
+  return reply + header + lines.join("\n") + websiteLink;
+}
 
 const PRICE_HANDOFF_REPLY =
   "For any price, pricing, cost, quote, rate, discount, or budget concern, please talk to our Support Team. They will review your details and share the confirmed amount.";
@@ -782,10 +989,15 @@ async function decideReply(
 
   // ── Fabrication category topic (Main Gate, Railing, Staircase, etc.) ──────
   if (isFabricationTopic(trimmed)) {
-    const aiReply = await getAiGuidance(trimmed, env, extraContext);
+    const [aiReply, galleryItems] = await Promise.all([
+      getAiGuidance(trimmed, env, extraContext),
+      fetchGalleryImages(detectGalleryCategory(trimmed), env, 5),
+    ]);
+    const baseReply = aiReply ?? getSpecificFabricationReply(trimmed, replies);
+    const finalReply = appendGalleryImages(baseReply, galleryItems, detectLanguage(trimmed));
     return {
       mode: "AI Assistant",
-      reply: aiReply ?? getSpecificFabricationReply(trimmed, replies),
+      reply: finalReply,
       handoff: false,
       reason: aiReply ? "workers_ai_fabrication" : "fabrication_guidance",
     };
@@ -813,12 +1025,18 @@ async function decideReply(
     };
   }
 
-  // ── Design style guidance ──────────────────────────────────────────────────
+  // ── Design style guidance — fetch matching gallery images ─────────────────
   if (isDesignStyleTopic(trimmed)) {
-    const aiReply = await getAiGuidance(trimmed, env, extraContext);
+    const galleryCat = detectGalleryCategory(trimmed);
+    const [aiReply, galleryItems] = await Promise.all([
+      getAiGuidance(trimmed, env, extraContext),
+      fetchGalleryImages(galleryCat, env, 5),
+    ]);
+    const baseReply = aiReply ?? replies.design;
+    const finalReply = appendGalleryImages(baseReply, galleryItems, detectLanguage(trimmed));
     return {
       mode: "AI Assistant",
-      reply: aiReply ?? replies.design,
+      reply: finalReply,
       handoff: false,
       reason: aiReply ? "workers_ai_design" : "design_guidance",
     };
@@ -826,10 +1044,16 @@ async function decideReply(
 
   // ── General on-topic (existing keyword match) ──────────────────────────────
   if (isOnTopic(trimmed)) {
-    const aiReply = await getAiGuidance(trimmed, env, extraContext);
+    const galleryCat = detectGalleryCategory(trimmed);
+    const [aiReply, galleryItems] = await Promise.all([
+      getAiGuidance(trimmed, env, extraContext),
+      galleryCat ? fetchGalleryImages(galleryCat, env, 4) : Promise.resolve([]),
+    ]);
+    const baseReply = aiReply ?? getFallbackGuidance(trimmed);
+    const finalReply = appendGalleryImages(baseReply, galleryItems, detectLanguage(trimmed));
     return {
       mode: "AI Assistant",
-      reply: aiReply ?? getFallbackGuidance(trimmed),
+      reply: finalReply,
       handoff: false,
       reason: aiReply ? "workers_ai" : "deterministic_guidance",
     };
