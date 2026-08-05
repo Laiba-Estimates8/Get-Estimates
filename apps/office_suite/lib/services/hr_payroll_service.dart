@@ -192,6 +192,7 @@ class HrPayrollService {
     required double breakFine,
     required double leaveFine,
     required double absentDeduction,
+    required bool absentDeductionManualOverride,
     required double tamperedDataFine,
     String? tamperedDataFineAppliedByRole,
     String? traceId,
@@ -226,6 +227,7 @@ class HrPayrollService {
           'breakFine': breakFine,
           'leaveFine': leaveFine,
           'absentDeduction': absentDeduction,
+          'absentDeductionManualOverride': absentDeductionManualOverride,
           'tamperedDataFine': tamperedDataFine,
           if (tamperedDataFine > 0)
             'tamperedDataFineAppliedByRole': tamperedDataFineAppliedByRole,
