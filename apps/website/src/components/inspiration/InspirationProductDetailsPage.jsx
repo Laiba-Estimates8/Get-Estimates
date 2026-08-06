@@ -231,6 +231,7 @@ export function InspirationProductDetailsPage() {
   const [isPreviewOpen, setPreviewOpen] = useState(false);
   const url = useMemo(() => new URL(window.location.href), []);
   const itemId = url.searchParams.get("id") ?? "";
+  const previewRequested = url.searchParams.get("preview") === "1";
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -278,6 +279,12 @@ export function InspirationProductDetailsPage() {
     product?.markupImageUrlsByImage?.[activeImageUrl] ??
     displayItem?.markupImageUrlsByImage?.[activeImageUrl] ??
     "";
+
+  useEffect(() => {
+    if (previewRequested && !loading && images.length > 0) {
+      setPreviewOpen(true);
+    }
+  }, [activeImageLocked, images.length, loading, previewRequested]);
   const detailTags = useMemo(
     () => [...new Set([
       ...(displayItem?.tags ?? []),
