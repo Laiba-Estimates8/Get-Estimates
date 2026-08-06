@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { fetchInspirationGallery, subscribeInspirationGallery } from "../../lib/inspirationGalleryApi";
+import {
+  fetchInspirationGallery,
+  getFallbackInspirationGallery,
+  subscribeInspirationGallery,
+} from "../../lib/inspirationGalleryApi";
 import { getGalleryRouteSeo } from "../../data/seoMetadata";
 import { getInspirationFilterTags } from "../../data/inspirationFilterTaxonomy";
 import {
