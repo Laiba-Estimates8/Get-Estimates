@@ -6042,7 +6042,8 @@
 .inspiration-detail__preview {
   position: fixed;
   inset: 0;
-  z-index: 80;
+  /* Keep the preview above the site header, route overlays, and floating chat widget. */
+  z-index: 10000;
   display: grid;
   place-items: center;
   padding: 24px;
