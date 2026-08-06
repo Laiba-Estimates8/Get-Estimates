@@ -2178,8 +2178,17 @@ class _HeroHeaderSearchStripState extends State<_HeroHeaderSearchStrip> {
     super.initState();
     _controller.addListener(_onSearchTextChanged);
     _focusNode.addListener(_onFocusChanged);
-    unawaited(HomeownerInspirationGalleryFeatureAccess.getCachedGalleryItems());
-    unawaited(HomeownerInspirationGalleryFeatureAccess.refreshGalleryItems());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(
+        Future<void>.delayed(const Duration(milliseconds: 800), () async {
+          if (!mounted) return;
+          await HomeownerInspirationGalleryFeatureAccess.getCachedGalleryItems();
+          if (!mounted) return;
+          await HomeownerInspirationGalleryFeatureAccess.refreshGalleryItems();
+        }),
+      );
+    });
   }
 
   void _onFocusChanged() {

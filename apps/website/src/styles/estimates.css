@@ -189,6 +189,10 @@
   filter: none;
 }
 
+.est-nav__mobile-toggle {
+  display: none;
+}
+
 /* Center links with magnetic hover effect */
 .est-nav__center {
   display:none; align-items:center;
@@ -488,7 +492,99 @@
   box-shadow: 0 8px 32px rgba(45,106,79,.35), var(--sh-glow);
 }
 
-@media(max-width:959px){ .est-nav__actions{ display:none; } }
+@media (max-width: 1200px) {
+  .est-nav__center {
+    display: none !important;
+  }
+
+  .est-nav__actions {
+    display: none !important;
+  }
+
+  .est-nav__mobile-toggle {
+    display: flex !important;
+  }
+
+  .est-nav__pill {
+    min-width: 0;
+    flex-shrink: 1;
+    padding: 0 14px;
+  }
+
+  .est-nav__search {
+    min-width: 180px;
+    max-width: 240px;
+    flex-shrink: 1;
+  }
+
+  .est-nav__search-input {
+    min-width: 0;
+  }
+
+  .est-nav__inner {
+    padding: 0 16px;
+    min-height: 60px;
+    gap: 12px;
+    justify-content: space-between;
+  }
+
+  .est-nav__logo {
+    flex-shrink: 0;
+  }
+
+  .est-nav__logo img {
+    height: 28px;
+  }
+
+  .est-nav__mobile-toggle {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 8px;
+    border-radius: 6px;
+    transition: background 0.2s ease;
+  }
+
+  .est-nav__mobile-menu {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    width: 100%;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    padding: 24px;
+    border-radius: 0 0 16px 16px;
+    transform: translateY(-100%);
+    opacity: 0;
+    visibility: hidden;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    z-index: 1000;
+  }
+
+  .est-nav__mobile-menu--open {
+    transform: translateY(0);
+    opacity: 1;
+    visibility: visible;
+  }
+}
+
+@media (max-width: 640px) {
+  .est-nav__inner {
+    padding: 0 12px;
+    min-height: 56px;
+    gap: 10px;
+  }
+
+  .est-nav__pill {
+    padding: 10px 14px;
+    font-size: 13px;
+  }
+}
 
 /* ================================================================
    HERO — Premium Codex-style with enhanced animations and effects

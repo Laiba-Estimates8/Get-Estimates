@@ -484,8 +484,18 @@ class _HomeOwnerInspirationGalleryPageState
     final line = _routeRailingsGrillsLine.trim().toLowerCase();
     if (line.isEmpty) return true;
 
-    if (item.categoryId.trim().toLowerCase() == line) return true;
-    if (item.subCategoryId.trim().toLowerCase() == line) return true;
+    final categoryId = item.categoryId.trim().toLowerCase();
+    final subCategoryId = item.subCategoryId.trim().toLowerCase();
+    if (categoryId == line) return true;
+    if (subCategoryId == line) return true;
+    if (line == 'railings' &&
+        (categoryId == 'railings_grills' || categoryId == 'railings')) {
+      return true;
+    }
+    if (line == 'safety_grills' &&
+        (categoryId == 'railings_grills' || categoryId == 'safety_grills')) {
+      return true;
+    }
 
     final needle = 'railings_line:$line';
     if (item.allTags.any((t) => t.toLowerCase() == needle)) return true;
@@ -609,6 +619,16 @@ class _HomeOwnerInspirationGalleryPageState
       return _rawTextImpliesAluminum(docTag);
     }
     return false;
+  }
+
+  bool _matchesRailingsGrillsItem(_GalleryItemData item) {
+    final categoryId = item.categoryId.trim().toLowerCase();
+    if (!const {'railings_grills', 'railings', 'safety_grills'}.contains(
+      categoryId,
+    )) {
+      return false;
+    }
+    return _matchesRailingsGrillsLine(item);
   }
 
   bool _matchesWindowSelection(
@@ -964,11 +984,7 @@ class _HomeOwnerInspirationGalleryPageState
         : isSafetyGrillsRoute
         ? mapped
               .where(
-                (item) =>
-                    HomeOwnerCategoryMap.isRailingsGrillsHubCategoryId(
-                      item.categoryId,
-                    ) &&
-                    _matchesRailingsGrillsLine(item),
+                (item) => _matchesRailingsGrillsItem(item),
               )
               .toList()
         : doorsGateSubCategoryId != null
@@ -1166,10 +1182,10 @@ class _HomeOwnerInspirationGalleryPageState
         'route': _route,
         'traceId': HomeownerLogger.ensureTraceId('gallery'),
         'imageCount': uris.length,
-        'limit': 30,
+        'limit': 12,
       });
       unawaited(
-        warmInspirationGalleryUris(context, uris, limit: 30)
+        warmInspirationGalleryUris(context, uris, limit: 12)
             .then(
               (_) => HomeownerLogger.info(
                 'gallery_precache_success',
@@ -1856,11 +1872,7 @@ class _HomeOwnerInspirationGalleryPageState
         : isSafetyGrillsFlow
         ? _items
               .where(
-                (item) =>
-                    HomeOwnerCategoryMap.isRailingsGrillsHubCategoryId(
-                      item.categoryId,
-                    ) &&
-                    _matchesRailingsGrillsLine(item),
+                (item) => _matchesRailingsGrillsItem(item),
               )
               .toList()
         : doorsGateSubCategoryId != null

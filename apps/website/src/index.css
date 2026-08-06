@@ -207,6 +207,8 @@ h1, h2, h3, h4, h5, h6 {
   display: flex;
   align-items: center;
   gap: var(--space-xl);
+  flex-wrap: wrap;
+  justify-content: center;
 }
 
 .est-nav__link {
@@ -216,7 +218,10 @@ h1, h2, h3, h4, h5, h6 {
   font-size: var(--font-size-sm);
   transition: color 0.2s ease, text-shadow 0.2s ease;
   position: relative;
-  /* Add text shadow for better readability over video background */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 140px;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
 }
 
@@ -1679,7 +1684,7 @@ h1, h2, h3, h4, h5, h6 {
   }
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1200px) {
   .est-nav__center {
     display: none;
   }
@@ -1690,6 +1695,22 @@ h1, h2, h3, h4, h5, h6 {
   
   .est-nav__mobile-toggle {
     display: flex !important;
+  }
+
+  .est-nav__pill {
+    min-width: 0;
+    padding: 0 14px;
+    white-space: nowrap;
+  }
+
+  .est-nav__search {
+    min-width: 180px;
+    max-width: 240px;
+    flex-shrink: 1;
+  }
+
+  .est-nav__search-input {
+    min-width: 0;
   }
 }
 
@@ -1710,6 +1731,70 @@ h1, h2, h3, h4, h5, h6 {
   .est-nav__pill {
     padding: 6px 12px;
     font-size: 12px;
+  }
+}
+
+/* Strong fallback responsive nav overrides */
+@media (max-width: 960px) {
+  .est-nav__center,
+  .est-nav__actions {
+    display: none !important;
+  }
+
+  .est-nav__mobile-toggle {
+    display: flex !important;
+  }
+
+  .est-nav__inner {
+    padding: 0 16px;
+    min-height: 60px;
+    gap: 12px;
+    justify-content: space-between;
+  }
+
+  .est-nav__logo img {
+    height: 28px;
+  }
+
+  .est-nav__mobile-menu {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    width: 100%;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    padding: 24px;
+    border-radius: 0 0 16px 16px;
+    transform: translateY(-100%);
+    opacity: 0;
+    visibility: hidden;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    z-index: 1000;
+  }
+
+  .est-nav__mobile-menu--open {
+    transform: translateY(0);
+    opacity: 1;
+    visibility: visible;
+  }
+}
+
+@media (max-width: 640px) {
+  .est-nav__inner {
+    padding: 0 12px;
+    min-height: 56px;
+    gap: 10px;
+  }
+
+  .est-nav__logo img {
+    height: 24px;
+  }
+
+  .est-nav__pill {
+    padding: 10px 14px;
+    font-size: 13px;
   }
 }
 

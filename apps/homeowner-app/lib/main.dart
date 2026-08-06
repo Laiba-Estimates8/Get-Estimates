@@ -130,7 +130,6 @@ Future<void> main() async {
       }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         unawaited(warmEmbeddedSvgsForHomeOwnerShell());
-        unawaited(warmInspirationGalleryForSignedInUser());
         unawaited(RetiredQuickSignInCleanup.run());
       });
 
