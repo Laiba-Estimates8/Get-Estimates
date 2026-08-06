@@ -13,7 +13,6 @@ import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_theme_controller.dart';
 import 'package:app/core/services/firebase_initializer.dart';
-import 'package:app/features/inspiration_gallery/data/support/inspiration_gallery_image_warmup.dart';
 import 'package:app/features/inspiration_gallery/data/stores/design_wishlist_store.dart';
 import 'package:app/features/messaging/data/repositories/homeowner_messaging_center.dart';
 import 'package:app/features/notifications/application/homeowner_notification_navigation.dart';
