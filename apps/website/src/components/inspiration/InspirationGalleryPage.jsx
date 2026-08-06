@@ -284,12 +284,14 @@ export function InspirationGalleryPage() {
   const chipRowRef = useRef(null);
   const chipDragRef = useRef({ active: false, moved: false, startX: 0, scrollLeft: 0 });
   const recognitionRef = useRef(null);
+  const detailsOpenTimerRef = useRef(null);
   useEffect(() => {
     window.scrollTo(0, 0);
   }, []);
 
   useEffect(() => () => {
     recognitionRef.current?.abort?.();
+    if (detailsOpenTimerRef.current) window.clearTimeout(detailsOpenTimerRef.current);
   }, []);
 
   useEffect(() => {
@@ -668,11 +670,28 @@ export function InspirationGalleryPage() {
     setFilterMenuOpen(false);
   };
 
-  const openDetails = (itemId) => {
-    const nextHref = `/inspiration-gallery/details/?id=${encodeURIComponent(itemId)}`;
+  const openDetails = (itemId, openPreview = false) => {
+    const previewQuery = openPreview ? "&preview=1" : "";
+    const nextHref = `/inspiration-gallery/details/?id=${encodeURIComponent(itemId)}${previewQuery}`;
     window.history.pushState({}, "", nextHref);
     window.dispatchEvent(new PopStateEvent("popstate"));
     window.scrollTo(0, 0);
+  };
+
+  const scheduleOpenDetails = (itemId) => {
+    if (detailsOpenTimerRef.current) window.clearTimeout(detailsOpenTimerRef.current);
+    detailsOpenTimerRef.current = window.setTimeout(() => {
+      detailsOpenTimerRef.current = null;
+      openDetails(itemId);
+    }, 260);
+  };
+
+  const openDetailsPreview = (event, itemId) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (detailsOpenTimerRef.current) window.clearTimeout(detailsOpenTimerRef.current);
+    detailsOpenTimerRef.current = null;
+    openDetails(itemId, true);
   };
 
   const markGalleryImageLoaded = (itemId, event) => {
@@ -1020,7 +1039,10 @@ export function InspirationGalleryPage() {
                           type="button"
                           className="inspiration-page__card-hitarea"
                           aria-label={`Open ${item.title}`}
-                          onClick={() => openDetails(item.documentId ?? item.id)}
+                          onClick={() => scheduleOpenDetails(item.documentId ?? item.id)}
+                          onDoubleClick={(event) =>
+                            openDetailsPreview(event, item.documentId ?? item.id)
+                          }
                           onContextMenu={(event) => event.preventDefault()}
                           onDragStart={(event) => event.preventDefault()}
                         >
