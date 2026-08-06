@@ -257,8 +257,10 @@ function readGallerySubCategoryQuery(categoryId = "") {
 }
 
 export function InspirationGalleryPage() {
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(true);
+  // Render the bundled gallery immediately while Firestore refreshes in the background.
+  // This keeps the first paint useful even on a cold connection.
+  const [items, setItems] = useState(() => getFallbackInspirationGallery());
+  const [loading, setLoading] = useState(false);
   const [activeFilter, setActiveFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState(() => readGallerySearchQuery());
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
@@ -366,7 +368,8 @@ export function InspirationGalleryPage() {
         applyResult(result);
       } catch {
         if (!cancelled) {
-          setItems([]);
+          // Keep the instantly rendered fallback gallery available if the refresh fails.
+          setItems((current) => (current.length > 0 ? current : getFallbackInspirationGallery()));
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -1050,8 +1053,8 @@ export function InspirationGalleryPage() {
                             className="inspiration-page__card-media"
                             src={item.imageUrl}
                             alt=""
-                            loading={index < 8 ? "eager" : "lazy"}
-                            fetchPriority={index < 4 ? "high" : "auto"}
+                            loading={index < 2 ? "eager" : "lazy"}
+                            fetchPriority={index < 2 ? "high" : "auto"}
                             decoding="async"
                             draggable="false"
                             onLoad={(event) => markGalleryImageLoaded(imageKey, event)}
