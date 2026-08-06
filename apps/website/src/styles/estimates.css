@@ -6033,8 +6033,8 @@
 .inspiration-detail__hero-watermark img {
   width: min(36%, 220px);
   height: auto;
-  opacity: 0.34;
-  filter: brightness(1.22) saturate(1.05);
+  opacity: 0.24;
+  filter: brightness(1.18) saturate(1.03);
 }
 .inspiration-detail__nav {
   position: absolute;
