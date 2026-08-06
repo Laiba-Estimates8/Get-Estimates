@@ -228,6 +228,7 @@ export function InspirationProductDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [expanded, setExpanded] = useState(false);
+  const [isPreviewOpen, setPreviewOpen] = useState(false);
   const url = useMemo(() => new URL(window.location.href), []);
   const itemId = url.searchParams.get("id") ?? "";
 
@@ -257,6 +258,10 @@ export function InspirationProductDetailsPage() {
 
   useEffect(() => {
     setActiveImageIndex(0);
+  }, [itemId]);
+
+  useEffect(() => {
+    setPreviewOpen(false);
   }, [itemId]);
 
   const fallbackItem = getFallbackInspirationGallery().find((entry) => entry.id === itemId) ?? null;
@@ -351,6 +356,33 @@ export function InspirationProductDetailsPage() {
     event.preventDefault();
   };
 
+  const openPreview = () => {
+    if (!images.length) return;
+    setPreviewOpen(true);
+  };
+
+  const closePreview = () => {
+    setPreviewOpen(false);
+  };
+
+  useEffect(() => {
+    if (!isPreviewOpen) return undefined;
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setPreviewOpen(false);
+      }
+    };
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isPreviewOpen]);
+
   return (
     <div className="estimates-page inspiration-detail">
       <EstimatesNav currentPath="/inspiration-gallery/details" />
@@ -387,7 +419,11 @@ export function InspirationProductDetailsPage() {
                 <div className="inspiration-detail__hero-frame">
                   {images.length > 0 ? (
                     <>
-                      <div className="inspiration-detail__hero-stage">
+                      <div
+                        className="inspiration-detail__hero-stage"
+                        onDoubleClick={openPreview}
+                        title="Double click to preview"
+                      >
                         <img
                           src={activeImageUrl}
                           alt={displayItem.title}
@@ -486,6 +522,51 @@ export function InspirationProductDetailsPage() {
                   </div>
                 ) : null}
               </div>
+
+              {isPreviewOpen ? (
+                <div
+                  className="inspiration-detail__preview"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label={`${displayItem.title} preview`}
+                  onClick={closePreview}
+                >
+                  <div className="inspiration-detail__preview-card" onClick={(event) => event.stopPropagation()}>
+                    <button
+                      type="button"
+                      className="inspiration-detail__preview-close"
+                      aria-label="Close preview"
+                      onClick={closePreview}
+                    >
+                      ×
+                    </button>
+                    <div className="inspiration-detail__preview-stage">
+                      <img
+                        src={activeImageUrl}
+                        alt={displayItem.title}
+                        className="inspiration-detail__preview-image"
+                        draggable="false"
+                        onContextMenu={preventMediaActions}
+                        onDragStart={preventMediaActions}
+                      />
+                      {activeMarkupUrl && !activeImageLocked ? (
+                        <img
+                          src={activeMarkupUrl}
+                          alt=""
+                          className="inspiration-detail__preview-markup"
+                          draggable="false"
+                          onContextMenu={preventMediaActions}
+                          onDragStart={preventMediaActions}
+                          aria-hidden="true"
+                        />
+                      ) : null}
+                      <div className="inspiration-detail__preview-watermark" aria-hidden="true">
+                        <img src="/favicon-180.png" alt="" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ) : null}
 
               <aside className="inspiration-detail__content-column">
                 <div className="inspiration-detail__card">
