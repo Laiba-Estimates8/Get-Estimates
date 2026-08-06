@@ -12,8 +12,10 @@ import {
 import { EstimatesNav } from "../estimates/EstimatesNav";
 
 const GALLERY_SEARCH_EVENT = "get-estimates:gallery-search";
-const INITIAL_RENDER_COUNT = 48;
-const RENDER_BATCH_SIZE = 48;
+// Keep the first DOM/image batch small; additional cards are mounted only as the
+// sentinel approaches the viewport during scrolling.
+const INITIAL_RENDER_COUNT = 12;
+const RENDER_BATCH_SIZE = 12;
 const CATEGORY_OPTIONS = [
   { id: "doors_gate", label: "Doors & Gates", hidden: true },
   { id: "main_gate", label: "Main Gates" },
