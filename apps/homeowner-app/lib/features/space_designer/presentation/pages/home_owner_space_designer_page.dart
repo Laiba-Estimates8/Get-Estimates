@@ -228,36 +228,35 @@ class _HomeOwnerSpaceDesignerPageState
                 AppRouter.go(context, AppRouter.homeOwnerLetsCalculate);
               },
             ),
-            sheetChild: _loadingRooms
-                ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
-                : ListView.separated(
-                    padding: HomeOwnerStackedNavLayout.scrollBottomOnly(
+            sheetChild: ListView.separated(
+              padding: HomeOwnerStackedNavLayout.scrollBottomOnly(
+                context,
+                data,
+              ),
+              itemCount: _rooms.length,
+              separatorBuilder: (_, _) => SizedBox(height: data.sy(10)),
+              itemBuilder: (context, index) {
+                final item = _rooms[index];
+                final selected = index == _selectedIndex;
+                return _RoomCard(
+                  data: data,
+                  item: item,
+                  selected: selected,
+                  onTap: () {
+                    setState(() => _selectedIndex = index);
+                    AppRouter.push(
                       context,
-                      data,
-                    ),
-                    itemCount: _rooms.length,
-                    separatorBuilder: (_, _) => SizedBox(height: data.sy(10)),
-                    itemBuilder: (context, index) {
-                      final item = _rooms[index];
-                      final selected = index == _selectedIndex;
-                      return _RoomCard(
-                        data: data,
-                        item: item,
-                        selected: selected,
-                        onTap: () {
-                          setState(() => _selectedIndex = index);
-                          AppRouter.push(
-                            context,
-                            AppRouter.homeOwnerInspirationGallery,
-                            arguments: {
-                              'flowKind': 'spaceDesigner',
-                              'flowLabel': item.label,
-                              'spaceRoomId': item.id,
-                            },
-                          );
-                        },
-                      );
-                    },
+                      AppRouter.homeOwnerInspirationGallery,
+                      arguments: {
+                        'flowKind': 'spaceDesigner',
+                        'flowLabel': item.label,
+                        'spaceRoomId': item.id,
+                      },
+                    );
+                  },
+                );
+              },
+            ),
                   ),
           ),
           bottom: HomeOwnerBottomNav(
@@ -292,6 +291,8 @@ class _RoomCard extends StatefulWidget {
 }
 
 class _RoomCardState extends State<_RoomCard> {
+  static final Map<String, Uint8List> _svgBytesCache = {};
+
   bool _pressed = false;
 
   @override
@@ -386,12 +387,15 @@ class _RoomCardState extends State<_RoomCard> {
     _RoomItem item,
     String asset,
   ) {
+    final size = data.sr(72).clamp(64.0, 74.0).round();
     return Image.asset(
       asset,
-      width: data.sr(72).clamp(64.0, 74.0),
-      height: data.sr(72).clamp(64.0, 74.0),
+      width: size.toDouble(),
+      height: size.toDouble(),
       fit: BoxFit.contain,
-      filterQuality: FilterQuality.high,
+      filterQuality: FilterQuality.low,
+      cacheWidth: size,
+      cacheHeight: size,
       errorBuilder: (_, _, _) => _buildRoomIconGlyph(data, item),
     );
   }
@@ -420,7 +424,7 @@ class _RoomCardState extends State<_RoomCard> {
     if (b64 != null && b64.isNotEmpty) {
       final side = data.sr(48).clamp(44.0, 48.0);
       try {
-        final bytes = Uint8List.fromList(base64Decode(b64));
+        final bytes = _svgBytesCache[b64] ??= Uint8List.fromList(base64Decode(b64));
         return SvgPicture.memory(
           bytes,
           width: side,
