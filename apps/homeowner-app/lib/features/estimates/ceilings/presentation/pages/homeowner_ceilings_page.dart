@@ -301,41 +301,38 @@ class _HomeOwnerCeilingsPageState extends State<HomeOwnerCeilingsPage> {
                 AppRouter.go(context, AppRouter.homeOwnerInterface);
               },
             ),
-            sheetChild: _loadingRooms
-                ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
-                : ListView.separated(
-                    padding: HomeOwnerStackedNavLayout.scrollBottomOnly(
+            sheetChild: ListView.separated(
+              padding: HomeOwnerStackedNavLayout.scrollBottomOnly(
+                context,
+                data,
+              ),
+              itemCount: _rooms.length,
+              separatorBuilder: (_, _) => SizedBox(height: data.sy(10)),
+              itemBuilder: (context, index) {
+                final item = _rooms[index];
+                final selected = index == _selectedIndex;
+                return _CeilingRoomCard(
+                  data: data,
+                  item: item,
+                  selected: selected,
+                  onTap: () {
+                    setState(() => _selectedIndex = index);
+                    AppRouter.push(
                       context,
-                      data,
-                    ),
-                    itemCount: _rooms.length,
-                    separatorBuilder: (_, _) => SizedBox(height: data.sy(10)),
-                    itemBuilder: (context, index) {
-                      final item = _rooms[index];
-                      final selected = index == _selectedIndex;
-                      return _CeilingRoomCard(
-                        data: data,
-                        item: item,
-                        selected: selected,
-                        onTap: () {
-                          setState(() => _selectedIndex = index);
-                          AppRouter.push(
-                            context,
-                            AppRouter.homeOwnerInspirationGallery,
-                            arguments: {
-                              'flowKind': 'ceilings',
-                              'flowLabel': item.label,
-                              'ceilingRoomId': item.id,
-                              if (widget.boardEstimateMode)
-                                'boardEstimateMode': true,
-                              if (widget.boardEstimateId != null)
-                                'boardEstimateId': widget.boardEstimateId,
-                            },
-                          );
-                        },
-                      );
-                    },
-                  ),
+                      AppRouter.homeOwnerInspirationGallery,
+                      arguments: {
+                        'flowKind': 'ceilings',
+                        'flowLabel': item.label,
+                        'ceilingRoomId': item.id,
+                        if (widget.boardEstimateMode) 'boardEstimateMode': true,
+                        if (widget.boardEstimateId != null)
+                          'boardEstimateId': widget.boardEstimateId,
+                      },
+                    );
+                  },
+                );
+              },
+            ),
           ),
           bottom: HomeOwnerBottomNav(
             data: data,
@@ -369,6 +366,8 @@ class _CeilingRoomCard extends StatefulWidget {
 }
 
 class _CeilingRoomCardState extends State<_CeilingRoomCard> {
+  static final Map<String, Uint8List> _svgBytesCache = {};
+
   bool _pressed = false;
 
   @override
@@ -473,12 +472,15 @@ class _CeilingRoomCardState extends State<_CeilingRoomCard> {
   }
 
   static Widget _localRoomIcon(ResponsivePageData data, _CeilingRoomItem item) {
+    final size = data.sr(72).clamp(64.0, 74.0).round();
     return Image.asset(
       _localRoomAsset(item.id),
-      width: data.sr(72).clamp(64.0, 74.0),
-      height: data.sr(72).clamp(64.0, 74.0),
+      width: size.toDouble(),
+      height: size.toDouble(),
       fit: BoxFit.contain,
-      filterQuality: FilterQuality.high,
+      filterQuality: FilterQuality.low,
+      cacheWidth: size,
+      cacheHeight: size,
       errorBuilder: (_, _, _) => _buildRoomIconGlyph(data, item),
     );
   }
@@ -510,7 +512,9 @@ class _CeilingRoomCardState extends State<_CeilingRoomCard> {
     if (b64 != null && b64.isNotEmpty) {
       final side = data.sr(48).clamp(44.0, 48.0);
       try {
-        final bytes = Uint8List.fromList(base64Decode(b64));
+        final bytes = _svgBytesCache[b64] ??= Uint8List.fromList(
+          base64Decode(b64),
+        );
         return SvgPicture.memory(
           bytes,
           width: side,
