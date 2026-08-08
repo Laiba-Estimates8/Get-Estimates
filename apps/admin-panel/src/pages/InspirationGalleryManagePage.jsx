@@ -105,6 +105,18 @@ function collectTagsFromRows(rows) {
   return set;
 }
 
+function compareGalleryTitles(a, b) {
+  const titleCompare = String(a?.title ?? "").localeCompare(String(b?.title ?? ""), undefined, {
+    sensitivity: "base",
+    numeric: true,
+  });
+  if (titleCompare !== 0) return titleCompare;
+  return String(a?.id ?? "").localeCompare(String(b?.id ?? ""), undefined, {
+    sensitivity: "base",
+    numeric: true,
+  });
+}
+
 /** Homeowner hub ids (`HomeOwnerCategoryMap.railingsGrillsHubCategoryId`). */
 function isRailingsGrillsHubCategoryId(categoryFilter) {
   return categoryFilter === "railings_grills" || categoryFilter === "safety_grills";
@@ -1142,23 +1154,25 @@ function InspirationGalleryManagePage() {
   const deferredSearch = useDeferredValue(search);
   const filteredItems = useMemo(() => {
     const q = deferredSearch.trim().toLowerCase();
-    return items.filter((row) => {
-      if (!rowMatchesGalleryCategoryFilter(row, categoryFilter)) return false;
-      if (!rowMatchesGallerySubCategoryFilter(row, categoryFilter, subCategoryFilter, filterSubCategoryOptions))
+    return items
+      .filter((row) => {
+        if (!rowMatchesGalleryCategoryFilter(row, categoryFilter)) return false;
+        if (!rowMatchesGallerySubCategoryFilter(row, categoryFilter, subCategoryFilter, filterSubCategoryOptions))
+          return false;
+        if (tagFilters.length) {
+          const rowTags = new Set((row.categoryTags ?? []).filter(Boolean));
+          const hasAny = tagFilters.some((selectedTag) => rowTags.has(selectedTag));
+          if (!hasAny) return false;
+        }
+        if (!q) return true;
+        if (row.title.toLowerCase().includes(q)) return true;
+        if (row.category.toLowerCase().includes(q)) return true;
+        if (row.subCategory.toLowerCase().includes(q)) return true;
+        if ((row.categoryTags ?? []).some((t) => t.toLowerCase().includes(q))) return true;
+        if ((row.searchKeywords ?? row.tags ?? []).some((t) => t.toLowerCase().includes(q))) return true;
         return false;
-      if (tagFilters.length) {
-        const rowTags = new Set((row.categoryTags ?? []).filter(Boolean));
-        const hasAny = tagFilters.some((selectedTag) => rowTags.has(selectedTag));
-        if (!hasAny) return false;
-      }
-      if (!q) return true;
-      if (row.title.toLowerCase().includes(q)) return true;
-      if (row.category.toLowerCase().includes(q)) return true;
-      if (row.subCategory.toLowerCase().includes(q)) return true;
-      if ((row.categoryTags ?? []).some((t) => t.toLowerCase().includes(q))) return true;
-      if ((row.searchKeywords ?? row.tags ?? []).some((t) => t.toLowerCase().includes(q))) return true;
-      return false;
-    });
+      })
+      .sort(compareGalleryTitles);
   }, [items, deferredSearch, categoryFilter, subCategoryFilter, filterSubCategoryOptions, tagFilters]);
 
   useEffect(() => {

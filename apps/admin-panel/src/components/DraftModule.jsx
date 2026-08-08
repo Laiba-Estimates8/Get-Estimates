@@ -77,6 +77,18 @@ function normalizeDraftFilterText(value) {
   return String(value ?? "").trim().toLowerCase();
 }
 
+function compareDraftTitles(a, b) {
+  const titleCompare = String(a?.title ?? "").localeCompare(String(b?.title ?? ""), undefined, {
+    sensitivity: "base",
+    numeric: true,
+  });
+  if (titleCompare !== 0) return titleCompare;
+  return String(a?.id ?? "").localeCompare(String(b?.id ?? ""), undefined, {
+    sensitivity: "base",
+    numeric: true,
+  });
+}
+
 function draftPublishCategoryId(item) {
   if (isWindowsDraft(item)) return "windows";
   const storedCategoryId = String(item?.categoryId ?? "").trim();
@@ -408,48 +420,49 @@ export default function DraftModule() {
       selectedMainCategory?.label,
       ...selectedSubCategories.flatMap((cat) => [cat?.id, cat?.label]),
     );
-    return items.filter((item) => {
-      const itemCategoryTokens = draftCategoryTokens(
-        item.categoryId,
-        item.category,
-        item.categoryLabel,
-        item.subCategoryId,
-        item.subCategory,
-        item.subCategoryLabel,
-        item.tag,
-        ...(Array.isArray(item.tags) ? item.tags : []),
-      );
-      const selectedIsPromoted = HOMEOWNER_PROMOTED_CATEGORIES.some(
-        (category) => category.id === selectedCategory,
-      );
-      const matchesCategory =
-        selectedCategory === "all" ||
-        (selectedIsPromoted
-          ? rowMatchesHomeownerPromotedCategory(item, selectedCategory)
-          : [...selectedCategoryTokens].some((selected) => itemCategoryTokens.has(selected)));
+    return items
+      .filter((item) => {
+        const itemCategoryTokens = draftCategoryTokens(
+          item.categoryId,
+          item.category,
+          item.categoryLabel,
+          item.subCategoryId,
+          item.subCategory,
+          item.subCategoryLabel,
+          item.tag,
+          ...(Array.isArray(item.tags) ? item.tags : []),
+        );
+        const selectedIsPromoted = HOMEOWNER_PROMOTED_CATEGORIES.some(
+          (category) => category.id === selectedCategory,
+        );
+        const matchesCategory =
+          selectedCategory === "all" ||
+          (selectedIsPromoted
+            ? rowMatchesHomeownerPromotedCategory(item, selectedCategory)
+            : [...selectedCategoryTokens].some((selected) => itemCategoryTokens.has(selected)));
 
-      const q = searchQuery.toLowerCase().trim();
-      const searchable = [
-        item.title,
-        item.description,
-        item.descriptionText,
-        item.descriptionHtml,
-        item.category,
-        item.categoryId,
-        item.categoryLabel,
-        item.subCategory,
-        item.subCategoryId,
-        item.subCategoryLabel,
-        item.tag,
-        ...(Array.isArray(item.tags) ? item.tags : []),
-      ]
-        .map((part) => String(part ?? "").toLowerCase())
-        .join(" ");
-      const matchesSearch =
-        !q || searchable.includes(q);
+        const q = searchQuery.toLowerCase().trim();
+        const searchable = [
+          item.title,
+          item.description,
+          item.descriptionText,
+          item.descriptionHtml,
+          item.category,
+          item.categoryId,
+          item.categoryLabel,
+          item.subCategory,
+          item.subCategoryId,
+          item.subCategoryLabel,
+          item.tag,
+          ...(Array.isArray(item.tags) ? item.tags : []),
+        ]
+          .map((part) => String(part ?? "").toLowerCase())
+          .join(" ");
+        const matchesSearch = !q || searchable.includes(q);
 
-      return matchesCategory && matchesSearch;
-    });
+        return matchesCategory && matchesSearch;
+      })
+      .sort(compareDraftTitles);
   }, [items, selectedCategory, searchQuery, taxonomy]);
 
   const visibleDrafts = useMemo(
