@@ -6018,7 +6018,7 @@
 .inspiration-detail__hero-watermark img {
   width: min(36%, 220px);
   height: auto;
-  opacity: 0.28;
+  opacity: 0.10;
   filter: brightness(1.18) saturate(1.03);
 }
 
