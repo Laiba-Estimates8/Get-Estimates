@@ -1,9 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { FOOTER } from "../../data/furnitureDemo";
-import {
-  fetchInspirationProductDetails,
-  getFallbackInspirationGallery,
-} from "../../lib/inspirationGalleryApi";
+import { fetchInspirationProductDetails } from "../../lib/inspirationGalleryApi";
 import {
   getBreadcrumbStructuredData,
   getCreativeWorkStructuredData,
@@ -225,7 +222,6 @@ function FormattedDescription({ text, html }) {
 export function InspirationProductDetailsPage() {
   const [item, setItem] = useState(null);
   const [product, setProduct] = useState(null);
-  const [loading, setLoading] = useState(true);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [expanded, setExpanded] = useState(false);
   const [isPreviewOpen, setPreviewOpen] = useState(false);
@@ -241,14 +237,10 @@ export function InspirationProductDetailsPage() {
     let cancelled = false;
 
     const load = async () => {
-      try {
-        const result = await fetchInspirationProductDetails(itemId);
-        if (cancelled) return;
-        setItem(result.item);
-        setProduct(result.product);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
+      const result = await fetchInspirationProductDetails(itemId);
+      if (cancelled) return;
+      setItem(result.item);
+      setProduct(result.product);
     };
 
     load();
@@ -265,8 +257,7 @@ export function InspirationProductDetailsPage() {
     setPreviewOpen(false);
   }, [itemId]);
 
-  const fallbackItem = getFallbackInspirationGallery().find((entry) => entry.id === itemId) ?? null;
-  const displayItem = item ?? fallbackItem;
+  const displayItem = item;
   const images = useMemo(() => {
     if (product?.imageUrls?.length > 0) return product.imageUrls;
     if (displayItem?.galleryImageUrls?.length > 0) return displayItem.galleryImageUrls;
@@ -281,10 +272,10 @@ export function InspirationProductDetailsPage() {
     "";
 
   useEffect(() => {
-    if (previewRequested && !loading && images.length > 0) {
+    if (previewRequested && images.length > 0) {
       setPreviewOpen(true);
     }
-  }, [activeImageLocked, images.length, loading, previewRequested]);
+  }, [images.length, previewRequested]);
   const detailTags = useMemo(
     () => [...new Set([
       ...(displayItem?.tags ?? []),
@@ -315,7 +306,7 @@ export function InspirationProductDetailsPage() {
       : "Inspiration Design Details | Get Estimates";
     const description = detailDescription.slice(0, 155);
     const path = `/inspiration-gallery/details/${itemId ? `?id=${encodeURIComponent(itemId)}` : ""}`;
-    const image = images[0] || "/home-space-designer.jpg";
+    const image = images[0] || "";
 
     setSeo({
       title,
@@ -394,11 +385,7 @@ export function InspirationProductDetailsPage() {
     <div className="estimates-page inspiration-detail">
       <EstimatesNav currentPath="/inspiration-gallery/details" />
 
-      {loading && !displayItem ? (
-        <div className="inspiration-page__loading" aria-label="Loading product details">
-          <div className="inspiration-page__spinner" />
-        </div>
-      ) : !displayItem ? (
+      {!displayItem ? (
         <div className="inspiration-page__empty">
           <div className="inspiration-page__empty-icon">⌕</div>
           <h2>Design not found</h2>
@@ -657,3 +644,4 @@ export function InspirationProductDetailsPage() {
     </div>
   );
 }
+
