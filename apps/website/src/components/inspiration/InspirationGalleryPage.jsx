@@ -15,9 +15,9 @@ import {
 import { EstimatesNav } from "../estimates/EstimatesNav";
 
 const GALLERY_SEARCH_EVENT = "get-estimates:gallery-search";
-// Keep the first paint light, then stream more cards as the visitor approaches them.
-const INITIAL_RENDER_COUNT = 24;
-const RENDER_BATCH_SIZE = 24;
+// Keep the first row batches predictable, then append 18 more cards on scroll.
+const INITIAL_RENDER_COUNT = 18;
+const RENDER_BATCH_SIZE = 18;
 const CATEGORY_OPTIONS = [
   { id: "doors_gate", label: "Doors & Gates", hidden: true },
   { id: "main_gate", label: "Main Gates" },

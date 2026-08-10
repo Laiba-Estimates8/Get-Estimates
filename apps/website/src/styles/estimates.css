@@ -5566,18 +5566,16 @@
   to { transform: rotate(360deg); }
 }
 .inspiration-page__skeleton-grid {
-  column-width: clamp(180px, 18vw, 360px);
-  column-gap: clamp(12px, 1.6vw, 18px);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: clamp(12px, 1.6vw, 18px);
   min-height: 54vh;
 }
 .inspiration-page__skeleton-card {
   position: relative;
-  display: inline-block;
   width: 100%;
-  margin: 0 0 clamp(12px, 1.6vw, 18px);
   overflow: hidden;
   border-radius: 14px;
-  break-inside: avoid;
   background: #edf2ee;
   box-shadow: 0 16px 34px rgba(34, 43, 38, 0.08);
 }
@@ -5602,17 +5600,15 @@
   to { transform: translateX(100%); }
 }
 .inspiration-page__grid {
-  column-width: clamp(180px, 18vw, 360px);
-  column-gap: clamp(12px, 1.6vw, 18px);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: clamp(12px, 1.6vw, 18px);
 }
 .inspiration-page__card {
   position: relative;
-  display: inline-block;
   width: 100%;
-  margin: 0 0 clamp(12px, 1.6vw, 18px);
   overflow: hidden;
   border-radius: 14px;
-  break-inside: avoid;
   background: #eef1ed;
   box-shadow: 0 12px 26px rgba(20, 30, 24, 0.08);
   transition: transform .24s ease, box-shadow .24s ease;
@@ -5767,7 +5763,7 @@
 
   .inspiration-page__card,
   .inspiration-page__skeleton-card {
-    margin-bottom: 12px;
+    min-width: 0;
   }
 
   .inspiration-page__card-caption {
@@ -5784,7 +5780,7 @@
 @media (max-width: 359px) {
   .inspiration-page__skeleton-grid,
   .inspiration-page__grid {
-    column-width: 100%;
+    grid-template-columns: 1fr;
   }
 }
 .inspiration-page__empty {
