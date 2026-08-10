@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/website`.
 
 ## Latest Entries
 
+- [2026-08-10](./2026-08-10.md) - Made the centered inspiration detail watermark more transparent.
 - [2026-08-10](./2026-08-10.md) - Removed trailing scroll-reveal interpolation that could make homepage sections lag or flicker.
 - [2026-08-10](./2026-08-10.md) - Stabilized homepage scroll reveals by ignoring nested carousel scroll events.
 - [2026-08-10](./2026-08-10.md) - Kept masonry card heights while making new gallery products enter left-to-right in row order.
