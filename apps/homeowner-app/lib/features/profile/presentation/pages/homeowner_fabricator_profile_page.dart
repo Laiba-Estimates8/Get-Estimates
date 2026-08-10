@@ -97,10 +97,7 @@ class HomeOwnerFabricatorProfilePage extends StatelessWidget {
                       profile?.company,
                       fallbackCompany,
                     ]);
-                    final role = _firstNonEmpty([
-                      profile?.role,
-                      'Architect & Designer',
-                    ]);
+                    const role = 'Fabricator';
                     final city = _firstNonEmpty([profile?.city]);
                     final phone = _firstNonEmpty([profile?.phone]);
                     final email = _firstNonEmpty([profile?.email]);

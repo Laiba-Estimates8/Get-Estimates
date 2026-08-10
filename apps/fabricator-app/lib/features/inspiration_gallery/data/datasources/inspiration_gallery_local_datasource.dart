@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:app/features/inspiration_gallery/data/models/inspiration_gallery_item_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -7,13 +9,20 @@ class InspirationGalleryLocalDataSource {
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
 
-  static const _cachedGalleryItemsKey = 'inspiration.cachedGalleryItems.v2';
+  static const _cachedGalleryItemsKey = 'inspiration.cachedGalleryItems.v4';
   static const _cachedGallerySavedAtKey =
-      'inspiration.cachedGalleryItems.savedAt.v2';
+      'inspiration.cachedGalleryItems.savedAt.v4';
   static const _savedWishlistKey = 'inspiration.savedWishlist';
 
   final Duration cacheLifetime;
   final DateTime Function() _now;
+  final StreamController<List<InspirationGalleryItemModel>> _itemsController =
+      StreamController<List<InspirationGalleryItemModel>>.broadcast();
+
+  Stream<List<InspirationGalleryItemModel>> watchGalleryItems() async* {
+    yield await loadCachedGalleryItems(allowExpired: true);
+    yield* _itemsController.stream;
+  }
 
   Future<List<InspirationGalleryItemModel>> loadCachedGalleryItems({
     bool allowExpired = false,
@@ -44,6 +53,11 @@ class InspirationGalleryLocalDataSource {
       _cachedGallerySavedAtKey,
       _now().millisecondsSinceEpoch,
     );
+    if (!_itemsController.isClosed) {
+      _itemsController.add(
+        List<InspirationGalleryItemModel>.unmodifiable(items),
+      );
+    }
   }
 
   Future<Map<String, String>> loadWishlist() async {

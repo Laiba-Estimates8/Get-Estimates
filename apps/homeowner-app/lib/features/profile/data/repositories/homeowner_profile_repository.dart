@@ -411,11 +411,9 @@ class HomeownerProfileRepository implements HomeownerProfileRepositoryContract {
           map['vendorCompany'],
           fallbackCompany,
         ]),
-        role: _firstNonEmpty([
-          map['profession'],
-          map['trade'],
-          map['roleLabel'],
-        ], fallback: 'Architect & Designer'),
+        // This route represents a Fabricator public profile. Do not expose
+        // legacy profession labels such as "Architect & Designer" here.
+        role: 'Fabricator',
         city: _firstNonEmpty([
           map['city'],
           map['businessLocation'],

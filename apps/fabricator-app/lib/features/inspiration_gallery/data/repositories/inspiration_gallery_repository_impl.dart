@@ -6,12 +6,22 @@ import 'package:app/features/inspiration_gallery/data/datasources/inspiration_ga
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_item.dart';
 import 'package:app/features/inspiration_gallery/domain/repositories/inspiration_gallery_repository.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class InspirationGalleryRepositoryImpl implements InspirationGalleryRepository {
   InspirationGalleryRepositoryImpl(this._remote, this._local);
 
+  static const Duration cacheStaleAfter = Duration(hours: 6);
+
   final InspirationGalleryRemoteDataSource _remote;
   final InspirationGalleryLocalDataSource _local;
+  Future<void>? _refreshInFlight;
+
+  @override
+  Stream<List<InspirationGalleryItem>> watchGalleryItems() =>
+      _local.watchGalleryItems().map(
+        (items) => items.map((item) => item.toEntity()).toList(growable: false),
+      );
 
   @override
   Future<Result<List<InspirationGalleryItem>>> loadGallery({
@@ -19,7 +29,9 @@ class InspirationGalleryRepositoryImpl implements InspirationGalleryRepository {
   }) async {
     try {
       if (!forceRefresh) {
-        final cached = await _local.loadCachedGalleryItems();
+        // Show the last complete catalog immediately; stale data is replaced
+        // through refreshGalleryItems and the local stream.
+        final cached = await _local.loadCachedGalleryItems(allowExpired: true);
         if (cached.isNotEmpty) {
           return Success(
             cached.map((item) => item.toEntity()).toList(growable: false),
@@ -43,6 +55,42 @@ class InspirationGalleryRepositoryImpl implements InspirationGalleryRepository {
       } catch (_) {}
       return ResultFailure(_mapFailure(error));
     }
+  }
+
+  @override
+  Future<bool> isCacheStale() async {
+    final preferences = await SharedPreferences.getInstance();
+    final savedAtMs = preferences.getInt(
+      'inspiration.cachedGalleryItems.savedAt.v4',
+    );
+    if (savedAtMs == null) return true;
+    return DateTime.now().difference(
+          DateTime.fromMillisecondsSinceEpoch(savedAtMs),
+        ) >
+        cacheStaleAfter;
+  }
+
+  @override
+  Future<void> refreshGalleryItems({bool forceRefresh = false}) async {
+    final existing = _refreshInFlight;
+    if (existing != null) {
+      await existing;
+      return;
+    }
+    if (!forceRefresh && !await isCacheStale()) return;
+
+    final refresh = _refreshRemoteGallery();
+    _refreshInFlight = refresh;
+    try {
+      await refresh;
+    } finally {
+      if (identical(_refreshInFlight, refresh)) _refreshInFlight = null;
+    }
+  }
+
+  Future<void> _refreshRemoteGallery() async {
+    final remoteItems = await _remote.loadGallery(forceRefresh: true);
+    await _local.saveCachedGalleryItems(remoteItems);
   }
 
   @override

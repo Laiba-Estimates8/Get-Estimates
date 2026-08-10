@@ -10,10 +10,12 @@ class InspirationGalleryRemoteDataSource {
 
   static const Duration sessionCacheTtl = Duration(minutes: 5);
   static const Duration _fetchTimeout = Duration(seconds: 30);
-  static const int _fallbackBroadReadLimit = 2000;
+  static const int _fallbackBroadReadLimit = 240;
+  static const int _pageSize = 500;
 
   List<InspirationGalleryItemModel>? _cachedItems;
   DateTime? _cachedItemsAt;
+  Future<List<InspirationGalleryItemModel>>? _loadInFlight;
 
   Future<List<InspirationGalleryItemModel>> loadGallery({
     bool forceRefresh = false,
@@ -25,7 +27,23 @@ class InspirationGalleryRemoteDataSource {
       return _cachedItems!;
     }
 
-    final galleryDocs = await _fetchActiveDocuments('inspiration_gallery');
+    if (_loadInFlight != null) return _loadInFlight!;
+    final load = _loadGalleryFromFirestore();
+    _loadInFlight = load;
+    try {
+      return await load;
+    } finally {
+      if (identical(_loadInFlight, load)) _loadInFlight = null;
+    }
+  }
+
+  Future<List<InspirationGalleryItemModel>> _loadGalleryFromFirestore() async {
+    final sourceDocs =
+        await Future.wait<List<QueryDocumentSnapshot<Map<String, dynamic>>>>([
+          _fetchActiveDocuments('inspiration_gallery'),
+          _fetchActiveDocuments('products'),
+        ]);
+    final galleryDocs = sourceDocs[0];
     final galleryItems = galleryDocs
         .map(
           (doc) => mapInspirationGalleryDocument(
@@ -42,7 +60,7 @@ class InspirationGalleryRemoteDataSource {
         .where((id) => id.isNotEmpty)
         .toSet();
 
-    final productDocs = await _fetchActiveDocuments('products');
+    final productDocs = sourceDocs[1];
     final productItems = productDocs
         .map(
           (doc) => mapInspirationGalleryDocument(
@@ -82,20 +100,43 @@ class InspirationGalleryRemoteDataSource {
 
     final collection = _firestore.collection(collectionName);
     try {
-      final snapshot = await collection
-          .where('status', isEqualTo: 'active')
-          .get()
-          .timeout(_fetchTimeout);
-      var docs = snapshot.docs.toList(growable: false);
+      final activeQuery = collection.where('status', isEqualTo: 'active');
+      final docs = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+      DocumentSnapshot<Map<String, dynamic>>? lastDocument;
+      while (true) {
+        var pageQuery = activeQuery.limit(_pageSize);
+        if (lastDocument != null) {
+          pageQuery = pageQuery.startAfterDocument(lastDocument);
+        }
+        final snapshot = await pageQuery.get().timeout(_fetchTimeout);
+        if (snapshot.docs.isEmpty) break;
+        docs.addAll(snapshot.docs);
+        lastDocument = snapshot.docs.last;
+        if (snapshot.docs.length < _pageSize) break;
+      }
       if (docs.isEmpty) {
         final broad = await collection
             .limit(_fallbackBroadReadLimit)
             .get()
             .timeout(_fetchTimeout);
-        docs = broad.docs
-            .where((doc) => isActiveForGallery(doc.data()))
-            .toList(growable: false);
+        docs.addAll(broad.docs.where((doc) => isActiveForGallery(doc.data())));
       }
+      docs.sort(compareNewestFirst);
+      return List<QueryDocumentSnapshot<Map<String, dynamic>>>.unmodifiable(
+        docs,
+      );
+    } on FirebaseException catch (error) {
+      if (error.code == 'permission-denied' ||
+          error.code == 'unauthenticated') {
+        rethrow;
+      }
+      final broad = await collection
+          .limit(_fallbackBroadReadLimit)
+          .get()
+          .timeout(_fetchTimeout);
+      final docs = broad.docs
+          .where((doc) => isActiveForGallery(doc.data()))
+          .toList(growable: false);
       docs.sort(compareNewestFirst);
       return docs;
     } catch (_) {

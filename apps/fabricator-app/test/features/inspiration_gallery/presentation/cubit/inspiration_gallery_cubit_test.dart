@@ -158,4 +158,67 @@ void main() {
 
     await cubit.close();
   });
+
+  test('available tag filters are scoped to the selected category', () async {
+    when(
+      () => watchWishlist(),
+    ).thenAnswer((_) => Stream.value(const InspirationWishlistState()));
+    when(() => loadGallery()).thenAnswer(
+      (_) async => const Success([
+        InspirationGalleryItem(
+          id: 'legacy-main-gate',
+          title: 'Legacy Main Gate',
+          tag: 'Custom Matte',
+          allTags: ['Custom Matte'],
+          displayTags: ['Custom Matte'],
+          description: 'A',
+          category: 'Doors & Gate',
+          categoryId: 'doors_gate',
+          subCategory: 'Main Gate',
+          subCategoryId: 'main_gate',
+          imageUrl: 'https://example.com/gate.jpg',
+        ),
+        InspirationGalleryItem(
+          id: 'kitchen',
+          title: 'Kitchen Cabinets',
+          tag: 'Pantry',
+          allTags: ['home_category:kitchen_cabinets', 'Pantry'],
+          displayTags: ['Pantry'],
+          description: 'B',
+          category: 'Kitchen Cabinets',
+          categoryId: 'kitchen_cabinets',
+          subCategory: '',
+          subCategoryId: '',
+          imageUrl: 'https://example.com/kitchen.jpg',
+        ),
+      ]),
+    );
+
+    final cubit = InspirationGalleryCubit(
+      const BuildInspirationGalleryRouteContextUseCase(),
+      const BuildInspirationGalleryViewUseCase(),
+      const BuildInspirationProductDetailsRouteArgsUseCase(),
+      loadGallery,
+      watchWishlist,
+      toggleWishlist,
+    );
+
+    await cubit.initialize(const InspirationGalleryRoutePayload());
+    await Future<void>.delayed(Duration.zero);
+
+    expect(cubit.availableTagsForScope(), isEmpty);
+
+    final gateTags = cubit.availableTagsForScope(categoryId: 'main_gate');
+    expect(gateTags, containsAll(['Modern Gate', 'Laser Cut', 'Custom Matte']));
+    expect(gateTags, isNot(contains('Kitchen Cabinets')));
+    expect(gateTags, isNot(contains('Pantry')));
+
+    final kitchenTags = cubit.availableTagsForScope(
+      categoryId: 'kitchen_cabinets',
+    );
+    expect(kitchenTags, containsAll(['Kitchen Cabinets', 'Pantry']));
+    expect(kitchenTags, isNot(contains('Modern Gate')));
+
+    await cubit.close();
+  });
 }

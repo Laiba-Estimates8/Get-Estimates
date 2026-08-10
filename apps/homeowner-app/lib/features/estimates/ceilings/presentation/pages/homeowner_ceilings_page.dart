@@ -37,7 +37,6 @@ class _HomeOwnerCeilingsPageState extends State<HomeOwnerCeilingsPage> {
   List<_CeilingRoomItem> _rooms = List<_CeilingRoomItem>.from(
     _defaultCeilingRoomItems,
   );
-  bool _loadingRooms = true;
 
   static const List<_CeilingRoomItem> _defaultCeilingRoomItems = [
     _CeilingRoomItem(
@@ -156,7 +155,6 @@ class _HomeOwnerCeilingsPageState extends State<HomeOwnerCeilingsPage> {
       if (!mounted) return;
       setState(() {
         _rooms = merged;
-        _loadingRooms = false;
       });
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -170,8 +168,7 @@ class _HomeOwnerCeilingsPageState extends State<HomeOwnerCeilingsPage> {
         );
       });
     } catch (_) {
-      if (!mounted) return;
-      setState(() => _loadingRooms = false);
+      // Keep the bundled defaults when the remote category config is unavailable.
     }
   }
 
