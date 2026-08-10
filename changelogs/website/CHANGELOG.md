@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/website`.
 
 ## Latest Entries
 
+- [2026-08-10](./2026-08-10.md) - Made the Inspiration Gallery progressively load card metadata and smaller visible image batches.
 - [2026-08-10](./2026-08-10.md) - Tightened the website navbar so the logo sits slightly farther left and the menu stays on one responsive row.
 - [2026-08-10](./2026-08-10.md) - Refreshed the floating chatbot UI with a cleaner green-and-amber color theme and corrected control text rendering.
 - [2026-08-03](./2026-08-03.md) - Separated visible category tags from search-only inspiration keywords.
