@@ -5602,17 +5602,21 @@
   to { transform: translateX(100%); }
 }
 .inspiration-page__grid {
-  column-width: clamp(180px, 18vw, 360px);
-  column-gap: clamp(12px, 1.6vw, 18px);
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: clamp(12px, 1.6vw, 18px);
+}
+.inspiration-page__masonry-column {
+  display: grid;
+  align-content: start;
+  gap: clamp(12px, 1.6vw, 18px);
+  min-width: 0;
 }
 .inspiration-page__card {
   position: relative;
-  display: inline-block;
   width: 100%;
-  margin: 0 0 clamp(12px, 1.6vw, 18px);
   overflow: hidden;
   border-radius: 14px;
-  break-inside: avoid;
   background: #eef1ed;
   box-shadow: 0 12px 26px rgba(20, 30, 24, 0.08);
   transition: transform .24s ease, box-shadow .24s ease;
@@ -5732,6 +5736,30 @@
   transform: translateY(0);
 }
 
+@media (max-width: 1279px) {
+  .inspiration-page__grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 959px) {
+  .inspiration-page__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 679px) {
+  .inspiration-page__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 419px) {
+  .inspiration-page__grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 959px) {
   .inspiration-page__shell {
     padding-inline: clamp(14px, 4vw, 22px);
@@ -5767,7 +5795,7 @@
 
   .inspiration-page__card,
   .inspiration-page__skeleton-card {
-    margin-bottom: 12px;
+    min-width: 0;
   }
 
   .inspiration-page__card-caption {
@@ -5784,7 +5812,7 @@
 @media (max-width: 359px) {
   .inspiration-page__skeleton-grid,
   .inspiration-page__grid {
-    column-width: 100%;
+    grid-template-columns: 1fr;
   }
 }
 .inspiration-page__empty {

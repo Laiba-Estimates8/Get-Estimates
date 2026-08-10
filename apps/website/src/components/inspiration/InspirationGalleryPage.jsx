@@ -18,6 +18,14 @@ const GALLERY_SEARCH_EVENT = "get-estimates:gallery-search";
 // Keep the first row batches predictable, then append 18 more cards on scroll.
 const INITIAL_RENDER_COUNT = 18;
 const RENDER_BATCH_SIZE = 18;
+function getMasonryColumnCount() {
+  if (typeof window === "undefined") return 1;
+  if (window.innerWidth >= 1280) return 5;
+  if (window.innerWidth >= 960) return 4;
+  if (window.innerWidth >= 680) return 3;
+  if (window.innerWidth >= 420) return 2;
+  return 1;
+}
 const CATEGORY_OPTIONS = [
   { id: "doors_gate", label: "Doors & Gates", hidden: true },
   { id: "main_gate", label: "Main Gates" },
@@ -280,6 +288,7 @@ export function InspirationGalleryPage() {
   const [loadedImageIds, setLoadedImageIds] = useState(() => new Set());
   const [imageRatios, setImageRatios] = useState({});
   const [visibleCount, setVisibleCount] = useState(INITIAL_RENDER_COUNT);
+  const [masonryColumnCount, setMasonryColumnCount] = useState(getMasonryColumnCount);
   const loadMoreRef = useRef(null);
   const [locationSignature, setLocationSignature] = useState(() =>
     typeof window === "undefined" ? "" : `${window.location.pathname}${window.location.search}`,
@@ -289,6 +298,12 @@ export function InspirationGalleryPage() {
   const detailsOpenTimerRef = useRef(null);
   useEffect(() => {
     window.scrollTo(0, 0);
+  }, []);
+
+  useEffect(() => {
+    const updateMasonryColumns = () => setMasonryColumnCount(getMasonryColumnCount());
+    window.addEventListener("resize", updateMasonryColumns);
+    return () => window.removeEventListener("resize", updateMasonryColumns);
   }, []);
 
   useEffect(() => () => {
@@ -518,6 +533,12 @@ export function InspirationGalleryPage() {
     () => filteredItems.slice(0, visibleCount),
     [filteredItems, visibleCount],
   );
+
+  const masonryColumns = useMemo(() => {
+    const columns = Array.from({ length: masonryColumnCount }, () => []);
+    visibleItems.forEach((item, index) => columns[index % masonryColumnCount].push(item));
+    return columns;
+  }, [masonryColumnCount, visibleItems]);
 
   useEffect(() => {
     setVisibleCount(INITIAL_RENDER_COUNT);
@@ -924,57 +945,61 @@ export function InspirationGalleryPage() {
             </div>
           ) : (
             <div className="inspiration-page__grid">
-              {visibleItems.map((item, index) => {
-                const imageKey = item.documentId ?? item.id;
-                const imageLoaded = loadedImageIds.has(imageKey);
-                return (
-                  <article
-                    key={item.id}
-                    className={`inspiration-page__card${imageLoaded ? " inspiration-page__card--loaded" : " inspiration-page__card--loading"}`}
-                    style={imageRatios[imageKey] ? { "--inspiration-card-ratio": imageRatios[imageKey] } : undefined}
-                  >
-                    <button
-                      type="button"
-                      className="inspiration-page__card-hitarea"
-                      aria-label={`Open ${item.title}`}
-                      onClick={() => scheduleOpenDetails(item.documentId ?? item.id)}
-                      onDoubleClick={(event) =>
-                        openDetailsPreview(event, item.documentId ?? item.id)
-                      }
-                      onContextMenu={(event) => event.preventDefault()}
-                      onDragStart={(event) => event.preventDefault()}
-                    >
-                      <img
-                        className="inspiration-page__card-media"
-                        src={item.imageUrl}
-                        alt=""
-                        loading={index < 4 ? "eager" : "lazy"}
-                        fetchPriority={index < 4 ? "high" : "auto"}
-                        decoding="async"
-                        draggable="false"
-                        onLoad={(event) => markGalleryImageLoaded(imageKey, event)}
-                        onError={(event) => {
-                          if (
-                            item.fallbackImageUrl &&
-                            event.currentTarget.src !== item.fallbackImageUrl
-                          ) {
-                            event.currentTarget.src = item.fallbackImageUrl;
-                            return;
+              {masonryColumns.map((column, columnIndex) => (
+                <div className="inspiration-page__masonry-column" key={columnIndex}>
+                  {column.map((item, index) => {
+                    const imageKey = item.documentId ?? item.id;
+                    const imageLoaded = loadedImageIds.has(imageKey);
+                    return (
+                      <article
+                        key={item.id}
+                        className={`inspiration-page__card${imageLoaded ? " inspiration-page__card--loaded" : " inspiration-page__card--loading"}`}
+                        style={imageRatios[imageKey] ? { "--inspiration-card-ratio": imageRatios[imageKey] } : undefined}
+                      >
+                        <button
+                          type="button"
+                          className="inspiration-page__card-hitarea"
+                          aria-label={`Open ${item.title}`}
+                          onClick={() => scheduleOpenDetails(item.documentId ?? item.id)}
+                          onDoubleClick={(event) =>
+                            openDetailsPreview(event, item.documentId ?? item.id)
                           }
-                          markGalleryImageLoaded(imageKey, event);
-                        }}
-                        onContextMenu={(event) => event.preventDefault()}
-                        onDragStart={(event) => event.preventDefault()}
-                      />
-                      <div className="inspiration-page__card-overlay" />
-                      <div className="inspiration-page__card-caption">
-                        <span>{item.primaryTag || item.subCategoryLabel || item.categoryLabel || "Design"}</span>
-                        <strong>{item.title}</strong>
-                      </div>
-                    </button>
-                  </article>
-                );
-              })}
+                          onContextMenu={(event) => event.preventDefault()}
+                          onDragStart={(event) => event.preventDefault()}
+                        >
+                          <img
+                            className="inspiration-page__card-media"
+                            src={item.imageUrl}
+                            alt=""
+                            loading={index === 0 ? "eager" : "lazy"}
+                            fetchPriority={index === 0 ? "high" : "auto"}
+                            decoding="async"
+                            draggable="false"
+                            onLoad={(event) => markGalleryImageLoaded(imageKey, event)}
+                            onError={(event) => {
+                              if (
+                                item.fallbackImageUrl &&
+                                event.currentTarget.src !== item.fallbackImageUrl
+                              ) {
+                                event.currentTarget.src = item.fallbackImageUrl;
+                                return;
+                              }
+                              markGalleryImageLoaded(imageKey, event);
+                            }}
+                            onContextMenu={(event) => event.preventDefault()}
+                            onDragStart={(event) => event.preventDefault()}
+                          />
+                          <div className="inspiration-page__card-overlay" />
+                          <div className="inspiration-page__card-caption">
+                            <span>{item.primaryTag || item.subCategoryLabel || item.categoryLabel || "Design"}</span>
+                            <strong>{item.title}</strong>
+                          </div>
+                        </button>
+                      </article>
+                    );
+                  })}
+                </div>
+              ))}
             </div>
           )}
           {visibleCount < filteredItems.length ? (
