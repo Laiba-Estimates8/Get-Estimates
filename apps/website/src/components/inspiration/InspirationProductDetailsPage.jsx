@@ -222,6 +222,8 @@ function FormattedDescription({ text, html }) {
 export function InspirationProductDetailsPage() {
   const [item, setItem] = useState(null);
   const [product, setProduct] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [expanded, setExpanded] = useState(false);
   const [isPreviewOpen, setPreviewOpen] = useState(false);
@@ -237,10 +239,23 @@ export function InspirationProductDetailsPage() {
     let cancelled = false;
 
     const load = async () => {
-      const result = await fetchInspirationProductDetails(itemId);
-      if (cancelled) return;
-      setItem(result.item);
-      setProduct(result.product);
+      setLoading(true);
+      setLoadError("");
+      try {
+        const result = await fetchInspirationProductDetails(itemId);
+        if (cancelled) return;
+        setItem(result.item);
+        setProduct(result.product);
+        if (!result.item) setLoadError("This inspiration design could not be loaded.");
+      } catch (error) {
+        if (cancelled) return;
+        setItem(null);
+        setProduct(null);
+        setLoadError("We could not load this inspiration design. Please try again.");
+        console.error("Failed to load inspiration product details", error);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
     };
 
     load();
@@ -385,11 +400,16 @@ export function InspirationProductDetailsPage() {
     <div className="estimates-page inspiration-detail">
       <EstimatesNav currentPath="/inspiration-gallery/details" />
 
-      {!displayItem ? (
+      {loading ? (
+        <div className="inspiration-page__loading" aria-live="polite" aria-busy="true">
+          <div className="inspiration-page__spinner" aria-hidden="true" />
+          <p>Loading design details...</p>
+        </div>
+      ) : !displayItem ? (
         <div className="inspiration-page__empty">
           <div className="inspiration-page__empty-icon">⌕</div>
           <h2>Design not found</h2>
-          <p>This inspiration item could not be loaded.</p>
+          <p>{loadError || "This inspiration item could not be loaded."}</p>
         </div>
       ) : (
         <>
