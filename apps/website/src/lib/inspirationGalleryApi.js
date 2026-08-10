@@ -1,43 +1,21 @@
 import { INSPIRATION_GALLERY as FALLBACK_GALLERY } from "../data/furnitureDemo";
 
-const ACTIVE_DOCS_CACHE_TTL_MS = 10 * 60 * 1000;
-const GALLERY_REVALIDATE_INTERVAL_MS = 3 * 1000;
-const GALLERY_SCAN_PAGE_SIZE = 1000;
+const GALLERY_REVALIDATE_INTERVAL_MS = 5 * 60 * 1000;
+const INITIAL_GALLERY_PAGE_SIZE = 120;
+const GALLERY_SCAN_PAGE_SIZE = 300;
+const BACKGROUND_SCAN_DELAY_MS = 1200;
 const DEFAULT_FIREBASE_PROJECT_ID = "get-estimates-pk";
 const DEFAULT_FIREBASE_WEB_API_KEY = "AIzaSyBX7GXW_JgTvpFjNcbnLi0OTCQGdozXJgM";
-const GALLERY_FIELD_MASKS = [
+// Gallery cards only need lightweight list data. Product descriptions, full
+// image arrays, and markup assets are fetched from the document details route.
+const GALLERY_CARD_FIELD_MASKS = [
   "status",
   "updatedAt",
   "imageCode",
   "imageUrl",
-  "photoUrl",
   "thumbnailUrl",
-  "url",
-  "image",
-  "src",
-  "previewUrl",
-  "primaryImageUrl",
-  "mainImageUrl",
-  "mainViewUrl",
-  "main_view",
-  "markupUrl",
-  "markupImageUrl",
-  "markupImageUrls",
-  "markedImageUrl",
-  "markedImageUrls",
-  "watermarkUrl",
-  "watermarkImageUrl",
-  "markupImages",
-  "galleryImageUrls",
-  "imageUrls",
-  "imageCodes",
-  "images",
-  "imageRoles",
   "title",
   "name",
-  "description",
-  "descriptionText",
-  "descriptionHtml",
   "tags",
   "searchKeywords",
   "categoryTags",
@@ -50,14 +28,30 @@ const GALLERY_FIELD_MASKS = [
   "productId",
   "targetApps",
 ];
+const PRODUCT_CARD_FIELD_MASKS = [
+  ...GALLERY_CARD_FIELD_MASKS,
+  "photoUrl",
+  "url",
+  "image",
+  "src",
+  "previewUrl",
+  "primaryImageUrl",
+  "mainImageUrl",
+  "mainViewUrl",
+  "main_view",
+  "galleryImageUrls",
+  "imageUrls",
+  "imageCodes",
+  "images",
+  "imageRoles",
+  "description",
+  "descriptionText",
+];
 
 let cachedGalleryResult = null;
 let cachedGalleryAt = 0;
 let galleryFetchInFlight = null;
 let galleryRefreshInFlight = null;
-let productHydrationInFlight = null;
-let productsHydratedAt = 0;
-let cachedProductDocs = [];
 const gallerySubscribers = new Set();
 
 function readEnv(name) {
@@ -417,7 +411,7 @@ function heroAndFallbackForGalleryTile(fields, galleryImageUrls) {
   const fullSize = galleryImageUrls[0] ?? resolvePrimaryImageUri(fields);
 
   if (fullSize && thumbnail && thumbnail !== fullSize) {
-    return { displayUri: fullSize, fallbackUri: thumbnail };
+    return { displayUri: thumbnail, fallbackUri: fullSize };
   }
 
   return { displayUri: fullSize, fallbackUri: "" };
@@ -456,14 +450,20 @@ function sortGalleryDocs(docs) {
 
 /// Reads every page from inspiration_gallery, then keeps active or legacy
 /// empty-status rows. This avoids dropping older docs because of fixed limits.
-async function fetchCollectionDocuments(projectId, apiKey, collectionId) {
+async function fetchCollectionDocuments(
+  projectId,
+  apiKey,
+  collectionId,
+  { onFirstPage, fieldMasks = GALLERY_CARD_FIELD_MASKS } = {},
+) {
   const docs = [];
   let pageToken = "";
+  let pageSize = INITIAL_GALLERY_PAGE_SIZE;
 
   do {
     const pageTokenParam = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : "";
     const endpoint =
-      `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${collectionId}?pageSize=${GALLERY_SCAN_PAGE_SIZE}${pageTokenParam}${fieldMaskQuery(GALLERY_FIELD_MASKS)}&key=${apiKey}`;
+      `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${collectionId}?pageSize=${pageSize}${pageTokenParam}${fieldMaskQuery(fieldMasks)}&key=${apiKey}`;
 
     const response = await fetch(endpoint);
     if (!response.ok) {
@@ -471,15 +471,31 @@ async function fetchCollectionDocuments(projectId, apiKey, collectionId) {
     }
 
     const payload = await response.json();
-    docs.push(...(payload.documents ?? []));
+    const pageDocs = payload.documents ?? [];
+    docs.push(...pageDocs);
     pageToken = payload.nextPageToken ?? "";
+    if (docs.length === pageDocs.length && pageDocs.length > 0) {
+      onFirstPage?.(pageDocs);
+      if (pageToken) {
+        await new Promise((resolve) => setTimeout(resolve, BACKGROUND_SCAN_DELAY_MS));
+      }
+    }
+    pageSize = GALLERY_SCAN_PAGE_SIZE;
   } while (pageToken);
 
   return docs;
 }
 
-async function fetchActiveGalleryDocuments(projectId, apiKey) {
-  const docs = await fetchCollectionDocuments(projectId, apiKey, "inspiration_gallery");
+async function fetchActiveGalleryDocuments(projectId, apiKey, onFirstPage) {
+  const docs = await fetchCollectionDocuments(projectId, apiKey, "inspiration_gallery", {
+    onFirstPage: (pageDocs) => {
+      const activeDocs = pageDocs.filter((doc) => {
+        const status = doc?.fields?.status?.stringValue;
+        return isActiveForGallery({ status });
+      });
+      if (activeDocs.length > 0) onFirstPage?.(activeDocs);
+    },
+  });
 
   return docs.filter((doc) => {
     const status = doc?.fields?.status?.stringValue;
@@ -488,7 +504,9 @@ async function fetchActiveGalleryDocuments(projectId, apiKey) {
 }
 
 async function fetchActiveProductDocuments(projectId, apiKey) {
-  const docs = await fetchCollectionDocuments(projectId, apiKey, "products");
+  const docs = await fetchCollectionDocuments(projectId, apiKey, "products", {
+    fieldMasks: PRODUCT_CARD_FIELD_MASKS,
+  });
 
   return docs.filter((doc) => {
     const status = doc?.fields?.status?.stringValue;
@@ -652,7 +670,8 @@ function mapProductGalleryDocument(doc, index) {
   const productId = doc.name?.split("/").pop() ?? `product-${index}`;
   const galleryImageUrls = collectImageUris(fields);
   const markupImageUrlsByImage = collectMarkupUris(fields, galleryImageUrls);
-  if (galleryImageUrls.length === 0) return null;
+  const hero = heroAndFallbackForGalleryTile(fields, galleryImageUrls);
+  if (!hero.displayUri) return null;
 
   const rawTags = readStringList(fields.tags);
   const searchKeywords = readStringList(fields.searchKeywords);
@@ -686,8 +705,8 @@ function mapProductGalleryDocument(doc, index) {
     descriptionText,
     descriptionHtml: normalizeDescriptionHtml(fields.descriptionHtml, descriptionText),
     status: (fields.status ?? "").toString().trim(),
-    imageUrl: galleryImageUrls[0],
-    fallbackImageUrl: "",
+    imageUrl: hero.displayUri,
+    fallbackImageUrl: hero.fallbackUri,
     galleryImageUrls,
     markupImageUrlsByImage,
     categoryId,
@@ -753,24 +772,7 @@ export function getInspirationGalleryConfig() {
   };
 }
 
-async function loadInspirationGallery(includeProducts = false) {
-  const { projectId, apiKey } = getInspirationGalleryConfig();
-
-  if (!projectId || !apiKey) {
-    return {
-      items: getFallbackInspirationGallery(),
-      source: "fallback",
-      error: "Missing Firebase env configuration.",
-    };
-  }
-
-  // The authoritative gallery collection is loaded first. The much larger
-  // legacy products collection is merged only after first content is visible.
-  const galleryDocs = await fetchActiveGalleryDocuments(projectId, apiKey);
-  if (includeProducts) {
-    cachedProductDocs = await fetchActiveProductDocuments(projectId, apiKey).catch(() => cachedProductDocs);
-  }
-  const productDocs = cachedProductDocs;
+function buildGalleryResult(galleryDocs, productDocs = [], complete = true) {
   const rawDocs = sortGalleryDocs(galleryDocs);
   const rawProductDocs = sortGalleryDocs(productDocs);
 
@@ -787,7 +789,6 @@ async function loadInspirationGallery(includeProducts = false) {
     ...galleryItems,
     ...productItems,
   ]);
-
   const interleaved = interleaveByCategory(
     visibleItems,
     (item) => item.categoryId?.trim() || item.categoryLabel?.trim(),
@@ -797,7 +798,33 @@ async function loadInspirationGallery(includeProducts = false) {
     items: interleaved.length > 0 ? interleaved : getFallbackInspirationGallery(),
     source: interleaved.length > 0 ? "firebase" : "fallback",
     error: interleaved.length > 0 ? "" : "No published inspiration gallery items were returned.",
+    complete,
   };
+}
+
+async function loadInspirationGallery({ onFirstPage } = {}) {
+  const { projectId, apiKey } = getInspirationGalleryConfig();
+
+  if (!projectId || !apiKey) {
+    return {
+      items: getFallbackInspirationGallery(),
+      source: "fallback",
+      error: "Missing Firebase env configuration.",
+    };
+  }
+
+  const galleryDocs = await fetchActiveGalleryDocuments(projectId, apiKey, (firstPageDocs) => {
+    onFirstPage?.(buildGalleryResult(firstPageDocs, [], false));
+  });
+
+  if (galleryDocs.length > 0) {
+    return buildGalleryResult(galleryDocs);
+  }
+
+  // Products are a compatibility fallback only. Scanning them alongside a
+  // healthy authoritative gallery competes with visible image downloads.
+  const productDocs = await fetchActiveProductDocuments(projectId, apiKey).catch(() => []);
+  return buildGalleryResult([], productDocs);
 }
 
 function publishGalleryResult(result) {
@@ -813,31 +840,42 @@ function publishGalleryResult(result) {
   return result;
 }
 
-function hydrateLegacyProductsInBackground() {
-  if (productHydrationInFlight || Date.now() - productsHydratedAt < ACTIVE_DOCS_CACHE_TTL_MS) return;
-  const galleryVersionAtStart = cachedGalleryAt;
-  productHydrationInFlight = loadInspirationGallery(true)
-    .then((result) => {
-      productsHydratedAt = Date.now();
-      if (cachedGalleryAt !== galleryVersionAtStart) {
-        revalidateGalleryInBackground();
-        return cachedGalleryResult;
-      }
-      return publishGalleryResult(result);
-    })
-    .catch(() => cachedGalleryResult)
-    .finally(() => {
-      productHydrationInFlight = null;
-    });
+function preservePublishedOrder(result) {
+  if (result.source !== "firebase" || cachedGalleryResult?.source !== "firebase") {
+    return result;
+  }
+
+  const nextItemsById = new Map(
+    result.items.map((item) => [item.documentId ?? item.id, item]),
+  );
+  const orderedItems = [];
+  const seen = new Set();
+
+  for (const currentItem of cachedGalleryResult.items) {
+    const key = currentItem.documentId ?? currentItem.id;
+    const nextItem = nextItemsById.get(key);
+    if (!nextItem || seen.has(key)) continue;
+    seen.add(key);
+    orderedItems.push(nextItem);
+  }
+
+  for (const item of result.items) {
+    const key = item.documentId ?? item.id;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    orderedItems.push(item);
+  }
+
+  return { ...result, items: orderedItems };
 }
 
 function revalidateGalleryInBackground() {
   if (galleryRefreshInFlight) return;
-  galleryRefreshInFlight = loadInspirationGallery(false)
+  galleryRefreshInFlight = loadInspirationGallery()
     .then((result) => {
-      publishGalleryResult(result);
-      hydrateLegacyProductsInBackground();
-      return result;
+      const orderedResult = preservePublishedOrder(result);
+      publishGalleryResult(orderedResult);
+      return orderedResult;
     })
     .catch(() => cachedGalleryResult)
     .finally(() => {
@@ -864,16 +902,36 @@ export async function fetchInspirationGallery() {
     return galleryFetchInFlight;
   }
 
-  galleryFetchInFlight = loadInspirationGallery(false)
-    .then((result) => {
+  let resolveInitial;
+  let rejectInitial;
+  galleryFetchInFlight = new Promise((resolve, reject) => {
+    resolveInitial = resolve;
+    rejectInitial = reject;
+  });
+
+  let initialPublished = false;
+  galleryRefreshInFlight = loadInspirationGallery({
+    onFirstPage: (result) => {
+      if (initialPublished) return;
+      initialPublished = true;
       publishGalleryResult(result);
+      resolveInitial(result);
       galleryFetchInFlight = null;
-      hydrateLegacyProductsInBackground();
-      return result;
+    },
+  })
+    .then((result) => {
+      const orderedResult = preservePublishedOrder(result);
+      publishGalleryResult(orderedResult);
+      if (!initialPublished) resolveInitial(orderedResult);
+      return orderedResult;
     })
     .catch((error) => {
+      if (!initialPublished) rejectInitial(error);
+      return cachedGalleryResult;
+    })
+    .finally(() => {
       galleryFetchInFlight = null;
-      throw error;
+      galleryRefreshInFlight = null;
     });
 
   return galleryFetchInFlight;

@@ -15,8 +15,8 @@ import {
 import { EstimatesNav } from "../estimates/EstimatesNav";
 
 const GALLERY_SEARCH_EVENT = "get-estimates:gallery-search";
-// Show a large first batch immediately, then stream the rest in smaller chunks.
-const INITIAL_RENDER_COUNT = 120;
+// Keep the first paint light, then stream more cards as the visitor approaches them.
+const INITIAL_RENDER_COUNT = 24;
 const RENDER_BATCH_SIZE = 24;
 const CATEGORY_OPTIONS = [
   { id: "doors_gate", label: "Doors & Gates", hidden: true },
@@ -263,6 +263,7 @@ function readGallerySubCategoryQuery(categoryId = "") {
 export function InspirationGalleryPage() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [catalogComplete, setCatalogComplete] = useState(false);
   const [activeFilter, setActiveFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState(() => readGallerySearchQuery());
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
@@ -358,6 +359,7 @@ export function InspirationGalleryPage() {
       if (cancelled) return;
       setItems(result.items ?? []);
       setLoading(false);
+      setCatalogComplete(result.complete !== false);
     };
     const unsubscribe = subscribeInspirationGallery(applyResult);
 
@@ -369,6 +371,7 @@ export function InspirationGalleryPage() {
         if (!cancelled) {
           setItems([]);
           setLoading(false);
+          setCatalogComplete(true);
         }
       }
     };
@@ -890,7 +893,11 @@ export function InspirationGalleryPage() {
           </div>
 
           <p className="inspiration-page__status">
-            <span>{visibleItems.length} designs</span>
+            <span>
+              {loading
+                ? "Loading designs..."
+                : `${filteredItems.length}${catalogComplete ? "" : "+"} designs`}
+            </span>
             {hasAppliedFilters ? (
               <button type="button" onClick={clearAllFilters}>
                 Clear filters
@@ -898,7 +905,18 @@ export function InspirationGalleryPage() {
             ) : null}
           </p>
 
-          {filteredItems.length === 0 ? (
+          {loading || (!catalogComplete && filteredItems.length === 0) ? (
+            <div className="inspiration-page__skeleton-grid" aria-label="Loading inspiration gallery">
+              {Array.from({ length: 12 }, (_, index) => (
+                <div
+                  key={index}
+                  className={`inspiration-page__skeleton-card inspiration-page__skeleton-card--${
+                    ["tall", "medium", "medium", "short"][index % 4]
+                  }`}
+                />
+              ))}
+            </div>
+          ) : filteredItems.length === 0 ? (
             <div className="inspiration-page__empty">
               <div className="inspiration-page__empty-icon">⌕</div>
               <h2>No designs found</h2>
@@ -936,6 +954,13 @@ export function InspirationGalleryPage() {
                         draggable="false"
                         onLoad={(event) => markGalleryImageLoaded(imageKey, event)}
                         onError={(event) => {
+                          if (
+                            item.fallbackImageUrl &&
+                            event.currentTarget.src !== item.fallbackImageUrl
+                          ) {
+                            event.currentTarget.src = item.fallbackImageUrl;
+                            return;
+                          }
                           markGalleryImageLoaded(imageKey, event);
                         }}
                         onContextMenu={(event) => event.preventDefault()}
@@ -960,14 +985,8 @@ export function InspirationGalleryPage() {
               aria-hidden="true"
             />
           ) : null}
-          {loading ? (
-            <div className="inspiration-page__loading" aria-label="Loading inspiration gallery">
-              <div className="inspiration-page__spinner" />
-            </div>
-          ) : null}
         </div>
       </main>
     </div>
   );
 }
-
