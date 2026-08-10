@@ -4,9 +4,11 @@ import 'package:app/features/inspiration_gallery/application/usecases/build_insp
 import 'package:app/features/inspiration_gallery/application/usecases/build_inspiration_product_details_route_args_usecase.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/build_inspiration_product_selection_action_usecase.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/load_inspiration_gallery_usecase.dart';
+import 'package:app/features/inspiration_gallery/application/usecases/refresh_inspiration_gallery_usecase.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/load_inspiration_preview_slides_usecase.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/toggle_inspiration_wishlist_usecase.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/watch_inspiration_wishlist_usecase.dart';
+import 'package:app/features/inspiration_gallery/application/usecases/watch_inspiration_gallery_usecase.dart';
 import 'package:app/features/inspiration_gallery/data/datasources/inspiration_gallery_local_datasource.dart';
 import 'package:app/features/inspiration_gallery/data/datasources/inspiration_gallery_remote_datasource.dart';
 import 'package:app/features/inspiration_gallery/data/repositories/inspiration_gallery_repository_impl.dart';
@@ -48,6 +50,19 @@ void registerInspirationDependencies(GetIt getIt) {
     getIt.registerLazySingleton<LoadInspirationGalleryUseCase>(
       () =>
           LoadInspirationGalleryUseCase(getIt<InspirationGalleryRepository>()),
+    );
+  }
+  if (!getIt.isRegistered<WatchInspirationGalleryUseCase>()) {
+    getIt.registerLazySingleton<WatchInspirationGalleryUseCase>(
+      () =>
+          WatchInspirationGalleryUseCase(getIt<InspirationGalleryRepository>()),
+    );
+  }
+  if (!getIt.isRegistered<RefreshInspirationGalleryUseCase>()) {
+    getIt.registerLazySingleton<RefreshInspirationGalleryUseCase>(
+      () => RefreshInspirationGalleryUseCase(
+        getIt<InspirationGalleryRepository>(),
+      ),
     );
   }
   if (!getIt.isRegistered<LoadInspirationPreviewSlidesUseCase>()) {
@@ -105,6 +120,8 @@ void registerInspirationDependencies(GetIt getIt) {
         getIt<LoadInspirationGalleryUseCase>(),
         getIt<WatchInspirationWishlistUseCase>(),
         getIt<ToggleInspirationWishlistUseCase>(),
+        watchGallery: getIt<WatchInspirationGalleryUseCase>(),
+        refreshGallery: getIt<RefreshInspirationGalleryUseCase>(),
       ),
     );
   }

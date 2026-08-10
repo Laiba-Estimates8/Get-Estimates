@@ -175,6 +175,7 @@ class ResponsivePage extends StatelessWidget {
     this.decoration,
     this.statusBarBackgroundColor,
     this.statusBarForegroundColor,
+    this.opaqueScaffoldBackground = false,
 
     /// When false (default), the scaffold body stays full-screen so hero/gradient
     /// backgrounds do not shift when the keyboard opens. Lift form cards with
@@ -190,6 +191,10 @@ class ResponsivePage extends StatelessWidget {
   final Decoration? decoration;
   final Color? statusBarBackgroundColor;
   final Color? statusBarForegroundColor;
+
+  /// Paint the scaffold itself with [backgroundColor] for routes presented over
+  /// another shell. Full-bleed routes keep the historical transparent scaffold.
+  final bool opaqueScaffoldBackground;
   final bool resizeToAvoidBottomInset;
 
   Color _resolveTopStatusBarColor(BuildContext context) {
@@ -288,7 +293,9 @@ class ResponsivePage extends StatelessWidget {
             // layer behind a floating [HomeOwnerBottomNav] / [HomeOwnerProgressChromeFooter],
             // unlike [HomeOwnerMainShell] where the shell is transparent. Paint the
             // scene only in the body [Container] below (full-bleed) so it matches the home tab.
-            backgroundColor: Colors.transparent,
+            backgroundColor: opaqueScaffoldBackground
+                ? (backgroundColor ?? Theme.of(context).scaffoldBackgroundColor)
+                : Colors.transparent,
             body: SizedBox.expand(
               child: Material(
                 color: Colors.transparent,

@@ -104,6 +104,7 @@ class _FabricatorInspirationGalleryPageState
     final isDark = Theme.of(context).brightness == Brightness.dark;
     var tempCatId = _filterCategoryId;
     var tempSubCatId = _filterSubCategoryId;
+    var tempTags = <String>{..._filterSelectedTags};
 
     showModalBottomSheet<void>(
       context: context,
@@ -162,6 +163,7 @@ class _FabricatorInspirationGalleryPageState
                           onPressed: () => setSheet(() {
                             tempCatId = '';
                             tempSubCatId = '';
+                            tempTags.clear();
                           }),
                           style: TextButton.styleFrom(
                             foregroundColor: const Color(0xFF4E8F70),
@@ -209,6 +211,7 @@ class _FabricatorInspirationGalleryPageState
                                 onTap: () => setSheet(() {
                                   tempCatId = selected ? '' : category.id;
                                   tempSubCatId = '';
+                                  tempTags = <String>{};
                                 }),
                               );
                             }).toList(),
@@ -227,13 +230,49 @@ class _FabricatorInspirationGalleryPageState
                                 label: subCategory.label,
                                 selected: selected,
                                 data: data,
-                                onTap: () => setSheet(
-                                  () => tempSubCatId = selected
-                                      ? ''
-                                      : subCategory.id,
-                                ),
+                                onTap: () => setSheet(() {
+                                  tempSubCatId = selected ? '' : subCategory.id;
+                                  final allowedTags = _tagFilterOptionsFor(
+                                    tempCatId,
+                                    tempSubCatId,
+                                  ).toSet();
+                                  tempTags.removeWhere(
+                                    (tag) => !allowedTags.contains(tag),
+                                  );
+                                }),
                               );
                             }).toList(),
+                          ),
+                          SizedBox(height: data.sy(20)),
+                        ],
+                        if (_tagFilterOptionsFor(
+                          tempCatId,
+                          tempSubCatId,
+                        ).isNotEmpty) ...[
+                          _filterLabel('Tags', data),
+                          SizedBox(height: data.sy(10)),
+                          Wrap(
+                            spacing: data.sx(8),
+                            runSpacing: data.sy(8),
+                            children:
+                                _tagFilterOptionsFor(
+                                  tempCatId,
+                                  tempSubCatId,
+                                ).map((tag) {
+                                  final selected = tempTags.contains(tag);
+                                  return _filterChip(
+                                    label: tag,
+                                    selected: selected,
+                                    data: data,
+                                    onTap: () => setSheet(() {
+                                      if (selected) {
+                                        tempTags.remove(tag);
+                                      } else {
+                                        tempTags.add(tag);
+                                      }
+                                    }),
+                                  );
+                                }).toList(),
                           ),
                           SizedBox(height: data.sy(20)),
                         ],
@@ -254,10 +293,7 @@ class _FabricatorInspirationGalleryPageState
                           _galleryCubit.applyAdvancedFilters(
                             categoryId: tempCatId,
                             subCategoryId: tempSubCatId,
-                            // Tags still exist for gallery classification and
-                            // search, but the user-facing sheet now applies only
-                            // category and sub-category to avoid huge tag lists.
-                            selectedTags: const <String>{},
+                            selectedTags: tempTags,
                           );
                           sheetContext.pop();
                         },
@@ -302,6 +338,13 @@ class _FabricatorInspirationGalleryPageState
       ),
     ),
   );
+
+  List<String> _tagFilterOptionsFor(String categoryId, String subCategoryId) {
+    return _galleryCubit.availableTagsForScope(
+      categoryId: categoryId,
+      subCategoryId: subCategoryId,
+    );
+  }
 
   Widget _filterChip({
     required String label,

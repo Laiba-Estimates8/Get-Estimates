@@ -991,6 +991,7 @@ class _HomeOwnerInspirationProductDetailsPageState
       child: ResponsivePage(
         designWidth: _kInspProductDetailsDesignW,
         designHeight: _kInspProductDetailsDesignH,
+        opaqueScaffoldBackground: true,
         backgroundColor: isDark
             ? AppColors.darkBackground
             : const Color(0xFFF0F5F3),

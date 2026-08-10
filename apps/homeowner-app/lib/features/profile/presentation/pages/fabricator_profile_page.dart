@@ -127,10 +127,7 @@ class FabricatorProfilePage extends StatelessWidget {
                         profile?.company,
                         fallbackCompany,
                       ]);
-                      final role = _firstNonEmpty([
-                        profile?.role,
-                        'Architect & Designer',
-                      ]);
+                      const role = 'Fabricator';
                       final city = _firstNonEmpty([profile?.city]);
                       final about = _firstNonEmpty([profile?.about]).trim();
                       final avatarUrl = _firstNonEmpty([

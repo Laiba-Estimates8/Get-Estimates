@@ -155,6 +155,76 @@ bool isInspirationUserVisibleTag(String raw) {
   return true;
 }
 
+String _slugifyFirestoreValue(String raw) {
+  return raw
+      .trim()
+      .toLowerCase()
+      .replaceAll('&', 'and')
+      .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+      .replaceAll(RegExp(r'_+'), '_')
+      .replaceAll(RegExp(r'^_|_$'), '');
+}
+
+String _normalizeCategoryId(Map<String, dynamic> data) {
+  final id = _slugifyFirestoreValue((data['categoryId'] ?? '').toString());
+  final category = _slugifyFirestoreValue((data['category'] ?? '').toString());
+  final value = id.isNotEmpty ? id : category;
+  switch (value) {
+    case 'grill':
+    case 'grills':
+      return 'safety_grills';
+    case 'doors_and_gate':
+      return 'doors_gate';
+    case 'railings_and_grills':
+      return 'railings_grills';
+    case 'wardrobe_and_panels':
+      return 'wardrobe_panels';
+    case 'kitchen_wardrobe':
+      return 'kitchen_cabinets';
+    case 'aluminum_panel':
+      return 'wardrobe_panels';
+    case 'window':
+      return 'windows';
+    case 'main_gates':
+      return 'main_gate';
+    case 'entrance_doors':
+      return 'entrance_door';
+    case 'room_doors':
+      return 'room_door';
+    default:
+      return value;
+  }
+}
+
+String _normalizeSubCategoryId(Map<String, dynamic> data, String categoryId) {
+  final id = _slugifyFirestoreValue((data['subCategoryId'] ?? '').toString());
+  final subCategory = _slugifyFirestoreValue(
+    (data['subCategory'] ?? '').toString(),
+  );
+  final value = id.isNotEmpty ? id : subCategory;
+  const roomAliases = <String, String>{
+    'livingroom': 'living_room',
+    'diningroom': 'dining_room',
+    'studyroom': 'study_room',
+    'gamingroom': 'gaming_room',
+  };
+  if (categoryId == 'space_designer' || categoryId == 'ceilings') {
+    return roomAliases[value] ?? value;
+  }
+  switch (value) {
+    case 'main_gates':
+      return 'main_gate';
+    case 'entrance_doors':
+      return 'entrance_door';
+    case 'room_doors':
+      return 'room_door';
+    case 'window':
+      return 'windows';
+    default:
+      return value;
+  }
+}
+
 List<String> inspirationUserVisibleTags(Iterable<String> tags) {
   final out = <String>[];
   for (final raw in tags) {
@@ -199,7 +269,11 @@ InspirationGalleryItemModel? mapInspirationGalleryDocument(
     return targets.contains('fabricator') || targets.contains('homeowner');
   }
 
-  List<String> collectAllTags(Map<String, dynamic> row) {
+  List<String> collectAllTags(
+    Map<String, dynamic> row, {
+    required String categoryId,
+    required String subCategoryId,
+  }) {
     final fromList = readStringList(row['tags']);
     final searchKeywords = readStringList(row['searchKeywords']);
     final categoryTags = readStringList(row['categoryTags']);
@@ -216,8 +290,6 @@ InspirationGalleryItemModel? mapInspirationGalleryDocument(
       if (category.isNotEmpty) category,
       if (sub.isNotEmpty) sub,
     };
-    final categoryId = (row['categoryId'] ?? '').toString().trim();
-    final subCategoryId = (row['subCategoryId'] ?? '').toString().trim();
     final materialId = (row['materialId'] ?? '').toString().trim();
     if (materialId.isNotEmpty) {
       merged.add(materialId);
@@ -231,12 +303,29 @@ InspirationGalleryItemModel? mapInspirationGalleryDocument(
     return merged.toList(growable: false);
   }
 
-  String extractPrimaryTag(List<String> allTags, List<String> rawTags) {
+  List<String> readPublishedDisplayTags(Map<String, dynamic> row) {
+    // Admin draft publishing stores the selected, user-facing tags in these
+    // fields. Search keywords and the legacy `tags` field are intentionally
+    // excluded because they can contain internal indexing values.
+    final selectedTags = readStringList(row['selectedTags']);
+    final inspirationTags = readStringList(row['inspirationTags']);
+    final categoryTags = readStringList(row['categoryTags']);
+    final displayTags = readStringList(row['displayTags']);
+    final source = selectedTags.isNotEmpty
+        ? selectedTags
+        : inspirationTags.isNotEmpty
+        ? inspirationTags
+        : categoryTags.isNotEmpty
+        ? categoryTags
+        : displayTags;
+    return inspirationUserVisibleTags(source);
+  }
+
+  String extractPrimaryTag(List<String> displayTags, List<String> allTags) {
+    if (displayTags.isNotEmpty) return displayTags.first;
     for (final tag in allTags) {
       if (isInspirationUserVisibleTag(tag)) return tag;
     }
-    final visible = inspirationUserVisibleTags(rawTags);
-    if (visible.isNotEmpty) return visible.first;
     final subCategory = (data['subCategory'] ?? '').toString().trim();
     if (subCategory.isNotEmpty) return subCategory;
     final category = (data['category'] ?? '').toString().trim();
@@ -258,31 +347,30 @@ InspirationGalleryItemModel? mapInspirationGalleryDocument(
   }
 
   final category = (data['category'] ?? '').toString().trim();
-  final rawCategoryId = (data['categoryId'] ?? '').toString().trim();
   final subCategory = (data['subCategory'] ?? '').toString().trim();
-  final subCategoryId = (data['subCategoryId'] ?? '').toString().trim();
+  final normalizedCategoryId = _normalizeCategoryId(data);
+  final normalizedSubCategoryId = _normalizeSubCategoryId(
+    data,
+    normalizedCategoryId,
+  );
   final categoryId = FabricatorCategoryTagContract.promotedRouteId(
-    rawCategoryId,
-    subCategoryId,
+    normalizedCategoryId,
+    normalizedSubCategoryId,
   );
-  final allTags = collectAllTags(data);
-  final categoryTags = readStringList(data['categoryTags']);
-  final compatibilityDisplayTags = readStringList(data['displayTags']);
-  final legacyDisplayTags = readStringList(data['tags']);
-  final displayTags = inspirationUserVisibleTags(
-    categoryTags.isNotEmpty
-        ? categoryTags
-        : compatibilityDisplayTags.isNotEmpty
-        ? compatibilityDisplayTags
-        : legacyDisplayTags,
+  final subCategoryId = normalizedSubCategoryId;
+  final allTags = collectAllTags(
+    data,
+    categoryId: categoryId,
+    subCategoryId: subCategoryId,
   );
+  final displayTags = readPublishedDisplayTags(data);
 
   return InspirationGalleryItemModel(
     id: isProductDocument ? 'product:$documentId' : documentId,
     title: title.isEmpty
         ? '${isProductDocument ? 'Product' : 'Design'} ${documentId.substring(0, documentId.length >= 6 ? 6 : documentId.length)}'
         : title,
-    tag: extractPrimaryTag(allTags, displayTags),
+    tag: extractPrimaryTag(displayTags, allTags),
     allTags: allTags,
     displayTags: displayTags,
     description: (data['description'] ?? '').toString().trim(),

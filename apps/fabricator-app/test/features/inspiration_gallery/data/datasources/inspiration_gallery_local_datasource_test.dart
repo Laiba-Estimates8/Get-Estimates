@@ -35,7 +35,7 @@ void main() {
 
   test('treats cache records without a timestamp as expired', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{
-      'inspiration.cachedGalleryItems.v2':
+      'inspiration.cachedGalleryItems.v4':
           InspirationGalleryItemModel.encodeList(<InspirationGalleryItemModel>[
             _item,
           ]),

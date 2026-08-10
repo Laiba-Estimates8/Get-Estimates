@@ -6,12 +6,16 @@ import 'package:app/features/inspiration_gallery/application/usecases/build_insp
 import 'package:app/features/inspiration_gallery/application/usecases/build_inspiration_gallery_view_usecase.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/build_inspiration_product_details_route_args_usecase.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/load_inspiration_gallery_usecase.dart';
+import 'package:app/features/inspiration_gallery/application/usecases/refresh_inspiration_gallery_usecase.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/toggle_inspiration_wishlist_usecase.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/watch_inspiration_wishlist_usecase.dart';
+import 'package:app/features/inspiration_gallery/application/usecases/watch_inspiration_gallery_usecase.dart';
 import 'package:app/features/inspiration_gallery/data/models/inspiration_gallery_item_model.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_filters.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_item.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_wishlist_state.dart';
+import 'package:app/features/inspiration_gallery/domain/support/fabricator_category_tag_contract.dart';
+import 'package:app/features/inspiration_gallery/domain/support/fabricator_inspiration_category_tag_options.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -93,21 +97,36 @@ class InspirationGalleryCubit extends Cubit<InspirationGalleryState> {
     this._buildProductRouteArgs,
     this._loadGallery,
     this._watchWishlist,
-    this._toggleWishlist,
-  ) : super(const InspirationGalleryState.initial());
+    this._toggleWishlist, {
+    WatchInspirationGalleryUseCase? watchGallery,
+    RefreshInspirationGalleryUseCase? refreshGallery,
+  }) : _watchGallery = watchGallery,
+       _refreshGallery = refreshGallery,
+       super(const InspirationGalleryState.initial());
 
   final BuildInspirationGalleryRouteContextUseCase _buildRouteContext;
   final BuildInspirationGalleryViewUseCase _buildGalleryView;
   final BuildInspirationProductDetailsRouteArgsUseCase _buildProductRouteArgs;
   final LoadInspirationGalleryUseCase _loadGallery;
+  final WatchInspirationGalleryUseCase? _watchGallery;
+  final RefreshInspirationGalleryUseCase? _refreshGallery;
   final WatchInspirationWishlistUseCase _watchWishlist;
   final ToggleInspirationWishlistUseCase _toggleWishlist;
 
   StreamSubscription<InspirationWishlistState>? _wishlistSubscription;
+  StreamSubscription<List<InspirationGalleryItem>>? _gallerySubscription;
 
   Future<void> initialize(InspirationGalleryRoutePayload routePayload) async {
     final routeContext = _buildRouteContext(routePayload);
     await _wishlistSubscription?.cancel();
+    await _gallerySubscription?.cancel();
+    final watchGallery = _watchGallery;
+    if (watchGallery != null) {
+      _gallerySubscription = watchGallery().listen((items) {
+        if (items.isEmpty) return;
+        _emitLoadedItems(items, routeContext);
+      });
+    }
     _wishlistSubscription = _watchWishlist().listen((wishlist) {
       emit(state.copyWith(wishlist: wishlist));
     });
@@ -122,17 +141,11 @@ class InspirationGalleryCubit extends Cubit<InspirationGalleryState> {
     final result = await _loadGallery();
     result.when(
       success: (items) {
-        final filters = _buildPresetFilters(routeContext);
-        _emitWithDerivedView(
-          state.copyWith(
-            loading: false,
-            error: '',
-            items: items,
-            availableFilters: _buildAvailableFilters(items),
-            filters: filters,
-            routeContext: routeContext,
-          ),
-        );
+        _emitLoadedItems(items, routeContext);
+        final refreshGallery = _refreshGallery;
+        if (refreshGallery != null) {
+          unawaited(refreshGallery().catchError((_) {}));
+        }
       },
       failure: (failure) {
         _emitWithDerivedView(
@@ -143,6 +156,26 @@ class InspirationGalleryCubit extends Cubit<InspirationGalleryState> {
           ),
         );
       },
+    );
+  }
+
+  void _emitLoadedItems(
+    List<InspirationGalleryItem> items,
+    InspirationGalleryRouteContext routeContext,
+  ) {
+    if (isClosed) return;
+    final filters = state.items.isEmpty
+        ? _buildPresetFilters(routeContext)
+        : state.filters;
+    _emitWithDerivedView(
+      state.copyWith(
+        loading: false,
+        error: '',
+        items: items,
+        availableFilters: _buildAvailableFilters(items),
+        filters: filters,
+        routeContext: routeContext,
+      ),
     );
   }
 
@@ -178,6 +211,30 @@ class InspirationGalleryCubit extends Cubit<InspirationGalleryState> {
           activeFilter: 'All',
         ),
       ),
+    );
+  }
+
+  List<String> availableTagsForScope({
+    String categoryId = '',
+    String subCategoryId = '',
+  }) {
+    final category = categoryId.trim().toLowerCase();
+    if (category.isEmpty) return const <String>[];
+
+    final customTags = <String>[];
+    for (final item in state.items) {
+      if (!_matchesTagScope(item, categoryId, subCategoryId)) continue;
+      for (final tag in item.displayTags) {
+        if (isInspirationUserVisibleTag(tag)) customTags.add(tag);
+      }
+    }
+
+    return FabricatorInspirationCategoryTagOptions.mergeWithCustom(
+      FabricatorInspirationCategoryTagOptions.forScope(
+        categoryId: categoryId,
+        subCategoryId: subCategoryId,
+      ),
+      customTags,
     );
   }
 
@@ -273,13 +330,43 @@ class InspirationGalleryCubit extends Cubit<InspirationGalleryState> {
   List<String> _buildAvailableFilters(List<InspirationGalleryItem> items) {
     final tagSet = <String>{};
     for (final item in items) {
-      for (final tag in item.allTags) {
+      // Only tags explicitly selected in the Admin publish flow belong in
+      // the visible filter. allTags also contains search/index metadata.
+      for (final tag in item.displayTags) {
         if (isInspirationUserVisibleTag(tag)) tagSet.add(tag);
       }
-      if (isInspirationUserVisibleTag(item.tag)) tagSet.add(item.tag);
     }
     final available = tagSet.toList()..sort();
     return <String>['All', ...available];
+  }
+
+  bool _matchesTagScope(
+    InspirationGalleryItem item,
+    String categoryId,
+    String subCategoryId,
+  ) {
+    final category = categoryId.trim().toLowerCase();
+    final subCategory = subCategoryId.trim().toLowerCase();
+    if (category.isNotEmpty &&
+        !FabricatorCategoryTagContract.matchesCategory(
+          categoryId: item.categoryId,
+          subCategoryId: item.subCategoryId,
+          tags: item.allTags,
+          expectedCategoryId: category,
+        )) {
+      return false;
+    }
+    if (subCategory.isEmpty) return true;
+    if (item.subCategoryId.trim().toLowerCase() == subCategory) return true;
+    final structuredTag = switch (category) {
+      'windows' => 'window_type:$subCategory',
+      'space_designer' => 'space_room:$subCategory',
+      'ceilings' => 'ceiling_room:$subCategory',
+      'architecture' => 'exterior_plot:$subCategory',
+      _ => '',
+    };
+    return structuredTag.isNotEmpty &&
+        item.allTags.any((tag) => tag.trim().toLowerCase() == structuredTag);
   }
 
   String? _windowMaterialFamily(String materialType) {
@@ -318,6 +405,7 @@ class InspirationGalleryCubit extends Cubit<InspirationGalleryState> {
   @override
   Future<void> close() async {
     await _wishlistSubscription?.cancel();
+    await _gallerySubscription?.cancel();
     return super.close();
   }
 }

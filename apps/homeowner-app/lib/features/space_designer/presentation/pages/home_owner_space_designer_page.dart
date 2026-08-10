@@ -28,7 +28,6 @@ class _HomeOwnerSpaceDesignerPageState
     extends State<HomeOwnerSpaceDesignerPage> {
   int _selectedIndex = -1;
   List<_RoomItem> _rooms = List<_RoomItem>.from(_defaultRoomItems);
-  bool _loadingRooms = true;
 
   static const List<_RoomItem> _defaultRoomItems = [
     _RoomItem(
@@ -142,7 +141,6 @@ class _HomeOwnerSpaceDesignerPageState
       if (!mounted) return;
       setState(() {
         _rooms = merged;
-        _loadingRooms = false;
       });
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -152,7 +150,6 @@ class _HomeOwnerSpaceDesignerPageState
       if (!mounted) return;
       setState(() {
         _rooms = List<_RoomItem>.from(_defaultRoomItems);
-        _loadingRooms = false;
       });
     }
   }
@@ -257,7 +254,6 @@ class _HomeOwnerSpaceDesignerPageState
                 );
               },
             ),
-                  ),
           ),
           bottom: HomeOwnerBottomNav(
             data: data,
@@ -424,7 +420,9 @@ class _RoomCardState extends State<_RoomCard> {
     if (b64 != null && b64.isNotEmpty) {
       final side = data.sr(48).clamp(44.0, 48.0);
       try {
-        final bytes = _svgBytesCache[b64] ??= Uint8List.fromList(base64Decode(b64));
+        final bytes = _svgBytesCache[b64] ??= Uint8List.fromList(
+          base64Decode(b64),
+        );
         return SvgPicture.memory(
           bytes,
           width: side,
