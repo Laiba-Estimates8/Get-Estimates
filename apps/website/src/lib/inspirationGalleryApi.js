@@ -741,9 +741,6 @@ function mapProductDocument(doc, fallbackId = "") {
   return {
     id: fallbackId || doc.name?.split("/").pop() || "",
     status: (fields.status ?? "").toString().trim(),
-    price: typeof fields.price === "number" ? fields.price : null,
-    materialPricePerSqft:
-      typeof fields.materialPricePerSqft === "number" ? fields.materialPricePerSqft : null,
     description: descriptionText,
     descriptionText,
     descriptionHtml: normalizeDescriptionHtml(fields.descriptionHtml, descriptionText),

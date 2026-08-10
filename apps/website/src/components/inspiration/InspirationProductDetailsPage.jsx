@@ -569,15 +569,6 @@ export function InspirationProductDetailsPage() {
                       <p className="inspiration-detail__eyebrow">Product details</p>
                       <h1 className="inspiration-detail__title">{displayItem.title}</h1>
                     </div>
-                    <div className="inspiration-detail__price-wrap">
-                      {(product?.price || product?.materialPricePerSqft) && (
-                        <p className="inspiration-detail__price">
-                          {product?.price
-                            ? `PKR ${Number(product.price).toLocaleString()}`
-                            : `PKR ${Number(product.materialPricePerSqft).toLocaleString()}/sq ft`}
-                        </p>
-                      )}
-                    </div>
                   </div>
 
                   <div className="inspiration-detail__tags">
@@ -644,4 +635,3 @@ export function InspirationProductDetailsPage() {
     </div>
   );
 }
-
