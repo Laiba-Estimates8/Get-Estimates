@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/website`.
 
 ## Latest Entries
 
+- [2026-08-10](./2026-08-10.md) - Kept masonry card heights while making new gallery products enter left-to-right in row order.
 - [2026-08-10](./2026-08-10.md) - Restored masonry flow so gallery cards of different heights do not create blank row spaces.
 - [2026-08-10](./2026-08-10.md) - Switched the Inspiration Gallery to aligned rows with 18-card scroll batches.
 - [2026-08-10](./2026-08-10.md) - Made the Inspiration Gallery progressively load card metadata and smaller visible image batches.
