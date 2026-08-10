@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   fetchInspirationGallery,
-  getFallbackInspirationGallery,
   subscribeInspirationGallery,
 } from "../../lib/inspirationGalleryApi";
 import { getGalleryRouteSeo } from "../../data/seoMetadata";
@@ -16,10 +15,9 @@ import {
 import { EstimatesNav } from "../estimates/EstimatesNav";
 
 const GALLERY_SEARCH_EVENT = "get-estimates:gallery-search";
-// Keep the first DOM/image batch small; additional cards are mounted only as the
-// sentinel approaches the viewport during scrolling.
-const INITIAL_RENDER_COUNT = 12;
-const RENDER_BATCH_SIZE = 12;
+// Show a large first batch immediately, then stream the rest in smaller chunks.
+const INITIAL_RENDER_COUNT = 120;
+const RENDER_BATCH_SIZE = 24;
 const CATEGORY_OPTIONS = [
   { id: "doors_gate", label: "Doors & Gates", hidden: true },
   { id: "main_gate", label: "Main Gates" },
@@ -263,10 +261,8 @@ function readGallerySubCategoryQuery(categoryId = "") {
 }
 
 export function InspirationGalleryPage() {
-  // Render the bundled gallery immediately while Firestore refreshes in the background.
-  // This keeps the first paint useful even on a cold connection.
-  const [items, setItems] = useState(() => getFallbackInspirationGallery());
-  const [loading, setLoading] = useState(false);
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [activeFilter, setActiveFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState(() => readGallerySearchQuery());
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
@@ -283,14 +279,11 @@ export function InspirationGalleryPage() {
   const [loadedImageIds, setLoadedImageIds] = useState(() => new Set());
   const [imageRatios, setImageRatios] = useState({});
   const [visibleCount, setVisibleCount] = useState(INITIAL_RENDER_COUNT);
-  const [chipScrollState, setChipScrollState] = useState({ canScrollBack: false, canScrollForward: false });
   const loadMoreRef = useRef(null);
   const [locationSignature, setLocationSignature] = useState(() =>
     typeof window === "undefined" ? "" : `${window.location.pathname}${window.location.search}`,
   );
   const filterMenuRef = useRef(null);
-  const chipRowRef = useRef(null);
-  const chipDragRef = useRef({ active: false, moved: false, startX: 0, scrollLeft: 0 });
   const recognitionRef = useRef(null);
   const detailsOpenTimerRef = useRef(null);
   useEffect(() => {
@@ -374,11 +367,9 @@ export function InspirationGalleryPage() {
         applyResult(result);
       } catch {
         if (!cancelled) {
-          // Keep the instantly rendered fallback gallery available if the refresh fails.
-          setItems((current) => (current.length > 0 ? current : getFallbackInspirationGallery()));
+          setItems([]);
+          setLoading(false);
         }
-      } finally {
-        if (!cancelled) setLoading(false);
       }
     };
 
@@ -441,81 +432,7 @@ export function InspirationGalleryPage() {
 
   const filters = useMemo(() => buildFilterChips(), []);
 
-  useEffect(() => {
-    const row = chipRowRef.current;
-    if (!row) return undefined;
-
-    const updateChipScrollState = () => {
-      const maxScrollLeft = Math.max(0, row.scrollWidth - row.clientWidth);
-      setChipScrollState({
-        canScrollBack: row.scrollLeft > 2,
-        canScrollForward: row.scrollLeft < maxScrollLeft - 2,
-      });
-    };
-
-    updateChipScrollState();
-    row.addEventListener("scroll", updateChipScrollState, { passive: true });
-    const resizeObserver = typeof ResizeObserver === "undefined"
-      ? null
-      : new ResizeObserver(updateChipScrollState);
-    resizeObserver?.observe(row);
-
-    return () => {
-      row.removeEventListener("scroll", updateChipScrollState);
-      resizeObserver?.disconnect();
-    };
-  }, [filters]);
-
-  const scrollChipRow = (direction) => {
-    const row = chipRowRef.current;
-    if (!row) return;
-    row.scrollBy({ left: direction * Math.max(260, row.clientWidth * 0.7), behavior: "smooth" });
-  };
-
-  const handleChipPointerDown = (event) => {
-    if (event.pointerType !== "mouse" || event.button !== 0) return;
-
-    const row = chipRowRef.current;
-    if (!row) return;
-
-    chipDragRef.current = {
-      active: true,
-      moved: false,
-      startX: event.clientX,
-      scrollLeft: row.scrollLeft,
-    };
-    row.setPointerCapture?.(event.pointerId);
-  };
-
-  const handleChipPointerMove = (event) => {
-    if (event.pointerType !== "mouse") return;
-    const row = chipRowRef.current;
-    const drag = chipDragRef.current;
-    if (!row || !drag.active) return;
-
-    const distance = event.clientX - drag.startX;
-    if (Math.abs(distance) > 5) drag.moved = true;
-    row.scrollLeft = drag.scrollLeft - distance;
-  };
-
-  const handleChipPointerEnd = (event) => {
-    const row = chipRowRef.current;
-    chipDragRef.current.active = false;
-    if (row?.hasPointerCapture?.(event.pointerId)) {
-      row.releasePointerCapture(event.pointerId);
-    }
-    if (chipDragRef.current.moved) {
-      window.setTimeout(() => {
-        chipDragRef.current.moved = false;
-      }, 0);
-    }
-  };
-
   const selectQuickFilter = (filterId) => {
-    if (chipDragRef.current.moved) {
-      chipDragRef.current.moved = false;
-      return;
-    }
     setActiveFilter(filterId);
   };
 
@@ -612,7 +529,7 @@ export function InspirationGalleryPage() {
           setVisibleCount((count) => Math.min(filteredItems.length, count + RENDER_BATCH_SIZE));
         }
       },
-      { rootMargin: "800px 0px" },
+      { rootMargin: "400px 0px" },
     );
     observer.observe(target);
     return () => observer.disconnect();
@@ -955,31 +872,8 @@ export function InspirationGalleryPage() {
             ) : null}
           </div>
 
-          <div
-            className={`inspiration-page__filters${
-              chipScrollState.canScrollBack ? " inspiration-page__filters--can-scroll-back" : ""
-            }${
-              chipScrollState.canScrollForward ? " inspiration-page__filters--can-scroll-forward" : ""
-            }`}
-            aria-label="Gallery filters"
-          >
-            <button
-              type="button"
-              className="inspiration-page__chip-scroll inspiration-page__chip-scroll--back"
-              aria-label="Show previous gallery filters"
-              onClick={() => scrollChipRow(-1)}
-              disabled={!chipScrollState.canScrollBack}
-            >
-              <span aria-hidden="true">‹</span>
-            </button>
-            <div
-              className="inspiration-page__chip-row"
-              ref={chipRowRef}
-              onPointerDown={handleChipPointerDown}
-              onPointerMove={handleChipPointerMove}
-              onPointerUp={handleChipPointerEnd}
-              onPointerCancel={handleChipPointerEnd}
-            >
+          <div className="inspiration-page__filters" aria-label="Gallery filters">
+            <div className="inspiration-page__chip-row">
               {filters.map((filter) => (
                 <button
                   key={filter.id}
@@ -993,110 +887,87 @@ export function InspirationGalleryPage() {
                 </button>
               ))}
             </div>
-            <button
-              type="button"
-              className="inspiration-page__chip-scroll inspiration-page__chip-scroll--forward"
-              aria-label="Show more gallery filters"
-              onClick={() => scrollChipRow(1)}
-              disabled={!chipScrollState.canScrollForward}
-            >
-              <span aria-hidden="true">›</span>
-            </button>
           </div>
 
-          {loading ? (
-            <div className="inspiration-page__skeleton-grid" aria-label="Loading inspiration gallery">
-              {Array.from({ length: 12 }).map((_, index) => {
-                const size = ["tall", "medium", "short"][index % 3];
+          <p className="inspiration-page__status">
+            <span>{visibleItems.length} designs</span>
+            {hasAppliedFilters ? (
+              <button type="button" onClick={clearAllFilters}>
+                Clear filters
+              </button>
+            ) : null}
+          </p>
+
+          {filteredItems.length === 0 ? (
+            <div className="inspiration-page__empty">
+              <div className="inspiration-page__empty-icon">⌕</div>
+              <h2>No designs found</h2>
+              <p>Images matching your search or filter will appear here once available.</p>
+            </div>
+          ) : (
+            <div className="inspiration-page__grid">
+              {visibleItems.map((item, index) => {
+                const imageKey = item.documentId ?? item.id;
+                const imageLoaded = loadedImageIds.has(imageKey);
                 return (
-                  <div
-                    key={size + index}
-                    className={`inspiration-page__skeleton-card inspiration-page__skeleton-card--${size}`}
-                  />
+                  <article
+                    key={item.id}
+                    className={`inspiration-page__card${imageLoaded ? " inspiration-page__card--loaded" : " inspiration-page__card--loading"}`}
+                    style={imageRatios[imageKey] ? { "--inspiration-card-ratio": imageRatios[imageKey] } : undefined}
+                  >
+                    <button
+                      type="button"
+                      className="inspiration-page__card-hitarea"
+                      aria-label={`Open ${item.title}`}
+                      onClick={() => scheduleOpenDetails(item.documentId ?? item.id)}
+                      onDoubleClick={(event) =>
+                        openDetailsPreview(event, item.documentId ?? item.id)
+                      }
+                      onContextMenu={(event) => event.preventDefault()}
+                      onDragStart={(event) => event.preventDefault()}
+                    >
+                      <img
+                        className="inspiration-page__card-media"
+                        src={item.imageUrl}
+                        alt=""
+                        loading={index < 4 ? "eager" : "lazy"}
+                        fetchPriority={index < 4 ? "high" : "auto"}
+                        decoding="async"
+                        draggable="false"
+                        onLoad={(event) => markGalleryImageLoaded(imageKey, event)}
+                        onError={(event) => {
+                          markGalleryImageLoaded(imageKey, event);
+                        }}
+                        onContextMenu={(event) => event.preventDefault()}
+                        onDragStart={(event) => event.preventDefault()}
+                      />
+                      <div className="inspiration-page__card-overlay" />
+                      <div className="inspiration-page__card-caption">
+                        <span>{item.primaryTag || item.subCategoryLabel || item.categoryLabel || "Design"}</span>
+                        <strong>{item.title}</strong>
+                      </div>
+                    </button>
+                  </article>
                 );
               })}
             </div>
-          ) : (
-            <>
-              <p className="inspiration-page__status">
-                <span>{filteredItems.length} designs</span>
-                {hasAppliedFilters ? (
-                  <button type="button" onClick={clearAllFilters}>
-                    Clear filters
-                  </button>
-                ) : null}
-              </p>
-
-              {filteredItems.length === 0 ? (
-                <div className="inspiration-page__empty">
-                  <div className="inspiration-page__empty-icon">⌕</div>
-                  <h2>No designs found</h2>
-                  <p>Images matching your search or filter will appear here once available.</p>
-                </div>
-              ) : (
-                <div className="inspiration-page__grid">
-                  {visibleItems.map((item, index) => {
-                    const imageKey = item.documentId ?? item.id;
-                    const imageLoaded = loadedImageIds.has(imageKey);
-                    return (
-                      <article
-                        key={item.id}
-                        className={`inspiration-page__card${imageLoaded ? " inspiration-page__card--loaded" : " inspiration-page__card--loading"}`}
-                        style={imageRatios[imageKey] ? { "--inspiration-card-ratio": imageRatios[imageKey] } : undefined}
-                      >
-                        <button
-                          type="button"
-                          className="inspiration-page__card-hitarea"
-                          aria-label={`Open ${item.title}`}
-                          onClick={() => scheduleOpenDetails(item.documentId ?? item.id)}
-                          onDoubleClick={(event) =>
-                            openDetailsPreview(event, item.documentId ?? item.id)
-                          }
-                          onContextMenu={(event) => event.preventDefault()}
-                          onDragStart={(event) => event.preventDefault()}
-                        >
-                          <img
-                            className="inspiration-page__card-media"
-                            src={item.imageUrl}
-                            alt=""
-                            loading={index < 2 ? "eager" : "lazy"}
-                            fetchPriority={index < 2 ? "high" : "auto"}
-                            decoding="async"
-                            draggable="false"
-                            onLoad={(event) => markGalleryImageLoaded(imageKey, event)}
-                            onError={(event) => {
-                              if (item.fallbackImageUrl && event.currentTarget.src !== item.fallbackImageUrl) {
-                                event.currentTarget.src = item.fallbackImageUrl;
-                              } else {
-                                markGalleryImageLoaded(imageKey, event);
-                              }
-                            }}
-                            onContextMenu={(event) => event.preventDefault()}
-                            onDragStart={(event) => event.preventDefault()}
-                          />
-                          <div className="inspiration-page__card-overlay" />
-                          <div className="inspiration-page__card-caption">
-                            <span>{item.primaryTag || item.subCategoryLabel || item.categoryLabel || "Design"}</span>
-                            <strong>{item.title}</strong>
-                          </div>
-                        </button>
-                      </article>
-                    );
-                  })}
-                </div>
-              )}
-              {visibleCount < filteredItems.length ? (
-                <div
-                  ref={loadMoreRef}
-                  className="inspiration-page__load-more"
-                  style={{ minHeight: "1px" }}
-                  aria-hidden="true"
-                />
-              ) : null}
-            </>
           )}
+          {visibleCount < filteredItems.length ? (
+            <div
+              ref={loadMoreRef}
+              className="inspiration-page__load-more"
+              style={{ minHeight: "1px" }}
+              aria-hidden="true"
+            />
+          ) : null}
+          {loading ? (
+            <div className="inspiration-page__loading" aria-label="Loading inspiration gallery">
+              <div className="inspiration-page__spinner" />
+            </div>
+          ) : null}
         </div>
       </main>
     </div>
   );
 }
+
