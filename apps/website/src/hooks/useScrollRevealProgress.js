@@ -88,7 +88,8 @@ export function useScrollRevealProgress(options = {}) {
   }, [compute]);
 
   useEffect(() => {
-    const scrollOpts = { passive: true, capture: true };
+    // Ignore nested carousel and panel scroll events; reveal progress follows page scroll only.
+    const scrollOpts = { passive: true };
     window.addEventListener("scroll", schedule, scrollOpts);
     window.addEventListener("resize", schedule, { passive: true });
     window.visualViewport?.addEventListener("resize", schedule, { passive: true });
