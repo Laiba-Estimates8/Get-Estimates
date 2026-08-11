@@ -1,4 +1,7 @@
-const SUPPORT_CHAT_ENDPOINT = "/api/support-chat";
+// Keep the website support helper on the same decision engine as the app.
+const SUPPORT_CHAT_ENDPOINT =
+  import.meta.env?.VITE_CHAT_API_URL ||
+  "https://get-estimates-whatchimp-bot.laiba-getestimates-pk.workers.dev/api/chat";
 
 function getSupportSessionId() {
   if (typeof window === "undefined") return "server";
@@ -12,7 +15,7 @@ function getSupportSessionId() {
   return created;
 }
 
-export async function sendSupportChatMessage({message, history = []}) {
+export async function sendSupportChatMessage({message, history = [], extraContext = ""}) {
   const trimmed = message?.toString().trim() ?? "";
   if (!trimmed) return null;
 
@@ -24,8 +27,10 @@ export async function sendSupportChatMessage({message, history = []}) {
     body: JSON.stringify({
       sessionId: getSupportSessionId(),
       message: trimmed,
+      userMessage: trimmed,
       pageUrl: typeof window !== "undefined" ? window.location.href : "",
       pageTitle: typeof document !== "undefined" ? document.title : "",
+      extraContext,
       history: history
         .slice(-6)
         .map((entry) => ({
@@ -40,5 +45,9 @@ export async function sendSupportChatMessage({message, history = []}) {
     throw new Error(payload?.error || `Support request failed (${response.status}).`);
   }
 
-  return response.json().catch(() => null);
+  const payload = await response.json().catch(() => null);
+  return {
+    ...payload,
+    content: payload?.reply || payload?.content || "",
+  };
 }
