@@ -299,6 +299,18 @@ const INTERIOR_PATTERNS = [
   /\b(interior karna|interior karwana|interior chahiye|interior design karna|ghar ka interior)\b/i,
 ];
 
+/** Architecture planning and house-map requests require Support Team consultation. */
+const ARCHITECTURE_PATTERNS = [
+  /\barchitecture\b/i,
+  /\barchitect(ural|ure)?\b/i,
+  /\bhouse\s+maps?\b/i,
+  /\bfloor\s+plans?\b/i,
+  /\bhome\s+maps?\b/i,
+  /\b(elevation|autocad|cad\s+plan)\b/i,
+  /\b(naqsha|naksha)\b/i,
+  /(آرکیٹیکچر|نقشہ|نقشے|منصوبہ)/i,
+];
+
 /** Commercial, complex, or negotiation triggers → always Support Team. */
 const COMMERCIAL_PATTERNS = [
   /\bcommercial\b/i,
@@ -939,6 +951,15 @@ async function decideReply(
   }
 
   // ── Interior designing → always Support Team ───────────────────────────────
+  if (includesPattern(trimmed, ARCHITECTURE_PATTERNS)) {
+    return {
+      mode: "Support Team",
+      reply: replies.interiorHandoff,
+      handoff: true,
+      reason: "architecture_consultation",
+    };
+  }
+
   if (includesPattern(trimmed, INTERIOR_PATTERNS)) {
     return {
       mode: "Support Team",

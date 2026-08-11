@@ -19,6 +19,9 @@ const PRICE_INTENT_REGEX =
 const GUIDANCE_INTENT_REGEX =
   /\b(guidance|guide|help|suggest|recommend|idea|ideas|planning|plan|interior|design|designing|architecture|house map|maps|layout|room|ceiling|kitchen|bedroom|living|style|material|finish|measurements?|rahnamai|rehnumai|mashwara|madad|chahiye|chaiye)\b/i;
 
+const SUPPORT_CONSULTATION_REGEX =
+  /\b(architecture|architect|house map|floor plan|interior|interior design|interior designing)\b/i;
+
 function normalizeReplyResult(content, design = null) {
   return {
     content: content || SUPPORT_FALLBACK_REPLY,
@@ -46,11 +49,17 @@ function buildSupportReply(userMessage, reason = "support") {
     if (reason === "price") {
       return "Price, cost, quote, rate, discount ya budget ke liye please hamari Support Team se baat karein. Woh aapki details review karke confirmed amount share karegi.\n\nSupport Team WhatsApp: https://wa.me/923111780222";
     }
+    if (reason === "consultation") {
+      return "Architecture aur interior designing ke liye please hamari Support Team se baat karein. Woh aapki space, measurements, design preferences, city aur reference images review karke design consultation aur confirmed quotation share karegi.\n\nSupport Team WhatsApp: https://wa.me/923111780222";
+    }
     return "Bilkul. Support Team aapki request personally review karegi aur aapko sahi guidance degi.\n\nSupport Team WhatsApp: https://wa.me/923111780222";
   }
 
   if (reason === "price") {
     return "For prices, quotes, rates, discounts, or budget concerns, please talk to our Support Team. They will review your details and share the confirmed amount.\n\nSupport Team WhatsApp: https://wa.me/923111780222";
+  }
+  if (reason === "consultation") {
+    return "For architecture and interior designing, please talk to our Support Team. They will review your space, measurements, design preferences, city, and reference images, then provide the design consultation and confirmed quotation.\n\nSupport Team WhatsApp: https://wa.me/923111780222";
   }
 
   return "Sure. Our Support Team can review your request personally and guide you with the next step.\n\nSupport Team WhatsApp: https://wa.me/923111780222";
@@ -112,6 +121,10 @@ export async function sendChatMessage(history, userMessage, options = {}) {
 
   if (PRICE_INTENT_REGEX.test(text)) {
     return normalizeReplyResult(buildSupportReply(text, "price"), null);
+  }
+
+  if (SUPPORT_CONSULTATION_REGEX.test(text)) {
+    return normalizeReplyResult(buildSupportReply(text, "consultation"), null);
   }
 
   if (SUPPORT_INTENT_REGEX.test(text)) {
