@@ -105,7 +105,7 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
                       padding: EdgeInsets.symmetric(horizontal: data.sx(16)),
                       child: HomeOwnerBackTitleHeaderRow(
                         data: data,
-                        title: 'AI Assistant',
+                        title: 'Support',
                         foregroundColor: isDark
                             ? AppColors.darkText
                             : Colors.black,
@@ -130,29 +130,61 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
                                   ? AppColors.darkSurface
                                   : Colors.white,
                               borderRadius: BorderRadius.circular(data.sr(18)),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x10000000),
+                                  blurRadius: 12,
+                                  offset: Offset(0, 4),
+                                ),
+                              ],
                             ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                            child: Row(
                               children: [
-                                Text(
-                                  'Get Estimates Assistant',
-                                  style: TextStyle(
-                                    color: isDark
-                                        ? AppColors.darkText
-                                        : const Color(0xFF111827),
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: data.sp(18).clamp(16.0, 18.0),
+                                Container(
+                                  width: data.sr(42),
+                                  height: data.sr(42),
+                                  decoration: const BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    gradient: AppColors.primaryGrGradient,
+                                  ),
+                                  child: const Icon(
+                                    Icons.support_agent_rounded,
+                                    color: Colors.white,
                                   ),
                                 ),
-                                SizedBox(height: data.sy(6)),
-                                Text(
-                                  'Furniture, interiors, inspiration gallery, estimates, pricing, delivery, and app help.',
-                                  style: TextStyle(
-                                    color: isDark
-                                        ? AppColors.darkMutedText
-                                        : const Color(0xFF6B7280),
-                                    fontSize: data.sp(13).clamp(12.0, 13.0),
-                                    height: 1.45,
+                                SizedBox(width: data.sx(12)),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Get Estimates Assistant',
+                                        style: TextStyle(
+                                          color: isDark
+                                              ? AppColors.darkText
+                                              : const Color(0xFF111827),
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: data.sp(18).clamp(
+                                            16.0,
+                                            18.0,
+                                          ),
+                                        ),
+                                      ),
+                                      SizedBox(height: data.sy(4)),
+                                      Text(
+                                        'Ask about estimates, materials, designs, delivery, or how to use the app.',
+                                        style: TextStyle(
+                                          color: isDark
+                                              ? AppColors.darkMutedText
+                                              : const Color(0xFF6B7280),
+                                          fontSize: data.sp(13).clamp(
+                                            12.0,
+                                            13.0,
+                                          ),
+                                          height: 1.45,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ],
@@ -184,6 +216,15 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
                                     borderRadius: BorderRadius.circular(
                                       data.sr(18),
                                     ),
+                                    boxShadow: isUser
+                                        ? const []
+                                        : const [
+                                            BoxShadow(
+                                              color: Color(0x0F000000),
+                                              blurRadius: 10,
+                                              offset: Offset(0, 3),
+                                            ),
+                                          ],
                                   ),
                                   child: Text(
                                     message.content,

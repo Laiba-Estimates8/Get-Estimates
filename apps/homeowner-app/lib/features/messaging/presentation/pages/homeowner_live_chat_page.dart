@@ -12,9 +12,13 @@ import 'package:app/features/messaging/data/support/bid_chat_image_encode.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:record/record.dart';
+import 'dart:io';
 
 /// Support chat backed by [support_threads] / [homeownerEnsureSupportThread].
 class HomeOwnerLiveChatPage extends StatefulWidget {
@@ -39,12 +43,18 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
   final HomeOwnerAiChatClient _aiClient = HomeOwnerAiChatClient();
   final HomeownerSupportChatRepository _supportChatRepository =
       HomeownerSupportChatRepository();
+  final AudioRecorder _audioRecorder = AudioRecorder();
+  final AudioPlayer _audioPlayer = AudioPlayer();
 
   StreamSubscription<List<HomeownerSupportChatMessage>>? _messagesSub;
   List<HomeownerSupportChatMessage> _messages = [];
   bool _primed = false;
   bool _awaitingAiReply = false;
   bool _sendingPhoto = false;
+  bool _recordingAudio = false;
+  bool _audioPressActive = false;
+  bool _audioStopRequested = false;
+  String? _playingAudioMessageId;
 
   String _threadId = '';
   String _chatTitle = 'Support';
@@ -55,6 +65,7 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
     _messageController = TextEditingController();
     _hasInputNotifier = ValueNotifier<bool>(false);
     _messageController.addListener(_onMessageChanged);
+    _audioPlayer.setReleaseMode(ReleaseMode.stop);
   }
 
   @override
@@ -124,6 +135,8 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
     _messageController.removeListener(_onMessageChanged);
     _messageController.dispose();
     _hasInputNotifier.dispose();
+    _audioRecorder.dispose();
+    _audioPlayer.dispose();
     _aiClient.close();
     super.dispose();
   }
@@ -131,7 +144,8 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
   List<HomeOwnerAiChatMessage> _historyForAi(String uid) {
     return _messages
         .map((message) {
-          if (message.messageType == kBidChatMessageTypeImage) {
+          if (message.messageType == kBidChatMessageTypeImage ||
+              message.messageType == 'audio') {
             return null;
           }
           final senderId = message.senderId;
@@ -142,6 +156,95 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
         })
         .whereType<HomeOwnerAiChatMessage>()
         .toList();
+  }
+
+  Future<void> _beginAudioRecording() async {
+    _audioStopRequested = false;
+    final uid = HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid;
+    if (uid == null || uid.isEmpty || _threadId.isEmpty) return;
+    final hasPermission = await _audioRecorder.hasPermission();
+    if (!hasPermission) {
+      await AppMessagePopup.show(
+        context,
+        message: 'Microphone permission is required to send voice messages.',
+        isError: true,
+      );
+      return;
+    }
+    final dir = await getTemporaryDirectory();
+    final filePath = '${dir.path}/voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
+    await _audioRecorder.start(
+      const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 128000, sampleRate: 44100),
+      path: filePath,
+    );
+    if (mounted) {
+      setState(() => _recordingAudio = true);
+    }
+    if (!_audioPressActive) {
+      await _stopAndSendAudio();
+    }
+  }
+
+  void _onAudioPressDown() {
+    if (_recordingAudio || _audioPressActive) return;
+    _audioPressActive = true;
+    unawaited(_beginAudioRecording());
+  }
+
+  void _onAudioPressUp() {
+    _audioPressActive = false;
+    if (_recordingAudio) {
+      unawaited(_stopAndSendAudio());
+    } else {
+      _audioStopRequested = true;
+    }
+  }
+
+  Future<void> _stopAndSendAudio() async {
+    final uid = HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid;
+    if (uid == null || uid.isEmpty || _threadId.isEmpty) return;
+    if (!_recordingAudio && !_audioStopRequested) return;
+    if (!_recordingAudio) return;
+    final path = await _audioRecorder.stop();
+    if (mounted) {
+      setState(() => _recordingAudio = false);
+    }
+    if (path == null || path.isEmpty) return;
+    final bytes = await File(path).readAsBytes();
+    if (bytes.isEmpty) return;
+    await _supportChatRepository.sendUserMessage(
+      threadId: _threadId,
+      senderId: uid,
+      text: 'Voice message',
+      messageType: 'audio',
+      audioBase64: base64Encode(bytes),
+      audioMimeType: 'audio/mp4',
+    );
+    unawaited(_sendAiReply(uid: uid, userText: 'Voice message'));
+  }
+
+  Future<void> _playAudioMessage(
+    String messageId,
+    String audioBase64,
+    String audioMimeType,
+  ) async {
+    if (_playingAudioMessageId == messageId) {
+      await _audioPlayer.stop();
+      if (mounted) setState(() => _playingAudioMessageId = null);
+      return;
+    }
+    final bytes = base64Decode(audioBase64);
+    if (bytes.isEmpty) return;
+    final dir = await getTemporaryDirectory();
+    final ext = audioMimeType.contains('aac') || audioMimeType.contains('mp4')
+        ? 'm4a'
+        : 'bin';
+    final path = '${dir.path}/play_$messageId.$ext';
+    await File(path).writeAsBytes(bytes, flush: true);
+    if (mounted) setState(() => _playingAudioMessageId = messageId);
+    await _audioPlayer.stop();
+    await _audioPlayer.play(DeviceFileSource(path));
+    if (mounted) setState(() => _playingAudioMessageId = null);
   }
 
   Future<void> _sendAiReply({
@@ -329,6 +432,9 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
                         final isImage =
                             message.messageType == kBidChatMessageTypeImage &&
                             message.imageBase64.trim().isNotEmpty;
+                        final isAudio =
+                            message.messageType == 'audio' &&
+                            message.audioBase64.trim().isNotEmpty;
                         Uint8List? imageBytes;
                         if (isImage) {
                           try {
@@ -344,15 +450,21 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
                         return isMe
                             ? _rightBubble(
                                 data,
+                                message.id,
                                 visibleText,
                                 _timeLabel(message.createdAt),
                                 imageBytes: imageBytes,
+                                audioBase64: isAudio ? message.audioBase64 : null,
+                                audioMimeType: isAudio ? message.audioMimeType : null,
                               )
                             : _leftSupportBubble(
                                 data,
+                                messageId: message.id,
                                 message: visibleText,
                                 time: _timeLabel(message.createdAt),
                                 imageBytes: imageBytes,
+                                audioBase64: isAudio ? message.audioBase64 : null,
+                                audioMimeType: isAudio ? message.audioMimeType : null,
                                 designSuggestions: designSuggestions,
                               );
                       })(),
@@ -575,9 +687,12 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
 
   Widget _leftSupportBubble(
     ResponsivePageData data, {
+    required String messageId,
     required String message,
     required String time,
     Uint8List? imageBytes,
+    String? audioBase64,
+    String? audioMimeType,
     List<HomeownerSupportChatDesignSuggestion> designSuggestions =
         const <HomeownerSupportChatDesignSuggestion>[],
   }) {
@@ -631,20 +746,27 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
                       bottomRight: Radius.circular(data.sr(22)),
                     ),
                   ),
-                  child: _bubbleBody(
-                    context,
-                    data,
-                    message: message,
-                    imageBytes: imageBytes,
-                    textStyle: TextStyle(
-                      color: isDark
-                          ? AppColors.darkText
-                          : const Color(0xFF32433B),
-                      fontSize: data.sp(13).clamp(12.0, 13.0),
-                      fontWeight: FontWeight.w500,
-                      height: 1.5,
-                    ),
-                  ),
+                  child: audioBase64 != null
+                      ? _audioBubble(
+                          data,
+                          messageId: messageId,
+                          audioBase64: audioBase64,
+                          audioMimeType: audioMimeType ?? 'audio/mp4',
+                          isMine: false,
+                        )
+                      : _bubbleBody(
+                          context,
+                          data,
+                          message: message,
+                          imageBytes: imageBytes,
+                          textStyle: TextStyle(
+                            color: isDark
+                                ? AppColors.darkText
+                                : const Color(0xFF32433B),
+                fontWeight: FontWeight.w500,
+                            height: 1.5,
+                          ),
+                        ),
                 ),
               ),
               if (time.isNotEmpty) ...[
@@ -673,9 +795,12 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
 
   Widget _rightBubble(
     ResponsivePageData data,
+    String messageId,
     String text,
     String time, {
     Uint8List? imageBytes,
+    String? audioBase64,
+    String? audioMimeType,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Align(
@@ -699,18 +824,26 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
                   bottomRight: Radius.circular(data.sr(22)),
                 ),
               ),
-              child: _bubbleBody(
-                context,
-                data,
-                message: text,
-                imageBytes: imageBytes,
-                textStyle: TextStyle(
-                  color: Colors.white,
-                  fontSize: data.sp(13).clamp(12.0, 13.0),
-                  fontWeight: FontWeight.w600,
-                  height: 1.45,
-                ),
-              ),
+              child: audioBase64 != null
+                  ? _audioBubble(
+                      data,
+                      messageId: messageId,
+                      audioBase64: audioBase64,
+                      audioMimeType: audioMimeType ?? 'audio/mp4',
+                      isMine: true,
+                    )
+                  : _bubbleBody(
+                      context,
+                      data,
+                      message: text,
+                      imageBytes: imageBytes,
+                      textStyle: TextStyle(
+                        color: Colors.white,
+                        fontSize: data.sp(13).clamp(12.0, 13.0),
+                        fontWeight: FontWeight.w600,
+                        height: 1.45,
+                      ),
+                    ),
             ),
           ),
           if (time.isNotEmpty) ...[
@@ -767,6 +900,88 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
         if (hasImage && hasText) SizedBox(height: data.sy(8)),
         if (hasText) Text(message, style: textStyle),
       ],
+    );
+  }
+
+  Widget _audioBubble(
+    ResponsivePageData data, {
+    required String messageId,
+    required String audioBase64,
+    required String audioMimeType,
+    required bool isMine,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final playing = _playingAudioMessageId == messageId;
+    final foreground = isMine
+        ? Colors.white
+        : (isDark ? AppColors.darkText : const Color(0xFF32433B));
+    final mutedForeground = isMine
+        ? Colors.white.withOpacity(0.68)
+        : (isDark ? AppColors.darkMutedText : const Color(0xFF7A8580));
+    return InkWell(
+      onTap: () => _playAudioMessage(messageId, audioBase64, audioMimeType),
+      borderRadius: BorderRadius.circular(data.sr(16)),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: data.sx(2),
+          vertical: data.sy(1),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: data.sr(34),
+              height: data.sr(34),
+              decoration: BoxDecoration(
+                color: isMine
+                    ? Colors.white.withOpacity(0.18)
+                    : (isDark
+                          ? AppColors.darkSurfaceElevated
+                          : const Color(0xFFE8F0EC)),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                playing ? Icons.stop_rounded : Icons.play_arrow_rounded,
+                color: isMine ? Colors.white : AppColors.primaryGrStart,
+                size: data.sr(20),
+              ),
+            ),
+            SizedBox(width: data.sx(10)),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  playing ? 'Playing voice note' : 'Voice message',
+                  style: TextStyle(
+                    color: foreground,
+                    fontSize: data.sp(12).clamp(11.0, 12.0),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                SizedBox(height: data.sy(5)),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: List.generate(13, (index) {
+                    const heights = <double>[5, 9, 13, 8, 16, 10, 6, 12, 15, 8, 11, 6, 9];
+                    return Container(
+                      width: data.sx(2),
+                      height: data.sy(heights[index]),
+                      margin: EdgeInsets.only(right: data.sx(2)),
+                      decoration: BoxDecoration(
+                        color: playing && index < 8
+                            ? (isMine ? Colors.white : AppColors.primaryGrStart)
+                            : mutedForeground,
+                        borderRadius: BorderRadius.circular(data.sr(3)),
+                      ),
+                    );
+                  }),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -831,7 +1046,32 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
                       ),
               ),
             ),
-            SizedBox(width: data.sx(4)),
+            SizedBox(width: data.sx(2)),
+            GestureDetector(
+              onTapDown: (_) => _onAudioPressDown(),
+              onTapUp: (_) => _onAudioPressUp(),
+              onTapCancel: _onAudioPressUp,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 140),
+                padding: EdgeInsets.all(data.sr(7)),
+                decoration: BoxDecoration(
+                  color: _recordingAudio
+                      ? const Color(0x14B42318)
+                      : Colors.transparent,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.mic_rounded,
+                  color: _recordingAudio
+                      ? const Color(0xFFB42318)
+                      : (isDark
+                            ? AppColors.darkMutedText
+                            : AppColors.primaryGrStart),
+                  size: data.sr(20),
+                ),
+              ),
+            ),
+            SizedBox(width: data.sx(2)),
             Expanded(
               child: TextField(
                 controller: _messageController,
@@ -882,9 +1122,11 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
                       Icons.send_rounded,
                       color: hasInput
                           ? Colors.white
-                          : (isDark
-                                ? AppColors.darkMutedText
-                                : const Color(0xFF9CA3AF)),
+                          : (_recordingAudio
+                                ? Colors.white
+                                : (isDark
+                                      ? AppColors.darkMutedText
+                                      : const Color(0xFF9CA3AF))),
                       size: data.sr(18),
                     ),
                   ),

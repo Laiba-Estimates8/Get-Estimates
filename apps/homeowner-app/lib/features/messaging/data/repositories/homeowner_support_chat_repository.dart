@@ -82,29 +82,38 @@ class HomeownerSupportChatDesignSuggestion {
 
 class HomeownerSupportChatMessage {
   const HomeownerSupportChatMessage({
+    required this.id,
     required this.senderId,
     required this.text,
     required this.createdAt,
     required this.messageType,
     required this.imageBase64,
+    required this.audioBase64,
+    required this.audioMimeType,
     this.designSuggestions = const <HomeownerSupportChatDesignSuggestion>[],
   });
 
+  final String id;
   final String senderId;
   final String text;
   final DateTime? createdAt;
   final String messageType;
   final String imageBase64;
+  final String audioBase64;
+  final String audioMimeType;
   final List<HomeownerSupportChatDesignSuggestion> designSuggestions;
 
   factory HomeownerSupportChatMessage.fromFirestore(Map<String, dynamic> map) {
     final rawSuggestions = map['designSuggestions'];
     return HomeownerSupportChatMessage(
+      id: (map['id'] ?? '').toString(),
       senderId: (map['senderId'] ?? '').toString(),
       text: (map['text'] ?? '').toString(),
       createdAt: (map['createdAt'] as Timestamp?)?.toDate(),
       messageType: (map['messageType'] ?? 'text').toString(),
       imageBase64: (map['imageBase64'] ?? '').toString(),
+      audioBase64: (map['audioBase64'] ?? '').toString(),
+      audioMimeType: (map['audioMimeType'] ?? '').toString(),
       designSuggestions: rawSuggestions is! List
           ? const <HomeownerSupportChatDesignSuggestion>[]
           : rawSuggestions
@@ -136,7 +145,10 @@ class HomeownerSupportChatRepository {
         .map(
           (snapshot) => snapshot.docs
               .map(
-                (doc) => HomeownerSupportChatMessage.fromFirestore(doc.data()),
+                (doc) => HomeownerSupportChatMessage.fromFirestore({
+                  'id': doc.id,
+                  ...doc.data(),
+                }),
               )
               .toList(growable: false),
         );
@@ -148,6 +160,8 @@ class HomeownerSupportChatRepository {
     required String text,
     String messageType = 'text',
     String imageBase64 = '',
+    String audioBase64 = '',
+    String audioMimeType = '',
   }) async {
     final threadRef = _firestore.collection('support_threads').doc(threadId);
     final msgRef = threadRef.collection('messages').doc();
@@ -155,6 +169,8 @@ class HomeownerSupportChatRepository {
         ? 'text'
         : messageType.trim();
     final normalizedImageBase64 = imageBase64.trim();
+    final normalizedAudioBase64 = audioBase64.trim();
+    final normalizedAudioMimeType = audioMimeType.trim();
     final batch = _firestore.batch();
     batch.set(msgRef, {
       'senderId': senderId,
@@ -163,6 +179,8 @@ class HomeownerSupportChatRepository {
       if (normalizedImageBase64.isNotEmpty)
         'imageBase64': normalizedImageBase64,
       if (normalizedImageBase64.isNotEmpty) 'imageMime': 'image/jpeg',
+      if (normalizedAudioBase64.isNotEmpty) 'audioBase64': normalizedAudioBase64,
+      if (normalizedAudioMimeType.isNotEmpty) 'audioMimeType': normalizedAudioMimeType,
       'createdAt': FieldValue.serverTimestamp(),
     });
     batch.set(threadRef, {

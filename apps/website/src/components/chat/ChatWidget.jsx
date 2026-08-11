@@ -10,12 +10,7 @@ const INITIAL_MESSAGES = [
   },
 ];
 
-const SUGGESTIONS = [
-  "Design guidance",
-  "Interior designing",
-  "House maps",
-  "Talk to Support Team",
-];
+const SUGGESTIONS = ["Design guidance", "Interior designing", "House maps", "Talk to Support Team"];
 
 function DesignReferenceCard({ design }) {
   if (!design) return null;
