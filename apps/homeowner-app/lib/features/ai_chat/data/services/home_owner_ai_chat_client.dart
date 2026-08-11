@@ -30,22 +30,47 @@ class HomeOwnerAiChatClient {
 
   final http.Client _http;
 
-  bool _looksEstimateRelated(String message) {
+  static const _supportHandoffReply =
+      'For prices, architecture, and interior designing, please talk to our Support Team. They will review your requirements, measurements, design preferences, city, and reference images, then provide the confirmed quotation and design consultation.';
+
+  bool _requiresSupportTeam(String message) {
     final text = message.toLowerCase();
-    return text.contains('estimate') ||
-        text.contains('price') ||
-        text.contains('pricing') ||
-        text.contains('cost') ||
-        text.contains('quote') ||
-        text.contains('quotation') ||
-        text.contains('how much') ||
-        text.contains('budget');
+    const supportTerms = <String>[
+      'price',
+      'pricing',
+      'cost',
+      'quote',
+      'quotation',
+      'rate',
+      'budget',
+      'amount',
+      'how much',
+      'kitna',
+      'kitni',
+      'kitne',
+      'qeemat',
+      'keemat',
+      'paisa',
+      'paise',
+      'architecture',
+      'architect',
+      'house map',
+      'floor plan',
+      'interior',
+      'interior design',
+      'interior designing',
+    ];
+    return supportTerms.any((term) => text.contains(term));
   }
 
   Future<HomeOwnerAiChatReply> sendRichMessage({
     required List<HomeOwnerAiChatMessage> history,
     required String userMessage,
   }) async {
+    if (_requiresSupportTeam(userMessage)) {
+      return const HomeOwnerAiChatReply(text: _supportHandoffReply);
+    }
+
     final estimateResult = await HomeOwnerAiEstimateAssistant.maybeHandle(
       history: history,
       userMessage: userMessage,
@@ -120,15 +145,6 @@ class HomeOwnerAiChatClient {
       return const HomeOwnerAiChatReply(
         text:
             'Sorry, I could not generate a response right now. Please try again.',
-      );
-    }
-    if (_looksEstimateRelated(userMessage) &&
-        (content.contains('\$') ||
-            content.toLowerCase().contains('usd') ||
-            content.toLowerCase().contains('dollar'))) {
-      return const HomeOwnerAiChatReply(
-        text:
-            'I can only provide estimates in PKR for this app. For a real estimate, please send a supported category with dimensions in feet, like "main gate 12 x 8", "ceiling 12 x 10 living room", or "grill width 10 height 4".',
       );
     }
     return HomeOwnerAiChatReply(text: content);
