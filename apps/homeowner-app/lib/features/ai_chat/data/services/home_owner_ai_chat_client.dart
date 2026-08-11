@@ -30,58 +30,10 @@ class HomeOwnerAiChatClient {
 
   final http.Client _http;
 
-  static const _supportHandoffReply =
-      'For prices, architecture, and interior designing, please talk to our Support Team. They will review your requirements, measurements, design preferences, city, and reference images, then provide the confirmed quotation and design consultation.';
-
-  bool _requiresSupportTeam(String message) {
-    final text = message.toLowerCase();
-    const supportTerms = <String>[
-      'price',
-      'pricing',
-      'cost',
-      'quote',
-      'quotation',
-      'rate',
-      'budget',
-      'amount',
-      'how much',
-      'kitna',
-      'kitni',
-      'kitne',
-      'qeemat',
-      'keemat',
-      'paisa',
-      'paise',
-      'architecture',
-      'architect',
-      'house map',
-      'floor plan',
-      'interior',
-      'interior design',
-      'interior designing',
-    ];
-    return supportTerms.any((term) => text.contains(term));
-  }
-
   Future<HomeOwnerAiChatReply> sendRichMessage({
     required List<HomeOwnerAiChatMessage> history,
     required String userMessage,
   }) async {
-    if (_requiresSupportTeam(userMessage)) {
-      return const HomeOwnerAiChatReply(text: _supportHandoffReply);
-    }
-
-    final estimateResult = await HomeOwnerAiEstimateAssistant.maybeHandle(
-      history: history,
-      userMessage: userMessage,
-    );
-    if (estimateResult.handled) {
-      return HomeOwnerAiChatReply(
-        text: estimateResult.reply ?? '',
-        designSuggestions: estimateResult.designSuggestions,
-      );
-    }
-
     if (!HomeOwnerAiChatConfig.isConfigured) {
       throw StateError(HomeOwnerAiChatConfig.missingKeyMessage);
     }

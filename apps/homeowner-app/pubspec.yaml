@@ -74,6 +74,7 @@ dependencies:
   flutter_staggered_grid_view: ^0.7.0
   audioplayers: ^6.6.0
   record: ^6.0.0
+  speech_to_text: ^7.4.0
   package_info_plus: ^10.1.0
   http: ^1.6.0
   error_monitoring_sdk:

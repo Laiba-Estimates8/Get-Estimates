@@ -18,6 +18,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'dart:io';
 
 /// Support chat backed by [support_threads] / [homeownerEnsureSupportThread].
@@ -45,6 +46,7 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
       HomeownerSupportChatRepository();
   final AudioRecorder _audioRecorder = AudioRecorder();
   final AudioPlayer _audioPlayer = AudioPlayer();
+  final stt.SpeechToText _speechToText = stt.SpeechToText();
 
   StreamSubscription<List<HomeownerSupportChatMessage>>? _messagesSub;
   List<HomeownerSupportChatMessage> _messages = [];
@@ -52,8 +54,10 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
   bool _awaitingAiReply = false;
   bool _sendingPhoto = false;
   bool _recordingAudio = false;
+  bool _speechListening = false;
   bool _audioPressActive = false;
   bool _audioStopRequested = false;
+  String _voiceTranscript = '';
   String? _playingAudioMessageId;
 
   String _threadId = '';
@@ -135,6 +139,7 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
     _messageController.removeListener(_onMessageChanged);
     _messageController.dispose();
     _hasInputNotifier.dispose();
+    unawaited(_speechToText.cancel());
     _audioRecorder.dispose();
     _audioPlayer.dispose();
     _aiClient.close();
@@ -171,6 +176,29 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
       );
       return;
     }
+    _voiceTranscript = '';
+    final speechAvailable = await _speechToText.initialize();
+    if (speechAvailable) {
+      _speechListening = true;
+      if (mounted) {
+        setState(() => _recordingAudio = true);
+      }
+      await _speechToText.listen(
+        onResult: (result) {
+          _voiceTranscript = result.recognizedWords;
+          if (mounted) setState(() {});
+        },
+      );
+      if (!_audioPressActive) {
+        await _stopAndSendAudio();
+      }
+      return;
+    }
+
+    await _startAudioFileRecording();
+  }
+
+  Future<void> _startAudioFileRecording() async {
     final dir = await getTemporaryDirectory();
     final filePath = '${dir.path}/voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
     await _audioRecorder.start(
@@ -205,6 +233,29 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
     if (uid == null || uid.isEmpty || _threadId.isEmpty) return;
     if (!_recordingAudio && !_audioStopRequested) return;
     if (!_recordingAudio) return;
+    if (_speechListening) {
+      await _speechToText.stop();
+      final transcript = _voiceTranscript.trim();
+      _speechListening = false;
+      if (mounted) setState(() => _recordingAudio = false);
+      if (transcript.isEmpty) {
+        await AppMessagePopup.show(
+          context,
+          message: 'I could not understand that voice message. Please try again.',
+          isError: true,
+        );
+        return;
+      }
+      await _supportChatRepository.sendUserMessage(
+        threadId: _threadId,
+        senderId: uid,
+        text: transcript,
+        messageType: 'voice_transcript',
+      );
+      if (mounted) setState(() => _awaitingAiReply = true);
+      unawaited(_sendAiReply(uid: uid, userText: transcript));
+      return;
+    }
     final path = await _audioRecorder.stop();
     if (mounted) {
       setState(() => _recordingAudio = false);
@@ -215,12 +266,18 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
     await _supportChatRepository.sendUserMessage(
       threadId: _threadId,
       senderId: uid,
-      text: 'Voice message',
+      text: 'Voice note sent to Support Team',
       messageType: 'audio',
       audioBase64: base64Encode(bytes),
       audioMimeType: 'audio/mp4',
     );
-    unawaited(_sendAiReply(uid: uid, userText: 'Voice message'));
+    await _supportChatRepository.persistAiReply(
+      threadId: _threadId,
+      reply: const HomeOwnerAiChatReply(
+        text:
+            'Voice note received. Our Support Team will review it and follow up. For AI guidance, please type your question so I can help with general design and fabrication information.',
+      ),
+    );
   }
 
   Future<void> _playAudioMessage(
@@ -1088,7 +1145,9 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
                 decoration: InputDecoration(
                   isDense: true,
                   border: InputBorder.none,
-                  hintText: 'Ask about estimates, pricing, or designs',
+                  hintText: _recordingAudio
+                      ? 'Release to send your voice note'
+                      : 'Ask about estimates, pricing, or designs',
                   hintStyle: TextStyle(
                     color: isDark
                         ? AppColors.darkMutedText

@@ -912,7 +912,19 @@ async function getAiGuidance(
     });
 
     const response = result as { response?: string };
-    return normalizeText(response.response) || null;
+    const generated = normalizeText(response.response);
+    if (!generated) return null;
+
+    // Treat the model as advisory: discard any answer that breaks the product
+    // policy so the deterministic Support Team fallback can take over.
+    if (
+      includesPattern(generated, PRICE_PATTERNS) ||
+      includesPattern(generated, INTERIOR_PATTERNS) ||
+      includesPattern(generated, ARCHITECTURE_PATTERNS)
+    ) {
+      return null;
+    }
+    return generated;
   } catch {
     return null;
   }
