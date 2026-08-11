@@ -41,6 +41,8 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Camera access lets you add a profile photo or attach payment proof.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Microphone access lets you send voice messages in chat.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Photo library access lets you add profile photos, project images, and payment proof.</string>
 	<key>NSUserNotificationsUsageDescription</key>
