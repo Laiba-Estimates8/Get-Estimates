@@ -148,11 +148,19 @@ class HomeOwnerAiEstimateAssistant {
     ].join(' \n ');
 
     final category = _detectCategory(allUserText);
-    final looksLikeEstimate =
-        category != null ||
-        _containsEstimateIntent(allUserText) ||
-        _containsDimensionHints(allUserText);
-    final looksLikeCatalogRequest = _containsCatalogIntent(allUserText);
+    // Only carry a prior category into the calculator when this turn is
+    // actually asking for an estimate or supplying dimensions. Otherwise a
+    // follow-up such as "which material is used?" can repeat the last quote.
+    final currentLooksLikeEstimate =
+        _containsEstimateIntent(userMessage) ||
+        _containsDimensionHints(userMessage);
+    final looksLikeEstimate = currentLooksLikeEstimate;
+    final currentAsksMaterialGuidance =
+        _containsMaterialGuidanceIntent(userMessage);
+    final looksLikeCatalogRequest =
+        !currentAsksMaterialGuidance &&
+        (_containsCatalogIntent(userMessage) ||
+            (currentLooksLikeEstimate && _containsCatalogIntent(allUserText)));
     if (!looksLikeEstimate) {
       if (!looksLikeCatalogRequest) {
         return const HomeOwnerEstimateAssistantResult(handled: false);
@@ -427,6 +435,16 @@ class HomeOwnerAiEstimateAssistant {
         lower.contains('kitchen') ||
         lower.contains('bedroom') ||
         lower.contains('living room');
+  }
+
+  static bool _containsMaterialGuidanceIntent(String text) {
+    final lower = text.toLowerCase();
+    return lower.contains('material') ||
+        lower.contains('which type') ||
+        lower.contains('types used') ||
+        lower.contains('konsa material') ||
+        lower.contains('kaunsa material') ||
+        lower.contains('best material');
   }
 
   static bool _looksLikeAllCategoriesRequest(String text) {
