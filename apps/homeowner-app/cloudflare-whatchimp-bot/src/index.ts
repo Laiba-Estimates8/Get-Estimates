@@ -373,13 +373,16 @@ const MATERIAL_KEYWORDS = [
   "wpc", "wood plastic",
   "acp panel", "acp",
   "material choice", "material recommendation",
+  "material used", "materials used", "type of material", "types of material",
+  "which materials", "what materials", "material for",
   "konsa material", "kaunsa material", "best material",
   "کونسا مٹیریل", "مٹیریل", "اسٹیل", "شیشہ کی قسم",
 ];
 
 /** Process / how-to / ordering keywords. */
 const PROCESS_KEYWORDS = [
-  "how to order", "how do i order", "place order", "order process",
+  "how to order", "how do i order", "how can i order", "place order",
+  "place an order", "ordering process", "order process", "how to place",
   "drawing", "drawings required", "autocad", "cad file", "elevation",
   "site measurement", "measurement visit", "measurement process",
   "design approval", "approval process",
@@ -387,7 +390,7 @@ const PROCESS_KEYWORDS = [
   "installation process", "how is it installed",
   "payment schedule", "advance payment", "payment terms",
   "warranty", "guarantee", "after sale",
-  "procedure", "steps to",
+  "procedure", "steps to", "what is the process", "process for",
   "order karna", "drawings chahiye", "drawing ki zaroorat",
   "kitna waqt lagega", "timeline kya hai",
   "کیسے آرڈر", "ڈرائنگ کی ضرورت", "ٹائم لائن", "ادائیگی", "وارنٹی",
@@ -406,6 +409,41 @@ const DESIGN_STYLE_KEYWORDS = [
   "موڈرن ڈیزائن", "منیملسٹ", "سپینش", "وکٹورین", "لگژری",
   "design kaunsa", "design chahiye", "style chahiye",
   "konsa design", "kaun sa design",
+];
+
+const FINISH_KEYWORDS = [
+  "color", "colour", "finish", "powder coat", "powder coating", "paint",
+  "polish", "anodized", "anodised", "wood finish", "surface finish",
+];
+
+const MAINTENANCE_KEYWORDS = [
+  "maintain", "maintenance", "clean", "cleaning", "care for", "rust prevention",
+  "protect from rust", "after sale",
+];
+
+const PAINT_KEYWORDS = [
+  "which paint", "what paint", "paint required", "paint to use", "paint for",
+  "primer", "top coat", "topcoat", "anti rust paint", "anti-rust paint",
+  "enamel paint", "epoxy paint", "polyurethane paint",
+];
+
+const CONSTRUCTION_KEYWORDS = [
+  "construction material", "construction materials", "what is required",
+  "things required", "items required", "materials required", "what do i need",
+  "hardware", "hinge", "hinges", "lock", "locks", "handle", "handles",
+  "anchor", "anchors", "fastener", "fasteners", "screws", "sealant",
+  "silicone", "fittings", "accessories", "site preparation", "civil work",
+  "frame", "subframe", "sub-frame", "bracket", "brackets",
+];
+
+const SAFETY_KEYWORDS = [
+  "safe", "safety", "load bearing", "load-bearing", "child safe", "fire safety",
+  "emergency exit", "slip resistant", "slip-resistant", "tempered safety",
+];
+
+const DOCUMENT_KEYWORDS = [
+  "upload", "pdf", "autocad", "cad file", "house elevation", "drawing", "sketch",
+  "reference image", "design file",
 ];
 
 /** General topic keywords for broad on-topic detection. */
@@ -446,7 +484,7 @@ function detectLanguage(message: string): CustomerLanguage {
   const text = message.toLowerCase();
   if (/[\u0600-\u06ff]/.test(message)) return "urdu";
   if (
-    /\b(assalam|salam|kia|kya|kiya|mujhe|mujhy|mera|meri|mere|hum|ham|aap|ap|apka|apki|batao|batain|chahiye|chaiye|chahta|chahti|kitna|kitni|kitne|qeemat|keemat|paisa|paise|rate|naqsha|naksha|ghar|gahr|makaan|makan|kamra|chhat|darwaza|khirki|madad|rahnamai|andaza|banwana|karwana|seerhian|seerhi|lohay|lohe|welding|fabrication|pergola|railing|staircase|powder|coating|material)\b/i.test(
+    /\b(assalam|salam|kia|kya|kiya|mujhe|mujhy|mera|meri|mere|hum|ham|aap|ap|apka|apki|batao|batain|chahiye|chaiye|chahta|chahti|kitna|kitni|kitne|qeemat|keemat|paisa|paise|rate|naqsha|naksha|ghar|gahr|makaan|makan|kamra|chhat|darwaza|khirki|madad|rahnamai|andaza|banwana|karwana|seerhian|seerhi|lohay|lohe)\b/i.test(
       text,
     )
   ) {
@@ -656,7 +694,20 @@ function isMaterialTopic(message: string): boolean {
   const text = message.toLowerCase();
   // Avoid matching "material" alone when it's part of a price/quote query
   if (includesPattern(text, PRICE_PATTERNS)) return false;
-  return MATERIAL_KEYWORDS.some((kw) => text.includes(kw));
+  return (
+    MATERIAL_KEYWORDS.some((kw) => text.includes(kw)) ||
+    /\b(which|what|best)\s+(material|metal)\b|\b(material|metal)\s+(is\s+)?(best|better|recommended)\b/i.test(
+      text,
+    )
+  );
+}
+
+function isMainGateMaterialQuestion(message: string): boolean {
+  const text = message.toLowerCase();
+  return (
+    (text.includes("gate") || text.includes("darwaza")) &&
+    (text.includes("material") || text.includes("steel") || text.includes("aluminum"))
+  );
 }
 
 function isProcessTopic(message: string): boolean {
@@ -667,6 +718,90 @@ function isProcessTopic(message: string): boolean {
 function isDesignStyleTopic(message: string): boolean {
   const text = message.toLowerCase();
   return DESIGN_STYLE_KEYWORDS.some((kw) => text.includes(kw));
+}
+
+function hasKeyword(message: string, keywords: string[]): boolean {
+  const text = message.toLowerCase();
+  return keywords.some((keyword) => text.includes(keyword));
+}
+
+function isCategoryQuestion(message: string): boolean {
+  const text = message.toLowerCase();
+  return text.includes("which categories") ||
+    text.includes("what categories") ||
+    text.includes("categories do you support") ||
+    text.includes("what services do you offer") ||
+    text.includes("what fabrication services") ||
+    text.includes("what products do you offer");
+}
+
+function isRoomDoorQuestion(message: string): boolean {
+  const text = message.toLowerCase();
+  return text.includes("room door") || text.includes("bedroom door") ||
+    text.includes("internal door") || text.includes("interior door");
+}
+
+function isEntranceDoorQuestion(message: string): boolean {
+  const text = message.toLowerCase();
+  return text.includes("entrance door") || text.includes("front door") ||
+    text.includes("main door") || text.includes("exterior door");
+}
+
+function isWindowQuestion(message: string): boolean {
+  return message.toLowerCase().includes("window");
+}
+
+function isWardrobeQuestion(message: string): boolean {
+  return message.toLowerCase().includes("wardrobe") ||
+    message.toLowerCase().includes("closet");
+}
+
+function isKitchenQuestion(message: string): boolean {
+  const text = message.toLowerCase();
+  return text.includes("kitchen") || text.includes("cabinet");
+}
+
+function isCeilingQuestion(message: string): boolean {
+  return message.toLowerCase().includes("ceiling") ||
+    message.toLowerCase().includes("false ceiling");
+}
+
+function specificMaterialGuidance(message: string): string | null {
+  if (isRoomDoorQuestion(message)) {
+    return "For room or bedroom doors, common choices are MDF/HDF with laminate or paint, solid wood or veneer for a premium look, WPC for moisture resistance, and glass accents for a modern design. MDF with a quality laminate is a practical indoor option; WPC is better for humid areas. Final selection depends on room use, budget, design, and hardware.";
+  }
+  if (isEntranceDoorQuestion(message)) {
+    return "For an entrance door, MS steel is strong and customizable, stainless steel gives a premium corrosion-resistant finish, aluminum is lightweight and rust-free, and solid wood gives a traditional look. For most exposed residential entrances, a properly primed and powder-coated steel door is a practical choice. The final choice depends on security, weather exposure, size, and design.";
+  }
+  if (isWindowQuestion(message)) {
+    return "Common window materials are aluminum, uPVC, steel, and glass. Aluminum is lightweight and durable, uPVC provides good insulation and low maintenance, steel is strong for grills or heavy frames, and glass can be clear, tinted, frosted, or tempered. The best choice depends on ventilation, weather, security, and the opening size.";
+  }
+  if (isWardrobeQuestion(message)) {
+    return "Wardrobes commonly use laminated MDF/HDF, plywood, solid wood or veneer, WPC for moisture-prone areas, and glass or mirror panels for shutters. Laminated board is a practical low-maintenance choice; plywood or veneer gives a stronger premium finish. Hardware quality and internal layout are also important.";
+  }
+  if (isKitchenQuestion(message)) {
+    return "Kitchen cabinets commonly use laminated MDF/HDF, plywood, acrylic, membrane finish, aluminum, or WPC. Plywood and aluminum are useful for moisture-prone kitchens, while laminated MDF/HDF offers many colors at a practical cost. The final choice depends on moisture, hardware, layout, and maintenance preference.";
+  }
+  return null;
+}
+
+function hasPaintQuestion(message: string): boolean {
+  return hasKeyword(message, PAINT_KEYWORDS);
+}
+
+function hasConstructionQuestion(message: string): boolean {
+  return hasKeyword(message, CONSTRUCTION_KEYWORDS);
+}
+
+function isGeneralHelpQuestion(message: string): boolean {
+  const text = message.toLowerCase();
+  return text.includes("what can you help") ||
+    text.includes("what do you help") ||
+    text.includes("general guidance") ||
+    text.includes("need guidance") ||
+    text.includes("need advice") ||
+    text.includes("can you guide me") ||
+    text.includes("what support do you provide");
 }
 
 /**
@@ -963,10 +1098,165 @@ async function decideReply(
   }
 
   // ── Interior designing → always Support Team ───────────────────────────────
+  if (hasKeyword(trimmed, DOCUMENT_KEYWORDS) &&
+      (trimmed.toLowerCase().includes("upload") ||
+       trimmed.toLowerCase().includes("pdf") ||
+       trimmed.toLowerCase().includes("autocad") ||
+       trimmed.toLowerCase().includes("cad"))) {
+    return {
+      mode: "AI Assistant",
+      reply: "You can prepare a house elevation, AutoCAD/CAD drawing, PDF, sketch, or reference image. Include the project category, dimensions, city, preferred material, finish, and any design notes. These details help the Support Team and verified fabricators prepare an accurate quotation.",
+      handoff: false,
+      reason: "document_guidance",
+    };
+  }
+
+  if (isCategoryQuestion(trimmed)) {
+    return {
+      mode: "AI Assistant",
+      reply: "Get Estimates supports Main Gates, Railings and Grills, Staircases, Steel Pergolas, Aluminum Works, Glass Works, Ceilings, Doors, Windows, Kitchens, Wardrobes, and other fabrication projects. Tell me the category you are interested in and I can guide you on designs, materials, measurements, and the project process.",
+      handoff: false,
+      reason: "category_guidance",
+    };
+  }
+
+  // Category-specific material questions must be answered directly before any
+  // broad fabrication/category fallback can attach a quotation checklist or
+  // inspiration gallery. This keeps questions such as "which materials are
+  // used in a room door?" focused and useful.
+  if (isRoomDoorQuestion(trimmed)) {
+    return {
+      mode: "AI Assistant",
+      reply: specificMaterialGuidance(trimmed) ?? replies.material,
+      handoff: false,
+      reason: "room_door_material_guidance",
+    };
+  }
+
+  if (isEntranceDoorQuestion(trimmed)) {
+    return {
+      mode: "AI Assistant",
+      reply: specificMaterialGuidance(trimmed) ?? replies.material,
+      handoff: false,
+      reason: "entrance_door_material_guidance",
+    };
+  }
+
+  if (isCeilingQuestion(trimmed)) {
+    return {
+      mode: "AI Assistant",
+      reply: "Ceiling options include gypsum board, PVC, wooden or WPC panels, metal ceilings, and simple paint or molding designs. Common styles are modern layered, tray, cove-lighting, minimalist, and decorative designs. Share the room type, length, width, lighting needs, city, and a reference image for more specific guidance.",
+      handoff: false,
+      reason: "ceiling_guidance",
+    };
+  }
+
+  if (hasPaintQuestion(trimmed)) {
+    return {
+      mode: "AI Assistant",
+      reply: "For steel fabrication, the usual paint system is surface cleaning and rust removal, an anti-rust or epoxy primer, and a compatible exterior topcoat such as enamel or polyurethane. Powder coating is another durable option when the item can be taken to a coating facility. For aluminum, use a compatible pretreatment and aluminum-rated coating; for wood, use a wood primer, sealer, and exterior topcoat. The correct system depends on the material, indoor/outdoor exposure, and desired finish.",
+      handoff: false,
+      reason: "paint_guidance",
+    };
+  }
+
+  if (hasConstructionQuestion(trimmed)) {
+    const glassSealant = trimmed.toLowerCase().includes("sealant") &&
+      trimmed.toLowerCase().includes("glass");
+    return {
+      mode: "AI Assistant",
+      reply: glassSealant
+        ? "For glass work, use a compatible neutral-cure or structural silicone specified for the glass, frame, and outdoor exposure. The surface should be clean and dry, and the sealant must be compatible with aluminum, uPVC, or the selected frame. The Support Team or installer should confirm the exact product for the glass thickness and fixing system."
+        : "A typical fabrication project may require: verified measurements, the main frame or panels, hinges and locks for doors/gates, handles, anchors or brackets, fasteners, sealant, primer and finish, glass or infill panels where applicable, and site preparation for installation. Ceilings may also need a framing grid, boards or panels, joint treatment, lighting points, and electrical coordination. The exact list depends on the category, dimensions, wall or floor condition, and design.",
+      handoff: false,
+      reason: "construction_requirements_guidance",
+    };
+  }
+
+  if (hasKeyword(trimmed, SAFETY_KEYWORDS)) {
+    return {
+      mode: "AI Assistant",
+      reply: "Safety depends on the project and site. Use tempered or laminated safety glass where required, secure gates and railings to a sound structure, verify anchors and load capacity, avoid sharp exposed edges, and keep stairs and floors slip-resistant. A qualified fabricator or site professional should confirm structural, fire, electrical, and child-safety requirements for the actual site.",
+      handoff: false,
+      reason: "safety_guidance",
+    };
+  }
+
+  if (isMaterialTopic(trimmed)) {
+    return {
+      mode: "AI Assistant",
+      reply: hasKeyword(trimmed, SAFETY_KEYWORDS)
+        ? "Safety depends on the project and site. Tempered glass is stronger and safer than ordinary glass, but a railing still needs the correct glass thickness, edge protection, approved clamps or channels, secure anchors, and professional installation. Laminated safety glass may be preferred where impact or fall protection is a concern. The installer should confirm the fixing system for the actual span and load."
+        : isMainGateMaterialQuestion(trimmed)
+        ? "For a Main Gate, the most commonly used materials are:\n\n🔩 MS Steel (Mild Steel) — strong, cost-effective, and suitable for custom designs and powder coating.\n🛡️ GI Steel — better rust resistance for outdoor gates.\n✨ Stainless Steel 304 — a premium, corrosion-resistant option for a modern finish.\n🪶 Aluminum — lightweight and rust-free, but usually less heavy-duty than steel.\n\nFor most residential main gates, MS Steel with a good anti-rust primer and powder-coated finish is the practical choice. The best option depends on your city, exposure to weather, gate size, and design."
+        : specificMaterialGuidance(trimmed) ?? replies.material,
+      handoff: false,
+      reason: "material_guidance",
+    };
+  }
+
+  if (hasPaintQuestion(trimmed)) {
+    return {
+      mode: "AI Assistant",
+      reply: "For steel fabrication, the usual paint system is surface cleaning and rust removal, an anti-rust or epoxy primer, and a compatible exterior topcoat such as enamel or polyurethane. Powder coating is another durable option when the item can be taken to a coating facility. For aluminum, use a compatible pretreatment and aluminum-rated coating; for wood, use a wood primer, sealer, and exterior topcoat. The correct system depends on the material, indoor/outdoor exposure, and desired finish.",
+      handoff: false,
+      reason: "paint_guidance",
+    };
+  }
+
+  if (hasConstructionQuestion(trimmed)) {
+    return {
+      mode: "AI Assistant",
+      reply: "A typical fabrication project may require: verified measurements, the main frame or panels, hinges and locks for doors/gates, handles, anchors or brackets, fasteners, sealant, primer and finish, glass or infill panels where applicable, and site preparation for installation. Ceilings may also need a framing grid, boards or panels, joint treatment, lighting points, and electrical coordination. The exact list depends on the category, dimensions, wall or floor condition, and design.",
+      handoff: false,
+      reason: "construction_requirements_guidance",
+    };
+  }
+
+  const earlyLower = trimmed.toLowerCase();
+  if (earlyLower.includes("what information") ||
+      earlyLower.includes("what details") ||
+      earlyLower.includes("what do you need") ||
+      earlyLower.includes("project requirements")) {
+    return {
+      mode: "AI Assistant",
+      reply: "For a useful project request, share the category, city, dimensions or area, preferred material, finish or color, design style, reference image or drawing, installation requirement, and target timeline. The Support Team uses these details for the confirmed quotation.",
+      handoff: false,
+      reason: "project_requirements_guidance",
+    };
+  }
+
+  if (earlyLower.includes("installation") || earlyLower.includes("install")) {
+    return {
+      mode: "AI Assistant",
+      reply: "Installation is arranged after design approval and site measurements. Please share the project category, city, site location, dimensions, access details, and preferred timeline. The Support Team will confirm installation availability and scheduling.",
+      handoff: false,
+      reason: "installation_guidance",
+    };
+  }
+
+  if (isGeneralHelpQuestion(trimmed)) {
+    return {
+      mode: "AI Assistant",
+      reply: "I can help with fabrication categories, material selection, designs, colors and finishes, measurements, drawings and reference images, construction requirements, site preparation, installation, maintenance, timelines, warranty guidance, and preparing your details for a confirmed Support Team quotation.",
+      handoff: false,
+      reason: "general_help_guidance",
+    };
+  }
+
+  if (hasKeyword(trimmed, SAFETY_KEYWORDS)) {
+    return {
+      mode: "AI Assistant",
+      reply: "Safety depends on the project and site. Use tempered or laminated safety glass where required, secure gates and railings to a sound structure, verify anchors and load capacity, avoid sharp exposed edges, and keep stairs and floors slip-resistant. A qualified fabricator or site professional should confirm structural, fire, electrical, and child-safety requirements for the actual site.",
+      handoff: false,
+      reason: "safety_guidance",
+    };
+  }
+
   if (includesPattern(trimmed, ARCHITECTURE_PATTERNS)) {
     return {
       mode: "Support Team",
-      reply: replies.interiorHandoff,
+      reply: "I can help organize a house elevation, AutoCAD drawing, floor plan, or other technical reference for review. Please upload the file and include the project category, city, dimensions, material, and your requirement. A Support Team estimator will review complex drawings and confirm the final design, material quantities, and quotation.",
       handoff: true,
       reason: "architecture_consultation",
     };
@@ -992,6 +1282,15 @@ async function decideReply(
   }
 
   // ── Human / support agent requested ───────────────────────────────────────
+  if (isCategoryQuestion(trimmed)) {
+    return {
+      mode: "AI Assistant",
+      reply: "Get Estimates supports Main Gates, Railings and Grills, Staircases, Steel Pergolas, Aluminum Works, Glass Works, Ceilings, Doors, Windows, Kitchens, Wardrobes, and other fabrication projects. Tell me the category you are interested in and I can guide you on designs, materials, measurements, and the project process.",
+      handoff: false,
+      reason: "category_guidance",
+    };
+  }
+
   if (includesPattern(trimmed, HUMAN_PATTERNS)) {
     return {
       mode: "Support Team",
@@ -1012,6 +1311,24 @@ async function decideReply(
   }
 
   // ── Greeting ───────────────────────────────────────────────────────────────
+  if (isGeneralHelpQuestion(trimmed)) {
+    return {
+      mode: "AI Assistant",
+      reply: "I can help with fabrication categories, material selection, designs, colors and finishes, measurements, drawings and reference images, construction requirements, site preparation, installation, maintenance, timelines, warranty guidance, and preparing your details for a confirmed Support Team quotation.",
+      handoff: false,
+      reason: "general_help_guidance",
+    };
+  }
+
+  if (hasKeyword(trimmed, SAFETY_KEYWORDS)) {
+    return {
+      mode: "AI Assistant",
+      reply: "Safety depends on the project and site. Use tempered or laminated safety glass where required, secure gates and railings to a sound structure, verify anchors and load capacity, avoid sharp exposed edges, and keep stairs and floors slip-resistant. A qualified fabricator or site professional should confirm structural, fire, electrical, and child-safety requirements for the actual site.",
+      handoff: false,
+      reason: "safety_guidance",
+    };
+  }
+
   if (isGreeting(trimmed)) {
     return {
       mode: "AI Assistant",
@@ -1022,6 +1339,90 @@ async function decideReply(
   }
 
   // ── Fabrication category topic (Main Gate, Railing, Staircase, etc.) ──────
+  // Material questions must win over the category keyword. For example,
+  // "best material for railing" is guidance, not a quotation checklist.
+  if (isCategoryQuestion(trimmed)) {
+    return {
+      mode: "AI Assistant",
+      reply: "Get Estimates supports Main Gates, Railings and Grills, Staircases, Steel Pergolas, Aluminum Works, Glass Works, Ceilings, Doors, Windows, Kitchens, Wardrobes, and other fabrication projects. Tell me the category you are interested in and I can guide you on designs, materials, measurements, and the project process.",
+      handoff: false,
+      reason: "category_guidance",
+    };
+  }
+
+  if (isCeilingQuestion(trimmed)) {
+    return {
+      mode: "AI Assistant",
+      reply: "Ceiling options include gypsum board, PVC, wooden or WPC panels, metal ceilings, and simple paint or molding designs. Common styles are modern layered, tray, cove-lighting, minimalist, and decorative designs. Share the room type, length, width, lighting needs, city, and a reference image for more specific guidance.",
+      handoff: false,
+      reason: "ceiling_guidance",
+    };
+  }
+
+  const lowerTrimmed = trimmed.toLowerCase();
+  if (lowerTrimmed.includes("what information") ||
+      lowerTrimmed.includes("what details") ||
+      lowerTrimmed.includes("what do you need") ||
+      lowerTrimmed.includes("project requirements")) {
+    return {
+      mode: "AI Assistant",
+      reply: "For a useful project request, share the category, city, dimensions or area, preferred material, finish or color, design style, reference image or drawing, installation requirement, and target timeline. The Support Team uses these details for the confirmed quotation.",
+      handoff: false,
+      reason: "project_requirements_guidance",
+    };
+  }
+
+  if (lowerTrimmed.includes("installation") || lowerTrimmed.includes("install")) {
+    return {
+      mode: "AI Assistant",
+      reply: "Installation is arranged after design approval and site measurements. Please share the project category, city, site location, dimensions, access details, and preferred timeline. The Support Team will confirm installation availability and scheduling.",
+      handoff: false,
+      reason: "installation_guidance",
+    };
+  }
+
+  if (hasKeyword(trimmed, MAINTENANCE_KEYWORDS)) {
+    return {
+      mode: "AI Assistant",
+      reply: "For routine maintenance, clean the surface with mild soap and water, avoid abrasive chemicals, dry it after washing, and touch up scratches or exposed steel quickly with a compatible primer and finish. For outdoor steel, check joints and edges regularly for early rust. The exact maintenance depends on the material and finish.",
+      handoff: false,
+      reason: "maintenance_guidance",
+    };
+  }
+
+  if (hasKeyword(trimmed, FINISH_KEYWORDS)) {
+    return {
+      mode: "AI Assistant",
+      reply: "Finish guidance: powder coating is durable and suitable for outdoor MS or GI steel; paint is easier to repair but needs more upkeep; polish suits stainless steel; anodized or powder-coated finishes suit aluminum; and wood finish creates a warmer decorative look. Share the category and whether it is indoors or outdoors for a more specific recommendation.",
+      handoff: false,
+      reason: "finish_guidance",
+    };
+  }
+
+  if (hasKeyword(trimmed, DOCUMENT_KEYWORDS) &&
+      (trimmed.toLowerCase().includes("upload") ||
+       trimmed.toLowerCase().includes("pdf") ||
+       trimmed.toLowerCase().includes("autocad") ||
+       trimmed.toLowerCase().includes("cad"))) {
+    return {
+      mode: "AI Assistant",
+      reply: "You can prepare a house elevation, AutoCAD/CAD drawing, PDF, sketch, or reference image. Include the project category, dimensions, city, preferred material, finish, and any design notes. These details help the Support Team and verified fabricators prepare an accurate quotation.",
+      handoff: false,
+      reason: "document_guidance",
+    };
+  }
+
+  if (isMaterialTopic(trimmed)) {
+    return {
+      mode: "AI Assistant",
+      reply: isMainGateMaterialQuestion(trimmed)
+        ? "For a Main Gate, the most commonly used materials are:\n\n🔩 MS Steel (Mild Steel) — strong, cost-effective, and suitable for custom designs and powder coating.\n🛡️ GI Steel — better rust resistance for outdoor gates.\n✨ Stainless Steel 304 — a premium, corrosion-resistant option for a modern finish.\n🪶 Aluminum — lightweight and rust-free, but usually less heavy-duty than steel.\n\nFor most residential main gates, MS Steel with a good anti-rust primer and powder-coated finish is the practical choice. The best option depends on your city, exposure to weather, gate size, and design."
+        : specificMaterialGuidance(trimmed) ?? replies.material,
+      handoff: false,
+      reason: "material_guidance",
+    };
+  }
+
   if (isFabricationTopic(trimmed)) {
     const [aiReply, galleryItems] = await Promise.all([
       getAiGuidance(trimmed, env, extraContext),
@@ -1037,25 +1438,13 @@ async function decideReply(
     };
   }
 
-  // ── Material guidance ──────────────────────────────────────────────────────
-  if (isMaterialTopic(trimmed)) {
-    const aiReply = await getAiGuidance(trimmed, env, extraContext);
-    return {
-      mode: "AI Assistant",
-      reply: aiReply ?? replies.material,
-      handoff: false,
-      reason: aiReply ? "workers_ai_material" : "material_guidance",
-    };
-  }
-
   // ── Process / how-to guidance ──────────────────────────────────────────────
   if (isProcessTopic(trimmed)) {
-    const aiReply = await getAiGuidance(trimmed, env, extraContext);
     return {
       mode: "AI Assistant",
-      reply: aiReply ?? replies.process,
+      reply: replies.process,
       handoff: false,
-      reason: aiReply ? "workers_ai_process" : "process_guidance",
+      reason: "process_guidance",
     };
   }
 
@@ -1362,7 +1751,10 @@ async function handleWhatChimpWebhook(request: Request, env: Env) {
   const incoming = extractWebhookMessage(payload);
   const decision = await decideReply(incoming.text, env);
   const firstContact = await isFirstWhatChimpContact(incoming);
-  if (firstContact) {
+  // Do not prepend a welcome to the customer's first real question. It makes
+  // pricing and support responses look unrelated. A welcome is useful only
+  // when the first message is itself a greeting.
+  if (firstContact && (isGreeting(incoming.text) || !incoming.text)) {
     decision.reply = withFirstTimeWelcome(decision.reply, incoming.text);
     decision.reason = `first_contact_${decision.reason}`;
   }
@@ -1408,7 +1800,7 @@ async function handleChatApi(request: Request, env: Env) {
   const decision = await decideReply(message, env, extraContext);
   const firstContact =
     !Array.isArray(payload.history) || payload.history.length === 0;
-  if (firstContact) {
+  if (firstContact && (isGreeting(message) || !message)) {
     decision.reply = withFirstTimeWelcome(decision.reply, message);
     decision.reason = `first_contact_${decision.reason}`;
   }
