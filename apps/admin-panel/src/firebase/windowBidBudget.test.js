@@ -5,6 +5,8 @@ import { computeWindowsBudgetPkrFromBidData } from "./windowBidBudget.js";
 
 const pricing = {
   baseInstallationFeePkr: 100,
+  hardwarePkrSqft: 80,
+  labourPkrSqft: 80,
   meshSlidingPkrSqft: 400,
   meshZigzagHingedPkrSqft: 700,
   georgianBarPkrSqft: 100,
@@ -15,6 +17,21 @@ const pricing = {
   aluminumRates: {},
   aluminumColorAddons: {},
   glassPricing: {},
+};
+
+const pricingWithSftSection = {
+  ...pricing,
+  aluminumSectionPricesV2: [
+    {
+      brandId: "chawla",
+      glazing: "Single Glaze",
+      gauge: "0.9mm",
+      operation: "Sliding",
+      formulaType: "PERIMETER",
+      pricePerSqft: 100,
+      active: true,
+    },
+  ],
 };
 
 function bidData(windowTypeId, georgianBar = false, glazingIndex = 0) {
@@ -36,10 +53,20 @@ function bidData(windowTypeId, georgianBar = false, glazingIndex = 0) {
   };
 }
 
-test("Windows budget uses standard mesh for Sliding windows", () => {
+test("Windows budget does not add a separate mesh rate for Sliding windows", () => {
   assert.equal(
     computeWindowsBudgetPkrFromBidData(pricing, bidData("sliding_window")),
-    2500,
+    1060,
+  );
+});
+
+test("Windows aluminum section prices are applied per square foot", () => {
+  assert.equal(
+    computeWindowsBudgetPkrFromBidData(
+      pricingWithSftSection,
+      bidData("sliding_window"),
+    ),
+    1660,
   );
 });
 
@@ -49,14 +76,14 @@ test("Windows budget uses Zigzag Fly Mesh for Open Hinged windows", () => {
       pricing,
       bidData("open_hinged_window"),
     ),
-    4300,
+    5260,
   );
 });
 
 test("Windows budget never prices mesh for Fixed windows", () => {
   assert.equal(
     computeWindowsBudgetPkrFromBidData(pricing, bidData("fixed_window")),
-    100,
+    1060,
   );
 });
 
@@ -66,6 +93,6 @@ test("Windows budget applies Georgian Bar per square foot when enabled", () => {
       pricing,
       bidData("sliding_window", true, 1),
     ),
-    3100,
+    1660,
   );
 });

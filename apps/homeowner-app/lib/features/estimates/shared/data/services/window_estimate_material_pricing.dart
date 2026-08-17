@@ -88,7 +88,9 @@ class WindowEstimateMaterialPricing {
     return switch (openingKind(estimate)) {
       'hinged' => doc.meshZigzagHingedPkrSqft,
       'fixed' => 0,
-      _ => doc.meshSlidingPkrSqft,
+      // Sliding mesh is automatically included in the window selection and
+      // has no separate Material Pricing V2 charge.
+      _ => 0,
     };
   }
 
@@ -192,12 +194,6 @@ class WindowEstimateMaterialPricing {
     final gauge = (estimate['gauge'] ?? '0.9mm').toString().trim();
     final operation = operationLabel(estimate);
     final panelConfig = panelConfiguration(estimate);
-    final width = parseFeet(
-      (estimate['width'] ?? estimate['widthText'] ?? '').toString(),
-    );
-    final height = parseFeet(
-      (estimate['height'] ?? estimate['heightText'] ?? '').toString(),
-    );
     final brandId = brandKey.trim().toLowerCase();
 
     double total = 0;
@@ -219,12 +215,15 @@ class WindowEstimateMaterialPricing {
       final requiresUserInput =
           raw['requiresUserInput'] == true || formulaType == 'MANUAL';
       if (requiresUserInput) continue;
-      final rft = formulaValue(formulaType, width, height);
-      final pricePerRft =
+      final pricePerSqft =
+          (raw['pricePerSqft'] as num?)?.toDouble() ??
+          (raw['sourcePricePerSqft'] as num?)?.toDouble() ??
+          // Existing Firestore rows used the old field name. Their values
+          // are now interpreted as SFT rates, never as RFT rates.
           (raw['pricePerRft'] as num?)?.toDouble() ??
           (raw['sourcePricePerRft'] as num?)?.toDouble() ??
           0;
-      total += rft * pricePerRft;
+      total += areaSqFt(estimate) * pricePerSqft;
     }
     return total;
   }
@@ -242,14 +241,6 @@ class WindowEstimateMaterialPricing {
       estimate,
       'Aluminum',
     ).trim().toLowerCase();
-    final perimeter =
-        2 *
-        (parseFeet(
-              (estimate['width'] ?? estimate['widthText'] ?? '').toString(),
-            ) +
-            parseFeet(
-              (estimate['height'] ?? estimate['heightText'] ?? '').toString(),
-            ));
     for (final raw in rows) {
       if (raw['active'] == false) continue;
       if ((raw['brandId'] ?? '').toString().trim().toLowerCase() != brandId) {
@@ -260,21 +251,11 @@ class WindowEstimateMaterialPricing {
           .trim()
           .toLowerCase();
       if (label != frameColor) continue;
-      final priceType = (raw['priceType'] ?? '')
-          .toString()
-          .trim()
-          .toUpperCase();
       final priceValue =
           (raw['priceValue'] as num?)?.toDouble() ??
           (raw['sourcePriceValue'] as num?)?.toDouble() ??
           0;
       if (priceValue <= 0) return 0;
-      if (priceType == 'PER_RFT') {
-        return priceValue * perimeter;
-      }
-      if (priceType == 'FIXED') {
-        return priceValue;
-      }
       return priceValue * areaSqFt;
     }
     return 0;
@@ -397,6 +378,8 @@ class WindowEstimateMaterialPricing {
       );
       final glassTotal = glassTotalV2(doc, estimate, areaSqFt, materialType);
       final georgianTotal = georgianBarTotalV2(doc, estimate);
+      final hardwareTotal = doc.hardwarePkrSqft * areaSqFt;
+      final labourTotal = doc.labourPkrSqft * areaSqFt;
       final meshTotal = hasMesh
           ? meshRatePkrSqft(doc, estimate) * areaSqFt
           : 0.0;
@@ -419,7 +402,9 @@ class WindowEstimateMaterialPricing {
                           doc.windowGlassColorAddonPkrSqft(wGlass)) *
                       areaSqFt) +
             georgianTotal +
-            meshTotal;
+            meshTotal +
+            hardwareTotal +
+            labourTotal;
       }
     }
 
@@ -434,7 +419,8 @@ class WindowEstimateMaterialPricing {
     final clear = doc.windowClearGlassPkrSqft(materialType, wGlass);
     final tint = doc.windowGlassColorAddonPkrSqft(wGlass);
     final mesh = hasMesh ? meshRatePkrSqft(doc, estimate) : 0.0;
-    final ratePerSqFt = frame + clear + tint + mesh;
+    final ratePerSqFt =
+        frame + clear + tint + mesh + doc.hardwarePkrSqft + doc.labourPkrSqft;
     if (areaSqFt <= 0) return doc.baseInstallationFeePkr;
     return doc.baseInstallationFeePkr + ratePerSqFt * areaSqFt;
   }

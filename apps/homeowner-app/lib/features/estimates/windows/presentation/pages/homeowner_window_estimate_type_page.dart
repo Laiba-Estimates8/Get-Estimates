@@ -638,6 +638,7 @@ class _HomeOwnerWindowEstimateTypePageState
                 _YesNoToggle(
                   data: data,
                   value: _d.hasMesh,
+                  enabled: _d.windowTypeIndex != 0,
                   onChanged: (v) => setState(() {
                     _d.hasMesh = v;
                     _saveFlowDraft();
@@ -1012,11 +1013,13 @@ class _YesNoToggle extends StatelessWidget {
     required this.data,
     required this.value,
     required this.onChanged,
+    this.enabled = true,
   });
 
   final ResponsivePageData data;
   final bool? value;
   final ValueChanged<bool> onChanged;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -1027,6 +1030,7 @@ class _YesNoToggle extends StatelessWidget {
     final yesSelected = value == true;
     return InkWell(
       onTap: () {
+        if (!enabled) return;
         final v = value;
         if (v == null) {
           onChanged(true);
@@ -1043,6 +1047,7 @@ class _YesNoToggle extends StatelessWidget {
         decoration: BoxDecoration(
           gradient: settled ? AppColors.primaryGrGradient : null,
           color: settled ? null : const Color(0xFFE5E7EB),
+          backgroundBlendMode: enabled ? null : BlendMode.saturation,
           borderRadius: BorderRadius.circular(height / 2),
         ),
         child: Stack(

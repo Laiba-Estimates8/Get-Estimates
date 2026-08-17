@@ -246,6 +246,48 @@ class InspirationFilterTaxonomy {
         'Sliding',
       ],
     },
+    'windows': {
+      'sliding_window': [
+        'Sliding',
+        'Aluminum',
+        'Single Glaze',
+        'Double Glaze',
+        'Georgian Bar: Yes',
+        'Georgian Bar: No',
+        'Mesh: Yes',
+        'Mesh: No',
+        'Tempered',
+        'Non Tempered',
+        'Panels: 2',
+        'Panels: 3',
+        'Panels: 4',
+      ],
+      'open_hinged_window': [
+        'Hinged',
+        'Aluminum',
+        'Single Glaze',
+        'Double Glaze',
+        'Georgian Bar: Yes',
+        'Georgian Bar: No',
+        'Zigzag Fly Mesh: Yes',
+        'Zigzag Fly Mesh: No',
+        'Tempered',
+        'Non Tempered',
+        'Panels: 2',
+        'Panels: 3',
+        'Panels: 4',
+      ],
+      'fixed_window': [
+        'Fixed',
+        'Aluminum',
+        'Single Glaze',
+        'Double Glaze',
+        'Georgian Bar: Yes',
+        'Georgian Bar: No',
+        'Tempered',
+        'Non Tempered',
+      ],
+    },
     'architecture': {
       'Modern': [
         'Modern',
@@ -535,7 +577,9 @@ class InspirationFilterTaxonomy {
     }
     final combined = <String>{};
     for (final entry in groups.entries) {
-      if (canonicalId != 'space_designer' && canonicalId != 'ceilings') {
+      if (canonicalId != 'space_designer' &&
+          canonicalId != 'ceilings' &&
+          canonicalId != 'windows') {
         combined.add(entry.key);
       }
       final tags = entry.value;

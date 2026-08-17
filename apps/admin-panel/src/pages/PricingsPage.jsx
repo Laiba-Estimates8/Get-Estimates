@@ -365,8 +365,43 @@ function PricingsPage() {
               <div className="pricing-v2-aluminum-stack">
                 <section className="pricing-v2-section card flex flex-col gap-4">
                   <SectionTitle
+                    title="Window Service Costs"
+                    subtitle="These SFT rates are added to every window estimate."
+                    badge="2 active rates"
+                  />
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <label className="grid gap-2 rounded-2xl border border-[var(--admin-border)] bg-[rgba(255,255,255,0.65)] p-5">
+                      <span className="font-semibold text-[var(--admin-text)]">Hardware Cost</span>
+                      <span className="text-sm text-[var(--admin-text-muted)]">Price per square foot (PKR)</span>
+                      <input
+                        className="input"
+                        type="number"
+                        min="0"
+                        inputMode="decimal"
+                        value={String(pricing.hardwarePkrSqft ?? 80)}
+                        onChange={(e) => updateScalar("hardwarePkrSqft", e.target.value)}
+                        disabled={saving}
+                      />
+                    </label>
+                    <label className="grid gap-2 rounded-2xl border border-[var(--admin-border)] bg-[rgba(255,255,255,0.65)] p-5">
+                      <span className="font-semibold text-[var(--admin-text)]">Labour Cost</span>
+                      <span className="text-sm text-[var(--admin-text-muted)]">Price per square foot (PKR)</span>
+                      <input
+                        className="input"
+                        type="number"
+                        min="0"
+                        inputMode="decimal"
+                        value={String(pricing.labourPkrSqft ?? 80)}
+                        onChange={(e) => updateScalar("labourPkrSqft", e.target.value)}
+                        disabled={saving}
+                      />
+                    </label>
+                  </div>
+                </section>
+                <section className="pricing-v2-section card flex flex-col gap-4">
+                  <SectionTitle
                     title="Aluminum Section Prices"
-                    subtitle="Only Price/RFT and Active are editable. Brand, glazing, gauge, operation, section metadata, and formula rule are locked."
+                    subtitle="Only Price/SFT and Active are editable. Brand, glazing, gauge, operation, section metadata, and formula rule are locked."
                     badge={`${sectionBrand.label} · ${selectedAluminumBaseRows.length} matched rows`}
                   />
 
@@ -411,8 +446,8 @@ function PricingsPage() {
                           listKey: "aluminumSectionPricesV2",
                           defaultRows: defaultAluminumSectionPricesV2,
                           matches: (row) => String(row.brandId ?? "") === aluminumBrandId,
-                          priceField: "pricePerRft",
-                          fallbackField: "sourcePricePerRft",
+                          priceField: "pricePerSqft",
+                          fallbackField: "sourcePricePerSqft",
                           scopeLabel: sectionBrand.label,
                         },
                         adjustment,
@@ -431,7 +466,7 @@ function PricingsPage() {
                           <th>Section Name</th>
                           <th>Section Role</th>
                           <th>Formula Rule</th>
-                          <th>Price/RFT</th>
+                          <th>Price/SFT</th>
                           <th>Active</th>
                         </tr>
                       </thead>
@@ -455,8 +490,8 @@ function PricingsPage() {
                                 className="input"
                                 type="number"
                                 inputMode="decimal"
-                                value={String(row.pricePerRft ?? row.sourcePricePerRft ?? 0)}
-                                onChange={(e) => updateSelectedAluminumRow(row, { pricePerRft: clampNonNegNumber(e.target.value) })}
+                                value={String(row.pricePerSqft ?? row.sourcePricePerSqft ?? row.pricePerRft ?? row.sourcePricePerRft ?? 0)}
+                                onChange={(e) => updateSelectedAluminumRow(row, { pricePerSqft: clampNonNegNumber(e.target.value) })}
                                 disabled={saving}
                               />
                             </td>
@@ -585,25 +620,12 @@ function PricingsPage() {
               <section className="pricing-v2-section card flex flex-col gap-4">
                 <SectionTitle
                   title="Mesh Pricing"
-                  subtitle="Sliding windows use standard mesh; Open Hinged windows use Zigzag Fly Mesh. Rates are applied per square foot."
-                  badge="2 active rates"
+                  subtitle="Sliding windows include mesh automatically. Only selected Hinged windows use Zigzag Fly Mesh pricing per square foot."
+                  badge="1 active rate"
                 />
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="grid gap-4">
                   <label className="grid gap-2 rounded-2xl border border-[var(--admin-border)] bg-[rgba(255,255,255,0.65)] p-5">
-                    <span className="font-semibold text-[var(--admin-text)]">Sliding Window Mesh</span>
-                    <span className="text-sm text-[var(--admin-text-muted)]">Price per square foot (PKR)</span>
-                    <input
-                      className="input"
-                      type="number"
-                      min="0"
-                      inputMode="decimal"
-                      value={String(pricing.meshSlidingPkrSqft ?? pricing.meshZigzagHingedPkrSqft ?? 750)}
-                      onChange={(e) => updateScalar("meshSlidingPkrSqft", e.target.value)}
-                      disabled={saving}
-                    />
-                  </label>
-                  <label className="grid gap-2 rounded-2xl border border-[var(--admin-border)] bg-[rgba(255,255,255,0.65)] p-5">
-                    <span className="font-semibold text-[var(--admin-text)]">Open Hinged Zigzag Fly Mesh</span>
+                    <span className="font-semibold text-[var(--admin-text)]">Hinged Zigzag Fly Mesh</span>
                     <span className="text-sm text-[var(--admin-text-muted)]">Price per square foot (PKR)</span>
                     <input
                       className="input"

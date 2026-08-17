@@ -87,7 +87,7 @@ class _FabricatorInspirationGalleryPageState
       case 'windows':
         return const [
           _FilterOption(id: 'sliding_window', label: 'Sliding'),
-          _FilterOption(id: 'open_hinged_window', label: 'Open Hinged'),
+          _FilterOption(id: 'open_hinged_window', label: 'Hinged'),
           _FilterOption(id: 'fixed_window', label: 'Fixed'),
         ];
       case 'space_designer':

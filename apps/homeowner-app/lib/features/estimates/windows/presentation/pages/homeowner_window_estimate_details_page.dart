@@ -509,7 +509,11 @@ class _HomeOwnerWindowEstimateDetailsPageState
     _selectedGlazingIndex = draft.glazingIndex;
     _isGeorgianBarEnabled = draft.isGeorgianBarEnabled;
     _selectedGeorgianBarDesignIndex = draft.georgianBarDesignIndex;
-    _hasMesh = draft.windowTypeId == 'fixed_window' ? false : draft.hasMesh;
+    _hasMesh = switch (draft.windowTypeId) {
+      'fixed_window' => false,
+      'sliding_window' => true,
+      _ => draft.hasMesh,
+    };
     _selectedFrameColorIndex = draft.frameColorIndex;
     _selectedGlassColorIndex = draft.glassColorIndex;
     _selectedCompany = draft.company;
@@ -1114,6 +1118,9 @@ class _HomeOwnerWindowEstimateDetailsPageState
                   _YesNoToggle(
                     data: data,
                     value: _hasMesh,
+                    enabled:
+                        _windowDrafts[_selectedWindowIndex].windowTypeId !=
+                        'sliding_window',
                     onChanged: (value) =>
                         _updateActiveDraft(() => _hasMesh = value),
                   ),
@@ -1810,11 +1817,13 @@ class _YesNoToggle extends StatelessWidget {
     required this.data,
     required this.value,
     required this.onChanged,
+    this.enabled = true,
   });
 
   final ResponsivePageData data;
   final bool value;
   final ValueChanged<bool> onChanged;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -1823,7 +1832,7 @@ class _YesNoToggle extends StatelessWidget {
     final thumbSize = height - 4;
 
     return InkWell(
-      onTap: () => onChanged(!value),
+      onTap: enabled ? () => onChanged(!value) : null,
       borderRadius: BorderRadius.circular(height / 2),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
@@ -1833,6 +1842,7 @@ class _YesNoToggle extends StatelessWidget {
         decoration: BoxDecoration(
           gradient: AppColors.primaryGrGradient,
           borderRadius: BorderRadius.circular(height / 2),
+          backgroundBlendMode: enabled ? null : BlendMode.saturation,
         ),
         child: Stack(
           children: [

@@ -244,7 +244,7 @@ export function defaultAluminumSectionPricesV2() {
   const rows = [];
   const pushGroup = (brand, glazing, gauge, operation, items) => {
     for (const item of items) {
-      const [sectionName, sectionRole, formulaRule, formulaType, sourcePricePerRft, requiresUserInput = false] = item;
+      const [sectionName, sectionRole, formulaRule, formulaType, sourcePricePerSqft, requiresUserInput = false] = item;
       rows.push({
         brandId: brand.id,
         brand: brand.label,
@@ -255,8 +255,8 @@ export function defaultAluminumSectionPricesV2() {
         sectionRole,
         formulaRule,
         formulaType,
-        sourcePricePerRft,
-        pricePerRft: sourcePricePerRft,
+        sourcePricePerSqft,
+        pricePerSqft: sourcePricePerSqft,
         active: true,
         requiresUserInput,
         panelConfiguration: null,
@@ -313,8 +313,8 @@ export function defaultGeorgianBarRateRowsV2() {
         designLabel: design.label,
         formulaRule: design.formulaRule,
         formulaType: design.formulaType,
-        sourcePricePerRft: 0,
-        pricePerRft: 0,
+        sourcePricePerSqft: 0,
+        pricePerSqft: 0,
         active: true,
         notes: "",
       });
@@ -424,25 +424,13 @@ export function normalizeGlassColorId(raw) {
 
 export function normalizePriceType(raw) {
   const s = String(raw ?? "").trim().toUpperCase();
-  if (s.includes("RFT")) return "PER_RFT";
-  if (s.includes("SFT")) return "PER_SFT";
-  if (s.includes("FIX")) return "FIXED";
   return "PER_SFT";
 }
 
-export function resolvePriceByType(priceType, priceValue, areaSqFt, rftSqFt) {
+export function resolvePriceByType(priceType, priceValue, areaSqFt) {
   const value = Number(priceValue) || 0;
   const area = Number(areaSqFt) || 0;
-  const rft = Number(rftSqFt) || 0;
-  switch (normalizePriceType(priceType)) {
-    case "PER_RFT":
-      return value * rft;
-    case "FIXED":
-      return value;
-    case "PER_SFT":
-    default:
-      return value * area;
-  }
+  return value * area;
 }
 
 export function findMatchingAluminumSectionRows(rows, criteria) {
