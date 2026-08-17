@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/admin-panel`.
 
 ## Latest Entries
 
+- [2026-08-17](./2026-08-17.md) - Accelerated Inspiration Gallery grid loading and fixed thumbnail-only preview rows.
 - [2026-08-08](./2026-08-08.md) - Sorted Drafts and Inspiration Gallery lists alphabetically by design title.
 - [2026-08-04](./2026-08-04.md) - Simplified Windows Draft editing to require only the Georgian Bar Yes/No selector.
 - [2026-08-04](./2026-08-04.md) - Removed legacy Georgian Bar style parsing and tag generation from Admin Panel Windows metadata.
