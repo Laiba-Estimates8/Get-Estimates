@@ -917,7 +917,10 @@ function InspirationGalleryManagePage() {
         try {
           const completeList = await listInspirationGalleryItems(galleryCount, {
             includeProducts: false,
-            hydrateLinkedProducts: true,
+            // The grid only needs gallery metadata and its thumbnail. Linked
+            // product hydration is deferred to edit/price workflows so a
+            // large catalog does not trigger sequential product reads here.
+            hydrateLinkedProducts: false,
           });
           setItems(completeList);
         } catch {
@@ -2223,12 +2226,12 @@ function InspirationGalleryManagePage() {
                       setLightbox({ urls, index: 0, zoom: 1, title: row.title ?? "" });
                     }
                   }}
-                  disabled={!(row.galleryImageUrls?.length > 0) && !row.imageUrl}
-                  aria-label={row.imageUrl || row.galleryImageUrls?.length ? "View images larger" : "No image"}
+                  disabled={!(row.galleryImageUrls?.length > 0) && !row.thumbnailUrl && !row.imageUrl}
+                  aria-label={row.imageUrl || row.thumbnailUrl || row.galleryImageUrls?.length ? "View images larger" : "No image"}
                 >
-                  {(row.galleryImageUrls?.length > 0 || row.imageUrl) ? (
+                  {(row.galleryImageUrls?.length > 0 || row.thumbnailUrl || row.imageUrl) ? (
                     <img
-                      src={row.galleryImageUrls?.[0] || row.imageUrl || row.thumbnailUrl}
+                      src={row.thumbnailUrl || row.galleryImageUrls?.[0] || row.imageUrl}
                       alt=""
                       className="block max-h-full max-w-full object-contain object-center"
                       style={{
@@ -2239,9 +2242,9 @@ function InspirationGalleryManagePage() {
                         isolation: "isolate",
                         colorScheme: "light",
                       }}
-                      loading={index < 8 ? "eager" : "lazy"}
+                      loading={index < 4 ? "eager" : "lazy"}
                       decoding="async"
-                      fetchPriority={index < 4 ? "high" : "auto"}
+                      fetchPriority={index < 2 ? "high" : "auto"}
                     />
                   ) : (
                     <span className="text-sm text-[var(--admin-text-muted)]">No image</span>

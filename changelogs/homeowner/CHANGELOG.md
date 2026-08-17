@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/homeowner-app`.
 
 ## Latest Entries
 
+- [2026-08-17](./2026-08-17.md) - Removed the active-product read cap from Homeowner Inspiration Gallery loading.
 - [2026-08-10](./2026-08-10.md) - Restored clean analysis for Homeowner Space Designer and Ceilings after the stacked navigation layout update.
 - [2026-08-06](./2026-08-06.md) - Prepared homeowner production release `1.5.1 (36)` without the invalid App Store routing coverage attachment and verified signed Android/iOS release packaging.
 - [2026-08-05](./2026-08-05.md) - Fixed Firebase Storage profile photo permission rules (`[firebase_storage/unauthorized]`), enabled instant profile/avatar updates on Home header and Profile Settings, and added 8-picture progressive paginated loading to the Inspiration Gallery.

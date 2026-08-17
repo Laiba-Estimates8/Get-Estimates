@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/fabricator-app`.
 
 ## Latest Entries
 
+- [2026-08-17](./2026-08-17.md) - Updated Fabricator Inspiration Gallery cards to prefer optimized thumbnail assets.
 - [2026-08-06](./2026-08-06.md) - Matched Fabricator inspiration gallery loading with Homeowner behavior and scoped filter tags to the selected category.
 - [2026-08-04](./2026-08-04.md) - Made Fabricator estimate dropdown controls use the full field width.
 - [2026-08-04](./2026-08-04.md) - Verified Wardrobe Panels gallery filtering for direct and compatible product records.

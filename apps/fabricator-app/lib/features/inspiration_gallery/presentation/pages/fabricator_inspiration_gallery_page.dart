@@ -808,13 +808,15 @@ class _GalleryCardState extends State<_GalleryCard> {
   }
 
   String get _preferredImageUri {
+    final thumbnailUri = widget.item.imageUrl.trim();
+    if (thumbnailUri.isNotEmpty) return thumbnailUri;
     final primaryGalleryUri = widget.item.galleryImageUrls
         .map((uri) => uri.trim())
         .firstWhere((uri) => uri.isNotEmpty, orElse: () => '');
     if (primaryGalleryUri.isNotEmpty) return primaryGalleryUri;
     final fallbackUri = widget.item.fallbackImageUrl.trim();
     if (fallbackUri.isNotEmpty) return fallbackUri;
-    return widget.item.imageUrl.trim();
+    return thumbnailUri;
   }
 
   Future<void> _resolveIntrinsicAspectRatio() async {

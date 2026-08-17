@@ -30,7 +30,6 @@ const Duration _galleryDocsCacheTtl = Duration(minutes: 10);
 const Duration _firestoreGalleryFetchTimeout = Duration(seconds: 30);
 const int _fallbackBroadReadLimit = 240;
 const int _completeGalleryReadPageSize = 240;
-const int _completeProductReadLimit = 160;
 
 List<QueryDocumentSnapshot<Map<String, dynamic>>>? _cachedGalleryDocs;
 DateTime? _cachedGalleryDocsAt;
@@ -229,20 +228,29 @@ _fetchActiveInspirationProductDocuments() async {
     operation: 'fetchActiveInspirationProductDocuments',
     fields: <String, Object?>{
       'collection': 'products',
-      'queryShape': 'status==active limit($_completeProductReadLimit)',
+      'queryShape':
+          'status==active paginated(pageSize:$_completeGalleryReadPageSize)',
     },
   );
   try {
-    final snapshot = await col
-        .where('status', isEqualTo: 'active')
-        .limit(_completeProductReadLimit)
-        .get()
-        .timeout(
-          _firestoreGalleryFetchTimeout,
-          onTimeout: () =>
-              throw TimeoutException('Firestore products fetch timed out'),
-        );
-    var docs = snapshot.docs.toList();
+    final activeQuery = col.where('status', isEqualTo: 'active');
+    var docs = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+    DocumentSnapshot<Map<String, dynamic>>? lastDocument;
+    while (true) {
+      var pageQuery = activeQuery.limit(_completeGalleryReadPageSize);
+      if (lastDocument != null) {
+        pageQuery = pageQuery.startAfterDocument(lastDocument);
+      }
+      final snapshot = await pageQuery.get().timeout(
+        _firestoreGalleryFetchTimeout,
+        onTimeout: () =>
+            throw TimeoutException('Firestore products fetch timed out'),
+      );
+      if (snapshot.docs.isEmpty) break;
+      docs.addAll(snapshot.docs);
+      lastDocument = snapshot.docs.last;
+      if (snapshot.docs.length < _completeGalleryReadPageSize) break;
+    }
 
     if (docs.isEmpty) {
       final broad = await col
@@ -265,7 +273,8 @@ _fetchActiveInspirationProductDocuments() async {
       durationMs: DateTime.now().difference(startedAt).inMilliseconds,
       fields: <String, Object?>{
         'collection': 'products',
-        'queryShape': 'status==active limit($_completeProductReadLimit)',
+        'queryShape':
+            'status==active paginated(pageSize:$_completeGalleryReadPageSize)',
         'documentCount': docs.length,
       },
     );
