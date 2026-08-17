@@ -46,6 +46,36 @@ void main() {
       );
     });
 
+    test('prices active Aluminum section rows per square foot', () {
+      final pricing = MaterialPricingDoc(
+        pricingStructureVersion: 2,
+        baseInstallationFeePkr: 0,
+        linesById: const {},
+        aluminumPanelHandleProfiles: const {},
+        glassPricing: const {},
+        aluminumSectionPricesV2: const [
+          {
+            'brandId': 'chawla',
+            'glazing': 'Single Glaze',
+            'gauge': '0.9mm',
+            'operation': 'Sliding',
+            'formulaType': 'PERIMETER',
+            'pricePerSqft': 100,
+            'active': true,
+          },
+        ],
+      );
+
+      expect(
+        WindowEstimateMaterialPricing.aluminumSectionTotalV2(
+          pricing,
+          estimate,
+          'chawla',
+        ),
+        2000,
+      );
+    });
+
     test('ignores inactive Aluminum color add-on rows', () {
       final pricing = MaterialPricingDoc(
         pricingStructureVersion: 2,
@@ -125,10 +155,7 @@ void main() {
       };
 
       expect(
-        WindowEstimateMaterialPricing.georgianBarTotalV2(
-          pricing,
-          twoByTwo,
-        ),
+        WindowEstimateMaterialPricing.georgianBarTotalV2(pricing, twoByTwo),
         2000,
       );
     });
@@ -157,7 +184,7 @@ void main() {
       meshZigzagHingedPkrSqft: 700,
     );
 
-    test('uses standard Mesh pricing for Sliding windows', () {
+    test('does not add a separate mesh rate for Sliding windows', () {
       final estimate = <String, dynamic>{
         'window_type_id': 'sliding_window',
         'has_mesh': true,
@@ -166,7 +193,7 @@ void main() {
       expect(WindowEstimateMaterialPricing.meshLabel(estimate), 'Mesh');
       expect(
         WindowEstimateMaterialPricing.meshRatePkrSqft(pricing, estimate),
-        400,
+        0,
       );
       expect(WindowEstimateMaterialPricing.hasMesh(estimate), isTrue);
     });
@@ -202,7 +229,7 @@ void main() {
       expect(WindowEstimateMaterialPricing.hasMesh(estimate), isFalse);
     });
 
-    test('uses the hinged rate as a legacy Sliding fallback', () {
+    test('keeps the hinged rate as the only mesh pricing contract', () {
       final legacyPricing = MaterialPricingDoc.fromFirestore(const {
         'meshZigzagHingedPkrSqft': 650,
       });

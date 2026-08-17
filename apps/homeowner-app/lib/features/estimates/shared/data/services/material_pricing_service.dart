@@ -17,6 +17,8 @@ class MaterialPricingDoc {
   MaterialPricingDoc({
     required this.pricingStructureVersion,
     required this.baseInstallationFeePkr,
+    this.hardwarePkrSqft = 80,
+    this.labourPkrSqft = 80,
     required this.linesById,
     required this.aluminumPanelHandleProfiles,
     required this.glassPricing,
@@ -44,6 +46,8 @@ class MaterialPricingDoc {
 
   final int pricingStructureVersion;
   final double baseInstallationFeePkr;
+  final double hardwarePkrSqft;
+  final double labourPkrSqft;
   final Map<String, MaterialPricingLine> linesById;
 
   /// V2 aluminum section pricing rows from the workbook.
@@ -491,8 +495,8 @@ class MaterialPricingDoc {
               'sectionRole': item[1],
               'formulaRule': item[2],
               'formulaType': item[3],
-              'sourcePricePerRft': item[4],
-              'pricePerRft': item[4],
+              'sourcePricePerSqft': item[4],
+              'pricePerSqft': item[4],
               'active': true,
               'requiresUserInput': item[5],
               'panelConfiguration': null,
@@ -514,8 +518,8 @@ class MaterialPricingDoc {
               'sectionRole': item[1],
               'formulaRule': item[2],
               'formulaType': item[3],
-              'sourcePricePerRft': item[4],
-              'pricePerRft': item[4],
+              'sourcePricePerSqft': item[4],
+              'pricePerSqft': item[4],
               'active': true,
               'requiresUserInput': item[5],
               'panelConfiguration': null,
@@ -615,8 +619,8 @@ class MaterialPricingDoc {
             'designLabel': design['label'],
             'formulaRule': design['formulaRule'],
             'formulaType': design['formulaType'],
-            'sourcePricePerRft': 0,
-            'pricePerRft': 0,
+            'sourcePricePerSqft': 0,
+            'pricePerSqft': 0,
             'active': true,
             'notes': '',
           },
@@ -868,6 +872,8 @@ class MaterialPricingDoc {
     return MaterialPricingDoc(
       pricingStructureVersion: 2,
       baseInstallationFeePkr: 0,
+      hardwarePkrSqft: 80,
+      labourPkrSqft: 80,
       linesById: {for (final l in lines) l.id: l},
       aluminumPanelHandleProfiles: _defaultAluminumPanelHandleProfiles(),
       glassPricing: gp,
@@ -894,6 +900,14 @@ class MaterialPricingDoc {
     final base = (baseRaw != null && baseRaw >= 0)
         ? baseRaw
         : def.baseInstallationFeePkr;
+    final hardwareRaw = (data['hardwarePkrSqft'] as num?)?.toDouble();
+    final hardware = (hardwareRaw != null && hardwareRaw >= 0)
+        ? hardwareRaw
+        : def.hardwarePkrSqft;
+    final labourRaw = (data['labourPkrSqft'] as num?)?.toDouble();
+    final labour = (labourRaw != null && labourRaw >= 0)
+        ? labourRaw
+        : def.labourPkrSqft;
 
     final map = Map<String, MaterialPricingLine>.from(def.linesById);
     final rawLines = data['lines'];
@@ -1013,6 +1027,8 @@ class MaterialPricingDoc {
     return MaterialPricingDoc(
       pricingStructureVersion: version,
       baseInstallationFeePkr: base,
+      hardwarePkrSqft: hardware,
+      labourPkrSqft: labour,
       linesById: map,
       aluminumPanelHandleProfiles: typedHandleProfiles.isEmpty
           ? def.aluminumPanelHandleProfiles

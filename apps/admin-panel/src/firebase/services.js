@@ -5622,6 +5622,8 @@ function _defaultMaterialPricingPayload() {
     pricingStructureVersion: MATERIAL_PRICING_V2_VERSION,
     unitNote: "All dimensions are in feet (ft). Area is calculated as L × H in sq ft.",
     baseInstallationFeePkr: 0,
+    hardwarePkrSqft: 80,
+    labourPkrSqft: 80,
     lines: [
       { id: "windows.upvc.single", label: "Windows · UPVC · Single glazing (legacy fallback)", pricePerSqft: 2800 },
       { id: "windows.upvc.double", label: "Windows · UPVC · Double glazing (legacy fallback)", pricePerSqft: 3200 },
@@ -5636,7 +5638,6 @@ function _defaultMaterialPricingPayload() {
     aluminumPanelHandleProfiles: defaultAluminumPanelHandleProfiles(),
     glassPricing: defaultGlassPricing(),
     upvcPricing: defaultUpvcPricing(),
-    meshSlidingPkrSqft: 750,
     meshZigzagHingedPkrSqft: 750,
     georgianBarPkrSqft: DEFAULT_GEORGIAN_BAR_PRICE_PER_SQFT,
     updatedAt: serverTimestamp(),

@@ -86,6 +86,12 @@ class _HomeOwnerInspirationGalleryPageState
     'fixed_window',
   };
 
+  static const _kWindowGallerySubCategoryOptions = <_FilterOption>[
+    _FilterOption(id: 'sliding_window', label: 'Sliding'),
+    _FilterOption(id: 'open_hinged_window', label: 'Hinged'),
+    _FilterOption(id: 'fixed_window', label: 'Fixed'),
+  ];
+
   /// Ceilings / Space Designer room picker (same ids as [HomeOwnerCategoryMap.ceilingsSubCategories]).
   static const _kRoomGallerySubCategoryOptions = <_FilterOption>[
     _FilterOption(id: 'kitchen', label: 'Kitchen'),
@@ -623,9 +629,11 @@ class _HomeOwnerInspirationGalleryPageState
 
   bool _matchesRailingsGrillsItem(_GalleryItemData item) {
     final categoryId = item.categoryId.trim().toLowerCase();
-    if (!const {'railings_grills', 'railings', 'safety_grills'}.contains(
-      categoryId,
-    )) {
+    if (!const {
+      'railings_grills',
+      'railings',
+      'safety_grills',
+    }.contains(categoryId)) {
       return false;
     }
     return _matchesRailingsGrillsLine(item);
@@ -718,6 +726,8 @@ class _HomeOwnerInspirationGalleryPageState
 
   List<_FilterOption> _subCategoryOptionsFor(String categoryId) {
     switch (categoryId) {
+      case 'windows':
+        return _kWindowGallerySubCategoryOptions;
       case 'space_designer':
       case 'ceilings':
         return _kRoomGallerySubCategoryOptions;
@@ -982,11 +992,7 @@ class _HomeOwnerInspirationGalleryPageState
               )
               .toList()
         : isSafetyGrillsRoute
-        ? mapped
-              .where(
-                (item) => _matchesRailingsGrillsItem(item),
-              )
-              .toList()
+        ? mapped.where((item) => _matchesRailingsGrillsItem(item)).toList()
         : doorsGateSubCategoryId != null
         ? mapped
               .where(
@@ -1870,11 +1876,7 @@ class _HomeOwnerInspirationGalleryPageState
               )
               .toList()
         : isSafetyGrillsFlow
-        ? _items
-              .where(
-                (item) => _matchesRailingsGrillsItem(item),
-              )
-              .toList()
+        ? _items.where((item) => _matchesRailingsGrillsItem(item)).toList()
         : doorsGateSubCategoryId != null
         ? _items
               .where(
@@ -2209,7 +2211,8 @@ class _HomeOwnerInspirationGalleryPageState
                               )
                             : LayoutBuilder(
                                 builder: (context, constraints) {
-                                  _lastFilteredItemsCount = filteredItems.length;
+                                  _lastFilteredItemsCount =
+                                      filteredItems.length;
                                   final visibleCount = _displayedCount.clamp(
                                     0,
                                     filteredItems.length,
