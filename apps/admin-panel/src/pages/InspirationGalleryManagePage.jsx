@@ -36,6 +36,7 @@ import {
   selectedDraftCategoryTags,
   toggleDraftCategoryTag,
 } from "../data/draftCategoryDisplayTags.js";
+import { buildWindowDraftTags, parseWindowDraftOptions, validateWindowDraftOptions } from "../utils/windowDraftMetadata.js";
 
 const INITIAL_GALLERY_FETCH_ITEMS = 120;
 
@@ -895,6 +896,10 @@ function InspirationGalleryManagePage() {
     replaceFile: null,
     materialPricePerSqft: "",
     materialPricesByPillar: emptyMainGateMaterialPillarInputs(),
+    windowPanelCount: null,
+    windowGlazingAvailability: "",
+    windowGeorgianBar: "",
+    windowMeshAvailability: "",
     productPrice: "",
   });
 
@@ -1361,6 +1366,10 @@ function InspirationGalleryManagePage() {
         }
         return form;
       })(),
+      windowPanelCount: parseWindowDraftOptions(row.tags).panelCount,
+      windowGlazingAvailability: parseWindowDraftOptions(row.tags).glazingAvailability,
+      windowGeorgianBar: parseWindowDraftOptions(row.tags).georgianBar,
+      windowMeshAvailability: parseWindowDraftOptions(row.tags).meshAvailability,
       productPrice: (() => {
         const n = normalizeListedProductPrice(row.price);
         return n != null && n > 0 ? String(n) : "";
@@ -1425,6 +1434,10 @@ function InspirationGalleryManagePage() {
       replaceFile: null,
       materialPricePerSqft: "",
       materialPricesByPillar: emptyMainGateMaterialPillarInputs(),
+      windowPanelCount: null,
+      windowGlazingAvailability: "",
+      windowGeorgianBar: "",
+      windowMeshAvailability: "",
       productPrice: "",
     });
   }
@@ -1451,7 +1464,29 @@ function InspirationGalleryManagePage() {
       );
       const categoryTags = parseTagsInput(editForm.categoryTagsText);
       const searchKeywords = parseTagsInput(editForm.searchKeywordsText);
-      const tags = withHomeownerCategoryContractTags(searchKeywords, {
+      const isWindowEdit = editForm.mainCategoryId === "windows";
+      if (isWindowEdit) {
+        const missingWindowOptions = validateWindowDraftOptions({
+          subCategoryId: editForm.subCategoryId,
+          glazingAvailability: editForm.windowGlazingAvailability,
+          georgianBar: editForm.windowGeorgianBar,
+          panelCount: editForm.windowPanelCount,
+          meshAvailability: editForm.windowMeshAvailability,
+        });
+        if (missingWindowOptions.length) {
+          throw new Error(`Complete Windows options: ${missingWindowOptions.join(", ")}.`);
+        }
+      }
+      const windowTags = isWindowEdit
+        ? buildWindowDraftTags(searchKeywords, {
+            subCategoryId: editForm.subCategoryId,
+            glazingAvailability: editForm.windowGlazingAvailability,
+            georgianBar: editForm.windowGeorgianBar,
+            panelCount: editForm.windowPanelCount,
+            meshAvailability: editForm.windowMeshAvailability,
+          })
+        : searchKeywords;
+      const tags = withHomeownerCategoryContractTags(windowTags, {
         promotedId: promoted?.id,
         categoryId: editForm.mainCategoryId,
         subCategoryId: editForm.subCategoryId,
@@ -2515,6 +2550,31 @@ function InspirationGalleryManagePage() {
                   placeholder="Keywords used only for search"
                 />
               </label>
+              {editForm.mainCategoryId === "windows" && editForm.subCategoryId !== "fixed_window" ? (
+                <div className="grid w-full gap-1.5 rounded-xl border border-[var(--admin-border)] bg-[var(--admin-bg-deep)]/60 p-4">
+                  <span className={igEditLabelClass}>Number of panels</span>
+                  <p className="m-0 text-[13px] leading-relaxed text-[var(--admin-text-muted)]">
+                    Update the panel count used by the homeowner Windows filters and tags.
+                  </p>
+                  <select
+                    className={igEditFieldClass}
+                    value={editForm.windowPanelCount ?? ""}
+                    onChange={(e) =>
+                      setEditForm((prev) => ({
+                        ...prev,
+                        windowPanelCount: e.target.value ? Number(e.target.value) : null,
+                      }))
+                    }
+                    required
+                    aria-label="Number of window panels"
+                  >
+                    <option value="">Select panels</option>
+                    {[2, 3, 4].map((count) => (
+                      <option key={count} value={count}>{count} panels</option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
               {editItem && canEditMaterialPriceOnRow(editItem, editForm.mainCategoryId, editForm.subCategoryId) ? (
                 isMainGateMaterialRow(editForm.mainCategoryId, editForm.subCategoryId) ? (
                   <div className="grid w-full gap-3">
