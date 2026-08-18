@@ -1,7 +1,11 @@
 import 'package:app/core/fabricator/fabricator_account_state.dart';
+import 'package:app/core/di/injector.dart';
 import 'package:app/core/logging/fabricator_logger.dart';
 import 'package:app/core/router/app_router.dart';
+import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/features/auth/domain/entities/fabricator_auth_access_state.dart';
+import 'package:app/features/auth/domain/entities/auth_sign_up_draft.dart';
+import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
 import 'package:app/features/auth/domain/repositories/auth_route_repository.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -18,6 +22,34 @@ class FirestoreAuthRouteRepository implements AuthRouteRepository {
 
   @override
   Future<String> routeForCurrentUser({String? uid}) async {
+    // The role is persisted at role selection time. Read that value first so
+    // the shared phone/OTP/sign-in flow cannot fall back to fabricator routing
+    // after the app is restarted or the auth draft is recreated.
+    final persistedRole = LocalStorageService.instance.selectedAuthRole;
+    final selectedRole = persistedRole == AuthUserRole.architect.name
+        ? AuthUserRole.architect
+        : getIt<LoadAuthSignUpDraftUseCase>()().role;
+    if (selectedRole == AuthUserRole.architect) {
+      final resolvedUid = uid ?? _auth.currentUser?.uid;
+      if (resolvedUid == null || resolvedUid.isEmpty) {
+        return AppRouter.architectVerification;
+      }
+      try {
+        final userDocument = await _firestore
+            .collection('users')
+            .doc(resolvedUid)
+            .get();
+        final workspace = userDocument.data()?['architectWorkspace'];
+        final profileComplete = workspace is Map
+            ? workspace['profileComplete'] == true
+            : false;
+        return profileComplete
+            ? AppRouter.architectWorkspace
+            : AppRouter.architectVerification;
+      } catch (_) {
+        return AppRouter.architectVerification;
+      }
+    }
     final accessState = await accessStateForCurrentUser(uid: uid);
     return switch (accessState) {
       FabricatorAuthAccessState.guest => AppRouter.fabricatorVerification,

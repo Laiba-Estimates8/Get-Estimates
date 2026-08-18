@@ -56,6 +56,10 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
           }
         },
         builder: (context, state) {
+          final selectedRole = _loadDraft().role;
+          final roleLabel = selectedRole == AuthUserRole.architect
+              ? 'architect'
+              : 'fabricator';
           final formattedPhone = _phoneFormatter._format(state.phoneDigits);
           if (_phoneController.text != formattedPhone) {
             _phoneController.value = TextEditingValue(
@@ -196,7 +200,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                           ),
                           SizedBox(height: data.sy(3)),
                           Text(
-                            'Enter your phone number and password to access your fabricator dashboard.',
+                            'Enter your phone number and password to access your $roleLabel dashboard.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: const Color(0xFFE6E6E6),
@@ -259,10 +263,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                                               child: GestureDetector(
                                                 onTap: () async {
                                                   await _saveDraft(
-                                                    _loadDraft().copyWith(
-                                                      role: AuthUserRole
-                                                          .fabricator,
-                                                    ),
+                                                    _loadDraft(),
                                                   );
                                                   if (!context.mounted) return;
                                                   context.goNamed(

@@ -9,6 +9,8 @@ import 'package:app/features/auth/presentation/pages/change_password_page.dart';
 import 'package:app/features/auth/domain/entities/startup_target.dart';
 import 'package:app/features/auth/presentation/pages/fabricator_approval_pending_page.dart';
 import 'package:app/features/auth/presentation/pages/fabricator_verification_page.dart';
+import 'package:app/features/auth/presentation/pages/architect_verification_page.dart';
+import 'package:app/features/auth/presentation/widgets/architect_auth_gate.dart';
 import 'package:app/features/auth/presentation/pages/login_signup_page_five_otp_verification.dart';
 import 'package:app/features/auth/presentation/pages/login_signup_page_four_phone_number.dart';
 import 'package:app/features/auth/presentation/pages/login_signup_page_one.dart';
@@ -100,6 +102,7 @@ class AppRouter {
   static const resetPassword = RouteNames.resetPassword;
   static const changePassword = RouteNames.changePassword;
   static const fabricatorVerification = RouteNames.fabricatorVerification;
+  static const architectVerification = RouteNames.architectVerification;
   static const fabricatorApprovalPending = RouteNames.fabricatorApprovalPending;
   static const fabricatorInterface = RouteNames.fabricatorInterface;
   static const fabricatorLetsCalculate = RouteNames.fabricatorLetsCalculate;
@@ -196,19 +199,21 @@ class AppRouter {
       _route(path: roleSelection, builder: (_) => const RoleSelectionPage()),
       _route(
         path: architectWorkspace,
-        builder: (_) => const ArchitectWorkspaceShellPage(),
+        builder: (_) =>
+            const ArchitectAuthGate(child: ArchitectWorkspaceShellPage()),
       ),
       _route(
         path: architectDashboard,
-        builder: (_) => const ArchitectDashboardScreen(),
+        builder: (_) =>
+            const ArchitectAuthGate(child: ArchitectDashboardScreen()),
       ),
       _route(
         path: architectProjects,
-        builder: (_) => const ArchitectProjectsPage(),
+        builder: (_) => const ArchitectAuthGate(child: ArchitectProjectsPage()),
       ),
       _route(
         path: architectProfile,
-        builder: (_) => const ArchitectProfilePage(),
+        builder: (_) => const ArchitectAuthGate(child: ArchitectProfilePage()),
       ),
       _route(path: loginSignupOne, builder: (_) => const LoginSignupPageOne()),
       // Reserved for future sign-up form restoration.
@@ -233,6 +238,11 @@ class AppRouter {
       _route(
         path: fabricatorVerification,
         builder: (_) => const FabricatorVerificationPage(),
+      ),
+      _route(
+        path: architectVerification,
+        builder: (_) =>
+            const ArchitectAuthGate(child: ArchitectVerificationPage()),
       ),
       _route(
         path: fabricatorApprovalPending,

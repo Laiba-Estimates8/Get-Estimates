@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ArchitectPortfolioItem {
@@ -120,6 +122,7 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
     completePackageRate =
         preferences.getString(_completeRateKey) ?? completePackageRate;
     drawingsRate = preferences.getString(_drawingsRateKey) ?? drawingsRate;
+    await _loadRemote();
     lastSyncedAt = DateTime.now();
     notifyListeners();
   }
@@ -219,8 +222,103 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
     await preferences.setString(_profileSpecialtiesKey, profileSpecialties);
     await preferences.setString(_completeRateKey, completePackageRate);
     await preferences.setString(_drawingsRateKey, drawingsRate);
+    await _persistRemote();
     lastSyncedAt = DateTime.now();
     notifyListeners();
+  }
+
+  Future<void> _loadRemote() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    try {
+      final snapshot = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .get();
+      final rawWorkspace = snapshot.data()?['architectWorkspace'];
+      if (rawWorkspace is! Map) return;
+      final workspace = Map<String, dynamic>.from(rawWorkspace);
+      _decodeListValue(
+        workspace['portfolio'],
+        portfolio,
+        ArchitectPortfolioItem.fromJson,
+      );
+      _decodeListValue(
+        workspace['projects'],
+        projects,
+        ArchitectProjectItem.fromJson,
+      );
+      designs
+        ..clear()
+        ..addAll(
+          (workspace['designs'] as List?)?.whereType<String>() ?? const [],
+        );
+      profileComplete =
+          workspace['profileComplete'] as bool? ?? profileComplete;
+      professionalInfoAdded =
+          workspace['professionalInfoAdded'] as bool? ?? professionalInfoAdded;
+      serviceRatesAdded =
+          workspace['serviceRatesAdded'] as bool? ?? serviceRatesAdded;
+      profileName = workspace['profileName'] as String? ?? profileName;
+      studioName = workspace['studioName'] as String? ?? studioName;
+      profileRole = workspace['profileRole'] as String? ?? profileRole;
+      profileLocation =
+          workspace['profileLocation'] as String? ?? profileLocation;
+      profileBio = workspace['profileBio'] as String? ?? profileBio;
+      profileSpecialties =
+          workspace['profileSpecialties'] as String? ?? profileSpecialties;
+      completePackageRate =
+          workspace['completePackageRate'] as String? ?? completePackageRate;
+      drawingsRate = workspace['drawingsRate'] as String? ?? drawingsRate;
+    } catch (_) {
+      // Keep local cached data available when Firebase is temporarily offline.
+    }
+  }
+
+  Future<void> _persistRemote() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    try {
+      final workspace = <String, Object?>{
+        'profileComplete': profileComplete,
+        'professionalInfoAdded': professionalInfoAdded,
+        'serviceRatesAdded': serviceRatesAdded,
+        'profileName': profileName,
+        'studioName': studioName,
+        'profileRole': profileRole,
+        'profileLocation': profileLocation,
+        'profileBio': profileBio,
+        'profileSpecialties': profileSpecialties,
+        'completePackageRate': completePackageRate,
+        'drawingsRate': drawingsRate,
+        'portfolio': portfolio.map((item) => item.toJson()).toList(),
+        'projects': projects.map((item) => item.toJson()).toList(),
+        'designs': designs,
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+      await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
+        'role': 'architect',
+        'roles': FieldValue.arrayUnion(const ['architect']),
+        'architectWorkspace': workspace,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (_) {
+      // Local state remains the offline fallback and can be synced later.
+    }
+  }
+
+  void _decodeListValue<T>(
+    Object? raw,
+    List<T> destination,
+    T Function(Map<String, dynamic>) decode,
+  ) {
+    destination.clear();
+    if (raw is! List) return;
+    destination.addAll(
+      raw.whereType<Map>().map(
+        (item) => decode(Map<String, dynamic>.from(item)),
+      ),
+    );
   }
 
   void _decodeList<T>(

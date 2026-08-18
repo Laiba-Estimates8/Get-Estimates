@@ -14,6 +14,7 @@ class AppRouteGuards {
     RouteNames.architectProfile,
     RouteNames.loginSignupOne,
     RouteNames.loginSignupSixSignIn,
+    RouteNames.architectVerification,
     RouteNames.resetPassword,
     RouteNames.fabricatorInterface,
     RouteNames.fabricatorInspirationGallery,
