@@ -169,6 +169,7 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
     if (uid == null || uid.isEmpty || _threadId.isEmpty) return;
     final hasPermission = await _audioRecorder.hasPermission();
     if (!hasPermission) {
+      if (!mounted) return;
       await AppMessagePopup.show(
         context,
         message: 'Microphone permission is required to send voice messages.',
@@ -239,6 +240,7 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
       _speechListening = false;
       if (mounted) setState(() => _recordingAudio = false);
       if (transcript.isEmpty) {
+        if (!mounted) return;
         await AppMessagePopup.show(
           context,
           message: 'I could not understand that voice message. Please try again.',
@@ -973,7 +975,7 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
         ? Colors.white
         : (isDark ? AppColors.darkText : const Color(0xFF32433B));
     final mutedForeground = isMine
-        ? Colors.white.withOpacity(0.68)
+        ? Colors.white.withValues(alpha: 0.68)
         : (isDark ? AppColors.darkMutedText : const Color(0xFF7A8580));
     return InkWell(
       onTap: () => _playAudioMessage(messageId, audioBase64, audioMimeType),
@@ -991,7 +993,7 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
               height: data.sr(34),
               decoration: BoxDecoration(
                 color: isMine
-                    ? Colors.white.withOpacity(0.18)
+                    ? Colors.white.withValues(alpha: 0.18)
                     : (isDark
                           ? AppColors.darkSurfaceElevated
                           : const Color(0xFFE8F0EC)),

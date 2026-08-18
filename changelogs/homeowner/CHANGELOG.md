@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/homeowner-app`.
 
 ## Latest Entries
 
+- [2026-08-18](./2026-08-18.md) - Restored Homeowner production-readiness validation for release `1.5.2 (38)` and aligned Main Gates with the shared category contract.
 - [2026-08-17](./2026-08-17.md) - Removed the active-product read cap from Homeowner Inspiration Gallery loading.
 - [2026-08-10](./2026-08-10.md) - Restored clean analysis for Homeowner Space Designer and Ceilings after the stacked navigation layout update.
 - [2026-08-06](./2026-08-06.md) - Prepared homeowner production release `1.5.1 (36)` without the invalid App Store routing coverage attachment and verified signed Android/iOS release packaging.

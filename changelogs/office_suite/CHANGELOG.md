@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/office_suite`.
 
 ## Latest Entries
 
+- [2026-08-18](./2026-08-18.md) - Cleaned the Office Suite authentication flow for the current Flutter analyzer.
 - [2026-08-05](./2026-08-05.md) - Added Finance Act 2026 monthly salaried income-tax slabs, formulas, and synchronized automatic payroll deductions.
 - [2026-08-03](./2026-08-03.md) - Synchronized Finance Ledger salary outgoings with payslip net pay and every saved payroll deduction.
 - [2026-07-30](./2026-07-30.md) - Standardized late payroll handling, added selected-employee salary Excel downloads, split rounded salary export deductions by fine type, and limited tampered fine charges to authorized payroll edits.
