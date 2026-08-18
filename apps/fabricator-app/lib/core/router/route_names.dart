@@ -3,6 +3,11 @@ class RouteNames {
 
   static const splash = '/';
   static const onboardingTwo = '/onboarding-2';
+  static const roleSelection = '/choose-role';
+  static const architectWorkspace = '/role/architect';
+  static const architectDashboard = '/role/architect/dashboard';
+  static const architectProjects = '/role/architect/projects';
+  static const architectProfile = '/role/architect/profile';
   static const loginSignupOne = '/login-signup-1';
   static const loginSignupThreeSignUpForm = '/login-signup-3-sign-up-form';
   static const loginSignupFourPhoneNumber = '/login-signup-4-phone-number';

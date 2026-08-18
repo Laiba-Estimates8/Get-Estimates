@@ -7,6 +7,11 @@ class AppRouteGuards {
   static const Set<String> publicRoutes = {
     RouteNames.splash,
     RouteNames.onboardingTwo,
+    RouteNames.roleSelection,
+    RouteNames.architectWorkspace,
+    RouteNames.architectDashboard,
+    RouteNames.architectProjects,
+    RouteNames.architectProfile,
     RouteNames.loginSignupOne,
     RouteNames.loginSignupSixSignIn,
     RouteNames.resetPassword,

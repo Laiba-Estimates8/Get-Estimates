@@ -23,7 +23,7 @@ class _OnboardingPageTwoState extends State<OnboardingPageTwo> {
     try {
       await LocalStorageService.instance.setHasSeenOnboarding(true);
       if (!mounted) return;
-      context.goNamed(AppRouter.fabricatorInterface);
+      context.goNamed(AppRouter.roleSelection);
     } finally {
       if (mounted) {
         setState(() => _isSubmitting = false);
