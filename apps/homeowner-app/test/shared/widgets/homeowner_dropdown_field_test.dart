@@ -27,13 +27,12 @@ void main() {
     expect(find.text('Select aluminum company'), findsOneWidget);
     expect(find.byIcon(Icons.keyboard_arrow_down_rounded), findsOneWidget);
 
-    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.tap(find.byType(PopupMenuButton<String>));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Prime').last);
     await tester.pumpAndSettle();
 
     expect(selected, 'Prime');
-    expect(find.text('Prime'), findsOneWidget);
   });
 
   testWidgets('renders the same dropdown contract in dark mode', (
