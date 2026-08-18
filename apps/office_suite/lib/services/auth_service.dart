@@ -95,7 +95,7 @@ class AuthService {
       try {
         _logAuthFlow('attempt', action: 'sign_in_candidate', email: email);
         if (_isBootstrapSuperAdmin(email, trimmedPassword)) {
-          return _bootstrapSuperAdminSignIn(email: email);
+          return await _bootstrapSuperAdminSignIn(email: email);
         }
         return await _auth.signInWithEmailAndPassword(
           email: email,

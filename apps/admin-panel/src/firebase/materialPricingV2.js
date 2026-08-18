@@ -422,8 +422,7 @@ export function normalizeGlassColorId(raw) {
   return "clear";
 }
 
-export function normalizePriceType(raw) {
-  const s = String(raw ?? "").trim().toUpperCase();
+export function normalizePriceType() {
   return "PER_SFT";
 }
 

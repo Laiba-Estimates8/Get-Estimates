@@ -50,6 +50,7 @@ void main() {
           'breakFine': 700,
           'leaveFine': 900,
           'absentDeduction': 2500,
+          'absentDeductionManualOverride': true,
           'tamperedDataFine': 5000,
         },
         month: DateTime(2026, 8),
