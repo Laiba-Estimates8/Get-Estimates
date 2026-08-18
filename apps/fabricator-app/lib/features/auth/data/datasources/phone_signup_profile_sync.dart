@@ -1,5 +1,7 @@
 import 'package:app/core/fabricator/fabricator_account_state.dart';
+import 'package:app/core/di/injector.dart';
 import 'package:app/core/logging/fabricator_logger.dart';
+import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -10,6 +12,7 @@ Future<void> mergeFabricatorUserDocAfterPhoneSignIn({
   String? cityFromSignup,
 }) async {
   final ref = FirebaseFirestore.instance.collection('users').doc(user.uid);
+  final selectedRole = getIt<LoadAuthSignUpDraftUseCase>()().role.name;
   final traceId = FabricatorLogger.traceId('auth-sync');
   final readStopwatch = Stopwatch()..start();
   FabricatorLogger.info('firestore_query_start', {
@@ -67,19 +70,19 @@ Future<void> mergeFabricatorUserDocAfterPhoneSignIn({
     const desiredAccountStatus = 'verification_required';
     const desiredVerificationStatus = 'not_submitted';
     payload['createdAt'] = FieldValue.serverTimestamp();
-    payload['role'] = 'fabricator';
-    payload['roles'] = const <String>['fabricator'];
+    payload['role'] = selectedRole;
+    payload['roles'] = <String>[selectedRole];
     payload['accountStatus'] = desiredAccountStatus;
     payload['verificationStatus'] = desiredVerificationStatus;
   } else {
     final prev = existing.data() ?? const <String, dynamic>{};
     payload['roles'] = mergeStoredRolesForWrite(
       prev,
-      addRoles: const <String>['fabricator'],
+      addRoles: <String>[selectedRole],
     );
     final prevRole = (prev['role'] as String?)?.trim();
     if (prevRole == null || prevRole.isEmpty) {
-      payload['role'] = 'fabricator';
+      payload['role'] = selectedRole;
     }
     final canonicalStatuses = buildFabricatorUserStatusFields(
       userData: prev,

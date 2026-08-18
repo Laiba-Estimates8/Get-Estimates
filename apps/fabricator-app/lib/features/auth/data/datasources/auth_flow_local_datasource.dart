@@ -15,7 +15,19 @@ class AuthFlowLocalDataSource {
     password: '',
   );
 
-  AuthSignUpDraftModel loadDraft() => _draft;
+  AuthSignUpDraftModel loadDraft() {
+    final savedRole = _localStorageService.selectedAuthRole;
+    if (savedRole == null || savedRole.isEmpty || savedRole == _draft.role) {
+      return _draft;
+    }
+    return AuthSignUpDraftModel(
+      role: savedRole,
+      fullName: _draft.fullName,
+      city: _draft.city,
+      phoneNumber: _draft.phoneNumber,
+      password: _draft.password,
+    );
+  }
 
   Future<void> saveDraft(AuthSignUpDraftModel draft) async {
     _draft = draft;

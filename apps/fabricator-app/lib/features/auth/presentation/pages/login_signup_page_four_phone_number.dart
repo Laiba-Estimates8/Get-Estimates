@@ -6,6 +6,7 @@ import 'package:app/core/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/auth/application/usecases/resolve_phone_entry_route_context_usecase.dart';
 import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
+import 'package:app/features/auth/domain/entities/auth_sign_up_draft.dart';
 import 'package:app/features/auth/presentation/config/otp_channel_entry_options.dart';
 import 'package:app/features/auth/presentation/cubit/phone_entry_cubit.dart';
 import 'package:app/shared/widgets/phone_verification_status_dialog.dart';
@@ -175,6 +176,8 @@ class _LoginSignupPageFourPhoneNumberState
               ? state.fullName
               : (draft.fullName.trim().isNotEmpty
                     ? draft.fullName.trim()
+                    : draft.role == AuthUserRole.architect
+                    ? 'Architect'
                     : 'Fabricator');
           final isWhatsappLoading =
               state.status == PhoneEntryStatus.requestingOtp &&

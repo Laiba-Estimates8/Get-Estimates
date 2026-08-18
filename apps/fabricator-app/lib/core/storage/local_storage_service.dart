@@ -66,6 +66,7 @@ class LocalStorageService {
 
   static const String _kHasSeenOnboarding = 'hasSeenOnboarding';
   static const String _kIsLoggedIn = 'isLoggedIn';
+  static const String _kSelectedAuthRole = 'selectedAuthRole';
   static const String _kQuickSignInEnabled = 'quickSignInEnabled';
   static const String _kThemeMode = 'themeMode';
   static const String _kLegacyHasSetupBiometrics = 'has_setup_biometrics';
@@ -113,6 +114,13 @@ class LocalStorageService {
   }
 
   bool get isLoggedIn => _prefs?.getBool(_kIsLoggedIn) ?? false;
+
+  String? get selectedAuthRole => _prefs?.getString(_kSelectedAuthRole);
+
+  Future<void> setSelectedAuthRole(String role) async {
+    await ensureInitialized();
+    await _prefs!.setString(_kSelectedAuthRole, role);
+  }
 
   Future<void> setIsLoggedIn(bool value) async {
     await ensureInitialized();

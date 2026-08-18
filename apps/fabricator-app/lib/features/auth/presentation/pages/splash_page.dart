@@ -3,6 +3,8 @@ import 'dart:async' show unawaited;
 import 'package:app/core/di/injector.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/storage/local_storage_service.dart';
+import 'package:app/features/auth/domain/repositories/auth_route_repository.dart';
+import 'package:app/features/auth/domain/entities/startup_target.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/auth/presentation/cubit/splash_cubit.dart';
 import 'package:flutter/material.dart';
@@ -99,6 +101,14 @@ class _SplashPageState extends State<SplashPage>
       }
     }
     if (!mounted) return;
+    if (state.target.destination == StartupDestination.homePreview &&
+        LocalStorageService.instance.selectedAuthRole == 'architect') {
+      final architectRoute = await getIt<AuthRouteRepository>()
+          .routeForCurrentUser();
+      if (!mounted) return;
+      context.go(architectRoute);
+      return;
+    }
     context.goNamed(
       AppRouter.routeForStartupDestination(state.target.destination),
       extra: state.target.arguments,
