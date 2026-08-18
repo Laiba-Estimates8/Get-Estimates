@@ -17,6 +17,11 @@ import 'package:app/features/auth/presentation/pages/login_signup_page_six_sign_
 // import 'package:app/features/auth/presentation/pages/login_signup_page_three_sign_up_form.dart';
 import 'package:app/features/auth/presentation/pages/reset_password_page.dart';
 import 'package:app/features/auth/presentation/pages/onboarding_page_two.dart';
+import 'package:app/features/auth/presentation/pages/role_selection_page.dart';
+import 'package:app/features/architect_workspace/presentation/pages/architect_dashboard_page.dart';
+import 'package:app/features/architect_workspace/presentation/pages/architect_profile_page.dart';
+import 'package:app/features/architect_workspace/presentation/pages/architect_projects_page.dart';
+import 'package:app/features/architect_workspace/presentation/pages/architect_workspace_shell_page.dart';
 import 'package:app/features/auth/presentation/pages/splash_page.dart';
 import 'package:app/features/auth/presentation/widgets/fabricator_protected_route_gate.dart';
 import 'package:app/features/estimates/aluminum_panels/presentation/pages/fabricator_aluminum_panels_design_page.dart';
@@ -79,6 +84,11 @@ class AppRouter {
 
   static const splash = RouteNames.splash;
   static const onboardingTwo = RouteNames.onboardingTwo;
+  static const roleSelection = RouteNames.roleSelection;
+  static const architectWorkspace = RouteNames.architectWorkspace;
+  static const architectDashboard = RouteNames.architectDashboard;
+  static const architectProjects = RouteNames.architectProjects;
+  static const architectProfile = RouteNames.architectProfile;
   static const loginSignupOne = RouteNames.loginSignupOne;
   static const loginSignupThreeSignUpForm =
       RouteNames.loginSignupThreeSignUpForm;
@@ -183,6 +193,23 @@ class AppRouter {
     routes: <RouteBase>[
       _route(path: splash, builder: (_) => const SplashPage()),
       _route(path: onboardingTwo, builder: (_) => const OnboardingPageTwo()),
+      _route(path: roleSelection, builder: (_) => const RoleSelectionPage()),
+      _route(
+        path: architectWorkspace,
+        builder: (_) => const ArchitectWorkspaceShellPage(),
+      ),
+      _route(
+        path: architectDashboard,
+        builder: (_) => const ArchitectDashboardScreen(),
+      ),
+      _route(
+        path: architectProjects,
+        builder: (_) => const ArchitectProjectsPage(),
+      ),
+      _route(
+        path: architectProfile,
+        builder: (_) => const ArchitectProfilePage(),
+      ),
       _route(path: loginSignupOne, builder: (_) => const LoginSignupPageOne()),
       // Reserved for future sign-up form restoration.
       // _route(
