@@ -420,6 +420,43 @@ service firebase.storage {
       );
     }
 
+    // Architect design assets are owned by the authenticated architect and
+    // referenced by metadata documents in Firestore drafts/{draftId}.
+    match /architect_designs/{uid}/{allPaths=**} {
+      allow read: if isSignedIn() && (
+        request.auth.uid == uid ||
+        isAdminOrSupport()
+      );
+      allow create, update: if isSignedIn() &&
+        request.auth.uid == uid &&
+        hasRole('architect') &&
+        request.resource != null &&
+        request.resource.size <= 20 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*');
+      allow delete: if isSignedIn() && (
+        request.auth.uid == uid ||
+        isAdminOrSupport()
+      );
+    }
+
+    match /architects/credentials/{uid}/{allPaths=**} {
+      allow read: if isSignedIn() && (
+        request.auth.uid == uid || isAdminOrSupport()
+      );
+      allow create, update: if isSignedIn() &&
+        request.auth.uid == uid &&
+        hasRole('architect') &&
+        request.resource != null &&
+        request.resource.size <= 10 * 1024 * 1024 &&
+        (
+          request.resource.contentType.matches('application/pdf') ||
+          request.resource.contentType.matches('image/.*')
+        );
+      allow delete: if isSignedIn() && (
+        request.auth.uid == uid || isAdminOrSupport()
+      );
+    }
+
     // Default deny
     match /{allPaths=**} {
       allow read, write: if false;

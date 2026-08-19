@@ -1,8 +1,10 @@
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/architect_workspace/data/architect_inquiry.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_dashboard_page.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_profile_page.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_projects_page.dart';
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class ArchitectWorkspaceShellPage extends StatefulWidget {
   const ArchitectWorkspaceShellPage({super.key});
@@ -334,48 +336,111 @@ class _ArchitectLeadsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
     return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 22, 20, 28),
-        children: [
-          Text(
-            'Homeowner leads',
-            style: TextStyle(
-              color: AppColors.textFor(context),
-              fontSize: 24,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Review project briefs and respond to the right opportunities.',
-            style: TextStyle(color: AppColors.mutedFor(context)),
-          ),
-          const SizedBox(height: 22),
-          for (final lead in const [
-            ('Omar Shah', 'Modern villa · 2,500 sq. ft.', 'New'),
-            ('Sara Ahmed', 'Home renovation · Lahore', 'Review'),
-            ('Hamza Raza', 'Contemporary house · Islamabad', 'Quoted'),
-          ])
-            Card(
-              child: ListTile(
-                leading: const CircleAvatar(
-                  backgroundColor: Color(0xFFEAF4EF),
-                  child: Icon(Icons.person_outline, color: Color(0xFF4F9672)),
-                ),
-                title: Text(lead.$1),
-                subtitle: Text(lead.$2),
-                trailing: Text(
-                  lead.$3,
-                  style: const TextStyle(
-                    color: Color(0xFF4F9672),
-                    fontWeight: FontWeight.w700,
-                    fontSize: 12,
-                  ),
+      child: StreamBuilder<List<ArchitectInquiry>>(
+        stream: ArchitectInquiryRepository.instance.watchArchitectInquiries(
+          uid,
+        ),
+        builder: (context, snapshot) {
+          final leads = snapshot.data ?? const <ArchitectInquiry>[];
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(20, 22, 20, 28),
+            children: [
+              Text(
+                'Homeowner leads',
+                style: TextStyle(
+                  color: AppColors.textFor(context),
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
+              const SizedBox(height: 6),
+              Text(
+                'Review project briefs and respond to the right opportunities.',
+                style: TextStyle(color: AppColors.mutedFor(context)),
+              ),
+              const SizedBox(height: 22),
+              if (snapshot.hasError)
+                const Text('Leads could not be loaded. Please try again.'),
+              if (!snapshot.hasError && leads.isEmpty)
+                const Card(
+                  child: Padding(
+                    padding: EdgeInsets.all(22),
+                    child: Text(
+                      'No homeowner inquiries yet. New requests will appear here automatically.',
+                    ),
+                  ),
+                ),
+              for (final lead in leads)
+                Card(
+                  child: ListTile(
+                    onTap: () => _openInquiry(context, lead),
+                    leading: const CircleAvatar(
+                      backgroundColor: Color(0xFFEAF4EF),
+                      child: Icon(
+                        Icons.person_outline,
+                        color: Color(0xFF4F9672),
+                      ),
+                    ),
+                    title: Text(lead.homeownerName),
+                    subtitle: Text(
+                      '${lead.projectTitle} · ${lead.location.isEmpty ? 'Location not provided' : lead.location}',
+                    ),
+                    trailing: Text(
+                      lead.status,
+                      style: const TextStyle(
+                        color: Color(0xFF4F9672),
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _openInquiry(BuildContext context, ArchitectInquiry lead) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              lead.projectTitle,
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
             ),
-        ],
+            const SizedBox(height: 8),
+            Text('${lead.homeownerName} · ${lead.projectType}'),
+            if (lead.areaSqFt != null) Text('${lead.areaSqFt} sq. ft.'),
+            const SizedBox(height: 12),
+            Text(
+              lead.description.isEmpty
+                  ? 'No additional brief provided.'
+                  : lead.description,
+            ),
+            const SizedBox(height: 18),
+            FilledButton.icon(
+              onPressed: () async {
+                await ArchitectInquiryRepository.instance.updateStatus(
+                  inquiryId: lead.id,
+                  status: 'responded',
+                );
+                if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+              },
+              icon: const Icon(Icons.reply_outlined),
+              label: const Text('Mark as responded'),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ArchitectPortfolioItem {
@@ -137,9 +139,35 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
     await _persist();
   }
 
-  Future<void> saveDesign(String pathOrName) async {
+  Future<void> saveDesign(XFile file) async {
+    final pathOrName = file.path;
+    String? assetUrl;
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      try {
+        final fileName = pathOrName.split(RegExp(r'[\\/]')).last;
+        final storageRef = FirebaseStorage.instance.ref(
+          'architect_designs/${user.uid}/${DateTime.now().microsecondsSinceEpoch}_$fileName',
+        );
+        final snapshot = await storageRef.putData(
+          await file.readAsBytes(),
+          SettableMetadata(
+            contentType: 'image/jpeg',
+            customMetadata: <String, String>{
+              'ownerUid': user.uid,
+              'role': 'architect',
+            },
+          ),
+        );
+        assetUrl = await snapshot.ref.getDownloadURL();
+      } catch (_) {
+        // The draft still records the local path for offline recovery. A later
+        // sync can upload the asset again when Firebase Storage is reachable.
+      }
+    }
     designs.add(pathOrName);
     await _persist();
+    await _persistDesignDraft(pathOrName, assetUrl: assetUrl);
   }
 
   Future<void> setProfileComplete(bool value) async {
@@ -302,8 +330,58 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
         'architectWorkspace': workspace,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
+      await FirebaseFirestore.instance
+          .collection('architect_public_profiles')
+          .doc(user.uid)
+          .set({
+            'uid': user.uid,
+            'role': 'architect',
+            'profileComplete': profileComplete,
+            'profileName': profileName,
+            'profileRole': profileRole,
+            'profileLocation': profileLocation,
+            'profileBio': profileBio,
+            'profileSpecialties': profileSpecialties,
+            'completePackageRate': completePackageRate,
+            'drawingsRate': drawingsRate,
+            'portfolio': portfolio.map((item) => item.toJson()).toList(),
+            'projects': projects.map((item) => item.toJson()).toList(),
+            'designs': designs,
+            'updatedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
     } catch (_) {
       // Local state remains the offline fallback and can be synced later.
+    }
+  }
+
+  Future<void> _persistDesignDraft(
+    String pathOrName, {
+    String? assetUrl,
+  }) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null || pathOrName.trim().isEmpty) return;
+
+    try {
+      final draft = FirebaseFirestore.instance.collection('drafts').doc();
+      final fileName = pathOrName.split(RegExp(r'[\\/]')).last;
+      final data = <String, Object?>{
+        'type': 'architect_design',
+        'role': 'architect',
+        'ownerRole': 'architect',
+        'uid': user.uid,
+        'createdBy': user.uid,
+        'assetPath': pathOrName,
+        'fileName': fileName,
+        'status': 'draft',
+        'source': 'architect_profile_design_upload',
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+      if (assetUrl case final url?) data['assetUrl'] = url;
+      await draft.set(data);
+    } catch (_) {
+      // The workspace remains available locally; the next explicit sync can
+      // still persist the profile state when Firebase is temporarily offline.
     }
   }
 

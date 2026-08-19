@@ -1,4 +1,5 @@
 import 'package:app/core/router/route_names.dart';
+import 'package:app/core/storage/local_storage_service.dart';
 import 'package:go_router/go_router.dart';
 
 class AppRouteGuards {
@@ -15,6 +16,7 @@ class AppRouteGuards {
     RouteNames.loginSignupOne,
     RouteNames.loginSignupSixSignIn,
     RouteNames.architectVerification,
+    RouteNames.architectApprovalPending,
     RouteNames.resetPassword,
     RouteNames.fabricatorInterface,
     RouteNames.fabricatorInspirationGallery,
@@ -29,8 +31,6 @@ class AppRouteGuards {
   };
 
   static const Set<String> disabledRoutes = {
-    RouteNames.loginSignupFourPhoneNumber,
-    RouteNames.loginSignupFiveOtpVerification,
     RouteNames.fabricatorLetsCalculate,
     RouteNames.fabricatorLetsCalculateDoorsGate,
     RouteNames.fabricatorWardrobePanels,
@@ -60,7 +60,9 @@ class AppRouteGuards {
       return null;
     }
     if (disabledRoutes.contains(state.matchedLocation)) {
-      return RouteNames.fabricatorInterface;
+      return LocalStorageService.instance.selectedAuthRole == 'architect'
+          ? RouteNames.roleSelection
+          : RouteNames.fabricatorInterface;
     }
     return null;
   }

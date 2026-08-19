@@ -13,6 +13,7 @@ import 'package:app/features/auth/domain/usecases/resolve_post_auth_route_usecas
 import 'package:app/features/auth/domain/usecases/set_auth_logged_in_usecase.dart';
 import 'package:app/features/auth/domain/usecases/sign_in_with_custom_token_usecase.dart';
 import 'package:app/features/auth/domain/usecases/verify_hybrid_otp_usecase.dart';
+import 'package:app/features/auth/data/datasources/phone_signup_profile_sync.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 class SubmitOtpVerificationUseCase {
@@ -78,7 +79,7 @@ class SubmitOtpVerificationUseCase {
       if (allowGuestProfileCompletion && !completion.hadExistingAccount) {
         return Success(
           AuthNavigationResult(
-            routeName: AppRouter.fabricatorVerification,
+            routeName: _profileCompletionRoute(draft),
             requiresGuestProfileCompletion: true,
             arguments: <String, dynamic>{
               'phoneNumber': phoneNumber,
@@ -99,6 +100,12 @@ class SubmitOtpVerificationUseCase {
         AuthFailure('Verification failed. Please try again.'),
       );
     }
+  }
+
+  String _profileCompletionRoute(AuthSignUpDraft draft) {
+    return draft.role == AuthUserRole.architect
+        ? AppRouter.architectVerification
+        : AppRouter.fabricatorVerification;
   }
 
   Future<dynamic> _completeWhatsappVerification({
@@ -128,6 +135,17 @@ class SubmitOtpVerificationUseCase {
     );
     if (verification.hasCustomToken) {
       await _signInWithCustomToken(verification.customToken!);
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        await mergeFabricatorUserDocAfterPhoneSignIn(
+          user: user,
+          phoneNumber: phoneNumber,
+          fullNameFromSignup: fullName.isEmpty ? null : fullName,
+          cityFromSignup: draft.city.trim().isEmpty
+              ? null
+              : draft.city.trim(),
+        );
+      }
     }
     if (verification.status == 'signup_created' ||
         verification.status == 'signin_success' ||

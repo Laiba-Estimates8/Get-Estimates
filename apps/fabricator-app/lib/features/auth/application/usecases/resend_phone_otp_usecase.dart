@@ -60,7 +60,7 @@ class ResendPhoneOtpUseCase {
       final hybridRequest = await _requestHybridOtp(
         phoneNumber: phoneNumber,
         flow: flow,
-        requestedRole: 'fabricator',
+        requestedRole: _requestedRole(draft),
         displayName: fullName,
       );
       if (hybridRequest.isWhatsapp) {
@@ -152,7 +152,7 @@ class ResendPhoneOtpUseCase {
                       : 'Your phone was verified successfully.',
                   navigation: AuthNavigationResult(
                     routeName: isNewGuestAccount
-                        ? AppRouter.fabricatorVerification
+                        ? _profileCompletionRoute(draft)
                         : route,
                     requiresGuestProfileCompletion: isNewGuestAccount,
                     arguments: <String, dynamic>{
@@ -214,5 +214,15 @@ class ResendPhoneOtpUseCase {
     );
 
     return completer.future;
+  }
+
+  String _profileCompletionRoute(AuthSignUpDraft draft) {
+    return draft.role == AuthUserRole.architect
+        ? AppRouter.architectVerification
+        : AppRouter.fabricatorVerification;
+  }
+
+  String _requestedRole(AuthSignUpDraft draft) {
+    return draft.role == AuthUserRole.architect ? 'architect' : 'fabricator';
   }
 }

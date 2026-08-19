@@ -59,6 +59,8 @@ double _homeEstimatorSectionHeight(ResponsivePageData data, bool isTablet) {
       buttonH +
       verifiedGap +
       verifiedSectionH +
+      verifiedGap +
+      verifiedSectionH +
       _kEstimatorCardBottomGapPx;
 }
 
@@ -3873,6 +3875,13 @@ class _EstimatorCardState extends State<_EstimatorCard>
           horizontalPadding: widget.galleryButtonHorizontalPadding,
           dashboardSupport: widget.dashboardSupport,
         ),
+        SizedBox(height: verifiedGap),
+        _VerifiedArchitectsSection(
+          data: data,
+          height: verifiedSectionH,
+          horizontalPadding: widget.galleryButtonHorizontalPadding,
+          dashboardSupport: widget.dashboardSupport,
+        ),
         const SizedBox(height: _kEstimatorCardBottomGapPx),
       ],
     );
@@ -4262,6 +4271,210 @@ class _VerifiedFabricatorsLoadingRow extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _VerifiedArchitectsSection extends StatelessWidget {
+  const _VerifiedArchitectsSection({
+    required this.data,
+    required this.height,
+    required this.horizontalPadding,
+    required this.dashboardSupport,
+  });
+
+  final ResponsivePageData data;
+  final double height;
+  final double horizontalPadding;
+  final HomeownerDashboardSupport dashboardSupport;
+
+  @override
+  Widget build(BuildContext context) {
+    final titleH = data.sy(24).clamp(22.0, 28.0);
+    final gap = data.sy(10).clamp(8.0, 12.0);
+    final cardGap = data.sx(10).clamp(8.0, 12.0);
+    final cardSide = min(
+      height - titleH - gap,
+      (data.width - horizontalPadding - cardGap * 2) / 2.5,
+    ).clamp(104.0, 178.0);
+    return SizedBox(
+      height: height,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+            child: SizedBox(
+              height: titleH,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Verified Architects',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? AppColors.darkText
+                            : const Color(0xFF111827),
+                        fontSize: data.sp(18).clamp(16.0, 19.0),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    Icons.arrow_forward_rounded,
+                    size: data.sr(20).clamp(18.0, 22.0),
+                    color: AppColors.primaryGrStart,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          SizedBox(height: gap),
+          Expanded(
+            child: StreamBuilder<List<HomeownerVerifiedArchitectRecord>>(
+              stream: dashboardSupport.watchVerifiedArchitects(),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    physics: const NeverScrollableScrollPhysics(),
+                    padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+                    itemCount: 3,
+                    separatorBuilder: (_, _) => SizedBox(width: cardGap),
+                    itemBuilder: (_, _) => Container(
+                      width: cardSide,
+                      height: cardSide,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF0F5F3),
+                        borderRadius: BorderRadius.circular(data.sr(20)),
+                        border: Border.all(color: const Color(0xFFE0E3E1)),
+                      ),
+                    ),
+                  );
+                }
+                final records = snapshot.data ??
+                    const <HomeownerVerifiedArchitectRecord>[];
+                if (records.isEmpty) {
+                  return Container(
+                    margin: EdgeInsets.symmetric(horizontal: horizontalPadding),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF0F5F3),
+                      borderRadius: BorderRadius.circular(data.sr(18)),
+                      border: Border.all(color: const Color(0xFFE0E3E1)),
+                    ),
+                    child: Center(
+                      child: Text(
+                        snapshot.hasError
+                            ? 'Verified architects are unavailable right now.'
+                            : 'Verified architects will appear here soon.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: const Color(0xFF647067),
+                          fontSize: data.sp(13).clamp(12.0, 14.0),
+                        ),
+                      ),
+                    ),
+                  );
+                }
+                return ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+                  itemCount: records.length,
+                  separatorBuilder: (_, _) => SizedBox(width: cardGap),
+                  itemBuilder: (context, index) {
+                    final architect = records[index];
+                    return Semantics(
+                      button: true,
+                      label: 'View ${architect.name} architect profile',
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(data.sr(20)),
+                          onTap: () => AppRouter.push(
+                            context,
+                            AppRouter.homeOwnerArchitectProfile,
+                            arguments: {
+                              'architectUid': architect.architectUid,
+                              'architectName': architect.name,
+                            },
+                          ),
+                          child: Container(
+                            width: cardSide,
+                            height: cardSide,
+                            padding: EdgeInsets.all(data.sx(14)),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF0F5F3),
+                              borderRadius: BorderRadius.circular(data.sr(20)),
+                              border: Border.all(color: const Color(0xFFE0E3E1)),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x12000000),
+                                  blurRadius: 4,
+                                  offset: Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                CircleAvatar(
+                                  radius: data.sr(26),
+                                  backgroundColor: const Color(0xFFDDEDE5),
+                                  child: Icon(
+                                    Icons.architecture_rounded,
+                                    color: AppColors.primaryGrStart,
+                                    size: data.sr(28),
+                                  ),
+                                ),
+                                const Spacer(),
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        architect.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: const Color(0xFF17231E),
+                                          fontSize: data.sp(13).clamp(12.0, 14.0),
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                    SizedBox(width: data.sx(4)),
+                                    Icon(
+                                      Icons.verified_rounded,
+                                      size: data.sr(15),
+                                      color: AppColors.primaryGrStart,
+                                    ),
+                                  ],
+                                ),
+                                SizedBox(height: data.sy(3)),
+                                Text(
+                                  architect.role,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: const Color(0xFF647067),
+                                    fontSize: data.sp(11).clamp(10.0, 12.0),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

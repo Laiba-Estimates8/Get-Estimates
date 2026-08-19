@@ -1,6 +1,8 @@
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
+import 'package:app/features/auth/data/repositories/architect_verification_repository.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -20,6 +22,10 @@ class _ArchitectVerificationPageState extends State<ArchitectVerificationPage> {
   final _location = TextEditingController();
   final _specialties = TextEditingController();
   final _rate = TextEditingController();
+  final _studio = TextEditingController();
+  final _registration = TextEditingController();
+  final _phone = TextEditingController();
+  XFile? _credentialDocument;
   bool _portfolioAdded = false;
   bool _projectsAdded = false;
   bool _designsAdded = false;
@@ -34,6 +40,9 @@ class _ArchitectVerificationPageState extends State<ArchitectVerificationPage> {
       _location,
       _specialties,
       _rate,
+      _studio,
+      _registration,
+      _phone,
     ]) {
       controller.dispose();
     }
@@ -44,7 +53,8 @@ class _ArchitectVerificationPageState extends State<ArchitectVerificationPage> {
     if (!(_formKey.currentState?.validate() ?? false) ||
         !_portfolioAdded ||
         !_projectsAdded ||
-        !_designsAdded) {
+        !_designsAdded ||
+        _credentialDocument == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Complete every architecture requirement to continue.'),
@@ -53,22 +63,54 @@ class _ArchitectVerificationPageState extends State<ArchitectVerificationPage> {
       return;
     }
     setState(() => _isSubmitting = true);
-    final workspace = ArchitectWorkspaceStore.instance;
-    await workspace.updateProfile(
-      name: _name.text,
-      studio: _name.text,
-      role: 'Architect & Interior Designer',
-      location: _location.text,
-      bio: '${_qualification.text} · ${_experience.text} experience',
-      specialties: _specialties.text,
-      completeRate: _rate.text,
-      drawingsRate: _rate.text,
+    try {
+      await ArchitectVerificationRepository.instance.submit(
+        fullName: _name.text,
+        studioName: _studio.text,
+        registrationNumber: _registration.text,
+        qualification: _qualification.text,
+        experience: _experience.text,
+        location: _location.text,
+        phone: _phone.text,
+        credentialDocument: _credentialDocument!,
+      );
+      final workspace = ArchitectWorkspaceStore.instance;
+      await workspace.updateProfile(
+        name: _name.text,
+        studio: _name.text,
+        role: 'Architect & Interior Designer',
+        location: _location.text,
+        bio: '${_qualification.text} · ${_experience.text} experience',
+        specialties: _specialties.text,
+        completeRate: _rate.text,
+        drawingsRate: _rate.text,
+      );
+      await workspace.setProfileComplete(true);
+      await workspace.setServiceRatesAdded(true);
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+      if (!mounted) return;
+      context.goNamed(AppRouter.architectApprovalPending);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('KYC submission failed: $error')));
+    }
+  }
+
+  Future<void> _pickCredential() async {
+    final files = await openFiles(
+      acceptedTypeGroups: [
+        XTypeGroup(
+          label: 'Architect credentials',
+          extensions: ['pdf', 'jpg', 'jpeg', 'png'],
+        ),
+      ],
     );
-    await workspace.setProfileComplete(true);
-    await workspace.setServiceRatesAdded(true);
-    await Future<void>.delayed(const Duration(milliseconds: 350));
-    if (!mounted) return;
-    context.goNamed(AppRouter.architectWorkspace);
+    if (files.isNotEmpty && mounted) {
+      setState(() => _credentialDocument = files.first);
+    }
   }
 
   @override
@@ -132,6 +174,16 @@ class _ArchitectVerificationPageState extends State<ArchitectVerificationPage> {
               hint: 'e.g. Ayesha Khan Studio',
             ),
             _Field(
+              controller: _studio,
+              label: 'Studio or firm name',
+              hint: 'e.g. Ayesha Khan Studio',
+            ),
+            _Field(
+              controller: _registration,
+              label: 'Professional registration number',
+              hint: 'e.g. PCATP / council registration',
+            ),
+            _Field(
               controller: _qualification,
               label: 'Qualification and registration',
               hint: 'e.g. B.Arch · PCATP registered',
@@ -146,6 +198,33 @@ class _ArchitectVerificationPageState extends State<ArchitectVerificationPage> {
               controller: _location,
               label: 'Practice location',
               hint: 'City or service area',
+            ),
+            _Field(
+              controller: _phone,
+              label: 'Contact phone number',
+              hint: 'Your verified business contact',
+              keyboardType: TextInputType.phone,
+            ),
+            Card(
+              child: ListTile(
+                onTap: _isSubmitting ? null : _pickCredential,
+                leading: const Icon(Icons.badge_outlined),
+                title: Text(
+                  _credentialDocument?.name ??
+                      'Upload registration / identity proof',
+                ),
+                subtitle: Text(
+                  _credentialDocument == null
+                      ? 'PDF, JPG, or PNG required for KYC'
+                      : 'Document selected for secure upload',
+                ),
+                trailing: Icon(
+                  _credentialDocument == null
+                      ? Icons.upload_file
+                      : Icons.check_circle,
+                  color: AppColors.primaryGrEnd,
+                ),
+              ),
             ),
             _Field(
               controller: _specialties,

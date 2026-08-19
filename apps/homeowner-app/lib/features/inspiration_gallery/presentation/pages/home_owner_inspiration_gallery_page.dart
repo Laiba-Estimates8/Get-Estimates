@@ -904,6 +904,7 @@ class _HomeOwnerInspirationGalleryPageState
             galleryImageUrls: item.galleryImageUrls,
             architectureImageKinds: item.architectureImageKinds,
             architectureLayoutLocked: item.architectureLayoutLocked,
+            sourcePayload: item.sourcePayload,
             category: item.category,
             categoryId: item.categoryId,
             subCategory: item.subCategory,
@@ -1700,6 +1701,7 @@ class _HomeOwnerInspirationGalleryPageState
         'galleryImageUrls': item.galleryImageUrls,
         'architectureImageKinds': item.architectureImageKinds,
         'architectureLayoutLocked': item.architectureLayoutLocked,
+        'sourcePayload': item.sourcePayload,
         'description': item.description,
         'descriptionHtml': item.descriptionHtml,
         'displayTags': item.displayTags,
@@ -2644,6 +2646,7 @@ class _GalleryItemData {
     this.galleryImageUrls = const [],
     this.architectureImageKinds = const [],
     this.architectureLayoutLocked = const [],
+    this.sourcePayload = const <String, dynamic>{},
     this.productId = '',
     this.initialAspectRatio = inspirationPortraitPreviewAspectRatio,
   });
@@ -2669,6 +2672,7 @@ class _GalleryItemData {
 
   /// Architecture lock flags aligned to [galleryImageUrls].
   final List<bool> architectureLayoutLocked;
+  final Map<String, dynamic> sourcePayload;
   final String category;
   final String categoryId;
   final String subCategory;
