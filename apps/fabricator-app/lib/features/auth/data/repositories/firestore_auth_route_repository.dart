@@ -26,9 +26,11 @@ class FirestoreAuthRouteRepository implements AuthRouteRepository {
     // the shared phone/OTP/sign-in flow cannot fall back to fabricator routing
     // after the app is restarted or the auth draft is recreated.
     final persistedRole = LocalStorageService.instance.selectedAuthRole;
-    final selectedRole = persistedRole == AuthUserRole.architect.name
-        ? AuthUserRole.architect
-        : getIt<LoadAuthSignUpDraftUseCase>()().role;
+    final selectedRole = switch (persistedRole) {
+      'architect' => AuthUserRole.architect,
+      'fabricator' => AuthUserRole.fabricator,
+      _ => getIt<LoadAuthSignUpDraftUseCase>()().role,
+    };
     if (selectedRole == AuthUserRole.architect) {
       final resolvedUid = uid ?? _auth.currentUser?.uid;
       if (resolvedUid == null || resolvedUid.isEmpty) {
@@ -39,6 +41,20 @@ class FirestoreAuthRouteRepository implements AuthRouteRepository {
             .collection('users')
             .doc(resolvedUid)
             .get();
+        final verificationDocument = await _firestore
+            .collection('architect_verification')
+            .doc(resolvedUid)
+            .get();
+        final verificationStatus =
+            (verificationDocument.data()?['status'] as String?)
+                ?.trim()
+                .toLowerCase();
+        if (verificationStatus == 'pending') {
+          return AppRouter.architectApprovalPending;
+        }
+        if (verificationStatus == 'rejected') {
+          return AppRouter.architectVerification;
+        }
         final workspace = userDocument.data()?['architectWorkspace'];
         final profileComplete = workspace is Map
             ? workspace['profileComplete'] == true

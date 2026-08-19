@@ -1,0 +1,83 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+class ArchitectInquiry {
+  const ArchitectInquiry({
+    required this.id,
+    required this.homeownerName,
+    required this.projectTitle,
+    required this.projectType,
+    required this.location,
+    required this.status,
+    required this.description,
+    this.areaSqFt,
+    this.createdAt,
+  });
+
+  final String id;
+  final String homeownerName;
+  final String projectTitle;
+  final String projectType;
+  final String location;
+  final String status;
+  final String description;
+  final int? areaSqFt;
+  final DateTime? createdAt;
+
+  factory ArchitectInquiry.fromSnapshot(
+    DocumentSnapshot<Map<String, dynamic>> snapshot,
+  ) {
+    final data = snapshot.data() ?? const <String, dynamic>{};
+    final timestamp = data['createdAt'];
+    return ArchitectInquiry(
+      id: snapshot.id,
+      homeownerName:
+          (data['homeownerName'] as String?)?.trim().isNotEmpty == true
+          ? data['homeownerName'] as String
+          : 'Homeowner',
+      projectTitle: (data['projectTitle'] as String?)?.trim().isNotEmpty == true
+          ? data['projectTitle'] as String
+          : 'New project inquiry',
+      projectType: data['projectType'] as String? ?? 'Architecture',
+      location: data['location'] as String? ?? '',
+      status: data['status'] as String? ?? 'new',
+      description: data['description'] as String? ?? '',
+      areaSqFt: (data['areaSqFt'] as num?)?.toInt(),
+      createdAt: timestamp is Timestamp ? timestamp.toDate() : null,
+    );
+  }
+}
+
+class ArchitectInquiryRepository {
+  ArchitectInquiryRepository._();
+
+  static final instance = ArchitectInquiryRepository._();
+
+  Stream<List<ArchitectInquiry>> watchArchitectInquiries(String uid) {
+    if (uid.trim().isEmpty) return Stream.value(const []);
+    return FirebaseFirestore.instance
+        .collection('architect_inquiries')
+        .where('architectUid', isEqualTo: uid)
+        .snapshots()
+        .map((snapshot) {
+          final inquiries = snapshot.docs
+              .map(ArchitectInquiry.fromSnapshot)
+              .toList();
+          inquiries.sort((a, b) {
+            final left = a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+            final right = b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+            return right.compareTo(left);
+          });
+          return inquiries;
+        });
+  }
+
+  Future<void> updateStatus({
+    required String inquiryId,
+    required String status,
+  }) {
+    return FirebaseFirestore.instance
+        .collection('architect_inquiries')
+        .doc(inquiryId)
+        .update({'status': status, 'updatedAt': FieldValue.serverTimestamp()});
+  }
+}

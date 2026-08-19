@@ -1097,6 +1097,112 @@ service cloud.firestore {
       );
     }
 
+    // Architect design uploads are staged as drafts before they are surfaced
+    // to homeowners. The role marker is required so these records cannot be
+    // confused with fabricator or admin product drafts.
+    match /drafts/{draftId} {
+      allow read: if isSignedIn() && (
+        resource.data.uid == request.auth.uid ||
+        isAdminOrSupport() ||
+        isEmailSuperAdmin()
+      );
+      allow create: if isSignedIn() &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.role == 'architect' &&
+        request.resource.data.ownerRole == 'architect' &&
+        request.resource.data.type == 'architect_design' &&
+        hasRole('architect');
+      allow update: if isSignedIn() &&
+        resource.data.uid == request.auth.uid &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.role == 'architect' &&
+        request.resource.data.ownerRole == 'architect' &&
+        request.resource.data.type == 'architect_design';
+      allow delete: if isSignedIn() &&
+        resource.data.uid == request.auth.uid;
+    }
+
+    // Homeowner-to-architect consultation requests. The homeowner creates the
+    // request; only that homeowner and the addressed architect can read it.
+    match /architect_inquiries/{inquiryId} {
+      allow create: if isSignedIn() &&
+        request.resource.data.homeownerUid == request.auth.uid &&
+        request.resource.data.architectUid is string &&
+        request.resource.data.status == 'new';
+      allow read: if isSignedIn() && (
+        resource.data.homeownerUid == request.auth.uid ||
+        resource.data.architectUid == request.auth.uid ||
+        isAdminOrSupport() ||
+        isEmailSuperAdmin()
+      );
+      allow update: if isSignedIn() && (
+        resource.data.homeownerUid == request.auth.uid ||
+        resource.data.architectUid == request.auth.uid ||
+        isAdminOrSupport() ||
+        isEmailSuperAdmin()
+      );
+      allow delete: if isSignedIn() && (
+        resource.data.homeownerUid == request.auth.uid ||
+        isAdminOrSupport() ||
+        isEmailSuperAdmin()
+      );
+    }
+
+    // Architect KYC submissions follow the same owner-to-reviewer pattern as
+    // fabricator verification records.
+    match /architect_verification/{uid} {
+      allow create: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isEmailSuperAdmin() ||
+        (
+          request.auth.uid == uid &&
+          request.resource.data.uid == uid &&
+          request.resource.data.status == 'pending'
+        )
+      );
+      allow read: if isSignedIn() && (
+        request.auth.uid == uid ||
+        isAdminOrSupport() ||
+        isEmailSuperAdmin()
+      );
+      allow update: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isEmailSuperAdmin() ||
+        (
+          request.auth.uid == uid &&
+          request.resource.data.uid == resource.data.uid &&
+          request.resource.data.status == resource.data.status
+        )
+      );
+      allow delete: if isAdminOrSupport() || isEmailSuperAdmin();
+    }
+
+    match /architect_public_profiles/{uid} {
+      allow read: if resource.data.verificationStatus == 'approved' &&
+        resource.data.profileComplete == true;
+      allow create: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isEmailSuperAdmin() ||
+        (
+          request.auth.uid == uid &&
+          request.resource.data.uid == uid &&
+          request.resource.data.verificationStatus == 'pending'
+        )
+      );
+      allow update: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isEmailSuperAdmin() ||
+        (
+          request.auth.uid == uid &&
+          request.resource.data.uid == resource.data.uid &&
+          request.resource.data.verificationStatus == resource.data.verificationStatus
+        )
+      );
+      allow delete: if isSignedIn() && (
+        request.auth.uid == uid || isAdminOrSupport() || isEmailSuperAdmin()
+      );
+    }
+
     // App configuration documents (category map, etc).
     match /app_config/{docId} {
       allow read: if true;

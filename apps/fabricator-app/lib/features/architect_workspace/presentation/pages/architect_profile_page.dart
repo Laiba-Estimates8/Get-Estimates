@@ -109,7 +109,7 @@ class _ArchitectProfilePageState extends State<ArchitectProfilePage> {
       imageQuality: 85,
     );
     if (image == null) return;
-    await _store.saveDesign(image.path);
+    await _store.saveDesign(image);
     _notify('Design uploaded and synced');
   }
 

@@ -67,6 +67,10 @@ class _InspirationProductDetailsViewModel {
     this.galleryImageUrls = const <String>[],
     this.architectureImageKinds = const <String>[],
     this.architectureLayoutLocked = const <bool>[],
+    this.sourcePayload = const <String, dynamic>{},
+    this.architectUid,
+    this.architectName,
+    this.hasArchitectTag = false,
     this.description = '',
     this.descriptionHtml = '',
     this.displayTags = const [],
@@ -122,6 +126,10 @@ class _InspirationProductDetailsViewModel {
   /// `inspiration_gallery` before the linked `products/{id}` fetch completes.
   final List<String> architectureImageKinds;
   final List<bool> architectureLayoutLocked;
+  final Map<String, dynamic> sourcePayload;
+  final String? architectUid;
+  final String? architectName;
+  final bool hasArchitectTag;
 
   final String description;
   final String descriptionHtml;
@@ -168,6 +176,10 @@ class _InspirationProductDetailsViewModel {
       ..remove('previewImageAssets')
       ..remove('architectureImageKinds')
       ..remove('architectureLayoutLocked')
+      ..remove('sourcePayload')
+      ..remove('architectUid')
+      ..remove('architectName')
+      ..remove('hasArchitectTag')
       ..remove('description')
       ..remove('descriptionHtml')
       ..remove('displayTags')
@@ -214,6 +226,13 @@ class _InspirationProductDetailsViewModel {
             ?.map((e) => e == true || e == 1 || e == 'true' || e == '1')
             .toList() ??
         const <bool>[];
+    final sourcePayload = args['sourcePayload'] is Map
+        ? Map<String, dynamic>.from(args['sourcePayload'] as Map)
+        : const <String, dynamic>{};
+    final architect = _architectAttributionFromMap({
+      ...sourcePayload,
+      ...args,
+    });
     final description = RouteArgs.string(args, 'description') ?? '';
     final descriptionHtml = adaptiveInspirationDescriptionHtml(
       html: RouteArgs.string(args, 'descriptionHtml') ?? '',
@@ -231,6 +250,10 @@ class _InspirationProductDetailsViewModel {
       galleryImageUrls: galleryImageUrls,
       architectureImageKinds: architectureImageKinds,
       architectureLayoutLocked: architectureLayoutLocked,
+      sourcePayload: sourcePayload,
+      architectUid: architect.uid,
+      architectName: architect.name,
+      hasArchitectTag: architect.tagged,
       description: description,
       descriptionHtml: descriptionHtml,
       displayTags: displayTags,
@@ -276,6 +299,56 @@ class _InspirationProductDetailsViewModel {
       aluminumPanelDrafts: aluminumPanelDrafts,
     );
   }
+}
+
+class _ArchitectAttribution {
+  const _ArchitectAttribution({this.uid, this.name, required this.tagged});
+  final String? uid;
+  final String? name;
+  final bool tagged;
+}
+
+_ArchitectAttribution _architectAttributionFromMap(
+  Map<String, dynamic> data,
+) {
+  final architectObject = data['architect'] is Map
+      ? Map<String, dynamic>.from(data['architect'] as Map)
+      : const <String, dynamic>{};
+  final normalizedData = <String, dynamic>{
+    ...architectObject,
+    ...data,
+  };
+  final tags = <String>[];
+  for (final key in ['tags', 'allTags', 'displayTags', 'technicalTags']) {
+    final raw = normalizedData[key];
+    if (raw is List) {
+      tags.addAll(raw.map((value) => value.toString()));
+    } else if (raw is String && raw.trim().isNotEmpty) {
+      tags.add(raw);
+    }
+  }
+  final normalizedTags = tags
+      .map((tag) => tag.trim().toLowerCase())
+      .where((tag) => tag.isNotEmpty)
+      .toSet();
+  final role = '${normalizedData['role'] ?? normalizedData['ownerRole'] ?? normalizedData['createdByRole'] ?? ''}'
+      .trim()
+      .toLowerCase();
+  final architectTag = '${normalizedData['architectTag'] ?? ''}'.trim().toLowerCase();
+  final explicitTag = normalizedData['architectTag'] == true ||
+      architectTag == 'architect' ||
+      normalizedData['isArchitectDesign'] == true ||
+      normalizedTags.contains('architect') ||
+      normalizedTags.contains('role:architect') ||
+      normalizedTags.contains('architect:design') ||
+      role == 'architect';
+  final uid = '${normalizedData['architectUid'] ?? normalizedData['architectId'] ?? ''}'.trim();
+  final name = '${normalizedData['architectName'] ?? normalizedData['designerName'] ?? ''}'.trim();
+  return _ArchitectAttribution(
+    uid: uid.isEmpty ? null : uid,
+    name: name.isEmpty ? null : name,
+    tagged: explicitTag && (uid.isNotEmpty || name.isNotEmpty),
+  );
 }
 
 class HomeOwnerInspirationProductDetailsPage extends StatefulWidget {
@@ -384,6 +457,9 @@ class _HomeOwnerInspirationProductDetailsPageState
 
   /// Filled from `products/{productId}` gallery metadata (architecture uses per-slide lock flags).
   List<ArchitectureGallerySlide> _productGallerySlides = const [];
+  String? _architectUid;
+  String? _architectName;
+  bool _hasArchitectTag = false;
 
   List<String> get _visibleDisplayTags =>
       inspirationUserVisibleTags(w.displayTags);
@@ -639,6 +715,16 @@ class _HomeOwnerInspirationProductDetailsPageState
       _boardDesignSaved = _vm!.boardDesignInitiallySaved;
       _productGallerySlides = const [];
       _productListedPricePkr = null;
+      final architect = _architectAttributionFromMap({
+        ...w.sourcePayload,
+        'architectUid': w.architectUid,
+        'architectName': w.architectName,
+        'hasArchitectTag': w.hasArchitectTag,
+        'tags': w.technicalTags,
+      });
+      _architectUid = architect.uid;
+      _architectName = architect.name;
+      _hasArchitectTag = w.hasArchitectTag && architect.tagged;
     });
     _precacheAroundActiveImage();
     _resolveActiveHeroAspectRatio();
@@ -683,6 +769,7 @@ class _HomeOwnerInspirationProductDetailsPageState
       final price = _materialPriceFromProductDoc(data);
       final pillarUi = _pillarUiLabelFromProductTags(data['tags']);
       final listedPkr = _listedPricePkrFromProductData(data);
+      final architect = _architectAttributionFromMap(data);
 
       final slides = _gallerySlidesResolvedFromProduct(data);
 
@@ -703,6 +790,11 @@ class _HomeOwnerInspirationProductDetailsPageState
         }
         if (slides.isNotEmpty) {
           _productGallerySlides = slides;
+        }
+        if (architect.tagged) {
+          _architectUid = architect.uid;
+          _architectName = architect.name;
+          _hasArchitectTag = true;
         }
       });
       _resolveActiveHeroAspectRatio();
@@ -1885,6 +1977,40 @@ class _HomeOwnerInspirationProductDetailsPageState
     );
   }
 
+  Widget _buildArchitectAvatar(ResponsivePageData data) {
+    final size = data.sr(40).clamp(36.0, 44.0);
+    return Semantics(
+      button: true,
+      label: 'Open ${_architectName ?? 'architect'} profile',
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: _openArchitectProfile,
+        child: CircleAvatar(
+          radius: size / 2,
+          backgroundColor: const Color(0xFFE8EEEC),
+          child: Icon(
+            Icons.architecture_rounded,
+            color: AppColors.primaryGrStart,
+            size: data.sr(22),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openArchitectProfile() {
+    final uid = _architectUid?.trim() ?? '';
+    if (uid.isEmpty) return;
+    AppRouter.go(
+      context,
+      AppRouter.homeOwnerArchitectProfile,
+      arguments: {
+        'architectUid': uid,
+        'architectName': _architectName ?? 'Architect',
+      },
+    );
+  }
+
   /// Architecture → Inspiration gallery from plot picker ([exteriorPlot] / custom sizes).
   bool get _isArchitecturePlotInspirationFlow =>
       w.flowKind == 'exteriorPlot' || w.flowKind == 'exteriorPlotAll';
@@ -1975,12 +2101,17 @@ class _HomeOwnerInspirationProductDetailsPageState
     if (w.boardDesignMode) {
       return _boardDesignSaved ? 'Saved in your board' : 'Save in your board';
     }
+    if (_hasArchitectTag) return 'Send inquiry';
     return _isArchitecturePlotInspirationFlow ? 'Add to Cart' : 'Select Design';
   }
 
   void _onStickyPrimaryCta(BuildContext context) {
     if (w.boardDesignMode) {
       if (!_boardDesignSaved) _toggleBoardDesign();
+      return;
+    }
+    if (_hasArchitectTag) {
+      _openArchitectProfile();
       return;
     }
     if (_isArchitecturePlotInspirationFlow) {
@@ -2450,7 +2581,9 @@ class _HomeOwnerInspirationProductDetailsPageState
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        _buildBrandLogoInCircle(data),
+        _hasArchitectTag
+            ? _buildArchitectAvatar(data)
+            : _buildBrandLogoInCircle(data),
         SizedBox(width: data.sx(12)),
         Expanded(
           child: Row(
@@ -2458,7 +2591,20 @@ class _HomeOwnerInspirationProductDetailsPageState
               Flexible(
                 flex: 0,
                 fit: FlexFit.loose,
-                child: _estimatesHeadlineText(data),
+                child: _hasArchitectTag
+                    ? Text(
+                        _architectName ?? 'Architect',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? AppColors.darkText
+                              : const Color(0xFF22141E),
+                          fontSize: data.sp(14).clamp(12.0, 14.0),
+                          fontWeight: FontWeight.w700,
+                        ),
+                      )
+                    : _estimatesHeadlineText(data),
               ),
               SizedBox(width: data.sx(6)),
               Icon(

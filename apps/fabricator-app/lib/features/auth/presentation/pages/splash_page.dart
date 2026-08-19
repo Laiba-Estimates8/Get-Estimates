@@ -4,13 +4,13 @@ import 'package:app/core/di/injector.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/features/auth/domain/repositories/auth_route_repository.dart';
-import 'package:app/features/auth/domain/entities/startup_target.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/auth/presentation/cubit/splash_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:go_router/go_router.dart';
 
 class SplashPage extends StatefulWidget {
@@ -101,8 +101,12 @@ class _SplashPageState extends State<SplashPage>
       }
     }
     if (!mounted) return;
-    if (state.target.destination == StartupDestination.homePreview &&
-        LocalStorageService.instance.selectedAuthRole == 'architect') {
+    if (LocalStorageService.instance.selectedAuthRole == 'architect') {
+      if (FirebaseAuth.instance.currentUser == null) {
+        if (!mounted) return;
+        context.goNamed(AppRouter.loginSignupOne);
+        return;
+      }
       final architectRoute = await getIt<AuthRouteRepository>()
           .routeForCurrentUser();
       if (!mounted) return;

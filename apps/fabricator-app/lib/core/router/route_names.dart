@@ -17,7 +17,8 @@ class RouteNames {
   static const resetPassword = '/reset-password';
   static const changePassword = '/change-password';
   static const fabricatorVerification = '/fabricator-verification';
-  static const architectVerification = '/architect-verification';
+  static const architectVerification = '/architect-verification';ll
+  static const architectApprovalPending = '/architect-approval-pending';
   static const fabricatorApprovalPending = '/fabricator-approval-pending';
   static const fabricatorInterface = '/role/fabricator';
   static const fabricatorLetsCalculate = '/role/fabricator/page-2';

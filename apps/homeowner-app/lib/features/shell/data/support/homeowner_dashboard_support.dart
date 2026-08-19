@@ -47,6 +47,20 @@ class HomeownerVerifiedFabricatorRecord {
   final String workCategoryLabel;
 }
 
+class HomeownerVerifiedArchitectRecord {
+  const HomeownerVerifiedArchitectRecord({
+    required this.architectUid,
+    required this.name,
+    required this.role,
+    required this.bio,
+  });
+
+  final String architectUid;
+  final String name;
+  final String role;
+  final String bio;
+}
+
 class HomeownerDashboardSupport {
   HomeownerDashboardSupport({FirebaseFirestore? firestore})
     : _firestore = firestore ?? FirebaseFirestore.instance;
@@ -200,6 +214,47 @@ class HomeownerDashboardSupport {
         await storiesSub.cancel();
       };
     });
+  }
+
+  Stream<List<HomeownerVerifiedArchitectRecord>> watchVerifiedArchitects({
+    int? maximumResults = 12,
+  }) {
+    return _firestore
+        .collection('architect_public_profiles')
+        .where('verificationStatus', isEqualTo: 'approved')
+        .where('profileComplete', isEqualTo: true)
+        .limit(maximumResults ?? 100)
+        .snapshots()
+        .map((snapshot) {
+          final records = snapshot.docs
+              .map(_mapVerifiedArchitect)
+              .whereType<HomeownerVerifiedArchitectRecord>();
+          return (maximumResults == null
+                  ? records
+                  : records.take(maximumResults))
+              .toList(growable: false);
+        });
+  }
+
+  HomeownerVerifiedArchitectRecord? _mapVerifiedArchitect(
+    QueryDocumentSnapshot<Map<String, dynamic>> doc,
+  ) {
+    final map = doc.data();
+    final name = _firstNonEmpty([
+      map['profileName'],
+      map['fullName'],
+      map['name'],
+    ], fallback: 'Architect');
+    return HomeownerVerifiedArchitectRecord(
+      architectUid: (map['uid'] ?? doc.id).toString().trim(),
+      name: name,
+      role: _firstNonEmpty([
+        map['profileRole'],
+      ], fallback: 'Architect & Interior Designer'),
+      bio: _firstNonEmpty([
+        map['profileBio'],
+      ], fallback: 'Design thoughtful spaces for your next project.'),
+    );
   }
 
   Stream<List<HomeownerSavedEstimateRecord>> watchSavedEstimates(

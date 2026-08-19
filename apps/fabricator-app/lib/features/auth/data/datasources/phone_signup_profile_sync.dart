@@ -1,6 +1,7 @@
 import 'package:app/core/fabricator/fabricator_account_state.dart';
 import 'package:app/core/di/injector.dart';
 import 'package:app/core/logging/fabricator_logger.dart';
+import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -12,7 +13,12 @@ Future<void> mergeFabricatorUserDocAfterPhoneSignIn({
   String? cityFromSignup,
 }) async {
   final ref = FirebaseFirestore.instance.collection('users').doc(user.uid);
-  final selectedRole = getIt<LoadAuthSignUpDraftUseCase>()().role.name;
+  final persistedRole = LocalStorageService.instance.selectedAuthRole;
+  final selectedRole =
+      (persistedRole == 'architect' || persistedRole == 'fabricator'
+          ? persistedRole
+          : null) ??
+      getIt<LoadAuthSignUpDraftUseCase>()().role.name;
   final traceId = FabricatorLogger.traceId('auth-sync');
   final readStopwatch = Stopwatch()..start();
   FabricatorLogger.info('firestore_query_start', {
@@ -54,6 +60,8 @@ Future<void> mergeFabricatorUserDocAfterPhoneSignIn({
     'uid': user.uid,
     'phoneNumber': phoneNumber,
     'phone': phoneNumber,
+    'selectedRole': selectedRole,
+    'selectedRoleAt': FieldValue.serverTimestamp(),
     'updatedAt': FieldValue.serverTimestamp(),
   };
 
@@ -80,10 +88,11 @@ Future<void> mergeFabricatorUserDocAfterPhoneSignIn({
       prev,
       addRoles: <String>[selectedRole],
     );
-    final prevRole = (prev['role'] as String?)?.trim();
-    if (prevRole == null || prevRole.isEmpty) {
-      payload['role'] = selectedRole;
-    }
+    // The role selected immediately before authentication is the active
+    // workspace for this session. Keeping an older primary role here causes
+    // the strict architect/fabricator route guards to send the user back to
+    // role selection after OTP completion.
+    payload['role'] = selectedRole;
     final canonicalStatuses = buildFabricatorUserStatusFields(
       userData: prev,
       fabricatorData: fabricatorDocument.data(),

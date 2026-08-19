@@ -1,6 +1,9 @@
 import 'package:app/core/router/app_router.dart';
+import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/features/auth/domain/entities/fabricator_auth_intent.dart';
 import 'package:app/features/auth/presentation/widgets/fabricator_auth_gate.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -34,6 +37,65 @@ class FabricatorProtectedRouteGate extends StatefulWidget {
       _FabricatorProtectedRouteGateState();
 }
 
+/// Blocks architect accounts from entering fabricator-only entry screens while
+/// preserving the existing public/guest behavior of the fabricator interface.
+class FabricatorRoleGate extends StatefulWidget {
+  const FabricatorRoleGate({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  State<FabricatorRoleGate> createState() => _FabricatorRoleGateState();
+}
+
+class _FabricatorRoleGateState extends State<FabricatorRoleGate> {
+  bool _checked = false;
+  bool _architectAccount = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkRole();
+  }
+
+  Future<void> _checkRole() async {
+    var architect =
+        LocalStorageService.instance.selectedAuthRole == 'architect';
+    final user = FirebaseAuth.instance.currentUser;
+    if (!architect && user != null) {
+      try {
+        final data =
+            (await FirebaseFirestore.instance
+                    .collection('users')
+                    .doc(user.uid)
+                    .get())
+                .data();
+        architect = data?['role']?.toString().trim() == 'architect';
+      } catch (_) {
+        // Keep the local role decision when Firestore is temporarily offline.
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _checked = true;
+      _architectAccount = architect;
+    });
+    if (architect) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) context.goNamed(AppRouter.roleSelection);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_checked || _architectAccount) {
+      return const Scaffold(body: SizedBox.expand());
+    }
+    return widget.child;
+  }
+}
+
 class _FabricatorProtectedRouteGateState
     extends State<FabricatorProtectedRouteGate> {
   bool _prompted = false;
@@ -48,6 +110,16 @@ class _FabricatorProtectedRouteGateState
     _prompted = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
+      var isArchitect =
+          LocalStorageService.instance.selectedAuthRole == 'architect';
+      if (!isArchitect) {
+        isArchitect = await _isArchitectAccount();
+      }
+      if (!mounted) return;
+      if (isArchitect) {
+        context.goNamed(AppRouter.roleSelection);
+        return;
+      }
       final result = await FabricatorAuthGate.requireAuth(
         context,
         intent: FabricatorAuthIntent(
@@ -72,6 +144,22 @@ class _FabricatorProtectedRouteGateState
       }
       context.goNamed(widget.fallbackRouteName);
     });
+  }
+
+  Future<bool> _isArchitectAccount() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return false;
+    try {
+      final data =
+          (await FirebaseFirestore.instance
+                  .collection('users')
+                  .doc(user.uid)
+                  .get())
+              .data();
+      return data?['role']?.toString().trim() == 'architect';
+    } catch (_) {
+      return false;
+    }
   }
 
   @override

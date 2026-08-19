@@ -48,6 +48,7 @@ import 'package:app/features/bid_projects/presentation/pages/homeowner_bid_vendo
 import 'package:app/features/profile/presentation/pages/fabricator_profile_page.dart';
 import 'package:app/features/profile/presentation/pages/fabricator_past_project_details_page.dart';
 import 'package:app/features/profile/presentation/pages/homeowner_verified_fabricators_page.dart';
+import 'package:app/features/architects/presentation/pages/homeowner_architect_profile_page.dart';
 import 'package:app/features/shell/presentation/widgets/homeowner_protected_route_gate.dart';
 import 'package:app/shared/widgets/estimate_folder_icons.dart';
 import 'package:app/app/router/home_owner_saved_tab.dart';
@@ -135,6 +136,8 @@ class AppRouter {
       '/role/home-owner/projects/bids/vendor-chat';
   static const homeOwnerFabricatorProfile =
       '/role/home-owner/fabricators/profile';
+  static const homeOwnerArchitectProfile =
+      '/role/home-owner/architects/profile';
   static const homeOwnerVerifiedFabricators =
       '/role/home-owner/fabricators/verified';
   static const homeOwnerFabricatorPastProjectDetails =
@@ -668,6 +671,13 @@ class AppRouter {
           routeName: routeName,
           arguments: arguments,
           child: const FabricatorProfilePage(),
+        );
+      case homeOwnerArchitectProfile:
+        return _protectedHomeownerRoute(
+          routeName: homeOwnerArchitectProfile,
+          arguments: arguments,
+          message: 'Enter your phone number to contact this architect.',
+          child: const HomeownerArchitectProfilePage(),
         );
       case homeOwnerVerifiedFabricators:
         return const HomeownerVerifiedFabricatorsPage();

@@ -10,6 +10,7 @@ import 'package:app/features/auth/domain/entities/startup_target.dart';
 import 'package:app/features/auth/presentation/pages/fabricator_approval_pending_page.dart';
 import 'package:app/features/auth/presentation/pages/fabricator_verification_page.dart';
 import 'package:app/features/auth/presentation/pages/architect_verification_page.dart';
+import 'package:app/features/auth/presentation/pages/architect_approval_pending_page.dart';
 import 'package:app/features/auth/presentation/widgets/architect_auth_gate.dart';
 import 'package:app/features/auth/presentation/pages/login_signup_page_five_otp_verification.dart';
 import 'package:app/features/auth/presentation/pages/login_signup_page_four_phone_number.dart';
@@ -103,6 +104,7 @@ class AppRouter {
   static const changePassword = RouteNames.changePassword;
   static const fabricatorVerification = RouteNames.fabricatorVerification;
   static const architectVerification = RouteNames.architectVerification;
+  static const architectApprovalPending = RouteNames.architectApprovalPending;
   static const fabricatorApprovalPending = RouteNames.fabricatorApprovalPending;
   static const fabricatorInterface = RouteNames.fabricatorInterface;
   static const fabricatorLetsCalculate = RouteNames.fabricatorLetsCalculate;
@@ -237,20 +239,30 @@ class AppRouter {
       _route(path: changePassword, builder: (_) => const ChangePasswordPage()),
       _route(
         path: fabricatorVerification,
-        builder: (_) => const FabricatorVerificationPage(),
+        builder: (_) =>
+            const FabricatorRoleGate(child: FabricatorVerificationPage()),
       ),
       _route(
         path: architectVerification,
+        builder: (_) => const ArchitectAuthGate(
+          allowRoleUpgrade: true,
+          child: ArchitectVerificationPage(),
+        ),
+      ),
+      _route(
+        path: architectApprovalPending,
         builder: (_) =>
-            const ArchitectAuthGate(child: ArchitectVerificationPage()),
+            const ArchitectAuthGate(child: ArchitectApprovalPendingPage()),
       ),
       _route(
         path: fabricatorApprovalPending,
-        builder: (_) => const FabricatorApprovalPendingPage(),
+        builder: (_) =>
+            const FabricatorRoleGate(child: FabricatorApprovalPendingPage()),
       ),
       _route(
         path: fabricatorInterface,
-        builder: (_) => const FabricatorInterfacePage(),
+        builder: (_) =>
+            const FabricatorRoleGate(child: FabricatorInterfacePage()),
       ),
       _route(
         path: fabricatorLetsCalculate,

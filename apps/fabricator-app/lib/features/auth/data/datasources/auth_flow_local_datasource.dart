@@ -31,6 +31,7 @@ class AuthFlowLocalDataSource {
 
   Future<void> saveDraft(AuthSignUpDraftModel draft) async {
     _draft = draft;
+    await _localStorageService.setSelectedAuthRole(draft.role);
   }
 
   Future<void> clearDraft() async {
