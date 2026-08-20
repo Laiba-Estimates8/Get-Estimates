@@ -1157,7 +1157,7 @@ service cloud.firestore {
         (
           request.auth.uid == uid &&
           request.resource.data.uid == uid &&
-          request.resource.data.status == 'pending'
+          request.resource.data.status in ['not_submitted', 'pending']
         )
       );
       allow read: if isSignedIn() && (
@@ -1171,7 +1171,11 @@ service cloud.firestore {
         (
           request.auth.uid == uid &&
           request.resource.data.uid == resource.data.uid &&
-          request.resource.data.status == resource.data.status
+          (
+            request.resource.data.status == resource.data.status ||
+            (resource.data.status == 'not_submitted' &&
+              request.resource.data.status == 'pending')
+          )
         )
       );
       allow delete: if isAdminOrSupport() || isEmailSuperAdmin();

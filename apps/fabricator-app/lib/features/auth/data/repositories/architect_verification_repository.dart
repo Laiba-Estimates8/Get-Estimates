@@ -42,6 +42,7 @@ class ArchitectVerificationRepository {
         .set({
           'uid': uid,
           'architectId': uid,
+          'role': 'architect',
           'fullName': fullName.trim(),
           'studioName': studioName.trim(),
           'registrationNumber': registrationNumber.trim(),
@@ -53,6 +54,9 @@ class ArchitectVerificationRepository {
           'credentialStoragePath': upload.ref.fullPath,
           'credentialUrl': storageUrl,
           'status': 'pending',
+          'verificationStatus': 'pending',
+          'accountStatus': 'verification_pending',
+          'submittedAt': now,
           'updatedAt': now,
           'createdAt': now,
           'source': 'fabricator_app_architect_kyc',

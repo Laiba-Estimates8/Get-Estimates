@@ -73,6 +73,9 @@ class SubmitOtpVerificationUseCase {
                   ? null
                   : draft.city.trim(),
               signUpPassword: draft.password,
+              linkCurrentUser: draft.role == AuthUserRole.architect &&
+                  FirebaseAuth.instance.currentUser?.isAnonymous == true,
+              fallbackToSignInIfCurrentUserMissing: true,
             );
       await _clearPendingPhoneVerification();
       await _setAuthLoggedIn(true);

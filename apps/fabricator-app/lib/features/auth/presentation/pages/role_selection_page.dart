@@ -46,6 +46,13 @@ class _RoleSelectionPageState extends State<RoleSelectionPage>
       final nextDraft = currentDraft.copyWith(role: role);
       await getIt<SaveAuthSignUpDraftUseCase>()(nextDraft);
       await LocalStorageService.instance.setSelectedAuthRole(role.name);
+      if (role == AuthUserRole.architect) {
+        if (!context.mounted) return;
+        // Match the fabricator flow: OTP creates the real Firebase Auth UID;
+        // the architect KYC form then writes against that same UID.
+        context.goNamed(AppRouter.loginSignupOne);
+        return;
+      }
       final currentUser = FirebaseAuth.instance.currentUser;
       if (currentUser != null) {
         await FirebaseFirestore.instance.collection('users').doc(

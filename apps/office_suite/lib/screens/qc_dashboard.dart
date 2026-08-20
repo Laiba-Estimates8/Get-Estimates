@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:office_suite/features/fabricator_verification/domain/entities/fabricator_verification_record.dart';
 import 'package:office_suite/features/fabricator_verification/fabricator_verification_feature.dart';
@@ -184,6 +185,10 @@ class _QCHomeView extends StatelessWidget {
                           ),
                         ),
 
+                      const SizedBox(height: 24),
+
+                      // ── Architect KYC section ───────────────────────────────────
+                      const _ArchitectKycQueue(),
                       const SizedBox(height: 24),
 
                       // ── Vetting Requests section ────────────────────────────────
@@ -623,6 +628,167 @@ class _FabricatorKYCCard extends StatelessWidget {
                 },
               ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// Architect KYC uses the same reviewer contract as fabricators, but remains in
+// its own collection so role-specific data and permissions never get mixed.
+class _ArchitectKycQueue extends StatelessWidget {
+  const _ArchitectKycQueue();
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance
+          .collection('architect_verification')
+          .snapshots(),
+      builder: (context, snapshot) {
+        final docs = snapshot.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+        final pending = docs.where((doc) {
+          final status = (doc.data()['status'] ?? doc.data()['verificationStatus'] ?? '')
+              .toString()
+              .trim()
+              .toLowerCase();
+          return status == 'pending';
+        }).toList();
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('Architect KYC Management', style: AppText.h3),
+                Text(
+                  '${pending.length} pending',
+                  style: AppText.bodySmall.copyWith(color: AppColors.warning),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            if (snapshot.hasError)
+              HoverCard(
+                padding: const EdgeInsets.all(18),
+                child: Text(
+                  'Architect approvals are unavailable right now.',
+                  style: AppText.body.copyWith(color: AppColors.error),
+                ),
+              )
+            else if (snapshot.connectionState == ConnectionState.waiting)
+              const Center(child: Padding(
+                padding: EdgeInsets.all(18),
+                child: CircularProgressIndicator(),
+              ))
+            else if (pending.isEmpty)
+              HoverCard(
+                padding: const EdgeInsets.all(18),
+                child: Row(
+                  children: [
+                    const Icon(Icons.architecture, color: AppColors.textHint),
+                    const SizedBox(width: 10),
+                    Text('No architect verification requests yet.', style: AppText.body),
+                  ],
+                ),
+              )
+            else
+              ...pending.map((doc) => _ArchitectKycCard(document: doc)),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _ArchitectKycCard extends StatelessWidget {
+  const _ArchitectKycCard({required this.document});
+
+  final QueryDocumentSnapshot<Map<String, dynamic>> document;
+
+  Future<void> _decide(BuildContext context, String status) async {
+    final reviewer = FirebaseAuth.instance.currentUser;
+    final reviewerName = reviewer?.displayName?.trim().isNotEmpty == true
+        ? reviewer!.displayName!.trim()
+        : 'Office Reviewer';
+    final now = FieldValue.serverTimestamp();
+    final batch = FirebaseFirestore.instance.batch();
+    batch.set(document.reference, {
+      'status': status,
+      'verificationStatus': status,
+      'accountStatus': status == 'approved' ? 'approved' : 'verification_rejected',
+      'reviewedAt': now,
+      'reviewedByUid': reviewer?.uid ?? '',
+      'reviewedByName': reviewerName,
+      'reviewedByRole': 'qc',
+      'updatedAt': now,
+    }, SetOptions(merge: true));
+    batch.set(
+      FirebaseFirestore.instance.collection('users').doc(document.id),
+      {
+        'role': 'architect',
+        'accountStatus': status == 'approved' ? 'approved' : 'verification_rejected',
+        'verificationStatus': status,
+        'updatedAt': now,
+      },
+      SetOptions(merge: true),
+    );
+    if (status == 'approved') {
+      batch.set(
+        FirebaseFirestore.instance.collection('architect_public_profiles').doc(document.id),
+        {'verificationStatus': 'approved', 'updatedAt': now},
+        SetOptions(merge: true),
+      );
+    }
+    await batch.commit();
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(status == 'approved' ? 'Architect approved' : 'Architect rejected')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final data = document.data();
+    final name = (data['fullName'] ?? data['studioName'] ?? 'Architect').toString();
+    final studio = (data['studioName'] ?? '').toString();
+    final location = (data['location'] ?? '').toString();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: HoverCard(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            const CircleAvatar(
+              backgroundColor: Color(0xFFEAF4EF),
+              child: Icon(Icons.architecture, color: AppColors.primary),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(name, style: AppText.body.copyWith(fontWeight: FontWeight.w700)),
+                  if (studio.isNotEmpty) Text(studio, style: AppText.bodySmall),
+                  if (location.isNotEmpty) Text(location, style: AppText.label),
+                  const SizedBox(height: 4),
+                  Text('Pending architect verification', style: AppText.label.copyWith(color: AppColors.warning)),
+                ],
+              ),
+            ),
+            IconButton(
+              tooltip: 'Approve architect',
+              onPressed: () => _decide(context, 'approved'),
+              icon: const Icon(Icons.check_circle_outline, color: AppColors.success),
+            ),
+            IconButton(
+              tooltip: 'Reject architect',
+              onPressed: () => _decide(context, 'rejected'),
+              icon: const Icon(Icons.cancel_outlined, color: AppColors.error),
+            ),
           ],
         ),
       ),

@@ -52,6 +52,7 @@ class StartPhoneVerificationUseCase {
     bool allowGuestProfileCompletion = false,
     String preferredChannel = 'whatsapp',
   }) async {
+    // Architect and fabricator both use the same authenticated OTP session.
     await _resetNonFabricatorAuthSession();
     await _saveDraft(draft.copyWith(phoneNumber: phoneNumber));
     final shouldRequestWhatsapp =

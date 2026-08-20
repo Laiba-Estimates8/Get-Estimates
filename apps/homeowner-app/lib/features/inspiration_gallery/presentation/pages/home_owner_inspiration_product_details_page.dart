@@ -63,6 +63,7 @@ class _InspirationProductDetailsViewModel {
     this.previewImageAsset,
     this.previewImageUrl,
     this.previewImageAssets,
+    this.arModelUrl,
     this.fallbackImageUrl = '',
     this.galleryImageUrls = const <String>[],
     this.architectureImageKinds = const <String>[],
@@ -112,6 +113,7 @@ class _InspirationProductDetailsViewModel {
   final String? previewImageAsset;
   final String? previewImageUrl;
   final List<String>? previewImageAssets;
+  final String? arModelUrl;
 
   /// Full-size URL to retry with when [previewImageUrl] is a thumbnail that 404s
   /// (resize extension may not have finished writing the thumbnail yet).
@@ -246,6 +248,7 @@ class _InspirationProductDetailsViewModel {
       previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
       previewImageUrl: RouteArgs.string(args, 'previewImageUrl'),
       previewImageAssets: RouteArgs.stringList(args, 'previewImageAssets'),
+      arModelUrl: RouteArgs.string(args, 'arModelUrl'),
       fallbackImageUrl: fallbackImageUrl,
       galleryImageUrls: galleryImageUrls,
       architectureImageKinds: architectureImageKinds,
@@ -754,6 +757,21 @@ class _HomeOwnerInspirationProductDetailsPageState
       return;
     }
     _goToInspirationGallery(context);
+  }
+
+  void _openArPlacement(BuildContext context) {
+    AppRouter.push(
+      context,
+      AppRouter.homeOwnerArPlacement,
+      arguments: <String, dynamic>{
+        ...widget.routeArguments,
+        'title': w.title,
+        'category': w.flowKind ?? 'inspiration',
+        'flowLabel': w.flowLabel ?? 'Home design',
+        'arModelUrl': w.arModelUrl,
+        'previewImageUrl': w.previewImageUrl,
+      },
+    );
   }
 
   Future<void> _loadMaterialPriceFromProduct() async {
@@ -2554,6 +2572,38 @@ class _HomeOwnerInspirationProductDetailsPageState
     );
   }
 
+  Widget _buildCompactArPill(
+    BuildContext context,
+    ResponsivePageData data,
+  ) {
+    final radius = data.sr(24);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(radius),
+        onTap: () => _openArPlacement(context),
+        child: Ink(
+          padding: EdgeInsets.symmetric(
+            horizontal: data.sx(10),
+            vertical: data.sy(8),
+          ),
+          decoration: BoxDecoration(
+            color: AppColors.primaryGrStart.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(radius),
+            border: Border.all(
+              color: AppColors.primaryGrStart.withValues(alpha: 0.28),
+            ),
+          ),
+          child: Icon(
+            Icons.view_in_ar_rounded,
+            color: AppColors.primaryGrStart,
+            size: data.sr(18),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _estimatesHeadlineText(ResponsivePageData data) {
     return Text(
       w.boardDesignMode ? 'Save Design' : 'Get Estimates',
@@ -2613,6 +2663,9 @@ class _HomeOwnerInspirationProductDetailsPageState
                 color: AppColors.primaryGrStart,
               ),
               const Spacer(),
+              if (!w.boardDesignMode && !_hasArchitectTag)
+                _buildCompactArPill(context, data),
+              SizedBox(width: data.sx(8)),
               _buildCompactGradientPill(
                 context,
                 data,

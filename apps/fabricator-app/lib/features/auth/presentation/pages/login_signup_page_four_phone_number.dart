@@ -104,7 +104,13 @@ class _LoginSignupPageFourPhoneNumberState
 
   Future<void> _sendOtp() async {
     FocusScope.of(context).unfocus();
-    await _phoneEntryCubit.sendOtpForChannel('whatsapp');
+    // Firebase test phone numbers are supported by Phone Auth, not the
+    // WhatsApp hybrid provider. Keep Fabricator WhatsApp-first, but make the
+    // Architect authentication path use the real Firebase phone channel.
+    final role = _loadDraft().role;
+    await _phoneEntryCubit.sendOtpForChannel(
+      role == AuthUserRole.architect ? 'phone' : 'whatsapp',
+    );
   }
 
   Future<void> _sendPhoneOtp() async {

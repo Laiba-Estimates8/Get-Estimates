@@ -85,6 +85,15 @@ post_install do |installer|
 
   installer.pods_project.targets.each do |target|
     flutter_additional_ios_build_settings(target)
+
+    target.build_configurations.each do |config|
+      config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] ||= ['$(inherited)']
+      defs = config.build_settings['GCC_PREPROCESSOR_DEFINITIONS']
+      defs = [defs] if defs.is_a?(String)
+      unless defs.any? { |d| d.to_s.include?('PERMISSION_CAMERA=1') }
+        config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] = defs + ['PERMISSION_CAMERA=1']
+      end
+    end
     
     # --- ADDED: Fix for the gRPC-Core OS_CODE macro redefined error ---
     if target.name == 'gRPC-Core'

@@ -30,6 +30,7 @@ const Duration _galleryDocsCacheTtl = Duration(minutes: 10);
 const Duration _firestoreGalleryFetchTimeout = Duration(seconds: 30);
 const int _fallbackBroadReadLimit = 240;
 const int _completeGalleryReadPageSize = 240;
+const int _initialGalleryReadLimit = 48;
 
 List<QueryDocumentSnapshot<Map<String, dynamic>>>? _cachedGalleryDocs;
 DateTime? _cachedGalleryDocsAt;
@@ -337,6 +338,46 @@ typedef ActiveInspirationFirestoreSources = ({
   List<QueryDocumentSnapshot<Map<String, dynamic>>> galleryDocs,
   List<QueryDocumentSnapshot<Map<String, dynamic>>> productDocs,
 });
+
+/// Fast first-paint read used when the local catalog is empty. The complete
+/// catalog is refreshed separately in the background by the repository.
+Future<ActiveInspirationFirestoreSources> fetchInitialInspirationSources() async {
+  final results = await Future.wait([
+    _fetchInitialCollection('inspiration_gallery'),
+    _fetchInitialCollection('products'),
+  ]);
+  return (
+    galleryDocs: results[0],
+    productDocs: results[1],
+  );
+}
+
+Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> _fetchInitialCollection(
+  String collectionName,
+) async {
+  final collection = FirebaseFirestore.instance.collection(collectionName);
+  try {
+    final snapshot = await collection
+        .where('status', isEqualTo: 'active')
+        .limit(_initialGalleryReadLimit)
+        .get()
+        .timeout(_firestoreGalleryFetchTimeout);
+    final docs = snapshot.docs.toList()..sort(_cmpUpdatedAtNewestFirst);
+    if (docs.isNotEmpty) return docs;
+  } catch (_) {
+    // Legacy rows may not have a status field or a status index. Use the
+    // bounded fallback below so the first screen remains available.
+  }
+
+  final snapshot = await collection
+      .limit(_initialGalleryReadLimit)
+      .get()
+      .timeout(_firestoreGalleryFetchTimeout);
+  return snapshot.docs
+      .where((doc) => _isActiveForGallery(doc.data()))
+      .toList()
+    ..sort(_cmpUpdatedAtNewestFirst);
+}
 
 Future<ActiveInspirationFirestoreSources> fetchActiveInspirationSources({
   bool forceRefresh = false,

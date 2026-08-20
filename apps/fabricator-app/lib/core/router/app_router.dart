@@ -5,6 +5,7 @@ import 'package:app/core/navigation/route_args_scope.dart';
 import 'package:app/core/router/route_names.dart';
 import 'package:app/core/router/route_payloads.dart';
 import 'package:app/core/router/route_guards.dart';
+import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/features/auth/presentation/pages/change_password_page.dart';
 import 'package:app/features/auth/domain/entities/startup_target.dart';
 import 'package:app/features/auth/presentation/pages/fabricator_approval_pending_page.dart';
@@ -77,11 +78,16 @@ import 'package:app/core/di/injector.dart';
 
 class AppRouter {
   static String routeForStartupDestination(StartupDestination destination) {
+    final isArchitect =
+        LocalStorageService.instance.selectedAuthRole == 'architect';
     return switch (destination) {
       StartupDestination.onboarding => onboardingTwo,
-      StartupDestination.homePreview => fabricatorInterface,
-      StartupDestination.phoneEntry => fabricatorInterface,
-      StartupDestination.otpVerification => fabricatorInterface,
+      StartupDestination.homePreview =>
+          isArchitect ? architectWorkspace : fabricatorInterface,
+      StartupDestination.phoneEntry =>
+          isArchitect ? loginSignupFourPhoneNumber : fabricatorInterface,
+      StartupDestination.otpVerification =>
+          isArchitect ? loginSignupFiveOtpVerification : fabricatorInterface,
     };
   }
 
