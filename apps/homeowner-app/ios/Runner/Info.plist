@@ -40,7 +40,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Camera access lets you add a profile photo or attach payment proof.</string>
+	<string>Camera access lets you place designs in your room, add a profile photo, or attach payment proof.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Microphone access lets you send voice messages in chat.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

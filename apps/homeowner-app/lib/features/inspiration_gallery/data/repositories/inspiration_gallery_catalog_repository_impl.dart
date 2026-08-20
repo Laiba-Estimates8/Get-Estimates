@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:app/features/inspiration_gallery/data/datasources/inspiration_gallery_remote_data_source.dart';
 import 'package:app/features/inspiration_gallery/data/datasources/inspiration_gallery_local_datasource.dart';
 import 'package:app/features/inspiration_gallery/data/local_models/homeowner_inspiration_gallery_local_model.dart';
@@ -68,28 +70,27 @@ class InspirationGalleryCatalogRepositoryImpl
   }
 
   Future<void> _refreshGalleryItems({required bool forceRefresh}) async {
-    if (forceRefresh) {
-      await _refreshCompleteCatalog(forceRefresh: true);
-      return;
-    }
-
     final latestCachedAt = await _localDatasource.latestCachedAt();
-    if (latestCachedAt != null) {
+    if (latestCachedAt != null && !forceRefresh) {
       final cacheAge = DateTime.now().difference(latestCachedAt);
-      if (cacheAge <= cacheStaleAfter) {
-        return;
-      }
+      if (cacheAge <= cacheStaleAfter) return;
 
-      // Keep the complete cached catalog visible until its replacement is
-      // ready. Replacing it with the small preview makes category products
-      // disappear and reappear while a gallery page is already open.
-      await _refreshCompleteCatalog(forceRefresh: false);
+      // Keep the existing catalog visible while the full refresh runs.
+      unawaited(_refreshCompleteCatalog(forceRefresh: true));
       return;
     }
 
-    // Render the complete catalog once. Replacing a visible preview with a
-    // second full-catalog write made the grid jump during a cold load.
-    await _refreshCompleteCatalog(forceRefresh: false);
+    if (latestCachedAt == null) {
+      // Cold start: fetch only the first batch so the gallery can render
+      // immediately, then replace it with the complete catalog in the
+      // background. This avoids making first paint wait for every document.
+      final preview = await fetchInitialInspirationSources();
+      await _replaceCachedSources(preview);
+    }
+
+    // Pull-to-refresh and cold-start completion both use the same guarded
+    // full refresh. It is intentionally not awaited by the first-paint path.
+    unawaited(_refreshCompleteCatalog(forceRefresh: true));
   }
 
   Future<void> _refreshCompleteCatalog({required bool forceRefresh}) async {
@@ -221,12 +222,14 @@ class InspirationGalleryCatalogRepositoryImpl
     required DateTime cachedAt,
   }) {
     final data = doc.data();
-    final sourcePayload = _lightweightSourcePayload(data);
-    final galleryImageUrls = collectInspirationGalleryImageUris(sourcePayload);
+    // Resolve image fields before trimming legacy imageCode/imageCodes values
+    // from the cached payload. Older rows may use those fields exclusively.
+    final galleryImageUrls = collectInspirationGalleryImageUris(data);
     final hero = InspirationRepository.heroAndFallbackForGalleryTile(
-      sourcePayload,
+      data,
       galleryImageUrls,
     );
+    final sourcePayload = _lightweightSourcePayload(data);
     final title = (data['title'] ?? data['name'] ?? '').toString().trim();
     final category = (data['category'] ?? '').toString().trim();
     final categoryId = InspirationRepository.normalizeCategoryId(data);

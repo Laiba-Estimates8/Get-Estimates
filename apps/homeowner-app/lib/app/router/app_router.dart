@@ -25,6 +25,7 @@ import 'package:app/features/estimates/main_gate/presentation/pages/homeowner_ma
 import 'package:app/features/estimates/ceilings/presentation/pages/homeowner_ceilings_estimate_page.dart';
 import 'package:app/features/inspiration_gallery/presentation/pages/home_owner_inspiration_gallery_page.dart';
 import 'package:app/features/inspiration_gallery/presentation/pages/home_owner_inspiration_product_details_page.dart';
+import 'package:app/features/ar/presentation/pages/homeowner_ar_placement_page.dart';
 import 'package:app/features/estimates/windows/presentation/pages/homeowner_visualize_page.dart';
 import 'package:app/features/estimates/windows/presentation/pages/homeowner_window_estimate_details_page.dart';
 import 'package:app/features/estimates/windows/presentation/pages/homeowner_window_estimate_type_page.dart';
@@ -100,6 +101,7 @@ class AppRouter {
       '/role/home-owner/page-2-inspiration-gallery';
   static const homeOwnerInspirationProductDetails =
       '/role/home-owner/page-2-inspiration-product-details';
+  static const homeOwnerArPlacement = '/role/home-owner/page-2-ar-placement';
   static const homeOwnerBuildBoards = '/role/home-owner/build-boards';
   static const homeOwnerBuildCategories =
       '/role/home-owner/build-boards/categories';
@@ -509,6 +511,10 @@ class AppRouter {
         return const HomeOwnerInspirationGalleryPage();
       case homeOwnerInspirationProductDetails:
         return HomeOwnerInspirationProductDetailsPage(
+          routeArguments: RouteArgs.fromObject(arguments),
+        );
+      case homeOwnerArPlacement:
+        return HomeownerArPlacementPage(
           routeArguments: RouteArgs.fromObject(arguments),
         );
       case homeOwnerBuildBoards:

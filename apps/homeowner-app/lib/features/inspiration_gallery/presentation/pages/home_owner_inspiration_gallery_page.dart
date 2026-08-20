@@ -902,6 +902,11 @@ class _HomeOwnerInspirationGalleryPageState
             imageUrl: item.heroImageUrl,
             fallbackImageUrl: item.fallbackImageUrl,
             galleryImageUrls: item.galleryImageUrls,
+            arModelUrl: (item.sourcePayload['arModelUrl'] ??
+                    item.sourcePayload['ar_model_url'] ??
+                    '')
+                .toString()
+                .trim(),
             architectureImageKinds: item.architectureImageKinds,
             architectureLayoutLocked: item.architectureLayoutLocked,
             sourcePayload: item.sourcePayload,
@@ -1255,6 +1260,7 @@ class _HomeOwnerInspirationGalleryPageState
       final shouldRefresh =
           forceRefresh ||
           _items.isEmpty ||
+          !_items.any((item) => (item.imageUrl ?? '').trim().isNotEmpty) ||
           await HomeownerInspirationGalleryFeatureAccess.isCacheStale();
       if (shouldRefresh) {
         await HomeownerInspirationGalleryFeatureAccess.refreshGalleryItems(
@@ -1699,6 +1705,7 @@ class _HomeOwnerInspirationGalleryPageState
         'previewImageUrl': item.imageUrl,
         'fallbackImageUrl': item.fallbackImageUrl,
         'galleryImageUrls': item.galleryImageUrls,
+        'arModelUrl': item.arModelUrl,
         'architectureImageKinds': item.architectureImageKinds,
         'architectureLayoutLocked': item.architectureLayoutLocked,
         'sourcePayload': item.sourcePayload,
@@ -1791,6 +1798,7 @@ class _HomeOwnerInspirationGalleryPageState
       'previewImageUrl': item.imageUrl,
       'fallbackImageUrl': item.fallbackImageUrl,
       'galleryImageUrls': item.galleryImageUrls,
+      'arModelUrl': item.arModelUrl,
       'architectureImageKinds': item.architectureImageKinds,
       'architectureLayoutLocked': item.architectureLayoutLocked,
       'description': item.description,
@@ -2644,6 +2652,7 @@ class _GalleryItemData {
     this.imageUrl,
     this.fallbackImageUrl,
     this.galleryImageUrls = const [],
+    this.arModelUrl = '',
     this.architectureImageKinds = const [],
     this.architectureLayoutLocked = const [],
     this.sourcePayload = const <String, dynamic>{},
@@ -2666,6 +2675,7 @@ class _GalleryItemData {
 
   /// All gallery images (hero + `imageUrls` from Firestore). May be empty.
   final List<String> galleryImageUrls;
+  final String arModelUrl;
 
   /// Architecture image kinds aligned to [galleryImageUrls].
   final List<String> architectureImageKinds;

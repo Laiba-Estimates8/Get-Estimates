@@ -20,15 +20,10 @@ class _ArchitectVerificationPageState extends State<ArchitectVerificationPage> {
   final _qualification = TextEditingController();
   final _experience = TextEditingController();
   final _location = TextEditingController();
-  final _specialties = TextEditingController();
-  final _rate = TextEditingController();
   final _studio = TextEditingController();
   final _registration = TextEditingController();
   final _phone = TextEditingController();
   XFile? _credentialDocument;
-  bool _portfolioAdded = false;
-  bool _projectsAdded = false;
-  bool _designsAdded = false;
   bool _isSubmitting = false;
 
   @override
@@ -38,8 +33,6 @@ class _ArchitectVerificationPageState extends State<ArchitectVerificationPage> {
       _qualification,
       _experience,
       _location,
-      _specialties,
-      _rate,
       _studio,
       _registration,
       _phone,
@@ -51,9 +44,6 @@ class _ArchitectVerificationPageState extends State<ArchitectVerificationPage> {
 
   Future<void> _complete() async {
     if (!(_formKey.currentState?.validate() ?? false) ||
-        !_portfolioAdded ||
-        !_projectsAdded ||
-        !_designsAdded ||
         _credentialDocument == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -81,12 +71,11 @@ class _ArchitectVerificationPageState extends State<ArchitectVerificationPage> {
         role: 'Architect & Interior Designer',
         location: _location.text,
         bio: '${_qualification.text} · ${_experience.text} experience',
-        specialties: _specialties.text,
-        completeRate: _rate.text,
-        drawingsRate: _rate.text,
+        specialties: '',
+        completeRate: '',
+        drawingsRate: '',
       );
       await workspace.setProfileComplete(true);
-      await workspace.setServiceRatesAdded(true);
       await Future<void>.delayed(const Duration(milliseconds: 350));
       if (!mounted) return;
       context.goNamed(AppRouter.architectApprovalPending);
@@ -117,10 +106,28 @@ class _ArchitectVerificationPageState extends State<ArchitectVerificationPage> {
   Widget build(BuildContext context) {
     final title = AppColors.textFor(context);
     final muted = AppColors.mutedFor(context);
+    final surface = AppColors.surfaceFor(context);
     return Scaffold(
       backgroundColor: AppColors.pageBackground(context),
       appBar: AppBar(
-        title: const Text('Architect verification'),
+        title: Transform.translate(
+          offset: const Offset(0, 10),
+          child: const Column(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Text(
+                'Architect verification',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+              ),
+              Text(
+                'Create your trusted professional profile',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              ),
+            ],
+          ),
+        ),
         centerTitle: true,
         backgroundColor: Colors.transparent,
         foregroundColor: title,
@@ -128,187 +135,332 @@ class _ArchitectVerificationPageState extends State<ArchitectVerificationPage> {
       ),
       body: Form(
         key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+        child: Stack(
           children: [
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                gradient: AppColors.primaryGrGradient,
-                borderRadius: BorderRadius.circular(24),
+            Positioned(
+              top: -100,
+              right: -80,
+              child: Container(
+                width: 130,
+                height: 130,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.primaryGrEnd.withValues(alpha: 0.08),
+                ),
               ),
-              child: const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(Icons.architecture, color: Colors.white, size: 30),
-                  SizedBox(height: 14),
-                  Text(
-                    'Build a trusted design profile',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 21,
-                      fontWeight: FontWeight.w800,
+            ),
+            ListView(
+              padding: const EdgeInsets.fromLTRB(18, 18, 18, 34),
+              children: [
+                Container(
+                  padding: const EdgeInsets.fromLTRB(16, 15, 16, 16),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Color(0xFF17382D),
+                        Color(0xFF2D6950),
+                        Color(0xFF4C8F70),
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(28),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.18),
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.primaryGrEnd.withValues(alpha: 0.24),
+                        blurRadius: 24,
+                        offset: const Offset(0, 12),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(7),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.18),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Image.asset(
+                              'assets/images/role_architect_3d.png',
+                              width: 40,
+                              height: 40,
+                              fit: BoxFit.contain,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  const Icon(
+                                    Icons.architecture_rounded,
+                                    color: Colors.white,
+                                    size: 26,
+                                  ),
+                            ),
+                          ),
+                          const Spacer(),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: const Text(
+                              'STEP 1 OF 2',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Present your practice\nwith confidence.',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 22,
+                          height: 1.05,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Complete your professional details to begin your verification journey.',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.82),
+                          height: 1.4,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: const LinearProgressIndicator(
+                          value: 0.5,
+                          minHeight: 7,
+                          backgroundColor: Color(0x44FFFFFF),
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            Colors.white,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Text(
+                  'Professional information',
+                  style: TextStyle(
+                    color: title,
+                    fontSize: 21,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  'Tell us about your practice and professional background.',
+                  style: TextStyle(color: muted, height: 1.35),
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(14, 18, 14, 6),
+                  decoration: BoxDecoration(
+                    color: surface.withValues(alpha: 0.72),
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: AppColors.borderFor(context)),
+                  ),
+                  child: Column(
+                    children: [
+                      _Field(
+                        controller: _name,
+                        label: 'Full name or studio name',
+                        hint: 'e.g. Ayesha Khan Studio',
+                      ),
+                      _Field(
+                        controller: _studio,
+                        label: 'Studio or firm name',
+                        hint: 'e.g. Ayesha Khan Studio',
+                      ),
+                      _Field(
+                        controller: _registration,
+                        label: 'Professional registration number',
+                        hint: 'e.g. PCATP / council registration',
+                      ),
+                      _Field(
+                        controller: _qualification,
+                        label: 'Qualification and registration',
+                        hint: 'e.g. B.Arch · PCATP registered',
+                      ),
+                      _Field(
+                        controller: _experience,
+                        label: 'Years of experience',
+                        hint: 'e.g. 8 years',
+                        keyboardType: TextInputType.number,
+                      ),
+                      _Field(
+                        controller: _location,
+                        label: 'Practice location',
+                        hint: 'City or service area',
+                      ),
+                      _Field(
+                        controller: _phone,
+                        label: 'Contact phone number',
+                        hint: 'Your verified business contact',
+                        keyboardType: TextInputType.phone,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 22),
+                Text(
+                  'Verification document',
+                  style: TextStyle(
+                    color: title,
+                    fontSize: 21,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  'Upload one clear document for our review team.',
+                  style: TextStyle(color: muted, height: 1.35),
+                ),
+                const SizedBox(height: 14),
+                InkWell(
+                  onTap: _isSubmitting ? null : _pickCredential,
+                  borderRadius: BorderRadius.circular(22),
+                  child: Ink(
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      color: _credentialDocument == null
+                          ? surface
+                          : const Color(0xFFEAF4EF),
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(
+                        color: _credentialDocument == null
+                            ? AppColors.borderFor(context)
+                            : AppColors.primaryGrEnd,
+                        width: _credentialDocument == null ? 1 : 1.5,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(13),
+                          decoration: BoxDecoration(
+                            color: _credentialDocument == null
+                                ? AppColors.elevatedSurfaceFor(context)
+                                : Colors.white,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            _credentialDocument == null
+                                ? Icons.cloud_upload_outlined
+                                : Icons.verified_rounded,
+                            color: AppColors.primaryGrEnd,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _credentialDocument?.name ??
+                                    'Upload registration / ID proof',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: title,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                _credentialDocument == null
+                                    ? 'PDF, JPG, or PNG · Tap to browse'
+                                    : 'Ready for secure KYC upload',
+                                style: TextStyle(color: muted, fontSize: 12),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(
+                          Icons.arrow_forward_ios_rounded,
+                          size: 15,
+                          color: muted,
+                        ),
+                      ],
                     ),
                   ),
-                  SizedBox(height: 6),
-                  Text(
-                    'Share your qualifications, work, and pricing so homeowners can confidently contact you.',
-                    style: TextStyle(color: Color(0xFFEAF4EF), height: 1.4),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-            Text(
-              'Professional information',
-              style: TextStyle(
-                color: title,
-                fontSize: 19,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 12),
-            _Field(
-              controller: _name,
-              label: 'Full name or studio name',
-              hint: 'e.g. Ayesha Khan Studio',
-            ),
-            _Field(
-              controller: _studio,
-              label: 'Studio or firm name',
-              hint: 'e.g. Ayesha Khan Studio',
-            ),
-            _Field(
-              controller: _registration,
-              label: 'Professional registration number',
-              hint: 'e.g. PCATP / council registration',
-            ),
-            _Field(
-              controller: _qualification,
-              label: 'Qualification and registration',
-              hint: 'e.g. B.Arch · PCATP registered',
-            ),
-            _Field(
-              controller: _experience,
-              label: 'Years of experience',
-              hint: 'e.g. 8 years',
-              keyboardType: TextInputType.number,
-            ),
-            _Field(
-              controller: _location,
-              label: 'Practice location',
-              hint: 'City or service area',
-            ),
-            _Field(
-              controller: _phone,
-              label: 'Contact phone number',
-              hint: 'Your verified business contact',
-              keyboardType: TextInputType.phone,
-            ),
-            Card(
-              child: ListTile(
-                onTap: _isSubmitting ? null : _pickCredential,
-                leading: const Icon(Icons.badge_outlined),
-                title: Text(
-                  _credentialDocument?.name ??
-                      'Upload registration / identity proof',
                 ),
-                subtitle: Text(
-                  _credentialDocument == null
-                      ? 'PDF, JPG, or PNG required for KYC'
-                      : 'Document selected for secure upload',
-                ),
-                trailing: Icon(
-                  _credentialDocument == null
-                      ? Icons.upload_file
-                      : Icons.check_circle,
-                  color: AppColors.primaryGrEnd,
-                ),
-              ),
-            ),
-            _Field(
-              controller: _specialties,
-              label: 'Specialties',
-              hint: 'Residential, interiors, 3D visualization',
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Required profile proof',
-              style: TextStyle(
-                color: title,
-                fontSize: 19,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'These items help homeowners understand your experience before sending an inquiry.',
-              style: TextStyle(color: muted, height: 1.35),
-            ),
-            const SizedBox(height: 12),
-            _Requirement(
-              icon: Icons.collections_bookmark_outlined,
-              title: 'Portfolio projects',
-              detail: 'Import your strongest completed work',
-              complete: _portfolioAdded,
-              onTap: () => setState(() => _portfolioAdded = true),
-            ),
-            _Requirement(
-              icon: Icons.folder_special_outlined,
-              title: 'Recent projects',
-              detail: 'Add current or recently delivered projects',
-              complete: _projectsAdded,
-              onTap: () => setState(() => _projectsAdded = true),
-            ),
-            _Requirement(
-              icon: Icons.draw_outlined,
-              title: 'Original designs',
-              detail: 'Upload plans, elevations, or renders',
-              complete: _designsAdded,
-              onTap: () => setState(() => _designsAdded = true),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Service pricing',
-              style: TextStyle(
-                color: title,
-                fontSize: 19,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 12),
-            _Field(
-              controller: _rate,
-              label: 'Starting rate per sq. ft.',
-              hint: 'e.g. Rs. 100',
-              keyboardType: TextInputType.number,
-            ),
-            const SizedBox(height: 18),
-            SizedBox(
-              height: 54,
-              child: ElevatedButton(
-                onPressed: _isSubmitting ? null : _complete,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primaryGrEnd,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-                child: _isSubmitting
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
+                const SizedBox(height: 24),
+                SizedBox(
+                  height: 58,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: AppColors.primaryGrGradient,
+                      borderRadius: BorderRadius.circular(18),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.primaryGrEnd.withValues(alpha: 0.25),
+                          blurRadius: 18,
+                          offset: const Offset(0, 8),
                         ),
-                      )
-                    : const Text(
-                        'Complete architect profile',
-                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ],
+                    ),
+                    child: ElevatedButton(
+                      onPressed: _isSubmitting ? null : _complete,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.transparent,
+                        shadowColor: Colors.transparent,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(18),
+                        ),
                       ),
-              ),
+                      child: _isSubmitting
+                          ? const SizedBox(
+                              width: 21,
+                              height: 21,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  'Submit for verification',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                                SizedBox(width: 10),
+                                Icon(Icons.arrow_forward_rounded, size: 20),
+                              ],
+                            ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Center(
+                  child: Text(
+                    'Your information is encrypted and reviewed securely.',
+                    style: TextStyle(color: muted, fontSize: 11),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -338,57 +490,45 @@ class _Field extends StatelessWidget {
       validator: (value) =>
           value == null || value.trim().isEmpty ? 'Required' : null,
       decoration: InputDecoration(
+        prefixIcon: Icon(
+          _iconForLabel(label),
+          size: 20,
+          color: AppColors.primaryGrEnd,
+        ),
         labelText: label,
         hintText: hint,
         filled: true,
-        fillColor: AppColors.surfaceFor(context),
+        fillColor: AppColors.pageBackground(context).withValues(alpha: 0.72),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 17,
+        ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(16),
           borderSide: BorderSide(color: AppColors.borderFor(context)),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(16),
           borderSide: BorderSide(color: AppColors.borderFor(context)),
         ),
-      ),
-    ),
-  );
-}
-
-class _Requirement extends StatelessWidget {
-  const _Requirement({
-    required this.icon,
-    required this.title,
-    required this.detail,
-    required this.complete,
-    required this.onTap,
-  });
-  final IconData icon;
-  final String title;
-  final String detail;
-  final bool complete;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Card(
-    child: ListTile(
-      onTap: onTap,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-      leading: CircleAvatar(
-        backgroundColor: complete
-            ? const Color(0xFFEAF4EF)
-            : AppColors.elevatedSurfaceFor(context),
-        child: Icon(
-          complete ? Icons.check : icon,
-          color: AppColors.primaryGrEnd,
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: AppColors.primaryGrEnd, width: 1.5),
         ),
       ),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-      subtitle: Text(complete ? 'Added to your architect profile' : detail),
-      trailing: Icon(
-        complete ? Icons.verified_rounded : Icons.chevron_right,
-        color: AppColors.primaryGrEnd,
-      ),
     ),
   );
+
+  static IconData _iconForLabel(String label) {
+    final value = label.toLowerCase();
+    if (value.contains('name')) return Icons.person_outline_rounded;
+    if (value.contains('studio') || value.contains('firm')) {
+      return Icons.business_outlined;
+    }
+    if (value.contains('registration')) return Icons.verified_outlined;
+    if (value.contains('qualification')) return Icons.school_outlined;
+    if (value.contains('experience')) return Icons.workspace_premium_outlined;
+    if (value.contains('location')) return Icons.location_on_outlined;
+    return Icons.phone_outlined;
+  }
 }

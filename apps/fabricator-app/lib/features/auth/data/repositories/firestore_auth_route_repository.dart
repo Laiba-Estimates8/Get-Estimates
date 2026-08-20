@@ -26,13 +26,31 @@ class FirestoreAuthRouteRepository implements AuthRouteRepository {
     // the shared phone/OTP/sign-in flow cannot fall back to fabricator routing
     // after the app is restarted or the auth draft is recreated.
     final persistedRole = LocalStorageService.instance.selectedAuthRole;
-    final selectedRole = switch (persistedRole) {
+    final resolvedUid = uid ?? _auth.currentUser?.uid;
+    String? firebaseRole;
+    if (resolvedUid != null && resolvedUid.isNotEmpty) {
+      try {
+        final userData = await _firestore
+            .collection('users')
+            .doc(resolvedUid)
+            .get();
+        final role = userData.data()?['role']?.toString().trim().toLowerCase();
+        if (role == 'architect' || role == 'fabricator') {
+          firebaseRole = role;
+        }
+      } catch (_) {
+        // Local role remains the fallback while Firebase is unavailable.
+      }
+    }
+    // Role selection is the source of truth during the shared phone session.
+    // The generic phone profile sync may still contain a legacy fabricator
+    // role, so do not let it route an architect into the fabricator shell.
+    final selectedRole = switch (persistedRole ?? firebaseRole) {
       'architect' => AuthUserRole.architect,
       'fabricator' => AuthUserRole.fabricator,
       _ => getIt<LoadAuthSignUpDraftUseCase>()().role,
     };
     if (selectedRole == AuthUserRole.architect) {
-      final resolvedUid = uid ?? _auth.currentUser?.uid;
       if (resolvedUid == null || resolvedUid.isEmpty) {
         return AppRouter.architectVerification;
       }

@@ -29,6 +29,10 @@ class FirebaseAppBootstrap {
     'PHONE_AUTH_DEBUG_BYPASS',
     defaultValue: false,
   );
+  static const bool _kPhoneAuthForceRecaptcha = bool.fromEnvironment(
+    'PHONE_AUTH_FORCE_RECAPTCHA',
+    defaultValue: false,
+  );
 
   static Completer<void> _firebaseReadyCompleter = Completer<void>();
   static FirebaseBootstrapStatus _status = FirebaseBootstrapStatus.notStarted;
@@ -86,12 +90,18 @@ class FirebaseAppBootstrap {
         try {
           await FirebaseAuth.instance.setSettings(
             appVerificationDisabledForTesting: usePhoneAuthDebugBypass,
-            forceRecaptchaFlow: kDebugMode && !usePhoneAuthDebugBypass,
+            // Let Android use Play Integrity/SafetyNet normally. Forcing the
+            // reCAPTCHA fallback on every debug build can produce a missing
+            // reCAPTCHA token even when the Firebase SHA fingerprints match.
+            forceRecaptchaFlow:
+                kDebugMode &&
+                !usePhoneAuthDebugBypass &&
+                _kPhoneAuthForceRecaptcha,
           );
           appDebugLog(
             '[FirebaseAppBootstrap] FirebaseAuth settings applied: '
             'appVerificationDisabledForTesting=$usePhoneAuthDebugBypass '
-            'forceRecaptchaFlow=${kDebugMode && !usePhoneAuthDebugBypass} '
+            'forceRecaptchaFlow=${kDebugMode && !usePhoneAuthDebugBypass && _kPhoneAuthForceRecaptcha} '
             'platform=${defaultTargetPlatform.name}',
           );
         } catch (_) {

@@ -3,11 +3,30 @@ package app.getestimates.hw
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
 import android.util.Log
 import androidx.core.view.WindowCompat
 import io.flutter.embedding.android.FlutterFragmentActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterFragmentActivity() {
+  private val capabilityChannel = "get_estimates/device_capabilities"
+
+  override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+    super.configureFlutterEngine(flutterEngine)
+    MethodChannel(flutterEngine.dartExecutor.binaryMessenger, capabilityChannel)
+      .setMethodCallHandler { call, result ->
+        if (call.method == "isArCoreSupported") {
+          // V2111 exposes camera APIs but the bundled AR object channel is unstable.
+          val supportsAr = packageManager.hasSystemFeature("android.hardware.camera.ar")
+          result.success(supportsAr && Build.MODEL != "V2111")
+        } else {
+          result.notImplemented()
+        }
+      }
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     // Unify with Flutter [SystemUiMode.edgeToEdge]: allow drawing behind the nav bar
