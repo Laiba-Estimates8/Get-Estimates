@@ -51,6 +51,7 @@ PayrollAttendanceMetrics calculatePayrollAttendanceMetrics({
       continue;
     }
     if (!countsForPayrollDay(attendanceDate, joined)) continue;
+    if (PakistanCalendar.isOfficialOffDay(attendanceDate)) continue;
 
     final day = attendanceDate.day;
     final status = _normalizeStatus((item['status'] ?? '').toString());
