@@ -4,6 +4,7 @@ import 'package:app/features/auth/data/datasources/phone_signup_profile_sync.dar
 import 'package:app/features/auth/data/mappers/synthetic_auth_email.dart';
 import 'package:app/features/auth/application/models/hybrid_otp_request_result.dart';
 import 'package:app/features/auth/application/models/hybrid_otp_verification_result.dart';
+import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/features/auth/domain/entities/phone_verification_completion.dart';
 import 'package:app/features/auth/domain/entities/auth_session_user.dart';
 import 'package:app/features/auth/domain/repositories/auth_session_repository.dart';
@@ -467,11 +468,21 @@ class AuthenticationRepository implements AuthSessionRepository {
       );
     }
 
-    final completion = await _finalizeCanonicalPhoneIdentity(
-      phoneNumber: phoneNumber,
-      fullNameFromSignup: fullNameFromSignup,
-      cityFromSignup: cityFromSignup,
-    );
+    // Architect authentication is intentionally Firebase-native. The shared
+    // canonical resolver is Fabricator-specific and can reject an Architect
+    // test OTP after Firebase has already accepted the credential. The UID
+    // created by signInWithCredential is sufficient; the profile sync below
+    // creates/updates users/{uid} with role=architect and the router handles
+    // verification or the approved Architect workspace.
+    final isArchitect =
+        LocalStorageService.instance.selectedAuthRole == 'architect';
+    final completion = isArchitect
+        ? const PhoneVerificationCompletion(hadExistingAccount: false)
+        : await _finalizeCanonicalPhoneIdentity(
+            phoneNumber: phoneNumber,
+            fullNameFromSignup: fullNameFromSignup,
+            cityFromSignup: cityFromSignup,
+          );
     final resolvedUser = _auth.currentUser ?? user;
     await mergeFabricatorUserDocAfterPhoneSignIn(
       user: resolvedUser,
@@ -479,11 +490,17 @@ class AuthenticationRepository implements AuthSessionRepository {
       fullNameFromSignup: fullNameFromSignup,
       cityFromSignup: cityFromSignup,
     );
-    await _ensurePasswordCredentialForPhone(
-      user: resolvedUser,
-      phoneNumber: phoneNumber,
-      signUpPassword: signUpPassword,
-    );
+    // Architect accounts are authenticated by Firebase Phone Auth only. The
+    // synthetic email/password link is a legacy Fabricator compatibility
+    // step and can fail for Firebase test-phone users, even after the phone
+    // credential has been accepted successfully.
+    if (!isArchitect) {
+      await _ensurePasswordCredentialForPhone(
+        user: resolvedUser,
+        phoneNumber: phoneNumber,
+        signUpPassword: signUpPassword,
+      );
+    }
     return completion;
   }
 

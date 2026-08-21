@@ -343,13 +343,34 @@ typedef ActiveInspirationFirestoreSources = ({
 /// catalog is refreshed separately in the background by the repository.
 Future<ActiveInspirationFirestoreSources> fetchInitialInspirationSources() async {
   final results = await Future.wait([
-    _fetchInitialCollection('inspiration_gallery'),
-    _fetchInitialCollection('products'),
+    _fetchInitialCollectionSafely('inspiration_gallery'),
+    _fetchInitialCollectionSafely('products'),
   ]);
   return (
     galleryDocs: results[0],
     productDocs: results[1],
   );
+}
+
+Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
+_fetchInitialCollectionSafely(String collectionName) async {
+  try {
+    return await _fetchInitialCollection(collectionName);
+  } catch (error, stackTrace) {
+    HomeownerLogger.repositoryLoadError(
+      feature: 'gallery',
+      route: 'homeowner_inspiration_gallery',
+      operation: 'fetchInitialInspirationCollection',
+      durationMs: 0,
+      error: error,
+      stackTrace: stackTrace,
+      fields: <String, Object?>{
+        'collection': collectionName,
+        'nonBlocking': true,
+      },
+    );
+    return const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+  }
 }
 
 Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> _fetchInitialCollection(

@@ -15,6 +15,7 @@ import 'package:app/features/auth/domain/usecases/sign_in_with_custom_token_usec
 import 'package:app/features/auth/domain/usecases/verify_hybrid_otp_usecase.dart';
 import 'package:app/features/auth/data/datasources/phone_signup_profile_sync.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 
 class SubmitOtpVerificationUseCase {
   SubmitOtpVerificationUseCase(
@@ -98,9 +99,21 @@ class SubmitOtpVerificationUseCase {
       return ResultFailure<AuthNavigationResult>(
         AuthFailure(friendlyPhoneOtpSubmitMessage(error)),
       );
-    } catch (_) {
+    } catch (error) {
+      // Keep the user-facing message useful when a post-auth Firestore sync
+      // or account finalization fails outside FirebaseAuthException. The old
+      // generic text made Architect failures impossible to diagnose.
+      final detail = error.toString().replaceFirst('Exception: ', '').trim();
+      if (kDebugMode && detail.isNotEmpty) {
+        return ResultFailure<AuthNavigationResult>(
+          AuthFailure('Architect verification failed: $detail'),
+        );
+      }
       return const ResultFailure<AuthNavigationResult>(
-        AuthFailure('Verification failed. Please try again.'),
+        AuthFailure(
+          'Your phone was verified, but your Architect profile could not be '
+          'saved. Please try again.',
+        ),
       );
     }
   }

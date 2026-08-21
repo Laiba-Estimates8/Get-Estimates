@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ArchitectPortfolioItem {
@@ -12,16 +13,25 @@ class ArchitectPortfolioItem {
     required this.title,
     required this.detail,
     this.imagePath,
+    this.documentUrl,
+    this.documentPath,
+    this.fileName,
   });
 
   final String title;
   final String detail;
   final String? imagePath;
+  final String? documentUrl;
+  final String? documentPath;
+  final String? fileName;
 
   Map<String, Object?> toJson() => {
     'title': title,
     'detail': detail,
     'imagePath': imagePath,
+    'documentUrl': documentUrl,
+    'documentPath': documentPath,
+    'fileName': fileName,
   };
 
   factory ArchitectPortfolioItem.fromJson(Map<String, dynamic> json) =>
@@ -29,6 +39,9 @@ class ArchitectPortfolioItem {
         title: json['title'] as String? ?? 'Untitled project',
         detail: json['detail'] as String? ?? '',
         imagePath: json['imagePath'] as String?,
+        documentUrl: json['documentUrl'] as String?,
+        documentPath: json['documentPath'] as String?,
+        fileName: json['fileName'] as String?,
       );
 }
 
@@ -37,16 +50,22 @@ class ArchitectProjectItem {
     required this.title,
     required this.client,
     required this.status,
+    this.description = '',
+    this.assetUrls = const [],
   });
 
   final String title;
   final String client;
   final String status;
+  final String description;
+  final List<String> assetUrls;
 
   Map<String, Object?> toJson() => {
     'title': title,
     'client': client,
     'status': status,
+    'description': description,
+    'assetUrls': assetUrls,
   };
 
   factory ArchitectProjectItem.fromJson(Map<String, dynamic> json) =>
@@ -54,6 +73,25 @@ class ArchitectProjectItem {
         title: json['title'] as String? ?? 'Untitled project',
         client: json['client'] as String? ?? '',
         status: json['status'] as String? ?? 'Planning',
+        description: json['description'] as String? ?? '',
+        assetUrls:
+            (json['assetUrls'] as List?)?.whereType<String>().toList() ??
+            const [],
+      );
+}
+
+class ArchitectServiceItem {
+  const ArchitectServiceItem({required this.name, required this.rate});
+
+  final String name;
+  final String rate;
+
+  Map<String, Object?> toJson() => {'name': name, 'rate': rate};
+
+  factory ArchitectServiceItem.fromJson(Map<String, dynamic> json) =>
+      ArchitectServiceItem(
+        name: json['name'] as String? ?? '',
+        rate: json['rate'] as String? ?? '',
       );
 }
 
@@ -76,22 +114,25 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
   static const _profileSpecialtiesKey = 'architectProfileSpecialties';
   static const _completeRateKey = 'architectCompleteRate';
   static const _drawingsRateKey = 'architectDrawingsRate';
+  static const _profilePhotoUrlKey = 'architectProfilePhotoUrl';
+  static const _additionalServicesKey = 'architectAdditionalServices';
 
   final List<ArchitectPortfolioItem> portfolio = [];
   final List<ArchitectProjectItem> projects = [];
   final List<String> designs = [];
+  final List<ArchitectServiceItem> additionalServices = [];
   bool profileComplete = false;
   bool professionalInfoAdded = false;
   bool serviceRatesAdded = false;
-  String profileName = 'Your Name';
-  String studioName = 'Your Firm';
-  String profileRole = 'Architect & Interior Designer';
-  String profileLocation = 'Add your location';
-  String profileBio =
-      'Create a thoughtful profile to introduce your work to homeowners.';
-  String profileSpecialties = 'Modern homes, Interior design, 3D visualization';
-  String completePackageRate = 'Rs. 100';
-  String drawingsRate = 'Rs. 45';
+  String profileName = '';
+  String studioName = '';
+  String profileRole = 'Architect';
+  String profileLocation = '';
+  String profileBio = '';
+  String profileSpecialties = '';
+  String completePackageRate = '';
+  String drawingsRate = '';
+  String profilePhotoUrl = '';
   bool isSyncing = false;
   DateTime? lastSyncedAt;
 
@@ -110,6 +151,11 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
     designs
       ..clear()
       ..addAll(preferences.getStringList(_designsKey) ?? const []);
+    _decodeList(
+      preferences.getString(_additionalServicesKey),
+      additionalServices,
+      ArchitectServiceItem.fromJson,
+    );
     profileComplete = preferences.getBool(_profileKey) ?? false;
     professionalInfoAdded = preferences.getBool(_professionalInfoKey) ?? false;
     serviceRatesAdded = preferences.getBool(_serviceRatesKey) ?? false;
@@ -124,6 +170,8 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
     completePackageRate =
         preferences.getString(_completeRateKey) ?? completePackageRate;
     drawingsRate = preferences.getString(_drawingsRateKey) ?? drawingsRate;
+    profilePhotoUrl =
+        preferences.getString(_profilePhotoUrlKey) ?? profilePhotoUrl;
     await _loadRemote();
     lastSyncedAt = DateTime.now();
     notifyListeners();
@@ -134,12 +182,131 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
     await _persist();
   }
 
+  Future<void> updatePortfolio(int index, ArchitectPortfolioItem item) async {
+    if (index < 0 || index >= portfolio.length) return;
+    portfolio[index] = item;
+    await _persist();
+  }
+
+  Future<void> deletePortfolio(int index) async {
+    if (index < 0 || index >= portfolio.length) return;
+    final item = portfolio.removeAt(index);
+    if (item.documentPath != null && item.documentPath!.isNotEmpty) {
+      try {
+        await FirebaseStorage.instance.ref(item.documentPath!).delete();
+      } catch (_) {}
+    }
+    await _persist();
+  }
+
+  Future<void> savePortfolioDocument({
+    required XFile file,
+    required String title,
+    required String detail,
+  }) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      throw StateError('Please sign in before importing a portfolio document.');
+    }
+    final safeName = file.name.trim().isEmpty
+        ? 'portfolio-document.pdf'
+        : file.name.trim();
+    final ref = FirebaseStorage.instance.ref(
+      'architect_portfolio/${user.uid}/${DateTime.now().microsecondsSinceEpoch}_$safeName',
+    );
+    final bytes = await file.readAsBytes();
+    if (bytes.isEmpty) {
+      throw StateError('The selected portfolio document is empty.');
+    }
+    final upload = await ref.putData(
+      bytes,
+      SettableMetadata(
+        contentType: _portfolioContentType(safeName),
+        customMetadata: {'ownerUid': user.uid, 'role': 'architect'},
+      ),
+    );
+    await savePortfolio(
+      ArchitectPortfolioItem(
+        title: title.trim().isEmpty ? safeName : title.trim(),
+        detail: detail.trim(),
+        documentUrl: await upload.ref.getDownloadURL(),
+        documentPath: ref.fullPath,
+        fileName: safeName,
+      ),
+    );
+  }
+
+  String _portfolioContentType(String name) {
+    final lower = name.toLowerCase();
+    if (lower.endsWith('.doc')) return 'application/msword';
+    if (lower.endsWith('.docx'))
+      return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    return 'application/pdf';
+  }
+
   Future<void> saveProject(ArchitectProjectItem item) async {
     projects.add(item);
     await _persist();
   }
 
-  Future<void> saveDesign(XFile file) async {
+  Future<void> updateProject(int index, ArchitectProjectItem item) async {
+    if (index < 0 || index >= projects.length) return;
+    projects[index] = item;
+    await _persist();
+  }
+
+  Future<void> deleteProject(int index) async {
+    if (index < 0 || index >= projects.length) return;
+    projects.removeAt(index);
+    await _persist();
+  }
+
+  Future<void> saveProjectWithAssets({
+    required String title,
+    required String client,
+    required String description,
+    required List<XFile> assets,
+  }) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      throw StateError('Please sign in before saving project assets.');
+    }
+    final assetUrls = <String>[];
+    for (final asset in assets) {
+      final fileName = asset.name.trim().isEmpty
+          ? 'project-asset.jpg'
+          : asset.name.trim();
+      final ref = FirebaseStorage.instance.ref(
+        'architect_projects/' +
+            user.uid +
+            '/' +
+            DateTime.now().microsecondsSinceEpoch.toString() +
+            '_' +
+            fileName,
+      );
+      final bytes = await asset.readAsBytes();
+      if (bytes.isEmpty) continue;
+      final upload = await ref.putData(
+        bytes,
+        SettableMetadata(
+          contentType: 'image/jpeg',
+          customMetadata: {'ownerUid': user.uid, 'role': 'architect'},
+        ),
+      );
+      assetUrls.add(await upload.ref.getDownloadURL());
+    }
+    await saveProject(
+      ArchitectProjectItem(
+        title: title.trim(),
+        client: client.trim(),
+        description: description.trim(),
+        assetUrls: assetUrls,
+        status: 'Planning',
+      ),
+    );
+  }
+
+  Future<void> saveDesign(XFile file, {required String description}) async {
     final pathOrName = file.path;
     String? assetUrl;
     final user = FirebaseAuth.instance.currentUser;
@@ -167,7 +334,74 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
     }
     designs.add(pathOrName);
     await _persist();
-    await _persistDesignDraft(pathOrName, assetUrl: assetUrl);
+    await _persistDesignDraft(
+      pathOrName,
+      description: description,
+      assetUrl: assetUrl,
+    );
+  }
+
+  Future<void> updateDesignDescription(
+    String pathOrName,
+    String description,
+  ) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null || description.trim().isEmpty) return;
+    final matches = await FirebaseFirestore.instance
+        .collection('drafts')
+        .where('uid', isEqualTo: user.uid)
+        .get();
+    for (final doc in matches.docs) {
+      if (doc.data()['role'] != 'architect' ||
+          doc.data()['assetPath'] != pathOrName)
+        continue;
+      await doc.reference.update({
+        'description': description.trim(),
+        'descriptionText': description.trim(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    }
+  }
+
+  Future<void> deleteDesign(String pathOrName) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      final matches = await FirebaseFirestore.instance
+          .collection('drafts')
+          .where('uid', isEqualTo: user.uid)
+          .get();
+      for (final doc in matches.docs) {
+        if (doc.data()['role'] != 'architect' ||
+            doc.data()['assetPath'] != pathOrName)
+          continue;
+        final assetUrl = doc.data()['assetUrl'];
+        if (assetUrl is String && assetUrl.isNotEmpty) {
+          try {
+            await FirebaseStorage.instance.refFromURL(assetUrl).delete();
+          } catch (_) {}
+        }
+        await doc.reference.delete();
+      }
+    }
+    designs.remove(pathOrName);
+    await _persist();
+  }
+
+  Future<void> saveProfilePhoto(XFile file) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    final ref = FirebaseStorage.instance.ref(
+      'architect_profile_images/${user.uid}/profile.jpg',
+    );
+    final upload = await ref.putData(
+      await file.readAsBytes(),
+      SettableMetadata(
+        contentType: 'image/jpeg',
+        customMetadata: {'ownerUid': user.uid, 'role': 'architect'},
+      ),
+    );
+    profilePhotoUrl = await upload.ref.getDownloadURL();
+    await _persist();
   }
 
   Future<void> setProfileComplete(bool value) async {
@@ -185,6 +419,42 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
     await _persist();
   }
 
+  Future<void> updateServiceRates({
+    required String completeRate,
+    required String drawingsRate,
+  }) async {
+    completePackageRate = completeRate.trim();
+    this.drawingsRate = drawingsRate.trim();
+    serviceRatesAdded =
+        completePackageRate.isNotEmpty && this.drawingsRate.isNotEmpty;
+    await _persist();
+  }
+
+  Future<void> addAdditionalService(ArchitectServiceItem service) async {
+    additionalServices.add(service);
+    await _persist();
+  }
+
+  Future<void> removeAdditionalService(ArchitectServiceItem service) async {
+    additionalServices.remove(service);
+    await _persist();
+  }
+
+  Future<void> updateAdditionalService(
+    int index,
+    ArchitectServiceItem service,
+  ) async {
+    if (index < 0 || index >= additionalServices.length) return;
+    additionalServices[index] = service;
+    await _persist();
+  }
+
+  Future<void> deleteAdditionalService(int index) async {
+    if (index < 0 || index >= additionalServices.length) return;
+    additionalServices.removeAt(index);
+    await _persist();
+  }
+
   Future<void> updateProfile({
     required String name,
     required String studio,
@@ -195,26 +465,14 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
     required String completeRate,
     required String drawingsRate,
   }) async {
-    profileName = name.trim().isEmpty ? 'Your Name' : name.trim();
-    studioName = studio.trim().isEmpty ? 'Your Firm' : studio.trim();
-    profileRole = role.trim().isEmpty
-        ? 'Architect & Interior Designer'
-        : role.trim();
-    profileLocation = location.trim().isEmpty
-        ? 'Add your location'
-        : location.trim();
-    profileBio = bio.trim().isEmpty
-        ? 'Create a thoughtful profile to introduce your work to homeowners.'
-        : bio.trim();
-    profileSpecialties = specialties.trim().isEmpty
-        ? 'Modern homes, Interior design, 3D visualization'
-        : specialties.trim();
-    completePackageRate = completeRate.trim().isEmpty
-        ? 'Rs. 100'
-        : completeRate.trim();
-    this.drawingsRate = drawingsRate.trim().isEmpty
-        ? 'Rs. 45'
-        : drawingsRate.trim();
+    profileName = name.trim();
+    studioName = studio.trim();
+    profileRole = role.trim().isEmpty ? 'Architect' : role.trim();
+    profileLocation = location.trim();
+    profileBio = bio.trim();
+    profileSpecialties = specialties.trim();
+    completePackageRate = completeRate.trim();
+    this.drawingsRate = drawingsRate.trim();
     professionalInfoAdded = true;
     await _persist();
   }
@@ -239,6 +497,10 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
       jsonEncode(projects.map((item) => item.toJson()).toList()),
     );
     await preferences.setStringList(_designsKey, designs);
+    await preferences.setString(
+      _additionalServicesKey,
+      jsonEncode(additionalServices.map((item) => item.toJson()).toList()),
+    );
     await preferences.setBool(_profileKey, profileComplete);
     await preferences.setBool(_professionalInfoKey, professionalInfoAdded);
     await preferences.setBool(_serviceRatesKey, serviceRatesAdded);
@@ -250,6 +512,7 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
     await preferences.setString(_profileSpecialtiesKey, profileSpecialties);
     await preferences.setString(_completeRateKey, completePackageRate);
     await preferences.setString(_drawingsRateKey, drawingsRate);
+    await preferences.setString(_profilePhotoUrlKey, profilePhotoUrl);
     await _persistRemote();
     lastSyncedAt = DateTime.now();
     notifyListeners();
@@ -281,6 +544,11 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
         ..addAll(
           (workspace['designs'] as List?)?.whereType<String>() ?? const [],
         );
+      _decodeListValue(
+        workspace['additionalServices'],
+        additionalServices,
+        ArchitectServiceItem.fromJson,
+      );
       profileComplete =
           workspace['profileComplete'] as bool? ?? profileComplete;
       professionalInfoAdded =
@@ -298,6 +566,8 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
       completePackageRate =
           workspace['completePackageRate'] as String? ?? completePackageRate;
       drawingsRate = workspace['drawingsRate'] as String? ?? drawingsRate;
+      profilePhotoUrl =
+          workspace['profilePhotoUrl'] as String? ?? profilePhotoUrl;
     } catch (_) {
       // Keep local cached data available when Firebase is temporarily offline.
     }
@@ -319,9 +589,13 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
         'profileSpecialties': profileSpecialties,
         'completePackageRate': completePackageRate,
         'drawingsRate': drawingsRate,
+        'profilePhotoUrl': profilePhotoUrl,
         'portfolio': portfolio.map((item) => item.toJson()).toList(),
         'projects': projects.map((item) => item.toJson()).toList(),
         'designs': designs,
+        'additionalServices': additionalServices
+            .map((item) => item.toJson())
+            .toList(),
         'updatedAt': FieldValue.serverTimestamp(),
       };
       await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
@@ -344,9 +618,13 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
             'profileSpecialties': profileSpecialties,
             'completePackageRate': completePackageRate,
             'drawingsRate': drawingsRate,
+            'profilePhotoUrl': profilePhotoUrl,
             'portfolio': portfolio.map((item) => item.toJson()).toList(),
             'projects': projects.map((item) => item.toJson()).toList(),
             'designs': designs,
+            'additionalServices': additionalServices
+                .map((item) => item.toJson())
+                .toList(),
             'updatedAt': FieldValue.serverTimestamp(),
           }, SetOptions(merge: true));
     } catch (_) {
@@ -356,6 +634,7 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
 
   Future<void> _persistDesignDraft(
     String pathOrName, {
+    required String description,
     String? assetUrl,
   }) async {
     final user = FirebaseAuth.instance.currentUser;
@@ -372,7 +651,10 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
         'createdBy': user.uid,
         'assetPath': pathOrName,
         'fileName': fileName,
-        'status': 'draft',
+        'title': fileName,
+        'description': description.trim(),
+        'descriptionText': description.trim(),
+        'status': 'pending',
         'source': 'architect_profile_design_upload',
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),

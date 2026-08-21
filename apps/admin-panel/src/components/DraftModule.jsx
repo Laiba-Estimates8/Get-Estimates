@@ -9,6 +9,7 @@ import {
   uploadProductDraftImage,
 } from "../firebase/services";
 import ProductPreviewDescription from "./ProductPreviewDescription.jsx";
+import ArchitectDesignDraftsReview from "./ArchitectDesignDraftsReview.jsx";
 import RichDescriptionEditor from "./RichDescriptionEditor.jsx";
 import {
   HOMEOWNER_PROMOTED_CATEGORIES,
@@ -1134,6 +1135,8 @@ export default function DraftModule() {
           <p>{successMsg}</p>
         </div>
       )}
+
+      <ArchitectDesignDraftsReview />
 
       {/* Filter and Search Bar */}
       <div className="draft-luxury-filter grid grid-cols-1 gap-4 rounded-[22px] border p-4 ring-1 ring-black/[0.025] md:grid-cols-[minmax(0,1.35fr)_minmax(220px,0.75fr)_auto]">

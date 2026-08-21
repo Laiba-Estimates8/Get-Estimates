@@ -15,6 +15,7 @@ class ModuleNavItem {
 const String routeLeads = '/leads';
 const String routeTasks = '/tasks';
 const String routeVendors = '/vendors';
+const String routeArchitects = '/architects';
 const String routeVettingRequests = '/vetting_requests';
 const String routeReports = '/reports';
 const String routeTickets = '/tickets';
@@ -97,6 +98,7 @@ List<ModuleNavItem> modulesForRole(String role) {
       icon: Icons.precision_manufacturing_outlined,
       route: routeVendors,
     ),
+    ModuleNavItem(label: 'Architects', icon: Icons.architecture, route: routeArchitects),
     ModuleNavItem(
       label: 'Vetting Requests',
       icon: Icons.fact_check,
@@ -176,6 +178,7 @@ List<ModuleNavItem> modulesForRole(String role) {
       icon: Icons.precision_manufacturing_outlined,
       route: routeVendors,
     ),
+    ModuleNavItem(label: 'Architects', icon: Icons.architecture, route: routeArchitects),
     ModuleNavItem(
       label: 'Vetting Submissions',
       icon: Icons.checklist,
@@ -290,6 +293,7 @@ List<ModuleNavItem> modulesForRole(String role) {
       icon: Icons.precision_manufacturing_outlined,
       route: routeVendors,
     ),
+    ModuleNavItem(label: 'Architects', icon: Icons.architecture, route: routeArchitects),
     ModuleNavItem(
       label: 'Reports',
       icon: Icons.description,

@@ -125,7 +125,8 @@ String friendlyPhoneOtpSubmitMessage(FirebaseAuthException e) {
     case 'invalid-verification-id':
       return 'Session expired. Please go back and resend.';
     case 'too-many-requests':
-      return 'Too many attempts. Please try again later.';
+      return 'Firebase has temporarily limited OTP requests for this number. '
+          'Wait 15 minutes before trying again, or use a different test number.';
     case 'no-current-user':
       return 'Session expired. Please start the sign-up flow again.';
     case 'credential-already-in-use':
@@ -182,7 +183,8 @@ String friendlyPhoneAuthMessage(String code, String? message) {
     case 'invalid-phone-number':
       return 'The phone number entered is invalid.';
     case 'too-many-requests':
-      return 'Too many attempts. Please try again later.';
+      return 'Firebase has temporarily limited OTP requests for this number. '
+          'Wait 15 minutes before trying again, or use a different test number.';
     case 'quota-exceeded':
       return 'SMS quota exceeded. Please try again later.';
     case 'network-request-failed':

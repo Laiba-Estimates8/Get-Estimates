@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
+import 'package:app/features/architect_workspace/presentation/pages/architect_action_sheets.dart';
 
 const _profileGreen = Color(0xFF4F9672);
 const _profileDarkGreen = Color(0xFF3F7F62);
@@ -79,28 +81,57 @@ class _ArchitectProfilePageState extends State<ArchitectProfilePage> {
   }
 
   Future<void> _importPortfolio() async {
-    final image = await _picker.pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 85,
+    final file = await openFile(
+      acceptedTypeGroups: [
+        XTypeGroup(
+          label: 'Portfolio document',
+          extensions: ['pdf', 'doc', 'docx'],
+        ),
+      ],
     );
-    if (image == null || !mounted) return;
-    final details = await _showProjectDialog(defaultImagePath: image.path);
-    if (details == null) return;
-    await _store.savePortfolio(details);
-    _notify('Portfolio project imported and synced');
+    if (file == null || !mounted) return;
+    try {
+      await _store.savePortfolioDocument(
+        file: file,
+        title: file.name,
+        detail: 'Professional portfolio document',
+      );
+      _notify('Portfolio document uploaded and synced');
+    } catch (error) {
+      _notify('Portfolio upload failed: $error');
+    }
   }
 
   Future<void> _addProject() async {
-    final project = await _showProjectDialog();
-    if (project == null) return;
-    await _store.saveProject(
-      ArchitectProjectItem(
+    final project = await _showProjectForm();
+    if (project == null || !mounted) return;
+
+    List<XFile> assets = const <XFile>[];
+    try {
+      // file_selector uses the same stable system picker as portfolio import.
+      // The Android multi-image picker has been crashing on some devices after
+      // the project sheet is dismissed, so do not cross that platform boundary
+      // through image_picker here.
+      final selected = await openFiles(
+        acceptedTypeGroups: [
+          XTypeGroup(
+            label: 'Project images',
+            extensions: ['jpg', 'jpeg', 'png', 'webp'],
+            mimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
+          ),
+        ],
+      );
+      assets = selected.take(12).toList(growable: false);
+      await _store.saveProjectWithAssets(
         title: project.title,
-        client: project.detail,
-        status: 'Planning',
-      ),
-    );
-    _notify('Project added separately and synced');
+        client: project.client,
+        description: project.description,
+        assets: assets,
+      );
+      _notify('Project, description, and assets synced');
+    } catch (error) {
+      _notify('Project saved, but visual assets could not be added: $error');
+    }
   }
 
   Future<void> _uploadDesign() async {
@@ -109,57 +140,258 @@ class _ArchitectProfilePageState extends State<ArchitectProfilePage> {
       imageQuality: 85,
     );
     if (image == null) return;
-    await _store.saveDesign(image);
-    _notify('Design uploaded and synced');
+    final description = await _showDesignDescription();
+    if (description == null || description.trim().isEmpty) {
+      _notify('A design description is required');
+      return;
+    }
+    await _store.saveDesign(image, description: description);
+    _notify('Design submitted for approval');
   }
 
-  Future<ArchitectPortfolioItem?> _showProjectDialog({
-    String? defaultImagePath,
-  }) async {
-    final titleController = TextEditingController();
-    final detailController = TextEditingController();
-    final result = await showDialog<ArchitectPortfolioItem>(
+  Future<void> _editDesign(String path) async {
+    final description = await showArchitectEditorSheet(
+      context,
+      title: 'Refine design story',
+      label: 'Design description',
+      initialValue: '',
+      hint: 'Style, materials, project context, and what makes it distinctive',
+    );
+    if (description == null || description.trim().isEmpty) return;
+    try {
+      await _store.updateDesignDescription(path, description);
+      _notify('Design description updated');
+    } catch (error) {
+      _notify('Design could not be updated: $error');
+    }
+  }
+
+  Future<void> _deleteDesign(String path) async {
+    final shouldDelete = await showArchitectDeleteSheet(
+      context,
+      title: 'Delete this design?',
+      message: 'This removes the design from your library and approval queue.',
+    );
+    if (!shouldDelete) return;
+    try {
+      await _store.deleteDesign(path);
+      _notify('Design deleted');
+    } catch (error) {
+      _notify('Design could not be deleted: $error');
+    }
+  }
+
+  Future<String?> _showDesignDescription() async {
+    final controller = TextEditingController();
+    final result = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Add portfolio project'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: titleController,
-              decoration: const InputDecoration(labelText: 'Project name'),
-            ),
-            TextField(
-              controller: detailController,
-              decoration: const InputDecoration(
-                labelText: 'Type · area · location',
-              ),
-            ),
-          ],
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Describe your design'),
+        content: TextField(
+          controller: controller,
+          maxLines: 4,
+          autofocus: true,
+          decoration: const InputDecoration(
+            hintText:
+                'Style, materials, project context, and what makes it distinctive',
+            labelText: 'Design description',
+          ),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(
-              context,
-              ArchitectPortfolioItem(
-                title: titleController.text.trim().isEmpty
-                    ? 'Untitled project'
-                    : titleController.text.trim(),
-                detail: detailController.text.trim(),
-                imagePath: defaultImagePath,
-              ),
-            ),
-            child: const Text('Save project'),
+            onPressed: () => Navigator.pop(dialogContext, controller.text),
+            child: const Text('Submit design'),
           ),
         ],
       ),
     );
+    controller.dispose();
+    return result;
+  }
+
+  Future<void> _pickProfilePhoto() async {
+    final image = await _picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 88,
+    );
+    if (image == null) return;
+    await _store.saveProfilePhoto(image);
+    _notify('Profile photo updated and synced');
+  }
+
+  Future<({String title, String client, String description})?>
+  _showProjectForm() async {
+    final titleController = TextEditingController();
+    final clientController = TextEditingController();
+    final descriptionController = TextEditingController();
+    final result =
+        await showModalBottomSheet<
+          ({String title, String client, String description})
+        >(
+          context: context,
+          isScrollControlled: true,
+          showDragHandle: true,
+          builder: (sheetContext) => TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: const Duration(milliseconds: 420),
+            curve: Curves.easeOutCubic,
+            builder: (context, progress, child) => Transform.translate(
+              offset: Offset(0, 22 * (1 - progress)),
+              child: Opacity(opacity: progress, child: child),
+            ),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                8,
+                20,
+                MediaQuery.viewInsetsOf(sheetContext).bottom + 24,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF4F9672), Color(0xFF2F7058)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(22),
+                      ),
+                      child: const Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 25,
+                            backgroundColor: Color(0x33FFFFFF),
+                            child: Icon(
+                              Icons.auto_awesome_rounded,
+                              color: Colors.white,
+                              size: 26,
+                            ),
+                          ),
+                          SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Create a project',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 21,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                                SizedBox(height: 4),
+                                Text(
+                                  'Build a complete case study',
+                                  style: TextStyle(color: Color(0xD9FFFFFF)),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    const Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Project details',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: titleController,
+                      autofocus: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Project title',
+                        prefixIcon: Icon(Icons.home_work_outlined),
+                        filled: true,
+                        fillColor: Color(0xFFF6FAF8),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.all(Radius.circular(16)),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: clientController,
+                      decoration: const InputDecoration(
+                        labelText: 'Client, area, or location',
+                        prefixIcon: Icon(Icons.location_on_outlined),
+                        filled: true,
+                        fillColor: Color(0xFFF6FAF8),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.all(Radius.circular(16)),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: descriptionController,
+                      maxLines: 5,
+                      decoration: const InputDecoration(
+                        labelText: 'Project description',
+                        hintText:
+                            'Describe the concept, materials, scope, and outcome',
+                        prefixIcon: Icon(Icons.description_outlined),
+                        filled: true,
+                        fillColor: Color(0xFFF6FAF8),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.all(Radius.circular(16)),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: () {
+                          if (titleController.text.trim().isEmpty ||
+                              descriptionController.text.trim().isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Project title and description are required.',
+                                ),
+                              ),
+                            );
+                            return;
+                          }
+                          Navigator.pop(sheetContext, (
+                            title: titleController.text.trim(),
+                            client: clientController.text.trim(),
+                            description: descriptionController.text.trim(),
+                          ));
+                        },
+                        icon: const Icon(Icons.photo_library_outlined),
+                        label: const Text('Continue to add visual assets'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
     titleController.dispose();
-    detailController.dispose();
+    clientController.dispose();
+    descriptionController.dispose();
     return result;
   }
 
@@ -186,279 +418,277 @@ class _ArchitectProfilePageState extends State<ArchitectProfilePage> {
       animation: _store,
       builder: (context, _) {
         return SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
-            children: [
-              Stack(
-                alignment: Alignment.center,
-                children: [
-                  const Text(
-                    'Architect Profile',
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.4,
-                      color: _profileText,
-                    ),
-                  ),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: _isEditing
-                        ? Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              TextButton(
-                                onPressed: _cancelEditing,
-                                child: const Text('Cancel'),
-                              ),
-                              IconButton(
+          child: TweenAnimationBuilder<double>(
+            duration: const Duration(milliseconds: 700),
+            curve: Curves.easeOutCubic,
+            tween: Tween(begin: 0.0, end: 1.0),
+            builder: (context, value, child) => Opacity(
+              opacity: value,
+              child: Transform.translate(
+                offset: Offset(0, 22 * (1 - value)),
+                child: child,
+              ),
+            ),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+              children: [
+                SizedBox(
+                  height: 48,
+                  child: Row(
+                    children: [
+                      const SizedBox(width: 44),
+                      const Expanded(
+                        child: Text(
+                          'Architect Profile',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.4,
+                            color: _profileText,
+                          ),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 44,
+                        child: _isEditing
+                            ? IconButton(
                                 onPressed: _saveInlineProfile,
                                 icon: const Icon(
                                   Icons.check_rounded,
                                   color: _profileDarkGreen,
                                 ),
                                 tooltip: 'Save profile',
+                              )
+                            : IconButton(
+                                onPressed: _startEditing,
+                                icon: const Icon(
+                                  Icons.edit_outlined,
+                                  color: _profileDarkGreen,
+                                ),
+                                tooltip: 'Edit profile',
                               ),
-                            ],
-                          )
-                        : IconButton(
-                            onPressed: _startEditing,
-                            icon: const Icon(
-                              Icons.edit_outlined,
-                              color: _profileDarkGreen,
-                            ),
-                            tooltip: 'Edit profile',
-                          ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-              const SizedBox(height: 2),
-              const Text(
-                'A considered space for your work, style, and expertise.',
-                style: TextStyle(color: _profileMuted),
-              ),
-              const SizedBox(height: 18),
-              _isEditing
-                  ? _EditableProfileHero(
-                      name: _nameController,
-                      studio: _studioController,
-                      role: _roleController,
-                      location: _locationController,
-                    )
-                  : _PremiumCover(store: _store),
-              const SizedBox(height: 14),
-              const _ProfileStats(),
-              const SizedBox(height: 16),
-              _isEditing
-                  ? _EditableAboutArchitect(
-                      bio: _bioController,
-                      specialties: _specialtiesController,
-                    )
-                  : _AboutArchitect(store: _store),
-              const SizedBox(height: 18),
-              const SizedBox(height: 18),
-              const Text(
-                'Signature services',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: _profileText,
                 ),
-              ),
-              const SizedBox(height: 10),
-              _isEditing
-                  ? _EditableServiceRate(
-                      title: 'Complete architectural package',
-                      detail: 'Concept, drawings, 3D views and support',
-                      controller: _completeRateController,
-                    )
-                  : _ServiceRate(
-                      title: 'Complete architectural package',
-                      detail: 'Concept, drawings, 3D views and support',
-                      rate: _store.completePackageRate,
-                      onTap: () async {
-                        await _store.setServiceRatesAdded(true);
-                        _notify('Complete package rate saved');
-                      },
-                    ),
-              _isEditing
-                  ? _EditableServiceRate(
-                      title: 'Architectural drawings',
-                      detail: 'Plans, elevations, sections and details',
-                      controller: _drawingsRateController,
-                    )
-                  : _ServiceRate(
-                      title: 'Architectural drawings',
-                      detail: 'Plans, elevations, sections and details',
-                      rate: _store.drawingsRate,
-                      onTap: () async {
-                        await _store.setServiceRatesAdded(true);
-                        _notify('Drawing rate saved');
-                      },
-                    ),
-              const SizedBox(height: 22),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Portfolio showcase',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: _profileText,
+                if (_isEditing)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: _cancelEditing,
+                      child: const Text('Cancel'),
                     ),
                   ),
-                  TextButton.icon(
-                    onPressed: _importPortfolio,
-                    icon: const Icon(Icons.file_upload_outlined, size: 18),
-                    label: const Text('Import'),
-                  ),
-                ],
-              ),
-              if (_store.portfolio.isEmpty)
-                const _EmptyBox(
-                  label: 'Import completed projects to showcase your work.',
+                const SizedBox(height: 4),
+                Text(
+                  '${_store.profileRole}${_store.profileLocation.trim().isEmpty ? '' : ' · ${_store.profileLocation}'}',
+                  style: const TextStyle(color: _profileMuted),
                 ),
-              for (final item in _store.portfolio) _PortfolioTile(item: item),
-              const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Recent projects',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: _profileText,
-                    ),
+                const SizedBox(height: 18),
+                _isEditing
+                    ? _EditableProfileHero(
+                        name: _nameController,
+                        role: _roleController,
+                        location: _locationController,
+                      )
+                    : _ProfileIdentity(
+                        store: _store,
+                        onPhotoTap: _pickProfilePhoto,
+                      ),
+                const SizedBox(height: 14),
+                _ProfileStats(store: _store),
+                const SizedBox(height: 16),
+                _isEditing
+                    ? _EditableAboutArchitect(
+                        bio: _bioController,
+                        specialties: _specialtiesController,
+                      )
+                    : _AboutArchitect(store: _store),
+                const SizedBox(height: 18),
+                const Text(
+                  'Signature services',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: _profileText,
                   ),
-                  TextButton.icon(
-                    onPressed: _addProject,
-                    icon: const Icon(Icons.add, size: 18),
-                    label: const Text('Add project'),
-                  ),
-                ],
-              ),
-              if (_store.projects.isEmpty)
-                const _EmptyBox(
-                  label:
-                      'Keep active and completed projects separate from your portfolio imports.',
                 ),
-              for (final item in _store.projects) _ProjectTile(item: item),
-              const SizedBox(height: 12),
-              const Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Design inspiration',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: _profileText,
-                    ),
-                  ),
-                  Text(
-                    'Curated showcase',
-                    style: TextStyle(
-                      color: _profileGreen,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              const SizedBox(
-                height: 188,
-                child: Row(
+                const SizedBox(height: 10),
+                _isEditing
+                    ? _EditableServiceRate(
+                        title: 'Complete architectural package',
+                        detail: 'Concept, drawings, 3D views and support',
+                        controller: _completeRateController,
+                      )
+                    : _ServiceRate(
+                        title: 'Complete architectural package',
+                        detail: 'Concept, drawings, 3D views and support',
+                        rate: _store.completePackageRate,
+                        onTap: () async {
+                          await _store.setServiceRatesAdded(true);
+                          _notify('Complete package rate saved');
+                        },
+                      ),
+                _isEditing
+                    ? _EditableServiceRate(
+                        title: 'Architectural drawings',
+                        detail: 'Plans, elevations, sections and details',
+                        controller: _drawingsRateController,
+                      )
+                    : _ServiceRate(
+                        title: 'Architectural drawings',
+                        detail: 'Plans, elevations, sections and details',
+                        rate: _store.drawingsRate,
+                        onTap: () async {
+                          await _store.setServiceRatesAdded(true);
+                          _notify('Drawing rate saved');
+                        },
+                      ),
+                const SizedBox(height: 22),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Expanded(
-                      flex: 3,
-                      child: _FeaturedDesign(
-                        title: 'Modern elevation',
-                        category: 'Residential',
-                        image: 'assets/images/onboarding_page_2_hero.png',
-                      ),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.auto_awesome_rounded,
+                          color: _profileGreen,
+                        ),
+                        const SizedBox(width: 8),
+                        const Text(
+                          'Portfolio showcase',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: _profileText,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _CountPill(count: _store.portfolio.length),
+                      ],
                     ),
-                    SizedBox(width: 10),
-                    Expanded(
-                      flex: 2,
-                      child: _FeaturedDesign(
-                        title: 'Interior study',
-                        category: 'Interior',
-                        image: 'assets/images/onboarding_page_3_hero.png',
-                      ),
+                    TextButton.icon(
+                      onPressed: _importPortfolio,
+                      icon: const Icon(Icons.file_upload_outlined, size: 18),
+                      label: const Text('Import'),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(height: 18),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Uploaded designs',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: _profileText,
+                if (_store.portfolio.isEmpty)
+                  const _EmptyBox(
+                    label: 'Import completed projects to showcase your work.',
+                  ),
+                for (final item in _store.portfolio) _PortfolioTile(item: item),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.folder_special_rounded,
+                          color: _profileGreen,
+                        ),
+                        const SizedBox(width: 8),
+                        const Text(
+                          'Recent projects',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: _profileText,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _CountPill(count: _store.projects.length),
+                      ],
+                    ),
+                    TextButton.icon(
+                      onPressed: _addProject,
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('Add project'),
+                    ),
+                  ],
+                ),
+                if (_store.projects.isEmpty)
+                  const _EmptyBox(
+                    label:
+                        'Keep active and completed projects separate from your portfolio imports.',
+                  ),
+                for (final item in _store.projects) _ProjectTile(item: item),
+                const SizedBox(height: 18),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.design_services_rounded,
+                          color: _profileGreen,
+                        ),
+                        const SizedBox(width: 8),
+                        const Text(
+                          'Uploaded designs',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: _profileText,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _CountPill(count: _store.designs.length),
+                      ],
+                    ),
+                    TextButton.icon(
+                      onPressed: _uploadDesign,
+                      icon: const Icon(Icons.upload_file_outlined, size: 18),
+                      label: const Text('Upload'),
+                    ),
+                  ],
+                ),
+                if (_store.designs.isEmpty)
+                  const _EmptyBox(
+                    label:
+                        'Upload elevations, floor plans, renders, and material boards.',
+                  ),
+                for (final design in _store.designs)
+                  ListTile(
+                    leading: const CircleAvatar(
+                      backgroundColor: Color(0xFFEAF4EF),
+                      child: Icon(
+                        Icons.design_services_outlined,
+                        color: _profileGreen,
+                      ),
+                    ),
+                    title: Text(
+                      design.split('/').last,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: const Text(
+                      'Synced design asset',
+                      style: TextStyle(color: _profileMuted),
+                    ),
+                    trailing: PopupMenuButton<String>(
+                      onSelected: (value) {
+                        if (value == 'edit') _editDesign(design);
+                        if (value == 'delete') _deleteDesign(design);
+                      },
+                      itemBuilder: (context) => const [
+                        PopupMenuItem(
+                          value: 'edit',
+                          child: Text('Edit description'),
+                        ),
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: Text('Delete design'),
+                        ),
+                      ],
                     ),
                   ),
-                  TextButton.icon(
-                    onPressed: _uploadDesign,
-                    icon: const Icon(Icons.upload_file_outlined, size: 18),
-                    label: const Text('Upload'),
-                  ),
-                ],
-              ),
-              if (_store.designs.isEmpty)
-                const _EmptyBox(
-                  label:
-                      'Upload elevations, floor plans, renders, and material boards.',
-                ),
-              for (final design in _store.designs)
-                ListTile(
-                  leading: const CircleAvatar(
-                    backgroundColor: Color(0xFFEAF4EF),
-                    child: Icon(
-                      Icons.design_services_outlined,
-                      color: _profileGreen,
-                    ),
-                  ),
-                  title: Text(
-                    design.split('/').last,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  subtitle: const Text(
-                    'Synced design asset',
-                    style: TextStyle(color: _profileMuted),
-                  ),
-                ),
-              const SizedBox(height: 16),
-              OutlinedButton.icon(
-                onPressed: _store.isSyncing ? null : () => _store.syncNow(),
-                icon: _store.isSyncing
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.sync),
-                label: Text(
-                  _store.isSyncing ? 'Syncing...' : 'Sync workspace now',
-                ),
-              ),
-              if (_store.lastSyncedAt != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    'Last synced locally: ${_store.lastSyncedAt!.toLocal()}',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 11, color: _profileMuted),
-                  ),
-                ),
-            ],
+                const SizedBox(height: 8),
+              ],
+            ),
           ),
         );
       },
@@ -469,13 +699,11 @@ class _ArchitectProfilePageState extends State<ArchitectProfilePage> {
 class _EditableProfileHero extends StatelessWidget {
   const _EditableProfileHero({
     required this.name,
-    required this.studio,
     required this.role,
     required this.location,
   });
 
   final TextEditingController name;
-  final TextEditingController studio;
   final TextEditingController role;
   final TextEditingController location;
 
@@ -506,7 +734,6 @@ class _EditableProfileHero extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _HeroField(controller: name, label: 'Name'),
-              _HeroField(controller: studio, label: 'Firm or practice name'),
               _HeroField(controller: role, label: 'Professional title'),
               _HeroField(controller: location, label: 'Location'),
             ],
@@ -685,15 +912,18 @@ class _InlineField extends StatelessWidget {
 }
 
 class _ProfileStats extends StatelessWidget {
-  const _ProfileStats();
+  const _ProfileStats({required this.store});
+  final ArchitectWorkspaceStore store;
 
   @override
   Widget build(BuildContext context) {
-    const items = [
-      ('8+', 'Years'),
-      ('96', 'Projects'),
-      ('120+', 'Clients'),
-      ('4.9', 'Rating'),
+    final items = [
+      ('${store.projects.length + store.portfolio.length}', 'Projects'),
+      ('${store.designs.length}', 'Designs'),
+      (
+        store.profileLocation.trim().isEmpty ? '—' : store.profileLocation,
+        'Location',
+      ),
     ];
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 16),
@@ -729,6 +959,153 @@ class _ProfileStats extends StatelessWidget {
               ],
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ProfileIdentity extends StatelessWidget {
+  const _ProfileIdentity({required this.store, required this.onPhotoTap});
+  final ArchitectWorkspaceStore store;
+  final VoidCallback onPhotoTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = store.profileName.trim().isEmpty
+        ? 'Architect'
+        : store.profileName;
+    final role = store.profileRole.trim().isEmpty
+        ? 'Architect'
+        : store.profileRole;
+    final bio = store.profileBio.trim();
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: _profileBorder),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x100F172A),
+            blurRadius: 18,
+            offset: Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              GestureDetector(
+                onTap: onPhotoTap,
+                child: Stack(
+                  children: [
+                    CircleAvatar(
+                      radius: 38,
+                      backgroundColor: const Color(0xFFEAF4EF),
+                      backgroundImage: store.profilePhotoUrl.trim().isEmpty
+                          ? null
+                          : NetworkImage(store.profilePhotoUrl),
+                      child: store.profilePhotoUrl.trim().isEmpty
+                          ? const Icon(
+                              Icons.person_outline,
+                              size: 38,
+                              color: _profileDarkGreen,
+                            )
+                          : null,
+                    ),
+                    Positioned(
+                      right: 0,
+                      bottom: 0,
+                      child: Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: const BoxDecoration(
+                          color: _profileDarkGreen,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.camera_alt_outlined,
+                          color: Colors.white,
+                          size: 15,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      style: const TextStyle(
+                        color: _profileText,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      role,
+                      style: const TextStyle(
+                        color: _profileDarkGreen,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (store.profileLocation.trim().isNotEmpty) ...[
+                      const SizedBox(height: 5),
+                      Text(
+                        store.profileLocation,
+                        style: const TextStyle(
+                          color: _profileMuted,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (bio.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            Text(
+              bio,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: _profileMuted,
+                height: 1.45,
+                fontSize: 13,
+              ),
+            ),
+          ],
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              const Icon(
+                Icons.cloud_done_outlined,
+                size: 16,
+                color: _profileGreen,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                store.lastSyncedAt == null
+                    ? 'Syncing profile data'
+                    : 'Profile synced with Firebase',
+                style: const TextStyle(
+                  color: _profileGreen,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
@@ -1154,7 +1531,14 @@ class _ProjectTile extends StatelessWidget {
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
         subtitle: Text(
-          item.client,
+          [
+            item.client,
+            item.description,
+            if (item.assetUrls.isNotEmpty)
+              item.assetUrls.length.toString() + ' visual assets',
+          ].where((value) => value.trim().isNotEmpty).join(' · '),
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
           style: const TextStyle(color: _profileMuted),
         ),
         trailing: Text(
@@ -1189,4 +1573,29 @@ class _EmptyBox extends StatelessWidget {
       style: const TextStyle(color: _profileMuted, fontSize: 12),
     ),
   );
+}
+
+class _CountPill extends StatelessWidget {
+  const _CountPill({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: _profileGreen.withValues(alpha: .12),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        count.toString(),
+        style: const TextStyle(
+          color: _profileDarkGreen,
+          fontSize: 11,
+          fontWeight: FontWeight.w900,
+        ),
+      ),
+    );
+  }
 }

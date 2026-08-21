@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
 
@@ -36,195 +38,322 @@ class _ArchitectDashboardScreenState extends State<ArchitectDashboardScreen> {
     return AnimatedBuilder(
       animation: _store,
       builder: (context, _) => SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
-          children: [
-            Row(
-              children: [
-                _CircleButton(
-                  icon: Icons.menu_rounded,
-                  onTap: widget.onMenuTap ?? () {},
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Good morning, ${_store.profileName}',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w700,
-                          color: _dashboardText,
-                        ),
-                      ),
-                      SizedBox(height: 5),
-                      Text(
-                        'Your studio is ready to grow.',
-                        style: TextStyle(color: _dashboardMuted),
-                      ),
-                    ],
+        child: TweenAnimationBuilder<double>(
+          duration: const Duration(milliseconds: 650),
+          curve: Curves.easeOutCubic,
+          tween: Tween(begin: 0.0, end: 1.0),
+          builder: (context, value, child) => Opacity(
+            opacity: value,
+            child: Transform.translate(
+              offset: Offset(0, 18 * (1 - value)),
+              child: child,
+            ),
+          ),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+            children: [
+              Row(
+                children: [
+                  _CircleButton(
+                    icon: Icons.menu_rounded,
+                    onTap: widget.onMenuTap ?? () {},
                   ),
-                ),
-                _CircleButton(onTap: () => _message('No new notifications')),
-              ],
-            ),
-            const SizedBox(height: 20),
-            _ProfileHero(
-              store: _store,
-              onTap: () => _message('Profile editor coming next'),
-            ),
-            const SizedBox(height: 18),
-            _SegmentedControl(
-              selected: _selectedView,
-              onChanged: (value) => setState(() => _selectedView = value),
-            ),
-            const SizedBox(height: 18),
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 260),
-              child: switch (_selectedView) {
-                0 => _overview(),
-                1 => _leads(),
-                _ => _portfolio(),
-              },
-            ),
-          ],
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Good morning, ${_store.profileName}',
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w700,
+                            color: _dashboardText,
+                          ),
+                        ),
+                        SizedBox(height: 5),
+                        Text(
+                          _store.profileRole,
+                          style: TextStyle(color: _dashboardMuted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  _CircleButton(onTap: () => _showNotifications(context)),
+                ],
+              ),
+              const SizedBox(height: 20),
+              _ProfileHero(
+                store: _store,
+                onTap: () => _message('Profile editor coming next'),
+              ),
+              const SizedBox(height: 18),
+              _SegmentedControl(
+                selected: _selectedView,
+                onChanged: (value) => setState(() => _selectedView = value),
+              ),
+              const SizedBox(height: 18),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 260),
+                child: switch (_selectedView) {
+                  0 => _overview(),
+                  1 => _leads(),
+                  _ => _portfolio(),
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _overview() => Column(
-    key: const ValueKey('overview'),
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Row(
-        children: [
-          Expanded(
-            child: _Metric(
-              label: 'New leads',
-              value: '5',
-              icon: Icons.inbox_outlined,
-              highlighted: true,
-              onTap: () => setState(() => _selectedView = 1),
-            ),
-          ),
-          SizedBox(width: 12),
-          Expanded(
-            child: _Metric(
-              label: 'Active projects',
-              value: '${_store.projects.length}',
-              icon: Icons.architecture,
-              onTap: () => _message('Opening your active projects'),
-            ),
-          ),
-        ],
-      ),
-      const SizedBox(height: 12),
-      Row(
-        children: [
-          Expanded(
-            child: _Metric(
-              label: 'Portfolio views',
-              value: '${_store.portfolio.length * 64}',
-              icon: Icons.visibility_outlined,
-              onTap: () => _message('Portfolio analytics opened'),
-            ),
-          ),
-          SizedBox(width: 12),
-          Expanded(
-            child: _Metric(
-              label: 'Client rating',
-              value: '4.9',
-              icon: Icons.star_outline,
-              onTap: () => _message('Client reviews opened'),
-            ),
-          ),
-        ],
-      ),
-      const SizedBox(height: 22),
-      _PerformanceCard(
-        selectedRange: _performanceRange,
-        onRangeChanged: (range) => setState(() => _performanceRange = range),
-      ),
-      const SizedBox(height: 24),
-      _Header(
-        title: 'Recent inquiries',
-        action: 'View all',
-        onTap: () => setState(() => _selectedView = 1),
-      ),
-      const SizedBox(height: 10),
-      _Lead(
-        name: 'Omar Shah',
-        detail: 'Modern villa · 2,500 sq. ft.',
-        status: 'New',
-        onTap: () => _message('Opening Omar’s consultation request'),
-      ),
-      _Lead(
-        name: 'Sara Ahmed',
-        detail: 'Home renovation · Lahore',
-        status: 'Review',
-        onTap: () => _message('Opening Sara’s consultation request'),
-      ),
-    ],
-  );
-
-  Widget _leads() {
-    const filters = [
-      ('All', '5 homeowner inquiries'),
-      ('New', '2 new inquiries'),
-      ('Review', '2 awaiting response'),
-      ('Quoted', '1 proposal sent'),
-    ];
-    final summary = filters.firstWhere((item) => item.$1 == _leadFilter).$2;
-    return Column(
-      key: const ValueKey('leads'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Homeowner inquiries',
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
-            color: _dashboardText,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(summary, style: const TextStyle(color: _dashboardMuted)),
-        const SizedBox(height: 14),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (final item in filters)
-                _Filter(
-                  label: item.$1,
-                  selected: _leadFilter == item.$1,
-                  onTap: () => setState(() => _leadFilter = item.$1),
+  Future<void> _showNotifications(BuildContext context) async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: _dashboardSurface,
+      builder: (sheetContext) =>
+          StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: FirebaseFirestore.instance
+                .collection('notifications')
+                .where('targetUserId', isEqualTo: uid)
+                .snapshots(),
+            builder: (context, snapshot) {
+              final docs = [...?snapshot.data?.docs]
+                ..sort(
+                  (a, b) =>
+                      _notificationTime(b).compareTo(_notificationTime(a)),
+                );
+              return SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Notifications',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: _dashboardText,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      if (snapshot.hasError)
+                        const Text(
+                          'Notifications are temporarily unavailable.',
+                        ),
+                      if (!snapshot.hasError && docs.isEmpty)
+                        const Text(
+                          'No notifications yet.',
+                          style: TextStyle(color: _dashboardMuted),
+                        ),
+                      ...docs.take(5).map((doc) {
+                        final data = doc.data();
+                        return ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const CircleAvatar(
+                            backgroundColor: Color(0xFFEAF4EF),
+                            child: Icon(
+                              Icons.verified,
+                              color: _dashboardPrimaryDark,
+                            ),
+                          ),
+                          title: Text(
+                            (data['title'] ?? 'Account update').toString(),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          subtitle: Text(
+                            (data['body'] ?? data['message'] ?? '').toString(),
+                          ),
+                        );
+                      }),
+                    ],
+                  ),
                 ),
+              );
+            },
+          ),
+    );
+  }
+
+  static DateTime _notificationTime(
+    QueryDocumentSnapshot<Map<String, dynamic>> doc,
+  ) {
+    final value = doc.data()['createdAt'];
+    return value is Timestamp
+        ? value.toDate()
+        : DateTime.fromMillisecondsSinceEpoch(0);
+  }
+
+  Widget _overview() => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+    stream: _inquiriesStream(),
+    builder: (context, snapshot) {
+      final inquiries =
+          snapshot.data?.docs ??
+          const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+      final recent = inquiries.take(2).toList();
+      return Column(
+        key: const ValueKey('overview'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: _Metric(
+                  label: 'New leads',
+                  value: '${inquiries.length}',
+                  icon: Icons.inbox_outlined,
+                  highlighted: true,
+                  onTap: () => setState(() => _selectedView = 1),
+                ),
+              ),
+              SizedBox(width: 12),
+              Expanded(
+                child: _Metric(
+                  label: 'Active projects',
+                  value: '${_store.projects.length}',
+                  icon: Icons.architecture,
+                  onTap: () => _message('Opening your active projects'),
+                ),
+              ),
             ],
           ),
-        ),
-        const SizedBox(height: 14),
-        _Lead(
-          name: 'Omar Shah',
-          detail: 'Modern villa · 2,500 sq. ft.',
-          status: _leadFilter == 'All' ? 'New' : _leadFilter,
-          onTap: () => _message('Opening Omar’s full brief'),
-        ),
-        _Lead(
-          name: 'Sara Ahmed',
-          detail: 'Home renovation · Lahore',
-          status: 'Review',
-          onTap: () => _message('Opening Sara’s full brief'),
-        ),
-        _Lead(
-          name: 'Hamza Raza',
-          detail: 'Contemporary house · Islamabad',
-          status: 'Quoted',
-          onTap: () => _message('Opening Hamza’s proposal'),
-        ),
-      ],
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _Metric(
+                  label: 'Portfolio views',
+                  value: '${_store.portfolio.length}',
+                  icon: Icons.visibility_outlined,
+                  onTap: () => _message('Portfolio analytics opened'),
+                ),
+              ),
+              SizedBox(width: 12),
+              Expanded(
+                child: _Metric(
+                  label: 'Client rating',
+                  value: '—',
+                  icon: Icons.star_outline,
+                  onTap: () => _message('Client reviews opened'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 22),
+          _PerformanceCard(
+            selectedRange: _performanceRange,
+            onRangeChanged: (range) =>
+                setState(() => _performanceRange = range),
+          ),
+          const SizedBox(height: 24),
+          _Header(
+            title: 'Recent inquiries',
+            action: 'View all',
+            onTap: () => setState(() => _selectedView = 1),
+          ),
+          const SizedBox(height: 10),
+          if (recent.isEmpty)
+            const Text(
+              'No homeowner inquiries yet.',
+              style: TextStyle(color: _dashboardMuted),
+            )
+          else
+            ...recent.map((doc) => _inquiryLead(doc)),
+        ],
+      );
+    },
+  );
+
+  Stream<QuerySnapshot<Map<String, dynamic>>> _inquiriesStream() {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return const Stream.empty();
+    return FirebaseFirestore.instance
+        .collection('architect_inquiries')
+        .where('architectUid', isEqualTo: uid)
+        .snapshots();
+  }
+
+  _Lead _inquiryLead(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+    final data = doc.data();
+    final name = (data['homeownerName'] ?? data['name'] ?? 'Homeowner')
+        .toString();
+    final detail =
+        (data['projectType'] ?? data['message'] ?? 'New consultation request')
+            .toString();
+    final status = (data['status'] ?? 'New').toString();
+    return _Lead(
+      name: name,
+      detail: detail,
+      status: status,
+      onTap: () => _message('Inquiry opened'),
+    );
+  }
+
+  Widget _leads() {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: _inquiriesStream(),
+      builder: (context, snapshot) {
+        final inquiries =
+            snapshot.data?.docs ??
+            const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+        final filters = ['All', 'New', 'Review', 'Quoted'];
+        final filtered = _leadFilter == 'All'
+            ? inquiries
+            : inquiries
+                  .where(
+                    (doc) =>
+                        (doc.data()['status'] ?? '').toString().toLowerCase() ==
+                        _leadFilter.toLowerCase(),
+                  )
+                  .toList();
+        return Column(
+          key: const ValueKey('leads'),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Homeowner inquiries',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: _dashboardText,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '${filtered.length} inquiries',
+              style: const TextStyle(color: _dashboardMuted),
+            ),
+            const SizedBox(height: 14),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final item in filters)
+                    _Filter(
+                      label: item,
+                      selected: _leadFilter == item,
+                      onTap: () => setState(() => _leadFilter = item),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            if (filtered.isEmpty)
+              const Text(
+                'No inquiries in this view.',
+                style: TextStyle(color: _dashboardMuted),
+              )
+            else
+              ...filtered.map((doc) => _inquiryLead(doc)),
+          ],
+        );
+      },
     );
   }
 
@@ -238,24 +367,26 @@ class _ArchitectDashboardScreenState extends State<ArchitectDashboardScreen> {
         onTap: () => _message('Portfolio upload selected'),
       ),
       const SizedBox(height: 12),
-      SizedBox(
-        height: 218,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
-          children: const [
-            _Portfolio(
-              title: 'Modern Luxe Villa',
-              detail: 'Residential · 2,500 sq. ft.',
-              image: 'assets/images/onboarding_page_2_hero.png',
-            ),
-            _Portfolio(
-              title: 'Warm Minimal Residence',
-              detail: 'Interior · Lahore',
-              image: 'assets/images/onboarding_page_3_hero.png',
-            ),
-          ],
+      if (_store.portfolio.isEmpty)
+        const Text(
+          'Add a portfolio project to showcase your work.',
+          style: TextStyle(color: _dashboardMuted),
+        )
+      else
+        SizedBox(
+          height: 218,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              for (final item in _store.portfolio)
+                _Portfolio(
+                  title: item.title,
+                  detail: item.detail,
+                  image: item.imagePath ?? '',
+                ),
+            ],
+          ),
         ),
-      ),
       const SizedBox(height: 20),
       _Action(
         icon: Icons.add_photo_alternate_outlined,
@@ -733,7 +864,18 @@ class _Portfolio extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
-          child: Image.asset(image, fit: BoxFit.cover, width: double.infinity),
+          child: image.trim().isEmpty
+              ? const ColoredBox(
+                  color: Color(0xFFEAF4EF),
+                  child: Center(
+                    child: Icon(
+                      Icons.architecture,
+                      color: _dashboardPrimaryDark,
+                      size: 42,
+                    ),
+                  ),
+                )
+              : Image.asset(image, fit: BoxFit.cover, width: double.infinity),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),

@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/admin-panel`.
 
 ## Latest Entries
 
+- [2026-08-21](./2026-08-21.md) - Consolidated aluminum section and color add-on pricing into one editable table.
 - [2026-08-18](./2026-08-18.md) - Patched the Admin panel React Router production vulnerability and cleared the production lint gate.
 - [2026-08-17](./2026-08-17.md) - Accelerated Inspiration Gallery grid loading and fixed thumbnail-only preview rows.
 - [2026-08-08](./2026-08-08.md) - Sorted Drafts and Inspiration Gallery lists alphabetically by design title.

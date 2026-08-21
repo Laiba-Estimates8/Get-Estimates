@@ -4,6 +4,7 @@ import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/features/auth/domain/entities/auth_sign_up_draft.dart';
 import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
 import 'package:app/features/auth/domain/usecases/save_auth_sign_up_draft_usecase.dart';
+import 'package:app/features/auth/domain/repositories/auth_route_repository.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -30,6 +31,23 @@ class _RoleSelectionPageState extends State<RoleSelectionPage>
       vsync: this,
       duration: const Duration(milliseconds: 1500),
     )..forward();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _continueLockedRole());
+  }
+
+  Future<void> _continueLockedRole() async {
+    final savedRole = LocalStorageService.instance.selectedAuthRole;
+    if (savedRole != 'architect' && savedRole != 'fabricator') return;
+    if (!mounted) return;
+    final currentUser = FirebaseAuth.instance.currentUser;
+    if (currentUser != null) {
+      final route = await getIt<AuthRouteRepository>().routeForCurrentUser();
+      if (!mounted) return;
+      context.go(route);
+      return;
+    }
+    // A device role is deliberately immutable after the first choice. The
+    // account flow can continue, but the role chooser cannot be reopened.
+    context.goNamed(AppRouter.loginSignupOne);
   }
 
   @override
@@ -55,13 +73,14 @@ class _RoleSelectionPageState extends State<RoleSelectionPage>
       }
       final currentUser = FirebaseAuth.instance.currentUser;
       if (currentUser != null) {
-        await FirebaseFirestore.instance.collection('users').doc(
-          currentUser.uid,
-        ).set({
-          'selectedRole': role.name,
-          'selectedRoleAt': FieldValue.serverTimestamp(),
-          'updatedAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
+        await FirebaseFirestore.instance
+            .collection('users')
+            .doc(currentUser.uid)
+            .set({
+              'selectedRole': role.name,
+              'selectedRoleAt': FieldValue.serverTimestamp(),
+              'updatedAt': FieldValue.serverTimestamp(),
+            }, SetOptions(merge: true));
       }
       if (!context.mounted) return;
       context.goNamed(AppRouter.loginSignupOne);
@@ -114,6 +133,42 @@ class _RoleSelectionPageState extends State<RoleSelectionPage>
                   ),
                 ),
               ),
+              Positioned(
+                top: data.sy(82),
+                right: data.sx(-48),
+                child: IgnorePointer(
+                  child: Transform.scale(
+                    scale: 0.92 + (_introController.value * 0.12),
+                    child: Container(
+                      width: data.sx(150),
+                      height: data.sy(150),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withValues(alpha: 0.07),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                bottom: data.sy(96),
+                left: data.sx(-58),
+                child: IgnorePointer(
+                  child: Opacity(
+                    opacity: 0.22,
+                    child: Container(
+                      width: data.sx(180),
+                      height: data.sy(180),
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(
+                          colors: [Color(0xFFB6E4C7), Color(0x004C8F70)],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
               SafeArea(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
@@ -134,6 +189,21 @@ class _RoleSelectionPageState extends State<RoleSelectionPage>
                             constraints: const BoxConstraints(maxWidth: 520),
                             child: Column(
                               children: [
+                                Opacity(
+                                  opacity: _introOpacity(0.12, 0.34),
+                                  child: Text(
+                                    'GET ESTIMATES  •  PROFESSIONAL SPACE',
+                                    style: TextStyle(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.66,
+                                      ),
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 1.7,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 16),
                                 Text(
                                   _revealedText(
                                     'Choose Your Role',
@@ -305,20 +375,31 @@ class _InteractiveRoleCardState extends State<_InteractiveRoleCard> {
           onTapUp: (_) => setState(() => _pressed = false),
           onTapCancel: () => setState(() => _pressed = false),
           borderRadius: radius,
-          child: Ink(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.97),
+              color: widget.isSelecting
+                  ? const Color(0xFFF2FBF5)
+                  : Colors.white.withValues(alpha: 0.97),
               borderRadius: radius,
-              border: Border.all(color: Colors.white.withValues(alpha: 0.75)),
-              boxShadow: const [
+              border: Border.all(
+                color: widget.isSelecting
+                    ? const Color(0xFFB4DCC4)
+                    : Colors.white.withValues(alpha: 0.75),
+                width: widget.isSelecting ? 1.5 : 1,
+              ),
+              boxShadow: [
                 BoxShadow(
-                  color: Color(0x330E2A20),
-                  blurRadius: 18,
-                  offset: Offset(0, 8),
+                  color: widget.isSelecting
+                      ? const Color(0x443F7F62)
+                      : const Color(0x330E2A20),
+                  blurRadius: widget.isSelecting ? 24 : 18,
+                  offset: const Offset(0, 8),
                 ),
-                BoxShadow(
+                const BoxShadow(
                   color: Color(0x1AFFFFFF),
                   blurRadius: 2,
                   offset: Offset(0, -1),
@@ -332,9 +413,20 @@ class _InteractiveRoleCardState extends State<_InteractiveRoleCard> {
                   height: 58,
                   padding: const EdgeInsets.all(7),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEAF4EF),
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFFF3FBF6), Color(0xFFDCEFE4)],
+                    ),
                     shape: BoxShape.circle,
                     border: Border.all(color: const Color(0xFFD4E9DE)),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x1C3F7F62),
+                        blurRadius: 8,
+                        offset: Offset(0, 4),
+                      ),
+                    ],
                   ),
                   child: Image.asset(widget.imageAsset, fit: BoxFit.contain),
                 ),
