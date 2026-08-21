@@ -192,12 +192,6 @@ bool isOfficeStaffRole(String? role) {
   return kOfficeStaffRoles.contains(role.trim().toLowerCase());
 }
 
-/// Returns true when an employee profile is intentionally kept in the
-/// directory but must not participate in payroll-derived views and reports.
-bool isExcludedFromPayroll(Map<String, dynamic> user) {
-  return user['excludeFromPayroll'] == true;
-}
-
 /// Super Admin and CTO — all modules, employee messaging, executive rules.
 bool hasFullOfficeSuiteAccess(String? role) {
   if (role == null) return false;

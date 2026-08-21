@@ -20,25 +20,17 @@ class HrPayrollService {
     };
   }
 
-  Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
-  streamOfficeStaffUsers() {
+  Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>> streamOfficeStaffUsers() {
     OfficeSuiteLogger.hr('HrPayrollService streamOfficeStaffUsers subscribe');
     OfficeSuiteLogger.firestore(
       'users query start for payroll where role in officeStaffRoles',
     );
-    return UserManagementService()
-        .getOfficeStaffStream()
-        .map((users) {
-          final payrollUsers = users
-              .where((doc) => !isExcludedFromPayroll(doc.data()))
-              .toList(growable: false);
-          OfficeSuiteLogger.hr(
-            'HrPayrollService streamOfficeStaffUsers docs=${payrollUsers.length} '
-            'excluded=${users.length - payrollUsers.length}',
-          );
-          return payrollUsers;
-        })
-        .handleError((error, stackTrace) {
+    return UserManagementService().getOfficeStaffStream().map((users) {
+      OfficeSuiteLogger.hr(
+        'HrPayrollService streamOfficeStaffUsers docs=${users.length}',
+      );
+      return users;
+    }).handleError((error, stackTrace) {
           OfficeSuiteLogger.hr(
             'HrPayrollService streamOfficeStaffUsers error=$error',
           );
