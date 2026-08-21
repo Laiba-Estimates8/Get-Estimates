@@ -17,7 +17,6 @@ class PakistanCalendar {
   static const Map<int, Set<String>> _yearSpecificPublicHolidays = {
     2026: {
       '08-15', // Extra Independence Day office holiday requested by HR
-      '08-25', // Eid Milad-un-Nabi (12 Rabi ul Awwal 1448 AH)
       '08-26', // Additional office holiday requested by HR
       '12-26', // Day after Christmas (Christian employees)
     },
@@ -36,9 +35,6 @@ class PakistanCalendar {
     if (date.month == 8 && date.day == 14) return 'Independence Day';
     if (date.year == 2026 && date.month == 8 && date.day == 15) {
       return 'Independence Day public holiday';
-    }
-    if (date.year == 2026 && date.month == 8 && date.day == 25) {
-      return 'Eid Milad-un-Nabi (12 Rabi ul Awwal)';
     }
     if (date.year == 2026 && date.month == 8 && date.day == 26) {
       return 'Additional office holiday';
