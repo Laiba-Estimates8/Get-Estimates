@@ -2600,10 +2600,10 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
       return aTs.compareTo(bTs);
     });
     for (final item in sortedAttendance) {
-      final dt = payrollAttendanceRecordDate(item);
+      final ts = item['checkIn'] as Timestamp?;
+      final dt = ts?.toDate();
       if (dt == null) continue;
       if (dt.year != _month.year || dt.month != _month.month) continue;
-      if (PakistanCalendar.isOfficialOffDay(dt)) continue;
       final statusRaw = (item['status'] ?? '').toString();
       final normalized = _normalizeAttendanceStatus(statusRaw);
       if (normalized != null) {
@@ -2620,19 +2620,15 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
     var updatingAbsentDeductionFromFormula = false;
     var salaryManuallyEdited = false;
     int editedLateCount() {
-      return editedDayStatus.entries.where((entry) {
-        final date = DateTime(_month.year, _month.month, entry.key);
-        return entry.value == AttendanceStatus.late &&
-            !PakistanCalendar.isOfficialOffDay(date);
-      }).length;
+      return editedDayStatus.values
+          .where((status) => status == AttendanceStatus.late)
+          .length;
     }
 
     int editedAbsentCount() {
-      return editedDayStatus.entries.where((entry) {
-        final date = DateTime(_month.year, _month.month, entry.key);
-        return entry.value == AttendanceStatus.absent &&
-            !PakistanCalendar.isOfficialOffDay(date);
-      }).length;
+      return editedDayStatus.values
+          .where((status) => status == AttendanceStatus.absent)
+          .length;
     }
 
     void syncLateFeeFromCalendar({bool force = false}) {
