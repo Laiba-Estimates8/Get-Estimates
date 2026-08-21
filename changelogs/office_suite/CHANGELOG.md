@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/office_suite`.
 
 ## Latest Entries
 
+- [2026-08-21](./2026-08-21.md) - Excluded four retained employee profiles from Salary Logs, payslips, payroll exports, and employee reports.
 - [2026-08-21](./2026-08-21.md) - Added 2026 public holidays to the attendance and salary calendar and excluded them from payroll fines.
 - [2026-08-18](./2026-08-18.md) - Cleaned the Office Suite authentication flow for the current Flutter analyzer.
 - [2026-08-05](./2026-08-05.md) - Added Finance Act 2026 monthly salaried income-tax slabs, formulas, and synchronized automatic payroll deductions.
