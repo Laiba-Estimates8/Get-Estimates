@@ -188,9 +188,12 @@ void main() {
     test('treats the configured August 2026 holidays as off days', () {
       expect(PakistanCalendar.isOfficialOffDay(DateTime(2026, 8, 14)), isTrue);
       expect(PakistanCalendar.isOfficialOffDay(DateTime(2026, 8, 15)), isTrue);
-      expect(PakistanCalendar.isOfficialOffDay(DateTime(2026, 8, 25)), isFalse);
+      expect(PakistanCalendar.isOfficialOffDay(DateTime(2026, 8, 25)), isTrue);
       expect(PakistanCalendar.isOfficialOffDay(DateTime(2026, 8, 26)), isTrue);
-      expect(PakistanCalendar.publicHolidayName(DateTime(2026, 8, 25)), isNull);
+      expect(
+        PakistanCalendar.publicHolidayName(DateTime(2026, 8, 25)),
+        'Eid Milad-un-Nabi (12 Rabi ul Awwal)',
+      );
       expect(PakistanCalendar.isOfficialOffDay(DateTime(2026, 11, 9)), isTrue);
       expect(PakistanCalendar.isOfficialOffDay(DateTime(2026, 12, 25)), isTrue);
       expect(PakistanCalendar.isOfficialOffDay(DateTime(2026, 12, 26)), isTrue);
@@ -221,7 +224,7 @@ void main() {
       expect(metrics.late, 0);
       expect(
         metrics.absent,
-        20,
+        19,
       ); // Through 27 August, minus Sundays and holidays.
       expect(metrics.lateFine, 0);
       expect(metrics.recordedBreakFine, 0);
