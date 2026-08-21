@@ -126,15 +126,28 @@ class _LoginSignupPageFourPhoneNumberState
 
   Future<void> _showVerificationFailure({required String message}) async {
     if (!mounted) return;
+    final isRateLimited = _isFirebaseRateLimitMessage(message);
     await _verificationDialog.showFailure(
       context,
       title: 'Verification failed',
       message: message,
-      onRetry: () async {
-        if (!mounted) return;
-        await _sendOtp();
-      },
+      // Firebase temporarily blocks a number/device after repeated OTP
+      // requests. Retrying from this dialog immediately repeats the blocked
+      // request and extends the lockout, so wait for the cooldown instead.
+      onRetry: isRateLimited
+          ? null
+          : () async {
+              if (!mounted) return;
+              await _sendOtp();
+            },
     );
+  }
+
+  bool _isFirebaseRateLimitMessage(String message) {
+    final normalized = message.toLowerCase();
+    return normalized.contains('too many attempts') ||
+        normalized.contains('sms quota exceeded') ||
+        normalized.contains('temporarily blocked');
   }
 
   @override

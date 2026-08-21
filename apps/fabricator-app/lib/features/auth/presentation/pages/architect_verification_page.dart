@@ -2,7 +2,7 @@ import 'package:app/core/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
 import 'package:app/features/auth/data/repositories/architect_verification_repository.dart';
-import 'package:file_selector/file_selector.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -17,23 +17,18 @@ class ArchitectVerificationPage extends StatefulWidget {
 class _ArchitectVerificationPageState extends State<ArchitectVerificationPage> {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
-  final _qualification = TextEditingController();
   final _experience = TextEditingController();
-  final _location = TextEditingController();
-  final _studio = TextEditingController();
   final _registration = TextEditingController();
   final _phone = TextEditingController();
   XFile? _credentialDocument;
+  final ImagePicker _imagePicker = ImagePicker();
   bool _isSubmitting = false;
 
   @override
   void dispose() {
     for (final controller in [
       _name,
-      _qualification,
       _experience,
-      _location,
-      _studio,
       _registration,
       _phone,
     ]) {
@@ -43,11 +38,26 @@ class _ArchitectVerificationPageState extends State<ArchitectVerificationPage> {
   }
 
   Future<void> _complete() async {
-    if (!(_formKey.currentState?.validate() ?? false) ||
-        _credentialDocument == null) {
+    if (_isSubmitting) return;
+    final formIsValid = _formKey.currentState?.validate() ?? false;
+    final credentialDocument = _credentialDocument;
+    if (!formIsValid || credentialDocument == null) {
+      final missing = <String>[];
+      if (_name.text.trim().isEmpty) missing.add('full name');
+      if (_registration.text.trim().isEmpty) {
+        missing.add('registration number');
+      }
+      if (_experience.text.trim().isEmpty) missing.add('experience');
+      if (_phone.text.trim().isEmpty) missing.add('contact phone');
+      if (credentialDocument == null) missing.add('verification document');
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Complete every architecture requirement to continue.'),
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text(
+            missing.isEmpty
+                ? 'Please review the highlighted fields.'
+                : 'Please complete: ${missing.join(', ')}.',
+          ),
         ),
       );
       return;
@@ -56,21 +66,21 @@ class _ArchitectVerificationPageState extends State<ArchitectVerificationPage> {
     try {
       await ArchitectVerificationRepository.instance.submit(
         fullName: _name.text,
-        studioName: _studio.text,
+        studioName: '',
         registrationNumber: _registration.text,
-        qualification: _qualification.text,
+        qualification: '',
         experience: _experience.text,
-        location: _location.text,
+        location: '',
         phone: _phone.text,
-        credentialDocument: _credentialDocument!,
+        credentialDocument: credentialDocument,
       );
       final workspace = ArchitectWorkspaceStore.instance;
       await workspace.updateProfile(
         name: _name.text,
         studio: _name.text,
         role: 'Architect & Interior Designer',
-        location: _location.text,
-        bio: '${_qualification.text} · ${_experience.text} experience',
+        location: '',
+        bio: '${_experience.text} experience',
         specialties: '',
         completeRate: '',
         drawingsRate: '',
@@ -79,26 +89,59 @@ class _ArchitectVerificationPageState extends State<ArchitectVerificationPage> {
       await Future<void>.delayed(const Duration(milliseconds: 350));
       if (!mounted) return;
       context.goNamed(AppRouter.architectApprovalPending);
-    } catch (error) {
+    } catch (error, stackTrace) {
+      debugPrint('Architect KYC submission failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
       if (!mounted) return;
       setState(() => _isSubmitting = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('KYC submission failed: $error')));
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Submission failed'),
+          content: Text(
+            'We could not submit your Architect verification.\n\n$error',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Close'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Try again'),
+            ),
+          ],
+        ),
+      );
     }
   }
 
   Future<void> _pickCredential() async {
-    final files = await openFiles(
-      acceptedTypeGroups: [
-        XTypeGroup(
-          label: 'Architect credentials',
-          extensions: ['pdf', 'jpg', 'jpeg', 'png'],
+    if (_isSubmitting) return;
+    try {
+      // Use the app's stable gallery picker instead of the file_selector
+      // Android activity, which can terminate the Flutter process on some
+      // device document providers. Credential images are accepted by the
+      // Firebase Storage rule and are sufficient for KYC review.
+      final file = await _imagePicker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 90,
+        maxWidth: 2400,
+        maxHeight: 2400,
+      );
+      if (file != null && mounted) {
+        setState(() => _credentialDocument = file);
+      }
+    } catch (error, stackTrace) {
+      debugPrint('Architect document picker failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text('Could not open the document picker: $error'),
         ),
-      ],
-    );
-    if (files.isNotEmpty && mounted) {
-      setState(() => _credentialDocument = files.first);
+      );
     }
   }
 
@@ -285,30 +328,15 @@ class _ArchitectVerificationPageState extends State<ArchitectVerificationPage> {
                         hint: 'e.g. Ayesha Khan Studio',
                       ),
                       _Field(
-                        controller: _studio,
-                        label: 'Studio or firm name',
-                        hint: 'e.g. Ayesha Khan Studio',
-                      ),
-                      _Field(
                         controller: _registration,
                         label: 'Professional registration number',
                         hint: 'e.g. PCATP / council registration',
-                      ),
-                      _Field(
-                        controller: _qualification,
-                        label: 'Qualification and registration',
-                        hint: 'e.g. B.Arch · PCATP registered',
                       ),
                       _Field(
                         controller: _experience,
                         label: 'Years of experience',
                         hint: 'e.g. 8 years',
                         keyboardType: TextInputType.number,
-                      ),
-                      _Field(
-                        controller: _location,
-                        label: 'Practice location',
-                        hint: 'City or service area',
                       ),
                       _Field(
                         controller: _phone,

@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cross_file/cross_file.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
-import 'package:file_selector/file_selector.dart';
 
 class ArchitectVerificationRepository {
   ArchitectVerificationRepository._();
@@ -34,12 +34,22 @@ class ArchitectVerificationRepository {
         customMetadata: {'ownerUid': uid, 'role': 'architect'},
       ),
     );
-    final storageUrl = await upload.ref.getDownloadURL();
+    // The upload is the authoritative operation. A download URL is a
+    // convenience for clients, but some Storage deployments deny the
+    // immediate metadata/read request even after the owner upload succeeds.
+    // Keep the secured Storage path so Office Suite can retrieve the document
+    // with its authenticated reviewer access, without failing the whole KYC
+    // submission when URL generation is unavailable.
+    String? storageUrl;
+    try {
+      storageUrl = await upload.ref.getDownloadURL();
+    } on FirebaseException catch (error) {
+      if (error.code != 'unauthorized' && error.code != 'object-not-found') {
+        rethrow;
+      }
+    }
     final now = FieldValue.serverTimestamp();
-    await FirebaseFirestore.instance
-        .collection('architect_verification')
-        .doc(uid)
-        .set({
+    final verificationPayload = <String, dynamic>{
           'uid': uid,
           'architectId': uid,
           'role': 'architect',
@@ -52,7 +62,6 @@ class ArchitectVerificationRepository {
           'phone': phone.trim(),
           'credentialFileName': fileName,
           'credentialStoragePath': upload.ref.fullPath,
-          'credentialUrl': storageUrl,
           'status': 'pending',
           'verificationStatus': 'pending',
           'accountStatus': 'verification_pending',
@@ -60,7 +69,14 @@ class ArchitectVerificationRepository {
           'updatedAt': now,
           'createdAt': now,
           'source': 'fabricator_app_architect_kyc',
-        }, SetOptions(merge: true));
+        };
+    if (storageUrl != null) {
+      verificationPayload['credentialUrl'] = storageUrl;
+    }
+    await FirebaseFirestore.instance
+        .collection('architect_verification')
+        .doc(uid)
+        .set(verificationPayload, SetOptions(merge: true));
     await FirebaseFirestore.instance.collection('users').doc(uid).set({
       'role': 'architect',
       'roles': FieldValue.arrayUnion(const ['architect']),

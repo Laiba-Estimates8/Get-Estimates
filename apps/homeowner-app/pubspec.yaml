@@ -81,6 +81,7 @@ dependencies:
   package_info_plus: ^10.1.0
   http: ^1.6.0
   share_plus: ^13.3.0
+  url_launcher: ^6.3.2
   error_monitoring_sdk:
     path: ../../security-monitoring-bridge/apps/mobile-sdk
   get_estimates_stories:

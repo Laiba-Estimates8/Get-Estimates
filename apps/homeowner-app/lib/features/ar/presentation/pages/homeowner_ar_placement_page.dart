@@ -32,8 +32,6 @@ class HomeownerArPlacementPage extends StatefulWidget {
 }
 
 class _HomeownerArPlacementPageState extends State<HomeownerArPlacementPage> {
-  static const _fallbackModelUrl =
-      'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Models/main/2.0/Box/glTF-Binary/Box.glb';
   static const _capabilityChannel = MethodChannel(
     'get_estimates/device_capabilities',
   );
@@ -58,11 +56,10 @@ class _HomeownerArPlacementPageState extends State<HomeownerArPlacementPage> {
       RouteArgs.string(widget.routeArguments, 'flowLabel') ??
       RouteArgs.string(widget.routeArguments, 'category') ??
       'Home design';
-  String get _modelUrl {
+  String? get _modelUrl {
     final value = RouteArgs.string(widget.routeArguments, 'arModelUrl');
-    return value == null || value.trim().isEmpty
-        ? _fallbackModelUrl
-        : value.trim();
+    final model = value?.trim() ?? '';
+    return model.isEmpty ? null : model;
   }
   String? get _previewUrl =>
       RouteArgs.string(widget.routeArguments, 'previewImageUrl');
@@ -78,7 +75,7 @@ class _HomeownerArPlacementPageState extends State<HomeownerArPlacementPage> {
     return PlaneDetectionConfig.horizontalAndVertical;
   }
 
-  bool get _hasExactModel => _modelUrl != _fallbackModelUrl;
+  bool get _hasExactModel => _modelUrl != null;
 
   @override
   void initState() {
@@ -89,9 +86,12 @@ class _HomeownerArPlacementPageState extends State<HomeownerArPlacementPage> {
   Future<void> _resolveCapability() async {
     var supported = false;
     try {
-      supported =
+      final deviceSupportsAr =
           await _capabilityChannel.invokeMethod<bool>('isArCoreSupported') ??
           false;
+      // Native placement is enabled only when this selected design has its
+      // own category model. Never place a generic object for another design.
+      supported = deviceSupportsAr && _hasExactModel;
     } catch (_) {
       supported = false;
     }
@@ -100,8 +100,10 @@ class _HomeownerArPlacementPageState extends State<HomeownerArPlacementPage> {
       _useCameraFallback = !supported;
       _checkingCapability = false;
       _status = supported
-          ? 'Move your phone slowly to scan the room'
-          : 'Camera preview is ready. Position the design in your room';
+          ? 'Move your phone slowly to scan a surface for $_category'
+          : _hasExactModel
+              ? 'Camera preview is ready. Position this $_category design'
+              : 'Showing the selected $_category design in camera preview';
     });
   }
 
@@ -423,7 +425,7 @@ class _HomeownerArPlacementPageState extends State<HomeownerArPlacementPage> {
     }
     final node = ARNode(
       type: NodeType.webGLB,
-      uri: _modelUrl,
+      uri: _modelUrl!,
       name: 'get_estimates_design_${_category.toLowerCase().replaceAll(' ', '_')}',
       scale: Vector3.all(_scale),
       position: Vector3.zero(),
@@ -441,7 +443,7 @@ class _HomeownerArPlacementPageState extends State<HomeownerArPlacementPage> {
       await _anchors!.removeAnchor(anchor);
       setState(() {
         _isPlacing = false;
-        _status = 'Model could not load. Check the product model URL.';
+        _status = 'The selected $_category model could not load. Check its model URL.';
       });
     }
   }

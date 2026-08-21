@@ -85,7 +85,9 @@ class InspirationGalleryCatalogRepositoryImpl
       // immediately, then replace it with the complete catalog in the
       // background. This avoids making first paint wait for every document.
       final preview = await fetchInitialInspirationSources();
-      await _replaceCachedSources(preview);
+      if (preview.galleryDocs.isNotEmpty || preview.productDocs.isNotEmpty) {
+        await _replaceCachedSources(preview);
+      }
     }
 
     // Pull-to-refresh and cold-start completion both use the same guarded

@@ -5,14 +5,14 @@ import {
   defaultAluminumColorAddonRowsV2,
   defaultAluminumSectionPricesV2,
   defaultGlassRateRowsV2,
-  findMatchingAluminumSectionRows,
   FORMULA_TYPES,
+  findMatchingAluminumSectionRows,
   OPERATIONS,
   SINGLE_GAUGES,
   DOUBLE_GAUGES,
 } from "../firebase/materialPricingV2.js";
 import { toFriendlyError } from "../utils/format";
-import { adjustNonNegativePrice } from "../utils/priceAdjustment.js";
+import { adjustRowsByTotal } from "../utils/priceAdjustment.js";
 
 const ALL = "All";
 const ALUMINUM_GLZ = ["Single Glaze", "Double Glaze"];
@@ -80,51 +80,36 @@ function PricingTabButton({ active, children, ...props }) {
 }
 
 function PriceAdjustmentControls({ scopeLabel, rowCount, disabled, onApply }) {
-  const [direction, setDirection] = useState("increase");
-  const [mode, setMode] = useState("percentage");
   const [amount, setAmount] = useState("");
   const [validationError, setValidationError] = useState("");
 
   function applyAdjustment() {
     const parsedAmount = Number(String(amount).trim());
-    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
-      setValidationError("Enter a value greater than zero.");
+    if (!Number.isFinite(parsedAmount) || parsedAmount === 0) {
+      setValidationError("Enter a non-zero percentage, such as -30 for a discount.");
       return;
     }
-    onApply({ direction, mode, amount: parsedAmount });
+    onApply({
+      direction: parsedAmount < 0 ? "decrease" : "increase",
+      mode: "percentage",
+      amount: Math.abs(parsedAmount),
+    });
     setAmount("");
     setValidationError("");
   }
 
   return (
-    <div className="grid gap-3 border-y border-[var(--admin-border-soft)] bg-[var(--admin-bg-deep)]/55 px-4 py-4 md:grid-cols-[minmax(140px,0.8fr)_minmax(160px,1fr)_minmax(150px,1fr)_auto] md:items-end">
+    <div className="grid gap-3 border-y border-[var(--admin-border-soft)] bg-[var(--admin-bg-deep)]/55 px-4 py-4 md:grid-cols-[minmax(200px,1fr)_minmax(220px,1fr)_auto] md:items-end">
       <label className="grid gap-1">
-        <span className="text-sm font-medium text-[var(--admin-text-muted)]">Adjustment</span>
-        <select value={direction} onChange={(e) => setDirection(e.target.value)} disabled={disabled}>
-          <option value="increase">Increase (+)</option>
-          <option value="decrease">Decrease (-)</option>
-        </select>
-      </label>
-      <label className="grid gap-1">
-        <span className="text-sm font-medium text-[var(--admin-text-muted)]">Adjustment type</span>
-        <select value={mode} onChange={(e) => setMode(e.target.value)} disabled={disabled}>
-          <option value="percentage">Percentage (%)</option>
-          <option value="fixed">Fixed amount (PKR)</option>
-        </select>
-      </label>
-      <label className="grid gap-1">
-        <span className="text-sm font-medium text-[var(--admin-text-muted)]">
-          {mode === "percentage" ? "Percentage" : "Amount (PKR)"}
-        </span>
+        <span className="text-sm font-medium text-[var(--admin-text-muted)]">Percentage (+/-)</span>
         <input
           className="input"
           type="number"
-          min="0"
           step="any"
           inputMode="decimal"
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
-          placeholder={mode === "percentage" ? "e.g. 5" : "e.g. 100"}
+          placeholder="e.g. -30 for discount"
           disabled={disabled}
         />
         {validationError ? <span className="text-xs font-medium text-red-600">{validationError}</span> : null}
@@ -266,6 +251,15 @@ function PricingsPage() {
     updateArrayRow("aluminumColorAddonRowsV2", row.__index, patch);
   }
 
+  function adjustDisplayedPrice(row, isSection, delta) {
+    const currentPrice = Number(isSection
+      ? (row.pricePerSqft ?? row.sourcePricePerSqft ?? row.pricePerRft ?? row.sourcePricePerRft ?? 0)
+      : (row.priceValue ?? row.sourcePriceValue ?? 0));
+    const nextPrice = clampNonNegNumber((Number.isFinite(currentPrice) ? currentPrice : 0) + delta);
+    if (isSection) updateSelectedAluminumRow(row, { pricePerSqft: nextPrice });
+    else updateSelectedAddonRow(row, { priceValue: nextPrice });
+  }
+
   function updateSelectedGlassRow(row, patch) {
     updateArrayRow("glassRateRowsV2", row.__index, patch);
   }
@@ -275,20 +269,14 @@ function PricingsPage() {
     setPricing((prev) => {
       if (!prev) return prev;
       const rows = Array.isArray(prev[listKey]) ? prev[listKey] : defaultRows();
+      const matchingRows = rows.filter((row, index) => matches(row, index));
+      const adjustedRows = adjustRowsByTotal(matchingRows, { priceField, fallbackField }, adjustment);
+      let adjustedIndex = 0;
       return {
         ...prev,
         [listKey]: rows.map((row, index) => {
           if (!matches(row, index)) return row;
-          const currentPrice = row[priceField] ?? row[fallbackField] ?? 0;
-          return {
-            ...row,
-            [priceField]: adjustNonNegativePrice(
-              currentPrice,
-              adjustment.direction,
-              adjustment.mode,
-              adjustment.amount,
-            ),
-          };
+          return adjustedRows[adjustedIndex++];
         }),
       };
     });
@@ -399,197 +387,21 @@ function PricingsPage() {
                   </div>
                 </section>
                 <section className="pricing-v2-section card flex flex-col gap-4">
-                  <SectionTitle
-                    title="Aluminum Section Prices"
-                    subtitle="Only Price/SFT and Active are editable. Brand, glazing, gauge, operation, section metadata, and formula rule are locked."
-                    badge={`${sectionBrand.label} · ${selectedAluminumBaseRows.length} matched rows`}
-                  />
-
+                  <SectionTitle title="Aluminum Section Prices" subtitle="Only Price/SFT and Active are editable. Brand, glazing, gauge, operation, section metadata, and formula rule are locked." badge={`${sectionBrand.label} · ${selectedAluminumBaseRows.length} matched rows`} />
                   <div className="pricing-v2-controls grid gap-3 md:grid-cols-4">
-                    <label className="grid gap-1">
-                      <span className="text-sm font-medium text-[var(--admin-text-muted)]">Brand</span>
-                      <select value={aluminumBrandId} onChange={(e) => setAluminumBrandId(e.target.value)} disabled={saving}>
-                        {BRAND_ROWS.map((brand) => (
-                          <option key={brand.id} value={brand.id}>{brand.label}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="grid gap-1">
-                      <span className="text-sm font-medium text-[var(--admin-text-muted)]">Glazing</span>
-                      <select value={aluminumGlazing} onChange={(e) => setAluminumGlazing(e.target.value)} disabled={saving}>
-                        {ALUMINUM_GLZ.map((item) => <option key={item} value={item}>{item}</option>)}
-                      </select>
-                    </label>
-                    <label className="grid gap-1">
-                      <span className="text-sm font-medium text-[var(--admin-text-muted)]">Gauge</span>
-                      <select value={aluminumGauge} onChange={(e) => setAluminumGauge(e.target.value)} disabled={saving}>
-                        {(String(aluminumGlazing).startsWith("Double") ? DOUBLE_GAUGES : SINGLE_GAUGES).map((item) => (
-                          <option key={item} value={item}>{item}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="grid gap-1">
-                      <span className="text-sm font-medium text-[var(--admin-text-muted)]">Operation</span>
-                      <select value={aluminumOperation} onChange={(e) => setAluminumOperation(e.target.value)} disabled={saving}>
-                        {OPERATIONS.map((item) => <option key={item} value={item}>{item}</option>)}
-                      </select>
-                    </label>
+                    <label className="grid gap-1"><span className="text-sm font-medium text-[var(--admin-text-muted)]">Brand</span><select value={aluminumBrandId} onChange={(e) => setAluminumBrandId(e.target.value)} disabled={saving}>{BRAND_ROWS.map((brand) => <option key={brand.id} value={brand.id}>{brand.label}</option>)}</select></label>
+                    <label className="grid gap-1"><span className="text-sm font-medium text-[var(--admin-text-muted)]">Glazing</span><select value={aluminumGlazing} onChange={(e) => setAluminumGlazing(e.target.value)} disabled={saving}>{ALUMINUM_GLZ.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
+                    <label className="grid gap-1"><span className="text-sm font-medium text-[var(--admin-text-muted)]">Gauge</span><select value={aluminumGauge} onChange={(e) => setAluminumGauge(e.target.value)} disabled={saving}>{(String(aluminumGlazing).startsWith("Double") ? DOUBLE_GAUGES : SINGLE_GAUGES).map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
+                    <label className="grid gap-1"><span className="text-sm font-medium text-[var(--admin-text-muted)]">Operation</span><select value={aluminumOperation} onChange={(e) => setAluminumOperation(e.target.value)} disabled={saving}>{OPERATIONS.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
                   </div>
-
-                  <PriceAdjustmentControls
-                    scopeLabel={sectionBrand.label}
-                    rowCount={sectionBrandRowCount}
-                    disabled={saving}
-                    onApply={(adjustment) =>
-                      applyRowsAdjustment(
-                        {
-                          listKey: "aluminumSectionPricesV2",
-                          defaultRows: defaultAluminumSectionPricesV2,
-                          matches: (row) => String(row.brandId ?? "") === aluminumBrandId,
-                          priceField: "pricePerSqft",
-                          fallbackField: "sourcePricePerSqft",
-                          scopeLabel: sectionBrand.label,
-                        },
-                        adjustment,
-                      )
-                    }
-                  />
-
-                  <div className="pricing-v2-table-shell">
-                    <table className="table">
-                      <thead>
-                        <tr>
-                          <th>Brand</th>
-                          <th>Glazing</th>
-                          <th>Gauge</th>
-                          <th>Operation</th>
-                          <th>Section Name</th>
-                          <th>Section Role</th>
-                          <th>Formula Rule</th>
-                          <th>Price/SFT</th>
-                          <th>Active</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {activeAluminumRows.map((row) => (
-                          <tr key={`${row.brandId}-${row.sectionName}-${row.formulaRule}-${row.__index}`}>
-                            <td>{row.brand}</td>
-                            <td>{row.glazing}</td>
-                            <td>{row.gauge}</td>
-                            <td>{row.operation}</td>
-                            <td>{row.sectionName}</td>
-                            <td>{row.sectionRole}</td>
-                            <td>
-                              <div className="grid gap-1">
-                                <span className="font-medium text-[var(--admin-text)]">{readFormulaLabel(row.formulaType, row.formulaRule)}</span>
-                                <span className="text-xs text-[var(--admin-text-muted)]">{String(row.formulaType ?? "").trim() || "Locked"}</span>
-                              </div>
-                            </td>
-                            <td style={{ minWidth: 140 }}>
-                              <input
-                                className="input"
-                                type="number"
-                                inputMode="decimal"
-                                value={String(row.pricePerSqft ?? row.sourcePricePerSqft ?? row.pricePerRft ?? row.sourcePricePerRft ?? 0)}
-                                onChange={(e) => updateSelectedAluminumRow(row, { pricePerSqft: clampNonNegNumber(e.target.value) })}
-                                disabled={saving}
-                              />
-                            </td>
-                            <td>
-                              <RowCheckbox
-                                checked={Boolean(row.active)}
-                                onChange={(e) => updateSelectedAluminumRow(row, { active: e.target.checked })}
-                                disabled={saving}
-                              />
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  <PriceAdjustmentControls scopeLabel={sectionBrand.label} rowCount={sectionBrandRowCount} disabled={saving} onApply={(adjustment) => applyRowsAdjustment({ listKey: "aluminumSectionPricesV2", defaultRows: defaultAluminumSectionPricesV2, matches: (row) => String(row.brandId ?? "") === aluminumBrandId, priceField: "pricePerSqft", fallbackField: "sourcePricePerSqft", scopeLabel: sectionBrand.label }, adjustment)} />
+                  <div className="pricing-v2-table-shell"><table className="table"><thead><tr><th>Brand</th><th>Glazing</th><th>Gauge</th><th>Operation</th><th>Section Name</th><th>Section Role</th><th>Formula Rule</th><th>Price/SFT</th><th>Active</th></tr></thead><tbody>{activeAluminumRows.map((row) => <tr key={`${row.brandId}-${row.sectionName}-${row.formulaRule}-${row.__index}`}><td>{row.brand}</td><td>{row.glazing}</td><td>{row.gauge}</td><td>{row.operation}</td><td>{row.sectionName}</td><td>{row.sectionRole}</td><td><div className="grid gap-1"><span className="font-medium text-[var(--admin-text)]">{readFormulaLabel(row.formulaType, row.formulaRule)}</span><span className="text-xs text-[var(--admin-text-muted)]">{String(row.formulaType ?? "").trim() || "Locked"}</span></div></td><td style={{ minWidth: 190 }}><div className="pricing-v2-price-editor"><button type="button" className="pricing-v2-price-step" onClick={() => adjustDisplayedPrice(row, true, -1)} disabled={saving} aria-label={`Decrease ${row.sectionName} price by 1 PKR`} title="Decrease by PKR 1">−</button><input className="input" type="number" inputMode="decimal" value={String(row.pricePerSqft ?? row.sourcePricePerSqft ?? row.pricePerRft ?? row.sourcePricePerRft ?? 0)} onChange={(e) => updateSelectedAluminumRow(row, { pricePerSqft: clampNonNegNumber(e.target.value) })} disabled={saving} /><button type="button" className="pricing-v2-price-step" onClick={() => adjustDisplayedPrice(row, true, 1)} disabled={saving} aria-label={`Increase ${row.sectionName} price by 1 PKR`} title="Increase by PKR 1">+</button></div></td><td><RowCheckbox checked={Boolean(row.active)} onChange={(e) => updateSelectedAluminumRow(row, { active: e.target.checked })} disabled={saving} /></td></tr>)}</tbody></table></div>
                 </section>
-
                 <section className="pricing-v2-section card flex flex-col gap-4">
-                  <SectionTitle
-                    title="Aluminum Color Add-ons"
-                    subtitle="Price Type is locked. Admin can only edit Price Value and Active."
-                    badge={`${addonBrand.label} · ${activeAddonRows.length} rows`}
-                  />
-
-                  <div className="pricing-v2-controls grid gap-3 md:grid-cols-4">
-                    <label className="grid gap-1">
-                      <span className="text-sm font-medium text-[var(--admin-text-muted)]">Brand</span>
-                      <select value={addonBrandId} onChange={(e) => setAddonBrandId(e.target.value)} disabled={saving}>
-                        {BRAND_ROWS.map((brand) => (
-                          <option key={brand.id} value={brand.id}>{brand.label}</option>
-                        ))}
-                      </select>
-                    </label>
-                  </div>
-
-                  <PriceAdjustmentControls
-                    scopeLabel={addonBrand.label}
-                    rowCount={activeAddonRows.length}
-                    disabled={saving}
-                    onApply={(adjustment) =>
-                      applyRowsAdjustment(
-                        {
-                          listKey: "aluminumColorAddonRowsV2",
-                          defaultRows: defaultAluminumColorAddonRowsV2,
-                          matches: (row) => String(row.brandId ?? "") === addonBrandId,
-                          priceField: "priceValue",
-                          fallbackField: "sourcePriceValue",
-                          scopeLabel: `${addonBrand.label} color add-on`,
-                        },
-                        adjustment,
-                      )
-                    }
-                  />
-
-                  <div className="pricing-v2-table-shell">
-                    <table className="table">
-                      <thead>
-                        <tr>
-                          <th>Brand</th>
-                          <th>Frame Color/Add-on</th>
-                          <th>Price Type</th>
-                          <th>Price Value</th>
-                          <th>Active</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {activeAddonRows.map((row) => (
-                          <tr key={`${row.brandId}-${row.addonId}-${row.__index}`}>
-                            <td>{row.brand}</td>
-                            <td>{row.frameColorAddOn}</td>
-                            <td>
-                              <div className="grid gap-1">
-                                <span className="font-medium">{row.priceType}</span>
-                                <span className="text-xs text-[var(--admin-text-muted)]">Locked</span>
-                              </div>
-                            </td>
-                            <td style={{ minWidth: 140 }}>
-                              <input
-                                className="input"
-                                type="number"
-                                inputMode="decimal"
-                                value={String(row.priceValue ?? row.sourcePriceValue ?? 0)}
-                                onChange={(e) => updateSelectedAddonRow(row, { priceValue: clampNonNegNumber(e.target.value) })}
-                                disabled={saving}
-                              />
-                            </td>
-                            <td>
-                              <RowCheckbox
-                                checked={Boolean(row.active)}
-                                onChange={(e) => updateSelectedAddonRow(row, { active: e.target.checked })}
-                                disabled={saving}
-                              />
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  <SectionTitle title="Aluminum Color Add-ons" subtitle="Price Type is locked. Admin can only edit Price Value and Active." badge={`${addonBrand.label} · ${activeAddonRows.length} rows`} />
+                  <div className="pricing-v2-controls grid gap-3 md:grid-cols-4"><label className="grid gap-1"><span className="text-sm font-medium text-[var(--admin-text-muted)]">Brand</span><select value={addonBrandId} onChange={(e) => setAddonBrandId(e.target.value)} disabled={saving}>{BRAND_ROWS.map((brand) => <option key={brand.id} value={brand.id}>{brand.label}</option>)}</select></label></div>
+                  <PriceAdjustmentControls scopeLabel={addonBrand.label} rowCount={activeAddonRows.length} disabled={saving} onApply={(adjustment) => applyRowsAdjustment({ listKey: "aluminumColorAddonRowsV2", defaultRows: defaultAluminumColorAddonRowsV2, matches: (row) => String(row.brandId ?? "") === addonBrandId, priceField: "priceValue", fallbackField: "sourcePriceValue", scopeLabel: `${addonBrand.label} color add-on` }, adjustment)} />
+                  <div className="pricing-v2-table-shell"><table className="table"><thead><tr><th>Brand</th><th>Frame Color/Add-on</th><th>Price Type</th><th>Price Value</th><th>Active</th></tr></thead><tbody>{activeAddonRows.map((row) => <tr key={`${row.brandId}-${row.addonId}-${row.__index}`}><td>{row.brand}</td><td>{row.frameColorAddOn}</td><td><div className="grid gap-1"><span className="font-medium">{row.priceType}</span><span className="text-xs text-[var(--admin-text-muted)]">Locked</span></div></td><td style={{ minWidth: 190 }}><div className="pricing-v2-price-editor"><button type="button" className="pricing-v2-price-step" onClick={() => adjustDisplayedPrice(row, false, -1)} disabled={saving} aria-label={`Decrease ${row.frameColorAddOn} price by 1 PKR`} title="Decrease by PKR 1">−</button><input className="input" type="number" inputMode="decimal" value={String(row.priceValue ?? row.sourcePriceValue ?? 0)} onChange={(e) => updateSelectedAddonRow(row, { priceValue: clampNonNegNumber(e.target.value) })} disabled={saving} /><button type="button" className="pricing-v2-price-step" onClick={() => adjustDisplayedPrice(row, false, 1)} disabled={saving} aria-label={`Increase ${row.frameColorAddOn} price by 1 PKR`} title="Increase by PKR 1">+</button></div></td><td><RowCheckbox checked={Boolean(row.active)} onChange={(e) => updateSelectedAddonRow(row, { active: e.target.checked })} disabled={saving} /></td></tr>)}</tbody></table></div>
                 </section>
 
                 <section className="pricing-v2-section card flex flex-col gap-4">

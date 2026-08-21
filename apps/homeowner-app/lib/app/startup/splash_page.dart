@@ -21,9 +21,9 @@ class SplashPage extends StatefulWidget {
 
 class _SplashPageState extends State<SplashPage>
     with SingleTickerProviderStateMixin {
-  static const _seg0 = 'Bids';
+  static const _seg0 = 'Designs';
   static const _seg1 = ' to ';
-  static const _seg2 = 'Projects';
+  static const _seg2 = 'Estimates';
   static const _totalChars = 4 + 4 + 8;
 
   // typing 1000 ms | hold 400 ms | fade 200 ms → total 1 600 ms

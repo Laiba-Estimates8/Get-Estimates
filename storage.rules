@@ -429,13 +429,64 @@ service firebase.storage {
       );
       allow create, update: if isSignedIn() &&
         request.auth.uid == uid &&
-        hasRole('architect') &&
         request.resource != null &&
         request.resource.size <= 20 * 1024 * 1024 &&
         request.resource.contentType.matches('image/.*');
       allow delete: if isSignedIn() && (
         request.auth.uid == uid ||
         isAdminOrSupport()
+      );
+    }
+
+    // Architect profile photos are private to the architect and Office Suite,
+    // while the public profile stores the signed download URL for homeowners.
+    match /architect_profile_images/{uid}/{allPaths=**} {
+      allow read: if isSignedIn() && (
+        request.auth.uid == uid || isAdminOrSupport()
+      );
+      allow create, update: if isSignedIn() &&
+        request.auth.uid == uid &&
+        request.resource != null &&
+        request.resource.size <= 5 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*');
+      allow delete: if isSignedIn() && (
+        request.auth.uid == uid || isAdminOrSupport()
+      );
+    }
+
+    // Portfolio documents are owned by the architect. Homeowners open the
+    // signed download URL saved in the public profile.
+    match /architect_portfolio/{uid}/{allPaths=**} {
+      allow read: if isSignedIn() && (
+        request.auth.uid == uid || isAdminOrSupport()
+      );
+      allow create, update: if isSignedIn() &&
+        request.auth.uid == uid &&
+        hasRole('architect') &&
+        request.resource != null &&
+        request.resource.size <= 20 * 1024 * 1024 &&
+        (
+          request.resource.contentType.matches('application/pdf') ||
+          request.resource.contentType.matches('application/msword') ||
+          request.resource.contentType.matches('application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+        );
+      allow delete: if isSignedIn() && (
+        request.auth.uid == uid || isAdminOrSupport()
+      );
+    }
+
+    match /architect_projects/{uid}/{allPaths=**} {
+      allow read: if isSignedIn() && (
+        request.auth.uid == uid || isAdminOrSupport()
+      );
+      allow create, update: if isSignedIn() &&
+        request.auth.uid == uid &&
+        hasRole('architect') &&
+        request.resource != null &&
+        request.resource.size <= 10 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*');
+      allow delete: if isSignedIn() && (
+        request.auth.uid == uid || isAdminOrSupport()
       );
     }
 

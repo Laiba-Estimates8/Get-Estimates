@@ -2503,6 +2503,47 @@ export async function listProductDrafts(maxItems = 500, options = {}) {
   return draftItems.sort((a, b) => b.updatedAtMs - a.updatedAtMs);
 }
 
+export async function listArchitectDesignDrafts(maxItems = 200) {
+  const snapshot = await getDocs(query(
+    collection(db, "drafts"),
+    where("role", "==", "architect"),
+    limit(Math.max(1, Number(maxItems) || 200)),
+  ));
+  return snapshot.docs
+    .map((draft) => {
+      const data = draft.data() || {};
+      return {
+        id: draft.id,
+        title: String(data.fileName || data.title || "Architect design").trim(),
+        description: String(data.description || data.descriptionText || "").trim(),
+        status: String(data.status || "pending").toLowerCase(),
+        assetUrl: String(data.assetUrl || "").trim(),
+        architectUid: String(data.uid || data.createdBy || "").trim(),
+        ownerRole: String(data.ownerRole || data.role || "architect").trim(),
+        createdAt: data.createdAt,
+        updatedAt: data.updatedAt,
+      };
+    })
+    .sort((a, b) => {
+      const left = a.updatedAt?.toMillis?.() || a.createdAt?.toMillis?.() || 0;
+      const right = b.updatedAt?.toMillis?.() || b.createdAt?.toMillis?.() || 0;
+      return right - left;
+    });
+}
+
+export async function updateArchitectDesignDraftStatus(draftId, status) {
+  const nextStatus = String(status || "").trim().toLowerCase();
+  if (!["pending", "approved", "rejected"].includes(nextStatus)) {
+    throw new Error("Architect design status is invalid.");
+  }
+  await updateDoc(doc(db, "drafts", draftId), {
+    status: nextStatus,
+    reviewedAt: serverTimestamp(),
+    reviewedBy: auth.currentUser?.uid || "",
+    updatedAt: serverTimestamp(),
+  });
+}
+
 export async function countProductDrafts(options = {}) {
   const [allSnapshot, trashSnapshot] = await Promise.all([
     getCountFromServer(collection(db, PRODUCT_DRAFTS_COLLECTION)),

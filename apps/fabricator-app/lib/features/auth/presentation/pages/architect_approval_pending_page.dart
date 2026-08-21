@@ -54,6 +54,15 @@ class _ArchitectApprovalPendingPageState
                       verificationStatus == 'approved') {
                     _openDashboard();
                   }
+                  if (status == 'rejected' ||
+                      verificationStatus == 'rejected') {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (mounted && !_navigated) {
+                        _navigated = true;
+                        context.goNamed(AppRouter.architectVerification);
+                      }
+                    });
+                  }
                   return _buildPendingContent(context);
                 },
               ),

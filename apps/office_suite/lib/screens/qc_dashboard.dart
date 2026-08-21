@@ -714,6 +714,10 @@ class _ArchitectKycCard extends StatelessWidget {
         ? reviewer!.displayName!.trim()
         : 'Office Reviewer';
     final now = FieldValue.serverTimestamp();
+    final userRef = FirebaseFirestore.instance.collection('users').doc(document.id);
+    final userSnapshot = await userRef.get();
+    final workspace = userSnapshot.data()?['architectWorkspace'];
+    final profileComplete = workspace is Map && workspace['profileComplete'] == true;
     final batch = FirebaseFirestore.instance.batch();
     batch.set(document.reference, {
       'status': status,
@@ -726,22 +730,38 @@ class _ArchitectKycCard extends StatelessWidget {
       'updatedAt': now,
     }, SetOptions(merge: true));
     batch.set(
-      FirebaseFirestore.instance.collection('users').doc(document.id),
+      userRef,
       {
         'role': 'architect',
+        'roles': FieldValue.arrayUnion(const ['architect']),
         'accountStatus': status == 'approved' ? 'approved' : 'verification_rejected',
         'verificationStatus': status,
         'updatedAt': now,
       },
       SetOptions(merge: true),
     );
-    if (status == 'approved') {
-      batch.set(
-        FirebaseFirestore.instance.collection('architect_public_profiles').doc(document.id),
-        {'verificationStatus': 'approved', 'updatedAt': now},
-        SetOptions(merge: true),
-      );
-    }
+    batch.set(FirebaseFirestore.instance.collection('architect_public_profiles').doc(document.id), {
+      'uid': document.id,
+      'role': 'architect',
+      'verificationStatus': status,
+      'profileComplete': profileComplete,
+      'updatedAt': now,
+    }, SetOptions(merge: true));
+    batch.set(FirebaseFirestore.instance.collection('notifications').doc(), {
+      'targetUserId': document.id,
+      'recipientUid': document.id,
+      'type': 'architect_verification',
+      'action': status == 'approved' ? 'architect_approved' : 'architect_rejected',
+      'title': status == 'approved' ? 'Congratulations — your profile is approved!' : 'Architect profile review update',
+      'body': status == 'approved'
+          ? 'Welcome to Get Estimates! Your architect profile is approved. Complete your profile, add your portfolio, and start connecting with homeowners.'
+          : 'Your architect verification needs attention. Please review your details and submit again.',
+      'isRead': false,
+      'read': false,
+      'createdAt': now,
+      'senderRole': 'office',
+      'role': 'architect',
+    });
     await batch.commit();
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(

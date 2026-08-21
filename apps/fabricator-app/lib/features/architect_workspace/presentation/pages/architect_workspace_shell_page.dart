@@ -3,8 +3,16 @@ import 'package:app/features/architect_workspace/data/architect_inquiry.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_dashboard_page.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_profile_page.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_projects_page.dart';
+import 'package:app/features/architect_workspace/presentation/pages/architect_design_library_page.dart';
+import 'package:app/features/architect_workspace/presentation/pages/architect_portfolio_studio_page.dart';
+import 'package:app/features/architect_workspace/presentation/pages/architect_services_rates_page.dart';
+import 'package:app/features/architect_workspace/presentation/pages/architect_settings_page.dart';
+import 'package:app/features/architect_workspace/presentation/pages/architect_motion.dart';
+import 'package:app/core/router/route_names.dart';
+import 'package:app/core/storage/local_storage_service.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:go_router/go_router.dart';
 
 class ArchitectWorkspaceShellPage extends StatefulWidget {
   const ArchitectWorkspaceShellPage({super.key});
@@ -28,6 +36,20 @@ class _ArchitectWorkspaceShellPageState
       const _ArchitectLeadsPage(),
       const ArchitectProjectsPage(),
       const ArchitectProfilePage(),
+      ArchitectPortfolioStudioPage(
+        onBack: () => setState(() => _selectedIndex = 0),
+      ),
+      ArchitectDesignLibraryPage(
+        onBack: () => setState(() => _selectedIndex = 0),
+      ),
+      ArchitectServicesRatesPage(
+        onBack: () => setState(() => _selectedIndex = 0),
+      ),
+      ArchitectSettingsPage(
+        onBack: () => setState(() => _selectedIndex = 0),
+        onOpenProfile: () => setState(() => _selectedIndex = 3),
+        onSignOut: _signOut,
+      ),
     ];
 
     return Scaffold(
@@ -40,12 +62,46 @@ class _ArchitectWorkspaceShellPageState
           setState(() => _selectedIndex = index);
         },
       ),
-      body: IndexedStack(index: _selectedIndex, children: pages),
-      bottomNavigationBar: _ArchitectBottomNav(
-        selectedIndex: _selectedIndex,
-        onSelected: (index) => setState(() => _selectedIndex = index),
+      body: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 360),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(.035, 0),
+              end: Offset.zero,
+            ).animate(animation),
+            child: child,
+          ),
+        ),
+        child: KeyedSubtree(
+          key: ValueKey(_selectedIndex),
+          child: ArchitectReveal(
+            duration: const Duration(milliseconds: 480),
+            distance: 12,
+            child: IndexedStack(index: _selectedIndex, children: pages),
+          ),
+        ),
       ),
+      // Drawer tools are full-screen workspaces. Keeping the primary tab bar
+      // visible there makes the layout feel stacked and leaves too little
+      // breathing room for the actual tool content.
+      bottomNavigationBar: _selectedIndex >= 4
+          ? null
+          : _ArchitectBottomNav(
+              selectedIndex: _selectedIndex,
+              onSelected: (index) => setState(() => _selectedIndex = index),
+            ),
     );
+  }
+
+  Future<void> _signOut() async {
+    await FirebaseAuth.instance.signOut();
+    await LocalStorageService.instance.setIsLoggedIn(false);
+    if (!mounted) return;
+    context.go(RouteNames.loginSignupOne);
   }
 }
 
@@ -68,42 +124,50 @@ class _ArchitectDrawer extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
           children: [
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                gradient: AppColors.primaryGrGradient,
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x1A0F172A),
-                    blurRadius: 16,
-                    offset: Offset(0, 6),
-                  ),
-                ],
-              ),
-              child: const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  CircleAvatar(
-                    radius: 27,
-                    backgroundColor: Color(0xFFEAF4EF),
-                    child: Icon(Icons.architecture, color: Color(0xFF3F7F62)),
-                  ),
-                  SizedBox(height: 16),
-                  Text(
-                    'Architect workspace',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
+            ArchitectReveal(
+              duration: const Duration(milliseconds: 520),
+              distance: 12,
+              child: Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  gradient: AppColors.primaryGrGradient,
+                  borderRadius: BorderRadius.circular(24),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x1A0F172A),
+                      blurRadius: 16,
+                      offset: Offset(0, 6),
                     ),
-                  ),
-                  SizedBox(height: 5),
-                  Text(
-                    'Shape your studio. Attract better projects.',
-                    style: TextStyle(color: Color(0xFFD8E9DF), fontSize: 12),
-                  ),
-                ],
+                  ],
+                ),
+                child: const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CircleAvatar(
+                      radius: 27,
+                      backgroundColor: Color(0xFFEAF4EF),
+                      child: Icon(
+                        Icons.architecture_rounded,
+                        color: Color(0xFF3F7F62),
+                        size: 30,
+                      ),
+                    ),
+                    SizedBox(height: 16),
+                    Text(
+                      'Architect workspace',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    SizedBox(height: 5),
+                    Text(
+                      'Shape your studio. Attract better projects.',
+                      style: TextStyle(color: Color(0xFFD8E9DF), fontSize: 12),
+                    ),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 22),
@@ -123,25 +187,6 @@ class _ArchitectDrawer extends StatelessWidget {
               selected: selectedIndex == 0,
               onTap: () => onSelected(0),
             ),
-            _DrawerItem(
-              icon: Icons.inbox_outlined,
-              label: 'Homeowner leads',
-              selected: selectedIndex == 1,
-              onTap: () => onSelected(1),
-              badge: '5',
-            ),
-            _DrawerItem(
-              icon: Icons.folder_outlined,
-              label: 'My projects',
-              selected: selectedIndex == 2,
-              onTap: () => onSelected(2),
-            ),
-            _DrawerItem(
-              icon: Icons.person_outline,
-              label: 'Architect profile',
-              selected: selectedIndex == 3,
-              onTap: () => onSelected(3),
-            ),
             const SizedBox(height: 18),
             Divider(color: AppColors.borderFor(context)),
             const SizedBox(height: 8),
@@ -158,39 +203,61 @@ class _ArchitectDrawer extends StatelessWidget {
             _DrawerItem(
               icon: Icons.photo_library_outlined,
               label: 'Portfolio studio',
-              onTap: () => _showMessage(context, 'Portfolio studio'),
+              selected: selectedIndex == 4,
+              onTap: () => onSelected(4),
             ),
             _DrawerItem(
               icon: Icons.design_services_outlined,
               label: 'Design library',
-              onTap: () => _showMessage(context, 'Design library'),
+              selected: selectedIndex == 5,
+              onTap: () => onSelected(5),
             ),
             _DrawerItem(
               icon: Icons.auto_awesome_outlined,
               label: 'Services & rates',
-              onTap: () => _showMessage(context, 'Services & rates'),
+              selected: selectedIndex == 6,
+              onTap: () => onSelected(6),
             ),
             _DrawerItem(
               icon: Icons.settings_outlined,
               label: 'Settings',
-              onTap: () => _showMessage(context, 'Settings'),
+              selected: selectedIndex == 7,
+              onTap: () => onSelected(7),
             ),
-            const SizedBox(height: 12),
-            Text(
-              'Your architect profile is synced locally with this workspace.',
-              style: TextStyle(color: muted, fontSize: 11, height: 1.35),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceFor(context),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.borderFor(context)),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.auto_awesome_rounded,
+                    size: 18,
+                    color: AppColors.primaryGrEnd,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Build a profile that feels as considered as your work.',
+                      style: TextStyle(
+                        color: muted,
+                        fontSize: 11,
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
       ),
     );
-  }
-
-  void _showMessage(BuildContext context, String label) {
-    Navigator.of(context).pop();
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text('$label will be available here.')));
   }
 }
 
@@ -200,14 +267,12 @@ class _DrawerItem extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.selected = false,
-    this.badge,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
   final bool selected;
-  final String? badge;
 
   @override
   Widget build(BuildContext context) {
@@ -231,23 +296,6 @@ class _DrawerItem extends StatelessWidget {
             fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
           ),
         ),
-        trailing: badge == null
-            ? null
-            : Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppColors.primaryGrStart,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  badge!,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
       ),
     );
   }
@@ -338,68 +386,70 @@ class _ArchitectLeadsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
     return SafeArea(
-      child: StreamBuilder<List<ArchitectInquiry>>(
-        stream: ArchitectInquiryRepository.instance.watchArchitectInquiries(
-          uid,
+      child: ArchitectReveal(
+        child: StreamBuilder<List<ArchitectInquiry>>(
+          stream: ArchitectInquiryRepository.instance.watchArchitectInquiries(
+            uid,
+          ),
+          builder: (context, snapshot) {
+            final leads = snapshot.data ?? const <ArchitectInquiry>[];
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(20, 22, 20, 28),
+              children: [
+                Text(
+                  'Homeowner leads',
+                  style: TextStyle(
+                    color: AppColors.textFor(context),
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Review project briefs and respond to the right opportunities.',
+                  style: TextStyle(color: AppColors.mutedFor(context)),
+                ),
+                const SizedBox(height: 22),
+                if (snapshot.hasError)
+                  const Text('Leads could not be loaded. Please try again.'),
+                if (!snapshot.hasError && leads.isEmpty)
+                  const Card(
+                    child: Padding(
+                      padding: EdgeInsets.all(22),
+                      child: Text(
+                        'No homeowner inquiries yet. New requests will appear here automatically.',
+                      ),
+                    ),
+                  ),
+                for (final lead in leads)
+                  Card(
+                    child: ListTile(
+                      onTap: () => _openInquiry(context, lead),
+                      leading: const CircleAvatar(
+                        backgroundColor: Color(0xFFEAF4EF),
+                        child: Icon(
+                          Icons.person_outline,
+                          color: Color(0xFF4F9672),
+                        ),
+                      ),
+                      title: Text(lead.homeownerName),
+                      subtitle: Text(
+                        '${lead.projectTitle} · ${lead.location.isEmpty ? 'Location not provided' : lead.location}',
+                      ),
+                      trailing: Text(
+                        lead.status,
+                        style: const TextStyle(
+                          color: Color(0xFF4F9672),
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
-        builder: (context, snapshot) {
-          final leads = snapshot.data ?? const <ArchitectInquiry>[];
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(20, 22, 20, 28),
-            children: [
-              Text(
-                'Homeowner leads',
-                style: TextStyle(
-                  color: AppColors.textFor(context),
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Review project briefs and respond to the right opportunities.',
-                style: TextStyle(color: AppColors.mutedFor(context)),
-              ),
-              const SizedBox(height: 22),
-              if (snapshot.hasError)
-                const Text('Leads could not be loaded. Please try again.'),
-              if (!snapshot.hasError && leads.isEmpty)
-                const Card(
-                  child: Padding(
-                    padding: EdgeInsets.all(22),
-                    child: Text(
-                      'No homeowner inquiries yet. New requests will appear here automatically.',
-                    ),
-                  ),
-                ),
-              for (final lead in leads)
-                Card(
-                  child: ListTile(
-                    onTap: () => _openInquiry(context, lead),
-                    leading: const CircleAvatar(
-                      backgroundColor: Color(0xFFEAF4EF),
-                      child: Icon(
-                        Icons.person_outline,
-                        color: Color(0xFF4F9672),
-                      ),
-                    ),
-                    title: Text(lead.homeownerName),
-                    subtitle: Text(
-                      '${lead.projectTitle} · ${lead.location.isEmpty ? 'Location not provided' : lead.location}',
-                    ),
-                    trailing: Text(
-                      lead.status,
-                      style: const TextStyle(
-                        color: Color(0xFF4F9672),
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          );
-        },
       ),
     );
   }
