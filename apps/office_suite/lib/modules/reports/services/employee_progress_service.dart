@@ -45,7 +45,9 @@ class EmployeeProgressService {
       controller.add(
         _buildSnapshot(
           month: month,
-          users: users.docs,
+          users: users.docs
+              .where((doc) => !isExcludedFromPayroll(doc.data()))
+              .toList(growable: false),
           attendanceDocs: attendance.docs
               .where(
                 (doc) => payrollAttendanceRecordIsInRange(
@@ -117,7 +119,9 @@ class EmployeeProgressService {
 
     return _buildSnapshot(
       month: month,
-      users: results[0].docs,
+      users: results[0].docs
+          .where((doc) => !isExcludedFromPayroll(doc.data()))
+          .toList(growable: false),
       attendanceDocs: results[1].docs
           .where(
             (doc) => payrollAttendanceRecordIsInRange(
