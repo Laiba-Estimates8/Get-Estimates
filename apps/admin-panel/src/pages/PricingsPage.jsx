@@ -85,14 +85,14 @@ function PriceAdjustmentControls({ scopeLabel, rowCount, disabled, onApply }) {
 
   function applyAdjustment() {
     const parsedAmount = Number(String(amount).trim());
-    if (!Number.isFinite(parsedAmount) || parsedAmount === 0) {
-      setValidationError("Enter a non-zero percentage, such as -30 for a discount.");
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0 || parsedAmount > 100) {
+      setValidationError("Enter a discount percentage from 1 to 100.");
       return;
     }
     onApply({
-      direction: parsedAmount < 0 ? "decrease" : "increase",
+      direction: "decrease",
       mode: "percentage",
-      amount: Math.abs(parsedAmount),
+      amount: parsedAmount,
     });
     setAmount("");
     setValidationError("");
@@ -101,7 +101,7 @@ function PriceAdjustmentControls({ scopeLabel, rowCount, disabled, onApply }) {
   return (
     <div className="grid gap-3 border-y border-[var(--admin-border-soft)] bg-[var(--admin-bg-deep)]/55 px-4 py-4 md:grid-cols-[minmax(200px,1fr)_minmax(220px,1fr)_auto] md:items-end">
       <label className="grid gap-1">
-        <span className="text-sm font-medium text-[var(--admin-text-muted)]">Percentage (+/-)</span>
+        <span className="text-sm font-medium text-[var(--admin-text-muted)]">Discount percentage</span>
         <input
           className="input"
           type="number"
@@ -109,7 +109,9 @@ function PriceAdjustmentControls({ scopeLabel, rowCount, disabled, onApply }) {
           inputMode="decimal"
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
-          placeholder="e.g. -30 for discount"
+          min="1"
+          max="100"
+          placeholder="e.g. 30"
           disabled={disabled}
         />
         {validationError ? <span className="text-xs font-medium text-red-600">{validationError}</span> : null}
