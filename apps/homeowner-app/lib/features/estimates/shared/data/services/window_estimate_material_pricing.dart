@@ -1,6 +1,7 @@
 import 'package:app/features/estimates/shared/domain/support/aluminum_glass_color_options.dart';
 import 'package:app/features/estimates/shared/domain/support/upvc_material_origin_options.dart';
 import 'package:app/features/estimates/shared/data/services/material_pricing_service.dart';
+import 'package:app/shared/presentation/feet_inches_converter.dart';
 
 /// Resolves window estimate rows + admin [MaterialPricingDoc] into PKR totals.
 class WindowEstimateMaterialPricing {
@@ -22,11 +23,11 @@ class WindowEstimateMaterialPricing {
   static const _glassColors8mm = ['Clear', 'Brown', 'Green', 'Blue', 'Grey'];
 
   static double parseFeet(String raw) {
-    final cleaned = raw.trim().toLowerCase().replaceAll('ft', '');
-    final match = RegExp(r'(\d+(\.\d+)?)').firstMatch(cleaned);
-    final value = match == null ? null : double.tryParse(match.group(1)!);
-    if (value == null || value <= 0) return 0;
-    return value;
+    // Normalize legacy working-drawing values before pricing. A bare `126`
+    // from an inch-based drawing must be 10.5ft, not 126ft.
+    final normalized = FeetInchesConverter.normalizeWindowDimension(raw);
+    final value = FeetInchesConverter.parseFeet(normalized);
+    return value > 0 ? value : 0;
   }
 
   static double areaSqFt(Map<String, dynamic> w) {

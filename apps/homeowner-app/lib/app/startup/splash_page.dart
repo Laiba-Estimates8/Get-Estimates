@@ -24,7 +24,9 @@ class _SplashPageState extends State<SplashPage>
   static const _seg0 = 'Designs';
   static const _seg1 = ' to ';
   static const _seg2 = 'Estimates';
-  static const _totalChars = 4 + 4 + 8;
+  // Keep the typewriter count tied to the actual copy so the full
+  // “Designs to Estimates” phrase is rendered before the fade begins.
+  static const _totalChars = _seg0.length + _seg1.length + _seg2.length;
 
   // typing 1000 ms | hold 400 ms | fade 200 ms → total 1 600 ms
   // Shortened for snappier startup while keeping smooth timing.

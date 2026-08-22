@@ -201,10 +201,8 @@ class _HomeOwnerWindowEstimateDetailsPageState
   }
 
   double? _parsePositiveNumber(String raw) {
-    final cleaned = raw.trim().toLowerCase().replaceAll('ft', '');
-    final match = RegExp(r'(\d+(\.\d+)?)').firstMatch(cleaned);
-    final value = match == null ? null : double.tryParse(match.group(1)!);
-    if (value == null || value <= 0) return null;
+    final value = FeetInchesConverter.parseFeet(raw);
+    if (value <= 0) return null;
     return value;
   }
 
@@ -939,7 +937,7 @@ class _HomeOwnerWindowEstimateDetailsPageState
           _heading(data, 'Enter Window Dimensions'),
           SizedBox(height: data.sy(16)),
           Text(
-            'Enter dimensions in feet and inches',
+            'Enter dimensions in feet',
             style: TextStyle(
               color: Theme.of(context).brightness == Brightness.dark
                   ? AppColors.darkText
@@ -1563,6 +1561,42 @@ class _HomeOwnerWindowEstimateDetailsPageState
             ),
           ),
         ),
+        SizedBox(width: data.sx(10)),
+        Expanded(
+          child: SizedBox(
+            height: data.sy(49).clamp(46.0, 50.0),
+            child: TextField(
+              controller: inchesController,
+              keyboardType: TextInputType.number,
+              inputFormatters: <TextInputFormatter>[
+                FilteringTextInputFormatter.digitsOnly,
+              ],
+              onChanged: (_) {
+                onFeetInchesChanged?.call();
+                _persistActiveDraftFromInputs();
+                if (_highlightMissing.isNotEmpty) _recomputeMissingHighlights();
+              },
+              decoration: InputDecoration(
+                hintText: 'Inches',
+                contentPadding: EdgeInsets.symmetric(horizontal: data.sx(16)),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(data.sr(14)),
+                  borderSide: BorderSide(
+                    color: showError
+                        ? const Color(0xFFD13E3E)
+                        : (isDark
+                              ? AppColors.darkBorder
+                              : const Color(0xFFD7D7D7)),
+                  ),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(data.sr(14)),
+                  borderSide: const BorderSide(color: Color(0xFF4C8F70)),
+                ),
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -1749,8 +1783,12 @@ class _WindowEstimateDraft {
       windowName: (json['window_name'] ?? defaults.windowName).toString(),
       windowTypeId: (json['window_type_id'] ?? defaults.windowTypeId)
           .toString(),
-      width: (json['width'] ?? defaults.width).toString(),
-      height: (json['height'] ?? defaults.height).toString(),
+      width: FeetInchesConverter.normalizeWindowDimension(
+        (json['width'] ?? defaults.width).toString(),
+      ),
+      height: FeetInchesConverter.normalizeWindowDimension(
+        (json['height'] ?? defaults.height).toString(),
+      ),
       glazingIndex: glazingIndex,
       isGeorgianBarEnabled: isGeorgianBar,
       georgianBarDesignIndex: georgianDesign,
