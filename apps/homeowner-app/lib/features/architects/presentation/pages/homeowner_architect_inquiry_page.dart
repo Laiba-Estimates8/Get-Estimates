@@ -53,6 +53,7 @@ class _HomeownerArchitectInquiryPageState
         leading: IconButton(
           tooltip: 'Back',
           onPressed: _sending ? null : () => Navigator.maybePop(context),
+          color: _inquiryGreen,
           icon: const Icon(Icons.arrow_back_rounded, color: _inquiryInk),
         ),
         title: const Text(
@@ -120,6 +121,7 @@ class _HomeownerArchitectInquiryPageState
                   onPressed: _sending ? null : () => _send(architectUid),
                   style: FilledButton.styleFrom(
                     backgroundColor: _inquiryGreen,
+                    foregroundColor: Colors.white,
                     disabledBackgroundColor: _inquiryGreen.withOpacity(.45),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(17),

@@ -35,6 +35,7 @@ class _HomeownerPortfolioPdfViewerPageState
         leading: IconButton(
           tooltip: 'Close document',
           onPressed: () => Navigator.of(context).maybePop(),
+          color: _pdfGreen,
           icon: const Icon(Icons.arrow_back_rounded, color: _pdfInk),
         ),
         title: Text(
@@ -105,7 +106,10 @@ class _HomeownerPortfolioPdfViewerPageState
             const SizedBox(height: 20),
             FilledButton(
               onPressed: () => Navigator.of(context).maybePop(false),
-              style: FilledButton.styleFrom(backgroundColor: _pdfGreen),
+              style: FilledButton.styleFrom(
+                backgroundColor: _pdfGreen,
+                foregroundColor: Colors.white,
+              ),
               child: const Text('Go back'),
             ),
           ],

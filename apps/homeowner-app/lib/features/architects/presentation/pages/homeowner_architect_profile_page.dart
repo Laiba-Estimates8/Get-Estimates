@@ -37,6 +37,7 @@ class HomeownerArchitectProfilePage extends StatelessWidget {
             onPressed: architectUid.isEmpty
                 ? null
                 : () => _shareProfile(context, architectUid),
+            color: _architectGreen,
             icon: const Icon(Icons.share_outlined),
           ),
         ],
@@ -240,6 +241,7 @@ class HomeownerArchitectProfilePage extends StatelessWidget {
                           ? IconButton(
                               tooltip: 'Open portfolio document',
                               icon: const Icon(Icons.open_in_new),
+                              color: _architectGreen,
                               onPressed: () =>
                                   _openDocument(context, item['documentUrl']!),
                             )
@@ -255,6 +257,7 @@ class HomeownerArchitectProfilePage extends StatelessWidget {
                 icon: const Icon(Icons.chat_bubble_outline),
                 style: FilledButton.styleFrom(
                   backgroundColor: _architectGreen,
+                  foregroundColor: Colors.white,
                   minimumSize: const Size.fromHeight(56),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(18),
