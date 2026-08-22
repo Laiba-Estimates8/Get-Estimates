@@ -12,7 +12,9 @@ const _profileMuted = Color(0xFF5F7380);
 const _profileBorder = Color(0xFFDCE7EE);
 
 class ArchitectProfilePage extends StatefulWidget {
-  const ArchitectProfilePage({super.key});
+  const ArchitectProfilePage({super.key, this.onUploadDesign});
+
+  final VoidCallback? onUploadDesign;
 
   @override
   State<ArchitectProfilePage> createState() => _ArchitectProfilePageState();
@@ -640,7 +642,7 @@ class _ArchitectProfilePageState extends State<ArchitectProfilePage> {
                       ],
                     ),
                     TextButton.icon(
-                      onPressed: _uploadDesign,
+                      onPressed: widget.onUploadDesign ?? _uploadDesign,
                       icon: const Icon(Icons.upload_file_outlined, size: 18),
                       label: const Text('Upload'),
                     ),

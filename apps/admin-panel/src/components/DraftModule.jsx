@@ -9,7 +9,6 @@ import {
   uploadProductDraftImage,
 } from "../firebase/services";
 import ProductPreviewDescription from "./ProductPreviewDescription.jsx";
-import ArchitectDesignDraftsReview from "./ArchitectDesignDraftsReview.jsx";
 import RichDescriptionEditor from "./RichDescriptionEditor.jsx";
 import {
   HOMEOWNER_PROMOTED_CATEGORIES,
@@ -804,11 +803,11 @@ export default function DraftModule() {
 
       if (publishImmediate) {
         // Update draft with new data first, then publish
-        await updateProductDraft(editItem.sourceDocId, patch);
-        await publishProductDraft(editItem.sourceDocId);
+        await updateProductDraft(editItem.sourceDocId, patch, { sourceCollection: editItem.sourceCollection });
+        await publishProductDraft(editItem.sourceDocId, { sourceCollection: editItem.sourceCollection });
       } else {
         // Just update the draft
-        await updateProductDraft(editItem.sourceDocId, patch);
+        await updateProductDraft(editItem.sourceDocId, patch, { sourceCollection: editItem.sourceCollection });
       }
 
       setSuccessMsg(
@@ -855,7 +854,7 @@ export default function DraftModule() {
     setError("");
     setSuccessMsg("");
     try {
-      await publishProductDraft(item.sourceDocId);
+      await publishProductDraft(item.sourceDocId, { sourceCollection: item.sourceCollection });
       draftLoadGenerationRef.current += 1;
       setItems((current) => current.filter((row) => row.sourceDocId !== item.sourceDocId));
       setTotalDraftCount((count) => (typeof count === "number" ? Math.max(0, count - 1) : count));
@@ -893,7 +892,9 @@ export default function DraftModule() {
       const concurrency = 3;
       for (let i = 0; i < rows.length; i += concurrency) {
         const chunk = rows.slice(i, i + concurrency);
-        const results = await Promise.allSettled(chunk.map((row) => publishProductDraft(row.sourceDocId)));
+        const results = await Promise.allSettled(
+          chunk.map((row) => publishProductDraft(row.sourceDocId, { sourceCollection: row.sourceCollection })),
+        );
         for (let resultIndex = 0; resultIndex < results.length; resultIndex += 1) {
           const result = results[resultIndex];
           if (result.status === "fulfilled") {
@@ -939,7 +940,10 @@ export default function DraftModule() {
       for (let i = 0; i < rows.length; i += concurrency) {
         const chunk = rows.slice(i, i + concurrency);
         const results = await Promise.allSettled(
-          chunk.map((row) => moveProductDraftToTrash(row.sourceDocId, { previousStatus: row.status || "draft" })),
+          chunk.map((row) => moveProductDraftToTrash(row.sourceDocId, {
+            previousStatus: row.status || "draft",
+            sourceCollection: row.sourceCollection,
+          })),
         );
         for (let resultIndex = 0; resultIndex < results.length; resultIndex += 1) {
           const result = results[resultIndex];
@@ -979,7 +983,10 @@ export default function DraftModule() {
     setError("");
     setSuccessMsg("");
     try {
-      await moveProductDraftToTrash(item.sourceDocId, { previousStatus: item.status || "draft" });
+      await moveProductDraftToTrash(item.sourceDocId, {
+        previousStatus: item.status || "draft",
+        sourceCollection: item.sourceCollection,
+      });
       draftLoadGenerationRef.current += 1;
       setItems((current) => current.filter((row) => row.sourceDocId !== item.sourceDocId));
       setTotalDraftCount((count) => (typeof count === "number" ? Math.max(0, count - 1) : count));
@@ -1136,8 +1143,6 @@ export default function DraftModule() {
         </div>
       )}
 
-      <ArchitectDesignDraftsReview />
-
       {/* Filter and Search Bar */}
       <div className="draft-luxury-filter grid grid-cols-1 gap-4 rounded-[22px] border p-4 ring-1 ring-black/[0.025] md:grid-cols-[minmax(0,1.35fr)_minmax(220px,0.75fr)_auto]">
         <div className="relative min-w-0">
@@ -1286,6 +1291,11 @@ export default function DraftModule() {
                 <div className="absolute top-3 left-3 bg-amber-500 text-black text-[10px] font-extrabold uppercase px-2 py-1 rounded-md tracking-wider shadow-md">
                   Draft
                 </div>
+                {item.isArchitectDesign ? (
+                  <div className="absolute top-3 left-[70px] rounded-md bg-emerald-100 px-2 py-1 text-[10px] font-extrabold uppercase tracking-wider text-emerald-800 shadow-sm">
+                    Architect
+                  </div>
+                ) : null}
                 {Array.isArray(item.galleryImageUrls) && item.galleryImageUrls.length > 1 ? (
                   <div className="absolute bottom-3 left-3 rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm">
                     {item.galleryImageUrls.length} photos

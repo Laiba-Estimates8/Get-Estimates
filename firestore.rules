@@ -1088,12 +1088,51 @@ service cloud.firestore {
       allow read: if isSignedIn() && (
         isAdminOrSupport() ||
         isEmailSuperAdmin() ||
-        isMagCatalogStaff()
+        isMagCatalogStaff() ||
+        (
+          resource.data.uid == request.auth.uid &&
+          resource.data.role == 'architect' &&
+          resource.data.ownerRole == 'architect' &&
+          resource.data.type == 'architect_design'
+        )
       );
-      allow create, update, delete: if isSignedIn() && (
+      allow create: if isSignedIn() && (
         isAdminOrSupport() ||
         isEmailSuperAdmin() ||
-        isMagCatalogStaff()
+        isMagCatalogStaff() ||
+        (
+          request.resource.data.uid == request.auth.uid &&
+          request.resource.data.role == 'architect' &&
+          request.resource.data.ownerRole == 'architect' &&
+          request.resource.data.type == 'architect_design' &&
+          request.resource.data.description is string &&
+          request.resource.data.description.size() > 0
+        )
+      );
+      allow update: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isEmailSuperAdmin() ||
+        isMagCatalogStaff() ||
+        (
+          resource.data.uid == request.auth.uid &&
+          request.resource.data.uid == request.auth.uid &&
+          request.resource.data.role == 'architect' &&
+          request.resource.data.ownerRole == 'architect' &&
+          request.resource.data.type == 'architect_design' &&
+          request.resource.data.description is string &&
+          request.resource.data.description.size() > 0
+        )
+      );
+      allow delete: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isEmailSuperAdmin() ||
+        isMagCatalogStaff() ||
+        (
+          resource.data.uid == request.auth.uid &&
+          resource.data.role == 'architect' &&
+          resource.data.ownerRole == 'architect' &&
+          resource.data.type == 'architect_design'
+        )
       );
     }
 
@@ -1104,7 +1143,8 @@ service cloud.firestore {
       allow read: if isSignedIn() && (
         resource.data.uid == request.auth.uid ||
         isAdminOrSupport() ||
-        isEmailSuperAdmin()
+        isEmailSuperAdmin() ||
+        isAdminPanelUserProfile()
       );
       allow create: if isSignedIn() &&
         request.resource.data.uid == request.auth.uid &&
@@ -1115,13 +1155,38 @@ service cloud.firestore {
         request.resource.data.description.size() > 0 &&
         hasRole('architect');
       allow update: if isSignedIn() &&
-        resource.data.uid == request.auth.uid &&
-        request.resource.data.uid == request.auth.uid &&
-        request.resource.data.role == 'architect' &&
-        request.resource.data.ownerRole == 'architect' &&
-        request.resource.data.description is string &&
-        request.resource.data.description.size() > 0 &&
-        request.resource.data.type == 'architect_design';
+        (
+          (
+            resource.data.uid == request.auth.uid &&
+            request.resource.data.uid == request.auth.uid &&
+            request.resource.data.role == 'architect' &&
+            request.resource.data.ownerRole == 'architect' &&
+            request.resource.data.description is string &&
+            request.resource.data.description.size() > 0 &&
+            request.resource.data.type == 'architect_design'
+          ) ||
+          (
+            (
+              isAdminOrSupport() ||
+              isEmailSuperAdmin() ||
+              isMagCatalogStaff() ||
+              isAdminPanelUserProfile()
+            ) &&
+            resource.data.role == 'architect' &&
+            resource.data.ownerRole == 'architect' &&
+            resource.data.type == 'architect_design' &&
+            request.resource.data.role == 'architect' &&
+            request.resource.data.ownerRole == 'architect' &&
+            request.resource.data.type == 'architect_design' &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status',
+              'reviewedAt',
+              'reviewedBy',
+              'updatedAt'
+            ]) &&
+            request.resource.data.status in ['pending', 'approved', 'rejected', 'trash']
+          )
+        );
       allow delete: if isSignedIn() &&
         resource.data.uid == request.auth.uid;
     }
@@ -1150,6 +1215,31 @@ service cloud.firestore {
         isAdminOrSupport() ||
         isEmailSuperAdmin()
       );
+    }
+
+    // Shared homeowner/architect conversation for each inquiry. The parent
+    // inquiry remains the source of truth for participant access.
+    match /architect_inquiries/{inquiryId}/messages/{messageId} {
+      function inquiryParticipant() {
+        return isSignedIn() && exists(
+          /databases/$(database)/documents/architect_inquiries/$(inquiryId)
+        ) && (
+          get(
+            /databases/$(database)/documents/architect_inquiries/$(inquiryId)
+          ).data.homeownerUid == request.auth.uid ||
+          get(
+            /databases/$(database)/documents/architect_inquiries/$(inquiryId)
+          ).data.architectUid == request.auth.uid
+        );
+      }
+
+      allow read: if inquiryParticipant() || isAdminOrSupport() || isEmailSuperAdmin();
+      allow create: if inquiryParticipant() &&
+        request.resource.data.senderId == request.auth.uid &&
+        request.resource.data.senderRole in ['homeowner', 'architect'] &&
+        request.resource.data.text is string &&
+        request.resource.data.text.size() > 0;
+      allow update, delete: if false;
     }
 
     // Architect KYC submissions follow the same owner-to-reviewer pattern as

@@ -7,6 +7,8 @@ import 'package:app/features/architect_workspace/presentation/pages/architect_de
 import 'package:app/features/architect_workspace/presentation/pages/architect_portfolio_studio_page.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_services_rates_page.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_settings_page.dart';
+import 'package:app/features/architect_workspace/presentation/pages/architect_inquiry_chat_sheet.dart';
+import 'package:app/features/architect_workspace/presentation/pages/architect_design_upload_page.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_motion.dart';
 import 'package:app/core/router/route_names.dart';
 import 'package:app/core/storage/local_storage_service.dart';
@@ -35,12 +37,15 @@ class _ArchitectWorkspaceShellPageState
       ),
       const _ArchitectLeadsPage(),
       const ArchitectProjectsPage(),
-      const ArchitectProfilePage(),
+      ArchitectProfilePage(
+        onUploadDesign: () => setState(() => _selectedIndex = 8),
+      ),
       ArchitectPortfolioStudioPage(
         onBack: () => setState(() => _selectedIndex = 0),
       ),
       ArchitectDesignLibraryPage(
         onBack: () => setState(() => _selectedIndex = 0),
+        onUpload: () => setState(() => _selectedIndex = 8),
       ),
       ArchitectServicesRatesPage(
         onBack: () => setState(() => _selectedIndex = 0),
@@ -49,6 +54,10 @@ class _ArchitectWorkspaceShellPageState
         onBack: () => setState(() => _selectedIndex = 0),
         onOpenProfile: () => setState(() => _selectedIndex = 3),
         onSignOut: _signOut,
+      ),
+      ArchitectDesignUploadPage(
+        onBack: () => setState(() => _selectedIndex = 5),
+        onUploaded: () => setState(() => _selectedIndex = 5),
       ),
     ];
 
@@ -211,6 +220,12 @@ class _ArchitectDrawer extends StatelessWidget {
               label: 'Design library',
               selected: selectedIndex == 5,
               onTap: () => onSelected(5),
+            ),
+            _DrawerItem(
+              icon: Icons.add_photo_alternate_outlined,
+              label: 'Upload design',
+              selected: selectedIndex == 8,
+              onTap: () => onSelected(8),
             ),
             _DrawerItem(
               icon: Icons.auto_awesome_outlined,
@@ -424,7 +439,9 @@ class _ArchitectLeadsPage extends StatelessWidget {
                 for (final lead in leads)
                   Card(
                     child: ListTile(
-                      onTap: () => _openInquiry(context, lead),
+                      // Open the conversation directly. Leads no longer stop
+                      // at an intermediate details sheet before messaging.
+                      onTap: () => showArchitectInquiryChat(context, lead),
                       leading: const CircleAvatar(
                         backgroundColor: Color(0xFFEAF4EF),
                         child: Icon(
@@ -449,47 +466,6 @@ class _ArchitectLeadsPage extends StatelessWidget {
               ],
             );
           },
-        ),
-      ),
-    );
-  }
-
-  Future<void> _openInquiry(BuildContext context, ArchitectInquiry lead) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              lead.projectTitle,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 8),
-            Text('${lead.homeownerName} · ${lead.projectType}'),
-            if (lead.areaSqFt != null) Text('${lead.areaSqFt} sq. ft.'),
-            const SizedBox(height: 12),
-            Text(
-              lead.description.isEmpty
-                  ? 'No additional brief provided.'
-                  : lead.description,
-            ),
-            const SizedBox(height: 18),
-            FilledButton.icon(
-              onPressed: () async {
-                await ArchitectInquiryRepository.instance.updateStatus(
-                  inquiryId: lead.id,
-                  status: 'responded',
-                );
-                if (sheetContext.mounted) Navigator.of(sheetContext).pop();
-              },
-              icon: const Icon(Icons.reply_outlined),
-              label: const Text('Mark as responded'),
-            ),
-          ],
         ),
       ),
     );

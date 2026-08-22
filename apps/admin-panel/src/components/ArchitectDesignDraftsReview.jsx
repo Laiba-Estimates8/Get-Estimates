@@ -36,7 +36,7 @@ export default function ArchitectDesignDraftsReview() {
     setBusyId(item.id);
     setError("");
     try {
-      await updateArchitectDesignDraftStatus(item.id, status);
+      await updateArchitectDesignDraftStatus(item.id, status, item.sourceCollection);
       setItems((current) =>
         current.map((row) => (row.id === item.id ? { ...row, status } : row)),
       );
@@ -82,14 +82,14 @@ export default function ArchitectDesignDraftsReview() {
           No architect designs are waiting for review.
         </div>
       ) : (
-        <div className="mt-5 grid gap-3">
+        <div className="mt-5 grid gap-3 md:grid-cols-2">
           {items.map((item) => {
             const status = item.status === "draft" ? "pending" : item.status;
             const busy = busyId === item.id;
             return (
               <article
                 key={item.id}
-                className="grid gap-4 rounded-2xl border border-[var(--admin-border)] bg-white/60 p-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center"
+                className="flex min-h-[190px] flex-col justify-between gap-4 rounded-2xl border border-[var(--admin-border)] bg-white/60 p-4"
               >
                 <div className="flex min-w-0 gap-3">
                   <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/10 text-xl">
@@ -107,9 +107,26 @@ export default function ArchitectDesignDraftsReview() {
                     <p className="mt-1 text-xs text-[var(--admin-text-muted)]">
                       Architect UID: {item.architectUid || "Not available"}
                     </p>
+                    <div className="mt-2 flex flex-wrap gap-1.5 text-[10px] font-bold uppercase tracking-wide">
+                      {item.category ? (
+                        <span className="rounded-full bg-emerald-500/10 px-2 py-1 text-emerald-800">
+                          {item.category}
+                        </span>
+                      ) : null}
+                      {item.assetUrls?.length > 1 ? (
+                        <span className="rounded-full bg-slate-500/10 px-2 py-1 text-slate-700">
+                          {item.assetUrls.length} images
+                        </span>
+                      ) : null}
+                    </div>
                     <p className="mt-2 text-sm leading-relaxed text-[var(--admin-text-muted)]">
                       {item.description || "Description required before approval."}
                     </p>
+                    {item.tags?.length || item.features?.length ? (
+                      <p className="mt-2 text-xs text-[var(--admin-text-muted)]">
+                        {[...(item.tags || []), ...(item.features || [])].join(" · ")}
+                      </p>
+                    ) : null}
                     {item.assetUrl ? (
                       <a
                         href={item.assetUrl}

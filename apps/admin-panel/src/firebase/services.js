@@ -2481,6 +2481,13 @@ export async function listProductDrafts(maxItems = 500, options = {}) {
       previousStatus: data.previousStatus ?? "draft",
       trashedAtMs: typeof data.trashedAt?.toMillis === "function" ? data.trashedAt.toMillis() : 0,
       source: data.source ?? "",
+      role: String(data.role ?? "").trim().toLowerCase(),
+      ownerRole: String(data.ownerRole ?? "").trim().toLowerCase(),
+      type: String(data.type ?? "").trim().toLowerCase(),
+      isArchitectDesign:
+        String(data.type ?? "").trim().toLowerCase() === "architect_design" ||
+        (String(data.role ?? "").trim().toLowerCase() === "architect" &&
+          String(data.ownerRole ?? "").trim().toLowerCase() === "architect"),
       productId: data.productId ?? "",
       materialId: data.materialId ?? "",
       materialPricePerSqft: normalizeMaterialPricePerSqft(data.materialPricePerSqft),
@@ -2500,24 +2507,105 @@ export async function listProductDrafts(maxItems = 500, options = {}) {
     };
   });
  
-  return draftItems.sort((a, b) => b.updatedAtMs - a.updatedAtMs);
+  // Keep older architect uploads in the same visual grid. New uploads use
+  // product_drafts; this compatibility read does not create another queue.
+  let legacyArchitectItems = [];
+  try {
+    const legacySnapshot = await getDocs(query(collection(db, "drafts"), limit(cap)));
+    legacyArchitectItems = legacySnapshot.docs
+      .map((d) => {
+        const data = d.data() || {};
+        const isArchitect = data.type === "architect_design" ||
+          (data.role === "architect" && data.ownerRole === "architect");
+        if (!isArchitect || data.status === "trash") return null;
+        const imageUrls = Array.isArray(data.assetUrls)
+          ? data.assetUrls.map((url) => String(url || "").trim()).filter(Boolean)
+          : [String(data.assetUrl || "").trim()].filter(Boolean);
+        const description = data.descriptionText || data.description || "";
+        const updatedAtMs = typeof data.updatedAt?.toMillis === "function" ? data.updatedAt.toMillis() : 0;
+        return {
+          id: `drafts:${d.id}`,
+          sourceCollection: "drafts",
+          sourceDocId: d.id,
+          title: data.title || data.fileName || "Architect design",
+          description,
+          descriptionText: description,
+          descriptionHtml: normalizeDescriptionHtml(data.descriptionHtml, description),
+          category: data.category || data.categoryId || "",
+          categoryId: data.categoryId || data.category || "",
+          subCategory: data.subCategory || "",
+          subCategoryId: data.subCategoryId || "",
+          tag: data.tag || (Array.isArray(data.tags) ? data.tags[0] : "") || "",
+          tags: Array.isArray(data.tags) ? data.tags : [],
+          categoryTags: Array.isArray(data.categoryTags) ? data.categoryTags : [],
+          searchKeywords: Array.isArray(data.tags) ? data.tags : [],
+          targetApps: Array.isArray(data.targetApps) ? data.targetApps : [],
+          imageUrl: imageUrls[0] || "",
+          thumbnailUrl: imageUrls[0] || "",
+          galleryImageUrls: imageUrls,
+          storagePath: data.assetPath || "",
+          status: data.status || "draft",
+          previousStatus: data.previousStatus || "draft",
+          source: data.source || "architect_design",
+          role: "architect",
+          ownerRole: "architect",
+          type: "architect_design",
+          isArchitectDesign: true,
+          createdBy: String(data.createdBy || data.uid || "").trim(),
+          createdByUid: String(data.uid || data.createdBy || "").trim(),
+          updatedAtMs,
+        };
+      })
+      .filter(Boolean);
+  } catch {
+    // The shared product_drafts queue remains primary if legacy reads fail.
+  }
+
+  return [...draftItems, ...legacyArchitectItems].sort((a, b) => b.updatedAtMs - a.updatedAtMs);
 }
 
 export async function listArchitectDesignDrafts(maxItems = 200) {
-  const snapshot = await getDocs(query(
-    collection(db, "drafts"),
-    where("role", "==", "architect"),
-    limit(Math.max(1, Number(maxItems) || 200)),
-  ));
-  return snapshot.docs
-    .map((draft) => {
+  const cap = Math.max(1, Number(maxItems) || 200);
+  // Read the shared collection without field-indexed queries. This keeps the
+  // review queue compatible with architect rows created by older app builds
+  // that may not contain every marker yet.
+  const [sharedSnapshot, legacySnapshot] = await Promise.all([
+    getDocs(query(collection(db, PRODUCT_DRAFTS_COLLECTION), limit(cap))),
+    getDocs(query(collection(db, "drafts"), limit(cap))).catch(() => null),
+  ]);
+  const documents = new Map();
+  sharedSnapshot.docs.forEach((draft) => documents.set(`${PRODUCT_DRAFTS_COLLECTION}:${draft.id}`, {
+    draft,
+    sourceCollection: PRODUCT_DRAFTS_COLLECTION,
+  }));
+  legacySnapshot?.docs.forEach((draft) => documents.set(`drafts:${draft.id}`, {
+    draft,
+    sourceCollection: "drafts",
+  }));
+  return Array.from(documents.values())
+    .filter(({ draft }) => {
+      const data = draft.data() || {};
+      return data.type === "architect_design" ||
+        (data.role === "architect" && data.ownerRole === "architect");
+    })
+    .map(({ draft, sourceCollection }) => {
       const data = draft.data() || {};
       return {
         id: draft.id,
+        sourceCollection,
         title: String(data.fileName || data.title || "Architect design").trim(),
         description: String(data.description || data.descriptionText || "").trim(),
-        status: String(data.status || "pending").toLowerCase(),
+        status: String(data.status || "pending").toLowerCase() === "draft"
+          ? "pending"
+          : String(data.status || "pending").toLowerCase(),
         assetUrl: String(data.assetUrl || "").trim(),
+        assetPath: String(data.assetPath || "").trim(),
+        assetUrls: Array.isArray(data.assetUrls)
+          ? data.assetUrls.map((url) => String(url || "").trim()).filter(Boolean)
+          : [],
+        category: String(data.category || data.categoryId || "").trim(),
+        tags: Array.isArray(data.tags) ? data.tags.map((tag) => String(tag || "").trim()).filter(Boolean) : [],
+        features: Array.isArray(data.features) ? data.features.map((feature) => String(feature || "").trim()).filter(Boolean) : [],
         architectUid: String(data.uid || data.createdBy || "").trim(),
         ownerRole: String(data.ownerRole || data.role || "architect").trim(),
         createdAt: data.createdAt,
@@ -2531,12 +2619,13 @@ export async function listArchitectDesignDrafts(maxItems = 200) {
     });
 }
 
-export async function updateArchitectDesignDraftStatus(draftId, status) {
+export async function updateArchitectDesignDraftStatus(draftId, status, sourceCollection = PRODUCT_DRAFTS_COLLECTION) {
   const nextStatus = String(status || "").trim().toLowerCase();
   if (!["pending", "approved", "rejected"].includes(nextStatus)) {
     throw new Error("Architect design status is invalid.");
   }
-  await updateDoc(doc(db, "drafts", draftId), {
+  const collectionName = sourceCollection === "drafts" ? "drafts" : PRODUCT_DRAFTS_COLLECTION;
+  await updateDoc(doc(db, collectionName, draftId), {
     status: nextStatus,
     reviewedAt: serverTimestamp(),
     reviewedBy: auth.currentUser?.uid || "",
@@ -2545,11 +2634,18 @@ export async function updateArchitectDesignDraftStatus(draftId, status) {
 }
 
 export async function countProductDrafts(options = {}) {
-  const [allSnapshot, trashSnapshot] = await Promise.all([
+  const [allSnapshot, trashSnapshot, legacySnapshot] = await Promise.all([
     getCountFromServer(collection(db, PRODUCT_DRAFTS_COLLECTION)),
     getDocs(query(collection(db, PRODUCT_DRAFTS_COLLECTION), where("status", "==", "trash"))),
+    getDocs(query(collection(db, "drafts"), limit(500))).catch(() => null),
   ]);
-  const allCount = allSnapshot.data().count ?? 0;
+  const legacyArchitectCount = legacySnapshot?.docs.filter((draft) => {
+    const data = draft.data() || {};
+    return data.status !== "trash" &&
+      (data.type === "architect_design" ||
+        (data.role === "architect" && data.ownerRole === "architect"));
+  }).length ?? 0;
+  const allCount = (allSnapshot.data().count ?? 0) + legacyArchitectCount;
   const trashCount = trashSnapshot.size;
   return options.status === "trash" ? trashCount : Math.max(0, allCount - trashCount);
 }
@@ -3078,6 +3174,7 @@ export async function patchProductListedPrice(productId, raw) {
 export async function updateProductDraft(itemId, fields, options = {}) {
   if (!itemId) throw new Error("Missing draft item id.");
   const sourceDocId = options.sourceDocId || itemId;
+  const sourceCollection = options.sourceCollection === "drafts" ? "drafts" : PRODUCT_DRAFTS_COLLECTION;
 
   const patch = {};
   if (Object.prototype.hasOwnProperty.call(fields, "title")) patch.title = fields.title;
@@ -3116,7 +3213,7 @@ export async function updateProductDraft(itemId, fields, options = {}) {
 
   if (!Object.keys(patch).length) return;
   patch.updatedAt = serverTimestamp();
-  await updateDoc(doc(db, PRODUCT_DRAFTS_COLLECTION, sourceDocId), patch);
+  await updateDoc(doc(db, sourceCollection, sourceDocId), patch);
 }
 
 export async function uploadProductDraftImage({ draftId, file }) {
@@ -3144,6 +3241,7 @@ export async function uploadProductDraftImage({ draftId, file }) {
 
 export async function deleteProductDraft(itemId, storagePath, options = {}) {
   const sourceDocId = options.sourceDocId || itemId;
+  const sourceCollection = options.sourceCollection === "drafts" ? "drafts" : PRODUCT_DRAFTS_COLLECTION;
   if (!sourceDocId) throw new Error("Missing draft item id.");
 
   // Delete associated images from storage if storagePath provided
@@ -3157,13 +3255,14 @@ export async function deleteProductDraft(itemId, storagePath, options = {}) {
   }
 
   // Delete the draft document
-  await deleteDoc(doc(db, PRODUCT_DRAFTS_COLLECTION, sourceDocId));
+  await deleteDoc(doc(db, sourceCollection, sourceDocId));
 }
 
 export async function moveProductDraftToTrash(itemId, options = {}) {
   const sourceDocId = options.sourceDocId || itemId;
+  const sourceCollection = options.sourceCollection === "drafts" ? "drafts" : PRODUCT_DRAFTS_COLLECTION;
   if (!sourceDocId) throw new Error("Missing draft item id.");
-  await updateDoc(doc(db, PRODUCT_DRAFTS_COLLECTION, sourceDocId), {
+  await updateDoc(doc(db, sourceCollection, sourceDocId), {
     status: "trash",
     previousStatus: options.previousStatus || "draft",
     trashedAt: serverTimestamp(),
@@ -3184,10 +3283,11 @@ export async function restoreProductDraft(itemId, options = {}) {
 
 export async function publishProductDraft(itemId, options = {}) {
   const sourceDocId = options.sourceDocId || itemId;
+  const sourceCollection = options.sourceCollection === "drafts" ? "drafts" : PRODUCT_DRAFTS_COLLECTION;
   if (!sourceDocId) throw new Error("Missing draft item id.");
 
   // Get the draft document
-  const draftDoc = await getDoc(doc(db, PRODUCT_DRAFTS_COLLECTION, sourceDocId));
+  const draftDoc = await getDoc(doc(db, sourceCollection, sourceDocId));
   if (!draftDoc.exists()) {
     throw new Error("Draft not found");
   }
@@ -3273,7 +3373,7 @@ export async function publishProductDraft(itemId, options = {}) {
   await addDoc(collection(db, INSPIRATION_GALLERY_COLLECTION), publishData);
   
   // Remove from product_drafts
-  await deleteDoc(doc(db, PRODUCT_DRAFTS_COLLECTION, sourceDocId));
+  await deleteDoc(doc(db, sourceCollection, sourceDocId));
 }
 
 export async function updateInspirationGalleryItem(itemId, fields, options = {}) {
