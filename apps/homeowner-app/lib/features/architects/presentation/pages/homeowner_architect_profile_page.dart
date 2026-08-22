@@ -1,9 +1,8 @@
 import 'package:app/core/navigation/route_args.dart';
-import 'package:app/features/architects/data/architect_inquiry_service.dart';
+import 'package:app/app/router/app_router.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 const _architectGreen = Color(0xFF4F9672);
 const _architectInk = Color(0xFF17252B);
@@ -16,7 +15,12 @@ class HomeownerArchitectProfilePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final args = RouteArgs.fromContext(context);
-    final architectUid = RouteArgs.string(args, 'architectUid') ?? '';
+    final architectUid =
+        (RouteArgs.string(args, 'architectUid') ??
+                RouteArgs.string(args, 'uid') ??
+                RouteArgs.string(args, 'architectId') ??
+                '')
+            .trim();
     final fallbackName = RouteArgs.string(args, 'architectName') ?? 'Architect';
     return Scaffold(
       backgroundColor: const Color(0xFFF7FAF8),
@@ -55,31 +59,36 @@ class HomeownerArchitectProfilePage extends StatelessWidget {
               ? Map<String, dynamic>.from(data['architectWorkspace'] as Map)
               : const <String, dynamic>{};
           final name =
-              '${data['profileName'] ?? workspace['profileName'] ?? ''}'.trim()
-                      .isNotEmpty
+              '${data['profileName'] ?? workspace['profileName'] ?? ''}'
+                  .trim()
+                  .isNotEmpty
               ? '${data['profileName'] ?? workspace['profileName']}'.trim()
               : fallbackName;
           final role =
-              '${data['profileRole'] ?? workspace['profileRole'] ?? ''}'.trim().isNotEmpty
-                  ? '${data['profileRole'] ?? workspace['profileRole']}'.trim()
-                  :
-              'Architect & Interior Designer';
+              '${data['profileRole'] ?? workspace['profileRole'] ?? ''}'
+                  .trim()
+                  .isNotEmpty
+              ? '${data['profileRole'] ?? workspace['profileRole']}'.trim()
+              : 'Architect & Interior Designer';
           final bio =
-              '${data['profileBio'] ?? workspace['profileBio'] ?? ''}'.trim().isNotEmpty
-                  ? '${data['profileBio'] ?? workspace['profileBio']}'.trim()
-                  :
-              'Design thoughtful spaces for your next project.';
+              '${data['profileBio'] ?? workspace['profileBio'] ?? ''}'
+                  .trim()
+                  .isNotEmpty
+              ? '${data['profileBio'] ?? workspace['profileBio']}'.trim()
+              : 'Design thoughtful spaces for your next project.';
           final specialties =
-              '${data['profileSpecialties'] ?? workspace['profileSpecialties'] ?? ''}'.trim();
-          final photoUrl = (data['profilePhotoUrl'] ??
-                  workspace['profilePhotoUrl'] ??
-                  '')
-              .toString()
-              .trim();
+              '${data['profileSpecialties'] ?? workspace['profileSpecialties'] ?? ''}'
+                  .trim();
+          final photoUrl =
+              (data['profilePhotoUrl'] ?? workspace['profilePhotoUrl'] ?? '')
+                  .toString()
+                  .trim();
           final portfolio = _stringMapList(
             data['portfolio'] ?? workspace['portfolio'],
           );
-          final projects = _stringMapList(data['projects'] ?? workspace['projects']);
+          final projects = _stringMapList(
+            data['projects'] ?? workspace['projects'],
+          );
           final designs = (data['designs'] ?? workspace['designs']) is List
               ? (data['designs'] ?? workspace['designs']) as List
               : const [];
@@ -172,7 +181,9 @@ class HomeownerArchitectProfilePage extends StatelessWidget {
               Row(
                 children: [
                   _statCard(
-                    (data['yearsExperience'] ?? workspace['yearsExperience'] ?? '—')
+                    (data['yearsExperience'] ??
+                            workspace['yearsExperience'] ??
+                            '—')
                         .toString(),
                     'Experience',
                   ),
@@ -213,7 +224,9 @@ class HomeownerArchitectProfilePage extends StatelessWidget {
                 for (final item in portfolio.take(4))
                   Card(
                     child: ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                      ),
                       leading: const CircleAvatar(
                         child: Icon(Icons.picture_as_pdf_outlined),
                       ),
@@ -227,10 +240,8 @@ class HomeownerArchitectProfilePage extends StatelessWidget {
                           ? IconButton(
                               tooltip: 'Open portfolio document',
                               icon: const Icon(Icons.open_in_new),
-                              onPressed: () => _openDocument(
-                                context,
-                                item['documentUrl']!,
-                              ),
+                              onPressed: () =>
+                                  _openDocument(context, item['documentUrl']!),
                             )
                           : null,
                     ),
@@ -240,7 +251,7 @@ class HomeownerArchitectProfilePage extends StatelessWidget {
               FilledButton.icon(
                 onPressed: architectUid.isEmpty
                     ? null
-                    : () => _showInquiryForm(context, architectUid, name),
+                    : () => _openInquiry(context, architectUid, name),
                 icon: const Icon(Icons.chat_bubble_outline),
                 style: FilledButton.styleFrom(
                   backgroundColor: _architectGreen,
@@ -292,31 +303,37 @@ class HomeownerArchitectProfilePage extends StatelessWidget {
 
   static List<Map<String, String>> _stringMapList(Object? raw) {
     if (raw is! List) return const [];
-    return raw.whereType<Map>().map((entry) {
-      final map = Map<String, dynamic>.from(entry);
-      return <String, String>{
-        'title': '${map['title'] ?? map['name'] ?? 'Portfolio project'}',
-        'description': '${map['detail'] ?? map['description'] ?? map['summary'] ?? ''}',
-        'documentUrl': '${map['documentUrl'] ?? ''}',
-        'fileName': '${map['fileName'] ?? ''}',
-      };
-    }).toList(growable: false);
+    return raw
+        .whereType<Map>()
+        .map((entry) {
+          final map = Map<String, dynamic>.from(entry);
+          return <String, String>{
+            'title': '${map['title'] ?? map['name'] ?? 'Portfolio project'}',
+            'description':
+                '${map['detail'] ?? map['description'] ?? map['summary'] ?? ''}',
+            'documentUrl': '${map['documentUrl'] ?? ''}',
+            'fileName': '${map['fileName'] ?? ''}',
+          };
+        })
+        .toList(growable: false);
   }
 
-  static Future<void> _openDocument(
-    BuildContext context,
-    String url,
-  ) async {
-    final uri = Uri.tryParse(url);
-    if (uri == null ||
-        !await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('This portfolio document could not be opened.'),
-          ),
-        );
-      }
+  static Future<void> _openDocument(BuildContext context, String url) async {
+    if (url.trim().isEmpty) return;
+    final result = await AppRouter.push<bool>(
+      context,
+      AppRouter.homeOwnerPortfolioPdfViewer,
+      arguments: <String, String>{
+        'documentUrl': url.trim(),
+        'documentTitle': 'Portfolio document',
+      },
+    );
+    if (result == false && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('This portfolio document could not be opened.'),
+        ),
+      );
     }
   }
 
@@ -325,7 +342,10 @@ class HomeownerArchitectProfilePage extends StatelessWidget {
       children: [
         Icon(icon, size: 20),
         const SizedBox(width: 8),
-        Text(label, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        Text(
+          label,
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+        ),
       ],
     );
   }
@@ -341,156 +361,23 @@ class HomeownerArchitectProfilePage extends StatelessWidget {
     );
   }
 
-  Future<void> _showInquiryForm(
+  Future<void> _openInquiry(
     BuildContext context,
     String architectUid,
     String architectName,
   ) async {
-    final title = TextEditingController();
-    final location = TextEditingController();
-    final description = TextEditingController();
-    final name = TextEditingController();
-    final result = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: const Color(0xFFF7FAF8),
-      builder: (dialogContext) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          4,
-          20,
-          MediaQuery.viewInsetsOf(dialogContext).bottom + 20,
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            children: [
-              Text(
-                'Start a conversation',
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w900,
-                      color: _architectInk,
-                    ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Share a few details and $architectName will get back to you.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: _architectMuted),
-              ),
-              const SizedBox(height: 20),
-              _inquiryField(
-                controller: name,
-                label: 'Your name',
-                icon: Icons.person_outline_rounded,
-              ),
-              _inquiryField(
-                controller: title,
-                label: 'Project title',
-                icon: Icons.home_work_outlined,
-              ),
-              _inquiryField(
-                controller: location,
-                label: 'Project location',
-                icon: Icons.location_on_outlined,
-              ),
-              _inquiryField(
-                controller: description,
-                label: 'Tell the architect about your project',
-                icon: Icons.edit_note_rounded,
-                maxLines: 3,
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.pop(dialogContext),
-                      child: const Text('Not now'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: () async {
-                        if (name.text.trim().isEmpty ||
-                            title.text.trim().isEmpty ||
-                            description.text.trim().isEmpty) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Please complete your name, project title, and message.',
-                              ),
-                            ),
-                          );
-                          return;
-                        }
-                        try {
-                          await ArchitectInquiryService.instance.createInquiry(
-                            architectUid: architectUid,
-                            homeownerName: name.text,
-                            projectTitle: title.text,
-                            projectType: 'Architecture consultation',
-                            location: location.text,
-                            description: description.text,
-                          );
-                          if (dialogContext.mounted) {
-                            Navigator.pop(dialogContext, true);
-                          }
-                        } catch (error) {
-                          if (dialogContext.mounted) {
-                            ScaffoldMessenger.of(dialogContext).showSnackBar(
-                              SnackBar(
-                                content: Text('Could not send inquiry: $error'),
-                              ),
-                            );
-                          }
-                        }
-                      },
-                      icon: const Icon(Icons.send_rounded, size: 18),
-                      label: const Text('Send inquiry'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
+    final result = await AppRouter.push<bool>(
+      context,
+      AppRouter.homeOwnerArchitectInquiry,
+      arguments: <String, String>{
+        'architectUid': architectUid,
+        'architectName': architectName,
+      },
     );
     if (result == true && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Inquiry sent to the architect.')),
       );
     }
-    title.dispose();
-    location.dispose();
-    description.dispose();
-    name.dispose();
-  }
-
-  static Widget _inquiryField({
-    required TextEditingController controller,
-    required String label,
-    required IconData icon,
-    int maxLines = 1,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: TextField(
-        controller: controller,
-        maxLines: maxLines,
-        decoration: InputDecoration(
-          labelText: label,
-          prefixIcon: Icon(icon, color: _architectGreen),
-          filled: true,
-          fillColor: Colors.white,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: BorderSide.none,
-          ),
-        ),
-      ),
-    );
   }
 }

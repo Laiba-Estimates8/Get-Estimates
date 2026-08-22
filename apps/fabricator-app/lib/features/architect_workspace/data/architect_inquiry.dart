@@ -9,6 +9,8 @@ class ArchitectInquiry {
     required this.location,
     required this.status,
     required this.description,
+    required this.homeownerUid,
+    required this.architectUid,
     this.areaSqFt,
     this.createdAt,
   });
@@ -20,6 +22,8 @@ class ArchitectInquiry {
   final String location;
   final String status;
   final String description;
+  final String homeownerUid;
+  final String architectUid;
   final int? areaSqFt;
   final DateTime? createdAt;
 
@@ -41,6 +45,8 @@ class ArchitectInquiry {
       location: data['location'] as String? ?? '',
       status: data['status'] as String? ?? 'new',
       description: data['description'] as String? ?? '',
+      homeownerUid: data['homeownerUid'] as String? ?? '',
+      architectUid: data['architectUid'] as String? ?? '',
       areaSqFt: (data['areaSqFt'] as num?)?.toInt(),
       createdAt: timestamp is Timestamp ? timestamp.toDate() : null,
     );

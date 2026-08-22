@@ -246,20 +246,15 @@ class _HomeownerPublicFabricatorChatPageState
                   avatarUrl: thread?.avatarUrl ?? _avatarUrl,
                 ),
                 Expanded(
-                  child: messages.isEmpty
-                      ? Center(
-                          child: Padding(
-                            padding: EdgeInsets.all(data.sx(24)),
-                            child: Text(
-                              'Start the conversation with this fabricator.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: const Color(0xFF8C95A3),
-                                fontSize: data.sp(14).clamp(12.0, 14.0),
-                                height: 1.45,
-                              ),
-                            ),
-                          ),
+                  child: snapshot.hasError
+                      ? _buildChatError(data)
+                      : messages.isEmpty
+                      ? _buildEmptyConversation(
+                          data,
+                          fabricatorName:
+                              thread?.fabricatorName ?? _fabricatorName,
+                          companyName: thread?.companyName ?? _companyName,
+                          avatarUrl: thread?.avatarUrl ?? _avatarUrl,
                         )
                       : ListView.builder(
                           controller: _scrollController,
@@ -394,20 +389,304 @@ class _HomeownerPublicFabricatorChatPageState
           ),
           SizedBox(width: data.sx(12)),
           Expanded(
-            child: Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? AppColors.darkText
-                    : const Color(0xFF4A5565),
-                fontSize: data.sp(16).clamp(15.0, 16.0),
-                fontWeight: FontWeight.w600,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? AppColors.darkText
+                        : const Color(0xFF25352E),
+                    fontSize: data.sp(16).clamp(15.0, 16.0),
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                SizedBox(height: data.sy(3)),
+                Row(
+                  children: [
+                    Container(
+                      width: data.sr(7),
+                      height: data.sr(7),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF4F9672),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    SizedBox(width: data.sx(5)),
+                    Text(
+                      'Professional contact',
+                      style: TextStyle(
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? AppColors.darkMutedText
+                            : const Color(0xFF7A8982),
+                        fontSize: data.sp(10).clamp(9.0, 10.0),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Conversation info',
+            onPressed: () => _showConversationInfo(context, title),
+            icon: Icon(
+              Icons.info_outline_rounded,
+              size: data.sr(21),
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? AppColors.darkMutedText
+                  : const Color(0xFF718079),
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyConversation(
+    ResponsivePageData data, {
+    required String fabricatorName,
+    required String companyName,
+    required String avatarUrl,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final displayCompany = companyName.trim().isEmpty
+        ? 'Your project contact'
+        : companyName.trim();
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+        data.sx(20),
+        data.sy(28),
+        data.sx(20),
+        data.sy(20),
+      ),
+      children: [
+        Container(
+          padding: EdgeInsets.all(data.sx(20)),
+          decoration: BoxDecoration(
+            color: isDark ? AppColors.darkSurface : Colors.white,
+            borderRadius: BorderRadius.circular(data.sr(24)),
+            border: Border.all(
+              color: isDark ? AppColors.darkBorder : const Color(0xFFE1ECE6),
+            ),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x10224630),
+                blurRadius: 18,
+                offset: Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Column(
+            children: [
+              Container(
+                width: data.sr(72),
+                height: data.sr(72),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEAF4EF),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: AppColors.primaryGrStart.withOpacity(.28),
+                    width: 2,
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: avatarUrl.trim().isNotEmpty
+                    ? FirestoreImage(
+                        uri: avatarUrl.trim(),
+                        fit: BoxFit.cover,
+                        width: double.infinity,
+                        height: double.infinity,
+                        placeholder: Icon(
+                          Icons.handyman_outlined,
+                          color: AppColors.primaryGrStart,
+                          size: data.sr(32),
+                        ),
+                      )
+                    : Icon(
+                        Icons.handyman_outlined,
+                        color: AppColors.primaryGrStart,
+                        size: data.sr(32),
+                      ),
+              ),
+              SizedBox(height: data.sy(15)),
+              Text(
+                'Start a professional conversation',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: isDark ? AppColors.darkText : const Color(0xFF25352E),
+                  fontSize: data.sp(18).clamp(17.0, 19.0),
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              SizedBox(height: data.sy(7)),
+              Text(
+                'Ask $fabricatorName about your project, share measurements, or request a quote from $displayCompany.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: isDark
+                      ? AppColors.darkMutedText
+                      : const Color(0xFF718079),
+                  fontSize: data.sp(12).clamp(11.0, 13.0),
+                  height: 1.45,
+                ),
+              ),
+              SizedBox(height: data.sy(20)),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Try a quick message',
+                  style: TextStyle(
+                    color: isDark
+                        ? AppColors.darkText
+                        : const Color(0xFF4D6258),
+                    fontSize: data.sp(11).clamp(10.0, 12.0),
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              SizedBox(height: data.sy(9)),
+              Wrap(
+                spacing: data.sx(8),
+                runSpacing: data.sy(8),
+                alignment: WrapAlignment.center,
+                children: [
+                  _quickMessage(data, 'I’d like a project quote'),
+                  _quickMessage(data, 'Can you review my design?'),
+                  _quickMessage(data, 'What are the next steps?'),
+                ],
+              ),
+            ],
+          ),
+        ),
+        SizedBox(height: data.sy(16)),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.lock_outline_rounded,
+              size: data.sr(14),
+              color: const Color(0xFF84938B),
+            ),
+            SizedBox(width: data.sx(5)),
+            Text(
+              'Your messages are shared only with this contact',
+              style: TextStyle(
+                color: const Color(0xFF84938B),
+                fontSize: data.sp(10).clamp(9.0, 11.0),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _quickMessage(ResponsivePageData data, String message) {
+    return ActionChip(
+      label: Text(message),
+      onPressed: _sending || _sendingPhoto
+          ? null
+          : () {
+              _controller.text = message;
+              _controller.selection = TextSelection.collapsed(
+                offset: _controller.text.length,
+              );
+              setState(() {});
+            },
+      backgroundColor: const Color(0xFFF5FAF7),
+      side: const BorderSide(color: Color(0xFFD6E7DD)),
+      labelStyle: TextStyle(
+        color: const Color(0xFF3E7258),
+        fontSize: data.sp(10).clamp(9.0, 11.0),
+        fontWeight: FontWeight.w700,
+      ),
+      padding: EdgeInsets.symmetric(horizontal: data.sx(7)),
+    );
+  }
+
+  Widget _buildChatError(ResponsivePageData data) {
+    return Center(
+      child: Padding(
+        padding: EdgeInsets.all(data.sx(26)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.cloud_off_rounded,
+              size: data.sr(42),
+              color: const Color(0xFF9AA8A1),
+            ),
+            SizedBox(height: data.sy(12)),
+            Text(
+              'We couldn’t load this conversation',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: const Color(0xFF405149),
+                fontSize: data.sp(16).clamp(15.0, 17.0),
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            SizedBox(height: data.sy(6)),
+            Text(
+              'Check your connection and try opening the contact again.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: const Color(0xFF7D8B84),
+                fontSize: data.sp(12).clamp(11.0, 13.0),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showConversationInfo(
+    BuildContext context,
+    String contactName,
+  ) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: Theme.of(context).brightness == Brightness.dark
+          ? AppColors.darkSurface
+          : Colors.white,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 4, 22, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'About this conversation',
+                style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: 14),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.verified_user_outlined),
+                title: Text('Contacting $contactName'),
+                subtitle: const Text(
+                  'Use this chat to discuss your project and share relevant photos.',
+                ),
+              ),
+              const ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.shield_outlined),
+                title: Text('Keep your details private'),
+                subtitle: Text(
+                  'Only the selected contact can see these messages.',
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

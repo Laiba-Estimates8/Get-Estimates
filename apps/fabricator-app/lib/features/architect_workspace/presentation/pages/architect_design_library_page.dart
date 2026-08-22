@@ -5,9 +5,14 @@ import 'package:app/features/architect_workspace/data/architect_workspace_store.
 import 'package:app/features/architect_workspace/presentation/pages/architect_action_sheets.dart';
 
 class ArchitectDesignLibraryPage extends StatelessWidget {
-  const ArchitectDesignLibraryPage({super.key, required this.onBack});
+  const ArchitectDesignLibraryPage({
+    super.key,
+    required this.onBack,
+    this.onUpload,
+  });
 
   final VoidCallback onBack;
+  final VoidCallback? onUpload;
 
   @override
   Widget build(BuildContext context) {
@@ -24,10 +29,21 @@ class ArchitectDesignLibraryPage extends StatelessWidget {
         ),
         title: const Text('Design library'),
         backgroundColor: Colors.transparent,
+        actions: [
+          if (onUpload != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 10),
+              child: FilledButton.icon(
+                onPressed: onUpload,
+                icon: const Icon(Icons.add_photo_alternate_outlined, size: 17),
+                label: const Text('Upload'),
+              ),
+            ),
+        ],
       ),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: FirebaseFirestore.instance
-            .collection('drafts')
+            .collection('product_drafts')
             .where('uid', isEqualTo: uid)
             .snapshots(),
         builder: (context, snapshot) {

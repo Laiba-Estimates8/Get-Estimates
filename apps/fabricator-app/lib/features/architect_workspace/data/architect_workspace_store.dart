@@ -341,6 +341,88 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
     );
   }
 
+  Future<void> saveDesignSet({
+    required List<XFile> files,
+    required String title,
+    required String category,
+    required String description,
+    required List<String> tags,
+    required List<String> features,
+  }) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) throw StateError('Sign in to upload architect designs.');
+    if (files.isEmpty) throw ArgumentError('Select at least one image.');
+
+    final assetUrls = <String>[];
+    final assetPaths = <String>[];
+    final fileNames = <String>[];
+    for (final file in files) {
+      final fileName = file.name.trim().isEmpty ? 'design.jpg' : file.name;
+      final storagePath =
+          'architect_designs/${user.uid}/${DateTime.now().microsecondsSinceEpoch}_$fileName';
+      final storageRef = FirebaseStorage.instance.ref(storagePath);
+      final bytes = await file.readAsBytes();
+      final extension = fileName.split('.').last.toLowerCase();
+      final contentType = extension == 'png'
+          ? 'image/png'
+          : extension == 'webp'
+          ? 'image/webp'
+          : 'image/jpeg';
+      final snapshot = await storageRef.putData(
+        bytes,
+        SettableMetadata(
+          contentType: contentType,
+          customMetadata: {
+            'ownerUid': user.uid,
+            'role': 'architect',
+            'category': category.trim(),
+          },
+        ),
+      );
+      assetUrls.add(await snapshot.ref.getDownloadURL());
+      assetPaths.add(storagePath);
+      fileNames.add(fileName);
+    }
+
+    final cleanTags = tags
+        .map((value) => value.trim())
+        .where((value) => value.isNotEmpty)
+        .toSet()
+        .toList();
+    final cleanFeatures = features
+        .map((value) => value.trim())
+        .where((value) => value.isNotEmpty)
+        .toSet()
+        .toList();
+    final draft = FirebaseFirestore.instance.collection('product_drafts').doc();
+    await draft.set({
+      'type': 'architect_design',
+      'role': 'architect',
+      'ownerRole': 'architect',
+      'uid': user.uid,
+      'createdBy': user.uid,
+      'title': title.trim(),
+      'fileName': fileNames.first,
+      'fileNames': fileNames,
+      'assetUrl': assetUrls.first,
+      'assetUrls': assetUrls,
+      'assetPath': assetPaths.first,
+      'assetPaths': assetPaths,
+      'category': category.trim(),
+      'categoryId': category.trim().toLowerCase().replaceAll(' ', '_'),
+      'tags': cleanTags,
+      'features': cleanFeatures,
+      'description': description.trim(),
+      'descriptionText': description.trim(),
+      'status': 'pending',
+      'source': 'architect_design_upload_workspace',
+      'createdAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+    designs.add(files.first.path);
+    await _persist();
+  }
+
   Future<void> updateDesignDescription(
     String pathOrName,
     String description,
@@ -348,7 +430,7 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null || description.trim().isEmpty) return;
     final matches = await FirebaseFirestore.instance
-        .collection('drafts')
+        .collection('product_drafts')
         .where('uid', isEqualTo: user.uid)
         .get();
     for (final doc in matches.docs) {
@@ -367,7 +449,7 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
     final user = FirebaseAuth.instance.currentUser;
     if (user != null) {
       final matches = await FirebaseFirestore.instance
-          .collection('drafts')
+          .collection('product_drafts')
           .where('uid', isEqualTo: user.uid)
           .get();
       for (final doc in matches.docs) {
@@ -641,7 +723,7 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
     if (user == null || pathOrName.trim().isEmpty) return;
 
     try {
-      final draft = FirebaseFirestore.instance.collection('drafts').doc();
+      final draft = FirebaseFirestore.instance.collection('product_drafts').doc();
       final fileName = pathOrName.split(RegExp(r'[\\/]')).last;
       final data = <String, Object?>{
         'type': 'architect_design',

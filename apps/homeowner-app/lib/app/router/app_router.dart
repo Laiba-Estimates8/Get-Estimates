@@ -50,6 +50,8 @@ import 'package:app/features/profile/presentation/pages/fabricator_profile_page.
 import 'package:app/features/profile/presentation/pages/fabricator_past_project_details_page.dart';
 import 'package:app/features/profile/presentation/pages/homeowner_verified_fabricators_page.dart';
 import 'package:app/features/architects/presentation/pages/homeowner_architect_profile_page.dart';
+import 'package:app/features/architects/presentation/pages/homeowner_architect_inquiry_page.dart';
+import 'package:app/features/architects/presentation/pages/homeowner_portfolio_pdf_viewer_page.dart';
 import 'package:app/features/shell/presentation/widgets/homeowner_protected_route_gate.dart';
 import 'package:app/shared/widgets/estimate_folder_icons.dart';
 import 'package:app/app/router/home_owner_saved_tab.dart';
@@ -140,6 +142,10 @@ class AppRouter {
       '/role/home-owner/fabricators/profile';
   static const homeOwnerArchitectProfile =
       '/role/home-owner/architects/profile';
+  static const homeOwnerArchitectInquiry =
+      '/role/home-owner/architects/inquiry';
+  static const homeOwnerPortfolioPdfViewer =
+      '/role/home-owner/architects/portfolio-pdf';
   static const homeOwnerVerifiedFabricators =
       '/role/home-owner/fabricators/verified';
   static const homeOwnerFabricatorPastProjectDetails =
@@ -684,6 +690,20 @@ class AppRouter {
           arguments: arguments,
           message: 'Enter your phone number to contact this architect.',
           child: const HomeownerArchitectProfilePage(),
+        );
+      case homeOwnerArchitectInquiry:
+        return _protectedHomeownerRoute(
+          routeName: homeOwnerArchitectInquiry,
+          arguments: arguments,
+          message: 'Enter your phone number to contact this architect.',
+          child: const HomeownerArchitectInquiryPage(),
+        );
+      case homeOwnerPortfolioPdfViewer:
+        return _protectedHomeownerRoute(
+          routeName: homeOwnerPortfolioPdfViewer,
+          arguments: arguments,
+          message: 'Enter your phone number to view this portfolio document.',
+          child: const HomeownerPortfolioPdfViewerPage(),
         );
       case homeOwnerVerifiedFabricators:
         return const HomeownerVerifiedFabricatorsPage();
