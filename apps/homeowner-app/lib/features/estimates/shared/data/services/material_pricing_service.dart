@@ -30,6 +30,7 @@ class MaterialPricingDoc {
     Map<String, dynamic>? aluminumRates,
     Map<String, dynamic>? aluminumColorAddons,
     Map<String, dynamic>? upvcPricing,
+    Map<String, double>? aluminumBrandDiscounts,
     this.meshSlidingPkrSqft = 0,
     this.meshZigzagHingedPkrSqft = 0,
     this.georgianBarPkrSqft = 0,
@@ -43,7 +44,8 @@ class MaterialPricingDoc {
        aluminumRates = aluminumRates ?? _defaultAluminumRates(),
        aluminumColorAddons =
            aluminumColorAddons ?? _defaultAluminumColorAddons(),
-       upvcPricing = upvcPricing ?? _defaultUpvcPricing();
+       upvcPricing = upvcPricing ?? _defaultUpvcPricing(),
+       aluminumBrandDiscounts = aluminumBrandDiscounts ?? const {};
 
   final int pricingStructureVersion;
   final double baseInstallationFeePkr;
@@ -55,6 +57,8 @@ class MaterialPricingDoc {
   /// It is read from `app_config/material_pricing` and intentionally defaults
   /// to zero when the pricing document does not define a percentage.
   final double aluminumFrameDiscountPercent;
+  /// Brand-specific aluminium discounts. The legacy scalar above is the fallback.
+  final Map<String, double> aluminumBrandDiscounts;
   final Map<String, MaterialPricingLine> linesById;
 
   /// V2 aluminum section pricing rows from the workbook.
@@ -887,6 +891,7 @@ class MaterialPricingDoc {
       hardwarePkrSqft: 80,
       labourPkrSqft: 80,
       aluminumFrameDiscountPercent: 0,
+      aluminumBrandDiscounts: _defaultAluminumBrandDiscounts(),
       linesById: {for (final l in lines) l.id: l},
       aluminumPanelHandleProfiles: _defaultAluminumPanelHandleProfiles(),
       glassPricing: gp,
@@ -930,6 +935,20 @@ class MaterialPricingDoc {
         (discountRaw != null && discountRaw >= 0)
         ? discountRaw.clamp(0, 100).toDouble()
         : def.aluminumFrameDiscountPercent;
+    final aluminumBrandDiscounts = <String, double>{
+      for (final key in def.aluminumBrandDiscounts.keys)
+        key: aluminumFrameDiscountPercent,
+    };
+    final rawBrandDiscounts = data['aluminumBrandDiscounts'];
+    if (rawBrandDiscounts is Map) {
+      for (final entry in rawBrandDiscounts.entries) {
+        final value = _doubleOr(entry.value);
+        if (value != null && value >= 0) {
+          aluminumBrandDiscounts[entry.key.toString().trim().toLowerCase()] =
+              value.clamp(0, 100).toDouble();
+        }
+      }
+    }
 
     final map = Map<String, MaterialPricingLine>.from(def.linesById);
     final rawLines = data['lines'];
@@ -1052,6 +1071,7 @@ class MaterialPricingDoc {
       hardwarePkrSqft: hardware,
       labourPkrSqft: labour,
       aluminumFrameDiscountPercent: aluminumFrameDiscountPercent,
+      aluminumBrandDiscounts: aluminumBrandDiscounts,
       linesById: map,
       aluminumPanelHandleProfiles: typedHandleProfiles.isEmpty
           ? def.aluminumPanelHandleProfiles
@@ -1075,6 +1095,21 @@ class MaterialPricingDoc {
       georgianBarPkrSqft: georgianBar,
     );
   }
+
+  static Map<String, double> _defaultAluminumBrandDiscounts() => {
+        'chawla': 0,
+        'prime': 0,
+        'pak_alco': 0,
+        'alcon': 0,
+        'metallife': 0,
+        'metallex': 0,
+        'premium': 0,
+        'pak_altech': 0,
+      };
+
+  double aluminumDiscountPercentForBrand(String brandId) =>
+      aluminumBrandDiscounts[brandId.trim().toLowerCase()] ??
+      aluminumFrameDiscountPercent;
 
   double rateFor(String id) {
     final direct = linesById[id]?.pricePerSqft ?? 0;

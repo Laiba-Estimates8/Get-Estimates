@@ -5766,6 +5766,16 @@ function _defaultMaterialPricingPayload() {
     hardwarePkrSqft: 80,
     labourPkrSqft: 80,
     aluminumFrameDiscountPercent: 0,
+    aluminumBrandDiscounts: {
+      chawla: 0,
+      prime: 0,
+      pak_alco: 0,
+      alcon: 0,
+      metallife: 0,
+      metallex: 0,
+      premium: 0,
+      pak_altech: 0,
+    },
     lines: [
       { id: "windows.upvc.single", label: "Windows · UPVC · Single glazing (legacy fallback)", pricePerSqft: 2800 },
       { id: "windows.upvc.double", label: "Windows · UPVC · Double glazing (legacy fallback)", pricePerSqft: 3200 },
@@ -5806,6 +5816,11 @@ export async function getMaterialPricing() {
   const isEmptyList = (v) => Array.isArray(v) && v.length === 0;
   const pickMap = (key) => (migrated[key] == null || isEmptyObj(migrated[key]) ? defaults[key] : migrated[key]);
   const pickList = (key) => (migrated[key] == null || isEmptyList(migrated[key]) ? defaults[key] : migrated[key]);
+  const legacyDiscount = Number(migrated.aluminumFrameDiscountPercent ?? defaults.aluminumFrameDiscountPercent) || 0;
+  const savedBrandDiscounts = migrated.aluminumBrandDiscounts;
+  const aluminumBrandDiscounts = savedBrandDiscounts && typeof savedBrandDiscounts === "object" && !Array.isArray(savedBrandDiscounts) && Object.keys(savedBrandDiscounts).length
+    ? savedBrandDiscounts
+    : Object.fromEntries(Object.keys(defaults.aluminumBrandDiscounts).map((key) => [key, legacyDiscount]));
 
   // Merge with defaults, but protect against empty maps wiping defaults.
   return {
@@ -5816,6 +5831,7 @@ export async function getMaterialPricing() {
         ? Number(migrated.pricingStructureVersion)
         : MATERIAL_PRICING_V2_VERSION,
     lines: mergeMaterialPricingLines(migrated.lines, defaults.lines),
+    aluminumBrandDiscounts,
     aluminumSectionPricesV2: pickList("aluminumSectionPricesV2"),
     aluminumColorAddonRowsV2: pickList("aluminumColorAddonRowsV2"),
     georgianBarRateRowsV2: pickList("georgianBarRateRowsV2"),
